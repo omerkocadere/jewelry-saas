@@ -9,4 +9,5 @@ import type { ScanCodeType } from './scanCodeType';
 
 export type ScanProductParams = {
   codeType?: ScanCodeType;
+  rateLockId?: string;
 };

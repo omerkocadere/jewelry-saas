@@ -12,11 +12,11 @@ import {
   untracked,
 } from '@angular/core';
 import { outputFromObservable, toObservable } from '@angular/core/rxjs-interop';
-import { form, max, min, submit, validate } from '@angular/forms/signals';
-import type { DisplayCurrency, ValuableKind } from '@core/api/models';
+import { form, submit, validate } from '@angular/forms/signals';
+import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, SIGNAL_FORM } from '@shared/forms';
 import { roundAwayFromZero } from '@shared/money';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -26,11 +26,13 @@ import {
   isCountedInPieces,
   isPricedAtPar,
   isSameValuable,
+  kindOfShelf,
   NO_STOCK,
   ValuableNamer,
   type ValuableEntry,
   type ValuablePrices,
   type ValuableRef,
+  type ValuableShelf,
   type ValuableStock,
 } from '../valuable';
 import { ValuablePalette } from '../valuable-palette/valuable-palette';
@@ -72,7 +74,8 @@ export class ValuableQuickAdd {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  readonly kind = input.required<ValuableKind>();
+  /** The shelf whose tray is open — see {@link ValuablePalette.shelf}. */
+  readonly shelf = input.required<ValuableShelf>();
   /** What can still be given, on a screen that is spending — see {@link ValuablePalette.stock}. */
   readonly stock = input<ValuableStock | null>(null);
   readonly added = input<ValuableStock>(NO_STOCK);
@@ -94,6 +97,13 @@ export class ValuableQuickAdd {
    */
   readonly suggestedAmount = input<number | null>(null);
 
+  /**
+   * A line asked to be corrected: the box opens on it, on what the line holds, as soon as this tray
+   * is built. The entry builds a fresh tray for every such ask, so a figure half-typed in an earlier
+   * box can never be what the pencil shows.
+   */
+  readonly target = input<ValuableRef | null>(null);
+
   /** Distinguishes this box's input when a screen shows two quick-adds — the two POS baskets. */
   readonly idPrefix = input('quickAdd');
 
@@ -102,10 +112,17 @@ export class ValuableQuickAdd {
   /** What the line a typed amount replaces holds — the box's seed and the base of its cap. */
   protected readonly line = computed(() => this.replaces() ?? this.added());
 
-  /** The weighed or money valuable whose box is open. Closed whenever the tray changes kind. */
-  protected readonly open = linkedSignal<ValuableKind, ValuableRef | null>({
-    source: this.kind,
-    computation: () => null,
+  /**
+   * The weighed or money valuable whose box is open: the line asked to be corrected ({@link target})
+   * if there is one, otherwise none — and the same again whenever the tray changes shelf or is asked
+   * for another line. Taps on the tiles set it from there.
+   */
+  protected readonly open = linkedSignal<
+    { readonly shelf: ValuableShelf; readonly target: ValuableRef | null },
+    ValuableRef | null
+  >({
+    source: () => ({ shelf: this.shelf(), target: this.target() }),
+    computation: ({ target }) => target,
   });
 
   private readonly entry = linkedSignal({
@@ -127,12 +144,16 @@ export class ValuableQuickAdd {
   // Required, it said "22K Gram Altın alanı zorunludur" the instant the seller left an empty 22K box
   // for 24K, since leaving is a blur and a blur is a touch.
   protected readonly amountForm = form(this.entry, (path) => {
-    min(path.amount, 0.01);
+    // `atLeast` and `atMost`, not `min` and `max`: those also hand the bound to the box, which
+    // turns a figure typed outside it into the bound as focus leaves and on Enter — a typed 0 went
+    // onto the fiş as a line of 0,01, and an amount with a digit too many as the ceiling. An
+    // amount outside its bounds is refused, and stays in the box as it was typed.
+    atLeast(path.amount, 0.01);
     // A money line's quantity is its amount, and the server bounds every one.
-    max(path.amount, MAX_MONEY_AMOUNT);
+    atMost(path.amount, MAX_MONEY_AMOUNT);
 
-    // `validate` and not `max`: the message has to say "20,00 gr", and only the valuable knows its
-    // unit. The error object is the message's parameter bag — the sell dialog's own key.
+    // `validate` and not `atMost`: the message has to say "20,00 gr", and only the valuable knows
+    // its unit. The error object is the message's parameter bag — the sell dialog's own key.
     validate(path.amount, ({ value }) => {
       const wanted = value();
       const ref = this.open();
@@ -145,7 +166,7 @@ export class ValuableQuickAdd {
   });
 
   protected readonly quantityInput = injectQuantityInput(
-    () => this.open()?.kind ?? this.kind(),
+    () => this.open()?.kind ?? kindOfShelf(this.shelf()),
     () => this.open()?.currency ?? null,
   );
 
@@ -186,6 +207,14 @@ export class ValuableQuickAdd {
    */
   readonly holdingChange = outputFromObservable(toObservable(this.holding));
 
+  constructor() {
+    // A tray built for a line to correct has its box open from the first frame; the focus goes where
+    // the tile taps put it. A DOM call, so after render, once the inputs are in.
+    afterNextRender(() => {
+      if (this.target() !== null) this.focusAmountBox();
+    });
+  }
+
   protected pick(ref: ValuableRef): void {
     if (isCountedInPieces(ref.kind)) {
       this.emit({ ref, quantity: 1, replace: false });
@@ -200,20 +229,21 @@ export class ValuableQuickAdd {
     this.amountForm.amount().reset(null);
     this.open.set(ref);
 
-    // Focused so the number pad is up the moment the box is, with what it opened on selected: the
-    // first key replaces the figure, and Backspace clears it. Left to the browser, the caret sat after
-    // the " gr" suffix, where Backspace tries the suffix and does nothing. Scrolled only as far as it
-    // takes, so a tray already in view does not jump.
-    afterNextRender(
-      () => {
-        const box = this.document.getElementById(this.amountId());
+    afterNextRender(() => this.focusAmountBox(), { injector: this.injector });
+  }
 
-        box?.focus();
-        if (box instanceof HTMLInputElement) box.select();
-        box?.scrollIntoView?.({ block: 'nearest' });
-      },
-      { injector: this.injector },
-    );
+  /**
+   * Focused so the number pad is up the moment the box is, with what it opened on selected: the first
+   * key replaces the figure, and Backspace clears it. Left to the browser, the caret sat after the
+   * " gr" suffix, where Backspace tries the suffix and does nothing. Scrolled only as far as it
+   * takes, so a tray already in view does not jump.
+   */
+  private focusAmountBox(): void {
+    const box = this.document.getElementById(this.amountId());
+
+    box?.focus();
+    if (box instanceof HTMLInputElement) box.select();
+    box?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected async confirm(): Promise<void> {

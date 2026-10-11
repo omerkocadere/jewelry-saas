@@ -12,4 +12,5 @@ export interface SalesMonthDto {
   saleCount: number;
   fineValueGoldGrams: number;
   fineValueSilverGrams: number;
+  revenue: number;
 }

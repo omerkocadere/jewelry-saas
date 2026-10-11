@@ -45,7 +45,12 @@ internal sealed class CancelSaleDocumentCommandHandler(
 
         // The same rule that governed writing it: only someone who may write to that drawer may take
         // its contents back out.
-        var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, document.VaultId, cancellationToken);
+        var vaultResult = await VaultAccess.FindWritableAsync(
+            context,
+            currentUser,
+            document.VaultId,
+            cancellationToken
+        );
         if (vaultResult.IsFailure)
             return Result.Failure(vaultResult.Error);
 
@@ -56,9 +61,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
     {
         // Re-read inside the transaction: ExecuteInTransactionAsync clears the change tracker before
         // each attempt, so anything loaded outside it is detached by the time we get here.
-        var document = await context
-            .SaleDocuments.Include(d => d.Items)
-            .FirstAsync(d => d.Id == documentId, ct);
+        var document = await context.SaleDocuments.Include(d => d.Items).FirstAsync(d => d.Id == documentId, ct);
 
         var at = timeProvider.GetUtcNow();
         var reason = request.Reason?.Trim();
@@ -70,7 +73,10 @@ internal sealed class CancelSaleDocumentCommandHandler(
         if (reversalResult.IsFailure)
             return reversalResult;
 
-        await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        var ledgerResult = await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        if (ledgerResult.IsFailure)
+            return ledgerResult;
+
         await ReturnProductsToStockAsync(document, ct);
 
         try
@@ -92,51 +98,38 @@ internal sealed class CancelSaleDocumentCommandHandler(
         CancellationToken ct
     )
     {
-        // The fiş's transaction on every drawer and account it touched, with the lines it wrote there.
-        // Loaded together, so each line knows its transaction and its reversal lands in the same one.
-        var transactions = await context
-            .VaultTransactions.Include(t => t.Movements)
-            .Where(t => t.SourceKind == VaultSourceKind.SaleDocument && t.SourceId == document.Id)
-            .ToListAsync(ct);
-
-        // Materialised before posting: each reversal joins its transaction's Movements as it is added.
-        var originals = transactions
-            .SelectMany(t => t.Movements)
-            .Where(m => m.MovementType != VaultMovementType.Reversal)
-            .ToList();
-
-        if (originals.Count == 0)
-            return Result.Success();
-
-        var movementContext = new VaultMovementContext(
-            at,
-            currentUser.UserId,
-            currentUser.FullName,
-            Description: reason ?? document.DocumentNo
-        );
-
-        // The drawers' balances, off the lines rather than off document.VaultId: what has to come back
-        // out is wherever it actually went, which is what these rows record.
-        var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
-        await vaultPosting.LoadBalancesAsync(vaultIds, ct);
+        // What the fiş itself moved, on every drawer and account it touched. An undo filed under it is
+        // not one of those lines, and is never undone in its turn.
+        var movements = await vaultPosting.MovementsOfAsync(VaultSourceKind.SaleDocument, document.Id, ct);
+        var originals = movements.Where(m => m.MovementType != VaultMovementType.Reversal).ToList();
 
         // The same quantity the other way, and nothing else: the fiş's profit goes with the cancelled
-        // document, so the drawer has only its metal to give back. Arrivals first, so a fiş that both
-        // took a çeyrek in and gave one out is judged on its net — see VaultPosting.ApplyAllAsync.
+        // document, so the drawer has only its metal to give back.
         //
         // A refusal means the drawer has already spent what the fiş put into it. Cancelling would drive
         // the balance negative, which is metal that is not there — the shop has to settle it as its own
         // movement instead.
-        return await vaultPosting.ApplyAllAsync(originals.Select(original => original.Reverse(movementContext)), ct);
+        return await vaultPosting.ReverseAsync(
+            originals,
+            new VaultMovementContext(
+                at,
+                currentUser.UserId,
+                currentUser.FullName,
+                Description: reason ?? document.DocumentNo
+            ),
+            ct
+        );
     }
 
-    private async Task ReverseLedgerEntriesAsync(
+    private async Task<Result> ReverseLedgerEntriesAsync(
         SaleDocument document,
         DateTimeOffset at,
         string? reason,
         CancellationToken ct
     )
     {
+        // What the fiş itself posted. A correction filed under it is not one of those entries, and is
+        // never corrected in its turn.
         var originals = await context
             .CurrentAccountEntries.Where(e =>
                 e.SourceKind == CurrentAccountSourceKind.SaleDocument
@@ -145,38 +138,14 @@ internal sealed class CancelSaleDocumentCommandHandler(
             )
             .ToListAsync(ct);
 
-        if (originals.Count == 0)
-            return;
-
-        var accountIds = originals.Select(e => e.CurrentAccountId).Distinct().ToList();
-
-        // Loaded tracked and in one query, so the Local lookup inside LedgerPosting hits for every
-        // reversal below. Left out, each one costs its own round trip while the transaction holds.
-        await context.CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId)).LoadAsync(ct);
-
-        foreach (var original in originals)
-        {
-            // Adjustment rather than a Sale of the opposite sign: on a statement this reads as a
-            // correction, which is what it is, and the SourceId beside it says which fiş.
-            var reversal = CurrentAccountEntry.Create(
-                original.CurrentAccountId,
-                original.Unit,
-                Math.Abs(original.Amount),
-                CurrentAccountEntryType.Adjustment,
-                new CurrentAccountEntryContext(
-                    at,
-                    currentUser.UserId,
-                    currentUser.FullName,
-                    CurrentAccountSourceKind.SaleDocument,
-                    document.Id,
-                    original.VaultId,
-                    reason ?? document.DocumentNo
-                ),
-                original.Amount > 0 ? LedgerDirection.Credit : LedgerDirection.Debit
-            );
-
-            await LedgerPosting.ApplyAsync(context, reversal, ct);
-        }
+        return await LedgerPosting.ReverseAsync(
+            context,
+            originals,
+            at,
+            currentUser,
+            reason ?? document.DocumentNo,
+            ct
+        );
     }
 
     /// <summary>
@@ -185,7 +154,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
     /// <remarks>
     /// The counterpart of the <c>Product.Sold*</c> write on completion. Left out, the ring stays
     /// marked sold on a fiş that no longer exists — invisible to the seller looking for it, and still
-    /// counted as revenue by every report that reads <c>SoldAt</c>.
+    /// listed as sold by its card and the product list's sold filter.
     /// </remarks>
     private async Task ReturnProductsToStockAsync(SaleDocument document, CancellationToken ct)
     {

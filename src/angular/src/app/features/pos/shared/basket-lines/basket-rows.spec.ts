@@ -48,6 +48,7 @@ const tender = (over: Partial<DraftTender>): DraftTender => ({
   card: null,
   settlementVaultId: null,
   bankAccountLabel: null,
+  labelPrice: null,
   description: null,
   label: 'Yeni Çeyrek',
   ...over,
@@ -72,7 +73,7 @@ describe('basket row steppers', () => {
     // A gram is typed, not counted; a lot's price is the whole line; a piece is one piece.
     const rows = toItemRows(
       [
-        item({ kind: 'GoldBar', goldCoinId: null, purity: '22K' }),
+        item({ kind: 'Gold', goldCoinId: null, purity: '22K' }),
         item({ basis: 'Lot', price: 30_000 }),
         item({ productId: 9, kind: null, goldCoinId: null, productKind: 'Gold' }),
       ],

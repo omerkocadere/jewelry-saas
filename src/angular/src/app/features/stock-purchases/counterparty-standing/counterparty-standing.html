@@ -1,0 +1,10 @@
+@for (balance of balances(); track balance.unit) {
+  <span class="whitespace-nowrap" [class]="tone(balance.balance)">
+    {{ wording(balance.balance) }}
+    <span class="font-medium tabular-nums">{{
+      balance.balance | settlement: balance.unit : true
+    }}</span>
+  </span>
+} @empty {
+  <span class="text-muted-color">{{ t('counterparty.settled') }}</span>
+}

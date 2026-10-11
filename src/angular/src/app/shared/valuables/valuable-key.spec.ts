@@ -4,25 +4,25 @@ import { valuableKey } from './valuable-key';
 
 const cash: ValuableRef = { kind: 'Cash', currency: 'USD', purity: null, goldCoinId: null };
 const coin: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 5 };
-const scrap: ValuableRef = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null };
-const bar: ValuableRef = { kind: 'GoldBar', currency: null, purity: '24K', goldCoinId: null };
+const gold22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
+const gold24: ValuableRef = { kind: 'Gold', currency: null, purity: '24K', goldCoinId: null };
 const silver: ValuableRef = { kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null };
 
 describe('valuableKey — one value per valuable, the kind and its one detail together', () => {
   it.each([
     [cash, 'Cash:USD'],
     [coin, 'GoldCoin:5'],
-    [scrap, 'ScrapGold:22K'],
-    [bar, 'GoldBar:24K'],
+    [gold22, 'Gold:22K'],
+    [gold24, 'Gold:24K'],
     [silver, 'SilverBar:999'],
   ])('keys %o as %s', (ref, key) => {
     expect(valuableKey(ref)).toBe(key);
   });
 
-  it('keeps 22K scrap and 22K bar apart — the same karat, two different valuables', () => {
-    const scrap22 = valuableKey({ ...scrap, purity: '22K' });
-    const bar22 = valuableKey({ ...bar, purity: '22K' });
+  it('keeps one karat of gold apart from another — and from jewellery of the same karat', () => {
+    const jewelry22 = valuableKey({ ...gold22, kind: 'GoldJewelry' });
 
-    expect(scrap22).not.toBe(bar22);
+    expect(valuableKey(gold22)).not.toBe(valuableKey(gold24));
+    expect(valuableKey(gold22)).not.toBe(jewelry22);
   });
 });

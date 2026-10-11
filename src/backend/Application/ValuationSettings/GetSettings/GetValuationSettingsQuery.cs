@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, what it quotes
+/// The shop's own board: what it buys, sells and counts gold, sarrafiye and silver bars at, what it quotes
 /// has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
@@ -46,16 +46,16 @@ internal sealed class GetValuationSettingsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var savedScrap = await rateSheet.ScrapAsync(cancellationToken);
+        var savedGold = await rateSheet.GoldAsync(cancellationToken);
         var savedCoins = await rateSheet.CoinsAsync(cancellationToken);
-        var savedBars = await rateSheet.BarsAsync(cancellationToken);
+        var savedBars = await rateSheet.SilverBarsAsync(cancellationToken);
         var savedFine = await rateSheet.FineRatesAsync(cancellationToken);
 
         // Every hallmark, in the order ValuationRates lists them — the defaults are the fallback the
         // pricing path already applies, so the sheet shows exactly what the counter would charge.
-        var scrapRates = ValuationRates
-            .DefaultScrapRates()
-            .Select(fallback => Row(savedScrap.GetValueOrDefault(fallback.Purity) ?? fallback))
+        var goldRates = ValuationRates
+            .DefaultGoldRates()
+            .Select(fallback => Row(savedGold.GetValueOrDefault(fallback.Purity) ?? fallback))
             .ToList();
 
         // Whole entities rather than a projection: the fallback rule is stated once, in ValuationRates,
@@ -85,8 +85,8 @@ internal sealed class GetValuationSettingsQueryHandler(
             })
             .ToList();
 
-        var barRates = ValuationRates
-            .DefaultBarRates()
+        var silverBarRates = ValuationRates
+            .DefaultSilverBarRates()
             .Select(fallback => Row(savedBars.GetValueOrDefault(fallback.Purity) ?? fallback))
             .ToList();
 
@@ -133,7 +133,7 @@ internal sealed class GetValuationSettingsQueryHandler(
         );
 
         return Result.Success(
-            new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates, pureGoldRate)
+            new ValuationSettingsDto(goldRates, coinRates, silverBarRates, fineRates, currencyRates, pureGoldRate)
         );
     }
 

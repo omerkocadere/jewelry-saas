@@ -1,0 +1,113 @@
+<p-card>
+  <!-- Scrolls inside the card if a shop's figures ever outgrow a phone, never the page. Measured at
+       375px with four figure columns and a seven-digit month, it does not come to that. -->
+  <div class="overflow-x-auto">
+    <!-- Fixed from `sm`, where the leading name column exists and takes what the figure columns
+         leave. On a phone the table lays itself out: four figures in 300px want what they need. -->
+    <table class="w-full text-sm sm:table-fixed">
+      <caption class="sr-only">
+        {{
+          t('reports.period.tableLabel')
+        }}
+      </caption>
+
+      <thead>
+        <tr class="text-muted-color">
+          <!-- The leading column exists from `sm`. On a phone each line's name sits on a row of its
+               own above its figures instead, so this heading has no column to head. -->
+          <th scope="col" class="hidden sm:table-cell pb-2 text-left font-normal">
+            {{ t('reports.pulse.periodLabel') }}
+          </th>
+          @for (column of columns(); track column.metric) {
+            <th
+              scope="col"
+              class="pb-2 pl-3 first:pl-0 text-right font-normal"
+              [class]="column.width"
+            >
+              {{ column.label }}
+              <!-- What the column is. Every heading carries one — see `COLUMN_HELP`. -->
+              <app-explain [key]="column.help" />
+            </th>
+          }
+        </tr>
+      </thead>
+
+      <!-- One body per line, so the name row and the figure row a phone draws are one group — to
+           the eye, with the rule above it, and to a screen reader, as the row group the name heads. -->
+      @for (row of rows(); track row.key) {
+        <tbody class="border-t border-surface">
+          <!-- A phone has no room for a name column beside four figures, so the name takes the full
+               width and the figures the row under it. Removed from `sm`, where the name is the
+               first cell of the figure row; `display: none` takes it out of the accessibility tree
+               too, so a line is never announced twice. -->
+          <tr class="sm:hidden">
+            <th
+              scope="rowgroup"
+              [attr.colspan]="columns().length"
+              class="pt-2 text-left font-normal"
+            >
+              <span class="text-color" [class.font-semibold]="row.key === 'current'">{{
+                row.label
+              }}</span>
+              <span class="text-muted-color"> · {{ row.detail }}</span>
+              @if (row.trend; as trend) {
+                <app-delta-badge [reading]="trend.reading" [label]="trend.label" />
+              }
+            </th>
+          </tr>
+
+          <tr>
+            <th scope="row" class="hidden sm:table-cell py-2 pr-3 text-left font-normal">
+              <span class="block text-color" [class.font-semibold]="row.key === 'current'">
+                {{ row.label }}
+              </span>
+              <span class="block text-muted-color">{{ row.detail }}</span>
+              <!-- The pace line's own trend: a fact about this line, so it is printed on it rather
+                   than under a figure, where a percentage is the period against that figure. -->
+              @if (row.trend; as trend) {
+                <app-delta-badge [reading]="trend.reading" [label]="trend.label" />
+              }
+            </th>
+            @for (cell of row.cells; track $index) {
+              <td
+                class="pb-2 pt-0.5 sm:py-2 pl-3 first:pl-0 sm:first:pl-3 text-right align-top tabular-nums whitespace-nowrap text-color"
+                [class.font-semibold]="row.key === 'current'"
+              >
+                {{ cell.text }}
+                <!-- Under the figure it was measured against, so the two halves of the comparison
+                     are never apart. Absent on the period's own line, and against a nought. -->
+                @if (cell.delta; as delta) {
+                  <app-delta-badge class="justify-end font-normal" [reading]="delta" />
+                }
+              </td>
+            }
+          </tr>
+        </tbody>
+      }
+    </table>
+  </div>
+
+  <!-- What came into the case over the same period. A line, not a column: stock taken in is a
+       decision, not a result, and has no "normal" to stand beside. Absent until the inventory half
+       has arrived. -->
+  @if (intakeLine(); as intake) {
+    <p
+      class="m-0 mt-3 pt-3 border-t border-surface text-sm flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+    >
+      <span class="text-muted-color">{{ intake.label }}</span>
+      <span class="text-color tabular-nums">{{ intake.value }}</span>
+    </p>
+  }
+
+  <!-- What the percentages are of, with the first one worked through on this table's own figures: a
+       figure with an arrow and no subject is the thing this table was built to stop. -->
+  <p class="m-0 mt-3 text-sm text-muted-color">{{ deltaNote() }}</p>
+
+  <!-- Sales the revenue column could not add in, said rather than left to thin the figure. -->
+  @if (otherCurrencyNote(); as note) {
+    <p class="m-0 mt-1 text-sm text-muted-color flex items-start gap-1.5">
+      <i class="pi pi-info-circle text-xs mt-1" aria-hidden="true"></i>
+      {{ note }}
+    </p>
+  }
+</p-card>

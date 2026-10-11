@@ -149,13 +149,13 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(ProductErrors.SaleStateNotEditable);
 
         // The other half of the sale's seal: while the piece is sold, its register and its pricing mode
-        // belong to the sale, because the sold side of every report reads the register live off the card
-        // and the seal carries none of its own. See SoldPieceValuationLock.
+        // belong to the sale, because the product screens read the register live off the card and the
+        // has sealed on the row carries none of its own. See SoldPieceValuationLock.
         if (SoldPieceValuationLock.Refusal(product, request) is { } locked)
             return Result.Failure(locked);
 
-        // And the store it was sold from, for the same reason: the sales report groups by the card's
-        // store, so moving a sold card would move its sale into another store's history.
+        // And the store it was sold from, for the same reason: the inventory report's sales rate reads
+        // the card's store, so moving a sold card would move its sale into another store's figures.
         if (product.State == ProductState.Sold && request.StoreId != product.StoreId)
             return Result.Failure(ProductErrors.SealedStore);
 
@@ -269,11 +269,17 @@ internal sealed class UpdateProductCommandHandler(
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
             // The DB write failed — delete the just-uploaded objects so they don't orphan, then surface it.
             if (newImageKeys.Count > 0)
                 await ProductImageService.DeleteProductImagesAsync(newImageKeys, cancellationToken);
+
+            // The piece changed state under this edit — sold at a till while the form was being saved.
+            // Retry, do not merge: a reload shows the card as it now stands.
+            if (exception is DbUpdateConcurrencyException)
+                return Result.Failure(ProductErrors.StateChanged);
+
             throw;
         }
 

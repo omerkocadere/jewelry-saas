@@ -12,8 +12,7 @@ export const TenderKind = {
   Cash: 'Cash',
   CreditCard: 'CreditCard',
   BankTransfer: 'BankTransfer',
-  ScrapGold: 'ScrapGold',
+  Gold: 'Gold',
   GoldCoin: 'GoldCoin',
-  GoldBar: 'GoldBar',
   SilverBar: 'SilverBar',
 } as const;

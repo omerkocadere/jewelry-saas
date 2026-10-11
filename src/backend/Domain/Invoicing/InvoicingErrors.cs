@@ -1,7 +1,7 @@
 namespace KuyumSmart.Domain.Invoicing;
 
 /// <summary>
-/// Domain errors for invoicing the shop's online orders (e-Arşiv / e-Fatura through PayFlex).
+/// Domain errors for invoicing the shop's sales — online orders and counter fişler (e-Arşiv / e-Fatura through PayFlex).
 /// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
 /// </summary>
 /// <remarks>
@@ -13,7 +13,7 @@ public static class InvoicingErrors
     // ─── Settings ─────────────────────────────────────────────────────────────
     public static readonly Error SettingsIncomplete = Error.Conflict(
         "Invoicing.Settings.Incomplete",
-        "Set the workmanship share and the seller's details before issuing invoices."
+        "Complete the invoicing settings before issuing invoices."
     );
 
     /// <summary>Live invoicing is switched off on this server — the one switch no shop can turn.</summary>
@@ -25,7 +25,7 @@ public static class InvoicingErrors
     /// <summary>The shop's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
     public static readonly Error ModeChanged = Error.Conflict(
         "Invoicing.Settings.ModeChanged",
-        "The shop's invoicing mode has changed since this order was opened. Look at it again before issuing."
+        "The shop's invoicing mode has changed since this was opened. Look at it again before issuing."
     );
 
     // ─── PayFlex account ──────────────────────────────────────────────────────
@@ -60,6 +60,29 @@ public static class InvoicingErrors
             prefix
         );
 
+    /// <summary>
+    /// The e-Arşiv prefix PayFlex has, but for internet sales: a sale rung up at the counter is a normal sale, and PayFlex
+    /// refuses one numbered from an internet-sale prefix.
+    /// </summary>
+    public static Error PayFlexPrefixNotForCounterSales(string prefix) =>
+        Error.Problem(
+            "Invoicing.PayFlex.PrefixNotForCounterSales",
+            "PayFlex has the prefix '{0}', but not as an e-Arşiv normal-sale prefix.",
+            prefix
+        );
+
+    /// <summary>The account has no e-Arşiv prefix to number a counter sale's invoice from.</summary>
+    public static readonly Error PayFlexCounterPrefixMissing = Error.Conflict(
+        "Invoicing.PayFlex.CounterPrefixMissing",
+        "The PayFlex account has no e-Arşiv prefix for counter sales. Add one to the account."
+    );
+
+    /// <summary>The account has no e-Arşiv prefix to number an online order's invoice from.</summary>
+    public static readonly Error PayFlexOnlinePrefixMissing = Error.Conflict(
+        "Invoicing.PayFlex.OnlinePrefixMissing",
+        "The PayFlex account has no e-Arşiv prefix for internet sales. Add one to the account."
+    );
+
     /// <summary>The e-Fatura prefix PayFlex has, but as an e-Arşiv one.</summary>
     public static Error PayFlexPrefixNotEInvoice(string prefix) =>
         Error.Problem(
@@ -82,7 +105,7 @@ public static class InvoicingErrors
 
     /// <summary>
     /// The invoice went out through another PayFlex account than the one saved now: only that one can say what became of
-    /// it, and another's "never heard of it" would open the order to a second invoice.
+    /// it, and another's "never heard of it" would open the sale to a second invoice.
     /// </summary>
     public static readonly Error PayFlexAccountChanged = Error.Conflict(
         "Invoicing.PayFlex.AccountChanged",
@@ -98,18 +121,36 @@ public static class InvoicingErrors
     public static Error PayFlexRejected(string reason) =>
         Error.Conflict("Invoicing.PayFlex.Rejected", "PayFlex rejected the invoice: {0}", reason);
 
-    // ─── Orders ───────────────────────────────────────────────────────────────
+    // ─── Any invoice ──────────────────────────────────────────────────────────
     public static readonly Error AlreadyInvoiced = Error.Conflict(
-        "Invoicing.Order.AlreadyInvoiced",
-        "This order already has an invoice."
+        "Invoicing.Invoice.AlreadyIssued",
+        "Its invoice has already been issued."
     );
 
     /// <summary>An attempt is under way, or its outcome is not known yet: it is settled before anything is sent again.</summary>
     public static readonly Error InProgress = Error.Conflict(
-        "Invoicing.Order.InProgress",
-        "This order's invoice is being issued. Check its status shortly."
+        "Invoicing.Invoice.InProgress",
+        "Its invoice is being issued. Check its status shortly."
     );
 
+    public static Error UnsupportedCurrency(string currencyCode) =>
+        Error.Conflict(
+            "Invoicing.Invoice.UnsupportedCurrency",
+            "Only sales in Turkish lira are invoiced; this one is in {0}.",
+            currencyCode
+        );
+
+    public static readonly Error NothingToInvoice = Error.Conflict(
+        "Invoicing.Invoice.NothingToInvoice",
+        "There is nothing to invoice: the total is zero."
+    );
+
+    public static readonly Error NotInvoiced = Error.NotFound(
+        "Invoicing.Invoice.NotFound",
+        "It has no invoice from KuyumSmart."
+    );
+
+    // ─── Online orders ────────────────────────────────────────────────────────
     /// <summary>ikas records an invoice on the order — cut elsewhere, so ours would be a second one.</summary>
     public static readonly Error InvoicedInIkas = Error.Conflict(
         "Invoicing.Order.InvoicedInIkas",
@@ -121,27 +162,49 @@ public static class InvoicingErrors
         "A cancelled or refunded order is not invoiced."
     );
 
-    public static Error UnsupportedCurrency(string currencyCode) =>
-        Error.Conflict(
-            "Invoicing.Order.UnsupportedCurrency",
-            "Only orders in Turkish lira are invoiced; this one is in {0}.",
-            currencyCode
-        );
-
-    public static readonly Error NothingToInvoice = Error.Conflict(
-        "Invoicing.Order.NothingToInvoice",
-        "The order's total is zero."
-    );
-
-    public static readonly Error NotInvoiced = Error.NotFound(
-        "Invoicing.Order.NotInvoiced",
-        "This order has no invoice from KuyumSmart."
-    );
-
     /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
     public static readonly Error NotUnresolved = Error.Conflict(
         "Invoicing.Order.NotUnresolved",
         "Only an order left without an invoice can be marked as invoiced elsewhere."
+    );
+
+    // ─── Counter sales ────────────────────────────────────────────────────────
+    public static readonly Error SaleCancelled = Error.Conflict(
+        "Invoicing.Sale.Cancelled",
+        "A cancelled fiş is not invoiced."
+    );
+
+    /// <summary>An invoice is issued to someone, and a fiş rung up for nobody names nobody.</summary>
+    public static readonly Error SaleCounterpartyRequired = Error.Conflict(
+        "Invoicing.Sale.CounterpartyRequired",
+        "A fiş with no customer on it is not invoiced."
+    );
+
+    /// <summary>
+    /// The customer handed goods over as well — an exchange, or a purchase. Only a plain sale is invoiced from here: what
+    /// is bought from a customer is another document's business.
+    /// </summary>
+    public static readonly Error SaleNotASale = Error.Conflict(
+        "Invoicing.Sale.NotASale",
+        "Only a plain sale is invoiced here: on this fiş the customer handed goods over as well."
+    );
+
+    /// <summary>Money both ways and nothing else — dollars changed for lira.</summary>
+    public static readonly Error SaleNothingSold = Error.Conflict(
+        "Invoicing.Sale.NothingSold",
+        "Nothing was sold on this fiş."
+    );
+
+    /// <summary>A company is billed to a tax number, and the customer's card carries none an invoice can name.</summary>
+    public static readonly Error SaleCounterpartyTaxNumberInvalid = Error.Conflict(
+        "Invoicing.Sale.CounterpartyTaxNumberInvalid",
+        "The customer's card has no valid tax number: a 10-digit VKN, or the 11-digit TCKN it is taxed under."
+    );
+
+    /// <summary>A gold or silver sale is figured by a workmanship share, and neither the shop nor the request gave one.</summary>
+    public static readonly Error SaleLaborShareRequired = Error.Conflict(
+        "Invoicing.Sale.LaborShareRequired",
+        "Enter the workmanship share for this invoice."
     );
 
     // ─── Files ────────────────────────────────────────────────────────────────

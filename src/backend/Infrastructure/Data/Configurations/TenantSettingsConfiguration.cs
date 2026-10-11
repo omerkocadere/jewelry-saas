@@ -1,5 +1,4 @@
 using KuyumSmart.Domain.Tenants;
-using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
@@ -18,14 +17,6 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
 
         // Tenant-custom ZPL template — unbounded length, stored as nvarchar(max).
         builder.Property(s => s.LabelZplTemplate).HasColumnType("nvarchar(max)");
-
-        // Without a default, every row already in the table gets 0 — which is not a member of the enum
-        // at all, so the shop's transfer rule would be decided by whatever a switch falls through to.
-        // HasSentinel is required alongside it, or EF warns and the CLR default becomes unsettable.
-        builder
-            .Property(s => s.VaultTransferApprovalMode)
-            .HasDefaultValue(VaultTransferApprovalMode.RequirePermission)
-            .HasSentinel(VaultTransferApprovalMode.RequirePermission);
 
         // A percentage between 0 and 100, to the kuruş of a percent. No default: zero is the CLR
         // default and is also the intended one — the shop's price is the price until it says otherwise

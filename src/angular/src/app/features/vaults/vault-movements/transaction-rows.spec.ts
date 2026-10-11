@@ -1,5 +1,5 @@
 import type { LegDto, ValuableRefDto, VaultTransactionDto } from '@core/api/models';
-import type { ValuableNamer } from '@shared/valuables/valuable';
+import { valuableRefOf, type ValuableNamer } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   groupByDay,
@@ -21,12 +21,11 @@ const DRAWER = 2;
 /** Only `label` and `quantity` are asked of the namer; the rest of it needs an injector. */
 const namer = {
   label: (asset: ValuableRefDto) =>
-    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Hurda`,
+    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Altın`,
   quantity: (_asset: unknown, quantity: number) => `${quantity} gr`,
 } as unknown as ValuableNamer;
 
 const context: TransactionRowContext = {
-  vaultId: DRAWER,
   // en-US because only this locale's data is registered in the test environment.
   locale: 'en-US',
   namer,
@@ -43,11 +42,11 @@ const lira: ValuableRefDto = {
 };
 
 const scrap14: ValuableRefDto = {
-  kind: 'ScrapGold',
+  kind: 'Gold',
   currency: null,
   purity: '14K',
   goldCoinId: null,
-  assetKey: 'SCRAP:14',
+  assetKey: 'GOLD:14',
 };
 
 function leg(overrides: Partial<LegDto>): LegDto {
@@ -88,7 +87,7 @@ const scrapIn = leg({
   asset: scrap14,
   productCode: null,
   productName: null,
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   quantity: 2.6,
   unitPrice: 3_846.15,
   amount: 10_000,
@@ -117,6 +116,8 @@ const cashIn = leg({
 function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto {
   return {
     id: 418,
+    vaultId: DRAWER,
+    vaultName: 'Vitrin',
     sourceKind: 'SaleDocument',
     number: '2026-00001',
     occurredAt: '2026-09-07T11:47:00+00:00',
@@ -126,6 +127,7 @@ function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto 
     isProfitUncomputed: false,
     link: { target: 'SaleDocument', id: 77, label: null },
     legs: [ring, scrapIn, cashIn],
+    balancesAfter: [],
     ...overrides,
   };
 }
@@ -155,6 +157,8 @@ function movementLeg(overrides: Partial<LegDto>): LegDto {
 function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto {
   return {
     id: 9,
+    vaultId: DRAWER,
+    vaultName: 'Vitrin',
     sourceKind: 'Manual',
     number: 'M9',
     occurredAt: '2026-09-07T12:00:00+00:00',
@@ -164,6 +168,7 @@ function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto 
     isProfitUncomputed: null,
     link: null,
     legs: [movementLeg({})],
+    balancesAfter: [],
     ...overrides,
   };
 }
@@ -184,7 +189,7 @@ describe('toTransactionRows', () => {
     });
     expect(row.legs.map((l) => [l.code, l.place])).toEqual([
       ['productOut', 'legs.place.shelf'],
-      ['scrapIn', null],
+      ['goldIn', null],
       ['cashIn', null],
     ]);
   });
@@ -206,13 +211,13 @@ describe('toTransactionRows', () => {
     const [row] = toTransactionRows([fis()], context);
 
     expect(row.totals).toEqual({
-      outgoing: '1.714 fineUnit.PureGoldGram',
-      incoming: '1.768 fineUnit.PureGoldGram',
+      outgoing: '1.71 fineUnit.PureGoldGram',
+      incoming: '1.77 fineUnit.PureGoldGram',
     });
     expect(row.legs.map((l) => l.fine)).toEqual([
-      '1.714 fineUnit.PureGoldGram',
-      '1.482 fineUnit.PureGoldGram',
-      '0.286 fineUnit.PureGoldGram',
+      '1.71 fineUnit.PureGoldGram',
+      '1.48 fineUnit.PureGoldGram',
+      '0.29 fineUnit.PureGoldGram',
     ]);
   });
 
@@ -257,9 +262,9 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({ isCancelled: true, profit: null, totals: null });
     expect(row.legs.map((l) => l.fine)).toEqual([
-      '1.714 fineUnit.PureGoldGram',
-      '1.482 fineUnit.PureGoldGram',
-      '0.286 fineUnit.PureGoldGram',
+      '1.71 fineUnit.PureGoldGram',
+      '1.48 fineUnit.PureGoldGram',
+      '0.29 fineUnit.PureGoldGram',
     ]);
   });
 
@@ -278,7 +283,7 @@ describe('toTransactionRows', () => {
     );
 
     expect(silver.kindLabel).toBe('sale.kind.Silver');
-    expect(silver.totals?.outgoing).toBe('1.714 fineUnit.PureSilverGram');
+    expect(silver.totals?.outgoing).toBe('1.71 fineUnit.PureSilverGram');
     expect(watch.kindLabel).toBe('sale.kind.FixedCost');
     expect(watch.totals).toBeNull();
     expect(watch.legs[0].fixedCost).toEqual({ currency: 'EUR', cost: 100, sale: 200, profit: 100 });
@@ -341,7 +346,7 @@ describe('toTransactionRows', () => {
       lines: [
         { ref: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null }, quantity: 5_000 },
         {
-          ref: { kind: 'ScrapGold', currency: null, purity: '14K', goldCoinId: null },
+          ref: { kind: 'Gold', currency: null, purity: '14K', goldCoinId: null },
           quantity: 2.6,
         },
       ],
@@ -395,7 +400,7 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({
       kindLabel: 'vaultMovements.kind.VaultTransfer',
-      link: { route: ['/my-vault/transfers', 7], counterpart: 'Depo' },
+      link: { route: ['/my-vault/transfers'], queryParams: { detail: 7 }, counterpart: 'Depo' },
       isCancelled: true,
       // The same note on both legs is one note.
       note: 'Sevk',
@@ -409,7 +414,7 @@ describe('toTransactionRows', () => {
         movement({
           sourceKind: 'CurrentAccountEntry',
           number: 'C31',
-          link: { target: 'CustomerStatement', id: 5, label: 'Ahmet Yılmaz' },
+          link: { target: 'CounterpartyStatement', id: 5, label: 'Ahmet Yılmaz' },
           legs: [movementLeg({ direction: 'In', movementType: 'Deposit' })],
         }),
       ],
@@ -418,7 +423,7 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({
       kindLabel: 'vaultMovements.kind.CurrentAccountEntry',
-      link: { route: ['/customers', 5, 'statement'], counterpart: 'Ahmet Yılmaz' },
+      link: { route: ['/counterparties', 5], counterpart: 'Ahmet Yılmaz' },
     });
   });
 
@@ -440,6 +445,155 @@ describe('toTransactionRows', () => {
 
     expect(again).toBe(once);
     expect(next.id).toBe(419);
+  });
+});
+
+describe('the balance after a leg', () => {
+  it("is what the drawer held of the leg's valuable, written in its own unit", () => {
+    const [row] = toTransactionRows(
+      [movement({ balancesAfter: [{ asset: lira, quantity: 660_000, legId: 'movement:1' }] })],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 660_000),
+    );
+  });
+
+  it('is nothing for a leg that never touched this drawer', () => {
+    const elsewhere = movementLeg({ vaultId: 99, vaultName: 'Depo' });
+    const [row] = toTransactionRows(
+      [
+        movement({
+          legs: [elsewhere],
+          balancesAfter: [{ asset: lira, quantity: 660_000, legId: 'movement:1' }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).toBeNull();
+  });
+
+  it('reads a movement block line by line: the debit and then the return are two figures', () => {
+    const two = [
+      movementLeg({ id: 'movement:1', direction: 'Out', quantity: 1 }),
+      movementLeg({ id: 'movement:2', direction: 'In', quantity: 1 }),
+    ];
+    const [row] = toTransactionRows(
+      [
+        movement({
+          legs: two,
+          balancesAfter: [
+            { asset: lira, quantity: 600_000, legId: 'movement:1' },
+            { asset: lira, quantity: 600_001, legId: 'movement:2' },
+          ],
+        }),
+      ],
+      context,
+    );
+    const lira600 = context.namer.quantity(valuableRefOf(lira.kind, lira), 600_000);
+    const lira601 = context.namer.quantity(valuableRefOf(lira.kind, lira), 600_001);
+
+    expect(row.legs.map((l) => l.balanceAfter)).toEqual([lira600, lira601]);
+  });
+
+  it('is shared by two legs of one valuable on a fiş, which has no movement to be matched to', () => {
+    const [row] = toTransactionRows(
+      [
+        fis({
+          legs: [cashIn, cashIn],
+          balancesAfter: [{ asset: lira, quantity: 1_000, legId: null }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).not.toBeNull();
+    expect(row.legs[0].balanceAfter).toBe(row.legs[1].balanceAfter);
+  });
+
+  it('is nothing where the server counted none', () => {
+    const [row] = toTransactionRows([movement({ balancesAfter: [] })], context);
+
+    expect(row.legs[0].balanceAfter).toBeNull();
+  });
+});
+
+describe('a history of several drawers', () => {
+  // The same transfer, as the two drawers' ledgers each read it: out of Vitrin (2), into Kasa (5).
+  const outOf = movement({
+    id: 21,
+    vaultId: 2,
+    vaultName: 'Vitrin',
+    number: 'T9',
+    legs: [
+      movementLeg({
+        id: 'movement:1',
+        direction: 'Out',
+        quantity: 100,
+        vaultId: 2,
+        vaultName: 'Vitrin',
+      }),
+    ],
+    balancesAfter: [{ asset: lira, quantity: 900, legId: 'movement:1' }],
+  });
+  const into = movement({
+    id: 22,
+    vaultId: 5,
+    vaultName: 'Kasa',
+    number: 'T9',
+    legs: [
+      movementLeg({
+        id: 'movement:2',
+        direction: 'In',
+        quantity: 100,
+        vaultId: 5,
+        vaultName: 'Kasa',
+      }),
+    ],
+    balancesAfter: [{ asset: lira, quantity: 600, legId: 'movement:2' }],
+  });
+
+  it('says which drawer each block is of', () => {
+    const [first, second] = toTransactionRows([outOf, into], context);
+
+    expect([first.vaultId, first.vaultName]).toEqual([2, 'Vitrin']);
+    expect([second.vaultId, second.vaultName]).toEqual([5, 'Kasa']);
+    // One transfer, two blocks, one number.
+    expect([first.number, second.number]).toEqual(['T9', 'T9']);
+  });
+
+  it("reads each block's legs against that block's own drawer, never the page's", () => {
+    // The leg of the Kasa block is on Kasa: "here" for it, though it is another drawer than the first
+    // block's. With one drawer for the whole page it would read as a leg elsewhere and lose its balance.
+    const [first, second] = toTransactionRows([outOf, into], context);
+
+    expect(first.legs[0].place).toBeNull();
+    expect(second.legs[0].place).toBeNull();
+    expect(first.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 900),
+    );
+    expect(second.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 600),
+    );
+  });
+
+  it('still names a leg that is on another drawer than its own block as a place', () => {
+    const [row] = toTransactionRows(
+      [
+        movement({
+          vaultId: 5,
+          vaultName: 'Kasa',
+          legs: [movementLeg({ vaultId: 2, vaultName: 'Vitrin' })],
+          balancesAfter: [{ asset: lira, quantity: 1, legId: 'movement:1' }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].place).not.toBeNull();
+    expect(row.legs[0].balanceAfter).toBeNull();
   });
 });
 

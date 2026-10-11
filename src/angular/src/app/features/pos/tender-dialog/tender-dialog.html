@@ -16,7 +16,7 @@
       [currency]="tenderForm.currency"
       [purity]="tenderForm.purity"
       [goldCoinId]="tenderForm.goldCoinId"
-      [selectedKind]="valuableKind()"
+      [shelf]="valuableKind()"
     />
 
     <!-- ── Where the money lands ──
@@ -70,14 +70,16 @@
         @case ('terms') {
           <div class="flex flex-col gap-4">
             <div class="flex flex-col gap-2">
-              <span class="text-muted-color text-base">{{ t('sale.instalments') }}</span>
+              <span id="tenderInstalments" class="text-muted-color text-base">{{
+                t('sale.instalments')
+              }}</span>
               <p-selectbutton
                 [formField]="tenderForm.instalments"
                 [options]="instalmentOptions()"
                 optionLabel="label"
                 optionValue="value"
                 [allowEmpty]="false"
-                [ariaLabelledBy]="'tenderInstalments'"
+                ariaLabelledBy="tenderInstalments"
               />
               <app-field-error [field]="tenderForm.instalments" [label]="t('sale.instalments')" />
             </div>
@@ -85,6 +87,10 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="flex flex-col gap-2">
                 <p-floatlabel variant="on">
+                  <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a
+                       bound. No `[max]`: the box would move a rate typed over it down to it as
+                       focus leaves — 150 saved as 99,99 with nothing said. The ceiling is the
+                       form's rule (`atMost`), which refuses the figure and leaves it as typed. -->
                   <p-inputnumber
                     [locale]="locale"
                     inputId="tenderCommissionRate"
@@ -93,7 +99,6 @@
                     [minFractionDigits]="2"
                     [maxFractionDigits]="2"
                     [min]="0"
-                    [max]="maxRate"
                     suffix="%"
                     fluid
                   />
@@ -156,11 +161,7 @@
       [kind]="valuableKind()"
       [currency]="currency()"
       [quantityUnit]="assetCurrency()"
-      [pricedAtPar]="quote.pricedAtPar()"
-      [rate]="quote.rate()"
-      [isQuoting]="quote.isQuoting()"
-      [isRefreshing]="quote.isRefreshing()"
-      [standardUnitPrice]="quote.standardUnitPrice()"
+      [quote]="quote"
       [buying]="true"
       [showTotal]="!needsCard()"
     />
@@ -200,7 +201,6 @@
         </div>
       </div>
     }
-
 
     <!-- What the customer actually asks at the counter. Outside the block above because it does not
          need a commission to exist: a 0% six-month run still has a monthly figure. -->

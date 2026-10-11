@@ -1,0 +1,46 @@
+<!--
+  The search box is the select's own; what is typed in it goes to the server, so a long book is searched
+  there and never loaded whole. The select's own filtering stays on top of the answer, by name or number.
+-->
+<p-select
+  [(ngModel)]="counterparty"
+  [options]="options()"
+  optionLabel="fullName"
+  dataKey="id"
+  [filter]="true"
+  filterBy="fullName,phoneNumber"
+  [resetFilterOnHide]="true"
+  [autofocusFilter]="!isMobile()"
+  [showClear]="true"
+  [loading]="suppliers.isLoading()"
+  (onFilter)="term.set($event.filter ?? '')"
+  (onHide)="term.set('')"
+  (onShow)="onShown()"
+  [placeholder]="t('counterparty.findSupplier')"
+  [ariaLabel]="t('counterparty.findSupplier')"
+  [emptyMessage]="emptyMessage()"
+  [emptyFilterMessage]="t('counterparty.noSupplierMatch')"
+  scrollHeight="12rem"
+  fluid
+>
+  <!-- A supplier's phone says nothing from a dropdown — a handful are told apart by name — so the row
+       says where the account stands instead, settled included. -->
+  <ng-template #item let-supplier>
+    <span class="flex w-full items-center justify-between gap-2">
+      <span class="min-w-0 truncate text-sm">{{ supplier.fullName }}</span>
+      <app-counterparty-standing
+        [balances]="supplier.balances"
+        class="max-w-[60%] shrink-0 justify-end text-sm"
+      />
+    </span>
+  </ng-template>
+</p-select>
+
+<!-- The standing stays on screen after the pick: the box can show only the name, and what the shop and
+     this supplier owe each other is what a purchase is about to move. -->
+@if (counterparty(); as supplier) {
+  <div class="flex items-baseline justify-between gap-3 text-sm">
+    <span class="text-muted-color shrink-0">{{ t('sale.openBalance') }}</span>
+    <app-counterparty-standing [balances]="supplier.balances" class="justify-end" />
+  </div>
+}

@@ -4,8 +4,8 @@
   <app-empty-state
     framed
     icon="pi pi-check-circle"
-    [title]="t('marketplace.invoicing.unresolved.none')"
-    [message]="t('marketplace.invoicing.unresolved.noneHint')"
+    [title]="t('invoicing.unresolved.none')"
+    [message]="t('invoicing.unresolved.noneHint')"
   />
 } @else {
   <!-- One button per order: the whole row is the way into it, on a phone and on a desk alike. -->
@@ -19,14 +19,16 @@
             (click)="opened.emit(item.orderId)"
           >
             <span class="font-medium tabular-nums">#{{ item.orderNumber }}</span>
-            <span class="text-muted-color tabular-nums">{{ item.at | date: 'dd.MM.yyyy HH:mm' }}</span>
+            <span class="text-muted-color tabular-nums">{{
+              item.at | date: 'dd.MM.yyyy HH:mm'
+            }}</span>
             <span class="text-accent-error col-span-2 flex min-w-0 items-start gap-1.5">
               <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
               <span class="min-w-0 wrap-break-word">{{ reason(item) }}</span>
             </span>
             @if (item.total > 0) {
               <span class="text-muted-color col-span-2 tabular-nums">
-                {{ item.total | currency: 'TRY' : 'symbol-narrow' }}
+                {{ item.total | settlement: 'TRY' }}
               </span>
             }
           </button>
@@ -45,6 +47,6 @@
   }
   <app-infinite-scroll-footer
     [state]="list"
-    [endOfResultsLabel]="t('marketplace.invoicing.unresolved.allShown')"
+    [endOfResultsLabel]="t('invoicing.unresolved.allShown')"
   />
 }

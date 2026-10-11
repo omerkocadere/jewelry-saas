@@ -36,9 +36,21 @@ public sealed class RateLimitingOptions
     [ValidateObjectMembers]
     public RateLimit Register { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromHours(1) };
 
-    /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog.</summary>
+    /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog. A
+    /// signed-in seller reading the shop's own pieces spends <see cref="StaffScan"/> instead; a request that asks for
+    /// another tenant's catalogue stays here, signed in or not.</summary>
     [ValidateObjectMembers]
     public RateLimit PublicScan { get; init; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// The same scan, read by a signed-in caller for the shop's own pieces (not <c>codeType=AnyTenant</c>) — a till
+    /// sweeping barcodes, a seller counting a shelf with a reader — per user. A seller sweeping a tray reads one to two pieces a
+    /// second in bursts, so the public budget would refuse the counter it was never meant for; and a whole shop sits
+    /// behind one address, so counting by network would pool its tills and its customers into one bucket. Sized below <see cref="Global"/> (300 a minute across
+    /// every endpoint), which still stands above it.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit StaffScan { get; init; } = new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>The RFID handheld's product image, per client IP. Same threat as the scan, separate budget: the
     /// terminal pulls one photo per scanned tag, so the scan budget would break a routine shelf sweep. Sized for
@@ -79,7 +91,18 @@ public sealed class RateLimitingOptions
     /// connects once and retries a typo or two.
     /// </summary>
     [ValidateObjectMembers]
-    public RateLimit IntegrationCredentials { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
+    public RateLimit IntegrationCredentials { get; init; } =
+        new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
+
+    /// <summary>
+    /// A platform admin saving a shop's PayFlex account, per user. Each attempt logs in at PayFlex with the typed
+    /// password and asks it for every prefix; a wrong password tried over and over — a retry loop, a script, a stolen
+    /// session — can get the shop's institution locked, or this server's address blocked by PayFlex. An admin sets up a
+    /// few shops in a row and retries a typo or two. Per user rather than per shop: the caller has no shop, and the
+    /// budget follows whoever is typing.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PlatformCredentials { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

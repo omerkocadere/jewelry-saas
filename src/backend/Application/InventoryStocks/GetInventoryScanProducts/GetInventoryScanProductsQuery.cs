@@ -11,6 +11,18 @@ public sealed record GetInventoryScanProductsQuery
         IQuery<PaginatedList<InventoryProductDto>>,
         ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of(
+        "code",
+        "categoryName",
+        "storeName",
+        "grossWeight",
+        "netWeight",
+        "state"
+    );
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public int InventoryStockId { get; init; }
     public InventoryScanProductType ProductType { get; init; }
     public string? CategoryName { get; init; }
@@ -25,6 +37,7 @@ public sealed record GetInventoryScanProductsQuery
 
 internal sealed class GetInventoryScanProductsQueryHandler(
     IApplicationDbContext dbContext,
+    ICurrentUser currentUser,
     ICloudFrontSigningService cfSigningService
 ) : IQueryHandler<GetInventoryScanProductsQuery, PaginatedList<InventoryProductDto>>
 {
@@ -33,15 +46,19 @@ internal sealed class GetInventoryScanProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var page = await BuildQuery(request).PageByAsync(request, cancellationToken);
-
+        // Asked before the rows, not after: the snapshots carry no store rule of their own, so another
+        // branch's scan id would otherwise read back that branch's codes, weights and missing pieces.
+        // A scan the caller may not open answers exactly as one that does not exist.
         if (
-            page.TotalCount == 0
-            && !await dbContext.InventoryStocks.AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken)
+            !await dbContext
+                .InventoryStocks.Accessible(currentUser)
+                .AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken)
         )
             return Result.Failure<PaginatedList<InventoryProductDto>>(
                 InventoryStockErrors.NotFound(request.InventoryStockId)
             );
+
+        var page = await BuildQuery(request).PageByAsync(request, cancellationToken);
 
         var names = await dbContext.Users.ResolveAsync(page.Items.Select(i => i.ScannedByUserId), cancellationToken);
 
@@ -75,6 +92,8 @@ internal sealed class GetInventoryScanProductsQueryHandler(
             .InventoryStockDetails.AsNoTracking()
             .Where(d => d.InventoryStockId == r.InventoryStockId);
 
+        // One row a product — the snapshot's key and the detail's are both (scan, product) — and the row
+        // carries no id of its own, so the product's is what ends the sort.
         return (
             from s in filtered
                 .WhereIf(r.CategoryName, s => s.CategoryName.Contains(r.CategoryName!))
@@ -105,7 +124,7 @@ internal sealed class GetInventoryScanProductsQueryHandler(
                 // report template does not offer it as a sort column.
                 ScannedByUserId = d.CreatedBy,
             }
-        ).OrderBy(r.OrderBy ?? "Code");
+        ).OrderBy(r.OrderBy ?? "code", GetInventoryScanProductsQuery.Sorts, nameof(InventoryProductDto.ProductId));
     }
 
     private IQueryable<InventoryStockProductSnapshot> FilterFoundOrMissing(

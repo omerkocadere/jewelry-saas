@@ -95,7 +95,11 @@ public class SaleProfitTests
             settlement.Of(asset, quantity)
         );
 
-    private static SaleDocumentTender Cash(decimal amount, FineSettlement settlement, SaleTenderCardTerms? card = null) =>
+    private static SaleDocumentTender Cash(
+        decimal amount,
+        FineSettlement settlement,
+        SaleTenderCardTerms? card = null
+    ) =>
         SaleDocumentTender.Take(
             card is null ? TenderKind.Cash : TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
@@ -110,8 +114,8 @@ public class SaleProfitTests
     /// <summary>2,60 gr of 14 ayar hurda, settled for <paramref name="agreed"/> as a lot.</summary>
     private static SaleDocumentTender Scrap(decimal agreed, FineSettlement settlement) =>
         SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, quantity: 2.60m, price: agreed),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             settlement,
@@ -136,7 +140,7 @@ public class SaleProfitTests
             documentNo: "F-2026-000418",
             storeId: 1,
             vaultId: 2,
-            customerId: totals.IsSettled ? null : 5,
+            counterpartyId: totals.IsSettled ? null : 5,
             currency: currency,
             kind: kind,
             items: items,
@@ -569,8 +573,8 @@ public class SaleProfitTests
         var outage = Gold(Board(goldInTry: false));
 
         var hurda = SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, 2.60m, 11_375m),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             outage
@@ -597,7 +601,7 @@ public class SaleProfitTests
             "F-2026-000419",
             1,
             2,
-            customerId: 5,
+            counterpartyId: 5,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             [ring],
@@ -639,7 +643,7 @@ public class SaleProfitTests
         SaleItemInput[] items,
         SaleTenderInput[] tenders,
         SettlementUnit? residualUnit = null
-    ) => new(2, 5, DisplayCurrency.TRY, residualUnit, null, null, items, tenders);
+    ) => new(2, 5, DisplayCurrency.TRY, residualUnit, null, null, items, tenders, Guid.NewGuid());
 
     private static Result<SaleKind> Classify(CompleteSaleDocumentCommand command) =>
         CompleteSaleDocumentCommandHandler.Classify(command, Shelf);
@@ -718,7 +722,7 @@ public class SaleProfitTests
     public void AWatchPaidForInHurda_IsRefused()
     {
         var hurda = new SaleTenderInput(
-            TenderKind.ScrapGold,
+            TenderKind.Gold,
             null,
             Karat.Karat14,
             null,
@@ -738,7 +742,17 @@ public class SaleProfitTests
     [Fact]
     public void ADrawerCeyrekBesideAWatch_IsRefused()
     {
-        var ceyrek = new SaleItemInput(null, ValuableKind.GoldCoin, null, null, CeyrekId, 1m, PriceBasis.PerUnit, 11_375m, null);
+        var ceyrek = new SaleItemInput(
+            null,
+            ValuableKind.GoldCoin,
+            null,
+            null,
+            CeyrekId,
+            1m,
+            PriceBasis.PerUnit,
+            11_375m,
+            null
+        );
 
         var kind = Classify(Fis([ShelfItem(3), ceyrek], [CashIn(12_375m)]));
 
@@ -756,7 +770,17 @@ public class SaleProfitTests
     [Fact]
     public void AFisOfNothingButMoney_IsAGoldFis()
     {
-        var change = new SaleItemInput(null, ValuableKind.Cash, SettlementUnit.TRY, null, null, 400m, PriceBasis.PerUnit, 1m, null);
+        var change = new SaleItemInput(
+            null,
+            ValuableKind.Cash,
+            SettlementUnit.TRY,
+            null,
+            null,
+            400m,
+            PriceBasis.PerUnit,
+            1m,
+            null
+        );
 
         Assert.Equal(SaleKind.Gold, Classify(Fis([change], [CashIn(400m)])).Value);
     }

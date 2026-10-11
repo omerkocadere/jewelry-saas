@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
+import { hasEarlierScreen } from '@core/utils/earlier-screen';
 import { ButtonDirective } from 'primeng/button';
 
 /** Where a back arrow points — anything `routerLink` accepts. */
@@ -76,11 +77,13 @@ export class PageHeader {
   readonly backTo = input<BackTarget>();
 
   /**
-   * Steps back through history instead, falling back to {@link backTo} when there is nowhere to step.
+   * Steps back through history instead, falling back to {@link backTo} when the app has no earlier
+   * screen to step to — a link opened cold, or a reload.
    *
    * <p>For the screen reachable from more than one place — AI Studio's inspirations, opened from both
-   * the create page and the library — where a fixed link strands whoever came from the other one.
-   * Everywhere else the parent is a fact about the route and the plain link is the better control.</p>
+   * the create page and the library; the customer card, opened from five lists — where a fixed link
+   * strands whoever came from the other one. Everywhere else the parent is a fact about the route and
+   * the plain link is the better control.</p>
    */
   readonly preferHistory = input(false, { transform: booleanAttribute });
 
@@ -108,8 +111,9 @@ export class PageHeader {
 
   protected readonly actionsClass = computed(() => ACTIONS_CLASS[this.stackUntil()]);
 
+  /** History when the app has an earlier screen to step to, the parent link when it has none. */
   protected goBack(fallback: BackTarget): void {
-    if (globalThis.history.length > 1) {
+    if (hasEarlierScreen(this.location)) {
       this.location.back();
       return;
     }

@@ -1,0 +1,175 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('reports.stock.title')"
+    [subtitle]="t('reports.stock.subtitle')"
+    tagline
+  >
+    <ng-template #actions>
+      <app-report-toolbar [refreshing]="reportResource.isLoading()" (refresh)="refresh()" />
+    </ng-template>
+  </app-page-header>
+
+  <!-- The report first, and only then whether a request is out: a refresh keeps the report it is
+       replacing, so the page stays as it is under the spinning button rather than falling back to
+       skeletons and being built again. -->
+
+  <!-- Empty State -->
+  @if (report()?.totalProducts === 0) {
+    <app-empty-state
+      icon="pi pi-chart-bar"
+      [title]="t('reports.noData')"
+      [message]="t('reports.noDataSubtitle')"
+    />
+  }
+
+  <!-- Report Content -->
+  @else if (report(); as r) {
+    <!-- Summary Cards Row -->
+    <div class="flex flex-col gap-2 mb-6">
+      <!-- Keeps the heading levels contiguous under the page `h1`: the tiles' own titles are
+           headings, and without this they would follow it directly. -->
+      <h2 class="text-lg font-semibold text-color mb-2">{{ t('reports.inventorySection') }}</h2>
+
+      <!-- Two to four tiles: silver and fixed-cost drop out entirely when a tenant has none, so the
+           column count follows the count — see `CardGrid`. -->
+      <div [appCardGrid]="summaryCards().length">
+        @for (card of summaryCards(); track card.title) {
+          <app-summary-card [data]="card" />
+        }
+      </div>
+
+      <!-- A record somebody has to finish, and only that: a FixedCost piece has no metal by its
+           nature and is counted as stock on its own card, not apologised for here. -->
+      @if (incompleteProducts() > 0) {
+        <p class="text-sm text-muted-color flex items-center gap-1.5">
+          <i class="pi pi-info-circle text-xs"></i>
+          {{ t('reports.incompleteProductsNote', { count: incompleteProductsLabel() }) }}
+        </p>
+      }
+    </div>
+
+    <!-- ============================================================
+         Stock health — the actionable half of the inventory section, so it sits above the
+         distributions rather than after them. `Product.Created` is read nowhere else in the app.
+         ============================================================ -->
+    <div class="space-y-4 mb-6">
+      <h2 class="text-lg font-semibold text-color">{{ t('reports.stockHealthSection') }}</h2>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <app-stock-age-panel
+          [buckets]="r.stockAgeBuckets"
+          [oldest]="r.oldestProducts"
+          [totalProducts]="r.totalProducts"
+        />
+
+        <app-supply-table [rows]="coverageRows()" />
+      </div>
+    </div>
+
+    <!-- Charts (2 Column Grid on Large Screens)
+         The section heading is not decoration: the cards' own titles are headings, and without one
+         above them they followed the page `h1` directly — a two-level jump that axe reports as
+         `heading-order`. Same shape as the Detailed Statistics block below. -->
+    @if (hasCharts()) {
+      <div class="space-y-4 mb-6">
+        <h2 class="text-lg font-semibold text-color">{{ t('reports.distributions') }}</h2>
+
+        <!-- Gold purity, silver purity, category, store — whichever of those the tenant has data
+             for. The component decides which survive; see `chartConfigs`. -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          @for (config of chartConfigs(); track config.title) {
+            <app-chart-card [config]="config" />
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Detail Tables -->
+    <div class="space-y-6">
+      <!-- Header -->
+      <div>
+        <h2 class="text-lg font-semibold text-color mb-1">{{ t('reports.detailedStats') }}</h2>
+        <p class="text-muted-color text-sm">
+          {{ t('reports.columnTableSort') }}
+        </p>
+      </div>
+
+      <!-- All Tables (Side by Side on Large Screens) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Gold Purity Table -->
+        <app-purity-table
+          [title]="t('reports.tableByGoldPurity')"
+          [rows]="goldPurityTableData()"
+          [fineCostColumnLabel]="t('reports.columnPureGold')"
+          [totalProducts]="goldPurityTotalProducts()"
+          [totalGrossGrams]="r.totalGrossGoldGrams"
+          [totalFineCostGrams]="r.totalFineCostGoldGrams"
+        />
+
+        <!-- Silver Purity Table (only shown when silver products exist) -->
+        @if (silverPurityTableData().length > 0) {
+          <app-purity-table
+            [title]="t('reports.tableBySilverPurity')"
+            [rows]="silverPurityTableData()"
+            [fineCostColumnLabel]="t('reports.columnPureSilver')"
+            [totalProducts]="silverPurityTotalProducts()"
+            [totalGrossGrams]="r.totalGrossSilverGrams"
+            [totalFineCostGrams]="r.totalFineCostSilverGrams"
+          />
+        }
+
+        <!-- Category Table -->
+        <app-distribution-table
+          [title]="t('reports.tableByCategory')"
+          [rows]="categoryTableData()"
+          [firstColumnLabel]="t('reports.columnCategory')"
+          firstColumnField="categoryName"
+          [hasSilver]="hasSilver()"
+          [totalProducts]="r.totalProducts"
+          [totalGrossGold]="r.totalGrossGoldGrams"
+          [totalGrossSilver]="r.totalGrossSilverGrams"
+          [totalFineCostGold]="r.totalFineCostGoldGrams"
+          [totalFineCostSilver]="r.totalFineCostSilverGrams"
+        />
+
+        <!-- Store Table (Only visible when viewing all stores) -->
+        @if (!isStoreFiltered()) {
+          <app-distribution-table
+            [title]="t('reports.tableByStore')"
+            [rows]="storeTableData()"
+            [firstColumnLabel]="t('reports.columnStore')"
+            firstColumnField="storeName"
+            [hasSilver]="hasSilver()"
+            [totalProducts]="r.totalProducts"
+            [totalGrossGold]="r.totalGrossGoldGrams"
+            [totalGrossSilver]="r.totalGrossSilverGrams"
+            [totalFineCostGold]="r.totalFineCostGoldGrams"
+            [totalFineCostSilver]="r.totalFineCostSilverGrams"
+          />
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Error State -->
+  @else if (hasError()) {
+    <app-load-error
+      [message]="t('reports.errorTitle') + ' ' + t('reports.errorDetail')"
+      (retry)="refresh()"
+    />
+  }
+
+  <!-- Loading State -->
+  @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <p-skeleton height="400px" />
+      <p-skeleton height="400px" />
+    </div>
+  }
+</div>

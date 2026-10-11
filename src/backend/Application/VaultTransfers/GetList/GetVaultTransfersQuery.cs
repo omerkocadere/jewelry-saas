@@ -9,20 +9,46 @@ namespace KuyumSmart.Application.VaultTransfers.GetList;
 /// <summary>
 /// Transfers touching the drawers this user may work, newest first.
 /// </summary>
-/// <param name="VaultId">
-/// Narrows to one drawer, either end of it. Left null the list covers every drawer the user reaches,
-/// which is what the "bekleyenler" screen wants — a seller who works three drawers has one list, not
-/// three.
+/// <param name="SourceVaultId">
+/// Narrows to the drawers value left from, and <paramref name="TargetVaultId"/> to the ones it went to —
+/// two filters rather than one "either end", because the screen asks "from where" and "to where"
+/// separately, as the product transfers screen asks of its stores. Left null the list covers every
+/// drawer the user reaches: a seller who works three drawers has one list, not three.
+/// </param>
+/// <param name="InitiatedByUserIds">
+/// Who started the transfer, any of these. Empty or null is no filter, never "nobody".
+/// </param>
+/// <param name="ReviewedByUserIds">
+/// Who accepted, refused or took it back, any of these. A transfer still pending has no reviewer and is
+/// left out once one is named.
+/// </param>
+/// <param name="AwaitingMyReview">
+/// Only the pending transfers this user may accept or refuse: they work the target drawer (or are an
+/// admin) and did not start it themselves — the same three facts <c>ReviewVaultTransferCommand</c>
+/// decides on, so the menu's badge never counts one the review would refuse. An admin may accept their
+/// own, as the review allows. The rule is <see cref="VaultTransferAccess.ReviewRefusal"/>, said here once
+/// more in SQL because a page and its count are cut by the database: every row it keeps carries
+/// <see cref="VaultTransferDto.CanReview"/>, and a test holds the two to each other.
 /// </param>
 public sealed record GetVaultTransfersQuery : QueryParamsBase, IQuery<PaginatedList<VaultTransferDto>>, ITenantScoped
 {
-    public int? VaultId { get; init; }
+    public int? SourceVaultId { get; init; }
+
+    public int? TargetVaultId { get; init; }
 
     public VaultTransferStatus? Status { get; init; }
 
     public DateTimeOffset? From { get; init; }
 
     public DateTimeOffset? To { get; init; }
+
+    // Multi-select filters — null or empty array means "no filter".
+    public int[]? InitiatedByUserIds { get; init; }
+
+    public int[]? ReviewedByUserIds { get; init; }
+
+    /// <remarks>Nullable so the client may leave it out: a plain bool is a required field in the contract.</remarks>
+    public bool? AwaitingMyReview { get; init; }
 }
 
 internal sealed class GetVaultTransfersQueryHandler(
@@ -42,15 +68,27 @@ internal sealed class GetVaultTransfersQueryHandler(
         var reachable = context.Vaults.OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
         var toExclusive = request.To?.EndOfDayExclusive();
+        var userId = currentUser.UserId;
+        var isAdmin = currentUser.IsAnyAdmin;
 
         var query = context
             .VaultTransfers.AsNoTracking()
             .Where(t => reachable.Contains(t.SourceVaultId) || reachable.Contains(t.TargetVaultId))
-            .WhereIf(
-                request.VaultId,
-                t => t.SourceVaultId == request.VaultId!.Value || t.TargetVaultId == request.VaultId.Value
-            )
+            .WhereIf(request.SourceVaultId, t => t.SourceVaultId == request.SourceVaultId!.Value)
+            .WhereIf(request.TargetVaultId, t => t.TargetVaultId == request.TargetVaultId!.Value)
             .WhereIf(request.Status, t => t.Status == request.Status!.Value)
+            .WhereIf(request.InitiatedByUserIds, t => request.InitiatedByUserIds!.Contains(t.CreatedBy!.Value))
+            .WhereIf(request.ReviewedByUserIds, t => request.ReviewedByUserIds!.Contains(t.ReviewedByUserId!.Value))
+            // `reachable` is VaultAccess's own rule, so "I work the target" is not restated here.
+            .WhereIf(
+                // `is true`, not the nullable overload: that one would filter on an explicit false too.
+                request.AwaitingMyReview
+                    is true,
+                t =>
+                    t.Status == VaultTransferStatus.Pending
+                    && reachable.Contains(t.TargetVaultId)
+                    && (isAdmin || t.CreatedBy != userId)
+            )
             .WhereIf(request.From, t => t.OccurredAt >= request.From!.Value)
             .WhereIf(toExclusive, t => t.OccurredAt < toExclusive!.Value);
 
@@ -71,12 +109,15 @@ internal sealed class GetVaultTransfersQueryHandler(
                 t.ReviewedByUserId,
                 t.ReviewedAt,
                 t.ReviewNote,
+                // Answered with the row: what the reader may do with each transfer needs it, and a read
+                // per row would be the page's size in round trips.
+                reachable.Contains(t.TargetVaultId),
                 t.Items.Select(i => new VaultTransferLineRow(i.Kind, i.Currency, i.Purity, i.GoldCoinId, i.Quantity))
                     .ToList()
             ))
             .PageByAsync(request, cancellationToken);
 
-        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, valuer, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, valuer, currentUser, cancellationToken);
 
         return Result.Success(page.Map(row => mapped[row.Id]));
     }

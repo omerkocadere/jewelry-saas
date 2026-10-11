@@ -1,6 +1,6 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min } from '@angular/forms/signals';
+import { form, maxLength } from '@angular/forms/signals';
 import type {
   CreateSubscriptionPlanCommand,
   SubscriptionPlanDto,
@@ -11,8 +11,7 @@ import { TENANT_MODULES, type TenantModule } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { SettlementPipe } from '@shared/money';
+import { SIGNAL_FORM, atLeast, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -26,9 +25,12 @@ import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 import { moduleBoxes, selectedModules, unknownModules } from './plan-modules';
 
+/**
+ * What a plan is: a name, what it opens, and how many products a shop on it may hold. No price — what
+ * a shop pays is agreed shop by shop and typed as its period is opened.
+ */
 interface PlanFormModel {
   name: string;
-  pricePerSeat: number | null;
   defaultProductLimit: number | null;
   /**
    * One box per module — a plan is the counter, the online orders, or both. Named for the command's
@@ -42,7 +44,6 @@ interface PlanFormModel {
   templateUrl: './subscription-plans.html',
   imports: [
     AppDialog,
-    SettlementPipe,
     SIGNAL_FORM,
     EmptyState,
     PageHeader,
@@ -60,7 +61,7 @@ interface PlanFormModel {
 })
 export class SubscriptionPlans {
   private readonly api = inject(SubscriptionPlansService);
-  /** App locale (bootstrap-resolved to the active language) for the locale-aware price input. */
+  /** App locale (bootstrap-resolved to the active language) for the locale-aware number input. */
   protected readonly locale = inject(LOCALE_ID);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
@@ -94,7 +95,6 @@ export class SubscriptionPlans {
       const plan = this.editing();
       return {
         name: plan?.name ?? '',
-        pricePerSeat: plan?.pricePerSeat ?? null,
         defaultProductLimit: plan?.defaultProductLimit ?? null,
         // A new plan starts on the counter — the plan most shops buy; the online orders are the add.
         enabledModules: moduleBoxes(plan?.enabledModules ?? ['Core']),
@@ -110,14 +110,13 @@ export class SubscriptionPlans {
       requiredWhenTouched(path.name);
       maxLength(path.name, 100);
 
-      requiredWhenTouched(path.pricePerSeat);
-      // The server says `GreaterThan(0m)`; a cent is the smallest amount a two-decimal currency
-      // input can produce. The old form's floor of 1 was its own invention and rejected valid prices.
-      min(path.pricePerSeat, 0.01);
-
       // Empty means unlimited, which is why there is no `required` here — the server's own rule is
       // `GreaterThan(0).When(DefaultProductLimit.HasValue)`.
-      min(path.defaultProductLimit, 1);
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a typed 0 into the
+      // bound as focus leaves it — a plan limited to one product that nobody typed. The box keeps
+      // `[min]="0"`, which only keeps the minus sign out.
+      atLeast(path.defaultProductLimit, 1);
 
       // No client rule on the module boxes: the one illegal combination — neither ticked — goes out as
       // an empty list, is refused by the server, and its message lands on the field's own error, under
@@ -126,13 +125,11 @@ export class SubscriptionPlans {
     {
       submission: {
         action: async (field) => {
-          const { name, pricePerSeat, defaultProductLimit, enabledModules } = this.draft();
+          const { name, defaultProductLimit, enabledModules } = this.draft();
 
           const shared = {
             name,
             enabledModules: selectedModules(enabledModules, this.carriedModules()),
-            // Non-null by validation — `submit()` touches the tree before it reads validity.
-            pricePerSeat: pricePerSeat!,
             defaultProductLimit,
           };
 

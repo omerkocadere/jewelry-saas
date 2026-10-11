@@ -23,7 +23,10 @@ describe('SellerLimits', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: { isAnyAdmin } },
-        { provide: LookupData, useValue: { tenantSettings: () => ({ sellerLatitudePercent: latitude() }) } },
+        {
+          provide: LookupData,
+          useValue: { tenantSettings: () => ({ sellerLatitudePercent: latitude() }) },
+        },
       ],
     });
   });
@@ -41,6 +44,16 @@ describe('SellerLimits', () => {
 
     expect(limits().floorUnder(12_467)).toBe(11_220.3);
     expect(limits().ceilingOver(68_950)).toBe(75_845);
+  });
+
+  it('works the floor from the label the counter printed, which is the one the server judges', () => {
+    // A piece worth 12.467,114 is labelled ₺12.467,11, and that printed figure is what a basket line
+    // carries here and what `PriceLines.ForProduct` hands the server's policy. Less 10% it is
+    // 11.220,399, floored by both to 11.220,39. Worked from the unrounded label the server held
+    // 11.220,40, and refused a seller the floor this printed.
+    latitude.set(10);
+
+    expect(limits().floorUnder(12_467.11)).toBe(11_220.39);
   });
 
   it('rounds outward, so a figure the counter prints is a figure the server takes', () => {

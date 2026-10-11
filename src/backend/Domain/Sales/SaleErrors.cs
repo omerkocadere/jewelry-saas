@@ -4,8 +4,7 @@ namespace KuyumSmart.Domain.Sales;
 
 public static class SaleErrors
 {
-    public static Error NotFound(int id) =>
-        Error.NotFound("Sale.Get.NotFound", "Sale document {0} was not found.", id);
+    public static Error NotFound(int id) => Error.NotFound("Sale.Get.NotFound", "Sale document {0} was not found.", id);
 
     /// <summary>
     /// The document does not settle and names no customer.
@@ -15,8 +14,8 @@ public static class SaleErrors
     /// with nobody's name on it cannot be collected, chased, or shown to anyone. Validation rather
     /// than conflict — there is a field to fill in, and the POS screen puts the cursor in it.
     /// </remarks>
-    public static readonly Error CustomerRequiredForCredit = Error.Validation(
-        "Sale.CustomerRequiredForCredit",
+    public static readonly Error CounterpartyRequiredForCredit = Error.Validation(
+        "Sale.CounterpartyRequiredForCredit",
         "A document that does not settle in full must name a customer."
     );
 
@@ -118,6 +117,19 @@ public static class SaleErrors
         "A residual can only be carried in the document's own currency or in fine grams."
     );
 
+    /// <summary>
+    /// The residual, turned into fine grams, is less than the ledger can hold
+    /// (<see cref="LedgerResidual.IsNothingOnTheLedger"/>).
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than posted as nothing or quietly dropped: the money is still owed, and in the
+    /// document's own currency the ledger can say so.
+    /// </remarks>
+    public static readonly Error ResidualTooSmallForMetal = Error.Validation(
+        "Sale.ResidualTooSmallForMetal",
+        "The residual is too small to be carried in fine grams. Leave it in the document's own currency."
+    );
+
     /// <summary>The account still has transfers pointing at it, so it is closed rather than removed.</summary>
     public static readonly Error BankAccountInUse = Error.Conflict(
         "BankAccount.InUse",
@@ -172,6 +184,21 @@ public static class SaleErrors
             "The most you may pay on this line is {0:N2} {1}.",
             ceiling,
             currency
+        );
+
+    /// <summary>A barcoded piece with no label came in at nothing.</summary>
+    /// <remarks>
+    /// With no rate to price it by, a piece has no label and no cost to judge a price against, so the
+    /// policy lets any price stand — a ₺0,00 one included, which is no agreement at all, only a box nobody
+    /// typed in. Refused for every role: the till never sends it (<c>ProductLineDialog</c> opens on an empty
+    /// box), so a zero here is a script or a mistake. A labelled piece an owner gives away may still go
+    /// for nothing.
+    /// </remarks>
+    public static Error UnlabelledPieceAtZero(string? productCode) =>
+        Error.Validation(
+            "Sale.Price.UnlabelledPieceAtZero",
+            "{0} has no label price, so it cannot go on the fiş for nothing. Type the price agreed.",
+            productCode ?? "?"
         );
 
     /// <summary>The shop would lose on these lines, and nobody has said they mean it.</summary>

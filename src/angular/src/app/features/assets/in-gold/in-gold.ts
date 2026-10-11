@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { FinePipe } from '@shared/money';
+import { FinePipe, GramPipe } from '@shared/money';
 
 /**
  * One line of money's has at today's rate, under its amount — or "kur yok" where nothing could say.
@@ -11,13 +11,18 @@ import { FinePipe } from '@shared/money';
  */
 @Component({
   selector: 'app-in-gold',
-  imports: [FinePipe],
+  imports: [FinePipe, GramPipe],
   host: { class: 'text-muted-color flex items-baseline gap-1.5 text-sm tabular-nums' },
   template: `
     @if (fine() !== null) {
       <i class="pi pi-sync text-xs" aria-hidden="true"></i>
       <span class="sr-only">{{ t('vault.floatsWithRate') }}</span>
-      ≈ {{ fine() | fine: 'PureGoldGram' }}
+      ≈
+      @if (bare()) {
+        {{ fine() | gram }}
+      } @else {
+        {{ fine() | fine: 'PureGoldGram' }}
+      }
     } @else {
       {{ t('vault.noRate') }}
     }
@@ -28,4 +33,10 @@ export class InGold {
 
   /** Has altın at today's rate; <code>null</code> when no rate could value it. */
   readonly fine = input.required<number | null>();
+
+  /**
+   * The figure without its unit, for a column whose heading names it — the dashboard's lists and the
+   * kasa lists print has this way, so a column reads as numbers down it.
+   */
+  readonly bare = input(false);
 }

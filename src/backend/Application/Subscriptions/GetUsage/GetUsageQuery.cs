@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Subscriptions.GetUsage;
 
-public sealed record GetUsageQuery(int TenantId) : IQuery<UsageInfoDto>;
+public sealed record GetUsageQuery(int TenantId) : IQuery<UsageInfoDto>, ITenantScoped, IOpenToSuperAdmin;
 
 public sealed class GetUsageQueryHandler(
     IApplicationDbContext dbContext,

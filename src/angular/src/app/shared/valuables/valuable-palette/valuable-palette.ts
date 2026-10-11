@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, output } from '@angular/core';
-import type { DisplayCurrency, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { formatMoney } from '@shared/money';
 import { ButtonDirective } from 'primeng/button';
@@ -15,6 +15,7 @@ import {
   valuablesOf,
   type ValuablePrices,
   type ValuableRef,
+  type ValuableShelf,
   type ValuableStock,
 } from '../valuable';
 import { valuableKey } from '../valuable-key';
@@ -96,7 +97,12 @@ export class ValuablePalette {
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  readonly kind = input.required<ValuableKind>();
+  /**
+   * The shelf whose tiles to draw. The counter's giving side passes `givenShelf(kind)`, which holds
+   * gold at gram altın's karat alone; its taking side and the drawer dialogs name the kind, or the half
+   * of gold a button stands for.
+   */
+  readonly shelf = input.required<ValuableShelf>();
 
   /**
    * What can still be given — pass it only on a screen that is spending. Absent, nothing is greyed
@@ -128,7 +134,7 @@ export class ValuablePalette {
   readonly picked = output<ValuableRef>();
 
   private readonly tiles = computed(() =>
-    paletteTiles(valuablesOf(this.kind(), this.catalog.selectableCoins()), {
+    paletteTiles(valuablesOf(this.shelf(), this.catalog.selectableCoins()), {
       stock: this.stock(),
       added: this.added(),
       replaces: this.replaces() ?? this.added(),
@@ -136,8 +142,8 @@ export class ValuablePalette {
     }),
   );
 
-  /** Closed again whenever the tray moves to another kind. */
-  protected readonly showHidden = linkedSignal({ source: this.kind, computation: () => false });
+  /** Closed again whenever the tray moves to another shelf. */
+  protected readonly showHidden = linkedSignal({ source: this.shelf, computation: () => false });
 
   protected readonly hiddenCount = computed(() => this.tiles().hidden.length);
 

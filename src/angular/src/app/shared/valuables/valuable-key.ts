@@ -1,7 +1,7 @@
 import type { ValuableRef } from './valuable';
 
 /**
- * One valuable as a single string — `Cash:USD`, `GoldCoin:5`, `ScrapGold:22K` — for what needs a
+ * One valuable as a single string — `Cash:USD`, `GoldCoin:5`, `Gold:22K` — for what needs a
  * key rather than an object: a tile's `track`, its `data-valuable`, a test finding it.
  *
  * <p><b>A whole valuable, never a half.</b> The kind and its one detail travel together, so 22K scrap

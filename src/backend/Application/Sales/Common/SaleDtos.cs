@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
@@ -73,13 +74,17 @@ public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
 /// Where <paramref name="PureGoldRate"/> came from — the feed, or somebody at the counter who typed
 /// it because the feed had nothing to say. <c>null</c> exactly where <paramref name="PureGoldRate"/> is.
 /// </param>
+/// <param name="Invoice">
+/// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
+/// invoice to show nor one to issue.
+/// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
     string DocumentNo,
     SaleDocumentStatus Status,
     DateTimeOffset OccurredAt,
-    int? CustomerId,
-    string? CustomerName,
+    int? CounterpartyId,
+    string? CounterpartyName,
     string VaultName,
     DisplayCurrency Currency,
     decimal ItemsTotal,
@@ -93,13 +98,14 @@ public sealed record SaleDocumentListItemDto(
     IReadOnlyList<ProfitAmountDto> Profits,
     bool? IsProfitUncomputed,
     decimal? PureGoldRate,
-    PureGoldRateSource? PureGoldRateSource
+    PureGoldRateSource? PureGoldRateSource,
+    SaleInvoiceBadgeDto? Invoice
 );
 
 /// <summary>A fiş in full.</summary>
-/// <param name="CustomerPhoneNumber">
+/// <param name="CounterpartyPhoneNumber">
 /// For the "send the fiş" button — carried here rather than fetched by the receipt screen. It comes off
-/// the same customer row <paramref name="CustomerName"/> does, so it is free.
+/// the same customer row <paramref name="CounterpartyName"/> does, so it is free.
 /// </param>
 /// <param name="Kind">Gold, silver or fixed-cost — the register <paramref name="Profits"/> is in.</param>
 /// <param name="CurrentAccountUnit">The register the residual was carried in — the document's money, or fine grams.</param>
@@ -128,6 +134,10 @@ public sealed record SaleDocumentListItemDto(
 /// Everything that crossed the counter, in the order the fiş reads: what left, what arrived, and what
 /// was left on the account. See <see cref="LegDto"/>.
 /// </param>
+/// <param name="Invoice">
+/// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
+/// invoice to show nor one to issue.
+/// </param>
 public sealed record SaleDocumentDto(
     int Id,
     string DocumentNo,
@@ -136,9 +146,9 @@ public sealed record SaleDocumentDto(
     int StoreId,
     int VaultId,
     string VaultName,
-    int? CustomerId,
-    string? CustomerName,
-    string? CustomerPhoneNumber,
+    int? CounterpartyId,
+    string? CounterpartyName,
+    string? CounterpartyPhoneNumber,
     DisplayCurrency Currency,
     SaleKind Kind,
     decimal ItemsTotal,
@@ -156,7 +166,8 @@ public sealed record SaleDocumentDto(
     string? Notes,
     DateTimeOffset? CancelledAt,
     string? CancelledByFullName,
-    IReadOnlyList<LegDto> Legs
+    IReadOnlyList<LegDto> Legs,
+    SaleInvoiceBadgeDto? Invoice
 );
 
 /// <summary>

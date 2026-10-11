@@ -25,7 +25,7 @@ public class SaleKindTests
         var kind = Kind(
             Product(PricingMode.GramBased, MetalType.Gold),
             SaleKinds.OfTender(TenderKind.Cash),
-            SaleKinds.OfTender(TenderKind.ScrapGold)
+            SaleKinds.OfTender(TenderKind.Gold)
         );
 
         Assert.Equal(SaleKind.Gold, kind.Value);
@@ -81,7 +81,7 @@ public class SaleKindTests
     {
         // The shop would be taking gold against a lira cost, and the document would owe a profit
         // figure in two units at once.
-        var kind = Kind(Product(PricingMode.FixedCost), SaleKinds.OfTender(TenderKind.ScrapGold));
+        var kind = Kind(Product(PricingMode.FixedCost), SaleKinds.OfTender(TenderKind.Gold));
 
         Assert.Equal(SaleErrors.MixedKinds, kind.Error);
     }
@@ -139,9 +139,8 @@ public class SaleKindTests
     /// A tender is classified by its substance, not by the button the seller pressed.
     /// </summary>
     [Theory]
-    [InlineData(TenderKind.ScrapGold, SaleKind.Gold)]
+    [InlineData(TenderKind.Gold, SaleKind.Gold)]
     [InlineData(TenderKind.GoldCoin, SaleKind.Gold)]
-    [InlineData(TenderKind.GoldBar, SaleKind.Gold)]
     [InlineData(TenderKind.SilverBar, SaleKind.Silver)]
     public void MetalTenders_NameTheirOwnRegister(TenderKind tender, SaleKind expected)
     {

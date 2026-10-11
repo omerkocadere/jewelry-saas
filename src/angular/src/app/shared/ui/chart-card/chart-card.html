@@ -29,6 +29,10 @@
     </div>
   </ng-template>
 
+  <!-- What the caller wants read before the plot — the period summary's headline figure, which the
+       chart beneath it only illustrates. -->
+  <ng-content select="[chartLead]" />
+
   <!-- Sideways scrolling, and only ever where the plot refuses to go below a readable density — see
        `minPlotWidth`. The page body still never scrolls sideways; this does.
 

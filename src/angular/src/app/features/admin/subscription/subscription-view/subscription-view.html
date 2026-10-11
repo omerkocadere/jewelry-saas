@@ -5,6 +5,7 @@
     [subtitle]="t('subscriptionView.subtitle')"
     icon="pi-credit-card"
     width="max-w-6xl"
+    height="h-176"
   >
     <ng-container *ngTemplateOutlet="subscriptionContent" />
   </app-dialog>
@@ -17,10 +18,11 @@
     >
       @if (sessionStore.isTenantAdmin()) {
         <ng-template #actions>
-          <button pButton>
-            <i class="pi pi-credit-card"></i>
+          <!-- A link, because it goes somewhere: the payment page, which is where paying is done. -->
+          <a pButton routerLink="/payment">
+            <i class="pi pi-credit-card" aria-hidden="true"></i>
             {{ t('subscriptionView.payButton') }}
-          </button>
+          </a>
         </ng-template>
       }
     </app-page-header>
@@ -111,19 +113,6 @@
                         {{ t('subscriptionView.billingCycleLabel') }} :
                       </div>
                       <div class="font-semibold">{{ data.billingCycle.label }}</div>
-                    </div>
-                  }
-                  @if (data.effectivePricePerSeat > 0 && sessionStore.isSuperAdmin()) {
-                    <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-muted-color">
-                        {{ t('subscriptionView.monthlyTotalLabel') }} :
-                      </div>
-                      <div class="font-semibold">
-                        {{
-                          data.monthlyNet ?? data.seatCount * data.effectivePricePerSeat
-                            | settlement: 'USD'
-                        }}{{ t('subscriptionView.previewPerMonth') }}
-                      </div>
                     </div>
                   }
                   @if (subscription()?.paidUntilDate) {
@@ -276,7 +265,7 @@
                       <th scope="col">{{ t('subscriptionView.periodStart') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodEnd') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodPlan') }}</th>
-                      <th scope="col">{{ t('subscriptionView.periodBreakdown') }}</th>
+                      <th scope="col">{{ t('subscriptionView.seatCountLabel') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodAmount') }}</th>
                     </tr>
                   </ng-template>
@@ -285,15 +274,7 @@
                       <td>{{ period.periodStart | date: 'longDate' }}</td>
                       <td>{{ period.periodEnd | date: 'longDate' }}</td>
                       <td>{{ period.planLabel }}</td>
-                      <td>
-                        @if (!period.isTrial) {
-                          {{ period.seatCountSnapshot }} ×
-                          {{ period.effectivePricePerSeatSnapshot | settlement: 'USD'
-                          }}{{ t('subscriptionView.previewPerMonth') }}
-                        } @else {
-                          —
-                        }
-                      </td>
+                      <td>{{ period.seatCountSnapshot }}</td>
                       <td>
                         {{
                           period.isTrial
@@ -336,6 +317,10 @@
               <form [formRoot]="paymentForm" class="space-y-4 mt-4">
                 <div>
                   <p-floatlabel variant="on">
+                    <!-- `[min]="0"`, here and on every number box of this screen, keeps the minus
+                         sign out and is all a box is told about a bound. The bounds themselves are
+                         the forms' (`atLeast` / `atMost`): handed to the box, a bound moves the
+                         typed figure to itself instead of refusing it. -->
                     <p-inputnumber
                       inputId="amount"
                       [formField]="paymentForm.amount"
@@ -343,6 +328,7 @@
                       currency="USD"
                       [locale]="locale"
                       [minFractionDigits]="2"
+                      [min]="0"
                     />
                     <label for="amount">{{ t('subscriptionView.amountLabel') }}</label>
                   </p-floatlabel>
@@ -352,7 +338,9 @@
                   />
                 </div>
 
-                <div class="flex items-start gap-3">
+                <!-- `flex-wrap`: at 375 px the box and the tick beside it are wider than the dialog, and
+                     the tick's label ran off its right edge. Wrapped, the tick sits under the box. -->
+                <div class="flex flex-wrap items-start gap-3">
                   <div>
                     @let periodUnit =
                       subscription()!.billingCycle === 'Monthly'
@@ -363,7 +351,7 @@
                         inputId="periodCount"
                         [formField]="paymentForm.periodCount"
                         [locale]="locale"
-                        (onInput)="onPeriodCountInput($event.value)"
+                        [min]="0"
                       />
                       <label for="periodCount">
                         {{ t('subscriptionView.periodCountLabel', { unit: periodUnit }) }}
@@ -382,7 +370,6 @@
                       inputId="isSupplementary"
                       [formField]="paymentForm.isSupplementary"
                       [binary]="true"
-                      (onChange)="onSupplementaryChange($event.checked)"
                     />
                     <label for="isSupplementary" class="text-sm cursor-pointer select-none">
                       {{ t('subscriptionView.isSupplementaryLabel') }}
@@ -391,7 +378,7 @@
                 </div>
 
                 <!-- Payment Preview -->
-                @if (paymentPreview()) {
+                @if (paymentPreview(); as preview) {
                   <div
                     class="bg-accent-primary-surface border border-accent-primary-surface-edge rounded-lg p-4"
                   >
@@ -403,7 +390,7 @@
                         </p>
 
                         <!-- Supplementary Payment Info -->
-                        @if (paymentPreview()!.isSupplementary) {
+                        @if (preview.isSupplementary) {
                           <div
                             class="bg-accent-info-surface border border-accent-info-surface-edge rounded p-2 mb-3"
                           >
@@ -417,7 +404,7 @@
                         }
 
                         <!-- Fresh Start Warning (Forgiveness) -->
-                        @if (paymentPreview()!.isFreshStart) {
+                        @if (preview.isFreshStart) {
                           <div
                             class="bg-accent-success-surface border border-accent-success-surface-edge rounded p-2 mb-3"
                           >
@@ -431,72 +418,44 @@
                         }
 
                         <div class="space-y-1 text-accent-primary">
-                          @if (sub.effectivePricePerSeat > 0) {
-                            <div
-                              class="flex justify-between border-b border-accent-primary-surface-edge pb-1"
-                            >
-                              <span>{{ t('subscriptionView.previewSeatBreakdown') }}:</span>
-                              <span class="font-medium">
-                                {{ sub.seatCount }} ×
-                                {{ sub.effectivePricePerSeat | settlement: 'USD' }}
-                                =
-                                {{ sub.seatCount * sub.effectivePricePerSeat | settlement: 'USD'
-                                }}{{ t('subscriptionView.previewPerMonth') }}
-                              </span>
-                            </div>
-                            @if (paymentPreview()!.monthlyDiscount > 0) {
-                              <div class="flex justify-between text-accent-primary">
-                                <span>{{ t('subscriptionView.previewDiscountLabel') }}:</span>
-                                <span class="font-medium">
-                                  −{{ paymentPreview()!.monthlyDiscount | settlement: 'USD'
-                                  }}{{ t('subscriptionView.previewPerMonth') }}
-                                </span>
-                              </div>
-                              <div
-                                class="flex justify-between border-b border-accent-primary-surface-edge pb-1"
-                              >
-                                <span>{{ t('subscriptionView.previewNetLabel') }}:</span>
-                                <span class="font-semibold text-accent-primary">
-                                  {{ paymentPreview()!.monthlyNet | settlement: 'USD'
-                                  }}{{ t('subscriptionView.previewPerMonth') }}
-                                </span>
-                              </div>
-                            }
-                          }
                           <div class="flex justify-between">
                             <span>{{ t('subscriptionView.previewPeriodCount') }}:</span>
                             <span class="font-medium">
-                              @if (paymentPreview()!.isSupplementary) {
+                              @if (preview.isSupplementary) {
                                 {{ t('subscriptionView.supplementaryLabel') }}
                               } @else {
-                                {{ paymentPreview()!.periodCount }}
+                                {{ preview.periodCount }}
                               }
                             </span>
                           </div>
-                          @if (!paymentPreview()!.isSupplementary) {
+                          @if (!preview.isSupplementary) {
                             <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewStartDate') }}:</span>
                               <span class="font-medium">{{
-                                paymentPreview()!.startDate | date: 'longDate'
+                                preview.startDate | date: 'longDate'
                               }}</span>
                             </div>
                             <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewEndDate') }}:</span>
                               <span class="font-medium">{{
-                                paymentPreview()!.newEndDate | date: 'longDate'
+                                preview.newEndDate | date: 'longDate'
                               }}</span>
                             </div>
-                            <div
-                              class="flex justify-between border-t border-accent-primary-surface-edge pt-2 mt-2"
-                            >
-                              <span class="font-semibold"
-                                >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
+                            <!-- How long is known as soon as the count is; what it comes to a month waits
+                                 for the amount, which arrives empty. -->
+                            @if (preview.perMonth !== null) {
+                              <div
+                                class="flex justify-between border-t border-accent-primary-surface-edge pt-2 mt-2"
                               >
-                              <span class="font-semibold text-lg"
-                                >{{ paymentPreview()!.perMonth | settlement: 'USD'
-                                }}{{ t('subscriptionView.previewPerMonth') }}</span
-                              >
-                            </div>
+                                <span class="font-semibold"
+                                  >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
+                                >
+                                <span class="font-semibold text-lg"
+                                  >{{ preview.perMonth | settlement: 'USD'
+                                  }}{{ t('subscriptionView.previewPerMonth') }}</span
+                                >
+                              </div>
+                            }
                           }
                         </div>
                       </div>
@@ -658,7 +617,7 @@
                 </div>
 
                 <!-- Override fields -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <p-floatlabel variant="on">
                       <p-inputnumber
@@ -666,6 +625,7 @@
                         [formField]="editForm.newSeatCount"
                         [showButtons]="true"
                         [locale]="locale"
+                        [min]="0"
                       />
                       <label for="newSeatCount">{{
                         t('subscriptionView.newSeatCountLabel')
@@ -682,29 +642,11 @@
                   <div>
                     <p-floatlabel variant="on">
                       <p-inputnumber
-                        inputId="monthlyDiscount"
-                        [formField]="editForm.monthlyDiscount"
-                        mode="currency"
-                        currency="USD"
-                        [locale]="locale"
-                        [minFractionDigits]="2"
-                      />
-                      <label for="monthlyDiscount">{{
-                        t('subscriptionView.monthlyDiscountLabel')
-                      }}</label>
-                    </p-floatlabel>
-                    <app-field-error
-                      [field]="editForm.monthlyDiscount"
-                      [label]="t('subscriptionView.monthlyDiscountLabel')"
-                    />
-                  </div>
-                  <div>
-                    <p-floatlabel variant="on">
-                      <p-inputnumber
                         inputId="productLimitOverride"
                         [formField]="editForm.productLimitOverride"
                         [showClear]="true"
                         [locale]="locale"
+                        [min]="0"
                       />
                       <label for="productLimitOverride">{{
                         t('subscriptionView.productLimitOverrideLabel')
@@ -729,7 +671,6 @@
                         <li>{{ t('subscriptionView.upgradeHint1') }}</li>
                         <li>{{ t('subscriptionView.upgradeHint2') }}</li>
                         <li>{{ t('subscriptionView.upgradeHint3') }}</li>
-                        <li>{{ t('subscriptionView.upgradeHint4') }}</li>
                       </ul>
                     </div>
                   </div>
@@ -898,6 +839,7 @@
               [showButtons]="true"
               class="w-full"
               [locale]="locale"
+              [min]="0"
             />
             <label for="seatCount">{{ t('subscriptionView.seatCountLabel') }}</label>
           </p-floatlabel>

@@ -47,7 +47,7 @@ public class VaultHoldingsTests
         // to, and not the buy margin either, which is a pricing decision with no business in a stock
         // figure. The spread between 900 and 916 is what the shop earns the moment the chain crosses the
         // counter, and the fiş books exactly this side of it.
-        var holdings = VaultHoldings.Of([(ValuableRef.ScrapGold(Karat.Karat22), 28.25m)], Board);
+        var holdings = VaultHoldings.Of([(ValuableRef.Gold(Karat.Karat22), 28.25m)], Board);
 
         Assert.Equal(25.425m, holdings.FineGoldGrams, precision: 3);
     }
@@ -57,7 +57,7 @@ public class VaultHoldingsTests
     {
         // The board answers the hallmark for a purity nobody configured, so a shop that has set nothing
         // counts its metal at what it is — it earns nothing, and it never trades at an accidental loss.
-        var holdings = VaultHoldings.Of([(ValuableRef.ScrapGold(Karat.Karat14), 10m)], Board);
+        var holdings = VaultHoldings.Of([(ValuableRef.Gold(Karat.Karat14), 10m)], Board);
 
         Assert.Equal(10m * Karat.Karat14.GetFineness(), holdings.FineGoldGrams, precision: 3);
     }
@@ -97,7 +97,7 @@ public class VaultHoldingsTests
         (ValuableRef Asset, decimal Quantity)[] drawer =
         [
             (ValuableRef.Coin(CeyrekId), 5m),
-            (ValuableRef.ScrapGold(Karat.Karat22), 28.25m),
+            (ValuableRef.Gold(Karat.Karat22), 28.25m),
             (ValuableRef.Cash(SettlementUnit.TRY), 12_400m),
         ];
 

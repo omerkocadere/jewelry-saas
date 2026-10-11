@@ -24,11 +24,6 @@ public sealed class CreateSubscriptionCommandValidator : AbstractValidator<Creat
             .WithMessage(localizer["Validation.Subscription.SeatCount.Invalid"])
             .WithName(localizer["PropertyName.SeatCount"]);
 
-        RuleFor(x => x.MonthlyDiscount)
-            .GreaterThanOrEqualTo(0m)
-            .WithMessage(localizer["Validation.Subscription.Discount.Invalid"])
-            .When(x => x.MonthlyDiscount.HasValue);
-
         RuleFor(x => x.ProductLimitOverride)
             .GreaterThan(0)
             .WithMessage(localizer["Validation.Subscription.ProductLimit.Invalid"])

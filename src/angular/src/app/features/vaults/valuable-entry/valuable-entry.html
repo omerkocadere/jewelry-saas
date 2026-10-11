@@ -1,19 +1,55 @@
-<app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
+<!-- Picking on the left; what has been added, and the note, on the right once the dialog is wide
+     enough for two columns. On a phone they stack, the list and the note last. The grid is a child
+     of the host, not the host: a container query measures the nearest container *above* the element
+     that asks it.
 
-@if (open(); as kind) {
-  <app-valuable-quick-add
-    [kind]="kind"
-    [stock]="remaining()"
-    [added]="added()"
-    [idPrefix]="idPrefix()"
-    (entered)="enter($event)"
-    (holdingChange)="boxHolding.set($event)"
-  />
-}
+     Built not to scroll on a laptop. The note sits beside the picking rather than under it, so the
+     left column is only what is being picked; and in two columns the tiles are shorter (`--tile-min-h`,
+     which the palette reads — a mouse, not a thumb, and the phone's single column keeps its full
+     height). A custom property rather than a descendant selector: the palette is a container itself,
+     so a container query on its tiles would measure the palette, not this dialog. Taller than that is
+     only a kind with many tiles, which a short window scrolls inside the dialog while its footer
+     stays put. A floor of height keeps the dialog from growing and shrinking as the tray changes — 34rem,
+     or what the dialog's own ceiling (90% of the window) leaves once its head, foot and the rows
+     above this are paid for, whichever is less, so the floor is never itself the scrollbar. Measured
+     in a browser at 1536x695 — a 1920 screen at 125% zoom — where 100dvh-17rem still scrolled by 8px. -->
+<div
+  class="grid gap-3 @3xl:grid-cols-[3fr_2fr] @3xl:items-start @3xl:gap-6 @3xl:[--tile-min-h:3rem]"
+>
+  <div class="flex min-w-0 flex-col gap-3 @3xl:min-h-[min(34rem,calc(90dvh-14rem))]">
+    <ng-content select="[entryTop]" />
 
-<app-valuable-line-list [lines]="lines()" (step)="step($event)" (remove)="remove($event)" />
+    <app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
 
-<!-- Why "kaydet" waits: the figure in the box is not on the list until it is added. -->
-@if (holding()) {
-  <p class="text-accent-warn text-sm">{{ t('valuable.palette.pending') }}</p>
-}
+    @if (open(); as shelf) {
+      @for (asked of [generation()]; track asked) {
+        <app-valuable-quick-add
+          [shelf]="shelf"
+          [stock]="remaining()"
+          [added]="added()"
+          [idPrefix]="idPrefix()"
+          [target]="target()"
+          (entered)="enter($event)"
+          (holdingChange)="boxHolding.set($event)"
+        />
+      }
+    }
+  </div>
+
+  <div class="flex min-w-0 flex-col gap-3">
+    <app-valuable-line-list
+      [lines]="lines()"
+      (step)="step($event)"
+      (remove)="remove($event)"
+      (edit)="edit($event)"
+    />
+
+    <!-- Why "kaydet" waits: the figure in the box is not on the list until it is added. The dialog
+         greys its button on `holdingChange`; a greyed button with nothing beside it says nothing. -->
+    @if (holding()) {
+      <p class="text-accent-warn text-sm">{{ t('valuable.palette.pending') }}</p>
+    }
+
+    <ng-content />
+  </div>
+</div>

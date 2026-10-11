@@ -6,7 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { IkasSearchMatch } from './ikasSearchMatch';
-import type { OrderInvoiceStateDto } from './orderInvoiceStateDto';
+import type { InvoiceStateDto } from './invoiceStateDto';
 
 export interface IkasOrderListItemDto {
   id: string;
@@ -28,5 +28,5 @@ export interface IkasOrderListItemDto {
   /** @nullable */
   customerEmail: string | null;
   matchedOn?: null | IkasSearchMatch;
-  invoice?: null | OrderInvoiceStateDto;
+  invoice?: null | InvoiceStateDto;
 }

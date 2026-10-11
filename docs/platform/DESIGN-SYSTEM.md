@@ -31,9 +31,14 @@ means the wrong name.
   `text` icon-only buttons; the pair reads as "change this" and "remove this", and a third colour in
   the cell means a third kind of thing. The pencil had drifted across `info` and `secondary` about
   evenly — eight one way, seven the other — which is the only reason it is written down. **A row that
-  opens something needs no "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` +
-  Enter, `customer-list` is the reference), and each action then wants `$event.stopPropagation()` or
-  editing also navigates.
+  opens something needs no "view" column, but it does need a real control.** The pointer may click
+  anywhere on the row (`cursor-pointer` + `(click)` on the `tr`); the keyboard and the screen reader get
+  a `<button type="button">` in the first cell — or a link, where the row opens a route — wrapping that
+  cell's own text plus an `sr-only` `common.viewDetails`, with `$event.stopPropagation()` on its click
+  so the row does not open it twice. Never `tabindex="0"` + Enter on the `tr`: a focusable row has no
+  role or name to announce and Space does nothing (WCAG 4.1.2). Never `role="button"` on it either — that
+  takes the row out of the table a screen reader walks. `transfers/transfer-list` is the reference, and
+  every other action in the row still wants `$event.stopPropagation()` or editing also opens.
 - **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
   Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.
   It is the only thing separating "Gram Altın" from "Gram Gümüş", which share a glyph on purpose.
@@ -71,8 +76,8 @@ means the wrong name.
 `text-sm`. Dense screens use the component's `size="small"`.
 
 **Kasa Hareketleri's desk table is the deliberate exception — the default size, not `small`.** Its
-first cell merges into a block spanning every leg of one transaction (`rowspan`), so a block with three
-or four lines already stacks several rows of text; `small`'s tighter padding crowds that stack rather
+leading cells (when, who, which transaction, its kind) merge into a block spanning every leg of one
+transaction (`rowspan`), so a block with three or four lines already stacks several rows of text; `small`'s tighter padding crowds that stack rather
 than reading as dense.
 
 **`text-sm` is the floor for anything read.** `text-xs` is for icon glyphs only — a `pi` sitting one
@@ -126,6 +131,7 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 | `<app-flag-select>`  | Any picker whose options carry a flag                      |
 | `<app-user-name>`    | A person's name where it is *reported*, not acted on       |
 | `<app-summary-card>` | A dashboard metric tile — one figure                       |
+| `<app-delta-badge>`  | A change drawn as arrow, figure and verdict — never by hand |
 | `<app-chart-card>`   | Every chart in the app                                     |
 | `[appCardGrid]`      | Any row of metric tiles — pass `tiles.length`              |
 | `alert-dot`          | The "something is waiting" dot (`styles.css`)              |
@@ -140,8 +146,7 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
   move against — and never red on a period still running (same #15). Never grey, and never a hue to tell
   two tiles apart: the title does that. `accent` is for
   a tile that *is* a state (a suspended subscription) and overrides the verdict. The shell is
-  `app-metric-tile`, which the leader tiles (a name where a number would be) share; `app-stat-card` alone
-  colours the words too.
+  `app-metric-tile`; `app-stat-card` alone colours the words too.
 - **`app-chart-card`** — a chart fits its card and does not scroll; `minPointWidth` is the one exception
   (a cell-by-cell grid swipes inside the card). **Never wrap a chart in your own `overflow-x-auto`** —
   ApexCharts measures its host once.
@@ -174,6 +179,7 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 | ------------------------------------------------------ | ----------------------------------------------------------- |
 | `title` · `subtitle` · `icon` · `editMode`             | the header — always `DialogHeader`                          |
 | `width`                                                | a Tailwind `max-w-*` token, never pixels                    |
+| `height`                                               | a Tailwind `h-*` token, only for a dialog of tabs — it keeps one height on every tab and scrolls inside |
 | `busy`                                                 | in flight — locks all four exits (X, Escape, Back, Cancel)  |
 | `autofocus`                                            | `false` only where a keystroke isn't typing (scanner input) |
 | `submitFor` + `submitLabel` (+ icon/severity/disabled) | the standard Cancel + Submit footer                         |
@@ -183,6 +189,9 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 - **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
   reaches only the submit; sharing one flag disables Cancel and traps the user.
 - Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- **Content between the `<app-dialog>` tags is built with its owner, open or not.** A child that holds
+  state — an entry panel with its open tray and half-typed box — keeps it across openings and shows it
+  again instead of what is saved. Wrap it in `@if (visible())` so each opening builds it fresh.
 - **Help is `<app-guide-drawer>` for a screen and `<app-explain>` for a figure — never `pTooltip`.**
   A tooltip opens on hover, and the jeweler this app is built for is holding a phone, so the
   explanation never appears on the screen that needs it most. The drawer answers "what is this screen
@@ -255,6 +264,17 @@ Only what no section above already states — the rest of this doc is the rule, 
 | `#hex` / `rgba()` in a template or component | a palette name or `color-mix()`     |
 | Raw palette colours on a button              | the `severity` prop                 |
 | A destructive action without confirmation    | `severity="danger"` behind a confirm |
+
+**A table that holds more than one item per page-row pages with a standalone `p-paginator`, never
+`[paginator]`.** With `[paginator]` on, `p-table` cuts `value` to `rows` items even when `[lazy]` — one
+page-row is taken to be one item. Kasa Hareketleri lists one item per *leg* of a transaction while the
+server pages by transaction, so the table's own paginator silently dropped the last transactions of a
+page. Bind `[(first)]` / `[(rows)]` on the `p-paginator`, as the table would have.
+
+**No per-field workaround for `p-inputnumber`'s number mask.** Taking out the leading digit of
+`3.000,00` leaves `000,00`, which the mask reads as 0 — PrimeNG's own behaviour, the same in every box,
+and no input changes it. Fixing it in one box would make that box differ from the rest; if it is ever
+fixed, it is fixed once for all of them.
 
 Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carries meaning.
 

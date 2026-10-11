@@ -10,6 +10,7 @@ import type { LegDto } from './legDto';
 import type { ProfitAmountDto } from './profitAmountDto';
 import type { PureGoldRateSource } from './pureGoldRateSource';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
+import type { SaleInvoiceBadgeDto } from './saleInvoiceBadgeDto';
 import type { SaleKind } from './saleKind';
 import type { SettlementUnit } from './settlementUnit';
 
@@ -22,11 +23,11 @@ export interface SaleDocumentDto {
   vaultId: number;
   vaultName: string;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   /** @nullable */
-  customerName: string | null;
+  counterpartyName: string | null;
   /** @nullable */
-  customerPhoneNumber: string | null;
+  counterpartyPhoneNumber: string | null;
   currency: DisplayCurrency;
   kind: SaleKind;
   itemsTotal: number;
@@ -52,4 +53,5 @@ export interface SaleDocumentDto {
   /** @nullable */
   cancelledByFullName: string | null;
   legs: LegDto[];
+  invoice: null | SaleInvoiceBadgeDto;
 }

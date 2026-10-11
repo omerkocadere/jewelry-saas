@@ -76,6 +76,8 @@ public sealed partial class SubscriptionStatusMiddleware(
         // The online orders — for a shop that bought only them, all there is to read. Connecting, replacing and
         // removing the store are writes, and stay closed.
         "/api/marketplace",
+        // How the shop invoices: read by the settings screen whatever the plan. Changing them is a write.
+        "/api/invoicing",
     ];
 
     public async Task InvokeAsync(

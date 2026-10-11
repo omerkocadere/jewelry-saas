@@ -20,6 +20,11 @@ public sealed record GetAiStudioInspirationsForCurationQuery
     : QueryParamsBase,
         IQuery<PaginatedList<AiStudioInspirationAdminDto>>
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("sortOrder", "title", "useCount", "id");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     /// <summary>Filter by listing state. Null = both listed and de-listed.</summary>
     public bool? IsActive { get; init; }
 }
@@ -40,7 +45,7 @@ internal sealed class GetAiStudioInspirationsForCurationQueryHandler(
             .WhereIf(request.IsActive, i => i.IsActive == request.IsActive!.Value)
             // Id trails SortOrder so the page boundary stays stable even in the instant between a reorder's two
             // writes, when two rows can briefly share a position.
-            .OrderBy(request.OrderBy ?? "SortOrder, Id")
+            .OrderBy(request.OrderBy ?? "sortOrder, id", GetAiStudioInspirationsForCurationQuery.Sorts)
             .Select(i => new AiStudioInspirationAdminDto
             {
                 Id = i.Id,

@@ -1,5 +1,7 @@
 using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Vaults;
@@ -9,8 +11,11 @@ namespace KuyumSmart.Application.Sales.GetSaleById;
 /// <summary>One fiş in full — every leg, and what it earned for a reader who may know.</summary>
 public sealed record GetSaleByIdQuery(int Id) : IQuery<SaleDocumentDto>, ITenantScoped;
 
-internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetSaleByIdQuery, SaleDocumentDto>
+internal sealed class GetSaleByIdQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    SaleInvoiceBadges invoiceBadges
+) : IQueryHandler<GetSaleByIdQuery, SaleDocumentDto>
 {
     public async Task<Result<SaleDocumentDto>> Handle(GetSaleByIdQuery request, CancellationToken cancellationToken)
     {
@@ -34,15 +39,19 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
         if (!reachable)
             return Result.Failure<SaleDocumentDto>(VaultErrors.NotAssigned);
 
-        var customer = document.CustomerId is { } customerId
+        // Through the card rule: a seller who reaches the drawer reads the fiş, and not the name of
+        // a supplier it was rung to — see CounterpartyAccess.
+        var counterparty = document.CounterpartyId is { } counterpartyId
             ? await context
-                .Customers.AsNoTracking()
-                .Where(c => c.Id == customerId)
+                .Counterparties.AsNoTracking()
+                .VisibleTo(currentUser)
+                .Where(c => c.Id == counterpartyId)
                 .Select(c => new { c.FullName, c.PhoneNumber })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
         var vaultNames = await context.VaultNamesAsync(SaleLegProjection.PlacesOf(document), cancellationToken);
+        var invoice = await invoiceBadges.ForSaleAsync(document, cancellationToken);
 
         // What the shop makes is the owner's business. StoreStaff ring the sale and never see the
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
@@ -61,9 +70,9 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.StoreId,
                     document.VaultId,
                     vaultNames.GetValueOrDefault(document.VaultId, string.Empty),
-                    document.CustomerId,
-                    customer?.FullName,
-                    customer?.PhoneNumber,
+                    document.CounterpartyId,
+                    counterparty?.FullName,
+                    counterparty?.PhoneNumber,
                     document.Currency,
                     document.Kind,
                     document.ItemsTotal,
@@ -81,7 +90,8 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.Notes,
                     document.CancelledAt,
                     document.CancelledByFullName,
-                    SaleLegProjection.Of(document, vaultNames)
+                    SaleLegProjection.Of(document, vaultNames),
+                    invoice
                 ),
                 currentUser.CanSeeEarnings
             )

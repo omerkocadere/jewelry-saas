@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// Pins the transfer state machine and the mode that decides whether value waits in transit.
+/// Pins the transfer state machine: every transfer waits to be accepted, and is decided once.
 /// </summary>
 public class VaultTransferTests
 {
@@ -17,30 +17,24 @@ public class VaultTransferTests
     private static VaultTransferItem TwoCoins() =>
         VaultTransferItem.Create(ValuableRef.From(ValuableKind.GoldCoin, null, null, 3), 2m);
 
-    private static VaultTransfer Transfer(bool needsApproval) =>
-        VaultTransfer.Start(1, 2, Noon, "vitrine", [TwoCoins()], needsApproval);
+    private static VaultTransfer Transfer() => VaultTransfer.Start(1, 2, Noon, "vitrine", [TwoCoins()]);
 
     [Fact]
-    public void UnderAModeThatNeedsNoApproval_ItStartsAlreadyApproved()
+    public void ATransfer_AlwaysStartsWaiting_WithNobodyHavingReviewedIt()
     {
-        // And nobody reviewed it. A null reviewer on an approved transfer is the shop's own mode, not
-        // a missing record — the screen must not read it as "waiting".
-        var transfer = Transfer(needsApproval: false);
+        // There is no way to start one already approved: the value is in transit until the receiving
+        // side says it arrived, whichever two drawers it is between.
+        var transfer = Transfer();
 
-        Assert.Equal(VaultTransferStatus.Approved, transfer.Status);
+        Assert.Equal(VaultTransferStatus.Pending, transfer.Status);
         Assert.Null(transfer.ReviewedByUserId);
-    }
-
-    [Fact]
-    public void UnderApproval_ItWaits()
-    {
-        Assert.Equal(VaultTransferStatus.Pending, Transfer(needsApproval: true).Status);
+        Assert.Null(transfer.ReviewedAt);
     }
 
     [Fact]
     public void ATransferIsReviewedOnce()
     {
-        var transfer = Transfer(needsApproval: true);
+        var transfer = Transfer();
 
         Assert.True(transfer.Approve(reviewerUserId: 4, Noon, note: null));
 
@@ -52,17 +46,32 @@ public class VaultTransferTests
     }
 
     [Fact]
-    public void ARefusalAndACancellationBothSendTheValueBack()
+    public void AcceptingRecordsWhoAndWhen()
     {
-        var rejected = Transfer(needsApproval: true);
+        var transfer = Transfer();
+        transfer.Approve(reviewerUserId: 4, Noon.AddHours(1), note: "geldi");
+
+        Assert.Equal(4, transfer.ReviewedByUserId);
+        Assert.Equal(Noon.AddHours(1), transfer.ReviewedAt);
+        Assert.Equal("geldi", transfer.ReviewNote);
+    }
+
+    [Fact]
+    public void ARefusalAndACancellationBothSendTheValueBack_AnAcceptanceDoesNot()
+    {
+        var rejected = Transfer();
         rejected.Reject(reviewerUserId: 4, Noon, note: null);
 
-        var cancelled = Transfer(needsApproval: true);
+        var cancelled = Transfer();
         cancelled.Cancel(actorUserId: 4, Noon, note: null);
+
+        var approved = Transfer();
+        approved.Approve(reviewerUserId: 4, Noon, note: null);
 
         Assert.True(rejected.WasReturnedToSource);
         Assert.True(cancelled.WasReturnedToSource);
-        Assert.False(Transfer(needsApproval: false).WasReturnedToSource);
+        Assert.False(approved.WasReturnedToSource);
+        Assert.False(Transfer().WasReturnedToSource);
     }
 
     [Fact]
@@ -70,29 +79,13 @@ public class VaultTransferTests
     {
         // Not a no-op: two movements that cancel out leave a row in both histories reading as value
         // having moved when none did.
-        Assert.Throws<ArgumentException>(() => VaultTransfer.Start(1, 1, Noon, null, [TwoCoins()], false));
+        Assert.Throws<ArgumentException>(() => VaultTransfer.Start(1, 1, Noon, null, [TwoCoins()]));
     }
 
     [Fact]
     public void ATransferWithNoLines_IsRefused()
     {
-        Assert.Throws<ArgumentException>(() => VaultTransfer.Start(1, 2, Noon, null, [], false));
-    }
-
-    [Fact]
-    public void OnlyRequireApproval_LeavesValueInTransit()
-    {
-        Assert.True(VaultTransferApprovalMode.RequireApproval.NeedsApproval());
-        Assert.False(VaultTransferApprovalMode.Open.NeedsApproval());
-        Assert.False(VaultTransferApprovalMode.RequirePermission.NeedsApproval());
-    }
-
-    [Fact]
-    public void OnlyOpen_LetsAPlainSellerStartOne()
-    {
-        Assert.True(VaultTransferApprovalMode.Open.AnySellerMayInitiate());
-        Assert.False(VaultTransferApprovalMode.RequirePermission.AnySellerMayInitiate());
-        Assert.False(VaultTransferApprovalMode.RequireApproval.AnySellerMayInitiate());
+        Assert.Throws<ArgumentException>(() => VaultTransfer.Start(1, 2, Noon, null, []));
     }
 
     [Fact]
@@ -118,7 +111,7 @@ public class VaultTransferTests
         Assert.Throws<ArgumentNullException>(() =>
             VaultMovement.Create(
                 Transfer9,
-                ValuableRef.From(ValuableKind.ScrapGold, null, Karat.Karat22, null),
+                ValuableRef.From(ValuableKind.Gold, null, Karat.Karat22, null),
                 quantity: 2m,
                 VaultMovementType.Reversal,
                 new VaultMovementContext(Noon, 4, "Test")

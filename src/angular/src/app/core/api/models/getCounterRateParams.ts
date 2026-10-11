@@ -11,4 +11,5 @@ import type { FineMetal } from './fineMetal';
 export type GetCounterRateParams = {
   Metal: FineMetal;
   Currency: DisplayCurrency;
+  RateLockId?: string;
 };

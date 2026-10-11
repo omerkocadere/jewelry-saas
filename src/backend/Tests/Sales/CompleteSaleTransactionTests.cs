@@ -4,6 +4,8 @@ using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -16,6 +18,7 @@ using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using AppRoles = KuyumSmart.Domain.Common.Roles;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -41,8 +44,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
     private static readonly DateTimeOffset RungAt = new(2026, 9, 16, 12, 0, 0, TimeSpan.Zero);
 
-    /// <param name="OwnerId">A real account: the sold piece records who sold it, through a foreign key.</param>
-    private sealed record Shop(int KasaId, int DepoId, int BankId, int RingId, int OwnerId);
+    /// <param name="OwnerId">
+    /// A real account: the sold piece records who sold it, through a foreign key. Assigned to Kasa as
+    /// well, so the same account can ring the fiş as a seller.
+    /// </param>
+    /// <param name="WorkshopId">A supplier's card, with its account — a card a seller may not see.</param>
+    private sealed record Shop(int KasaId, int DepoId, int BankId, int RingId, int OwnerId, int WorkshopId);
 
     /// <summary>Prices nothing: the question here is where the fiş is written, not what it earned.</summary>
     private sealed class NoQuotes : IValuationService
@@ -167,6 +174,146 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The phone lost the response to a fiş the server had already written, and the seller tapped again:
+    /// the same basket, under the same rate lock. It is one sale — answered with the fiş already written,
+    /// not with a second one, and not with "this ring is already sold".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSameBasketSentTwice_IsOneFis_AndBothAnswersNameIt()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var basket = Guid.NewGuid();
+
+            var first = await TryCompleteAsync(shop, rateLockId: basket);
+            var again = await TryCompleteAsync(shop, rateLockId: basket);
+
+            Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
+            Assert.True(again.IsSuccess, again.IsFailure ? again.Error.Code : null);
+            Assert.Equal(first.Value, again.Value);
+
+            await using var db = fixture.CreateContext();
+            var fis = Assert.Single(await db.SaleDocuments.AsNoTracking().ToListAsync());
+            Assert.Equal(basket, fis.RateLockId);
+
+            // The card landed at the bank once.
+            Assert.Equal(1, await db.VaultMovements.CountAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// Another copy of the same request writing its fiş from its own connection, at the moment the handler
+    /// saves its own — after the handler looked under the lock and found nothing.
+    /// </summary>
+    private sealed class WritesTheSameBasketFirst(string connectionString) : SaveChangesInterceptor
+    {
+        public int? TheirFisId { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var mine = eventData
+                .Context!.ChangeTracker.Entries<SaleDocument>()
+                .FirstOrDefault(e => e.State == EntityState.Added)
+                ?.Entity;
+
+            if (mine is null || TheirFisId is not null)
+                return result;
+
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
+            await using var other = new ApplicationDbContext(options, new FakeCurrentUser());
+
+            var theirs = SaleDocument.Complete(
+                "RACE-0001",
+                mine.StoreId,
+                mine.VaultId,
+                counterpartyId: null,
+                DisplayCurrency.TRY,
+                SaleKind.Gold,
+                items: [],
+                tenders: [],
+                LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
+                new SaleSeal(7_000m, null, null, 0m),
+                new SaleDocumentContext(mine.OccurredAt, null, "Ayşe"),
+                rateLockId: mine.RateLockId
+            );
+            theirs.TenantId = Tenant;
+            other.SaleDocuments.Add(theirs);
+            await other.SaveChangesAsync(cancellationToken);
+
+            TheirFisId = theirs.Id;
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Two copies of one basket overlapped and both passed the lookup. The index lets one fiş through, and
+    /// the copy it refused answers with that fiş — not with a 500 for a sale that went through.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TwoCopiesOfABasketOverlapping_WriteOneFis_AndBothAnswerWithIt()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var racer = new WritesTheSameBasketFirst(fixture.ConnectionString);
+
+            var result = await TryCompleteAsync(shop, racer);
+
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+            Assert.Equal(racer.TheirFisId, result.Value);
+
+            // This copy rolled back whole: the other fiş alone, nothing moved, the ring still on the shelf.
+            await using var db = fixture.CreateContext();
+            Assert.Equal(racer.TheirFisId, (await db.SaleDocuments.SingleAsync()).Id);
+            Assert.False(await db.VaultMovements.AnyAsync());
+            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == shop.RingId)).State);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// A row is one physical piece. Two writers that both read the ring Active cannot both write it: the
+    /// sale lands, and an edit saved after it — which would write Active back over Sold — is refused.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEditSavedAfterThePieceWasSold_IsRefused()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            await using var till = fixture.CreateContext();
+            await using var editor = fixture.CreateContext();
+            var sold = await till.Products.SingleAsync(p => p.Id == shop.RingId);
+            var edited = await editor.Products.SingleAsync(p => p.Id == shop.RingId);
+
+            sold.State = ProductState.Sold;
+            await till.SaveChangesAsync();
+
+            edited.ProductName = "Tek taş";
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => editor.SaveChangesAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     private async Task<int> CompleteAsync(Shop shop)
     {
         var result = await TryCompleteAsync(shop);
@@ -175,9 +322,122 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         return result.Value;
     }
 
-    private async Task<Result<int>> TryCompleteAsync(Shop shop, IInterceptor? racer = null)
+    /// <summary>
+    /// A seller cannot ring a fiş to a supplier's card by sending its id: to them the card is not
+    /// there, on this door as on every other (<c>CounterpartyAccess</c>). The owner, who can see it, can —
+    /// which is how a workshop is paid in metal.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASeller_CannotRingAFisToASuppliersCard_AndTheOwnerCan()
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var shop = await SeedAsync();
+
+        try
+        {
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+
+            var refused = await TryCompleteAsync(shop, asUser: seller, counterpartyId: shop.WorkshopId);
+
+            Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+
+            await using (var db = fixture.CreateContext())
+                Assert.False(await db.SaleDocuments.AnyAsync());
+
+            // The same seller, the same basket, and nobody's name on it: an ordinary sale.
+            var anonymous = await TryCompleteAsync(shop, asUser: seller);
+            Assert.True(anonymous.IsSuccess, anonymous.IsFailure ? anonymous.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+
+        shop = await SeedAsync();
+
+        try
+        {
+            var owners = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId);
+
+            Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// The price is judged last, after every refusal that does not depend on what the ring cost. A seller
+    /// probing with nobody's name on an unpaid fiş gets the same answer below cost (₺5.000) as at it
+    /// (₺12.000) — "a customer is needed for credit" — so the answer cannot be used to find the cost
+    /// without selling the ring. Nothing is written either way.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APriceProbe_MeetsTheFissOwnRefusalFirst_WhateverTheRingCost()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+
+            foreach (var price in new[] { 5_000m, 12_000m })
+            {
+                var probed = await TryCompleteAsync(shop, asUser: seller, price: price, paid: false, acceptLoss: false);
+
+                Assert.Equal(SaleErrors.CounterpartyRequiredForCredit.Code, probed.Error.Code);
+            }
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+            Assert.False(await db.SaleDocumentCounters.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// With the feed silent the ring has no label and no cost to judge a price against — and still it
+    /// does not go for ₺0,00, for the owner or anyone: a zero there is a box nobody typed in.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnlabelledPiece_IsNotRungAtNothing()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var refused = await TryCompleteAsync(shop, price: 0m, paid: false, gramRate: null);
+
+            Assert.Equal("Sale.Price.UnlabelledPieceAtZero", refused.Error.Code);
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <param name="price">What the ring is rung at.</param>
+    /// <param name="paid">Whether a card pays the price in full; unpaid, the fiş leaves it all on account.</param>
+    /// <param name="gramRate">The feed's has gram rate; <c>null</c> is a silent feed, so the ring has no label.</param>
+    private async Task<Result<int>> TryCompleteAsync(
+        Shop shop,
+        IInterceptor? racer = null,
+        FakeCurrentUser? asUser = null,
+        int? counterpartyId = null,
+        Guid? rateLockId = null,
+        decimal price = 12_000m,
+        bool paid = true,
+        decimal? gramRate = 7_000m,
+        bool acceptLoss = true
+    )
+    {
+        var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
         List<IInterceptor> interceptors = [new TenantEntityInterceptor(user)];
         if (racer is not null)
             interceptors.Add(racer);
@@ -188,7 +448,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             .Options;
         await using var db = new ApplicationDbContext(options, user);
 
-        var feed = new StubExchangeRateService(gramRate: 7_000m, silverGramRate: 60m);
+        var feed = new StubExchangeRateService(gramRate: gramRate, silverGramRate: 60m);
         var rates = new FineGramRates(feed);
         var catalog = StubGoldCoinCatalog.Empty;
 
@@ -208,28 +468,31 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         return await handler.Handle(
             new CompleteSaleDocumentCommand(
                 shop.KasaId,
-                CustomerId: null,
+                CounterpartyId: counterpartyId,
                 DisplayCurrency.TRY,
                 CurrentAccountUnit: null,
                 OccurredAt: RungAt,
                 Notes: null,
-                Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null)],
-                Tenders:
+                Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
+                Tenders: paid
+                ?
                 [
                     new SaleTenderInput(
                         TenderKind.CreditCard,
                         SettlementUnit.TRY,
                         Purity: null,
                         GoldCoinId: null,
-                        Quantity: 12_000m,
+                        Quantity: price,
                         PriceBasis.PerUnit,
                         Price: 1m,
                         new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
                         SettlementVaultId: shop.BankId,
                         Description: null
                     ),
-                ],
-                AcceptLoss: true
+                ]
+                : [],
+                RateLockId: rateLockId ?? Guid.NewGuid(),
+                AcceptLoss: acceptLoss
             ),
             CancellationToken.None
         );
@@ -244,6 +507,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
@@ -268,7 +532,17 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         var bank = Vault.OpenBankAccount("Garanti POS", SettlementUnit.TRY);
         foreach (var vault in new[] { kasa, depo, bank })
             vault.TenantId = Tenant;
+        kasa.AssignedUsers.Add(new VaultUser { UserId = owner.UserId!.Value });
         db.Vaults.AddRange(kasa, depo, bank);
+
+        var workshop = new Counterparty
+        {
+            TenantId = Tenant,
+            FullName = "Ahmet Atölye",
+            Type = CounterpartyType.Corporate,
+            Role = CounterpartyRole.Workshop,
+        };
+        db.Counterparties.Add(workshop);
 
         var ring = new Product
         {
@@ -287,7 +561,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         db.Products.Add(ring);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId!.Value);
+        var account = CurrentAccount.Open(workshop.Id);
+        account.TenantId = Tenant;
+        db.CurrentAccounts.Add(account);
+        await db.SaveChangesAsync();
+
+        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId.Value, workshop.Id);
     }
 
     /// <summary>
@@ -301,5 +580,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         await db.VaultTransactions.ExecuteDeleteAsync();
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.SaleDocumentCounters.ExecuteDeleteAsync();
+        await db.CurrentAccountEntries.ExecuteDeleteAsync();
+        await db.CurrentAccounts.ExecuteDeleteAsync();
     }
 }

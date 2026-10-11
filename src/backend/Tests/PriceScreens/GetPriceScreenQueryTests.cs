@@ -41,7 +41,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         );
         Assert.Equal((PriceScreenTheme.Light, "Açığız"), (screen.Theme, screen.Announcement));
         var row = Assert.Single(screen.Rows);
-        Assert.Equal(("BAR:24", 6_950m, 7_050m), (row.AssetKey, row.Buy, row.Sell));
+        Assert.Equal(("GOLD:24", 6_950m, 7_050m), (row.AssetKey, row.Buy, row.Sell));
         Assert.Equal(Now, screen.ServerTime);
     }
 
@@ -179,7 +179,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
             Name = "Vitrin TV",
             Theme = PriceScreenTheme.Light,
             Announcement = "Açığız",
-            VisibleAssets = ["BAR:24"],
+            VisibleAssets = ["GOLD:24"],
         };
         db.PriceScreens.Add(screen);
         await db.SaveChangesAsync();

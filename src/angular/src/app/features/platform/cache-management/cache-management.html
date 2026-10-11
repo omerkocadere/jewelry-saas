@@ -171,16 +171,22 @@
         <label for="tenantId" class="font-semibold">
           {{ t('cache.dialogTenantIdLabel') }} <span class="text-accent-error">*</span>
         </label>
+        <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound: told a
+             least of 1 it moved a typed 0 up to 1, and tenant 1 was the cache that got cleared. -->
         <p-inputnumber
           inputId="tenantId"
           [(ngModel)]="tenantIdInput"
-          [min]="1"
+          [min]="0"
+          [invalid]="!!tenantIdRefusal()"
           [placeholder]="t('cache.dialogTenantIdPlaceholder')"
           [showButtons]="false"
           class="w-full"
           [locale]="locale"
         />
         <small class="text-muted-color">{{ t('cache.dialogTenantIdHint') }}</small>
+        @if (tenantIdRefusal(); as refusal) {
+          <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
+        }
       </div>
 
       <!-- Resolved tag preview -->

@@ -1,8 +1,8 @@
-using KuyumSmart.Application.Valuables.Common;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.RecordMovement;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
@@ -57,7 +57,9 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.GBP)
         );
 
-        result.ShouldHaveValidationErrorFor("Lines[0].Currency").WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+        result
+            .ShouldHaveValidationErrorFor("Lines[0].Currency")
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
     [Fact]
@@ -93,7 +95,7 @@ public class SterlingCannotEnterADrawerTests
         int? vaultId = 1
     ) =>
         new(
-            CustomerId: 1,
+            CounterpartyId: 1,
             Unit: unit,
             Amount: 500m,
             EntryType: entryType,
@@ -142,7 +144,7 @@ public class SterlingCannotEnterADrawerTests
     private static CompleteSaleDocumentCommand Fis(TenderKind kind, SettlementUnit currency) =>
         new(
             VaultId: 1,
-            CustomerId: null,
+            CounterpartyId: null,
             Currency: DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: null,
@@ -165,7 +167,8 @@ public class SterlingCannotEnterADrawerTests
                     SettlementVaultId: kind.SettlesAtABank() ? 1 : null,
                     Description: null
                 ),
-            ]
+            ],
+            RateLockId: Guid.NewGuid()
         );
 
     [Fact]

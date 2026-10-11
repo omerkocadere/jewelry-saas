@@ -60,7 +60,7 @@ describe('ProductSaleOutcome', () => {
     const text = await render({});
 
     expect(text).toContain('Satılan Has');
-    expect(text).toMatch(/1[.,]714 has\b/);
+    expect(text).toMatch(/1[.,]71 has\b/);
     expect(text).not.toContain('gümüş');
   });
 
@@ -71,7 +71,7 @@ describe('ProductSaleOutcome', () => {
 
     // "has gümüş", where the gold case above prints "has" and carries no "gümüş" at all — the two
     // together are what pin the register, since one is a prefix of the other.
-    expect(text).toMatch(/41[.,]800 has gümüş/);
+    expect(text).toMatch(/41[.,]80 has gümüş/);
   });
 
   it('prints a dash when nothing sealed a has, never a nought', async () => {

@@ -1,0 +1,47 @@
+<!-- Nothing at all when the fortnight is empty: a standing "no upcoming dates" panel teaches people
+     to stop looking at the place the reminder appears. -->
+@if (dates().length) {
+  <p-card>
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center gap-2">
+        <i class="pi pi-gift text-accent-primary"></i>
+        <h2 class="text-sm font-semibold">{{ t('customer.upcomingDates') }}</h2>
+      </div>
+
+      @for (day of dates(); track day.counterpartyId + ':' + day.date) {
+        <div class="border-surface flex items-center justify-between gap-3 border-t pt-3">
+          <a class="min-w-0 flex-1" [routerLink]="['/counterparties', day.counterpartyId]">
+            <div class="truncate text-sm font-medium">{{ day.counterpartyFullName }}</div>
+            <div class="text-muted-color text-sm">
+              {{ day.label || t('customer.specialDateKind.' + day.kind) }} ·
+              {{ day.date | date: 'dd MMM' }}
+            </div>
+          </a>
+
+          <p-tag
+            [value]="t('customer.daysUntil', { count: day.daysUntil })"
+            [severity]="day.daysUntil <= 3 ? 'warn' : 'secondary'"
+          />
+
+          @if (whatsappFor(day.phoneNumber, day.counterpartyFullName); as href) {
+            <!-- Icon-only: the label does not fit beside a name and a countdown at 375px, and
+                 `aria-label` is the whole accessible name. -->
+            <a
+              pButton
+              iconOnly
+              [text]="true"
+              severity="success"
+              class="shrink-0"
+              [href]="href"
+              target="_blank"
+              rel="noopener"
+              [attr.aria-label]="t('counterparty.openWhatsapp')"
+            >
+              <i class="pi pi-whatsapp"></i>
+            </a>
+          }
+        </div>
+      }
+    </div>
+  </p-card>
+}

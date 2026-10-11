@@ -1,13 +1,11 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.Subscriptions;
 using static KuyumSmart.Tests.Subscriptions.SubscriptionTestFactory;
 
 namespace KuyumSmart.Tests.Subscriptions;
 
 /// <summary>
-/// Covers the "fair billing" period math in <see cref="Subscription.CreatePeriodForPayment"/>
-/// and the renewal-amount computation. These are the rules a mis-edit would silently turn into
-/// double or missing service windows.
+/// Covers the "fair billing" period math in <see cref="Subscription.CreatePeriodForPayment"/>. These are the
+/// rules a mis-edit would silently turn into double or missing service windows.
 /// </summary>
 public class SubscriptionBillingTests
 {
@@ -69,6 +67,55 @@ public class SubscriptionBillingTests
         Assert.False(onGraceEnd.IsFreshStart);
     }
 
+    /// <summary>
+    /// A trial carries a GracePeriodEnd but no grace: it is Inactive the day after it ends. A shop that
+    /// converts five days later starts paying that day, not from the end of the trial — it would otherwise
+    /// pay for the five days it was locked out.
+    /// </summary>
+    [Fact]
+    public void CreatePeriod_ConvertingAfterTheTrialEnded_StartsFresh()
+    {
+        // 30-day trial: 2026-01-01 → 01-30, a GracePeriodEnd of 02-06 it never grants.
+        var sub = Subscription.StartTrial(1, Plan(), BillingCycle.Monthly, Start, trialDays: 30, GraceDays);
+        var payday = new DateOnly(2026, 2, 4);
+
+        Assert.Equal(SubscriptionStatus.Inactive, sub.GetStatusSnapshot(SuspensionDays, payday).Status);
+
+        var paid = sub.CreatePeriodForPayment(10m, 1, GraceDays, payday);
+
+        Assert.Equal(payday, paid.PeriodStart);
+    }
+
+    /// <summary>Converting on the trial's last day, while it still serves, keeps the cycle: no gap, no overlap.</summary>
+    [Fact]
+    public void CreatePeriod_ConvertingOnTheTrialsLastDay_ContinuesFromIt()
+    {
+        var sub = Subscription.StartTrial(1, Plan(), BillingCycle.Monthly, Start, trialDays: 30, GraceDays);
+
+        var paid = sub.CreatePeriodForPayment(10m, 1, GraceDays, new DateOnly(2026, 1, 30));
+
+        Assert.Equal(new DateOnly(2026, 1, 31), paid.PeriodStart);
+    }
+
+    /// <summary>
+    /// A subscription cancelled at period end gets no grace either: renewed inside what would have been
+    /// its grace window, it starts the day it is paid. The flag is read before the payment resets it.
+    /// </summary>
+    [Fact]
+    public void CreatePeriod_RenewingACancelledSubscriptionAfterItsEnd_StartsFresh()
+    {
+        var sub = PaidMonthly(out _); // 2026-01-01 → 01-31, grace to 02-07
+        sub.Cancel("closing for winter");
+        var payday = new DateOnly(2026, 2, 5);
+
+        Assert.Equal(SubscriptionStatus.Inactive, sub.GetStatusSnapshot(SuspensionDays, payday).Status);
+
+        var renewed = sub.CreatePeriodForPayment(10m, 1, GraceDays, payday);
+
+        Assert.Equal(payday, renewed.PeriodStart);
+        Assert.False(sub.CancelAtPeriodEnd);
+    }
+
     [Fact]
     public void CreatePeriod_ResetsScheduledCancellation()
     {
@@ -78,73 +125,5 @@ public class SubscriptionBillingTests
         _ = sub.CreatePeriodForPayment(10m, 1, GraceDays, new DateOnly(2026, 2, 5));
 
         Assert.False(sub.CancelAtPeriodEnd);
-    }
-
-    [Fact]
-    public void ComputeRenewalAmount_Monthly_IsSeatsTimesPriceTimesPeriods()
-    {
-        var sub = Subscription.Create(1, Plan(pricePerSeat: 10m), BillingCycle.Monthly, Start, seatCount: 2);
-
-        Assert.Equal(20m, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: 0m));
-        Assert.Equal(60m, sub.ComputeRenewalAmount(periodCount: 3, yearlyDiscountPercentage: 0m));
-    }
-
-    [Fact]
-    public void ComputeRenewalAmount_Yearly_AppliesYearlyDiscount()
-    {
-        var sub = Subscription.Create(1, Plan(pricePerSeat: 10m), BillingCycle.Yearly, Start, seatCount: 1);
-
-        // 10/seat × 12 months × 1 period = 120, then −20% = 96.
-        Assert.Equal(96m, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: 20m));
-    }
-
-    /// <summary>
-    /// The payment form multiplies the server's per-period price by the period count, so a
-    /// multi-period renewal must cost exactly that — each period rounded on its own, never the sum.
-    /// </summary>
-    [Fact]
-    public void ComputeRenewalAmount_IsPeriodAmountTimesPeriodCount()
-    {
-        // 33.33 × 12 × (1 − 1/12) = 366.63 per year; three years is 3 × 366.63, not round(1099.89).
-        var sub = Subscription.Create(1, Plan(pricePerSeat: 33.33m), BillingCycle.Yearly, Start, seatCount: 1);
-        var perPeriod = sub.ComputePeriodAmount(100m / 12m);
-
-        Assert.Equal(366.63m, perPeriod);
-        Assert.Equal(perPeriod * 3, sub.ComputeRenewalAmount(periodCount: 3, yearlyDiscountPercentage: 100m / 12m));
-    }
-
-    /// <summary>
-    /// The published offer is "one month of twelve free": a $100/month store pays $1,100 a year.
-    /// Both the code default and the (truncated) appsettings value must land on exactly that.
-    /// </summary>
-    [Theory]
-    [InlineData(1, 1100)]
-    [InlineData(3, 3300)]
-    public void ComputeRenewalAmount_Yearly_OneMonthFree_ChargesElevenMonths(int stores, int expected)
-    {
-        var sub = Subscription.Create(1, Plan(pricePerSeat: 100m), BillingCycle.Yearly, Start, seatCount: stores);
-
-        Assert.Equal((decimal)expected, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: new SubscriptionOptions
-        {
-            GracePeriodDays = 7,
-            SuspensionPeriodDays = 30,
-            DefaultTrialDays = 30,
-        }.YearlyDiscountPercentage));
-        Assert.Equal((decimal)expected, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: 8.33333333333333m));
-    }
-
-    [Fact]
-    public void MonthlyNet_FloorsAtZeroWhenFlatDiscountExceedsGross()
-    {
-        var sub = Subscription.Create(
-            1,
-            Plan(pricePerSeat: 10m),
-            BillingCycle.Monthly,
-            Start,
-            seatCount: 1,
-            monthlyDiscount: 15m
-        );
-
-        Assert.Equal(0m, sub.GetMonthlyNetAmount());
     }
 }

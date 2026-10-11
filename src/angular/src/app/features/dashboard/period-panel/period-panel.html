@@ -1,0 +1,88 @@
+<div class="flex flex-col gap-4">
+  <!-- The section's heading and the selector that scopes everything under it, on one line. Stacked,
+       the pair spent forty pixels of a phone's first screen to say "Satışlar" and then "Gün" — and
+       those forty pixels are the difference between the table's last line showing and not. Wraps
+       rather than squeezes where the two will not share a line. -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <h2 class="text-lg font-semibold text-color m-0">{{ t('reports.salesSection') }}</h2>
+
+    <app-selector-field
+      labelId="dashboard-period"
+      [label]="t('reports.pulse.periodLabel')"
+      [options]="periodOptions()"
+      [(value)]="period"
+    />
+  </div>
+
+  <!-- How it is going: the figures, what they were made of, then the picture. Stacked on a phone in
+       that order, so the table is followed by what sold and who sold it rather than by a chart. From
+       `xl` the table and the picture share the first row, and the lists take the second across the
+       whole width — the picture is shorter than the lists, so any column the lists shared with it
+       left the room under the picture empty. `items-start`: the blocks are different heights by
+       nature, and stretched to match, the shorter ends in a card-shaped hole. -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <app-period-table
+      class="xl:col-span-7"
+      [sales]="sales()"
+      [soldPoints]="soldPoints()"
+      [period]="period()"
+      [metals]="metals()"
+      [live]="live()"
+      [periodLabel]="periodLabel()"
+      [intake]="intake()"
+    />
+
+    <!-- What sold, and who sold it — side by side inside, from `xl`. -->
+    <app-period-breakdown
+      class="xl:col-span-12"
+      [breakdown]="sales().periodBreakdown"
+      [period]="period()"
+      [periodLabel]="periodLabel()"
+      [currency]="sales().currency"
+    />
+
+    <app-period-chart
+      class="xl:col-span-5 xl:col-start-8 xl:row-start-1"
+      [sales]="sales()"
+      [soldPoints]="soldPoints()"
+      [period]="period()"
+      [metals]="metals()"
+      [live]="live()"
+    />
+  </div>
+
+  <!-- Which sales. -->
+  <app-sold-items
+    [from]="from()"
+    [to]="to()"
+    [storeId]="storeId()"
+    [period]="period()"
+    [periodLabel]="periodLabel()"
+    [soldCount]="soldCount()"
+  />
+
+  <!-- ============================================================
+       What was invoiced, and what it earned — each under its own heading. How the money arrived, by
+       instrument, and what crossed the drawer as goods are the closing screen's questions, asked of
+       one day and one drawer; pooled over a week or a month they reconcile against nothing, so they
+       live on Gün Sonu, one link away under "Diğer raporlar".
+       ============================================================ -->
+  <!-- A count and a total, and what the period earned — the closing screen's own panel: the totals a
+       unit at a time, then who earned them and where. Three cards in a row from `xl`, each under its
+       own heading, instead of three short ones down the left with the right left empty. The panel
+       prints its own headings and is gone on a period with no fiş, where a table of nought reads as a
+       request that failed; the invoices card then keeps its third. -->
+  <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+    <app-period-invoices
+      [pulse]="invoices()"
+      [failed]="invoicesFailed()"
+      [period]="period()"
+      [periodLabel]="periodLabel()"
+      (retry)="reloadInvoices()"
+    />
+
+    @if (!isEmptyPeriod()) {
+      <app-earnings-panel [report]="profit()" [failed]="profitFailed()" (retry)="reloadProfit()" />
+    }
+  </div>
+</div>

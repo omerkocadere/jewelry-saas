@@ -16,7 +16,7 @@
       [currency]="itemForm.currency"
       [purity]="itemForm.purity"
       [goldCoinId]="itemForm.goldCoinId"
-      [selectedKind]="kind()"
+      [shelf]="shelf()"
       [stock]="stock()"
     />
 
@@ -32,11 +32,7 @@
       [currency]="currency()"
       [quantityUnit]="assetCurrency()"
       [onHand]="availableLabel()"
-      [pricedAtPar]="quote.pricedAtPar()"
-      [rate]="quote.rate()"
-      [isQuoting]="quote.isQuoting()"
-      [isRefreshing]="quote.isRefreshing()"
-      [standardUnitPrice]="quote.standardUnitPrice()"
+      [quote]="quote"
       [buying]="false"
     />
 

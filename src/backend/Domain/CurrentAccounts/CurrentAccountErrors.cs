@@ -2,12 +2,24 @@ namespace KuyumSmart.Domain.CurrentAccounts;
 
 public static class CurrentAccountErrors
 {
-    public static Error NotFound(int customerId) =>
-        Error.NotFound("CurrentAccount.Get.NotFound", "Customer {0} has no current account.", customerId);
+    public static Error NotFound(int counterpartyId) =>
+        Error.NotFound("CurrentAccount.Get.NotFound", "Counterparty {0} has no current account.", counterpartyId);
 
     public static readonly Error Inactive = Error.Conflict(
         "CurrentAccount.Inactive",
         "This current account is closed and takes no new entries."
+    );
+
+    /// <summary>
+    /// A cancelled document would put its reversal onto a closed account — one whose card was deleted.
+    /// </summary>
+    /// <remarks>
+    /// A card is deleted only at a zero balance, and the delete closes its account. Taking the document
+    /// back now would leave a balance on a card no screen can open, so the cancellation is refused whole.
+    /// </remarks>
+    public static readonly Error ReversalOntoClosedAccount = Error.Conflict(
+        "CurrentAccount.Reversal.AccountClosed",
+        "The card this document posted to has been deleted and its current account is closed, so the document can no longer be cancelled."
     );
 
     /// <summary>

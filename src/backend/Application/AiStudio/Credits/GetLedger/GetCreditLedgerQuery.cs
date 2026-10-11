@@ -9,8 +9,17 @@ namespace KuyumSmart.Application.AiStudio.Credits.GetLedger;
 /// by <c>GetSubscriptionByTenant</c>. Uses an explicit TenantId predicate with query filters bypassed so it
 /// works uniformly for SuperAdmin (no ambient tenant) and tenant users.
 /// </summary>
-public sealed record GetCreditLedgerQuery : QueryParamsBase, IQuery<PaginatedList<CreditTransactionDto>>
+public sealed record GetCreditLedgerQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<CreditTransactionDto>>,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public int TenantId { get; init; }
 
     /// <summary>Optional movement-type filter; null returns every type. Server-side because the ledger is paged —
@@ -40,7 +49,7 @@ internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContex
             .WhereIf(request.Type, t => t.Type == request.Type!.Value);
 
         var paged = await query
-            .OrderBy(request.OrderBy ?? "Created desc")
+            .OrderBy(request.OrderBy ?? "created desc", GetCreditLedgerQuery.Sorts)
             .ProjectToPagedAsync<CreditTransactionDto>(request, cancellationToken);
 
         return paged;

@@ -4,9 +4,9 @@ namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
 /// Tenant subscription: tracks plan reference, seat count, billing cycle, and periods.
-/// Status is computed from dates — never stored. Pricing is per-seat: Plan defines the
-/// default per-seat price and module set. The tenant may receive a flat per-month
-/// negotiated discount (<see cref="MonthlyDiscount"/>) and/or a product-limit override.
+/// Status is computed from dates — never stored. The plan defines the module set; the tenant may have a
+/// product-limit override. What the tenant pays is not here: every shop is on a price of its own, said as each
+/// of its periods is opened and kept on the period (<see cref="SubscriptionPeriod.Amount"/>).
 /// </summary>
 public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -19,17 +19,20 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public SubscriptionPlan? Plan { get; private set; }
 
     public BillingCycle BillingCycle { get; private set; }
-    public DateOnly StartedAt { get; init; }
 
-    /// <summary>Number of paid user seats. Tenant may not have more active users than this.</summary>
-    public int SeatCount { get; private set; }
+    /// <summary>The most months one payment may open: three years.</summary>
+    public const int MaxMonthsPerPayment = 36;
 
     /// <summary>
-    /// Flat per-month discount applied to the gross monthly amount
-    /// (<c>SeatCount × Plan.PricePerSeat</c>). Defaults to 0 (no discount).
-    /// Stored in the same currency as <c>Plan.PricePerSeat</c>.
+    /// The most periods one payment may open on this subscription's cycle — three years, in months or in
+    /// years: 36 monthly periods, 3 yearly ones.
     /// </summary>
-    public decimal MonthlyDiscount { get; private set; }
+    public int MaxPeriodsPerPayment => MaxMonthsPerPayment / (int)BillingCycle;
+
+    public DateOnly StartedAt { get; init; }
+
+    /// <summary>Number of user seats. Tenant may not have more active users than this.</summary>
+    public int SeatCount { get; private set; }
 
     /// <summary>Optional per-tenant override for the product cap. <c>null</c> = use Plan.DefaultProductLimit.</summary>
     public int? ProductLimitOverride { get; private set; }
@@ -55,14 +58,12 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         BillingCycle billingCycle,
         DateOnly startDate,
         int seatCount,
-        decimal monthlyDiscount = 0m,
         int? productLimitOverride = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tenantId);
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seatCount);
-        ArgumentOutOfRangeException.ThrowIfNegative(monthlyDiscount);
         if (productLimitOverride is < 1)
             throw new ArgumentOutOfRangeException(nameof(productLimitOverride));
 
@@ -74,7 +75,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             BillingCycle = billingCycle,
             StartedAt = startDate,
             SeatCount = seatCount,
-            MonthlyDiscount = monthlyDiscount,
             ProductLimitOverride = productLimitOverride,
         };
     }
@@ -105,8 +105,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
                 PlanIdSnapshot = plan.Id,
                 EnabledModulesSnapshot = plan.EnabledModules,
                 SeatCountSnapshot = seatCount,
-                EffectivePricePerSeatSnapshot = 0m,
-                MonthlyDiscountSnapshot = 0m,
                 IsTrial = true,
             }
         );
@@ -126,17 +124,13 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Updates the per-tenant flat monthly discount and product-limit override.
-    /// Pass <c>0</c> to clear the discount; pass <c>null</c> to clear the product-limit override
-    /// and fall back to the plan default.
+    /// Updates the per-tenant product-limit override. Pass <c>null</c> to clear it and fall back to the plan default.
     /// </summary>
-    public void SetMonthlyDiscountAndProductLimit(decimal monthlyDiscount, int? productLimitOverride)
+    public void SetProductLimitOverride(int? productLimitOverride)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(monthlyDiscount);
         if (productLimitOverride is < 1)
             throw new ArgumentOutOfRangeException(nameof(productLimitOverride));
 
-        MonthlyDiscount = monthlyDiscount;
         ProductLimitOverride = productLimitOverride;
     }
 
@@ -169,20 +163,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 
     // ─── Effective value resolution ───────────────────────────────────────────
 
-    /// <summary>Per-seat price from the active plan. The flat <see cref="MonthlyDiscount"/> is applied separately to the gross total.</summary>
-    public decimal GetEffectivePricePerSeat() => Plan?.PricePerSeat ?? 0m;
-
-    /// <summary>
-    /// Net monthly amount actually charged: <c>SeatCount × Plan.PricePerSeat - MonthlyDiscount</c>,
-    /// floored at zero. Used as the base for renewal computation and for /mo display.
-    /// </summary>
-    public decimal GetMonthlyNetAmount()
-    {
-        var gross = SeatCount * GetEffectivePricePerSeat();
-        var net = gross - MonthlyDiscount;
-        return net < 0m ? 0m : net;
-    }
-
     /// <summary>Product cap: tenant override if set, else plan default. <c>null</c> = unlimited.</summary>
     public int? GetEffectiveProductLimit() => ProductLimitOverride ?? Plan?.DefaultProductLimit;
 
@@ -191,33 +171,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// marketplace-only plan sells the online-orders screens without the counter.
     /// </summary>
     public TenantModules GetEffectiveModules() => Plan?.EnabledModules ?? TenantModules.None;
-
-    /// <summary>
-    /// Price of one billing period: <c>monthlyNet × cycleMonths</c>, where
-    /// <c>monthlyNet = seats × pricePerSeat - monthlyDiscount</c>, with the yearly discount percentage
-    /// applied on yearly cycles, rounded to cents.
-    /// </summary>
-    public decimal ComputePeriodAmount(decimal yearlyDiscountPercentage)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(yearlyDiscountPercentage);
-
-        var gross = GetMonthlyNetAmount() * (int)BillingCycle;
-        var discountFactor = BillingCycle == BillingCycle.Yearly ? 1m - (yearlyDiscountPercentage / 100m) : 1m;
-
-        return decimal.Round(gross * discountFactor, 2);
-    }
-
-    /// <summary>
-    /// Auto-computed amount for a normal renewal of <paramref name="periodCount"/> periods. Each period is
-    /// priced and rounded on its own, so N periods cost exactly N × <see cref="ComputePeriodAmount"/> — the
-    /// payment form multiplies the server's per-period figure and lands on the same cent.
-    /// </summary>
-    public decimal ComputeRenewalAmount(int periodCount, decimal yearlyDiscountPercentage)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(periodCount);
-
-        return ComputePeriodAmount(yearlyDiscountPercentage) * periodCount;
-    }
 
     /// <summary>
     /// Computes the subscription status at a given date. Single source of truth for all status calculations.
@@ -279,9 +232,10 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Creates a paid period with fair billing and adds it to this subscription.
-    /// If today is within the last period's grace window, service continues from PeriodEnd+1.
-    /// Otherwise a fresh period starts today (gap is forgiven).
+    /// Opens a period at <paramref name="amount"/> — what was agreed with this shop for it, 0 for a shop that pays
+    /// nothing — with fair billing, and adds it to this subscription.
+    /// While the last period is still served (its grace window; PeriodEnd for a trial or a cancelled
+    /// subscription), service continues from PeriodEnd+1. Otherwise a fresh period starts today (gap is forgiven).
     /// </summary>
     public SubscriptionPeriod CreatePeriodForPayment(
         decimal amount,
@@ -294,11 +248,13 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
 
+        // Worked out before the cancellation flag is reset below: a cancelled subscription had no grace
+        // window, and the start has to know that.
+        var periodStart = GetNextPeriodStart(today).Date;
+
         // A new period payment resets the cancellation flag — tenant chose to continue.
         CancelAtPeriodEnd = false;
         CancellationReason = null;
-
-        var periodStart = GetNextPeriodStart(today).Date;
 
         var cycleMonths = (int)BillingCycle;
         var periodEnd = periodStart.AddMonths(cycleMonths * periodCount).AddDays(-1);
@@ -313,8 +269,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             PlanIdSnapshot = PlanId,
             EnabledModulesSnapshot = GetEffectiveModules(),
             SeatCountSnapshot = SeatCount,
-            EffectivePricePerSeatSnapshot = GetEffectivePricePerSeat(),
-            MonthlyDiscountSnapshot = MonthlyDiscount,
             IsTrial = false,
         };
 
@@ -328,18 +282,27 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).MaxBy(p => p.PeriodEnd);
 
     /// <summary>
-    /// Where the next paid period would start under fair billing, given <paramref name="today"/>: inside
-    /// the last valid period's grace window it continues from PeriodEnd + 1; otherwise it's a fresh start
+    /// Where the next paid period would start under fair billing, given <paramref name="today"/>: while
+    /// the last valid period is still served it continues from PeriodEnd + 1; otherwise it's a fresh start
     /// today (the gap is forgiven). Single source of truth shared by <see cref="CreatePeriodForPayment"/>
     /// and the payment-preview DTO, so the client preview can never drift from what a payment actually does.
     /// </summary>
     public NextPeriodStart GetNextPeriodStart(DateOnly today)
     {
         var lastPeriod = GetLatestValidPeriod();
-        return lastPeriod is not null && today <= lastPeriod.GracePeriodEnd
+        return lastPeriod is not null && today <= ServedThrough(lastPeriod)
             ? new NextPeriodStart(lastPeriod.PeriodEnd.AddDays(1), IsFreshStart: false)
             : new NextPeriodStart(today, IsFreshStart: true);
     }
+
+    /// <summary>
+    /// The last day <paramref name="period"/> gave the shop service: a paid period runs on through its
+    /// grace window, while a trial — or a subscription cancelled at period end — stops at PeriodEnd and is
+    /// Inactive the day after (<see cref="GetStatusSnapshot"/>). Continuing a cycle past that day would
+    /// bill the shop for days it was locked out.
+    /// </summary>
+    private DateOnly ServedThrough(SubscriptionPeriod period) =>
+        period.IsTrial || CancelAtPeriodEnd ? period.PeriodEnd : period.GracePeriodEnd;
 
     // ─── Private Helpers ──────────────────────────────────────────────────────
 

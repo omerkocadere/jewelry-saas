@@ -6,7 +6,7 @@ using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -16,6 +16,7 @@ using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -75,21 +76,21 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Payment> Payments => Set<Payment>();
 
     // Customers and their running accounts (cari)
-    public DbSet<Customer> Customers => Set<Customer>();
-    public DbSet<CustomerSpecialDate> CustomerSpecialDates => Set<CustomerSpecialDate>();
-    public DbSet<CustomerMeasurement> CustomerMeasurements => Set<CustomerMeasurement>();
-    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
-    public DbSet<CustomerTag> CustomerTags => Set<CustomerTag>();
-    public DbSet<CustomerTagLink> CustomerTagLinks => Set<CustomerTagLink>();
+    public DbSet<Counterparty> Counterparties => Set<Counterparty>();
+    public DbSet<CounterpartySpecialDate> CounterpartySpecialDates => Set<CounterpartySpecialDate>();
+    public DbSet<CounterpartyMeasurement> CounterpartyMeasurements => Set<CounterpartyMeasurement>();
+    public DbSet<CounterpartyNote> CounterpartyNotes => Set<CounterpartyNote>();
+    public DbSet<CounterpartyTag> CounterpartyTags => Set<CounterpartyTag>();
+    public DbSet<CounterpartyTagLink> CounterpartyTagLinks => Set<CounterpartyTagLink>();
     public DbSet<CurrentAccount> CurrentAccounts => Set<CurrentAccount>();
     public DbSet<CurrentAccountBalance> CurrentAccountBalances => Set<CurrentAccountBalance>();
     public DbSet<CurrentAccountEntry> CurrentAccountEntries => Set<CurrentAccountEntry>();
 
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
-    public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
+    public DbSet<TenantGoldRate> TenantGoldRates => Set<TenantGoldRate>();
     public DbSet<TenantCoinRate> TenantCoinRates => Set<TenantCoinRate>();
-    public DbSet<TenantBarRate> TenantBarRates => Set<TenantBarRate>();
+    public DbSet<TenantSilverBarRate> TenantSilverBarRates => Set<TenantSilverBarRate>();
     public DbSet<TenantFineRate> TenantFineRates => Set<TenantFineRate>();
     public DbSet<TenantCurrencyRate> TenantCurrencyRates => Set<TenantCurrencyRate>();
     public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
@@ -98,9 +99,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
-    // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
+    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
-    public DbSet<OrderInvoice> OrderInvoices => Set<OrderInvoice>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();
@@ -120,6 +121,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
 
     public DbSet<CardCommissionRate> CardCommissionRates => Set<CardCommissionRate>();
+
+    // Stock purchases (mal alış) — goods taken in by weight from a workshop or a wholesaler
+    public DbSet<StockPurchase> StockPurchases => Set<StockPurchase>();
+    public DbSet<StockPurchaseLine> StockPurchaseLines => Set<StockPurchaseLine>();
 
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();

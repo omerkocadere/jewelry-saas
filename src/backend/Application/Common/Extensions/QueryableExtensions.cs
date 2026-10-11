@@ -43,23 +43,55 @@ public static class QueryableExtensions
         return values is { Count: > 0 } ? query.Where(predicate) : query;
     }
 
-    // Applies dynamic sorting using System.Linq.Dynamic.Core
-    public static IQueryable<T> OrderBy<T>(this IQueryable<T> query, string? orderBy)
+    /// <summary>
+    /// Sorts by the order the client asked for, in the columns the list offers (<paramref name="columns"/>),
+    /// and makes the order total: unless the sort already names <paramref name="uniqueKey"/>, that key is added
+    /// as its last.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="orderBy"/> is not a sort of <paramref name="columns"/> — which
+    /// <c>SortValidationBehaviour</c> refuses first, so it means the handler passed other columns than the list
+    /// declares in <c>SortableBy</c>.
+    /// </exception>
+    /// <remarks>
+    /// <para><b>Only the list's own paths reach Dynamic LINQ</b> (<see cref="SortColumns.Translate"/>), never
+    /// the client's text: what may be sorted by is <see cref="SortColumns"/>' to say.</para>
+    ///
+    /// <para><b>A page is a page of a total order, or it is not a page.</b> A list sorted by a column that
+    /// repeats — a timestamp, a name, a weight — holds rows the database may hand back in any order, and in a
+    /// different one on the next query: <c>OFFSET … FETCH</c> then shows one of them twice and another never.
+    /// Whatever column the user clicked, the id ends the sort, and no caller has to remember it.</para>
+    ///
+    /// <para><b>The tie breaks the way the sort runs</b> — descending after a descending last key — so the
+    /// same list read the other way round is its exact mirror, ties included.</para>
+    ///
+    /// <para>A projection with no <c>Id</c> names the column that tells its rows apart
+    /// (<c>nameof(InventoryProductDto.ProductId)</c>); a sort written in LINQ ends in its own
+    /// <c>ThenBy(x => x.Id)</c>.</para>
+    /// </remarks>
+    public static IQueryable<T> OrderBy<T>(
+        this IQueryable<T> query,
+        string? orderBy,
+        SortColumns columns,
+        string uniqueKey = "Id"
+    )
     {
         if (string.IsNullOrWhiteSpace(orderBy))
             return query;
 
-        return DynamicQueryableExtensions.OrderBy(query, orderBy);
-    }
+        var sort =
+            columns.Translate(orderBy)
+            ?? throw new ArgumentException($"'{orderBy}' is not a sort this list offers.", nameof(orderBy));
 
-    // Applies secondary sorting (for compound sorting)
-    // Example: query.OrderBy("IsActive desc").ThenBy("Name")
-    public static IQueryable<T> ThenBy<T>(this IOrderedQueryable<T> query, string? thenBy)
-    {
-        if (string.IsNullOrWhiteSpace(thenBy))
-            return query;
+        // The sort is the list's own text by now — "Path" or "Path desc", comma and space between — so its keys
+        // are read off it: whether one of them is the unique key already, and which way the last one runs.
+        var keys = sort.Split(", ");
+        var namesUniqueKey = keys.Any(key => key.Split(' ')[0].Equals(uniqueKey, StringComparison.OrdinalIgnoreCase));
 
-        return DynamicQueryableExtensions.ThenBy(query, thenBy);
+        if (!namesUniqueKey)
+            sort += keys[^1].EndsWith(" desc", StringComparison.Ordinal) ? $", {uniqueKey} desc" : $", {uniqueKey}";
+
+        return DynamicQueryableExtensions.OrderBy(query, sort);
     }
 
     // Applies pagination with AsNoTracking for better performance

@@ -19,9 +19,9 @@ Aliases: `@core/*`, `@features/*`, `@shared/*`, `@environments/*`.
 one feature → that feature's folder, at its consumers' nearest common ancestor; only `core/` →
 `core/`. **Generic UI** — a component with no domain in it (a dialog shell, a metric tile, an empty
 state) — lives in `shared/ui/` and is imported through the `@shared/ui` barrel, never by file path.
-**A domain's reusable pieces** live with that domain in `shared/{domain}/` (`valuables`, `customers`,
+**A domain's reusable pieces** live with that domain in `shared/{domain}/` (`valuables`, `counterparties`,
 `pricing`) and are imported by file or through that domain's own barrel, never through `@shared/ui`:
-`app.ts` imports that barrel eagerly, so a palette or a customer picker in it would ship on every cold
+`app.ts` imports that barrel eagerly, so a palette or a counterparty picker in it would ship on every cold
 page load (landmine 1 below).
 
 ## Barrels — two landmines, neither caught by `tsc`, lint, or a green build
@@ -143,7 +143,8 @@ for a VIP — the server decides, the client never re-derives it) — and `landi
 both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
 parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather
 than declines), and a menu row belongs to `Core` unless it or its group names another module or `null` —
-locked, still visible, on a plan without it. **Anything that loads at
+locked, still visible, on a plan without it (a heading whose rows are all locked is drawn as that one
+locked row). **Anything that loads at
 startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
 or a Marketplace-only shop opens every session on a row of 403 toasts.
 Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.
@@ -237,6 +238,16 @@ go on the request as it is built:
 const failure = await submitToApi(field, (o) => this.stores.createStore(command, o));
 ```
 
+When the action needs what the server answered — the new row's id to navigate to, the saved settings
+to show — use `submitForBody`, which hands back `{ failure } | { body }`; never a `tap` writing the
+body to a `let` on its way past:
+
+```ts
+const sent = await submitForBody(field, (o) => this.scans.startQrScan(command, o));
+if (sent.failure) return sent.failure;
+await this.router.navigate(['/inventory/qr-scan', sent.body]);
+```
+
 - **`<app-field-error>` on an input always takes `[label]`** — the message names the field, which is
   what tells the user which of three red boxes to fix. Leave it off only on the form root.
 - **Every form ends with a root `<app-field-error [field]="form" />`.** A message matching no field
@@ -244,6 +255,14 @@ const failure = await submitToApi(field, (o) => this.stores.createStore(command,
   validator and form have drifted.
 - **Gate `required` on `touched` — `requiredWhenTouched` (`@shared/forms`), never a bare `required()`**,
   which paints every empty box red on a form the user has only just opened. The why is in its docblock.
+- **A bound on a `p-inputnumber` bound with `[formField]` is `atLeast` / `atMost` (`@shared/forms`),
+  never `min()` / `max()`.** Signal Forms hands those bounds to the control, and PrimeNG's InputNumber
+  then moves a typed figure to the bound on blur or Enter and the form validates the moved figure —
+  the seller's 0 is saved as 0,01. A template `[min]` / `[max]` on that box is the same clamp by
+  another door: only `[min]="0"` stays, which keeps the minus sign out and moves nothing. An `ngModel`
+  box is under the same rule — no `[min]` / `[max]` but `[min]="0"` — and says its refusal on the read
+  side, as the till's outage rate box does (`pure-gold-rate`). The cost: a box with − / + buttons
+  steps past its bound to a figure the form then refuses, because PrimeNG has one bound for both.
 - Whatever runs **after** a successful submit — a navigation, a session refresh — needs its own
   try/catch: `FormRoot.onSubmit` calls `submit()` without awaiting or catching, so a rejection there is
   swallowed and the user is left on a re-enabled form with no message.
@@ -259,3 +278,10 @@ A bare `sig.set($event)` is not a handler.
 In the split form, apply the change first and revert on failure: writing the old value back leaves the
 control showing the state the server refused, because `ngModel` only reacts to a value that changed
 (see `ai-studio-directions.ts`).
+
+**Inside a `<form [formRoot]>` there is no `ngModel`.** `FormsModule` puts its own `NgForm` on that same
+element, and the two then answer one submit (`ngNoForm` and `[ngModelOptions]="{ standalone: true }"`
+only quiet it). A control that sits in the form but is not saved — a list's period tab, a sheet's "add a
+row" picker — is a Signal Form field like the rest: its own `form(signal)`, or a member of the model
+that the submit leaves out (`sale-list`, `card-commissions`). Its disabled state is the schema's
+(`disabled(path, { when })`), since `[formField]` binds the attribute itself.

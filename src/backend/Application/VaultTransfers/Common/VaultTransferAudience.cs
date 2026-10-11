@@ -9,17 +9,18 @@ namespace KuyumSmart.Application.VaultTransfers.Common;
 /// </summary>
 /// <remarks>
 /// Drawer names are carried rather than ids: the bell shows "Kasa A → Vitrin · 3 kalem" on a phone,
-/// and looking each id up would be two requests to draw one line. camelCase is guaranteed by
-/// <see cref="NotificationFanout"/>, which writes it the way the Angular bell reads it.
+/// and looking each id up would be two requests to draw one line.
 /// </remarks>
-internal sealed record VaultTransferNotificationPayload(
+/// <param name="ItemCount">How many valuables the transfer carries.</param>
+/// <param name="ActorName">Who sent it (created), or who decided it (approved, rejected).</param>
+public sealed record VaultTransferNotificationPayload(
     int SourceVaultId,
     int TargetVaultId,
     string SourceVaultName,
     string TargetVaultName,
     int ItemCount,
     string ActorName
-);
+) : NotificationPayload;
 
 /// <summary>
 /// Who hears about a transfer, and the notification rows that tell them.

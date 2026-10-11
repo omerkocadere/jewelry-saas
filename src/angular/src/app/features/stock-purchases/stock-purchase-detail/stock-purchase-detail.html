@@ -1,0 +1,168 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Outside every branch: the way back has to exist while the purchase is still loading and when
+       it has failed, which is when it is needed most. History first — a purchase is opened from the
+       list, and may be reached from a supplier's ledger or a drawer's history, and only the
+       first of those wants the list back. -->
+  <app-page-header
+    [title]="purchase()?.number ?? t('stockPurchase.detailTitle')"
+    [subtitle]="headerSubtitle()"
+    [backTo]="['/stock-purchases']"
+    preferHistory
+  />
+
+  @if (isNotFound()) {
+    <!-- The page is this panel, so it carries the way out. No retry: asking again cannot find a
+         purchase that is not there. -->
+    <app-empty-state
+      framed
+      icon="pi pi-search"
+      [title]="t('stockPurchase.notFoundTitle')"
+      [message]="t('stockPurchase.notFound')"
+    >
+      <a pButton routerLink="/stock-purchases">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        {{ t('stockPurchase.backToList') }}
+      </a>
+    </app-empty-state>
+  }
+
+  @if (isError()) {
+    <app-load-error [message]="t('stockPurchase.detailLoadError')" (retry)="reload()" />
+  }
+
+  <!-- Only the first read. The re-read after a cancellation keeps the purchase on screen until the
+       cancelled one replaces it, rather than blanking the page the user just acted on. -->
+  @if (isLoading() && !purchase()) {
+    <p-skeleton height="20rem" />
+  }
+
+  @if (purchase(); as p) {
+    <!-- State, moment and supplier on one wrapping line. The supplier is a link to their card: its
+         ledger is where this purchase's debt is read in its account, and the next thing looked at. -->
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p-tag
+        [severity]="p.status === 'Cancelled' ? 'danger' : 'success'"
+        [value]="t('stockPurchase.status.' + p.status)"
+      />
+
+      <span class="text-muted-color text-base tabular-nums">
+        {{ p.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
+      </span>
+
+      <a
+        [routerLink]="['/counterparties', p.counterpartyId]"
+        class="text-primary min-w-0 truncate text-base font-medium"
+      >
+        {{ p.counterpartyName }}
+      </a>
+    </div>
+
+    @if (p.status === 'Cancelled' && p.cancelledAt) {
+      <p-message severity="warn" class="w-full">
+        {{
+          t('stockPurchase.cancelledOn', {
+            date: (p.cancelledAt | date: 'dd.MM.yyyy HH:mm') ?? '',
+            by: p.cancelledByFullName ?? '',
+          })
+        }}
+      </p-message>
+    }
+
+    <!-- The lines beside what they come to from `lg`; stacked, lines first, on a phone. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <p-card>
+        <ng-template #header>
+          <app-card-header [title]="t('stockPurchase.lines')" />
+        </ng-template>
+
+        @if (nav.isMobile()) {
+          <!-- ── Phone: a block a line ───────────────────────────────────────────
+               What was weighed and the has in it; what the labour was and what it came to. Two
+               pairs, each on its own line, so no figure is read under the wrong word. -->
+          <ul class="divide-surface divide-y">
+            @for (line of lines(); track line.id) {
+              <li
+                class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0"
+              >
+                <span class="font-medium">{{ line.purity }} · {{ line.grams }}</span>
+                <span class="font-medium tabular-nums">{{ line.fine }}</span>
+
+                <span class="text-muted-color text-sm">
+                  {{ t('stockPurchase.labour') }}: {{ line.labour }}
+                </span>
+                <span class="text-sm tabular-nums">{{ line.labourAmount }}</span>
+
+                @if (line.note; as note) {
+                  <span class="text-muted-color col-span-2 text-sm wrap-break-word">{{
+                    note
+                  }}</span>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <!-- ── Desk: the same lines in columns ─────────────────────────────────
+               `scrollable` so a card narrowed by the open sidebar scrolls its own table, never the
+               page. -->
+          <p-table [value]="lines()" size="small" showGridlines [scrollable]="true">
+            <ng-template #header>
+              <tr>
+                <th scope="col">{{ t('valuable.purity') }}</th>
+                <th scope="col" class="text-right">{{ t('stockPurchase.grams') }}</th>
+                <th scope="col" class="text-right">{{ t('stockPurchase.pieceCount') }}</th>
+                <th scope="col" class="text-right">{{ t('stockPurchase.labour') }}</th>
+                <th scope="col" class="text-right">{{ t('stockPurchase.fine') }}</th>
+                <th scope="col" class="text-right">{{ t('stockPurchase.labourAmount') }}</th>
+                <th scope="col">{{ t('stockPurchase.lineDescription') }}</th>
+              </tr>
+            </ng-template>
+
+            <ng-template #body let-line>
+              <tr>
+                <td class="font-medium whitespace-nowrap">{{ line.purity }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums">{{ line.grams }}</td>
+                <td class="text-right tabular-nums">{{ line.pieceCount }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums">{{ line.labour }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums">{{ line.fine }}</td>
+                <td class="text-right whitespace-nowrap tabular-nums">{{ line.labourAmount }}</td>
+                <td class="wrap-break-word">{{ line.description }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        }
+      </p-card>
+
+      <p-card>
+        <app-purchase-totals
+          [grams]="p.grams"
+          [fineGrams]="p.fineGrams"
+          [debts]="p.debts"
+          [standing]="p.counterpartyBalances"
+        />
+
+        @if (p.notes) {
+          <!-- `pre-line`: a note typed on three lines is read on three. -->
+          <p
+            class="text-muted-color border-surface mt-3 border-t pt-3 text-sm wrap-break-word whitespace-pre-line"
+          >
+            {{ p.notes }}
+          </p>
+        }
+      </p-card>
+    </div>
+
+    @if (canCancel()) {
+      <button
+        pButton
+        type="button"
+        severity="danger"
+        [outlined]="true"
+        class="w-full sm:w-auto sm:self-end"
+        (click)="cancel()"
+      >
+        <i class="pi pi-times-circle" aria-hidden="true"></i>
+        <span>{{ t('stockPurchase.cancelTitle') }}</span>
+      </button>
+    }
+  }
+</div>

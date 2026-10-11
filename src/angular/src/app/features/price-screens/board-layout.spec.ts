@@ -3,11 +3,11 @@ import type { RowGroup, ScreenGroup } from './price-screen-rows';
 import { boardLayout } from './board-layout';
 
 /** A section of `count` rows — the rows' contents do not enter the layout. */
-function section(group: ScreenGroup, count: number): RowGroup<{ kind: 'GoldBar' }> {
-  return { group, rows: Array.from({ length: count }, () => ({ kind: 'GoldBar' as const })) };
+function section(group: ScreenGroup, count: number): RowGroup<{ kind: 'Gold' }> {
+  return { group, rows: Array.from({ length: count }, () => ({ kind: 'Gold' as const })) };
 }
 
-const names = (columns: readonly (readonly RowGroup<{ kind: 'GoldBar' }>[])[]) =>
+const names = (columns: readonly (readonly RowGroup<{ kind: 'Gold' }>[])[]) =>
   columns.map((column) => column.map((s) => s.group));
 
 /** A shop's board as it stood on the TV that prompted this: has and four karats, twelve coins, silver, two notes. */

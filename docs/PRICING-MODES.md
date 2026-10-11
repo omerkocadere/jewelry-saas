@@ -54,8 +54,9 @@ compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for
 screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
 need the tenant's own figures, and Varlıklarım reads them off the request's `ValuationBoard`
 (`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
-çeyrek, hurda and a bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
-where it has set none. Both halves therefore
+çeyrek, gold of any karat and a silver bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
+where it has set none; unbarcoded jewellery always at its hallmark, with no row of the shop's and no
+fiş to count it. Both halves therefore
 answer "what would a fiş count this at", which is what lets them be added under one heading.
 
 **Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is
@@ -70,10 +71,10 @@ differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a 
 invites a subtraction that reads as a permanent loss. No screen does.
 
 **Sold pieces are counted at the same has, read rather than recomputed.** Every sale seals the figure
-when the piece leaves the shop: `Product.SoldFineValue` on the row, written by whichever door sold it,
-and `SaleDocumentItem.FineValue` on the document for sales predating that column. The sales report
-coalesces the two and never sums them — so an edit to a card cannot restate a closed sale, and a piece
-sold at the till, which carries both, is counted once. A sale neither seal could value is reported as
+when the piece leaves the shop, on the fiş line (`SaleDocumentItem.FineValue`), and the sales report reads
+the lines of completed fişler and nothing else — so an edit to a card cannot restate a closed sale, and a
+cancelled fiş stops counting. `Product.SoldFineValue` is the same figure kept on the card, for the product
+screen and the stock report; the sales report never reads it. A sale neither seal could value is reported as
 unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see POS-SALES-SYSTEM.md
 § What a fiş earned.
 
@@ -238,7 +239,7 @@ Product pricing errors are defined as `static readonly` in `ProductErrors.cs`. C
 **GramBased formula:**
 
 ```
-Price = round((Workmanship + Fineness) * NetWeight * MetalRate * (1 + ProfitMargin / 100), 2)
+Price = RoundMoney((Workmanship + Fineness) * NetWeight * MetalRate * (1 + ProfitMargin / 100))
 ```
 
 Where:
@@ -249,14 +250,14 @@ Where:
 **FixedCost formula:**
 
 ```
-Price = round(FixedCost * ConversionRate * (1 + ProfitMargin / 100), 2)
+Price = RoundMoney(FixedCost * ConversionRate * (1 + ProfitMargin / 100))
 ```
 
 Where:
 
 - **ConversionRate** = multiplier from `FixedCostCurrency` to the tenant's display currency (e.g. USD -> TRY). Self-conversion = 1.0. Must be `> 0m` — a zero or null rate produces `(0, displayCurrency)`.
 
-All prices are rounded to 2 decimal places via `Math.Round(price, 2)`. Returns `(0, displayCurrency)` when required rates are unavailable.
+All prices are rounded with `ValuationMath.RoundMoney` — two decimals, half away from zero, the one rule every money figure in the module uses. Returns `(0, displayCurrency)` when required rates are unavailable.
 
 ### PriceCalculationContext
 
@@ -305,7 +306,7 @@ END
 - If the **silver** rate is unavailable, it degrades to `0m` (silver products sort to bottom). The query succeeds.
 - This asymmetry exists because gold is the primary metal. Non-price sorts are unaffected.
 
-Non-price sorts use dynamic LINQ (`OrderBy(string)`) and are unaffected by pricing mode.
+Non-price sorts are the columns the list declares (`GetProductsQuery.SortableBy`) and are unaffected by pricing mode.
 
 ---
 
@@ -429,7 +430,7 @@ even if the client sends extraneous fields.
 
 | HTTP   | Route                              | Auth                          | Returns                            | Notes                        |
 | ------ | ---------------------------------- | ----------------------------- | ---------------------------------- | ---------------------------- |
-| GET    | `/api/products/short/{shortCode}`  | Anonymous                     | `ProductDto`                       | Public + owner access        |
+| GET    | `/api/products/scan/{code}`        | Anonymous                     | `ProductDto`                       | Public + owner access        |
 | GET    | `/api/products`                    | Authenticated                 | `PaginatedList<ProductSummaryDto>` | List with filters            |
 | GET    | `/api/products/{id}`               | Authenticated                 | `ProductDto`                       | Detail for editing           |
 | POST   | `/api/products`                    | TenantAdmin                   | `int` (created ID)                 | `[FromForm]` multipart       |
@@ -442,10 +443,9 @@ even if the client sends extraneous fields.
 | POST   | `/api/products/trash/empty`        | TenantAdmin **or** SuperAdmin | `BulkDeleteResultDto`              | Empty trash                  |
 | GET    | `/api/products/categories`         | Authenticated                 | `List<CategoryDto>`                | Dropdown data                |
 | POST   | `/api/products/labels`             | TenantAdmin                   | PDF bytes                          | Label generation             |
-| PATCH  | `/api/products/{id}/sold`          | TenantAdmin                   | 204                                | Mark as sold                 |
 | PATCH  | `/api/products/{id}/available`     | TenantAdmin                   | 204                                | Mark as available            |
 
-Most mutation endpoints require `TenantAdmin`. Trash management endpoints (restore, permanent delete, bulk delete, empty) accept `TenantAdmin **or** SuperAdmin`.
+There is no mark-as-sold endpoint: a piece is sold only by a fiş (`POST /api/Sales`, see POS-SALES-SYSTEM.md § What a seller may agree to). Most mutation endpoints require `TenantAdmin`. Trash management endpoints (restore, permanent delete, bulk delete, empty) accept `TenantAdmin **or** SuperAdmin`.
 
 ### Form Binding and Culture
 
@@ -459,7 +459,7 @@ ASP.NET Core Minimal API `[FromForm]` binding uses `CultureInfo.InvariantCulture
 
 ### Product Form Dialog
 
-`product-form-dialog.ts` — reactive form with conditional sections per pricing mode:
+`product-form-dialog.ts` — a Signal Forms form with conditional sections per pricing mode:
 
 - **PricingMode toggle**: switches visible form sections. GramBased shows purity/weight/workmanship fields; FixedCost shows cost + currency selector.
 - **Auto-fill behaviors**:

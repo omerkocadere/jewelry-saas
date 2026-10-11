@@ -16,11 +16,13 @@
   <app-filter-panel>
     <form [formRoot]="filterForm">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+             default — a tap on one does nothing and says nothing. -->
         <p-datepicker
           [formField]="filterForm.dateOn"
-          dateFormat="dd.mm.yy"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           [placeholder]="t('inventory.filterByDate')"
           [ariaLabel]="t('inventory.filterByDate')"
           [showIcon]="true"
@@ -63,22 +65,14 @@
           class="w-full"
         />
 
-        <p-select
-          [multiple]="true"
-          [formField]="filterForm.scannedByUserIds"
-          [options]="tenantUsers()"
-          optionLabel="fullName"
-          optionValue="id"
+        <!-- Always the multi-select, over the users the session already holds: there is no search
+             box to fall back to on this screen — see `tenantUsers`. -->
+        <app-user-filter
+          [field]="filterForm.scannedByUserIds"
+          [users]="tenantUsers()"
+          [showMultiSelect]="true"
           [placeholder]="t('inventory.scan.filters.scannedBy')"
-          [ariaLabel]="t('inventory.scan.filters.scannedBy')"
-          [filter]="true"
-          [showClear]="true"
-          class="w-full"
-        >
-          <ng-template #item let-user>
-            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-          </ng-template>
-        </p-select>
+        />
       </div>
     </form>
   </app-filter-panel>
@@ -101,6 +95,7 @@
         [totalRecords]="inventoryTable.totalCount()"
         [loading]="inventoryTable.status() === 'loading'"
         [rowHover]="true"
+        stripedRows
         (onSort)="inventoryTable.onSort($event)"
         size="small"
       >
@@ -125,13 +120,21 @@
         </ng-template>
         <ng-template #body let-scan>
           <tr
-            class="cursor-pointer"
+            class="cursor-pointer tabular-nums"
             [class]="scan.rowClass"
             [pTooltip]="scan.canceledTooltip || null"
             tooltipPosition="top"
             [routerLink]="['/inventory', scan.id]"
           >
-            <td class="font-medium text-muted-color" [class]="scan.borderClass">#{{ scan.id }}</td>
+            <td class="border-l-4 font-medium text-muted-color" [class]="scan.outcome.stripe">
+              <span class="inline-flex items-center gap-2">
+                <i [class]="scan.outcome.icon" aria-hidden="true"></i>
+                @if (scan.outcome.labelKey) {
+                  <span class="sr-only">{{ t(scan.outcome.labelKey) }}</span>
+                }
+                #{{ scan.id }}
+              </span>
+            </td>
             <td>
               <div>{{ scan.created | date: 'shortDate' }}</div>
               <div class="text-sm text-muted-color">{{ scan.created | date: 'shortTime' }}</div>
@@ -164,7 +167,7 @@
               @if (scan.categoryName || scan.purity) {
                 <div class="flex flex-wrap gap-1">
                   @if (scan.categoryName) {
-                    <p-tag [value]="scan.categoryName" icon="pi pi-tag" severity="contrast" />
+                    <p-tag [value]="scan.categoryName" icon="pi pi-tag" severity="secondary" />
                   }
                   @if (scan.purity) {
                     <p-tag [value]="karatLabel(scan.purity)" icon="pi pi-star" severity="warn" />
@@ -180,7 +183,7 @@
                 @for (p of scan.participants; track p.userId) {
                   <!-- Projected rather than passed through [value] — a tag's value is a string and
                        cannot carry the deleted marker. -->
-                  <p-tag severity="warn" [pt]="{ root: { class: 'whitespace-nowrap' } }">
+                  <p-tag severity="secondary" [pt]="{ root: { class: 'whitespace-nowrap' } }">
                     <app-user-name
                       [name]="p.user.displayName"
                       [deleted]="p.user.isDeleted"
@@ -192,15 +195,11 @@
             </td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
-            <td class="text-center text-accent-success font-medium">
-              {{ scan.isOpen ? '-' : scan.foundCount }}
-            </td>
-            <td class="text-center text-accent-error font-medium">
-              {{ scan.isOpen ? '-' : scan.missingCount }}
-            </td>
-            <td class="text-center text-accent-warn font-medium">
-              {{ scan.isOpen ? '-' : scan.surplusCount }}
-            </td>
+            <!-- Found, missing, surplus — in the header's order. A zero is the absence of a finding: only
+                 a figure that calls for a look gets a colour. -->
+            @for (count of scan.counts; track $index) {
+              <td class="text-center" [class]="count.tone">{{ count.text }}</td>
+            }
             <td class="text-center font-medium" [class.text-muted-color]="!scan.isOpen">
               {{ scan.isOpen ? '-' : (scan.stateChangedCount ?? 0) }}
             </td>

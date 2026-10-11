@@ -12,9 +12,9 @@ import type { FineRateInput } from './fineRateInput';
 import type { PureGoldRateDto } from './pureGoldRateDto';
 
 export interface SaveValuationSettingsCommand {
-  scrapRates: FinenessRateDto[];
+  goldRates: FinenessRateDto[];
   coinRates: CoinRateInput[];
-  barRates: FinenessRateDto[];
+  silverBarRates: FinenessRateDto[];
   fineRates: FineRateInput[];
   currencyRates: CurrencyRateDto[];
   pureGoldRate?: null | PureGoldRateDto;

@@ -13,12 +13,33 @@ internal sealed class GetNotificationsQueryHandler(IApplicationDbContext dbConte
     )
     {
         var userId = currentUser.UserId!.Value;
-        var items = await dbContext
-            .Notifications.Where(n => n.RecipientUserId == userId)
+        var rows = await dbContext
+            .Notifications.AsNoTracking()
+            .Where(n => n.RecipientUserId == userId)
             .OrderByDescending(n => n.Created)
             .Take(10)
-            .ProjectToListAsync<NotificationDto>(cancellationToken);
+            .Select(n => new
+            {
+                n.Id,
+                n.Type,
+                n.ReferenceId,
+                n.Payload,
+                n.IsRead,
+                n.Created,
+            })
+            .ToListAsync(cancellationToken);
 
-        return Result.Success(items);
+        // The payload is text in its column and a typed object on the wire, so it is read here, after the rows are in
+        // hand — by the reader the live push uses, so the list and the stream say the same of one row.
+        return Result.Success<List<NotificationDto>>([
+            .. rows.Select(n => new NotificationDto(
+                n.Id,
+                n.Type,
+                n.ReferenceId,
+                NotificationPayloads.Read(n.Type, n.Payload),
+                n.IsRead,
+                n.Created
+            )),
+        ]);
     }
 }

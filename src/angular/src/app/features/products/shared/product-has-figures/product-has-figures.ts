@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import type { DisplayCurrency, ProductFineCostDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, FinePipe, SettlementPipe } from '@shared/money';
+import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import { Explain } from '@shared/ui';
 
 /**
@@ -23,7 +23,7 @@ import { Explain } from '@shared/ui';
  */
 @Component({
   selector: 'app-product-has-figures',
-  imports: [Explain, FineGramPipe, FinePipe, SettlementPipe],
+  imports: [Explain, FinePipe, GramPipe, SettlementPipe],
   templateUrl: './product-has-figures.html',
 })
 export class ProductHasFigures {

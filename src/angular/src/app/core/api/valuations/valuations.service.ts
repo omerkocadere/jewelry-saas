@@ -17,6 +17,7 @@ import type {
   CounterRateDto,
   GetCounterRateParams,
   GetPriceBoardParams,
+  RateLockDto,
   ValuationDto,
   ValueValuableParams,
 } from '../models';
@@ -134,7 +135,9 @@ function filterParams(
 export class ValuationsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary Price one valuable at the counter's live rates
+   * Live, or with RateLockId on the rate copy that lock holds. 409 RateLock.Expired when the lock is unknown or has
+   * run out.
+   * @summary Price one valuable at the counter's rates
    */
   valueValuable<TData = ValuationDto>(
     params: ValueValuableParams,
@@ -177,6 +180,8 @@ export class ValuationsService {
     });
   }
   /**
+   * Live, or with RateLockId on the rate copy that lock holds. 409 RateLock.Expired when the lock is unknown or has
+   * run out.
    * @summary Price one unit of every valuable the counter's tiles show
    */
   getPriceBoard<TData = BoardPriceDto[]>(
@@ -220,9 +225,11 @@ export class ValuationsService {
     });
   }
   /**
-   * The shop's own has fiyatı for today when it has one, otherwise the feed's — the rate the completing handler
-   * seals from. A null rate means neither can answer and the counter types one; the feed's last-known reading
-   * comes with it as a suggestion.
+   * The market's has rate, which is what the completing handler seals from. The shop's own has fiyatı counts its
+   * stock and never a fiş, so it is not this rate. A null rate means the feed is silent and the counter types one;
+   * the feed's last-known reading comes with it as a suggestion. With RateLockId the rate is the one the lock
+   * holds, which is the rate the basket's fiş will be sealed at; 409 RateLock.Expired when the lock is unknown or
+   * has run out.
    * @summary Get the has gram rate a fiş rung up now would be sealed at
    */
   getCounterRate<TData = CounterRateDto>(
@@ -263,6 +270,39 @@ export class ValuationsService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+  /**
+   * Holds the current rate copy for a fixed time and answers with its id. Send the id with every price the basket
+   * asks for and with the fiş itself, and all of them read that one copy. lifetimeSeconds is how long the lock has
+   * left as the answer leaves: count it down on the device's own clock rather than comparing expiresAt with it.
+   * @summary Lock the rates a basket is priced on
+   */
+  openRateLock<TData = RateLockDto>(options?: HttpClientBodyOptions): Observable<TData>;
+  openRateLock<TData = RateLockDto>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+  openRateLock<TData = RateLockDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  openRateLock<TData = RateLockDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/Valuations/rate-locks`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/Valuations/rate-locks`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/Valuations/rate-locks`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
 }

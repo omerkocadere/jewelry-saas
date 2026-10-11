@@ -1,4 +1,6 @@
-﻿using KuyumSmart.Application.Products.BulkDelete;
+﻿using KuyumSmart.Api.Filters;
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Products.BulkDelete;
 using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
@@ -11,7 +13,6 @@ using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
-using KuyumSmart.Api.Filters;
 using KuyumSmart.Application.Products.GetProductImage;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
@@ -21,7 +22,6 @@ using KuyumSmart.Application.Products.Search;
 using KuyumSmart.Application.Products.UpdateProduct;
 using KuyumSmart.Domain.Products;
 using Microsoft.AspNetCore.Mvc;
-using KuyumSmart.Application.Common.Helpers;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -32,11 +32,15 @@ public class Products : IEndpointGroup
         // ── Anonymous ────────────────────────────────────────────────────────────
         // Both endpoints below are cross-tenant: the ShortCode decodes to (tenantId, productId) and the
         // tenant query filter is bypassed, so an unguessable code is the only credential. Each carries
-        // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog.
+        // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog; the scan's
+        // policy counts a signed-in seller reading the shop's own pieces (the till) per user on a budget of its own, and
+        // keeps the per-IP one for an anonymous caller and for any request that asks for another tenant's catalogue.
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            // The rate lock the request named is unknown or has run out.
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.PublicScan);
@@ -67,7 +71,9 @@ public class Products : IEndpointGroup
         authenticated
             .MapGet(GetProductById, "{id:int}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // The rate lock the request named is unknown or has run out.
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         authenticated
             .MapGet(GetDeletedProducts, "trash")
@@ -117,7 +123,9 @@ public class Products : IEndpointGroup
             .DisableAntiforgery();
 
         // Stream (not byte[]) → binary OpenAPI schema → the generated client returns the PDF bytes.
-        canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf);
+        canManageStore
+            .MapPost(GenerateLabels, "labels")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf);
 
         canManageStore
             .MapPost(GenerateZplLabels, "labels/zpl")
@@ -165,15 +173,18 @@ public class Products : IEndpointGroup
     /// Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how
     /// the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves
     /// another tenant's publicly visible product by ShortCode — which is what the public product page needs and no
-    /// authenticated stock screen should ask for.
+    /// authenticated stock screen should ask for. rateLockId prices the product on the rate copy that lock holds
+    /// instead of the live one, which is how every line of one basket comes off one reading; 409 RateLock.Expired when
+    /// the lock is unknown or has run out.
     /// </remarks>
     internal static async Task<IResult> ScanProduct(
         ISender sender,
         string code,
-        ScanCodeType codeType = ScanCodeType.OwnTenant
+        ScanCodeType codeType = ScanCodeType.OwnTenant,
+        Guid? rateLockId = null
     )
     {
-        var result = await sender.Send(new ScanProductQuery(code, codeType));
+        var result = await sender.Send(new ScanProductQuery(code, codeType, rateLockId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -214,9 +225,13 @@ public class Products : IEndpointGroup
     }
 
     /// <summary>Get product details by ID</summary>
-    internal static async Task<IResult> GetProductById(ISender sender, int id)
+    /// <remarks>
+    /// rateLockId prices the product on the rate copy that lock holds instead of the live one — what the counter asks
+    /// when a basket's rate is renewed. 409 RateLock.Expired when the lock is unknown or has run out.
+    /// </remarks>
+    internal static async Task<IResult> GetProductById(ISender sender, int id, Guid? rateLockId = null)
     {
-        var result = await sender.Send(new GetProductByIdQuery(id));
+        var result = await sender.Send(new GetProductByIdQuery(id, rateLockId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

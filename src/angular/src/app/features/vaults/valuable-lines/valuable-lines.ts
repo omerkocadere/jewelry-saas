@@ -84,5 +84,7 @@ export class ValuableLineList {
 
   readonly lines = input.required<readonly ValuableLine[]>();
   readonly remove = output<number>();
+  /** A weighed or money line asked to be corrected — a counted one has its −/+ instead. */
+  readonly edit = output<number>();
   readonly step = output<LineStep>();
 }

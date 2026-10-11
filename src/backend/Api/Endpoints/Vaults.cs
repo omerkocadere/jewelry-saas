@@ -1,7 +1,9 @@
 using KuyumSmart.Application.Vaults.CancelEntry;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
+using KuyumSmart.Application.Vaults.DeleteVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
+using KuyumSmart.Application.Vaults.GetVaultActors;
 using KuyumSmart.Application.Vaults.GetVaultAssets;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
@@ -45,19 +47,33 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // What this drawer has ever held, for the history screen's picker. Zero-balance valuables are
-        // in it on purpose — "nereye gitti" is what sends a jeweler to that screen, and the answer is
-        // usually the row that emptied.
+        // The history screen's three reads share one scope — a vault, a store's drawers, or every drawer
+        // this user may work — settled in the handler (VaultScope). A vault by id that is not theirs is
+        // a 403, one that does not exist a 404; a store they work nothing in is an empty list.
+        //
+        // What the drawers have ever held, for the valuable picker. Zero-balance valuables are in it on
+        // purpose — "nereye gitti" is what sends a jeweler to that screen, and the answer is usually
+        // the row that emptied.
         counter
-            .MapGet(GetVaultAssets, "{vaultId:int}/assets")
+            .MapGet(GetVaultAssets, "assets")
             .Produces<IReadOnlyList<VaultAssetOptionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // The drawer's history, a transaction at a time. Open to the counter like the drawer itself;
-        // what a seller may read of each fiş is withheld in the handler.
+        // Everyone who ever recorded a movement there, for the person picker — the ledger's own people,
+        // so one who has left is still in it.
         counter
-            .MapGet(GetTransactions, "{vaultId:int}/transactions")
+            .MapGet(GetVaultActors, "actors")
+            .Produces<IReadOnlyList<VaultActorOptionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // The history, a transaction at a time. Open to the counter like the drawer itself; what a
+        // seller may read of each fiş is withheld in the handler.
+        counter
+            .MapGet(GetTransactions, "transactions")
             .Produces<PaginatedList<VaultTransactionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -99,6 +115,13 @@ public sealed class Vaults : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        admin
+            .MapDelete(DeleteVault, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // Something refers to it, or it is a store's own kasa, or it is a bank account.
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     /// <summary>Every drawer this user may work, with what is in each</summary>
@@ -122,14 +145,21 @@ public sealed class Vaults : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Every valuable this drawer has ever held, with what is in it now</summary>
-    internal static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
+    /// <summary>Every valuable the drawers have ever held, with what is in them now</summary>
+    internal static async Task<IResult> GetVaultAssets([AsParameters] GetVaultAssetsQuery query, ISender sender)
     {
-        var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
+        var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>One drawer's history, a transaction at a time</summary>
+    /// <summary>Everyone who ever recorded a movement on the drawers</summary>
+    internal static async Task<IResult> GetVaultActors([AsParameters] GetVaultActorsQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>The history of one vault, one store's drawers or every drawer this user may work, a transaction at a time</summary>
     internal static async Task<IResult> GetTransactions([AsParameters] GetVaultTransactionsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
@@ -188,6 +218,13 @@ public sealed class Vaults : IEndpointGroup
     internal static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a drawer nothing refers to</summary>
+    internal static async Task<IResult> DeleteVault(int id, ISender sender)
+    {
+        var result = await sender.Send(new DeleteVaultCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

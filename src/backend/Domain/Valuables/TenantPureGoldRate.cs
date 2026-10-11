@@ -9,8 +9,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// market's bid and ask — the same rule a bar or a çeyrek follows, so the has line cannot quote a spread
 /// the rest of the board does not use.</para>
 ///
-/// <para><b>A quote, not a valuable.</b> Nothing the counter holds is "has": a 24-ayar bar is 995 and has
-/// its own row (<see cref="TenantBarRate"/>). So there is no hasa dönüşüm çarpanı here — a gram of has
+/// <para><b>A quote, not a valuable.</b> Nothing the counter holds is "has": a 24-ayar gram altın is 995 and has
+/// its own row (<see cref="TenantGoldRate"/>). So there is no hasa dönüşüm çarpanı here — a gram of has
 /// counts as a gram of has — and no drawer or fiş ever reads this row.</para>
 ///
 /// <para><b>At most one row per tenant.</b> A missing row quotes the has rate itself on both sides — see

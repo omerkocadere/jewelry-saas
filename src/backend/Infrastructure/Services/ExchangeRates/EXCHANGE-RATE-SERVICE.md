@@ -18,7 +18,7 @@ The read side answers two different questions:
 
 | Question | Entry point |
 | --- | --- |
-| What does this cost? | `GetMetalRatesAsync`, `GetQuoteAsync`, `GetConversionRatesAsync`, `GetMetalGramRateAsync` |
+| What does this cost? | `GetMetalRatesAsync`, `GetPairSnapshotAsync`, `GetConversionRatesAsync`, `GetMetalGramRateAsync` |
 | And can we believe it? | `GetPairSnapshotAsync` — diagnostics for the status bar and platform dashboard |
 
 ---
@@ -85,8 +85,10 @@ without a restart.
 | `MaxRateAgeMinutes` | `int` | 20 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
 | `SnapshotRowsPerPair` | `int` | 10 | 2–100 | Rows loaded per (feed, instrument). Row 1 is the reading; rows 2–N are its baseline. **This, not the window, sizes the baseline.** |
 | `SnapshotCacheTtlSeconds` | `int` | 5 | 1–300 | `HybridCache` TTL — fallback when `RateFeedWatcher` is not running. The snapshot's key already carries the watcher's `RateFeed.Version`, so a new row reaches the next request within about a second regardless of this TTL. |
+| `RateLockMinutes` | `int` | 10 | 1–60 | **How long a rate lock holds the copy a basket was priced on.** Read when the lock is opened. Adds to `MaxRateAgeMinutes`: the oldest rate a fiş can be sealed at is the two together. |
 | `AllowSecondaryProvider` | `bool` | true | — | Whether a substitute may price a trade when the primary cannot. A no-op where no second feed exists. |
 | `UseDevFeed` | `bool` | false | — | Development only, and `DevExchangeRateFeedService` checks the environment too. |
+| `SimulateOutage` | `bool` | false | — | Development only, and `ExchangeRateService` checks the environment too. Answers as though no reading were inside the freshness window — see **Rehearsing an outage**. |
 
 **Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 20. Development overrides it to
 **14400** so hand-seeded rows (`tools/demo-data/`) survive ten days. Production and Staging declare no
@@ -104,6 +106,25 @@ counter to a typed price over a gap the feed recovers from on its own.
 > the scan, and caps the baseline age, and the old name advertised only the last and least of those.
 > It invited the change that had already happened: widening it to "relax anomaly detection", which
 > silently widened how stale a chargeable price could be.
+
+### Rehearsing an outage
+
+The counter's outage flow — the rate typed by hand, a scanned piece asked its price, a lock opened in the
+silence — cannot be staged by shortening `MaxRateAgeMinutes`: the outside job writes the table at least
+once a minute, in the test database too, so some reading is always inside the window. `SimulateOutage` is
+the lever. Start the process with the environment variable `ExchangeRate__SimulateOutage=true`:
+
+- **Development only.** The environment and the option must both agree, as for `UseDevFeed`. Anywhere
+  else the option does nothing, whatever it says.
+- **Every reader meets the same silence.** `ExchangeRateService.LoadAsync` — the one place a copy of the
+  table comes from — hands out a copy with no reading in it, so a live read, the price boards and the
+  status all report every instrument unavailable, and a rate lock opened meanwhile holds that silence
+  for as long as it lives. A lock opened before it keeps its rates. `GetLastKnownMetalGramRateAsync`
+  still answers. All of it as when the outside job has really stopped.
+- **Nothing is written**, the cache is neither asked nor filled, and while the option is off the table is
+  read exactly as before.
+- **In no appsettings file, on purpose.** It is switched on per process; a line left behind in a settings
+  file is how a silent feed would reach a machine nobody meant it for.
 
 ---
 
@@ -160,6 +181,15 @@ Two layers, both in `ExchangeRateService`:
 
 The cache holds rows and baselines, never verdicts. Judging happens per read, so a change to
 `MaxDeviationPercentage` applies on the next request instead of waiting for the snapshot to turn over.
+
+**Rate locks.** A basket is priced over several requests and its fiş sealed on one more, and all of them
+have to read one copy. `OpenLockAsync` files the copy the request read in `RateLocks` (singleton, in
+memory, swept on every open) under a new id for `RateLockMinutes`. A later request that carries the id is
+pinned to that copy by `RateLockBehaviour` (`TryPin`) before its handler runs, and every method here then
+answers from it — the cache and the feed's version are not asked. Pinning comes before the first read or
+it throws; an unknown or expired id is refused as `RateLock.Expired` (409). The copy is immutable, so a
+lock is an id and a reference. A restart forgets every lock, which the counter sees as an expired one.
+`GetLastKnownMetalGramRateAsync` is not part of the copy and stays live.
 
 ---
 
@@ -257,6 +287,7 @@ seeks on.
 | `RateVerdictTests` | pure | Zeroed legs; tolerance boundaries; no baseline skips the check |
 | `RatePairsTests` | pure | Every metal and cross-pair; gold resolves to has, never a bar |
 | `RateBaselineTests` | pure | One corrupt tick moves nothing but is still caught |
+| `ExchangeRateServiceTests` | Testcontainers (real SQL Server) | A new row reaches the next request; a pinned request answers from its lock's copy; `SimulateOutage` silences every reader in Development and does nothing anywhere else |
 
 `RateStoreTests` needs Docker. Without it they report **skipped**, not failed — so check the skip count
 before trusting a green run.
@@ -269,7 +300,7 @@ before trusting a green run.
 Domain/ExchangeRates/          ExchangeRate, CurrencyCode, Provider, ProviderStatus,
                                RatePairs, RateBaseline, RateVerdict, PairSnapshot, ExchangeRateErrors
 Infrastructure/Services/ExchangeRates/
-                               RateStore, ExchangeRateService, ExchangeRateOptions,
+                               RateStore, ExchangeRateService, ExchangeRateOptions, RateLocks,
                                DevExchangeRateFeedService, HaremFeedMapper
 Application/Common/Interfaces/Services/
                                IExchangeRateService, RateResults

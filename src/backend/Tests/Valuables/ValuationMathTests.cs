@@ -30,7 +30,7 @@ public class ValuationMathTests
     /// the two paths two answers.
     /// </remarks>
     private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
-        ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
+        ValuationMath.Metal(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
 
     [Fact]
     public void Scrap_PricesOnThePayableFineness()
@@ -231,7 +231,7 @@ public class ValuationMathTests
     public void Bullion_IsTheShopsMilyemTimesTheLiveHasRate()
     {
         // A bar is priced the way scrap is: the shop's own milyem × the live has kur. 1,002 × 7.000.
-        var result = ValuationMath.Bullion(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
+        var result = ValuationMath.Metal(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
 
         Assert.Equal(7014.00m, result.UnitPrice);
         Assert.Equal(7000m, result.RateUsed);
@@ -243,7 +243,7 @@ public class ValuationMathTests
         // The reason a bar's milyem may pass 1: a certified 24K bar sells above its 995 metal, and a
         // scrap milyem is capped at 1. Same gram, same rate, the bar's satış at 1,002 against hurda at
         // its hallmark.
-        var bar = ValuationMath.Bullion(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
+        var bar = ValuationMath.Metal(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
         var scrap = Scrap(Karat.Karat24, grams: 1m, payableFineness: 0.995m, gramRate: 7000m);
 
         Assert.True(bar.UnitPrice > scrap.UnitPrice);
@@ -254,7 +254,7 @@ public class ValuationMathTests
     {
         // Price follows the milyem, metal follows physics: 10 g of 24K bar is 9,950 has whatever the
         // shop paid for it.
-        var result = ValuationMath.Bullion(grams: 10m, payableFineness: 0.990m, gramRate: 7000m, pureGoldGrams: 9.950m);
+        var result = ValuationMath.Metal(grams: 10m, payableFineness: 0.990m, gramRate: 7000m, pureGoldGrams: 9.950m);
 
         Assert.Equal(9.950m, result.PureGoldGrams);
         Assert.Equal(69300.00m, result.Amount);
@@ -266,7 +266,7 @@ public class ValuationMathTests
         // What a silver bar counts for in has gümüş is FineValuation.Of, on the shop's own board. A
         // silver line that reported gold has grams would overstate the shop's gold position by the
         // whole silver drawer.
-        var result = ValuationMath.Bullion(grams: 1000m, payableFineness: 0.999m, gramRate: 74.20m, pureGoldGrams: 0m);
+        var result = ValuationMath.Metal(grams: 1000m, payableFineness: 0.999m, gramRate: 74.20m, pureGoldGrams: 0m);
 
         Assert.Equal(0m, result.PureGoldGrams);
         Assert.Equal(74.13m, result.UnitPrice);

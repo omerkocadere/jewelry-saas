@@ -9,6 +9,7 @@ import type { DisplayCurrency } from './displayCurrency';
 import type { ProfitAmountDto } from './profitAmountDto';
 import type { PureGoldRateSource } from './pureGoldRateSource';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
+import type { SaleInvoiceBadgeDto } from './saleInvoiceBadgeDto';
 import type { SaleKind } from './saleKind';
 
 export interface SaleDocumentListItemDto {
@@ -17,9 +18,9 @@ export interface SaleDocumentListItemDto {
   status: SaleDocumentStatus;
   occurredAt: string;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   /** @nullable */
-  customerName: string | null;
+  counterpartyName: string | null;
   vaultName: string;
   currency: DisplayCurrency;
   itemsTotal: number;
@@ -36,4 +37,5 @@ export interface SaleDocumentListItemDto {
   /** @nullable */
   pureGoldRate: number | null;
   pureGoldRateSource: null | PureGoldRateSource;
+  invoice: null | SaleInvoiceBadgeDto;
 }

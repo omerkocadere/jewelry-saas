@@ -10,7 +10,7 @@ import type { LedgerDirection } from './ledgerDirection';
 import type { SettlementUnit } from './settlementUnit';
 
 export interface PostCurrentAccountEntryCommand {
-  customerId: number;
+  counterpartyId: number;
   unit: SettlementUnit;
   amount: number;
   entryType: CurrentAccountEntryType;

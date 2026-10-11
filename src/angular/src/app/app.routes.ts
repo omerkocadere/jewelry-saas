@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import {
   adminGuard,
@@ -10,6 +11,9 @@ import {
   superAdminGuard,
   tenantRoleGuard,
 } from '@core/auth';
+import { SessionStore } from '@core/state';
+// A type alone: it is erased, so the customers' chunk stays out of this file's.
+import type { CardKind } from './features/counterparties/card-kind';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 //
 // The counter's screens sit in one group behind `moduleGuard('Core')`, mirroring the backend, where every
@@ -115,6 +119,16 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/platform/platform.routes').then((m) => m.platformRoutes),
       },
+      // What the shop invoiced — the owner's. On every plan, ahead of the counter's group like the
+      // online orders: `/api/Invoicing` belongs to no module, and the list holds a fiş's invoices and an
+      // order's alike. `adminGuard` only keeps a seller from being bounced; the endpoint's policy is the boundary.
+      {
+        path: 'invoices',
+        canMatch: [adminGuard],
+        loadComponent: () =>
+          import('./features/invoicing/invoice-list/invoice-list').then((m) => m.InvoiceList),
+        title: 'invoices',
+      },
       // Admin routes - TenantAdmin only
       // canMatch: bundle is never downloaded for non-TenantAdmin users
       {
@@ -130,7 +144,9 @@ export const routes: Routes = [
           {
             path: 'home',
             loadComponent: () => import('./features/home/home').then((m) => m.Home),
-            title: 'home',
+            // One address, two screens — the owner's report of the day, everyone else's shortcuts —
+            // so the tab is named as the menu row is: for the screen its reader lands on.
+            title: () => (inject(SessionStore).isTenantAdmin() ? 'today' : 'home'),
           },
           {
             path: 'products',
@@ -153,9 +169,48 @@ export const routes: Routes = [
               import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
           },
           {
-            path: 'customers',
+            // Goods bought by weight from a workshop or a wholesaler. The owner's and the stock
+            // officer's, reads included: a purchase says what the shop paid for its goods, so the
+            // endpoints sit behind the same policy and this only keeps a seller from being bounced.
+            path: 'stock-purchases',
+            canMatch: [canManageStoreGuard],
             loadChildren: () =>
-              import('./features/customers/customers.routes').then((m) => m.customersRoutes),
+              import('./features/stock-purchases/stock-purchases.routes').then(
+                (m) => m.stockPurchasesRoutes,
+              ),
+          },
+          {
+            // The suppliers' door onto the card list: wholesalers and workshops, which no screen
+            // calls customers. Guarded like the purchases above, and for their reason — a supplier's
+            // card is served only to those who may see what the shop paid, so for a seller this would
+            // be a list that is always empty. A card itself, of either kind, opens under `counterparties`.
+            path: 'suppliers',
+            canMatch: [canManageStoreGuard],
+            loadComponent: () =>
+              import('./features/counterparties/counterparty-list/counterparty-list').then(
+                (m) => m.CounterpartyList,
+              ),
+            data: { kind: 'supplier' satisfies CardKind },
+            title: 'suppliers',
+          },
+          {
+            // The customers' door onto the same list, and no guard: every tenant role sells to customers.
+            path: 'customers',
+            loadComponent: () =>
+              import('./features/counterparties/counterparty-list/counterparty-list').then(
+                (m) => m.CounterpartyList,
+              ),
+            data: { kind: 'customer' satisfies CardKind },
+            title: 'customers',
+          },
+          {
+            // What both kinds of card share: the card itself, its statement, the current accounts
+            // and the tags. The list is not here — it has the two doors above.
+            path: 'counterparties',
+            loadChildren: () =>
+              import('./features/counterparties/counterparties.routes').then(
+                (m) => m.counterpartiesRoutes,
+              ),
           },
           {
             // Everything the shop physically holds — the drawers and the shelves. Its own top-level path
@@ -172,6 +227,16 @@ export const routes: Routes = [
             canMatch: [adminGuard],
             loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
             title: 'myAssets',
+          },
+          {
+            // The owner's long views — the sales analysis and the stock report. They were the lower
+            // two-thirds of the panel at /home, which now keeps the one question it is opened with.
+            // `adminGuard`, as the report endpoints' own policy is: this only keeps a seller from being
+            // bounced by it.
+            path: 'reports',
+            canMatch: [adminGuard],
+            loadChildren: () =>
+              import('./features/dashboard/report.routes').then((m) => m.reportRoutes),
           },
           {
             // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side

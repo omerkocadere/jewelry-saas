@@ -14,4 +14,6 @@ export const VaultSourceKind = {
   VaultTransfer: 'VaultTransfer',
   VaultCount: 'VaultCount',
   CurrentAccountEntry: 'CurrentAccountEntry',
+  StockPurchase: 'StockPurchase',
+  Product: 'Product',
 } as const;

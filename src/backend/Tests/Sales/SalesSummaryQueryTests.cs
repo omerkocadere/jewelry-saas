@@ -47,9 +47,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
         },
-        FineConversions = Boards.Conversions(
-            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }
-        ),
+        FineConversions = Boards.Conversions(scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }),
     };
 
     private static readonly FineSettlement GoldFis = new(FineMetal.Gold, Board);
@@ -62,15 +60,22 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
 
     private static FineTotalDto SilverHas(decimal? amount) => new(SettlementUnit.PureSilverGram, amount);
 
-    private sealed record Shop(int StoreId, int VaultId, Product Ring, Product Unvalued, Product Bracelet, Product Watch);
+    private sealed record Shop(
+        int StoreId,
+        int VaultId,
+        Product Ring,
+        Product Unvalued,
+        Product Bracelet,
+        Product Watch
+    );
 
     private static SaleDocumentTender LiraIn(decimal amount, FineSettlement settlement) =>
         SaleDocumentTender.Take(TenderKind.Cash, Lira, LinePricing.Of(PriceBasis.PerUnit, amount, 1m), 0m, settlement);
 
     private static SaleDocumentTender HurdaIn(decimal amount) =>
         SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, 2.60m, amount),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             GoldFis
@@ -89,14 +94,18 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
             no,
             shop.StoreId,
             shop.VaultId,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             kind,
             items,
             tenders,
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, kind == SaleKind.Silver ? 60m : null, 0m),
-            new SaleDocumentContext(new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero), null, "Ayşe")
+            new SaleDocumentContext(
+                new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero),
+                null,
+                "Ayşe"
+            )
         );
 
         fis.TenantId = Tenant;
@@ -220,7 +229,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         return seller;
     }
 
-    private async Task<SalesSummaryDto> SummaryAsync(DateOnly day, ICurrentUser reader)
+    private async Task<SalesSummaryDto> SummaryAsync(DateOnly day, ICurrentUser reader, int? storeId = null)
     {
         await using var context = fixture.CreateContext(reader);
 
@@ -230,9 +239,41 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero))
         );
 
-        var result = await handler.Handle(new GetSalesSummaryQuery { From = day, To = day }, CancellationToken.None);
+        var result = await handler.Handle(
+            new GetSalesSummaryQuery
+            {
+                From = day,
+                To = day,
+                StoreId = storeId,
+            },
+            CancellationToken.None
+        );
 
         return result.Value;
+    }
+
+    [RequiresDockerFact]
+    public async Task NarrowedToAStore_OnlyThatStoresFislerAreSummed()
+    {
+        await SeedAsync();
+
+        int storeId;
+        await using (var db = fixture.CreateContext())
+            storeId = await db.Stores.Select(s => s.Id).SingleAsync();
+
+        var whole = await SummaryAsync(Monday, new FakeCurrentUser());
+        var store = await SummaryAsync(Monday, new FakeCurrentUser(), storeId);
+        var elsewhere = await SummaryAsync(Monday, new FakeCurrentUser(), storeId + 1_000_000);
+
+        // The shop has one store, so its day is the shop's day — every figure, not only the count.
+        Assert.Equal(3, store.DocumentCount);
+        Assert.Equal(whole.Money.Received.Amount, store.Money.Received.Amount);
+        Assert.Equal(whole.Goods.Sold.Amount, store.Goods.Sold.Amount);
+
+        // And a store that rang up nothing reads nothing, rather than the shop's total.
+        Assert.Equal(0, elsewhere.DocumentCount);
+        Assert.Equal(0m, elsewhere.Money.Received.Amount);
+        Assert.Empty(elsewhere.Goods.Sold.Rows);
     }
 
     [RequiresDockerFact]

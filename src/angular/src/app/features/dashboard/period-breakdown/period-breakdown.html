@@ -1,0 +1,144 @@
+@if (groups().length > 0) {
+  <!-- "What sold" beside "who sold it" from `xl`, each list a card of its own: one under the other they
+       ran down a column that was half the page, and the other half stood empty. `items-start` — the
+       two have different row counts, and stretched to match, the shorter ends in a card-shaped hole. -->
+  <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+    @for (group of groups(); track group.key) {
+      <section class="flex flex-col gap-2">
+        <!-- The question, then the lists that answer it: "Ne satıldı" over category and purity, "Kim
+             sattı" over seller and store. Lists with nothing above them read as unrelated tables. -->
+        <h3 class="m-0 text-base font-semibold text-color">{{ group.heading }}</h3>
+
+        <div class="flex flex-col gap-4">
+          @for (list of group.lists; track list.dimension) {
+            <p-card>
+              <!-- A container of its own: which columns a list can afford follows the room *it* has —
+                 a phone's card, or half the page — and the viewport says neither. The widest list
+                 (purity, with its weight) takes 424px of figure columns and a name wants ~90px beside
+                 them: 32rem. Below it the list is the phone's three columns, the rest under the name.
+                 The bar is decoration, so it waits for 40rem. -->
+              <div class="@container min-w-0">
+                <!-- Fixed layout: the figure columns keep their widths and the name takes whatever they
+                   leave, clipping when it is longer. -->
+                <p-table
+                  [value]="list.shown"
+                  dataKey="key"
+                  size="small"
+                  [showGridlines]="true"
+                  [tableStyle]="{ 'table-layout': 'fixed' }"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th scope="col">{{ list.title }}</th>
+                      <th scope="col" class="hidden @min-[32rem]:table-cell w-16 text-right">
+                        {{ t('reports.period.column.count') }}
+                      </th>
+                      <!-- Grams on the scale, on the purity list alone: a category or a seller adds an
+                           8 ayar to a 22, and a sum of those says nothing. -->
+                      @if (list.showsWeight) {
+                        <th scope="col" class="hidden @min-[32rem]:table-cell w-24 text-right">
+                          {{ t('reports.period.column.weight') }}
+                        </th>
+                      }
+                      <th scope="col" class="hidden @min-[32rem]:table-cell w-24 text-right">
+                        {{ t('reports.period.column.fine') }}
+                      </th>
+                      <th scope="col" class="w-28 text-right">
+                        {{ revenueHeading() }}
+                      </th>
+                      <!-- A percentage alone on a phone; the bar is drawn from the width that has it. -->
+                      <th scope="col" class="w-14 @min-[40rem]:w-40 text-right">
+                        {{ t('reports.period.column.share') }}
+                      </th>
+                    </tr>
+                  </ng-template>
+
+                  <ng-template #body let-item>
+                    <tr>
+                      <td class="min-w-0">
+                        <!-- `truncate` on a block in a fixed-layout cell: a name longer than its
+                             column clips instead of pushing the figures out of the card. -->
+                        <div class="truncate font-medium text-color">
+                          <app-user-name
+                            [name]="item.label"
+                            [deleted]="item.isDeleted"
+                            fallback=""
+                          />
+                        </div>
+                        <!-- What the hidden columns say, where they are hidden. It wraps rather than clips: on the purity
+                             list it carries three figures, and a phone's third would be cut off. -->
+                        <div class="text-sm text-muted-color tabular-nums @min-[32rem]:hidden">
+                          {{ item.detail }}
+                        </div>
+                      </td>
+                      <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
+                        {{ item.pieces }}
+                      </td>
+                      @if (list.showsWeight) {
+                        <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
+                          {{ item.weight }}
+                        </td>
+                      }
+                      <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
+                        {{ item.fine }}
+                      </td>
+                      <td class="text-right font-semibold tabular-nums whitespace-nowrap">
+                        {{ item.revenue }}
+                      </td>
+                      <td>
+                        <div class="flex items-center justify-end gap-3">
+                          <!-- Hidden from assistive tech: the percentage beside it says the same thing
+                               in text. Every bar is drawn on the same width, so the bars of one list
+                               can be compared by eye — the one thing a bar is for. -->
+                          <p-progressbar
+                            class="hidden @min-[40rem]:block h-1.5 flex-1"
+                            [value]="item.share"
+                            [showValue]="false"
+                            aria-hidden="true"
+                          />
+                          <span class="w-10 shrink-0 text-right tabular-nums text-muted-color">
+                            {{ item.shareText }}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+
+                @if (list.items.length > topRows) {
+                  <button
+                    pButton
+                    type="button"
+                    variant="text"
+                    size="small"
+                    severity="secondary"
+                    class="mt-1"
+                    [attr.aria-expanded]="list.expanded"
+                    (click)="toggle(list.dimension)"
+                  >
+                    <i
+                      class="pi"
+                      [class]="list.expanded ? 'pi-chevron-up' : 'pi-chevron-down'"
+                      aria-hidden="true"
+                    ></i>
+                    {{
+                      list.expanded
+                        ? t('reports.period.showLess')
+                        : t('reports.period.showAll', { count: list.items.length })
+                    }}
+                  </button>
+                }
+              </div>
+            </p-card>
+          }
+        </div>
+      </section>
+    }
+  </div>
+} @else {
+  <!-- Nothing sold in this period yet. Said once, in the place the lists will appear, so the block
+       keeps its ground when the reader moves between a quiet day and a full month. -->
+  <p-card>
+    <app-empty-state icon="pi pi-chart-bar" [message]="t('reports.period.empty')" />
+  </p-card>
+}

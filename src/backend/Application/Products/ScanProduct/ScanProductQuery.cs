@@ -15,8 +15,16 @@ namespace KuyumSmart.Application.Products.ScanProduct;
 /// <para><b>The ShortCode seek is the one that can leave the tenant</b>, which is what serves a
 /// public label opened on a stranger's phone — and exactly why it is taken only when the caller asked
 /// for that reach with <see cref="ScanCodeType.AnyTenant"/>. See <see cref="ScanCodeType"/>.</para>
+///
+/// <para><b>Priced live, or on a basket's rate lock.</b> The counter scans a piece into a basket and
+/// sends the basket's lock, so every line of it comes off one rate copy. Without one — the product
+/// list, a label opened on a stranger's phone — the price is the live one. Never cacheable.</para>
 /// </remarks>
-public sealed record ScanProductQuery(string Code, ScanCodeType CodeType = ScanCodeType.OwnTenant) : IQuery<ProductDto>;
+public sealed record ScanProductQuery(
+    string Code,
+    ScanCodeType CodeType = ScanCodeType.OwnTenant,
+    Guid? RateLockId = null
+) : IQuery<ProductDto>, IRateLocked;
 
 internal sealed class ScanProductQueryHandler(
     IApplicationDbContext context,

@@ -11,6 +11,8 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// Four of these answer "what does this cost"; <see cref="GetPairSnapshotAsync"/> answers "and can we
 /// believe it"; <see cref="GetLastKnownMetalGramRateAsync"/> answers "what's the newest we have, and
 /// how old is it" — for the moment a screen must show something even though nothing here can be priced.
+/// <see cref="OpenLockAsync"/> and <see cref="TryPin"/> hold one copy of all of it still, for the
+/// minutes a basket takes.
 /// </remarks>
 public interface IExchangeRateService
 {
@@ -109,4 +111,46 @@ public interface IExchangeRateService
     /// loads. A cache of anything priced from the rates keys on it, so it cannot outlive the copy it came from.
     /// </summary>
     Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Locks the rate copy this request reads, so later requests can price from that same copy.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Why a lock.</b> A basket is priced when a piece is scanned and sealed when the seller taps
+    /// "tamamla", and the feed moves every few seconds in between. Priced at one reading and sealed at
+    /// another, a fiş's own rate does not reproduce its price, and a piece sold at its label with no
+    /// margin reports those seconds as a loss. The lock is that one reading, kept.</para>
+    ///
+    /// <para><b>The whole copy, not a rate.</b> Has altın, has gümüş, every cross: a fiş reads four
+    /// different things off the rates, and all of them have to come from one instant.</para>
+    ///
+    /// <para>The caller is handed an id and nothing else. The figures stay the server's own.</para>
+    /// </remarks>
+    /// <returns>The lock's id, and the moment it stops answering.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// This unit of work is itself pinned to a lock. Locking that copy again would renew a rate past its
+    /// lifetime; a lock is opened on the live copy.
+    /// </exception>
+    Task<RateLock> OpenLockAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes this unit of work read the rate copy <paramref name="lockId"/> holds, instead of the live one.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Pin before reading anything.</b> The first read settles the copy for the whole unit of
+    /// work, so a pin arriving afterwards could not change what was already priced and would silently do
+    /// nothing. It throws instead — the rule <c>FineGramRates.Declare</c> follows, for its reason.
+    /// <c>RateLockBehaviour</c> is the one caller, ahead of every handler.</para>
+    ///
+    /// <para><see cref="GetLastKnownMetalGramRateAsync"/> is not part of the copy and stays live: it is
+    /// shown, never priced from.</para>
+    /// </remarks>
+    /// <returns>
+    /// <c>false</c> when the id names no lock, or one whose time is up. Nothing is pinned, and the caller
+    /// refuses the request rather than pricing it live.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The rate copy was already read, or already pinned, on this unit of work.
+    /// </exception>
+    bool TryPin(Guid lockId);
 }

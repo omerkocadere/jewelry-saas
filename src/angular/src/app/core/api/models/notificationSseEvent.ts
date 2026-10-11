@@ -5,12 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { NotificationPayload } from './notificationPayload';
 import type { NotificationType } from './notificationType';
 
 export interface NotificationSseEvent {
   notificationId: number;
   type: NotificationType;
   referenceId: number;
-  payload: string;
+  payload: NotificationPayload;
   created: string;
 }

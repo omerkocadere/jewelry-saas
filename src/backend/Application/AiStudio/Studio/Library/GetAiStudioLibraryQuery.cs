@@ -16,8 +16,14 @@ namespace KuyumSmart.Application.AiStudio.Studio.Library;
 public sealed record GetAiStudioLibraryQuery
     : QueryParamsBase,
         IQuery<PaginatedList<AiStudioLibraryItemDto>>,
-        ITenantScoped
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     /// <summary>Narrows to one tenant. Optional — null means "every tenant the caller may see", which is the
     /// caller's own tenant for everyone except SuperAdmin.
     /// <para><b>This can never widen, and that is structural rather than a trust check.</b> The global tenant
@@ -67,7 +73,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(
             // `bool?` straight in would treat an explicit `false` as a filter. Both null and false mean
             // "no constraint" here — unlike Products.IsPublic, where false really is "hidden only".
             .WhereIf(request.FavoritesOnly == true, a => a.IsFavorite)
-            .OrderBy(request.OrderBy ?? "Created desc")
+            .OrderBy(request.OrderBy ?? "created desc", GetAiStudioLibraryQuery.Sorts)
             .Select(a => new AiStudioLibraryItemDto
             {
                 Id = a.Id,

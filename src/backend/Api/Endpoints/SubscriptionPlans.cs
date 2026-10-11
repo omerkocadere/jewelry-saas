@@ -9,7 +9,7 @@ namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
 /// SuperAdmin-managed catalog of subscription plans.
-/// Plans drive seat pricing, default product cap, and enabled feature modules.
+/// Plans drive the default product cap and the enabled feature modules.
 /// </summary>
 public sealed class SubscriptionPlans : IEndpointGroup
 {

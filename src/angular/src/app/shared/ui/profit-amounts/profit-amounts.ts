@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { ProfitAmountDto } from '@core/api/models';
-import { compareEarningUnits, EarningPipe, signToneClass } from '@shared/money';
+import { byEarningUnit, EarningPipe, signToneClass } from '@shared/money';
 
 /**
  * What a fiş or a seller earned, one figure per unit — "+0,054 has · +100,00 €".
@@ -36,7 +36,5 @@ export class ProfitAmounts {
 
   readonly profits = input.required<readonly ProfitAmountDto[]>();
 
-  protected readonly rows = computed(() =>
-    [...this.profits()].sort((a, b) => compareEarningUnits(a.unit, b.unit)),
-  );
+  protected readonly rows = computed(() => byEarningUnit(this.profits()));
 }

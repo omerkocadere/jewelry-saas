@@ -39,8 +39,8 @@ function board(buy = 6950): PriceScreenDto {
     quoteCurrency: 'TRY',
     rows: [
       {
-        assetKey: 'BAR:24',
-        kind: 'GoldBar',
+        assetKey: 'GOLD:24',
+        kind: 'Gold',
         purity: '24K',
         currency: null,
         coinCode: null,

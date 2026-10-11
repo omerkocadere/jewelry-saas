@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.Create;
 using KuyumSmart.Application.Tenants.Delete;
@@ -6,6 +5,7 @@ using KuyumSmart.Application.Tenants.GetAll;
 using KuyumSmart.Application.Tenants.Search;
 using KuyumSmart.Application.Tenants.SetVip;
 using KuyumSmart.Application.Tenants.Update;
+using KuyumSmart.Domain.Subscriptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints.Admin;
@@ -29,23 +29,23 @@ public class Tenants : IEndpointGroup
         groupBuilder
             .MapPost(CreateTenant)
             .Produces<int>(StatusCodes.Status201Created)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .Produces<ProblemDetails>(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         groupBuilder
             .MapPut(UpdateTenant, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         groupBuilder
             .MapDelete(DeleteTenant, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         groupBuilder
             .MapPut(SetTenantVip, "{id:int}/vip")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     /// <summary>Get all tenants with pagination and filtering</summary>

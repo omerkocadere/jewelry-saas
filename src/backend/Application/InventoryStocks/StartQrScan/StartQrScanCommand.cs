@@ -1,3 +1,4 @@
+using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
 
@@ -25,6 +26,12 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
 {
     public async Task<Result<int>> Handle(StartQrScanCommand request, CancellationToken cancellationToken)
     {
+        // 0. A stock officer counts their own store. The tenant filter does not narrow to a store, so
+        //    without this an officer of one branch opens a count of another's shelves — and, as its
+        //    first participant, reads every code and weight in it.
+        if (!currentUser.MayCount(request.StoreId))
+            return Result.Failure<int>(InventoryStockErrors.StartStoreForbidden);
+
         // 1. Verify store exists in tenant (global tenant filter applies).
         //    Only the name is needed downstream (header + snapshot rows); Id is request.StoreId.
         var storeName = await dbContext

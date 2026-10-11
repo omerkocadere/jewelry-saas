@@ -161,7 +161,7 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
             versions
         );
         // Primes the real cache — the read this test actually verifies is the second, independent sheet.
-        await first.ScrapAsync(CancellationToken.None);
+        await first.GoldAsync(CancellationToken.None);
 
         var second = RateSheets.Fresh(
             fixture.CreateContext(FakeCurrentUser.OnTenant(Us)),
@@ -174,7 +174,7 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
         var currencies = await second.CurrenciesAsync(CancellationToken.None);
         Assert.Equal(0.30m, currencies[SettlementUnit.USD].SellMargin);
 
-        var scrap = await second.ScrapAsync(CancellationToken.None);
+        var scrap = await second.GoldAsync(CancellationToken.None);
         Assert.Equal(0.9160m, scrap[Karat.Karat22].PureFineness);
 
         var fine = await second.FineRatesAsync(CancellationToken.None);
@@ -254,13 +254,13 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
     {
         await using (var clear = fixture.CreateContext())
             await clear
-                .TenantScrapRates.IgnoreQueryFilters()
+                .TenantGoldRates.IgnoreQueryFilters()
                 .Where(r => r.TenantId == tenant && r.Purity == purity)
                 .ExecuteDeleteAsync();
 
         await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
-        db.TenantScrapRates.Add(
-            new TenantScrapRate
+        db.TenantGoldRates.Add(
+            new TenantGoldRate
             {
                 TenantId = tenant,
                 Purity = purity,

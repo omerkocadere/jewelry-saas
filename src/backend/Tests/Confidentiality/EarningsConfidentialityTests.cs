@@ -3,11 +3,12 @@ using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -30,7 +31,7 @@ namespace KuyumSmart.Tests.Confidentiality;
 ///
 /// <para>Every read path hands its finished DTO to <see cref="EarningsConfidentiality"/>; the handlers
 /// that do are pinned against a real server in <c>SalesSummaryQueryTests</c>,
-/// <c>Customer360QueryTests</c> and <c>VaultTransactionPagingTests</c>.</para>
+/// <c>Counterparty360QueryTests</c> and <c>VaultTransactionPagingTests</c>.</para>
 /// </remarks>
 public class EarningsConfidentialityTests
 {
@@ -71,9 +72,9 @@ public class EarningsConfidentialityTests
             StoreId: 1,
             VaultId: 2,
             VaultName: "Vitrin",
-            CustomerId: 5,
-            CustomerName: "Mehmet",
-            CustomerPhoneNumber: null,
+            CounterpartyId: 5,
+            CounterpartyName: "Mehmet",
+            CounterpartyPhoneNumber: null,
             Currency: DisplayCurrency.TRY,
             Kind: SaleKind.Gold,
             ItemsTotal: 12_000m,
@@ -106,8 +107,8 @@ public class EarningsConfidentialityTests
                 },
                 Leg("tender:1", LegKind.Tender, LegDirection.In) with
                 {
-                    Asset = new ValuableRefDto(ValuableKind.ScrapGold, null, Karat.Karat14, null, "scrapgold:14"),
-                    TenderKind = TenderKind.ScrapGold,
+                    Asset = new ValuableRefDto(ValuableKind.Gold, null, Karat.Karat14, null, "scrapgold:14"),
+                    TenderKind = TenderKind.Gold,
                     Quantity = 2.60m,
                     FineValue = 1.482m,
                     StandardAmount = 10_374m,
@@ -120,7 +121,8 @@ public class EarningsConfidentialityTests
                     Card = new LegCardDto(1, 2.5m, CommissionBearer.Store, 2_000m, 1_950m),
                 },
                 Leg("residual:418", LegKind.Receivable, LegDirection.In) with { FineValue = 0.714m },
-            ]
+            ],
+            Invoice: null
         );
 
     /// <summary>The same fiş as the list draws it.</summary>
@@ -130,8 +132,8 @@ public class EarningsConfidentialityTests
             DocumentNo: "F-2026-000418",
             Status: SaleDocumentStatus.Completed,
             OccurredAt: DateTimeOffset.UnixEpoch,
-            CustomerId: 5,
-            CustomerName: "Mehmet",
+            CounterpartyId: 5,
+            CounterpartyName: "Mehmet",
             VaultName: "Vitrin",
             Currency: DisplayCurrency.TRY,
             ItemsTotal: 12_000m,
@@ -145,7 +147,8 @@ public class EarningsConfidentialityTests
             Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
             IsProfitUncomputed: false,
             PureGoldRate: 7_000m,
-            PureGoldRateSource: PureGoldRateSource.Entered
+            PureGoldRateSource: PureGoldRateSource.Entered,
+            Invoice: null
         );
 
     /// <summary>
@@ -180,16 +183,16 @@ public class EarningsConfidentialityTests
                 Bought: new GoodsSideDto(
                     10_000m,
                     [new FineTotalDto(SettlementUnit.PureGoldGram, 1.482m)],
-                    [new GoodsRowDto(GoodsKind.ScrapGold, SettlementUnit.PureGoldGram, 1, 10_000m, 1.482m)]
+                    [new GoodsRowDto(GoodsKind.Gold, SettlementUnit.PureGoldGram, 1, 10_000m, 1.482m)]
                 ),
                 Net: [new FineTotalDto(SettlementUnit.PureGoldGram, -0.232m)]
             )
         );
 
     /// <summary>A customer who bought gold and silver, owes a little, and has a birthday coming.</summary>
-    private static Customer360Dto Card() =>
+    private static Counterparty360Dto Card() =>
         new(
-            CustomerId: 5,
+            CounterpartyId: 5,
             FullName: "Mehmet",
             Currency: DisplayCurrency.TRY,
             TotalPurchases: 15_000m,
@@ -201,13 +204,15 @@ public class EarningsConfidentialityTests
             DocumentCount: 2,
             LastPurchaseAt: DateTimeOffset.UnixEpoch,
             Balances: [new CurrentAccountBalanceDto(SettlementUnit.TRY, 5_000m)],
-            UpcomingDates: [new CustomerSpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
+            UpcomingDates: [new CounterpartySpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
         );
 
     /// <summary>The fiş above as a drawer's history shows it — one block, whole.</summary>
     private static VaultTransactionDto FisBlock() =>
         new(
             Id: 7,
+            VaultId: 1,
+            VaultName: "Kasa",
             SourceKind: VaultSourceKind.SaleDocument,
             Number: "F-2026-000418",
             OccurredAt: DateTimeOffset.UnixEpoch,
@@ -216,13 +221,16 @@ public class EarningsConfidentialityTests
             Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
             IsProfitUncomputed: false,
             Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, 418, Label: null),
-            Legs: Fis().Legs
+            Legs: Fis().Legs,
+            BalancesAfter: []
         );
 
     /// <summary>A transfer out of the drawer: a quantity, and no earning anywhere on it.</summary>
     private static VaultTransactionDto TransferBlock() =>
         new(
             Id: 8,
+            VaultId: 1,
+            VaultName: "Kasa",
             SourceKind: VaultSourceKind.VaultTransfer,
             Number: "T12",
             OccurredAt: DateTimeOffset.UnixEpoch,
@@ -240,7 +248,8 @@ public class EarningsConfidentialityTests
                     VaultId = 2,
                     VaultName = "Vitrin",
                 },
-            ]
+            ],
+            BalancesAfter: []
         );
 
     [Theory]
@@ -458,9 +467,9 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.StoreId),
                     nameof(SaleDocumentDto.VaultId),
                     nameof(SaleDocumentDto.VaultName),
-                    nameof(SaleDocumentDto.CustomerId),
-                    nameof(SaleDocumentDto.CustomerName),
-                    nameof(SaleDocumentDto.CustomerPhoneNumber),
+                    nameof(SaleDocumentDto.CounterpartyId),
+                    nameof(SaleDocumentDto.CounterpartyName),
+                    nameof(SaleDocumentDto.CounterpartyPhoneNumber),
                     nameof(SaleDocumentDto.Currency),
                     nameof(SaleDocumentDto.Kind),
                     nameof(SaleDocumentDto.ItemsTotal),
@@ -480,6 +489,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.CancelledByFullName),
                     // The legs travel; what each may carry is the LegDto row's question.
                     nameof(SaleDocumentDto.Legs),
+                    // That the fiş was invoiced; what it may carry is the SaleInvoiceBadgeDto row's question.
+                    nameof(SaleDocumentDto.Invoice),
                 ]
             },
             {
@@ -489,8 +500,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentListItemDto.DocumentNo),
                     nameof(SaleDocumentListItemDto.Status),
                     nameof(SaleDocumentListItemDto.OccurredAt),
-                    nameof(SaleDocumentListItemDto.CustomerId),
-                    nameof(SaleDocumentListItemDto.CustomerName),
+                    nameof(SaleDocumentListItemDto.CounterpartyId),
+                    nameof(SaleDocumentListItemDto.CounterpartyName),
                     nameof(SaleDocumentListItemDto.VaultName),
                     nameof(SaleDocumentListItemDto.Currency),
                     nameof(SaleDocumentListItemDto.ItemsTotal),
@@ -503,6 +514,20 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentListItemDto.Kind),
                     nameof(SaleDocumentListItemDto.PureGoldRate),
                     nameof(SaleDocumentListItemDto.PureGoldRateSource),
+                    nameof(SaleDocumentListItemDto.Invoice),
+                ]
+            },
+            {
+                // Whether the sale was invoiced, and under which number — the customer standing there asks
+                // the seller. No figure of the invoice travels here, and nobody's identity.
+                typeof(SaleInvoiceBadgeDto),
+                [
+                    nameof(SaleInvoiceBadgeDto.Status),
+                    nameof(SaleInvoiceBadgeDto.Mode),
+                    nameof(SaleInvoiceBadgeDto.InvoiceNumber),
+                    nameof(SaleInvoiceBadgeDto.CanIssue),
+                    // Why a sale gets no invoice — an error code, and null for a seller, who issues none.
+                    nameof(SaleInvoiceBadgeDto.Refusal),
                 ]
             },
             {
@@ -636,16 +661,16 @@ public class EarningsConfidentialityTests
                 ]
             },
             {
-                typeof(Customer360Dto),
+                typeof(Counterparty360Dto),
                 [
-                    nameof(Customer360Dto.CustomerId),
-                    nameof(Customer360Dto.FullName),
-                    nameof(Customer360Dto.Currency),
-                    nameof(Customer360Dto.TotalPurchases),
-                    nameof(Customer360Dto.DocumentCount),
-                    nameof(Customer360Dto.LastPurchaseAt),
-                    nameof(Customer360Dto.Balances),
-                    nameof(Customer360Dto.UpcomingDates),
+                    nameof(Counterparty360Dto.CounterpartyId),
+                    nameof(Counterparty360Dto.FullName),
+                    nameof(Counterparty360Dto.Currency),
+                    nameof(Counterparty360Dto.TotalPurchases),
+                    nameof(Counterparty360Dto.DocumentCount),
+                    nameof(Counterparty360Dto.LastPurchaseAt),
+                    nameof(Counterparty360Dto.Balances),
+                    nameof(Counterparty360Dto.UpcomingDates),
                 ]
             },
             {
@@ -656,19 +681,23 @@ public class EarningsConfidentialityTests
             },
             {
                 // A birthday to mention while they are standing there.
-                typeof(CustomerSpecialDateDto),
+                typeof(CounterpartySpecialDateDto),
                 [
-                    nameof(CustomerSpecialDateDto.Id),
-                    nameof(CustomerSpecialDateDto.Kind),
-                    nameof(CustomerSpecialDateDto.Date),
-                    nameof(CustomerSpecialDateDto.Label),
-                    nameof(CustomerSpecialDateDto.DaysUntil),
+                    nameof(CounterpartySpecialDateDto.Id),
+                    nameof(CounterpartySpecialDateDto.Kind),
+                    nameof(CounterpartySpecialDateDto.Date),
+                    nameof(CounterpartySpecialDateDto.Label),
+                    nameof(CounterpartySpecialDateDto.DaysUntil),
                 ]
             },
             {
                 typeof(VaultTransactionDto),
                 [
                     nameof(VaultTransactionDto.Id),
+                    // Which drawer's ledger the block is of: a drawer the reader may open, named on the
+                    // counter's own Kasa screen.
+                    nameof(VaultTransactionDto.VaultId),
+                    nameof(VaultTransactionDto.VaultName),
                     nameof(VaultTransactionDto.SourceKind),
                     nameof(VaultTransactionDto.Number),
                     nameof(VaultTransactionDto.OccurredAt),
@@ -679,6 +708,17 @@ public class EarningsConfidentialityTests
                     nameof(VaultTransactionDto.Link),
                     // The legs travel; what each may carry is the LegDto row's question.
                     nameof(VaultTransactionDto.Legs),
+                    // What the drawer held after it: a quantity, the same one the card beside it shows
+                    // to whoever may open the drawer. No price, no has, nothing a profit is made of.
+                    nameof(VaultTransactionDto.BalancesAfter),
+                ]
+            },
+            {
+                typeof(VaultBalanceAfterDto),
+                [
+                    nameof(VaultBalanceAfterDto.Asset),
+                    nameof(VaultBalanceAfterDto.Quantity),
+                    nameof(VaultBalanceAfterDto.LegId),
                 ]
             },
             {

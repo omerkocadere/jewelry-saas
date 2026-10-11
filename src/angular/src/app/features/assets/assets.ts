@@ -9,6 +9,7 @@ import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
+import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
@@ -51,6 +52,7 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
     GuideDrawer,
     LoadError,
     PageHeader,
+    RateLines,
     Select,
     ShelfAssets,
     SIGNAL_FORM,
@@ -96,6 +98,9 @@ export class Assets {
 
   // `valueOr`, never `value() ?? null`: `value()` THROWS while the resource is in an error state.
   protected readonly assets = valueOr(this.resource, null);
+
+  /** What the money on the screen was divided by — said once in the page header, not in a tile. */
+  protected readonly rates = computed(() => this.assets()?.moneyInGold.rates ?? []);
 
   protected readonly isLoading = computed(
     () => this.resource.isLoading() || this.catalog.isLoading(),

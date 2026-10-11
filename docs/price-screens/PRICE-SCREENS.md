@@ -21,7 +21,7 @@ app  /live-prices (features/price-screens/live) — any tenant role, under the p
    │  GET live · GET live/stream (SSE)
    ▼
 GetLivePricesQuery  ── PriceScreenSheet.ShopAsync · PriceScreenQuotes (the same entry as the TVs')
-                    └─ PriceScreenBoard.ComposeShop (pure: every row)
+                    └─ PriceScreenBoard.ComposeShop (pure: the default rows)
 
 PriceScreenStream   ── one loop per open board, its Source naming the query it asks and the TV it
                        keeps present (none for the app): wakes on a signal or a 5 s fallback, sends on
@@ -47,12 +47,16 @@ price arithmetic.
 
 **What a board can carry is one list** (`PriceScreenCatalog`): the has line, then the counter's own
 `PriceBoardCatalog`. The prices a board draws, the edit dialog's checklist and the update validator all
-read it, so a line cannot be offered and then refused. A screen's saved list can still outlive the
+read it, so a line cannot be offered and then refused. **It carries less than the counter trades:** every
+gold karat (24 ayar is gram altın, the 24K row), but not Reşat and Hamit (`PriceScreenLines.CoinsOffTheBoard`)
+— the counter still trades them, a board has no line for them. **What a screen shows to begin with is
+shorter** (`PriceScreenDefaults.VisibleAssets`): has, gram altın, 22 and 14 ayar, the coins on the board,
+silver and the two notes; the other karats are a tick on the edit dialog. A screen's saved list can still outlive the
 catalog — a coin taken out of trade — so the admin list hands the dialog only keys the catalog still has
 (the board skips the rest anyway), and a save never sends one back to be refused. The dialog keeps a key
 it does not offer as a box — the notes, on a shop that prices in dollars — exactly as it was, so ticking
 something else never drops it. A row's `Kind` is a `PriceScreenLineKind` — the
-valuable kinds plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
+valuable kinds a board can quote (every one but `GoldJewelry`) plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
 valuation switch should have to refuse it.
 
 **The has line is the shop's has milyem × the live has rate** (`PURE:GOLD`). "Has Altın" heads every
@@ -90,8 +94,8 @@ poll while its first read is slow; an overtaken read that landed anyway would op
 nothing closes, and one refused late would flip a live TV back to its pairing code.
 
 **The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
-session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists every line the counter prices, and
-it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
+session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists what a new screen would
+(`PriceScreenDefaults`, composed by `ComposeShop`), and it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
 same currency consent, the same silence rule taking the figures down, Turkey time, and the same pause — a
 suspended shop still sees it (`SubscriptionStatusMiddleware.ReadOnlyPaths`), one down to its payment page
 stops on the next tick (`GetLivePricesQuery` checks, as the TV's query does). A 403 is an account with no

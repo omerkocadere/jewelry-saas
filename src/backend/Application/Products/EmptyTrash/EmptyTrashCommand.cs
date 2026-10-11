@@ -6,7 +6,8 @@ namespace KuyumSmart.Application.Products.EmptyTrash;
 
 public sealed record EmptyTrashCommand(int? StoreId = null, int? TenantId = null)
     : ICommand<BulkDeleteResultDto>,
-        ITenantScoped;
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class EmptyTrashCommandHandler(
     IApplicationDbContext context,
@@ -52,7 +53,9 @@ internal sealed class EmptyTrashCommandHandler(
         }
 
         // Destroy products + images (DB first, then object storage). See ProductHandlerHelpers.PurgeProductsAsync.
-        await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        var purged = await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        if (purged.IsFailure)
+            return Result.Failure<BulkDeleteResultDto>(purged.Error);
 
         // Always derive the tenant ID to invalidate from the authenticated identity, not the
         // request body, to prevent a TenantAdmin from supplying a foreign TenantId and

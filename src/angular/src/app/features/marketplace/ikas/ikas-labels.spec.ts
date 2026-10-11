@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   IKAS_PACKAGE_STATUSES,
   ikasLabel,
-  invoicingModeTag,
-  orderInvoiceTag,
   orderTags,
   packageStatusTag,
   paymentStatusTag,
-  unissuableReason,
 } from './ikas-labels';
 
 const t = (key: string) => `«${key}»`;
@@ -92,54 +89,6 @@ describe('ikas labels', () => {
     expect(ikasLabel('invoiceType', 'INDIVIDUAL', t)).toBe('«marketplace.ikas.invoiceType.INDIVIDUAL»');
     expect(ikasLabel('invoiceType', 'COMPANY', t)).toBe('«marketplace.ikas.invoiceType.COMPANY»');
     expect(ikasLabel('invoiceType', 'SALE', t)).toBe('SALE');
-  });
-
-  describe('our invoice', () => {
-    it('is no tag when there is none', () => {
-      expect(orderInvoiceTag(null, t)).toBeNull();
-    });
-
-    it('says a demo or a test invoice is one, in the same tag', () => {
-      expect(orderInvoiceTag({ status: 'Issued', mode: 'Simulation' }, t)).toEqual({
-        label: '«marketplace.invoicing.status.Issued» · «marketplace.invoicing.modeShort.Simulation»',
-        severity: 'success',
-      });
-      expect(orderInvoiceTag({ status: 'Sent', mode: 'PayFlexTest' }, t)?.label).toBe(
-        '«marketplace.invoicing.status.Sent» · «marketplace.invoicing.modeShort.PayFlexTest»',
-      );
-    });
-
-    it('needs no badge for a real invoice', () => {
-      expect(orderInvoiceTag({ status: 'Issued', mode: 'PayFlexLive' }, t)?.label).toBe(
-        '«marketplace.invoicing.status.Issued»',
-      );
-    });
-
-    it('is coloured by what it asks of the shop: amber under way, red refused', () => {
-      expect(orderInvoiceTag({ status: 'Pending', mode: 'PayFlexLive' }, t)?.severity).toBe('warn');
-      expect(orderInvoiceTag({ status: 'Failed', mode: 'PayFlexLive' }, t)?.severity).toBe('danger');
-      expect(orderInvoiceTag({ status: 'Unissuable', mode: 'PayFlexLive' }, t)?.severity).toBe('danger');
-      expect(orderInvoiceTag({ status: 'InvoicedElsewhere', mode: 'PayFlexLive' }, t)?.severity).toBe(
-        'secondary',
-      );
-    });
-
-    it('badges a demo amber and a test blue, and a live one — or none yet — not at all', () => {
-      expect(invoicingModeTag('Simulation', t)).toEqual({
-        label: '«marketplace.invoicing.modeShort.Simulation»',
-        severity: 'warn',
-      });
-      expect(invoicingModeTag('PayFlexTest', t)?.severity).toBe('info');
-      expect(invoicingModeTag('PayFlexLive', t)).toBeNull();
-      expect(invoicingModeTag(undefined, t)).toBeNull();
-    });
-
-    it('says why an order cannot be invoiced here, and something general for a code it does not know', () => {
-      expect(unissuableReason('Invoicing.Order.UnsupportedCurrency')).toBe('currency');
-      expect(unissuableReason('Invoicing.Order.NothingToInvoice')).toBe('nothing');
-      expect(unissuableReason('Invoicing.Order.SomethingNew')).toBe('other');
-      expect(unissuableReason(null)).toBe('other');
-    });
   });
 
   it('offers the filter exactly the parcel states the server accepts', () => {

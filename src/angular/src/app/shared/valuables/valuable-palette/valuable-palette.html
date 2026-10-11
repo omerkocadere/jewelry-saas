@@ -11,7 +11,7 @@
         severity="secondary"
         [outlined]="false"
         [disabled]="tile.disabled"
-        class="relative flex h-full min-h-20 w-full flex-col items-center justify-center gap-0.5 px-1 py-2"
+        class="relative flex h-full min-h-[var(--tile-min-h,5rem)] w-full flex-col items-center justify-center gap-0.5 px-1 py-2"
         [attr.data-valuable]="tile.key"
         [attr.aria-label]="tile.name"
         [attr.aria-pressed]="selected() === null ? null : tile.marked"

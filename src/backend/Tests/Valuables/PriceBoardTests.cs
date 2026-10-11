@@ -61,8 +61,7 @@ public class PriceBoardTests
                 ValuableRef.Cash(SettlementUnit.EUR),
                 ValuableRef.Coin(Ceyrek.Id),
             }
-            .Concat(KaratFineness.GoldBarKarats.Select(ValuableRef.GoldBar))
-            .Concat(KaratFineness.GoldKarats.Select(ValuableRef.ScrapGold))
+            .Concat(KaratFineness.GoldKarats.Select(ValuableRef.Gold))
             .Concat(KaratFineness.SilverBarKarats.Select(ValuableRef.SilverBar))
             .Select(asset => asset.AssetKey);
 

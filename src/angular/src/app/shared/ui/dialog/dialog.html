@@ -16,6 +16,7 @@
 -->
 <p-dialog
   [appEscapeGuard]="escapable()"
+  [appSubmitShortcut]="submitShortcut()"
   [(visible)]="visible"
   [modal]="true"
   [draggable]="false"
@@ -52,7 +53,21 @@
     @if (footerTemplate(); as callerFooter) {
       <ng-container [ngTemplateOutlet]="callerFooter" />
     } @else if (showStandardFooter()) {
-      <div class="flex justify-end gap-2">
+      <div class="flex items-center justify-end gap-2">
+        <!-- The chord, said beside the buttons so their widths stay what they were. Only on a pointer
+             that has a keyboard — a phone gets no hint for a key it lacks — and it fades while the
+             button cannot be pressed, so it never promises a save the chord would refuse. -->
+        <span
+          class="text-muted-color mr-auto hidden items-center gap-1.5 text-sm transition-opacity duration-200 pointer-fine:inline-flex"
+          [class.opacity-0]="!canSubmit()"
+          aria-hidden="true"
+        >
+          <kbd
+            class="rounded-sm border border-current/30 px-1.5 py-px font-sans text-xs leading-tight font-medium"
+            >{{ shortcutKey }}&#8239;+&#8239;&crarr;</kbd
+          >
+          {{ t('common.submitShortcut') }}
+        </span>
         <!--
           Disabled while busy, like the other three exits. Leaving mid-write is what produces a
           duplicate: the user cannot tell whether the create landed, so they fill the form in again.
@@ -79,6 +94,7 @@
           [attr.form]="submitFor() ?? null"
           [severity]="submitSeverity()"
           [disabled]="busy() || submitDisabled()"
+          [attr.aria-keyshortcuts]="'Control+Enter Meta+Enter'"
           (click)="onSubmit()"
         >
           <i [class]="submitIconClass()"></i>

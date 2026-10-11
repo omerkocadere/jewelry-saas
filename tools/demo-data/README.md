@@ -3,6 +3,13 @@
 Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
 her demo gününde "Bugün" kartlarını doldurur.
 
+> **Satış panelleri artık fişten okur.** Satış raporu, "Bugün" sayfasının satış blokları, trend ve
+> satıcı dökümü yalnızca **tamamlanmış fişlerin satırlarını** okur (`Application/Reports/Common/SoldLines.cs`).
+> Buradaki araçlar satışı ürünün `Sold*` kolonlarına yazar, fiş üretmez — yani bu verinin satışları
+> satış panellerinde **görünmez**; envanter, stok yaşı ve giriş blokları dolar. Aşağıda "panel
+> `SoldAt`'tan okur" diyen her cümle bu değişiklikten öncesini anlatır. Satış panellerini demo için
+> doldurmak, bu araçların ürünleri bir fişle satmasını gerektirir; o adım henüz yok.
+
 | Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
 | --- | --- | --- |
 | Prod'dan test'e yeni yedek aldım, ekran görüntüsü alacağım | `run-anonymize-tenant2.ps1` → `01-anonymize-tenant2.sql` | **KuyumSmartTest** / 2 |
@@ -10,9 +17,9 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Test ortamında panel bomboş, grafik yok | `run-anonymize-tenant2.ps1` sonra `CloneToTenant1 --target test` | **KuyumSmartTest** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
 | Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
-| Test DB'de hurda milyemi boş, alış ile satış aynı çıkıyor | `run-seed-valuation-rates.ps1` → `04-seed-valuation-rates.sql` (yalnız altın ayarları; her satırda alış / satış / has milyemi) | **KuyumSmartTest** / 1 |
-| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır, `sqlcmd -I`): HAS 7.000, 14 ayar hurda alış 0,570 / satış 0,585 / has 0,570, eski ve yeni çeyrek alış 1,585 / has 1,605 / satış 1,625 | **KuyumSmartTest** / 1 |
-| Tenant'ın alım-satım geçmişini sıfırlayacağım (fişler, kasa işlemleri ve hareketleri, cari hareketler; cari hesaplar kalır). Fişle satılan parça rafa döner, fişsiz satılan (her satışın fişi olmadan önce satılmış işaretlenen) satılmış kalır | `run-reset-trading-history.ps1` → `06-reset-trading-history.sql` | **KuyumSmartTest** / 1 |
+| Test DB'de altın milyemi boş, alış ile satış aynı çıkıyor | `run-seed-valuation-rates.ps1` → `04-seed-valuation-rates.sql` (yalnız altın ayarları; her satırda alış / satış / has milyemi) | **KuyumSmartTest** / 1 |
+| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır, `sqlcmd -I`): HAS 7.000, 14 ayar altın alış 0,570 / satış 0,585 / has 0,570, eski ve yeni çeyrek alış 1,585 / has 1,605 / satış 1,625 | **KuyumSmartTest** / 1 |
+| Tenant'ın alım-satım geçmişini sıfırlayacağım (fişler, faturalar, mal alışları, kasa işlemleri ve hareketleri, cari hareketler; cari hesaplar kalır). Fişle satılan parça rafa döner, fişsiz satılan (her satışın fişi olmadan önce satılmış işaretlenen) satılmış kalır | `run-reset-trading-history.ps1` → `06-reset-trading-history.sql` | **KuyumSmartTest** / 1 |
 
 Ortak kurallar (elle çalıştırılan `05` hariç; o yalnızca SQL içindeki `DB_NAME()` kilidine dayanır):
 
@@ -42,7 +49,7 @@ Aşağısı: [anonimleştirme](#neden) · [tenant 1'e kopyalama](#tenant-1e-kopy
 | Nerede | Neden yetmiyor |
 | --- | --- |
 | `AspNetUsers` ad/soyad/e-posta | tek başına yeterli sanılıyor — değil |
-| `Products.SoldByUserFullName` | **rapor ekranlarındaki satıcı isimlerinin asıl kaynağı**; kullanıcıyı yeniden adlandırmak buraya dokunmaz |
+| `Products.SoldByUserFullName` | ürün kartındaki satıcı adı (satış raporları satıcıyı fişten okur); kullanıcıyı yeniden adlandırmak buraya dokunmaz |
 | `Tenants.Name`, `Stores.Name` | panelin üst şeridinde ve mağaza filtresinde |
 | `Products.ProductName` | *ne* oldukları kadar *nasıl yazıldıkları* da tanıtıcı — "KABURGA KELEPÇE" hepsi büyük, "14k sıfır yüzük zikzaklı" serbest yazım |
 
@@ -272,8 +279,9 @@ Klon tarihleri kaynaktan birebir kopyalar, yani tenant 1'in **"Bugün" kartları
 atıldığı gün** dolu gelir. Ertesi gün panelin nabız şeridi sıfırlanır. Bu script klonu yeniden
 atmadan bugünü doldurur — canlı demodan hemen önce çalıştır.
 
-**İki ayrı seri, iki ayrı adım.** Nabız şeridi "Satılan has altın"ı `SoldAt`'tan, "Eklenen has
-altın"ı `Created`'dan okuyor. Satışı bugüne taşımak eklenen kartını **doldurmuyor** — ölçüldü, giriş
+**İki ayrı seri, iki ayrı adım.** Fiş öncesi panel "Satılan has altın"ı `SoldAt`'tan, "Eklenen has
+altın"ı `Created`'dan okuyordu; bugün satış tarafı fişten okunduğu için yalnızca giriş serisi bu
+araçla dolar (bkz. üstteki not). Satışı bugüne taşımak eklenen kartını **doldurmuyor** — ölçüldü, giriş
 serisi klon gününde duruyor ve ertesi gün kart bomboş.
 
 ```powershell
@@ -390,7 +398,7 @@ olarak taşınan 22 satır bu duruma düşmüştü.
 
 `State` kontrolü bilerek dar: `State = 4 → tarih var` ve `State = 1 → tarih yok`. "`State <> 4` ise
 `SoldAt` boş olmalı" **yanlış** olurdu — satılmış bir ürün çöpe atılınca `State` 4'ten 3'e geçiyor
-ama satış bilgisi duruyor, `GetSalesReportQuery` bunu açıkça istiyor. Tenant 1'de bu şekilde 352
+ama satış bilgisi duruyor; ürün kartı ve stok raporu bunu okur. Tenant 1'de bu şekilde 352
 meşru satır var.
 
 ### Koşudan sonra

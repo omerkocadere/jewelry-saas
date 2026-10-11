@@ -1,6 +1,10 @@
+using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
@@ -19,9 +23,6 @@ using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Security;
 using KuyumSmart.Tests.TestSupport;
-using System.Threading.Channels;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.Common.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -35,8 +36,19 @@ namespace KuyumSmart.Tests.Invoicing;
 /// unanswered send that is asked about rather than sent again, and what is written to ikas — only ever a live invoice.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
-public class OrderInvoiceRequestTests(SqlServerFixture fixture)
+public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
 {
+    /// <summary>The fişler this test rang up, to be taken back out with their invoices when it ends.</summary>
+    private readonly List<int> _fisler = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// A fiş and its invoice go with the test that made them: the neighbours on this server clear every shop's drawers,
+    /// and a drawer cannot go while a fiş rung on it stays.
+    /// </summary>
+    public Task DisposeAsync() => FisSeed.RemoveAsync(fixture, _fisler);
+
     private static readonly AesGcmSecretProtector Protector = TestSecretProtector.Instance;
 
     /// <summary>ikas, as far as invoicing can tell: the orders it is given, what was recorded on them, and what the run asked.</summary>
@@ -53,7 +65,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         /// <summary>Runs as an order is read — what the owner does while a turn is under way.</summary>
         public Func<string, Task>? OnRead { get; set; }
 
-        public async Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken)
+        public async Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(
+            IkasCredentials credentials,
+            string orderId,
+            CancellationToken cancellationToken
+        )
         {
             if (OnRead is { } onRead)
                 await onRead(orderId);
@@ -66,7 +82,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                 : Result.Failure<IkasInvoiceSource>(MarketplaceErrors.OrderNotFound);
         }
 
-        public Task<Result> AddOrderInvoiceAsync(IkasCredentials credentials, IkasOrderInvoiceRecord invoice, CancellationToken cancellationToken)
+        public Task<Result> AddOrderInvoiceAsync(
+            IkasCredentials credentials,
+            IkasOrderInvoiceRecord invoice,
+            CancellationToken cancellationToken
+        )
         {
             Recorded.Add(invoice);
             return Task.FromResult(Result.Success());
@@ -82,15 +102,29 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             return Task.FromResult(
                 Failing is { } failing
                     ? Result.Failure<IReadOnlyList<IkasOrderChange>>(failing)
-                    : Result.Success<IReadOnlyList<IkasOrderChange>>([.. orders.Where(o => o.PaymentStatus == "PAID").Select(Change)])
+                    : Result.Success<IReadOnlyList<IkasOrderChange>>([
+                        .. orders.Where(o => o.PaymentStatus == "PAID").Select(Change),
+                    ])
             );
         }
 
-        public Task<Result<IkasOrderList>> ListOrdersAsync(IkasCredentials credentials, IkasOrderSearch search, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success(new IkasOrderList([.. orders.Select(Row)], orders.Length, search.Page, search.PageSize, null)));
+        public Task<Result<IkasOrderList>> ListOrdersAsync(
+            IkasCredentials credentials,
+            IkasOrderSearch search,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(
+                Result.Success(
+                    new IkasOrderList([.. orders.Select(Row)], orders.Length, search.Page, search.PageSize, null)
+                )
+            );
 
         /// <summary>The order with the invoices recorded on it — what the live write-back asks before writing.</summary>
-        public Task<Result<IkasOrderDetailDto>> GetOrderAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken)
+        public Task<Result<IkasOrderDetailDto>> GetOrderAsync(
+            IkasCredentials credentials,
+            string orderId,
+            CancellationToken cancellationToken
+        )
         {
             var order = orders.Single(o => o.Id == orderId);
             return Task.FromResult(
@@ -119,61 +153,58 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                         [
                             .. Recorded
                                 .Where(r => r.OrderId == orderId)
-                                .Select(r => new IkasInvoiceDto(r.InvoiceNumber, r.InvoiceNumber, "INDIVIDUAL", null, true, "KuyumSmart")),
+                                .Select(r => new IkasInvoiceDto(
+                                    r.InvoiceNumber,
+                                    r.InvoiceNumber,
+                                    "INDIVIDUAL",
+                                    null,
+                                    true,
+                                    "KuyumSmart"
+                                )),
                         ]
                     )
                 )
             );
         }
 
-        public Task<Result> VerifyCredentialsAsync(string clientId, string clientSecret, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<Result> VerifyCredentialsAsync(
+            string clientId,
+            string clientSecret,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
-        public Task<Result<IkasOrderCountsDto>> CountOrdersAsync(IkasCredentials credentials, IkasOrderCountSearch search, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
+            IkasCredentials credentials,
+            IkasOrderCountSearch search,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
-        public Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(IkasCredentials credentials, string orderId, string invoiceId, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(
+            IkasCredentials credentials,
+            string orderId,
+            string invoiceId,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         private static IkasOrderChange Change(IkasInvoiceSource o) =>
             new(o.Id, o.OrderedAt, o.Status, o.PaymentStatus, o.PackageStatus, o.InvoiceCount);
 
         private static IkasOrderListItemDto Row(IkasInvoiceSource o) =>
-            new(o.Id, o.OrderNumber, o.OrderedAt, o.Status, o.PaymentStatus, o.PackageStatus, o.TotalFinalPrice, o.CurrencyCode, "Ayşe Yılmaz", false, o.InvoiceCount, null, null);
-    }
-
-    /// <summary>PayFlex, answering what it is told to and counting what it was sent.</summary>
-    private sealed class FakePayFlex : IPayFlexClient
-    {
-        public Result<PayFlexAnswer> SendAnswer { get; set; } = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000001", 42, "https://view/1");
-
-        public Result<PayFlexAnswer> InquiryAnswer { get; set; } = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", ViewUrl: "https://view/1");
-
-        public List<PayFlexInvoice> Sent { get; } = [];
-
-        /// <summary>How many times it was asked what became of an invoice.</summary>
-        public int Inquiries { get; private set; }
-
-        public Task<Result> VerifyAsync(PayFlexCredentials credentials, string eArchivePrefix, string eInvoicePrefix, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success());
-
-        public Task<Result<string?>> FindEInvoiceMailboxAsync(PayFlexCredentials credentials, string taxNumber, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success<string?>(null));
-
-        public Task<Result<PayFlexAnswer>> SendAsync(PayFlexCredentials credentials, PayFlexInvoice invoice, CancellationToken cancellationToken)
-        {
-            Sent.Add(invoice);
-            return Task.FromResult(SendAnswer);
-        }
-
-        public Task<Result<PayFlexAnswer>> InquireAsync(PayFlexCredentials credentials, Guid trackNumber, CancellationToken cancellationToken)
-        {
-            Inquiries++;
-            return Task.FromResult(InquiryAnswer);
-        }
-
-        public Task<Result<byte[]>> DownloadPdfAsync(PayFlexCredentials credentials, Guid trackNumber, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success("%PDF-1.7 demo"u8.ToArray()));
+            new(
+                o.Id,
+                o.OrderNumber,
+                o.OrderedAt,
+                o.Status,
+                o.PaymentStatus,
+                o.PackageStatus,
+                o.TotalFinalPrice,
+                o.CurrencyCode,
+                "Ayşe Yılmaz",
+                false,
+                o.InvoiceCount,
+                null,
+                null
+            );
     }
 
     /// <summary>A shop with ikas connected and invoicing set up in <paramref name="mode"/> — a PayFlex mode with its account.</summary>
@@ -190,7 +221,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             MarketplaceConnection.Create(
                 MarketplaceChannel.Ikas,
                 "client",
-                Protector.Protect("s_secret", MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas)),
+                Protector.Protect(
+                    "s_secret",
+                    MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas)
+                ),
                 Now
             )
         );
@@ -212,27 +246,52 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         return admin;
     }
 
-    private static OrderInvoiceIssuer Issuer(
+    private static Microsoft.Extensions.Options.IOptions<InvoicingOptions> Server(bool allowLive) =>
+        Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive });
+
+    /// <summary>The shop's settings as the app wires them: read, checked against the server's switch, their password opened.</summary>
+    private static InvoicingSettingsService SettingsOf(ApplicationDbContext db, bool allowLive = false) =>
+        new(db, Protector, Server(allowLive), new FixedTimeProvider(Now));
+
+    /// <summary>The issuer as the app wires it: an order's live invoice is written back to ikas through the recorder.</summary>
+    private static InvoiceIssuer Issuer(
         ApplicationDbContext db,
         IPayFlexClient payFlex,
         IIkasClient ikas,
         bool allowLive = false,
         DateTimeOffset? at = null
-    ) =>
-        new(
+    )
+    {
+        var settings = SettingsOf(db, allowLive);
+        var time = new FixedTimeProvider(at ?? Now);
+        var recorder = new IkasInvoiceRecorder(
             db,
             payFlex,
             ikas,
             new IkasCredentialsReader(db, Protector),
-            Protector,
-            new SqlInvoiceLock(db),
-            Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive }),
-            new FixedTimeProvider(at ?? Now),
-            NullLogger<OrderInvoiceIssuer>.Instance
+            settings,
+            time,
+            NullLogger<IkasInvoiceRecorder>.Instance
         );
 
+        return new InvoiceIssuer(
+            db,
+            settings,
+            payFlex,
+            recorder,
+            new SqlInvoiceLock(db),
+            Server(allowLive),
+            time,
+            NullLogger<InvoiceIssuer>.Instance
+        );
+    }
+
+    /// <summary>The ikas side of it: the order read from the shop's store, figured, and handed to <paramref name="issuer"/>.</summary>
+    private static OrderInvoiceIssuer Orders(InvoiceIssuer issuer, ApplicationDbContext db, IIkasClient ikas) =>
+        new(issuer, ikas, new IkasCredentialsReader(db, Protector));
+
     /// <summary>The owner's button, confirmed in the shop's mode as the drawer showed it — or in <paramref name="confirmed"/>.</summary>
-    private static async Task<Result<OrderInvoiceStateDto>> IssueAsync(
+    private static async Task<Result<InvoiceStateDto>> IssueAsync(
         ApplicationDbContext db,
         FakeCurrentUser admin,
         IIkasClient ikas,
@@ -243,22 +302,31 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     )
     {
         var mode = confirmed ?? (await db.InvoicingSettings.AsNoTracking().SingleAsync()).Mode;
-        return await new IssueOrderInvoiceCommandHandler(Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive), admin)
-            .Handle(new IssueOrderInvoiceCommand(orderId, mode), CancellationToken.None);
+        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive);
+        return await new IssueOrderInvoiceCommandHandler(
+            SettingsOf(db, allowLive),
+            Orders(issuer, db, ikas),
+            admin
+        ).Handle(new IssueOrderInvoiceCommand(orderId, mode), CancellationToken.None);
     }
 
-    private static Task<Result<OrderInvoiceStateDto>> RefreshAsync(
+    private static Task<Result<InvoiceStateDto>> RefreshAsync(
         ApplicationDbContext db,
         FakeCurrentUser admin,
         IIkasClient ikas,
         IPayFlexClient payFlex,
         DateTimeOffset? at = null,
         bool allowLive = false
-    ) =>
-        new RefreshOrderInvoiceCommandHandler(Issuer(db, payFlex, ikas, allowLive, at), admin).Handle(
-            new RefreshOrderInvoiceCommand("o-1"),
-            CancellationToken.None
-        );
+    )
+    {
+        var issuer = Issuer(db, payFlex, ikas, allowLive, at);
+        return new RefreshOrderInvoiceCommandHandler(
+            issuer,
+            SettingsOf(db, allowLive),
+            Orders(issuer, db, ikas),
+            admin
+        ).Handle(new RefreshOrderInvoiceCommand("o-1"), CancellationToken.None);
+    }
 
     [RequiresDockerFact]
     public async Task TheDemo_IssuesAtOnce_UnderANumberGibNeverIssues_AndASecondTapIsRefused()
@@ -270,7 +338,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         {
             var issued = (await IssueAsync(db, admin, ikas)).Value;
 
-            Assert.Equal(OrderInvoiceStatus.Issued, issued.Status);
+            Assert.Equal(InvoiceStatus.Issued, issued.Status);
             Assert.Equal(InvoicingMode.Simulation, issued.Mode);
             Assert.StartsWith("DEMO-2026-", issued.InvoiceNumber);
             Assert.Equal(333.33m, issued.Figures.Vat);
@@ -281,9 +349,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             Assert.Equal(InvoicingErrors.AlreadyInvoiced, (await IssueAsync(db, admin, ikas)).Error);
 
         await using var check = fixture.CreateContext(admin);
-        var row = await check.OrderInvoices.SingleAsync();
+        var row = await check.Invoices.SingleAsync();
         Assert.Equal(InvoiceOrigin.Manual, row.Origin);
-        Assert.Equal("14 Ayar Bileklik", Assert.Single(row.Items).Name);
+        Assert.Equal(TaxSchemes.DefaultOnlineItemName, Assert.Single(row.Items).Name);
         Assert.Equal([InvoiceLineKind.Gold, InvoiceLineKind.Labor], row.Plan.Lines.Select(l => l.Kind));
         Assert.Equal(Seller.Title, row.Seller.Title);
         Assert.Empty(ikas.Recorded);
@@ -305,11 +373,20 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                 _done = true;
                 await using var other = fixture.CreateContext(admin);
                 var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
-                other.OrderInvoices.Add(
-                    OrderInvoice.Claim(
-                        new ChannelOrder(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+                other.Invoices.Add(
+                    Invoice.Claim(
+                        InvoiceSource.Order(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
                         InvoicingMode.Simulation,
-                        new InvoiceAttempt(InvoiceKind.EArchive, false, InvoiceOrigin.Automatic, draft.Plan, Seller, Carrier, null, Now)
+                        new InvoiceAttempt(
+                            InvoiceKind.EArchive,
+                            false,
+                            InvoiceOrigin.Automatic,
+                            draft.Plan,
+                            Seller,
+                            Carrier,
+                            null,
+                            Now
+                        )
                     )
                 );
                 await other.SaveChangesAsync(cancellationToken);
@@ -331,7 +408,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             Assert.Equal(InvoicingErrors.InProgress, (await IssueAsync(db, admin, new FakeIkas(Order()))).Error);
 
         await using var check = fixture.CreateContext(admin);
-        Assert.Equal(InvoiceOrigin.Automatic, (await check.OrderInvoices.SingleAsync()).Origin);
+        Assert.Equal(InvoiceOrigin.Automatic, (await check.Invoices.SingleAsync()).Origin);
     }
 
     [RequiresDockerFact]
@@ -342,19 +419,25 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas(Order());
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(InvoicingErrors.LiveLocked, (await IssueAsync(db, admin, ikas, payFlex, allowLive: false)).Error);
+            Assert.Equal(
+                InvoicingErrors.LiveLocked,
+                (await IssueAsync(db, admin, ikas, payFlex, allowLive: false)).Error
+            );
 
         Assert.Empty(payFlex.Sent);
         Assert.Empty(ikas.Recorded);
         await using var check = fixture.CreateContext(admin);
-        Assert.False(await check.OrderInvoices.AnyAsync());
+        Assert.False(await check.Invoices.AnyAsync());
     }
 
     [RequiresDockerFact]
     public async Task ASendWithNoAnswer_StaysPending_AndIsAskedAbout_NeverSentAgain()
     {
         var admin = await ShopAsync(InvoicingMode.PayFlexTest);
-        var payFlex = new FakePayFlex { SendAnswer = Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexUnavailable) };
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexUnavailable),
+        };
         var ikas = new FakeIkas(Order());
 
         await using (var db = fixture.CreateContext(admin))
@@ -364,7 +447,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         Assert.Single(payFlex.Sent);
         await using var check = fixture.CreateContext(admin);
-        Assert.Equal(OrderInvoiceStatus.Pending, (await check.OrderInvoices.SingleAsync()).Status);
+        Assert.Equal(InvoiceStatus.Pending, (await check.Invoices.SingleAsync()).Status);
     }
 
     [RequiresDockerFact]
@@ -386,8 +469,8 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         Guid firstTrack;
         await using (var db = fixture.CreateContext(admin))
         {
-            var failed = await db.OrderInvoices.SingleAsync();
-            Assert.Equal(OrderInvoiceStatus.Failed, failed.Status);
+            var failed = await db.Invoices.SingleAsync();
+            Assert.Equal(InvoiceStatus.Failed, failed.Status);
             Assert.Equal("Alıcı *** eksik", failed.ErrorMessage);
             firstTrack = failed.TrackNumber;
         }
@@ -396,7 +479,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(admin))
         {
             var retried = (await IssueAsync(db, admin, ikas, payFlex)).Value;
-            Assert.Equal(OrderInvoiceStatus.Sent, retried.Status);
+            Assert.Equal(InvoiceStatus.Sent, retried.Status);
             Assert.Equal(2, retried.Attempt);
         }
 
@@ -409,11 +492,14 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     public async Task ADeliveredTestInvoice_IsNeverRecordedInIkas()
     {
         var admin = await ShopAsync(InvoicingMode.PayFlexTest);
-        var payFlex = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA1", 1, "https://view/1") };
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA1", 1, "https://view/1"),
+        };
         var ikas = new FakeIkas(Order());
 
         await using var db = fixture.CreateContext(admin);
-        Assert.Equal(OrderInvoiceStatus.Issued, (await IssueAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status);
+        Assert.Equal(InvoiceStatus.Issued, (await IssueAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status);
 
         Assert.Empty(ikas.Recorded);
     }
@@ -430,18 +516,27 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas(Order());
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Sent,
+                (await IssueAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status
+            );
         Assert.Empty(ikas.Recorded);
 
         // Delivered, asked about later: then, and only then, it goes to ikas.
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Issued, (await RefreshAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Issued,
+                (await RefreshAsync(db, admin, ikas, payFlex, allowLive: true)).Value.Status
+            );
 
         var recorded = Assert.Single(ikas.Recorded);
-        Assert.Equal(("o-1", "KGA2026000000009", false), (recorded.OrderId, recorded.InvoiceNumber, recorded.IsCompany));
+        Assert.Equal(
+            ("o-1", "KGA2026000000009", false),
+            (recorded.OrderId, recorded.InvoiceNumber, recorded.IsCompany)
+        );
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(recorded.Pdf));
         await using var check = fixture.CreateContext(admin);
-        Assert.NotNull((await check.OrderInvoices.SingleAsync()).ChannelRecordedAt);
+        Assert.NotNull((await check.Invoices.SingleAsync()).ChannelRecordedAt);
     }
 
     [RequiresDockerFact]
@@ -453,7 +548,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext(admin))
         {
-            var states = await new OrderInvoiceStates(db).ForOrdersAsync(admin.TenantId!.Value, ["o-1", "o-2"], CancellationToken.None);
+            var states = await new OrderInvoiceStates(db).ForOrdersAsync(
+                admin.TenantId!.Value,
+                ["o-1", "o-2"],
+                CancellationToken.None
+            );
             Assert.Equal(["o-1"], states.Keys);
         }
 
@@ -461,13 +560,100 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(admin))
         {
             var settings = await db.InvoicingSettings.SingleAsync();
-            settings.SetPayFlexAccount(Account(), Protector.Protect("secret", InvoicingSettings.SecretPurpose(admin.TenantId.Value)), Now);
+            settings.SetPayFlexAccount(
+                Account(),
+                Protector.Protect("secret", InvoicingSettings.SecretPurpose(admin.TenantId.Value)),
+                Now
+            );
             settings.ChangeMode(InvoicingMode.PayFlexTest);
             await db.SaveChangesAsync();
         }
 
         await using var check = fixture.CreateContext(admin);
-        Assert.Empty(await new OrderInvoiceStates(check).ForOrdersAsync(admin.TenantId.Value, ["o-1"], CancellationToken.None));
+        Assert.Empty(
+            await new OrderInvoiceStates(check).ForOrdersAsync(admin.TenantId.Value, ["o-1"], CancellationToken.None)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task TheOrderList_ShowsARealInvoice_WhateverModeTheShopHasMovedTo()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000009", 9, "https://view/9"),
+        };
+        await using (var db = fixture.CreateContext(admin))
+            Assert.Equal(
+                InvoiceStatus.Issued,
+                (await IssueAsync(db, admin, new FakeIkas(Order()), payFlex, allowLive: true)).Value.Status
+            );
+
+        // The owner leaves live — the account replaced, the demo tried out. What went to GİB is no less the order's invoice.
+        await using (var db = fixture.CreateContext(admin))
+        {
+            (await db.InvoicingSettings.SingleAsync()).ChangeMode(InvoicingMode.Simulation);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext(admin);
+        var shown = Assert.Single(
+            await new OrderInvoiceStates(check).ForOrdersAsync(admin.TenantId!.Value, ["o-1"], CancellationToken.None)
+        );
+        Assert.Equal(
+            ("o-1", InvoicingMode.PayFlexLive, "KGA2026000000009"),
+            (shown.Key, shown.Value.Mode, shown.Value.InvoiceNumber)
+        );
+
+        // And the order gets no demo invoice beside it.
+        Assert.Equal(InvoicingErrors.AlreadyInvoiced, (await IssueAsync(check, admin, new FakeIkas(Order()))).Error);
+        Assert.Equal(1, await check.Invoices.CountAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderReallyInvoiced_IsNotLeftWithoutAnInvoice_InTheModeThatCouldNotInvoiceIt()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+
+        // The demo could make nothing of the order once; live, the shop then invoiced it.
+        await using (var db = fixture.CreateContext(admin))
+        {
+            db.Invoices.Add(
+                Invoice.Unissuable(
+                    InvoiceSource.Order(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+                    InvoicingMode.Simulation,
+                    InvoiceOrigin.Automatic,
+                    InvoicingErrors.NothingToInvoice,
+                    Now
+                )
+            );
+            await db.SaveChangesAsync();
+
+            var payFlex = new FakePayFlex
+            {
+                SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "ARI2026000000009", 9, "https://view/9"),
+            };
+            Assert.Equal(
+                InvoiceStatus.Issued,
+                (await IssueAsync(db, admin, new FakeIkas(Order()), payFlex, allowLive: true)).Value.Status
+            );
+        }
+
+        await using (var db = fixture.CreateContext(admin))
+        {
+            (await db.InvoicingSettings.SingleAsync()).ChangeMode(InvoicingMode.Simulation);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext(admin);
+        Assert.Equal(2, await check.Invoices.CountAsync());
+        var listed = (
+            await new GetUnresolvedOrderInvoicesQueryHandler(check, admin).Handle(
+                new GetUnresolvedOrderInvoicesQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+        Assert.Empty(listed.Items);
     }
 
     [RequiresDockerFact]
@@ -486,14 +672,27 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(admin))
         {
             var settings = Settings();
-            settings.SetPayFlexAccount(Account(), Protector.Protect("secret", InvoicingSettings.SecretPurpose(shopId)), Now);
+            settings.SetPayFlexAccount(
+                Account(),
+                Protector.Protect("secret", InvoicingSettings.SecretPurpose(shopId)),
+                Now
+            );
             db.InvoicingSettings.Add(settings);
             var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
-            db.OrderInvoices.Add(
-                OrderInvoice.Claim(
-                    new ChannelOrder(shopId, MarketplaceChannel.Ikas, "o-1", "1001"),
+            db.Invoices.Add(
+                Invoice.Claim(
+                    InvoiceSource.Order(shopId, MarketplaceChannel.Ikas, "o-1", "1001"),
                     InvoicingMode.Simulation,
-                    new InvoiceAttempt(InvoiceKind.EArchive, false, InvoiceOrigin.Manual, draft.Plan, Seller, Carrier, null, Now)
+                    new InvoiceAttempt(
+                        InvoiceKind.EArchive,
+                        false,
+                        InvoiceOrigin.Manual,
+                        draft.Plan,
+                        Seller,
+                        Carrier,
+                        null,
+                        Now
+                    )
                 )
             );
             await db.SaveChangesAsync();
@@ -507,7 +706,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         Assert.False(await read.InvoicingSettings.IgnoreQueryFilters().AnyAsync(s => s.TenantId == shopId));
-        Assert.True(await read.OrderInvoices.IgnoreQueryFilters().AnyAsync(i => i.TenantId == shopId));
+        Assert.True(await read.Invoices.IgnoreQueryFilters().AnyAsync(i => i.TenantId == shopId));
     }
 
     /// <summary>The bus an open tab would hear the run's notifications on.</summary>
@@ -517,7 +716,8 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         public ChannelReader<NotificationSseEvent> Subscribe(int userId) => throw new NotSupportedException();
 
-        public void Unsubscribe(int userId, ChannelReader<NotificationSseEvent> reader) => throw new NotSupportedException();
+        public void Unsubscribe(int userId, ChannelReader<NotificationSseEvent> reader) =>
+            throw new NotSupportedException();
 
         public void Publish(int userId, NotificationSseEvent evt) => Published.Add(evt);
     }
@@ -529,10 +729,14 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         AccessLevel access = AccessLevel.Full,
         RecordingBus? bus = null,
         DateTimeOffset? at = null
-    ) =>
-        new(
+    )
+    {
+        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, at: at);
+        return new InvoiceAutoIssueRun(
             db,
-            Issuer(db, payFlex ?? new FakePayFlex(), ikas, at: at),
+            issuer,
+            SettingsOf(db),
+            Orders(issuer, db, ikas),
             new IkasCredentialsReader(db, Protector),
             ikas,
             new FixedSubscription(access, modules: TenantModules.Marketplace),
@@ -540,6 +744,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             new FixedTimeProvider(at ?? Now),
             NullLogger<InvoiceAutoIssueRun>.Instance
         );
+    }
 
     /// <summary>A turn of the automatic run for the shop, on a context of its own as the job's scope would be.</summary>
     private async Task TurnAsync(
@@ -603,7 +808,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     private async Task<List<Notification>> NotificationsOfAsync(int ownerId)
     {
         await using var db = fixture.CreateContext();
-        return await db.Notifications.IgnoreQueryFilters().Where(n => n.RecipientUserId == ownerId).OrderBy(n => n.Id).ToListAsync();
+        return await db
+            .Notifications.IgnoreQueryFilters()
+            .Where(n => n.RecipientUserId == ownerId)
+            .OrderBy(n => n.Id)
+            .ToListAsync();
     }
 
     /// <summary>The run's orders: one it should invoice, and one of each it must leave alone.</summary>
@@ -626,8 +835,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await TurnAsync(shop, ikas);
 
         await using var check = fixture.CreateContext(shop);
-        var invoice = await check.OrderInvoices.SingleAsync();
-        Assert.Equal(("paid-after", InvoiceOrigin.Automatic, OrderInvoiceStatus.Issued), (invoice.ExternalOrderId, invoice.Origin, invoice.Status));
+        var invoice = await check.Invoices.SingleAsync();
+        Assert.Equal(
+            ("paid-after", InvoiceOrigin.Automatic, InvoiceStatus.Issued),
+            (invoice.ExternalOrderId, invoice.Origin, invoice.Status)
+        );
     }
 
     [RequiresDockerFact]
@@ -638,7 +850,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await TurnAsync(shop, RunOrders(), access: AccessLevel.ReadOnly);
 
         await using var check = fixture.CreateContext(shop);
-        Assert.False(await check.OrderInvoices.AnyAsync());
+        Assert.False(await check.Invoices.AnyAsync());
     }
 
     [RequiresDockerFact]
@@ -667,7 +879,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext())
         {
-            db.OrderInvoices.AddRange(
+            db.Invoices.AddRange(
                 Claimed(pending, InvoicingMode.PayFlexTest),
                 Issued(Claimed(liveNotRecorded, InvoicingMode.PayFlexLive)),
                 Issued(Claimed(settled, InvoicingMode.PayFlexTest))
@@ -685,15 +897,15 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         Assert.DoesNotContain(halted.TenantId!.Value, shops);
         Assert.DoesNotContain(settled.TenantId!.Value, shops);
 
-        static OrderInvoice Claimed(FakeCurrentUser shop, InvoicingMode mode) =>
-            OrderInvoice.Claim(
-                new ChannelOrder(shop.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+        static Invoice Claimed(FakeCurrentUser shop, InvoicingMode mode) =>
+            Invoice.Claim(
+                InvoiceSource.Order(shop.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
                 mode,
                 new InvoiceAttempt(
                     InvoiceKind.EArchive,
                     false,
                     InvoiceOrigin.Automatic,
-                    SpecialBasePlan.Create(10_000m, "TRY", 20m, []).Value,
+                    SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, []).Value,
                     Seller,
                     Carrier,
                     Account().InstitutionId,
@@ -702,7 +914,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                 )
             );
 
-        static OrderInvoice Issued(OrderInvoice invoice)
+        static Invoice Issued(Invoice invoice)
         {
             invoice.MarkSent("KGA2026000000001", 1, viewUrl: null);
             invoice.MarkIssued(Now, invoiceNumber: null, viewUrl: null);
@@ -723,7 +935,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await TurnAsync(shop, ikas);
 
         await using var check = fixture.CreateContext(shop);
-        Assert.Equal(["first", "second", "third"], await check.OrderInvoices.OrderBy(i => i.Id).Select(i => i.ExternalOrderId).ToListAsync());
+        Assert.Equal(
+            ["first", "second", "third"],
+            await check.Invoices.OrderBy(i => i.Id).Select(i => i.ExternalOrderId).ToListAsync()
+        );
         Assert.Equal(Now, (await SettingsOfAsync(shop)).AutoIssueCheckedUntil);
     }
 
@@ -746,24 +961,37 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     public async Task PayFlexNotAnswering_EndsTheTurn_AndLeavesTheCheckpointForTheNext()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.SetAutoIssue(true, Now.AddHours(-5)));
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)), Order("second", orderedAt: Now.AddHours(-2)));
-        var payFlex = new FakePayFlex { SendAnswer = Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexUnavailable) };
+        var ikas = new FakeIkas(
+            Order("first", orderedAt: Now.AddHours(-3)),
+            Order("second", orderedAt: Now.AddHours(-2))
+        );
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexUnavailable),
+        };
 
         await TurnAsync(shop, ikas, payFlex);
 
         // One call, not one per order — and the one sent is kept pending, to be asked about.
         Assert.Single(payFlex.Sent);
         await using var check = fixture.CreateContext(shop);
-        Assert.Equal(OrderInvoiceStatus.Pending, (await check.OrderInvoices.SingleAsync()).Status);
+        Assert.Equal(InvoiceStatus.Pending, (await check.Invoices.SingleAsync()).Status);
         Assert.Equal(Now.AddHours(-5), (await SettingsOfAsync(shop)).AutoIssueCheckedUntil);
     }
 
     [RequiresDockerFact]
     public async Task ARefusedOrder_IsMarked_TheOwnerTold_AndTheTurnGoesOn()
     {
-        var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.SetAutoIssue(true, Now.AddHours(-5)), await TenantAsync());
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            s => s.SetAutoIssue(true, Now.AddHours(-5)),
+            await TenantAsync()
+        );
         var owner = await OwnerAsync(shop);
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)), Order("second", orderedAt: Now.AddHours(-2)));
+        var ikas = new FakeIkas(
+            Order("first", orderedAt: Now.AddHours(-3)),
+            Order("second", orderedAt: Now.AddHours(-2))
+        );
         var payFlex = new FakePayFlex
         {
             SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı VKN 1234567890 hatalı"),
@@ -776,7 +1004,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         // Each refused once — never tried again by the run — and the owner told once for each.
         Assert.Equal(2, payFlex.Sent.Count);
         await using var check = fixture.CreateContext(shop);
-        Assert.All(await check.OrderInvoices.ToListAsync(), i => Assert.Equal(OrderInvoiceStatus.Failed, i.Status));
+        Assert.All(await check.Invoices.ToListAsync(), i => Assert.Equal(InvoiceStatus.Failed, i.Status));
         var told = await NotificationsOfAsync(owner);
         Assert.Equal(2, told.Count);
         Assert.All(told, n => Assert.Equal(NotificationType.OrderNotInvoiced, n.Type));
@@ -789,10 +1017,24 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APayFlexAccountRefused_HaltsTheShop_AndTheOwnerIsToldOnce()
     {
-        var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.SetAutoIssue(true, Now.AddHours(-5)), await TenantAsync());
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            s => s.SetAutoIssue(true, Now.AddHours(-5)),
+            await TenantAsync()
+        );
         var owner = await OwnerAsync(shop);
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)), Order("second", orderedAt: Now.AddHours(-2)));
-        var payFlex = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1375", Reason: "Girdiğiniz bilgiler hatalıdır.") };
+        var ikas = new FakeIkas(
+            Order("first", orderedAt: Now.AddHours(-3)),
+            Order("second", orderedAt: Now.AddHours(-2))
+        );
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(
+                PayFlexOutcome.Refused,
+                Code: "1375",
+                Reason: "Girdiğiniz bilgiler hatalıdır."
+            ),
+        };
 
         await TurnAsync(shop, ikas, payFlex);
         await TurnAsync(shop, ikas, payFlex);
@@ -813,7 +1055,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
         var owner = await OwnerAsync(shop);
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3))) { Failing = MarketplaceErrors.CredentialsRejected };
+        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)))
+        {
+            Failing = MarketplaceErrors.CredentialsRejected,
+        };
 
         await TurnAsync(shop, ikas);
         await TurnAsync(shop, ikas);
@@ -829,7 +1074,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
         var owner = await OwnerAsync(shop);
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3))) { Failing = MarketplaceErrors.Unavailable };
+        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)))
+        {
+            Failing = MarketplaceErrors.Unavailable,
+        };
 
         await TurnAsync(shop, ikas);
         await TurnAsync(shop, ikas);
@@ -850,8 +1098,8 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await TurnAsync(shop, ikas);
 
         await using var check = fixture.CreateContext(shop);
-        var row = await check.OrderInvoices.SingleAsync();
-        Assert.Equal((OrderInvoiceStatus.Unissuable, "Invoicing.Order.UnsupportedCurrency"), (row.Status, row.ErrorCode));
+        var row = await check.Invoices.SingleAsync();
+        Assert.Equal((InvoiceStatus.Unissuable, "Invoicing.Invoice.UnsupportedCurrency"), (row.Status, row.ErrorCode));
         Assert.Equal([NotificationType.OrderNotInvoiced], (await NotificationsOfAsync(owner)).Select(n => n.Type));
     }
 
@@ -866,7 +1114,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             Assert.Equal("dollars", Assert.Single((await UnresolvedAsync(db, shop)).Items).OrderId);
 
             var marked = await MarkElsewhereAsync(db, shop);
-            Assert.Equal(OrderInvoiceStatus.InvoicedElsewhere, marked.Value.Status);
+            Assert.Equal(InvoiceStatus.InvoicedElsewhere, marked.Value.Status);
         }
 
         await using (var db = fixture.CreateContext(shop))
@@ -875,7 +1123,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             Assert.Equal(InvoicingErrors.NotUnresolved, (await MarkElsewhereAsync(db, shop)).Error);
         }
 
-        static async Task<PaginatedList<UnresolvedOrderInvoiceDto>> UnresolvedAsync(ApplicationDbContext db, FakeCurrentUser shop) =>
+        static async Task<PaginatedList<UnresolvedOrderInvoiceDto>> UnresolvedAsync(
+            ApplicationDbContext db,
+            FakeCurrentUser shop
+        ) =>
             (
                 await new GetUnresolvedOrderInvoicesQueryHandler(db, shop).Handle(
                     new GetUnresolvedOrderInvoicesQuery(),
@@ -883,11 +1134,15 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                 )
             ).Value;
 
-        static Task<Result<OrderInvoiceStateDto>> MarkElsewhereAsync(ApplicationDbContext db, FakeCurrentUser shop) =>
-            new MarkOrderInvoicedElsewhereCommandHandler(Issuer(db, new FakePayFlex(), new FakeIkas()), db, shop).Handle(
-                new MarkOrderInvoicedElsewhereCommand("dollars"),
-                CancellationToken.None
-            );
+        static Task<Result<InvoiceStateDto>> MarkElsewhereAsync(ApplicationDbContext db, FakeCurrentUser shop)
+        {
+            var ikas = new FakeIkas();
+            return new MarkOrderInvoicedElsewhereCommandHandler(
+                Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
+                db,
+                shop
+            ).Handle(new MarkOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
+        }
     }
 
     [RequiresDockerFact]
@@ -898,17 +1153,20 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var payFlex = new FakePayFlex();
 
         await using (var db = fixture.CreateContext(shop))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex, allowLive: true)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex, allowLive: true)).Value.Status);
 
         // A write ikas took whose answer never reached us: the invoice is on the order already.
         ikas.Recorded.Add(new IkasOrderInvoiceRecord("o-1", "KGA2026000000001", false, [], null, Guid.Empty));
 
         await using (var db = fixture.CreateContext(shop))
-            Assert.Equal(OrderInvoiceStatus.Issued, (await RefreshAsync(db, shop, ikas, payFlex, allowLive: true)).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Issued,
+                (await RefreshAsync(db, shop, ikas, payFlex, allowLive: true)).Value.Status
+            );
 
         Assert.Single(ikas.Recorded);
         await using var check = fixture.CreateContext(shop);
-        Assert.NotNull((await check.OrderInvoices.SingleAsync()).ChannelRecordedAt);
+        Assert.NotNull((await check.Invoices.SingleAsync()).ChannelRecordedAt);
     }
 
     [RequiresDockerFact]
@@ -919,13 +1177,16 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas(Order());
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
 
         // Accepted and numbered: an inquiry that cannot find it — PayFlex slow to file it, another institution asked — is
         // not taken for "never arrived", which would open the order to a second legal invoice.
         payFlex.InquiryAnswer = new PayFlexAnswer(PayFlexOutcome.NotFound, Code: "1008");
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await RefreshAsync(db, admin, ikas, payFlex, Now.AddHours(1))).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Sent,
+                (await RefreshAsync(db, admin, ikas, payFlex, Now.AddHours(1))).Value.Status
+            );
         await using (var db = fixture.CreateContext(admin))
             Assert.Equal(InvoicingErrors.InProgress, (await IssueAsync(db, admin, ikas, payFlex)).Error);
 
@@ -939,21 +1200,34 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var payFlex = new FakePayFlex();
         var ikas = new FakeIkas(Order());
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
 
         // This look read it sent; another settled it before this one got its turn.
         await using var looking = fixture.CreateContext(admin);
         var issuer = Issuer(looking, payFlex, ikas);
-        var seen = (await issuer.FindAsync(admin.TenantId!.Value, "o-1", InvoicingMode.PayFlexTest, CancellationToken.None))!;
+        var seen = (
+            await issuer.FindForOrderAsync(
+                admin.TenantId!.Value,
+                MarketplaceChannel.Ikas,
+                "o-1",
+                InvoicingMode.PayFlexTest,
+                CancellationToken.None
+            )
+        )!;
         await using (var other = fixture.CreateContext(admin))
         {
-            (await other.OrderInvoices.SingleAsync()).MarkIssued(Now, invoiceNumber: null, viewUrl: null);
+            (await other.Invoices.SingleAsync()).MarkIssued(Now, invoiceNumber: null, viewUrl: null);
             await other.SaveChangesAsync();
         }
 
-        var refreshed = await issuer.RefreshAsync(admin.TenantId.Value, await SettingsOfAsync(admin), seen.Id, CancellationToken.None);
+        var refreshed = await issuer.RefreshAsync(
+            admin.TenantId.Value,
+            await SettingsOfAsync(admin),
+            seen.Id,
+            CancellationToken.None
+        );
 
-        Assert.Equal(OrderInvoiceStatus.Issued, refreshed.Value.Invoice.Status);
+        Assert.Equal(InvoiceStatus.Issued, refreshed.Value.Invoice.Status);
         Assert.Equal(0, payFlex.Inquiries);
     }
 
@@ -977,7 +1251,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         {
             var settings = await db.InvoicingSettings.SingleAsync();
             settings.SetPayFlexAccount(
-                Account() with { InstitutionId = 9999 },
+                Account() with
+                {
+                    InstitutionId = 9999,
+                },
                 Protector.Protect("secret", InvoicingSettings.SecretPurpose(admin.TenantId!.Value)),
                 Now
             );
@@ -985,15 +1262,18 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         }
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(InvoicingErrors.PayFlexAccountChanged, (await RefreshAsync(db, admin, ikas, payFlex, Now.AddHours(1))).Error);
+            Assert.Equal(
+                InvoicingErrors.PayFlexAccountChanged,
+                (await RefreshAsync(db, admin, ikas, payFlex, Now.AddHours(1))).Error
+            );
         await using (var db = fixture.CreateContext(admin))
             Assert.Equal(InvoicingErrors.InProgress, (await IssueAsync(db, admin, ikas, payFlex)).Error);
 
         Assert.Equal(0, payFlex.Inquiries);
         Assert.Single(payFlex.Sent);
         await using var check = fixture.CreateContext(admin);
-        var row = await check.OrderInvoices.SingleAsync();
-        Assert.Equal((OrderInvoiceStatus.Pending, 4242L), (row.Status, row.PayFlexInstitutionId));
+        var row = await check.Invoices.SingleAsync();
+        Assert.Equal((InvoiceStatus.Pending, 4242L), (row.Status, row.PayFlexInstitutionId));
     }
 
     [RequiresDockerFact]
@@ -1011,16 +1291,22 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             Assert.Equal(InvoicingErrors.PayFlexUnavailable, (await IssueAsync(db, admin, ikas, payFlex)).Error);
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Pending, (await RefreshAsync(db, admin, ikas, payFlex, Now.AddMinutes(1))).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Pending,
+                (await RefreshAsync(db, admin, ikas, payFlex, Now.AddMinutes(1))).Value.Status
+            );
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Failed, (await RefreshAsync(db, admin, ikas, payFlex, Now.AddMinutes(3))).Value.Status);
+            Assert.Equal(
+                InvoiceStatus.Failed,
+                (await RefreshAsync(db, admin, ikas, payFlex, Now.AddMinutes(3))).Value.Status
+            );
 
         payFlex.SendAnswer = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000002", 43);
         await using (var db = fixture.CreateContext(admin))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, admin, ikas, payFlex)).Value.Status);
 
         await using var check = fixture.CreateContext(admin);
-        Assert.Equal(2, (await check.OrderInvoices.SingleAsync()).Attempt);
+        Assert.Equal(2, (await check.Invoices.SingleAsync()).Attempt);
     }
 
     [RequiresDockerFact]
@@ -1035,15 +1321,25 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         Assert.Equal(InvoicingErrors.ModeChanged, issued.Error);
         Assert.Empty(payFlex.Sent);
-        Assert.False(await db.OrderInvoices.AnyAsync());
+        Assert.False(await db.Invoices.AnyAsync());
     }
 
     [RequiresDockerFact]
     public async Task AnOrderRefusedForTheAccount_GoesAgain_OnceTheOwnerHasFixedIt()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.SetAutoIssue(true, Now.AddHours(-5)));
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)), Order("second", orderedAt: Now.AddHours(-2)));
-        var payFlex = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1375", Reason: "Girdiğiniz bilgiler hatalıdır.") };
+        var ikas = new FakeIkas(
+            Order("first", orderedAt: Now.AddHours(-3)),
+            Order("second", orderedAt: Now.AddHours(-2))
+        );
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(
+                PayFlexOutcome.Refused,
+                Code: "1375",
+                Reason: "Girdiğiniz bilgiler hatalıdır."
+            ),
+        };
 
         await TurnAsync(shop, ikas, payFlex);
         Assert.Equal(AutoIssueHalt.PayFlexAccount, (await SettingsOfAsync(shop)).AutoIssueHalt);
@@ -1052,7 +1348,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop))
         {
             var settings = await db.InvoicingSettings.SingleAsync();
-            settings.SetPayFlexAccount(Account(), Protector.Protect("secret", InvoicingSettings.SecretPurpose(shop.TenantId!.Value)), Now);
+            settings.SetPayFlexAccount(
+                Account(),
+                Protector.Protect("secret", InvoicingSettings.SecretPurpose(shop.TenantId!.Value)),
+                Now
+            );
             await db.SaveChangesAsync();
         }
         payFlex.SendAnswer = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000003", 44);
@@ -1060,9 +1360,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         await TurnAsync(shop, ikas, payFlex);
 
         await using var check = fixture.CreateContext(shop);
-        var invoices = await check.OrderInvoices.OrderBy(i => i.Id).ToListAsync();
+        var invoices = await check.Invoices.OrderBy(i => i.Id).ToListAsync();
         Assert.Equal(["first", "second"], invoices.Select(i => i.ExternalOrderId));
-        Assert.All(invoices, i => Assert.Equal(OrderInvoiceStatus.Sent, i.Status));
+        Assert.All(invoices, i => Assert.Equal(InvoiceStatus.Sent, i.Status));
         Assert.Equal(2, invoices[0].Attempt);
         Assert.Equal(3, payFlex.Sent.Count);
     }
@@ -1071,7 +1371,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     public async Task TheOwnerSwitchingTheRunOff_EndsATurnBeforeItsNextOrder()
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
-        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)), Order("second", orderedAt: Now.AddHours(-2)));
+        var ikas = new FakeIkas(
+            Order("first", orderedAt: Now.AddHours(-3)),
+            Order("second", orderedAt: Now.AddHours(-2))
+        );
         ikas.OnRead = async orderId =>
         {
             if (orderId != "first")
@@ -1085,7 +1388,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         // The order already under way is finished; the next is not begun.
         await using var check = fixture.CreateContext(shop);
-        Assert.Equal("first", (await check.OrderInvoices.SingleAsync()).ExternalOrderId);
+        Assert.Equal("first", (await check.Invoices.SingleAsync()).ExternalOrderId);
     }
 
     [RequiresDockerFact]
@@ -1097,14 +1400,18 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         var payFlex = new FakePayFlex();
 
         await using (var db = fixture.CreateContext(shop))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex)).Value.Status);
 
-        payFlex.InquiryAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "E10", Reason: "Zarf GİB'e iletilemedi");
+        payFlex.InquiryAnswer = new PayFlexAnswer(
+            PayFlexOutcome.Refused,
+            Code: "E10",
+            Reason: "Zarf GİB'e iletilemedi"
+        );
         await TurnAsync(shop, ikas, payFlex);
         await TurnAsync(shop, ikas, payFlex, at: Now.AddMinutes(10));
 
         await using var check = fixture.CreateContext(shop);
-        Assert.Equal(OrderInvoiceStatus.Failed, (await check.OrderInvoices.SingleAsync()).Status);
+        Assert.Equal(InvoiceStatus.Failed, (await check.Invoices.SingleAsync()).Status);
         var told = Assert.Single(await NotificationsOfAsync(owner));
         Assert.Equal(NotificationType.OrderNotInvoiced, told.Type);
         Assert.Contains("\"status\":\"Failed\"", told.Payload);
@@ -1115,10 +1422,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest);
         var ikas = new FakeIkas(Order());
-        var payFlex = new FakePayFlex { InquiryAnswer = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000001") };
+        var payFlex = new FakePayFlex
+        {
+            InquiryAnswer = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000001"),
+        };
 
         await using (var db = fixture.CreateContext(shop))
-            Assert.Equal(OrderInvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex)).Value.Status);
+            Assert.Equal(InvoiceStatus.Sent, (await IssueAsync(db, shop, ikas, payFlex)).Value.Status);
 
         await TurnAsync(shop, ikas, payFlex);
         await TurnAsync(shop, ikas, payFlex);
@@ -1144,5 +1454,320 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
         );
 
         Assert.False(result.IsValid);
+    }
+
+    // ── A fiş's invoice: the same issuer, another source ──────────────────────────────────────────────────────────
+
+    private const string FisNo = "2026-00042";
+
+    private static readonly InvoiceBuyer CounterBuyer = new(
+        "12345678901",
+        Title: null,
+        "Mehmet",
+        "Demir",
+        TaxOffice: null,
+        "-",
+        "-",
+        "İstanbul",
+        "Türkiye",
+        Email: null,
+        Phone: null
+    );
+
+    /// <summary>A shop of its own in Tenants — a fiş needs a store, and a store a tenant — with a fiş rung up in it.</summary>
+    private async Task<(FakeCurrentUser Shop, int FisId)> ShopWithAFisAsync(
+        InvoicingMode mode = InvoicingMode.Simulation,
+        Action<InvoicingSettings>? also = null
+    )
+    {
+        var shop = await ShopAsync(mode, also, on: await TenantAsync());
+        var fisId = await FisSeed.BareAsync(fixture, shop.TenantId!.Value, FisNo, Now);
+        _fisler.Add(fisId);
+        return (shop, fisId);
+    }
+
+    /// <summary>
+    /// The fiş's invoice through the issuer, as whoever knows the sale asks for it: gold's special base at a fifth of
+    /// 10.000 TL, sold to a person at the counter — no payment to name, nothing shipped.
+    /// </summary>
+    private static async Task<Result<Invoice>> IssueSaleAsync(
+        ApplicationDbContext db,
+        FakeCurrentUser shop,
+        int fisId,
+        IIkasClient ikas,
+        IPayFlexClient? payFlex = null,
+        bool allowLive = false
+    )
+    {
+        var settings = await db.InvoicingSettings.AsNoTracking().SingleAsync();
+        var draft = new InvoiceDraft(
+            SpecialBasePlan
+                .Create(
+                    TaxScheme.GoldSpecialBase,
+                    10_000m,
+                    "TRY",
+                    20m,
+                    20m,
+                    [new InvoicedItem { Name = "Bilezik", Quantity = 1m }]
+                )
+                .Value,
+            CounterBuyer,
+            SoldAt: Now,
+            Payment: null
+        );
+
+        return await Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive)
+            .IssueAsync(
+                settings,
+                InvoiceSource.Sale(shop.TenantId!.Value, fisId, FisNo),
+                () => draft,
+                InvoiceOrigin.Manual,
+                CancellationToken.None
+            );
+    }
+
+    [RequiresDockerFact]
+    public async Task AFis_IsInvoicedOnce_AndItsInvoiceNamesTheFis_NoOrderAndNoCarrier()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync();
+        var ikas = new FakeIkas();
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var issued = (await IssueSaleAsync(db, shop, fisId, ikas)).Value;
+
+            Assert.Equal(InvoiceStatus.Issued, issued.Status);
+            Assert.StartsWith("DEMO-2026-", issued.InvoiceNumber);
+        }
+
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(InvoicingErrors.AlreadyInvoiced, (await IssueSaleAsync(db, shop, fisId, ikas)).Error);
+
+        await using var check = fixture.CreateContext(shop);
+        var row = await check.Invoices.SingleAsync();
+        Assert.Equal(
+            (InvoiceSourceKind.SaleDocument, fisId, FisNo),
+            (row.SourceKind, row.SaleDocumentId, row.SourceNumber)
+        );
+        Assert.Null(row.Channel);
+        Assert.Null(row.ExternalOrderId);
+        // The shop ships its online orders with a carrier; nothing was shipped from the counter.
+        Assert.False(row.Carrier.IsComplete);
+        Assert.Equal(Seller.Title, row.Seller.Title);
+    }
+
+    [RequiresDockerFact]
+    public async Task AFigureThatRefuses_IsHeardOnlyOfAFisWithNoInvoiceYet()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync();
+        var refusal = InvoicingErrors.NothingToInvoice;
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var settings = await db.InvoicingSettings.AsNoTracking().SingleAsync();
+            var source = InvoiceSource.Sale(shop.TenantId!.Value, fisId, FisNo);
+            var issuer = Issuer(db, new FakePayFlex(), new FakeIkas());
+
+            var refused = await issuer.IssueAsync(
+                settings,
+                source,
+                () => Result.Failure<InvoiceDraft>(refusal),
+                InvoiceOrigin.Manual,
+                CancellationToken.None
+            );
+
+            Assert.Equal(refusal, refused.Error);
+            Assert.Empty(await db.Invoices.ToListAsync());
+        }
+
+        // Once it has its invoice, it is told so — whatever its figures would now say.
+        await using (var db = fixture.CreateContext(shop))
+            Assert.True((await IssueSaleAsync(db, shop, fisId, new FakeIkas())).IsSuccess);
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var settings = await db.InvoicingSettings.AsNoTracking().SingleAsync();
+            var source = InvoiceSource.Sale(shop.TenantId.Value, fisId, FisNo);
+
+            var again = await Issuer(db, new FakePayFlex(), new FakeIkas())
+                .IssueAsync(
+                    settings,
+                    source,
+                    () => Result.Failure<InvoiceDraft>(refusal),
+                    InvoiceOrigin.Manual,
+                    CancellationToken.None
+                );
+
+            Assert.Equal(InvoicingErrors.AlreadyInvoiced, again.Error);
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task ACounterInvoice_GoesOutAsANormalSale_FromTheCounterPrefix()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(InvoicingMode.PayFlexTest);
+        var payFlex = new FakePayFlex();
+
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(
+                InvoiceStatus.Sent,
+                (await IssueSaleAsync(db, shop, fisId, new FakeIkas(), payFlex)).Value.Status
+            );
+
+        var sent = Assert.Single(payFlex.Sent);
+        Assert.Equal((InvoiceSourceKind.SaleDocument, "KGA", FisNo), (sent.Source, sent.Prefix, sent.SourceNumber));
+        Assert.Null(sent.OnlineSale);
+    }
+
+    [RequiresDockerFact]
+    public async Task WithoutACounterPrefix_AFisIsRefused_BeforeAnythingIsClaimedOrSent()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(
+            InvoicingMode.PayFlexTest,
+            s =>
+                s.SetPayFlexAccount(
+                    Account(PayFlexEnvironment.Test) with
+                    {
+                        CounterEArchivePrefix = null,
+                    },
+                    s.PayFlexProtectedPassword!,
+                    Now
+                )
+        );
+        var payFlex = new FakePayFlex();
+
+        await using var db = fixture.CreateContext(shop);
+        var refused = await IssueSaleAsync(db, shop, fisId, new FakeIkas(), payFlex);
+
+        Assert.Equal(InvoicingErrors.PayFlexCounterPrefixMissing, refused.Error);
+        Assert.Empty(payFlex.Sent);
+        Assert.Empty(await db.Invoices.ToListAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task WithoutAnInternetPrefix_AnOrderIsRefused_BeforeAnythingIsClaimedOrSent()
+    {
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            s =>
+                s.SetPayFlexAccount(
+                    Account(PayFlexEnvironment.Test) with
+                    {
+                        OnlineEArchivePrefix = null,
+                    },
+                    s.PayFlexProtectedPassword!,
+                    Now
+                )
+        );
+        var payFlex = new FakePayFlex();
+
+        await using var db = fixture.CreateContext(shop);
+        var refused = await IssueAsync(db, shop, new FakeIkas(Order()), payFlex);
+
+        Assert.Equal(InvoicingErrors.PayFlexOnlinePrefixMissing, refused.Error);
+        Assert.Empty(payFlex.Sent);
+        Assert.Empty(await db.Invoices.ToListAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task ALiveSaleInvoice_IsNeverWrittenToIkas_AndOnceDeliveredIsAskedAfterNoMore()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(InvoicingMode.PayFlexLive);
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000007", 7, "https://view/7"),
+        };
+        // No order of this shop's is known to ikas: asked for one, this fake throws.
+        var ikas = new FakeIkas();
+
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(
+                InvoiceStatus.Issued,
+                (await IssueSaleAsync(db, shop, fisId, ikas, payFlex, allowLive: true)).Value.Status
+            );
+
+        Assert.Empty(ikas.Recorded);
+        await using (var check = fixture.CreateContext(shop))
+            Assert.Null((await check.Invoices.SingleAsync()).ChannelRecordedAt);
+
+        // Delivered is settled, for a fiş: nothing more is owed anywhere, and no turn is taken on its account.
+        await using (var db = fixture.CreateContext())
+            Assert.DoesNotContain(
+                shop.TenantId!.Value,
+                await AutoRun(db, ikas, payFlex).ShopsAsync(CancellationToken.None)
+            );
+        await TurnAsync(shop, ikas, payFlex, at: Now.AddHours(2));
+        Assert.Equal(0, payFlex.Inquiries);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheRun_SettlesASaleInvoicePayFlexWasStillDelivering_AndLeavesIkasAlone()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(InvoicingMode.PayFlexTest);
+        var payFlex = new FakePayFlex();
+        var ikas = new FakeIkas();
+
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(InvoiceStatus.Sent, (await IssueSaleAsync(db, shop, fisId, ikas, payFlex)).Value.Status);
+
+        await using (var db = fixture.CreateContext())
+            Assert.Contains(shop.TenantId!.Value, await AutoRun(db, ikas, payFlex).ShopsAsync(CancellationToken.None));
+        await TurnAsync(shop, ikas, payFlex);
+
+        await using var check = fixture.CreateContext(shop);
+        Assert.Equal(InvoiceStatus.Issued, (await check.Invoices.SingleAsync()).Status);
+        Assert.Equal(1, payFlex.Inquiries);
+        Assert.Empty(ikas.AskedSince);
+        Assert.Empty(ikas.Recorded);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASaleInvoiceRefusedOnItsWay_IsToldToTheOwner_NamingTheFis()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(InvoicingMode.PayFlexTest);
+        var owner = await OwnerAsync(shop);
+        var payFlex = new FakePayFlex();
+        var ikas = new FakeIkas();
+
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(InvoiceStatus.Sent, (await IssueSaleAsync(db, shop, fisId, ikas, payFlex)).Value.Status);
+
+        payFlex.InquiryAnswer = new PayFlexAnswer(
+            PayFlexOutcome.Refused,
+            Code: "E10",
+            Reason: "Zarf GİB'e iletilemedi"
+        );
+        await TurnAsync(shop, ikas, payFlex);
+
+        var told = Assert.Single(await NotificationsOfAsync(owner));
+        Assert.Equal(NotificationType.OrderNotInvoiced, told.Type);
+        Assert.Contains($"\"saleDocumentId\":{fisId}", told.Payload);
+        Assert.Contains($"\"number\":\"{FisNo}\"", told.Payload);
+        Assert.DoesNotContain("\"orderId\":\"", told.Payload);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheListOfOrdersLeftWithoutAnInvoice_HoldsNoFis()
+    {
+        var (shop, fisId) = await ShopWithAFisAsync(InvoicingMode.PayFlexTest);
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.True((await IssueSaleAsync(db, shop, fisId, new FakeIkas(), payFlex)).IsFailure);
+            Assert.True((await IssueAsync(db, shop, new FakeIkas(Order()), payFlex)).IsFailure);
+        }
+
+        await using var check = fixture.CreateContext(shop);
+        Assert.Equal(2, await check.Invoices.CountAsync(i => i.Status == InvoiceStatus.Failed));
+        var listed = (
+            await new GetUnresolvedOrderInvoicesQueryHandler(check, shop).Handle(
+                new GetUnresolvedOrderInvoicesQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+        Assert.Equal("o-1", Assert.Single(listed.Items).OrderId);
     }
 }

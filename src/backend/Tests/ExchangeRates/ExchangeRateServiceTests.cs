@@ -9,9 +9,8 @@ using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.ExchangeRates;
 
@@ -55,7 +54,10 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
     private async Task<ExchangeRateService> BuildAsync(
         IEnumerable<ExchangeRate> rows,
         HybridCache? cache = null,
-        RateFeed? feed = null
+        RateFeed? feed = null,
+        RateLocks? locks = null,
+        ExchangeRateOptions? options = null,
+        string? environment = null
     )
     {
         var db = fixture.CreateContext();
@@ -66,45 +68,32 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         db.ExchangeRates.AddRange(rows);
         await db.SaveChangesAsync();
 
-        return Service(db, cache ?? CreateHybridCache(), feed ?? new RateFeed());
+        return Service(db, cache ?? CreateHybridCache(), feed ?? new RateFeed(), locks, options, environment);
     }
 
-    private static ExchangeRateService Service(ApplicationDbContext db, HybridCache cache, RateFeed feed)
-    {
-        var store = new RateStore(db, new FixedTimeProvider(Now));
-        var options = new FixedOptionsSnapshot<ExchangeRateOptions>(new ExchangeRateOptions());
-        return new ExchangeRateService(new OneStoreScopeFactory(store), db, options, cache, feed);
-    }
-
-    /// <summary>
-    /// Hands the seeded <see cref="RateStore"/> to the cache factory, which resolves one per load.
-    /// </summary>
-    /// <remarks>
-    /// The service takes a scope factory rather than a store because a HybridCache load outlives the
-    /// request that started it — see <c>ExchangeRateService.LoadAsync</c>. A test has one store and
-    /// one context, so every "scope" here is the same thing; hand-written rather than a container,
-    /// so it cannot quietly resolve anything the production factory does not ask for.
-    /// </remarks>
-    private sealed class OneStoreScopeFactory(RateStore store) : IServiceScopeFactory, IServiceScope, IServiceProvider
-    {
-        public IServiceScope CreateScope() => this;
-
-        public IServiceProvider ServiceProvider => this;
-
-        public object? GetService(Type serviceType) => serviceType == typeof(RateStore) ? store : null;
-
-        public void Dispose() { }
-    }
+    /// <summary>One request's service over what the process shares: the cache, the feed, the lock table.</summary>
+    private static ExchangeRateService Service(
+        ApplicationDbContext db,
+        HybridCache cache,
+        RateFeed feed,
+        RateLocks? locks = null,
+        ExchangeRateOptions? options = null,
+        string? environment = null
+    ) =>
+        LiveExchangeRates.Service(
+            db,
+            Now,
+            cache,
+            feed,
+            locks ?? new RateLocks(new FixedTimeProvider(Now)),
+            options,
+            environment
+        );
 
     // A throwaway in-process HybridCache, unconnected to any other test's — CodeFor's tests never
     // reach it, and the one test that does (No_chosen_rate_is_null_not_a_thrown_exception) needs an
     // empty one, not a cache that might still hold another test's snapshot under the same key.
-    private static HybridCache CreateHybridCache()
-    {
-        var services = new ServiceCollection();
-        services.AddHybridCache();
-        return services.BuildServiceProvider().GetRequiredService<HybridCache>();
-    }
+    private static HybridCache CreateHybridCache() => LiveExchangeRates.NewCache();
 
     /// <summary>A new row reaches the next request at once — not when the copy's lifetime runs out.</summary>
     [RequiresDockerFact]
@@ -113,7 +102,10 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         var cache = CreateHybridCache();
         var feed = new RateFeed();
         var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed);
-        Assert.Equal(6_700m, (await first.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await first.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
 
         var db = fixture.CreateContext();
         var newer = Row(CurrencyCode.HAS_ALTIN, 6_710m, Now.AddSeconds(-1));
@@ -121,12 +113,18 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         var stillCopied = Service(fixture.CreateContext(), cache, feed);
-        Assert.Equal(6_700m, (await stillCopied.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await stillCopied.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
 
         feed.Advance(newer.Id);
 
         var next = Service(fixture.CreateContext(), cache, feed);
-        Assert.Equal(6_710m, (await next.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_710m,
+            (await next.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
     }
 
     /// <summary>One request prices from one copy; a new copy carries a new stamp.</summary>
@@ -152,7 +150,149 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
     {
         var service = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))]);
 
-        Assert.Equal(6_700m, (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
+    }
+
+    /// <summary>
+    /// A basket's lock holds the copy it was priced on: a request that pins it answers from that copy,
+    /// whatever the table says by then.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APinnedRequest_AnswersFromTheLockedCopy_WhateverTheFeedSaysNow()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_645.74m, Now.AddSeconds(-5))], cache, feed, locks);
+
+        var opened = await first.OpenLockAsync();
+        var lockedStamp = await first.GetSnapshotStampAsync();
+
+        var db = fixture.CreateContext();
+        var newer = Row(CurrencyCode.HAS_ALTIN, 6_647.03m, Now.AddSeconds(-1));
+        db.ExchangeRates.Add(newer);
+        await db.SaveChangesAsync();
+        feed.Advance(newer.Id);
+
+        // A request that carries no lock reads the newer row…
+        var live = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.Equal(
+            6_647.03m,
+            (await live.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
+
+        // …and one pinned to the lock reads the copy the basket was priced on, through every door.
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        Assert.Equal(
+            6_645.74m,
+            (await pinned.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
+        Assert.Equal(6_645.74m, (await pinned.GetMetalRatesAsync(DisplayCurrency.TRY)).Gold!.Price);
+        Assert.Equal(6_645.74m, (await pinned.GetPairSnapshotAsync(CurrencyCode.HAS_ALTIN)).ChosenRate!.BuyingPrice);
+
+        // The stamp is the copy's own, so anything keyed on it is keyed on the copy actually priced from.
+        Assert.Equal(lockedStamp, await pinned.GetSnapshotStampAsync());
+    }
+
+    /// <summary>
+    /// <b>Pin before reading anything.</b> A pin that arrived after the first read could not change what
+    /// was already priced, so it is refused out loud rather than quietly dropped.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APinAfterTheCopyWasRead_IsRefused()
+    {
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var service = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], locks: locks);
+
+        // Opening a lock reads the copy, which settles it for this unit of work.
+        var opened = await service.OpenLockAsync();
+
+        Assert.Throws<InvalidOperationException>(() => service.TryPin(opened.Id));
+    }
+
+    /// <summary>
+    /// <b>A pin settles the copy as a read does.</b> A request already pinned is refused a second pin — to
+    /// the lock it holds or to another — and goes on answering from the copy it was pinned to first.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APinOnARequestAlreadyPinned_IsRefused()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_645.74m, Now.AddSeconds(-5))], cache, feed, locks);
+        var opened = await first.OpenLockAsync();
+
+        // A second basket, priced after the feed moved, holds a lock on another copy.
+        var db = fixture.CreateContext();
+        var newer = Row(CurrencyCode.HAS_ALTIN, 6_647.03m, Now.AddSeconds(-1));
+        db.ExchangeRates.Add(newer);
+        await db.SaveChangesAsync();
+        feed.Advance(newer.Id);
+        var other = await Service(fixture.CreateContext(), cache, feed, locks).OpenLockAsync();
+
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        Assert.Throws<InvalidOperationException>(() => pinned.TryPin(opened.Id));
+        Assert.Throws<InvalidOperationException>(() => pinned.TryPin(other.Id));
+
+        Assert.Equal(
+            6_645.74m,
+            (await pinned.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
+    }
+
+    /// <summary>A lock whose time is up, or an id nobody opened, pins nothing — and the request stays on the live copy.</summary>
+    [RequiresDockerFact]
+    public async Task AnExpiredOrUnknownLock_IsNotPinned()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var clock = new ManualTimeProvider(Now);
+        var locks = new RateLocks(clock);
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed, locks);
+
+        var opened = await first.OpenLockAsync();
+
+        // The lifetime is the option's, counted from the moment of opening.
+        var lifetime = TimeSpan.FromMinutes(new ExchangeRateOptions().RateLockMinutes);
+        Assert.Equal(Now + lifetime, opened.ExpiresAt);
+
+        clock.Advance(lifetime);
+
+        var late = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.False(late.TryPin(opened.Id));
+        Assert.False(late.TryPin(Guid.NewGuid()));
+
+        Assert.Equal(
+            6_700m,
+            (await late.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
+    }
+
+    /// <summary>
+    /// A pinned request reads a copy some lock already holds. Locking that copy again would give it a
+    /// fresh lifetime, and a rate could be kept for as long as somebody kept asking.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APinnedRequest_CannotOpenALockOfItsOwn()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed, locks);
+        var opened = await first.OpenLockAsync();
+
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pinned.OpenLockAsync());
     }
 
     [RequiresDockerFact]
@@ -376,17 +516,150 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         Assert.Equal(4840m, Assert.Single(status.AllRates, r => r.Pair == "GRAM/ALTIN").Price);
     }
 
-    /// <summary>
-    /// An <see cref="IOptionsSnapshot{T}"/> over one fixed value, for constructing
-    /// <see cref="ExchangeRateService"/> outside DI. Kept local rather than added to
-    /// <c>TestSupport</c>'s <see cref="StaticOptionsMonitor{T}"/> — that one was extracted after four
-    /// duplicates; this is the first place anything needs an <see cref="IOptionsSnapshot{T}"/> double.
-    /// </summary>
-    private sealed class FixedOptionsSnapshot<T>(T value) : IOptionsSnapshot<T>
-        where T : class
-    {
-        public T Value { get; } = value;
+    // ── ExchangeRate:SimulateOutage ──────────────────────────────────────────
+    //
+    // The feed's silence, rehearsed. The outside job writes the table at least once a minute on every
+    // database a developer can reach, so no setting of the freshness window stages an outage. This switch
+    // does — in Development, and nowhere else.
 
-        public T Get(string? name) => Value;
+    private static ExchangeRateOptions Silenced => new() { SimulateOutage = true };
+
+    /// <summary>The has altın rate a request finds, asked the way a priced read asks.</summary>
+    private static async Task<decimal?> HasAltinAsync(ExchangeRateService service) =>
+        (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))?.Price;
+
+    [RequiresDockerFact]
+    public async Task ASimulatedOutage_InDevelopment_LeavesEveryInstrumentUnavailable_AlthoughTheStoreHoldsFreshRows()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+
+        // The rows are in the table and a copy of them is already in the process's cache.
+        var live = await BuildAsync(TradedRows(), cache, feed, environment: Environments.Development);
+        Assert.Equal(4850m, await HasAltinAsync(live));
+
+        var service = Service(
+            fixture.CreateContext(),
+            cache,
+            feed,
+            options: Silenced,
+            environment: Environments.Development
+        );
+
+        // Through every door a price comes out of.
+        Assert.Null(await HasAltinAsync(service));
+        Assert.Null(await service.GetMetalGramRateAsync(SettlementUnit.PureSilverGram, DisplayCurrency.TRY));
+
+        var metals = await service.GetMetalRatesAsync(DisplayCurrency.TRY);
+        Assert.Null(metals.Gold);
+        Assert.Null(metals.Silver);
+
+        var conversions = await service.GetConversionRatesAsync(DisplayCurrency.TRY);
+        Assert.Null(conversions[DisplayCurrency.USD]);
+        Assert.Null(conversions[DisplayCurrency.EUR]);
+
+        foreach (var code in Enum.GetValues<CurrencyCode>())
+            Assert.True((await service.GetPairSnapshotAsync(code)).IsUnavailable, $"{code} still has a rate");
+
+        // The rate bar reads the same silence: nothing to sell gold at, and no instrument with a price.
+        await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+        var handler = new GetExchangeRateStatusQueryHandler(
+            service,
+            FakeCurrentUser.SuperAdmin(),
+            db,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            NullLogger<GetExchangeRateStatusQueryHandler>.Instance
+        );
+        var status = (await handler.Handle(new GetExchangeRateStatusQuery(), CancellationToken.None)).Value;
+
+        Assert.Equal(HealthStatus.Unhealthy, status.Status);
+        Assert.Null(status.Gold.Price);
+        Assert.Equal(Enum.GetValues<CurrencyCode>().Length, status.AllRates.Count);
+        Assert.All(status.AllRates, rate => Assert.Null(rate.Price));
+
+        // As in a real outage, what the feed last said is still on record — the figure the counter is
+        // shown beside the box it types the rate in.
+        var lastKnown = await service.GetLastKnownMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY);
+        Assert.Equal(4850m, lastKnown?.Price);
+    }
+
+    /// <summary>A switch left on where a shop sells would be a shop that can price nothing: there it does nothing.</summary>
+    [RequiresDockerFact]
+    public async Task ASimulatedOutage_OutsideDevelopment_DoesNothing()
+    {
+        var production = await BuildAsync(TradedRows(), options: Silenced, environment: Environments.Production);
+
+        Assert.Equal(4850m, await HasAltinAsync(production));
+        Assert.Equal(52m, (await production.GetMetalRatesAsync(DisplayCurrency.TRY)).Silver?.Price);
+
+        var staging = Service(
+            fixture.CreateContext(),
+            CreateHybridCache(),
+            new RateFeed(),
+            options: Silenced,
+            environment: Environments.Staging
+        );
+
+        Assert.Equal(4850m, await HasAltinAsync(staging));
+    }
+
+    [RequiresDockerFact]
+    public async Task WithTheOutageSwitchOff_DevelopmentReadsTheRowsAsUsual()
+    {
+        var service = await BuildAsync(TradedRows(), environment: Environments.Development);
+
+        Assert.Equal(4850m, await HasAltinAsync(service));
+        Assert.Equal(52m, (await service.GetMetalRatesAsync(DisplayCurrency.TRY)).Silver?.Price);
+        Assert.Equal(51.1m, (await service.GetConversionRatesAsync(DisplayCurrency.TRY))[DisplayCurrency.USD]);
+    }
+
+    /// <summary>
+    /// A lock opened in the rehearsed silence is silent for as long as it lives — the basket priced on it
+    /// finds no rate, which is what asks the counter for one and a scanned piece for its price.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ALockOpenedInASimulatedOutage_HoldsThatSilence()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var silenced = await BuildAsync(TradedRows(), cache, feed, locks, Silenced, Environments.Development);
+
+        var opened = await silenced.OpenLockAsync();
+
+        // Read with the switch off, so the silence can only be the copy the lock holds.
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks, environment: Environments.Development);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        Assert.Null(await HasAltinAsync(pinned));
+        Assert.Null((await pinned.GetMetalRatesAsync(DisplayCurrency.TRY)).Gold);
+        Assert.True((await pinned.GetPairSnapshotAsync(CurrencyCode.HAS_ALTIN)).IsUnavailable);
+        Assert.Equal(await silenced.GetSnapshotStampAsync(), await pinned.GetSnapshotStampAsync());
+
+        // Nothing was written and nothing was cached for it: a request that carries no lock, read with the
+        // switch off, finds the rows.
+        var live = Service(fixture.CreateContext(), cache, feed, locks, environment: Environments.Development);
+        Assert.Equal(4850m, await HasAltinAsync(live));
+    }
+
+    /// <summary>
+    /// As when the outside job really stops: a lock opened while the feed still spoke keeps the copy it was
+    /// opened on, and the basket priced on it is sealed at those rates.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ALockOpenedBeforeASimulatedOutage_KeepsItsRates()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var live = await BuildAsync(TradedRows(), cache, feed, locks, environment: Environments.Development);
+
+        var opened = await live.OpenLockAsync();
+
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks, Silenced, Environments.Development);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        Assert.Equal(4850m, await HasAltinAsync(pinned));
     }
 }

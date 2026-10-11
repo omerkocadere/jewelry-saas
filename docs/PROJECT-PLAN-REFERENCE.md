@@ -15,9 +15,9 @@ specialist docs — this file points, it does not restate them.
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
 | Frontend              | [DESIGN-SYSTEM.md](platform/DESIGN-SYSTEM.md) · [I18N-GUIDE.md](platform/I18N-GUIDE.md) · [PWA-SETUP.md](platform/PWA-SETUP.md) |
 | Inventory & transfers | [INVENTORY-SCAN.md](rfid/INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
-| Marketplace (ikas)    | [IKAS-INTEGRATION.md](marketplace/IKAS-INTEGRATION.md) (orders, and invoicing them) · [PAYFLEX-EINVOICE-NOTES.md](marketplace/PAYFLEX-EINVOICE-NOTES.md) (the PayFlex API) |
+| Marketplace (ikas)    | [IKAS-INTEGRATION.md](marketplace/IKAS-INTEGRATION.md) (orders, and the invoice engine) · [PAYFLEX-EINVOICE-NOTES.md](marketplace/PAYFLEX-EINVOICE-NOTES.md) (the PayFlex API) |
 | Media & labels        | [IMAGE-MANAGEMENT.md](platform/IMAGE-MANAGEMENT.md) · [ZPL.md](rfid/ZPL.md) · [RFID-DEVICE-PRODUCT-IMAGE.md](rfid/RFID-DEVICE-PRODUCT-IMAGE.md) |
-| POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [CUSTOMER-CURRENT-ACCOUNT.md](pos/CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) |
+| POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [COUNTERPARTY-CURRENT-ACCOUNT.md](pos/COUNTERPARTY-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) · [STOCK-PURCHASES.md](pos/STOCK-PURCHASES.md) |
 | Price screens (TV)    | [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md)                                                           |
 | Pricing               | [PRICING-MODES.md](PRICING-MODES.md) · [EXCHANGE-RATE-CONTRACT.md](exchange-rates/EXCHANGE-RATE-CONTRACT.md) |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
@@ -86,7 +86,7 @@ keyed by `Error.Code`.
   mirrors it by hand (Orval emits types, not value constants), so **change the Domain class first**.
 - **`KaratFineness` holds only EF-LINQ-safe members.** Runtime helpers (`GetFineness()`,
   `GetDisplayString()`) are in `KaratExtensions` — call them after materializing, never inside an EF
-  expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`, `None` for FixedCost.
+  expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`; a FixedCost piece has no karat (`Product.Purity` is null).
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
 - **The sale stamp is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
@@ -94,7 +94,8 @@ keyed by `Error.Code`.
   `ClearSaleStamp`. A piece is sold only on a fiş (the till, or the product screen's quick sale, which
   sends one); the product form can neither sell nor un-sell. Undone only by that sale's own undo —
   cancelling the fiş, or `MarkAsAvailableCommand` for a piece marked sold before every sale had one.
-  A receipt should not change when the account does.
+  A receipt should not change when the account does. **The stamp is a copy for the product screens and
+  the stock report's selling rate; no figure of sales reads it** — see Reports.
 - **`SoldFineValue` is the has the sale counted the piece at**, sealed by `MarkSold` from that card
   through `ProductCost` and never recomputed — the sold-side twin of the figure a fiş writes on its
   leg, and the same call. Its register is `MetalType`; there is no second column, because that is
@@ -121,7 +122,7 @@ keyed by `Error.Code`.
 
 ### Pipeline (ordered)
 
-Logging → Validation → TenantValidation → Performance → Caching → CacheInvalidation.
+Logging → Validation → TenantValidation → SortValidation → RateLock → Performance → Caching → CacheInvalidation.
 Module gating is not a behaviour: every endpoint group declares `IEndpointGroup.RequiredModule`
 (default `Core`) and `ModuleGateEndpointFilter` enforces it before any handler runs.
 Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`), not a behaviour.
@@ -130,10 +131,18 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | -------------------- | --------------------------------------------------- |
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
-| `ITenantScoped`      | Tenant validation + automatic cache-key prefixing   |
+| `ITenantScoped`      | Refused for any caller without a `TenantId`, the SuperAdmin included + automatic cache-key prefixing |
+| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no shop; the handler owns what "no shop" means |
+| `IRateLocked`        | Pins the request to its rate lock's rate copy before the handler runs; never with `ICacheableQuery` |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
 > so a marked handler compiles, runs, and silently skips tenant scoping.
+
+> **`TenantId!.Value` is safe behind `ITenantScoped`, and only there.** `TenantValidationBehaviour` refuses the
+> request with `Tenant.Access.MissingContext` (403) for every caller without a tenant — a SuperAdmin too, unless the
+> request also declares `IOpenToSuperAdmin`. Those requests are pinned by name in `TenantValidationBehaviourTests`;
+> their handlers read the tenant id only on the branch a SuperAdmin does not take, and say for themselves how they
+> stay inside one shop.
 
 ### Multi-step atomic writes
 
@@ -160,36 +169,62 @@ Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
   bands, the twenty oldest products, a sparse daily intake series. Store distribution only when `StoreId`
   is null.
 - **`GetSalesReportQuery`** (15 min) — sales: 24-month trend, four month × dimension cross-tabs, daily
-  grain, all-time records, seller × category leaders, hour-of-day. Eight `GROUP BY` round trips.
+  grain, all-time records, the three pulse periods by category/purity/seller/store, hour-of-day. Seven
+  `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the shop's own currency only** —
+  a sale on a fiş written in another is counted per day (`SalesDayDto.OtherCurrencySaleCount`) and never converted. **`AsOf`**
+  reads the whole response as of the end of a day that has ended; today or later reads live.
+- **`GetSoldItemsQuery`** (uncached, paged) — the same sales one line at a time, for the list under the
+  figures. Sorted by time, weight, amount or seller only: the name and the hallmark it prints are filled in
+  after paging (a coin's karat, a valuable's label), so SQL cannot order by what the reader sees.
+- **`GetInvoicePulseQuery`** (uncached) — invoices issued today / this week / this month, one a sale,
+  on the same three windows, `AsOf` included.
 
 Rules both hold to:
 
-- **Filter on `SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale
-  metadata, so a state filter erases last March's sale the day someone trashes that product.
+- **A sale is a goods line on a completed fiş, and nothing else is one** — said once, in `SoldLines`, for
+  the sales report and the sold-items list: a barcoded piece or a valuable out of the drawer (a çeyrek,
+  gram altın, a silver bar). The lira a hurda alımı hands over is an item line too and is money; a cancelled fiş
+  sold nothing. So these two, the Gün Sonu summary, the earnings report and the invoices all count the
+  same documents — never add a second reading of a sale (a product row's stamp) beside them.
+- **A coin is counted by the piece, weighed metal by the line**; a coin's line carries no karat or name,
+  so both come off the catalog (`SoldGoods`) — a çeyrek is its own row under "what sold" and 22 ayar
+  under purity.
+- **Stock is set beside shelf sales only.** Every row and day carries the barcoded part of its sales
+  apart (`Shelf*`): the ranking's share against stock (`rankedSales`), the stock-flow chart
+  (`shelfPoints`) and the average days to sell read that, or coins sold out of the drawer would read as
+  the case emptying and every category as overstocked.
+- **The stock report's selling rate still reads the product's own stamp**, filtered on `SoldAt`, never
+  `State == Sold` — trash and restore move `State` without clearing the stamp.
+- **A report day is a UTC calendar date — by the instant, never by the stamp.** Both daily series bucket
+  on `DATEDIFF` from the epoch (`ReportWindows.EpochDay`). `.Year` / `.Month` / `.Day` on a
+  `DateTimeOffset` translate to `DATEPART`, which reads the clock the row was stamped with, and so
+  disagree with the UTC windows the same response is cut on: it compiles, it reads fine, and a sale rung
+  up past local midnight lands on two different days. The client prints such a day through `toUtcDate`
+  (`report-day.ts`), never the bare `YYYY-MM-DD` string, which Angular reads in the reader's own zone.
 - **Two weight bases everywhere**: gross (scale reading, unrounded) and a metal figure rounded to 3, over
   the same product set so rows reconcile with totals. **One has, on both reports, reached from two sides.**
   The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`, one
   rule in `StockValuation` (`Application/Products/Common/`), mirroring
   `ProductCost.FineOf` in SQL and pinned against it by `StockValuationTests`. The sales report counts a
-  sold piece at the figure its *sale sealed* — `Product.SoldFineValue` on the row, the same figure the
-  fiş's leg carries. Read rather than recomputed, so an edit to a card cannot restate a closed
+  sold line at the figure its *fiş sealed* — `SaleDocumentItem.FineValue`, in the fiş's own register.
+  Read rather than recomputed, so an edit to a card cannot restate a closed
   sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
-  `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
-  the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
-  takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
+  `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the shelf part of
+  the sold series, so the two bars in a pair have to be the same substance, pinned by
+  `StockFlowPairingTests` (a shop that takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
   `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
-  is what the Kasa card, a transfer and a fiş read.
+  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the shop's rate.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
-  `UnvaluedSaleCount` counts the metal sales *neither* seal could value — a sale predating both, or a card
-  nobody finished, which leaves the row and the leg equally unvalued because they are one call.
-  Neither is ever an addend. A fixed-cost piece is in neither: a watch carries no has by its nature.
+  `UnvaluedSaleCount` counts the lines of a metal fiş nothing could value — a card nobody finished, a
+  coin the catalog no longer carries. Neither is ever an addend. A fixed-cost piece is in neither: a watch carries no has by its nature.
 - **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
   the displayed 12.
 - **Sums of days, never averages** — cells carry `SumDays` (`EF.Functions.DateDiffDay`) and divide once at
-  the end; the mean of per-month means is not the mean. `(SoldAt - Created).TotalDays` doesn't translate.
+  the end, by the shelf pieces; the mean of per-month means is not the mean. `(OccurredAt -
+  Created).TotalDays` doesn't translate.
 - **No localized text leaves the server** — the response is cached per tenant, not per language. Months
-  travel as `{Year, Month}`, categories as `Category.Code`.
+  travel as `{Year, Month}`, categories as `Category.Code`, coins as `GoldCoin.Code`.
 - **Boundaries travel with the data** (`PeriodStarts`), comparisons are period-to-date. Everything buckets
   on UTC except `Hourly`, where the browser shifts it.
 - **`CategoryDistribution` is not a pure stock breakdown** — sold-out categories are folded back in at
@@ -198,9 +233,12 @@ Rules both hold to:
 - **`OldestProducts` carries `Created`, not an age** — a day count baked in at cache-write time would be
   the only stale number on the page.
 
-**Indexes.** `IX_Products_TenantId_SoldAt` and `IX_Products_TenantId_Created` are covering and filtered
-(`IS NOT NULL`); without the `INCLUDE` lists the optimizer priced key lookups above a full scan — 286 → 21
-and 286 → 27 logical reads per aggregation, for 88 KB.
+**Indexes.** The sales report reads `SaleDocuments (TenantId, OccurredAt)` and `SaleDocumentItems
+(SaleDocumentId)`, both covering: on 20.000 fişler its unbounded daily grouping read 958 + 838 pages
+without the `INCLUDE` lists and 143 + 291 with them. It joins the product card for a category and a
+shelf life only, and SQL Server drops that join from any grouping that reads neither.
+`IX_Products_TenantId_SoldAt` (the stock report's selling rate) and `IX_Products_TenantId_Created` are
+covering and filtered (`IS NOT NULL`).
 
 > Verify with `SET STATISTICS IO ON` **and `QUOTED_IDENTIFIER ON`** — without it a session cannot use a
 > filtered index at all and silently falls back to the scan. `sqlcmd` needs `-I`; `SqlClient` sets it.
@@ -243,9 +281,12 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 > **`StockOfficer` and `StoreStaff` are store-scoped, but the tenant filter does not narrow to a store** —
 > enforce store ownership in the handler or they see the whole tenant.
 
-> **A policy is a group-wide widen; check every handler under it first.** Handlers whose only isolation is
-> the global tenant filter become cross-tenant the moment SuperAdmin is admitted, and handlers opening with
-> `currentUser.TenantId!.Value` return 500 rather than 403. Split per route instead — see AI Studio below.
+> **A policy is a group-wide widen; check every handler under it first.** An `ITenantScoped` request is safe
+> behind it: `TenantValidationBehaviour` answers a shopless SuperAdmin 403 before the handler runs. The risk is
+> in the two kinds it does not stop — a request that also declares `IOpenToSuperAdmin`, and one that is not
+> `ITenantScoped` at all. There the global tenant filter lets a caller with no `TenantId` read every tenant's
+> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no shop" means; otherwise split
+> per route — see AI Studio below.
 
 ### Rate limiting
 
@@ -262,12 +303,14 @@ counts rejections per policy.
 | `Login`              | 10 / min · IP         |
 | `Register`           | 5 / hour · IP         |
 | `PublicScan`         | 30 / min · IP         |
+| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-shop read on the same policy |
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `SensitiveEmail`     | 5 / 15 min · IP       |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |
+| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a shop's PayFlex account |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per
@@ -329,19 +372,35 @@ plan-free ones, and `/marketplace` behind `moduleGuard('Marketplace')`; a refuse
 > cancels the navigation and redirects instead of falling through to the sibling.
 
 > **`/home` is a role branch, not a page.** TenantAdmin gets `TenantDashboard` behind a single `@defer`,
-> so its chunk never reaches a StoreStaff cold load; everyone else gets quick-access tiles. There is no
-> separate reports page — `/admin/reports` redirects to `/home`.
+> so its chunk never reaches a StoreStaff cold load; everyone else gets quick-access tiles. The owner's
+> long views are routes of their own — `/reports/sales`, `/reports/stock`, behind `adminGuard`.
 
 ### The dashboard
 
-One page over **six pure modules** — `stock-coverage.ts`, `stock-action.ts`, `todo-items.ts`,
-`pulse-metrics.ts`, `stock-shares.ts`, `sales-calendar.ts` — which own every threshold, every date rule
-and the inventory-to-sales join, and are unit-tested. **The components hold none of their own.**
-`sales-calendar.ts` knows no locale; wording lives in `dashboard-format.ts` one layer up.
+Three screens over **nine pure modules** — `stock-coverage.ts`, `stock-action.ts`, `todo-items.ts`,
+`pulse-metrics.ts`, `period-report.ts`, `metals-traded.ts`, `stock-shares.ts`, `sales-calendar.ts`,
+`report-day.ts` — which own every threshold, every date rule and the inventory-to-sales join, and are
+unit-tested. **The components hold none of their own.** `sales-calendar.ts` knows no locale; wording lives in
+`dashboard-format.ts` one layer up.
 
-`TodoStrip` (ranked, uncapped) · `PulseStrip` (today/week/month vs the span before, rendered **above** the
-twelve-month gate so a new tenant sees something true) · `SalesPanel` · `RankingTable` · `SupplyTable`
-(months of cover — same `computeCoverage` `TodoStrip` ranks on, so the two can't disagree).
+**One question a screen**, and `ReportScope` carries the store filter across all three:
+
+- `/home` — `TodoStrip` (ranked, uncapped), then `PeriodPanel`: what happened today / this week / this
+  month. The header's refresh reaches every period-scoped request through its `reload()`.
+  **`?day=YYYY-MM-DD` is the same page as of a day that has ended** — that day, its week and its month
+  up to it; today, a day to come or anything that is not a date reads live. `TodoStrip` is live only: it
+  is what to do now, not what was true then.
+- `/reports/sales` — `SalesPanel`: `RateStrip` **above** the twelve-month gate so a new tenant sees
+  something true, then the year.
+- `/reports/stock` — `StockReport`; its `SupplyTable` ranks on the same `computeCoverage` `TodoStrip`
+  does, so the two can't disagree.
+
+> **The panel reads one source: completed fişler.** Its sales blocks, its counter block
+> (`GetSalesSummaryQuery`) and the earnings count the same documents, so the revenue at the top is the
+> goods the counter block says left. The invoices block is the exception: it counts invoices issued in the
+> period (`GetInvoicePulseQuery`, by `IssuedAt`) — online-order invoices with them when no store is picked,
+> and a fiş's invoice even after the fiş is cancelled. The counter block is a different question of them —
+> how the money arrived, and what the shop took in as goods — not a different set of sales.
 
 ### API client
 
@@ -437,8 +496,8 @@ Angular builds into `src/backend/Api/wwwroot`.
 
 ## Subscriptions & AI Studio
 
-One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (per-seat pricing, `TenantModules`
-flags — `Core`, the counter, and `Marketplace`, the online orders). Use `ISubscriptionLimitService` for
+One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags — `Core`,
+the counter, and `Marketplace`, the online orders; no price — a shop's is said per period). Use `ISubscriptionLimitService` for
 numeric limits; modules are gated per endpoint group (`IEndpointGroup.RequiredModule`) — never check
 modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
 `SubscriptionStatusMiddleware`.

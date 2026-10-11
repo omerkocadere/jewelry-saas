@@ -9,25 +9,26 @@ import type { AutoIssueHalt } from './autoIssueHalt';
 import type { InvoiceCarrierDto } from './invoiceCarrierDto';
 import type { InvoiceSellerDto } from './invoiceSellerDto';
 import type { InvoicingMode } from './invoicingMode';
-import type { PayFlexAccountDto } from './payFlexAccountDto';
 
 export interface InvoicingSettingsDto {
   mode: InvoicingMode;
   /** @nullable */
   laborSharePercent: number | null;
+  onlineItemName: string;
   seller: InvoiceSellerDto;
   carrier: InvoiceCarrierDto;
-  payFlexAccount: null | PayFlexAccountDto;
   autoIssueEnabled: boolean;
   /** @nullable */
   autoIssueSince: string | null;
   /** @nullable */
   autoIssueCheckedUntil: string | null;
+  autoIssueStalled: boolean;
   autoIssueHalt: null | AutoIssueHalt;
   /** @nullable */
   autoIssueHaltedAt: string | null;
-  liveAllowed: boolean;
-  canIssue: boolean;
+  canIssueOnline: boolean;
+  canIssueCounter: boolean;
   specialBaseCode: string;
+  exemptionCode: string;
   vatPercent: number;
 }

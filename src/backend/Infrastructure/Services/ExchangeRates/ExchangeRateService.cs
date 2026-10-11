@@ -5,6 +5,7 @@ using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
@@ -32,13 +33,25 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <para><b>The copy's key carries the feed's version</b> (<see cref="RateFeedWatcher"/>): a new row
 /// reaches the next request within a second; the TTL stays as the fallback when the watcher is not
 /// running.</para>
+///
+/// <para><b>A rate lock pins the copy.</b> A basket is priced over several requests and its fiş sealed
+/// on one more, and each would otherwise read whichever copy is newest — a price quoted at one rate and
+/// a seal at another. <see cref="OpenLockAsync"/> files the copy this request read under an id, and
+/// <see cref="TryPin"/> makes a later request's memo that same copy: every method here then answers
+/// from it, and neither the cache nor the feed's version is asked. <see cref="RateLocks"/> holds them.</para>
+///
+/// <para><b>An outage can be rehearsed.</b> With <see cref="ExchangeRateOptions.SimulateOutage"/> on, in
+/// Development and nowhere else, <see cref="LoadAsync"/> hands out a copy with no reading in it — the one
+/// place a copy comes from, so every reader meets the same silence.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
     IServiceScopeFactory scopeFactory,
     IApplicationDbContext dbContext,
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache,
-    IRateFeed feed
+    IRateFeed feed,
+    RateLocks locks,
+    IHostEnvironment environment
 ) : IExchangeRateService
 {
     private const string SnapshotCacheKey = "exchange-rate-snapshot";
@@ -49,10 +62,20 @@ public sealed class ExchangeRateService(
     // hands out to a different copy.
     private static long s_loads = Random.Shared.NextInt64();
 
-    // Memoised for the lifetime of the request. No lock: this service is Scoped and a DbContext is
-    // not thread-safe, so concurrent use of a single instance is already prevented a layer down.
-    private FrozenDictionary<string, StoredRate>? _snapshot;
-    private long _stamp;
+    // The copy handed out while an outage is being rehearsed: no reading in it for any pair. One for the
+    // process, so it carries one stamp and a board keyed on it is worked out once rather than once per
+    // request. Declared under s_loads: it takes its stamp from the same count.
+    private static readonly RateSnapshot s_silence = new(Interlocked.Increment(ref s_loads), []);
+
+    // Memoised for the lifetime of the request: the copy the cache handed out, or the one a rate lock
+    // pinned before anything was read. The whole copy rather than its two halves, because a lock needs
+    // the object itself. No lock: this service is Scoped and a DbContext is not thread-safe, so
+    // concurrent use of a single instance is already prevented a layer down.
+    private RateSnapshot? _snapshot;
+
+    // Whether that copy came from a rate lock rather than the cache. Such a request may not open a lock
+    // of its own — see OpenLockAsync.
+    private bool _pinned;
 
     private ExchangeRateOptions Options => options.Value;
 
@@ -180,7 +203,45 @@ public sealed class ExchangeRateService(
     {
         var snapshot = await LoadAsync(cancellationToken);
 
-        return Resolve(snapshot, symbol);
+        return Resolve(snapshot.Frozen, symbol);
+    }
+
+    // -------------------------------------------------------------------------
+    // Rate locks
+    // -------------------------------------------------------------------------
+
+    /// <inheritdoc />
+    public async Task<RateLock> OpenLockAsync(CancellationToken cancellationToken = default)
+    {
+        // A pinned request reads a copy some lock already holds. Locking that copy again would hand it a
+        // fresh lifetime, and a rate could then be kept for as long as somebody kept asking.
+        if (_pinned)
+            throw new InvalidOperationException(
+                "This unit of work reads a pinned rate snapshot. A lock is opened on the live one."
+            );
+
+        var snapshot = await LoadAsync(cancellationToken);
+
+        // The lifetime is read at the moment of opening, so an edited option reaches the next lock and
+        // never one already running.
+        return locks.Open(snapshot, TimeSpan.FromMinutes(Options.RateLockMinutes));
+    }
+
+    /// <inheritdoc />
+    public bool TryPin(Guid lockId)
+    {
+        if (_snapshot is not null)
+            throw new InvalidOperationException(
+                "The rate snapshot was already settled on this unit of work. Pin before reading."
+            );
+
+        if (locks.Find(lockId) is not { } locked)
+            return false;
+
+        _snapshot = locked;
+        _pinned = true;
+
+        return true;
     }
 
     // -------------------------------------------------------------------------
@@ -211,7 +272,7 @@ public sealed class ExchangeRateService(
     {
         var snapshot = await LoadAsync(cancellationToken);
 
-        return Resolve(snapshot, symbol).ChosenRate;
+        return Resolve(snapshot.Frozen, symbol).ChosenRate;
     }
 
     /// <summary>
@@ -266,7 +327,10 @@ public sealed class ExchangeRateService(
     }
 
     /// <summary>
-    /// The snapshot, from the request memo, the process-wide cache, or the database, in that order.
+    /// The snapshot, from the request memo — which a rate lock may have pinned — the process-wide
+    /// cache, or the database, in that order. While an outage is being rehearsed
+    /// (<see cref="ExchangeRateOptions.SimulateOutage"/>) a request with no memo is handed the silent copy
+    /// instead.
     /// </summary>
     /// <remarks>
     /// <para><c>HybridCache</c> also collapses a stampede: on a cold cache one request loads and the
@@ -280,7 +344,7 @@ public sealed class ExchangeRateService(
     /// waiting on it, surfacing as every instrument reading Unavailable: a dead feed, from a healthy
     /// one. A scope of its own lives exactly as long as the load and belongs to no request.</para>
     /// </remarks>
-    private async Task<FrozenDictionary<string, StoredRate>> LoadAsync(CancellationToken cancellationToken)
+    private async Task<RateSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
         if (_snapshot is not null)
             return _snapshot;
@@ -289,9 +353,17 @@ public sealed class ExchangeRateService(
         // hot-reloaded appsettings.json must not build one snapshot to two different sets of numbers.
         var settings = Options;
 
+        // An outage being rehearsed — ExchangeRateOptions.SimulateOutage, guarded twice as the dev feed is.
+        // Here, where every copy comes from, so a live read, a lock opened now, the boards and the status
+        // all meet one silence. Below the memo on purpose: a request pinned to a lock opened before it
+        // still answers from that lock's copy, as it does when the outside job really stops. The cache is
+        // neither asked nor written, so nothing of the rehearsal outlives the switch.
+        if (settings.SimulateOutage && environment.IsDevelopment())
+            return _snapshot = s_silence;
+
         // The key carries the feed's version: a new row makes a new key, so no load that began before the
         // row can be taken for the copy that includes it — the one a deletion could not rule out.
-        var loaded = await hybridCache.GetOrCreateAsync(
+        return _snapshot = await hybridCache.GetOrCreateAsync(
             $"{SnapshotCacheKey}:{feed.Version}",
             (Scopes: scopeFactory, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
             static async (state, ct) =>
@@ -307,18 +379,11 @@ public sealed class ExchangeRateService(
             new HybridCacheEntryOptions { Expiration = TimeSpan.FromSeconds(settings.SnapshotCacheTtlSeconds) },
             cancellationToken: cancellationToken
         );
-
-        _stamp = loaded.Stamp;
-
-        return _snapshot = loaded.Frozen;
     }
 
     /// <inheritdoc />
-    public async Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default)
-    {
-        await LoadAsync(cancellationToken);
-        return _stamp;
-    }
+    public async Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default) =>
+        (await LoadAsync(cancellationToken)).Stamp;
 
     // The currencies a tenant can price in. Static because the set is fixed and this is walked on
     // every product list.

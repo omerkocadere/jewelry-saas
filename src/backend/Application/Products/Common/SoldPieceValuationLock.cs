@@ -7,13 +7,13 @@ namespace KuyumSmart.Application.Products.Common;
 /// </summary>
 /// <remarks>
 /// <para><b>What the seal is, and what it is missing.</b> A sale seals the has it counted the piece at
-/// — on the row in <see cref="Product.SoldFineValue"/>, on the document in
-/// <c>SaleDocumentItem.FineValue</c> — and neither figure carries a register of its own. The sales
-/// report reads the register <i>live</i>, off <see cref="Product.MetalType"/>, which is only equivalent
-/// to reading a sealed one because the register cannot move under a sold piece. <b>This rule is what
-/// makes that true</b>, and it is therefore the other half of the seal rather than a validation nicety:
-/// take it away and the one-column design in <see cref="Product.SoldFineValue"/>'s own docblock stops
-/// holding.</para>
+/// twice: on the document in <c>SaleDocumentItem.FineValue</c>, whose register is the fiş's own kind and
+/// which is what every sales report reads; and on the row in <see cref="Product.SoldFineValue"/>, a copy
+/// for the product screens that carries no register of its own. Those screens read the register
+/// <i>live</i>, off <see cref="Product.MetalType"/>, which is only equivalent to reading a sealed one
+/// because the register cannot move under a sold piece. <b>This rule is what makes that true</b>, and it
+/// is therefore the other half of the seal rather than a validation nicety: take it away and the
+/// one-column design in <see cref="Product.SoldFineValue"/>'s own docblock stops holding.</para>
 ///
 /// <para><b>The two edits it refuses, and what each one did.</b> Both are reachable through
 /// <c>PUT /products/{id}</c> on a sold card — the form may still rename it or fix its description —
@@ -21,14 +21,12 @@ namespace KuyumSmart.Application.Products.Common;
 /// re-sealing it.</para>
 ///
 /// <list type="bullet">
-///   <item><b>GramBased → FixedCost.</b> The register becomes <c>null</c>, so the sale's has matches
-///   neither <c>MetalType == Gold</c> nor <c>== Silver</c> and silently leaves every total — while
-///   <c>Unvalued</c> (<c>PricingMode == GramBased &amp;&amp; Fine == null</c>) reads <c>false</c>,
-///   because the mode moved too. The report loses the figure <i>without reporting that it lost
-///   anything</i>, which is the one promise it makes.</item>
-///   <item><b>Gold 14K → Silver 925.</b> The has sealed at 0,585 is printed as has gümüş. No rate
-///   converts one register into the other, so this is not an approximation — it is a gold sale added
-///   to the silver register.</item>
+///   <item><b>GramBased → FixedCost.</b> The register becomes <c>null</c>, so the card of a piece sold
+///   by the gram has no metal left to print its sealed has in and shows none — while its fiş goes on
+///   counting that same has as gold.</item>
+///   <item><b>Gold 14K → Silver 925.</b> The has sealed at 0,585 is printed on the card as has gümüş. No
+///   rate converts one register into the other, so this is not an approximation — it is a gold sale
+///   shown in the silver register.</item>
 /// </list>
 ///
 /// <para><b>Refused rather than re-sealed.</b> Re-sealing would restate what March earned from the card
@@ -36,12 +34,6 @@ namespace KuyumSmart.Application.Products.Common;
 /// here: the sale happened at one register, and a piece whose register was typed wrong is corrected by
 /// putting it back in stock — cancelling its fiş, which drops the stamp, the seal and the register
 /// together — and selling it again.</para>
-///
-/// <para><b>And so <c>Unvalued</c> still means what it says:</b> "a gram-based sale with no has". A sold
-/// gram-based row cannot become fixed-cost, so a row that sealed a figure keeps the mode that makes the
-/// figure meaningful; a sold fixed-cost row cannot become gram-based, so a watch can never appear as a
-/// gap. What is left under the flag is only what was always meant to be — a card nobody finished, or a
-/// sale made before either seal existed.</para>
 ///
 /// <para><b>One door, and the rule sits away from it.</b> <c>ApplyPricingMode</c> has exactly two
 /// callers: <c>CreateProductCommand</c>, where there is no prior sale to contradict, and

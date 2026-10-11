@@ -1,12 +1,13 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, max, maxLength, min, validate } from '@angular/forms/signals';
+import { form, maxLength, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
+  givenShelf,
   kindIcon,
   kindLabelKey,
   needsCoin,
@@ -17,7 +18,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { seededQuantity, type DraftItem } from '../shared/sale-draft';
+import { itemAsset, seededQuantity, type DraftItem, type LineLock } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
@@ -38,8 +39,8 @@ import { injectValuableQuote } from '../shared/valuable-quote';
  * <p>The kind arrives from the button the seller pressed, so {@link ValuablePicker} is left with the
  * one detail that kind still needs — a coin to name, a karat, or which note.</p>
  *
- * <p>Pricing, refreshing and the par-money rule are not here: they are the same on both sides of the
- * counter and live in {@link injectValuableQuote}. What is here is what a <i>sale</i> line is.</p>
+ * <p>Pricing and the par-money rule are not here: they are the same on both sides of the counter
+ * and live in {@link injectValuableQuote}. What is here is what a <i>sale</i> line is.</p>
  */
 @Component({
   selector: 'app-item-dialog',
@@ -55,6 +56,9 @@ export class ItemDialog {
   /** What is being handed out, decided by the button rather than asked again inside the dialog. */
   readonly kind = input.required<ValuableKind>();
   readonly currency = input.required<DisplayCurrency>();
+
+  /** What the picker offers: the shelf a fiş hands this kind over from — gold as gram altın alone. */
+  protected readonly shelf = computed(() => givenShelf(this.kind()));
 
   /**
    * The row being corrected, or null while a new one is being built.
@@ -99,6 +103,25 @@ export class ItemDialog {
    * refuses to let the seller correct them down to two.</p>
    */
   readonly stock = input.required<ValuableStock>();
+
+  /**
+   * The basket's rate lock as this dialog is shown it — `SaleDraft.lineLock`: the lock its quote is
+   * asked on and waits for, whether one is on its way, and whether the rate has to be renewed
+   * first, which the price line then says in place of asking for a price typed by hand.
+   *
+   * <p><b>One object of signals, not three values.</b> The quote asks for a lock from an effect
+   * (`LineLock.need`), and the basket's answer has to be true for the pass that draws next.
+   * Three values handed down were a pass behind: for that pass there was a price wanted and no
+   * lock coming, which is exactly how a lock that would not open reads, so the failure's notice
+   * was drawn and withdrawn — and it fades as it leaves — each time a line was turned to dollars.
+   * Read through this, the answer is seen the moment the basket gives it.</p>
+   *
+   * <p><b>And what the quote has to say about its lock, it says to this.</b> That it wants a price
+   * and has none to ask it on, and that the server no longer knows the one it asked on, are the
+   * basket's to hear (`LineLock.need`, `LineLock.refuse`) — so this dialog has no output for
+   * either, and the till relays nothing.</p>
+   */
+  readonly lock = input.required<LineLock>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
@@ -160,12 +183,16 @@ export class ItemDialog {
       requiredWhenTouched(path.quantity);
       requiredWhenTouched(path.price);
 
-      min(path.quantity, 0.01);
-      min(path.price, 0);
+      // `atLeast` and `atMost`, not `min` and `max`: those also hand the bound to the box, which
+      // turns a figure typed outside it into the bound as focus leaves — a quantity of 0 became
+      // 0,01, a price with a digit too many became the ceiling, and the line was saved. A figure
+      // outside its bounds is refused, and stays in the box as it was typed.
+      atLeast(path.quantity, 0.01);
+      atLeast(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line — the
       // same figure a product's own sale price has been bounded by all along, and it bounds whichever
       // figure the basis says this is.
-      max(path.price, MAX_MONEY_AMOUNT);
+      atMost(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
@@ -176,7 +203,7 @@ export class ItemDialog {
       // buttons and the picker between them make an empty valuable unreachable, but neither knows
       // that the seller typed 5 against a drawer holding 3.
       //
-      // `validate` and not `max(path.quantity, …)`: the built-in reports `kind: 'max'`, whose message
+      // `validate` and not `atMost(path.quantity, …)`: that reports `kind: 'max'`, whose message
       // can only say "en fazla 3" — and 3 what is the whole question, since adet, gram and lira all
       // reach this one field. The error carries the drawer figure already formatted in its own unit,
       // and `ValidationMessage` interpolates it (the error object is the parameter bag).
@@ -221,6 +248,7 @@ export class ItemDialog {
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Sell',
       quoteIn: this.currency,
+      lock: this.lock,
     },
     {
       value: computed(() => this.draft().price),
@@ -282,6 +310,7 @@ export class ItemDialog {
     if (quantity === null || price === null) return undefined;
 
     const asset = this.asset();
+    const editing = this.editing();
 
     this.saved.emit({
       productId: null,
@@ -290,7 +319,11 @@ export class ItemDialog {
       basis,
       price,
       description: description || null,
-      labelPrice: null,
+      // The shop's own price for one unit on the basket's lock — what a rate renewal later measures
+      // this line against. Which figure that is belongs to the quote: `ValuableQuote.labelOnSave`.
+      labelPrice: this.quote.labelOnSave(
+        editing && { valuable: itemAsset(editing), labelPrice: editing.labelPrice },
+      ),
       // A valuable says what kind of fiş it belongs on through its own kind.
       productKind: null,
       label: this.namer.label(asset),

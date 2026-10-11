@@ -25,7 +25,7 @@
       <ng-template #actions>
         <app-guide-drawer
           key="sale.posGuide"
-          [sections]="['baskets', 'price', 'difference', 'vault']"
+          [sections]="['baskets', 'rate', 'remaining', 'price']"
         />
         <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
            so an ungated trigger would offer to open a drawer while the list is still loading, or on
@@ -167,7 +167,7 @@
         <div class="@container min-w-0">
           <div class="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2">
             <!-- ══ What the customer is taking away ══ -->
-            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="basket() !== 'items'">
+            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="!onScreen().items">
               <!-- An inner band, not a border: the card's own edge is a ring on its shadow, and a
                    border would fight it — see DESIGN-SYSTEM.md. -->
               <div
@@ -187,7 +187,11 @@
                      baskets ask the same question about the same substances, so they ask it the same
                      way. A kind the drawer holds none of arrives greyed, and inside a tray what the
                      drawer can still give is on every tile, so the refusal lands before the tap rather
-                     than after the fiş. -->
+                     than after the fiş.
+
+                     `onScreen` is the reading this card is hidden by, here and on the taking tray:
+                     below `lg` the two cards take turns, and a tray nobody can see asks for no
+                     price. -->
                 <app-counter-tray
                   side="Sell"
                   [buttons]="itemButtons()"
@@ -196,9 +200,12 @@
                   [added]="draft.itemTally()"
                   [replaces]="draft.itemEntryLines()"
                   [suggestedAmount]="itemSuggestion()"
+                  [lock]="draft.rateLock"
+                  [onScreen]="onScreen().items"
                   idPrefix="posItems"
                   [admits]="admitsSubstance"
                   (entered)="enterItem($event)"
+                  (opened)="onTrayOpened()"
                   (holdingChange)="itemsHolding.set($event)"
                 />
                 <!-- Why a button is grey, said once for the grid rather than on each button, whose
@@ -311,10 +318,7 @@
             </p-card>
 
             <!-- ══ What the customer is handing over ══ -->
-            <p-card
-              class="relative overflow-hidden lg:flex"
-              [class.hidden]="basket() !== 'tenders'"
-            >
+            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="!onScreen().tenders">
               <div
                 [class]="'absolute inset-x-0 top-0 h-1 ' + tone.tenders.band"
                 aria-hidden="true"
@@ -337,10 +341,13 @@
                   [added]="draft.tenderTally()"
                   [replaces]="draft.tenderEntryLines()"
                   [suggestedAmount]="tenderSuggestion()"
+                  [lock]="draft.rateLock"
+                  [onScreen]="onScreen().tenders"
                   idPrefix="posTenders"
                   [admits]="admitsSubstance"
                   (entered)="enterTender($event)"
                   (dialogPicked)="openRail($event)"
+                  (opened)="onTrayOpened()"
                   (holdingChange)="tendersHolding.set($event)"
                 />
 
@@ -376,10 +383,12 @@
              beside its own figure, and it is one window tall whatever it holds, so the total and the
              button are always where the eye left them. -->
   @if (isDesk() && gate() === 'loading') {
-    <p-skeleton
-      class="w-88 shrink-0 xl:w-104 2xl:w-112"
-      height="calc(100dvh - var(--topbar) - 2rem)"
-    />
+    <!-- The width sits on a wrapper: p-skeleton writes `width: 100%` onto its own host as an inline
+         style, which beats any width class put on it — the skeleton ran the whole row and squeezed
+         the counter's header to a few words wide while the drawers loaded. -->
+    <div class="w-88 shrink-0 xl:w-104 2xl:w-112">
+      <p-skeleton height="calc(100dvh - var(--topbar) - 2rem)" />
+    </div>
   }
   @if (isDesk() && gate() === 'ready') {
     <aside
@@ -537,6 +546,18 @@
   }
 </p>
 
+<!-- The rate running out, for a screen reader. Where "Tamamla" was there is now "Kur eskidi" and
+     its button, and to a seller who cannot see that slot change nothing else says so. A region of its
+     own, so a lapse and a line entered are never one announcement — and always in the page, empty,
+     because a region that arrives together with its words is not read out. Polite, and said once per
+     lapse: the sentence stays as it is until the rate is renewed, through a renewal in flight and
+     one that failed. The countdown is outside any live region on purpose — it changes every second. -->
+<p class="sr-only" role="status">
+  @if (renewal.mustRenew()) {
+    {{ t('rate.renewFirst') }}
+  }
+</p>
+
 <!-- ══ The fiş's parts ══
      Declared once and placed by the layout: in the column beside the trays on a desk, in the cards
      and the bar on a phone. Only one placement is ever rendered, so each control exists once. -->
@@ -629,7 +650,7 @@
      to owe — a paid-up sale needs no name, and asking for one anyway is a field between the seller
      and the receipt. -->
 <ng-template #customer>
-  <app-customer-picker [(customer)]="draft.customer" [balances]="openBalances()" />
+  <app-counterparty-picker [(counterparty)]="draft.customer" [balances]="openBalances()" />
 </ng-template>
 
 <ng-template #remaining>
@@ -643,12 +664,25 @@
 
 <!-- The has-gram rate this fiş will seal at — a quiet read-out while the feed answers, a required
      field the instant it goes silent. Never folded: the field is the one thing the button can be
-     waiting on that the seller has to type. -->
+     waiting on that the seller has to type. Once the basket holds a lock it is that lock's rate,
+     with the time left on it and the way to renew it. It is handed the lock the basket holds,
+     lapsed or not, and nothing re-keys it. Wherever the button below says "Kur eskidi · Kuru
+     yenile" the renewal is that button's, and the signal that draws it there is the one that
+     tells the read-out so (`renewal.mustRenew()`): a lapsed lock under lines, and a question gone
+     void over a lock still counting down. Everywhere else it is the read-out's own — a lapsed
+     lock over an empty basket included. Told by `rateStale` alone, the read-out drew its control
+     beside the button's in the second of those. -->
 <ng-template #rate>
   <app-pure-gold-rate
     [currency]="draft.currency()"
-    [(enteredRate)]="enteredPureGoldRate"
+    [lock]="draft.rateLock"
+    [screenOffersRenewal]="renewal.mustRenew()"
+    [renewing]="renewal.renewing()"
+    [renewBlocked]="isCompleting()"
+    (enteredRateChange)="enteredPureGoldRate.set($event)"
     (rateInForceChange)="goldRateInForce.set($event)"
+    (rateReadOnChange)="goldRateReadOn.set($event)"
+    (renewRequested)="renewRate()"
     idPrefix="posSaleRate"
   />
 </ng-template>
@@ -724,17 +758,82 @@
   }
 </ng-template>
 
+<!-- Where "Tamamla" is, the rate comes first: the question a renewal put, then a renewal in
+     flight or a rate that has to be renewed, and only then the fiş. One slot, so the bar never shows
+     a way to seal beside a reason it cannot. Which of them it is belongs to `RateRenewalFlow`, and
+     no two are true together. -->
 <ng-template #completeButton>
-  <button
-    pButton
-    type="button"
-    class="w-full"
-    [disabled]="!canComplete() || isCompleting()"
-    (click)="complete()"
-  >
-    <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
-    <span>{{ t('sale.complete') }}</span>
-  </button>
+  @if (renewal.offer(); as offer) {
+    <!-- Two full-width buttons, one above the other: each carries its own figure, and
+         "Eski fiyat ₺21.233,14 kalsın" does not fit half of 375 px. The new price is the filled
+         one — it is the shop's own on the lock the fiş will be sealed on — and keeping the old one
+         is a choice the seller makes on purpose. Nothing in the basket has moved yet: either tap
+         is what writes. -->
+    <div class="flex flex-col gap-2">
+      <p class="text-muted-color text-sm">{{ t('rate.priceMoved') }}</p>
+      <button pButton type="button" class="w-full" (click)="renewal.acceptNewPrices()">
+        <i class="pi pi-refresh" aria-hidden="true"></i>
+        <span class="tabular-nums">{{
+          t('rate.newPrice', { amount: offer.moved | settlement: draft.currency() })
+        }}</span>
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        class="w-full"
+        (click)="renewal.keepOldPrices()"
+      >
+        <span class="tabular-nums">{{
+          t('rate.keepOldPrice', { amount: offer.kept | settlement: draft.currency() })
+        }}</span>
+      </button>
+    </div>
+  } @else if (renewal.renewing() || renewal.mustRenew()) {
+    <!-- The reason and the way out on one row. An icon with the words: colour alone never says it.
+
+         One button from "Kur eskidi" to the answer: tapped, it is busy the way every button here is
+         — disabled, its own icon turned into the spinner — for the whole of the renewal, the lock
+         opening and then every line being read on it. The reason steps aside for that time: it is
+         being dealt with. A disabled "Tamamla" with a tick here read as a fiş that could not go,
+         with no word about what the screen was doing.
+
+         Greyed, too, while a fiş is on its way — the lock can lapse under one — rather than a
+         button that takes the tap and does nothing. -->
+    <div class="flex items-center gap-3">
+      @if (!renewal.renewing()) {
+        <span class="text-accent-warn flex shrink-0 items-center gap-1.5 text-sm font-medium">
+          <i class="pi pi-clock" aria-hidden="true"></i>
+          {{ t('rate.lockExpired') }}
+        </span>
+      }
+      <button
+        pButton
+        type="button"
+        class="min-w-0 flex-1"
+        [disabled]="renewal.renewing() || isCompleting()"
+        (click)="renewRate()"
+      >
+        <i
+          [class]="renewal.renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('rate.renew') }}</span>
+      </button>
+    </div>
+  } @else {
+    <button
+      pButton
+      type="button"
+      class="w-full"
+      [disabled]="!canComplete() || isCompleting()"
+      (click)="complete()"
+    >
+      <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      <span>{{ t('sale.complete') }}</span>
+    </button>
+  }
 </ng-template>
 
 <!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
@@ -748,6 +847,7 @@
   [editing]="editingItem()"
   [start]="itemStart()"
   [suggestedQuantity]="itemSuggestion()"
+  [lock]="draft.lineLock"
   (saved)="onItemSaved($event)"
 />
 
@@ -759,6 +859,7 @@
   [editing]="editingTender()"
   [start]="tenderStart()"
   [suggestedQuantity]="tenderSuggestion()"
+  [lock]="draft.lineLock"
   (saved)="onTenderSaved($event)"
 />
 
@@ -778,11 +879,14 @@
 }
 
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
-     through the dialog above. -->
+     through the dialog above. The same form asks the first price of a piece nothing could price —
+     `unpriced` — which goes into the basket only when it is saved; closed any other way, nothing
+     was added. -->
 <app-product-line-dialog
   [visible]="productLineDialogVisible()"
   (visibleChange)="closeItemEdit($event)"
   [editing]="editingItem()"
+  [unpriced]="unpricedPiece()"
   [currency]="draft.currency()"
-  (saved)="onItemSaved($event)"
+  (saved)="onProductLineSaved($event)"
 />

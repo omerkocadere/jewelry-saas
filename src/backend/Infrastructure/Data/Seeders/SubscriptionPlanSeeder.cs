@@ -13,19 +13,19 @@ public static partial class SubscriptionPlanSeeder
         // Catalog: minimal default. SuperAdmin manages the rest from the UI.
         var defaults = new[]
         {
-            (Name: "Basic", Modules: TenantModules.Core, PricePerSeat: 50m, ProductLimit: (int?)null),
+            (Name: "Basic", Modules: TenantModules.Core, ProductLimit: (int?)null),
         };
 
         var existingNames = await context.SubscriptionPlans.Select(p => p.Name).ToListAsync();
         var existingSet = existingNames.ToHashSet(StringComparer.Ordinal);
 
         var added = 0;
-        foreach (var (name, modules, pricePerSeat, productLimit) in defaults)
+        foreach (var (name, modules, productLimit) in defaults)
         {
             if (existingSet.Contains(name))
                 continue;
 
-            var plan = SubscriptionPlan.Create(name, modules, pricePerSeat, productLimit);
+            var plan = SubscriptionPlan.Create(name, modules, productLimit);
             context.SubscriptionPlans.Add(plan);
             added++;
         }

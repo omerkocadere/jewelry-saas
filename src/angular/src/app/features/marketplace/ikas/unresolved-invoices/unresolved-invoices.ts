@@ -1,16 +1,14 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, output } from '@angular/core';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
-import type {
-  GetUnresolvedOrderInvoicesParams,
-  UnresolvedOrderInvoiceDto,
-} from '@core/api/models';
+import type { GetUnresolvedOrderInvoicesParams, UnresolvedOrderInvoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { isNeverArrived, unissuableReason } from '@shared/invoicing/invoice-labels';
+import { SettlementPipe } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
-import { isNeverArrived, unissuableReason } from '../ikas-labels';
 
 /**
  * The online orders left without an invoice — refused by PayFlex, or not invoiceable here — each with
@@ -25,7 +23,7 @@ import { isNeverArrived, unissuableReason } from '../ikas-labels';
  */
 @Component({
   selector: 'app-unresolved-invoices',
-  imports: [CurrencyPipe, DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError],
+  imports: [DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError, SettlementPipe],
   providers: [TableState],
   templateUrl: './unresolved-invoices.html',
 })
@@ -51,7 +49,7 @@ export class UnresolvedInvoices {
   /** The first page failed: the whole list is the error. A later one keeps its rows, its retry below them. */
   protected readonly failure = computed(() =>
     this.list.status() === 'error' && !this.list.loadMoreError()
-      ? problemMessage(this.list.error(), this.t('marketplace.invoicing.unresolved.loadFailed'))
+      ? problemMessage(this.list.error(), this.t('invoicing.unresolved.loadFailed'))
       : null,
   );
 
@@ -66,11 +64,11 @@ export class UnresolvedInvoices {
    */
   protected reason(item: UnresolvedOrderInvoiceDto): string {
     if (item.status === 'Failed') {
-      if (isNeverArrived(item.errorCode)) return this.t('marketplace.invoicing.unresolved.reason.neverArrived');
+      if (isNeverArrived(item.errorCode)) return this.t('invoicing.unresolved.reason.neverArrived');
       return item.errorMessage
-        ? this.t('marketplace.invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
-        : this.t('marketplace.invoicing.refused');
+        ? this.t('invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
+        : this.t('invoicing.refused');
     }
-    return this.t(`marketplace.invoicing.unresolved.reason.${unissuableReason(item.errorCode)}`);
+    return this.t(`invoicing.unresolved.reason.${unissuableReason(item.errorCode)}`);
   }
 }

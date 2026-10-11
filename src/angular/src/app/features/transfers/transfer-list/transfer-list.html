@@ -60,6 +60,8 @@
           fluid
         />
 
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+             default — a tap on one does nothing and says nothing. -->
         <p-datepicker
           [formField]="filterForm.createdAtRange"
           selectionMode="range"
@@ -67,42 +69,26 @@
           [placeholder]="t('transferRequest.createdAtFilter')"
           [showClear]="true"
           [showButtonBar]="true"
+          [selectOtherMonths]="true"
           fluid
         />
 
-        <p-select
-          [multiple]="true"
-          [formField]="filterForm.requestedByUserIds"
-          [options]="lookup.users()"
-          optionLabel="fullName"
-          optionValue="id"
-          [ariaLabel]="t('transferRequest.requestedBy')"
-          [placeholder]="t('transferRequest.requestedBy')"
-          [filter]="true"
-          [showClear]="true"
-          fluid
-        >
-          <ng-template #item let-user>
-            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-          </ng-template>
-        </p-select>
+        <!-- Always the multi-select: this screen is a manager's, and a manager's session holds the
+             tenant's users (`LookupData`). -->
+        @let users = lookup.users();
 
-        <p-select
-          [multiple]="true"
-          [formField]="filterForm.reviewedByUserIds"
-          [options]="lookup.users()"
-          optionLabel="fullName"
-          optionValue="id"
-          [ariaLabel]="t('transferRequest.reviewedBy')"
+        <app-user-filter
+          [field]="filterForm.requestedByUserIds"
+          [users]="users"
+          [showMultiSelect]="true"
+          [placeholder]="t('transferRequest.requestedBy')"
+        />
+        <app-user-filter
+          [field]="filterForm.reviewedByUserIds"
+          [users]="users"
+          [showMultiSelect]="true"
           [placeholder]="t('transferRequest.reviewedBy')"
-          [filter]="true"
-          [showClear]="true"
-          fluid
-        >
-          <ng-template #item let-user>
-            <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-          </ng-template>
-        </p-select>
+        />
       </div>
     </form>
   </app-filter-panel>
@@ -138,14 +124,26 @@
           <th scope="col">{{ t('transferRequest.status') }}</th>
           <th scope="col">{{ t('transferRequest.requestedBy') }}</th>
           <th scope="col">{{ t('transferRequest.reviewedBy') }}</th>
-          <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
       <ng-template #body let-row>
-        <tr>
+        <!-- The row opens the transfer under a pointer; the control that opens it is the button in
+             the first cell, which a keyboard reaches and a screen reader names. No actions column:
+             looking is all a row here offers. Its click stops at the button, or the row opens the
+             transfer a second time. -->
+        <tr class="cursor-pointer" (click)="openDetail(row.id)">
           <td>
-            <div>{{ row.created | date: 'shortDate' }}</div>
-            <div class="text-sm text-muted-color">{{ row.created | date: 'shortTime' }}</div>
+            <button
+              type="button"
+              class="cursor-pointer text-left hover:underline"
+              (click)="$event.stopPropagation(); openDetail(row.id)"
+            >
+              <span class="block">{{ row.created | date: 'shortDate' }}</span>
+              <span class="block text-sm text-muted-color">
+                {{ row.created | date: 'shortTime' }}
+              </span>
+              <span class="sr-only">{{ t('common.viewDetails') }}</span>
+            </button>
           </td>
           <td>{{ row.sourceStoreName }}</td>
           <td>{{ row.targetStoreName }}</td>
@@ -166,27 +164,11 @@
               [deleted]="!!row.reviewedBy?.isDeleted"
             />
           </td>
-          <td class="text-center">
-            <!-- Icon-only, so `aria-label` is the whole accessible name. -->
-            <button
-              pButton
-              type="button"
-              iconOnly
-              size="small"
-              [text]="true"
-              [raised]="true"
-              severity="info"
-              [attr.aria-label]="t('common.viewDetails')"
-              (click)="openDetail(row.id)"
-            >
-              <i class="pi pi-eye"></i>
-            </button>
-          </td>
         </tr>
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="9">
+          <td colspan="8">
             <app-empty-state
               icon="pi pi-arrow-right-arrow-left"
               [message]="t('transferRequest.empty')"

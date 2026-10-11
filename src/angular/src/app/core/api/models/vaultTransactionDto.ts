@@ -8,11 +8,14 @@
 import type { LegDto } from './legDto';
 import type { ProfitAmountDto } from './profitAmountDto';
 import type { SaleKind } from './saleKind';
+import type { VaultBalanceAfterDto } from './vaultBalanceAfterDto';
 import type { VaultSourceKind } from './vaultSourceKind';
 import type { VaultTransactionLinkDto } from './vaultTransactionLinkDto';
 
 export interface VaultTransactionDto {
   id: number;
+  vaultId: number;
+  vaultName: string;
   sourceKind: VaultSourceKind;
   number: string;
   occurredAt: string;
@@ -24,4 +27,5 @@ export interface VaultTransactionDto {
   isProfitUncomputed: boolean | null;
   link: null | VaultTransactionLinkDto;
   legs: LegDto[];
+  balancesAfter: VaultBalanceAfterDto[];
 }

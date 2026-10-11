@@ -1,0 +1,28 @@
+<div class="space-y-4">
+  <!-- The heading and the selector that sets the tiles' unit, on one line; wraps rather than
+       squeezes where the two will not share one. -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <h2 class="text-lg font-semibold text-color m-0">{{ heading() }}</h2>
+
+    <app-selector-field
+      labelId="analysis-rate-grain"
+      [label]="t('reports.pulse.periodLabel')"
+      [options]="periodOptions()"
+      [(value)]="period"
+    />
+  </div>
+
+  <!-- Column count follows the tile count — see `CardGrid`: the rate tiles drop out before the first
+       sale and the intake card drops while the inventory half is loading, so this row is anywhere
+       from none to three. -->
+  @if (cards().length > 0) {
+    <div [appCardGrid]="cards().length">
+      <!-- `track $index`, not `track card.title`: the titles carry the selected metric and unit, so
+           tracking by title would tear down and rebuild every card on each click. The positions are
+           fixed — the rate tiles first, then added. -->
+      @for (card of cards(); track $index) {
+        <app-summary-card [data]="card" />
+      }
+    </div>
+  }
+</div>

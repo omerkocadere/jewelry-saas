@@ -4,9 +4,14 @@ import type { DisplayCurrency, TenderKind, ValuableKind, ValuationSide } from '@
 import { injectT } from '@core/i18n';
 import { LoadError } from '@shared/ui';
 import { KindButtons, type KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
-import type { ValuableEntry, ValuableStock } from '@shared/valuables/valuable';
+import {
+  givenShelf,
+  type ValuableEntry,
+  type ValuableShelf,
+  type ValuableStock,
+} from '@shared/valuables/valuable';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
-import { injectPriceBoard } from '../price-board';
+import { injectPriceBoard, type BoardLock } from '../price-board';
 import { trayKindOf } from '../sale-draft';
 
 /** A palette entry and the board's price for one unit of it — null when nothing quotes it. */
@@ -23,9 +28,11 @@ export interface PricedEntry {
  * basket, so every tap is seen landing in it. A button with no tray — a card, a wire, which
  * `trayKindOf` names — is handed back to the caller, which opens the dialog those always need.</p>
  *
- * <p><b>The prices come with the tray.</b> Its side of the board is loaded as the counter opens and
- * kept fresh while a tray is open, so a tap adds its line at once. Each entry leaves with the board's
- * price attached; what to do with one that has none is the basket's decision, not this one's.</p>
+ * <p><b>The prices come with the basket's rate lock.</b> Its side of the board is asked on that
+ * lock while a tray is open — and only then, see `injectPriceBoard` — so a tap adds its line at once
+ * and at a price the fiş will be sealed on. Each entry leaves with the board's price attached; what
+ * to do with one that has none — the lock still on its way, or lapsed, or nothing quoting it — is
+ * the basket's decision, not this one's.</p>
  *
  * <p>Generic over the button's kind for {@link KindButtons}' reason: the giving basket is a
  * `ValuableKind` and the taking one a `TenderKind`, and neither can be handed the other's.</p>
@@ -66,10 +73,38 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
    */
   readonly admits = input.required<(kind: ValuableKind) => boolean>();
 
+  /**
+   * The basket's rate lock — `SaleDraft.rateLock`, as much of it as a board uses. The tiles are
+   * priced on its live id, and it is told when the server no longer knows the lock they were
+   * priced on — see `BoardLock`.
+   */
+  readonly lock = input.required<BoardLock>();
+
+  /**
+   * Whether this basket's tray is on screen at all. False while a phone shows the other basket in
+   * its place: the two take turns behind a switch there, and the one switched away from stays
+   * mounted with its tray as it was left.
+   *
+   * <p>A tray nobody can see needs no price. Left open and switched away from, it used to have its
+   * board read on every lock the other basket's trays took; it is asked when the seller switches
+   * back to it, if the lock has changed since.</p>
+   */
+  readonly onScreen = input(true);
+
   readonly entered = output<PricedEntry>();
 
   /** A button with no tray — the caller opens the dialog it needs. */
   readonly dialogPicked = output<T>();
+
+  /**
+   * A tray has just opened: tiles with prices on them are about to be on screen, and a tap on one
+   * puts that price in the basket. The tray is the line dialog's successor, so this is the moment
+   * the caller prices the basket — on an empty one, the moment it takes its lock.
+   *
+   * <p>Not said again as the tray moves to another kind. The board already on hand prices every
+   * kind, so the move shows no price that was not already here.</p>
+   */
+  readonly opened = output<void>();
 
   /**
    * The open button — closed when that button leaves the grid, as the metals do the moment a watch
@@ -90,6 +125,18 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
     return open === null ? null : trayKindOf(open);
   });
 
+  /**
+   * The tiles the open button offers. What the shop takes in is of any karat; what it hands over is gold
+   * at 24 ayar alone — the giving side's shelf is gram altın, see `givenShelf`.
+   */
+  protected readonly openShelf = computed<ValuableShelf | null>(() => {
+    const kind = this.openKind();
+
+    if (kind === null) return null;
+
+    return this.side() === 'Sell' ? givenShelf(kind) : kind;
+  });
+
   /** What the open box last reported — read only while a tray is open. */
   protected readonly boxHolding = signal(false);
 
@@ -104,7 +151,8 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   protected readonly board = injectPriceBoard({
     side: this.side,
     quoteIn: this.currency,
-    active: computed(() => this.openKind() !== null),
+    active: computed(() => this.onScreen() && this.openKind() !== null),
+    lock: this.lock,
   });
 
   protected pick(kind: T): void {
@@ -120,7 +168,11 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
       return;
     }
 
-    if (this.admits()(substance)) this.open.set(kind);
+    if (!this.admits()(substance)) return;
+
+    // Said before the tiles are drawn, and only as a tray opens — see `opened`.
+    if (this.open() === null) this.opened.emit();
+    this.open.set(kind);
   }
 
   protected enter(entry: ValuableEntry): void {

@@ -1,6 +1,6 @@
 # PayFlex e-Fatura / e-Arşiv Integration Notes
 
-**Last Updated**: October 2, 2026 (what the test service settled — §9.0)
+**Last Updated**: October 6, 2026 (what the test service settled, counter sales and 808 included — §9.0)
 
 Reference for **Phase 2 of the ikas integration** ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)): issuing Turkish e-Fatura and e-Arşiv invoices through Innova PayFlex for orders pulled from ikas — built on it in `Infrastructure/Services/Invoicing/PayFlex/`. It distils the vendor spec *PayFlex e-Fatura – e-Arşiv ClientInterface ISD 1.2.25* (135 pages, Turkish) so the implementer never needs the PDF open. Every section and table cites its source page as `(PDF p. N)`. Where the PDF is silent, ambiguous or contradicts itself, this document says so rather than filling the gap; where the test service has since answered, **[§9.0](#90-settled-by-the-test-service)** says what it answered, and wins over the PDF. Paragraphs marked **Our note** are implementation guidance from us, not from PayFlex.
 
@@ -1511,7 +1511,7 @@ An ISO-style list of about 170 codes. The ones that matter here: `TRY` Turkish L
 
 ### 6.5 What the PDF does not tell a jeweler
 
-- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)) — the field is settled for 805 ([§9.0](#90-settled-by-the-test-service)); the base is ours, in `Domain/Invoicing/SpecialBasePlan.cs`.
+- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)) — the field is settled for 805 and 808 ([§9.0](#90-settled-by-the-test-service)); the base is ours, in `Domain/Invoicing/SpecialBasePlan.cs`.
 - Whether a single invoice may mix özel matrah, exempt and normal-VAT lines.
 - Any VAT rate. The PDF lists no KDV percentages.
 
@@ -1614,15 +1614,20 @@ The PDF gives these outcomes without a response code:
 
 ### 9.0 Settled by the test service
 
-Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv internet sales have been sent**; an e-Fatura send has never been tried.
+Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv invoices have been sent** — internet sales and counter sales (a fiş). Never tried: an e-Fatura. The probes are `PayFlexTestEnvironmentTests`, opt-in on the `PAYFLEX_TEST_*` environment variables.
 
 - **SOAP 1.1 only** — the test host answers nothing but the WSDL; there is no REST. The header field is `Username`.
 - **Codes the PDF does not list:** wrong institution, user or password is `1375` *Girdiğiniz bilgiler hatalıdır.* (not `0006`); a prefix the institution lacks is `1388`; an invoice `InvoiceInquiry` cannot find is `1008` (not `0008`).
-- **An e-Arşiv prefix is either for normal (counter) sales or for internet sales** (`GetPrefix`: `PrefixType`, `SubPrefixType`), and an ikas order needs an internet-sale one — a normal-sale prefix is refused at send with `1388`. The test institution has `ARI` (e-Arşiv, internet), `KGA` (e-Arşiv, normal) and `KGF` (e-Fatura). Saving an account checks the kind of each prefix.
+- **An e-Arşiv prefix is either for normal (counter) sales or for internet sales** (`GetPrefix`: `PrefixType`, `SubPrefixType`), and an ikas order needs an internet-sale one — a normal-sale prefix is refused at send with `1388`; a fiş is numbered from the normal-sale one. The test institution has `ARI` (e-Arşiv, internet), `KGA` (e-Arşiv, normal) and `KGF` (e-Fatura). Saving an account checks the kind of each prefix.
 - **PayFlex numbers the invoice** from the prefix when `InvoiceBody.ID` is empty, and prints our `UUID` as the ETTN.
 - **e-Arşiv header:** `InvoiceMembershipType` 2, `SenderAlias` `earchive`, `ReceiverAlias` empty, `ProfileID` 1 — PayFlex prints the scenario as `EARSIVFATURA` itself; 5 is refused.
 - **An internet sale needs `OnlineSaleInfo.ShippingInfo`** — the carrier's title and tax number — or it is refused. `OnlineSaleInfo` alone is enough: PayFlex writes the OnlineSale references and "Bu satış internet üzerinden yapılmıştır" itself. `KREDIKARTI/BANKAKARTI` is accepted.
 - **Özel matrah 805 is accepted with a 0% gold line and a 20% workmanship line** (`InvoiceTypeCode` 6): the workmanship line's `TaxSubtotal` has `TaxableAmount` = its amount, `Percent` 20 and `TaxCategoryExemptionReasonCode` 805 with its reason text; the gold line's has `Percent` 0 and no code. The invoice's `TaxTotal` has one subtotal per line, **both** coded 805 with the reason — a 0% subtotal without it is refused (`1050` *vergi muafiyeti girilmelidir*). `TaxExclusiveAmount` = total − VAT. PayFlex prints the 805 reason once for every **line** that carries the code, which is why the gold line carries none. A normal sale (type 1) with a 351 gold line is accepted too — not used.
+- **An exemption invoice (`InvoiceTypeCode` 4, `ISTISNA`) is accepted with the same two lines** (2026-10-06): the 0% gold line's `TaxSubtotal` carries `TaxCategoryExemptionReasonCode` 230 ("17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi"), the 20% workmanship line's none, and the invoice's `TaxTotal` codes only its 0% subtotal. PayFlex prints "Fatura Tipi: ISTISNA" and "Vergi İstisna Muafiyet Sebebi: 230-17/4-g …" — as the shop's accountant's own invoice does.
+- **A counter sale's e-Arşiv is accepted from the normal-sale prefix** with `InvoiceSaleType` 1, no `OnlineSaleInfo` and no `OrderReference`.
+- **A standard invoice (`InvoiceTypeCode` 1) is accepted with a line per item**, each one unit at its net price, and one invoice-level `TaxSubtotal` per rate — not one per line. PayFlex prints the type as `SATIS`.
+- **Silver's special base, code 808, is accepted** in the place 805 goes; **a special base is accepted at 1% and at 10%** as at 20%.
+- **PayFlex's test template prints an invoice's notes on one line**, with nothing between them ("Fiş No: 2026-00002Ürünler: …") — its rendering, not our payload: they are sent as separate notes.
 - **The seller's tax number printed is the institution's**, whatever the payload carries.
 - **`InvoiceInquiry` needs `OperationDirectionType` 2** (outgoing, a field the PDF does not list) and the `UUID` or the invoice number — not the `TrackNumber`, and no `ReferenceNumber`. An e-Arşiv invoice reads `InvoiceStatus` 3, `IsCompleted` true, `EnvelopeStatus` −1 within minutes of being sent.
 - **`DownloadInvoice`** by `TrackNumber` with `ViewContentType` 4 returns an e-Arşiv invoice's PDF.
@@ -1632,7 +1637,7 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 
 1. **Credentials per environment:** `InstitutionId`, `UserName`, `Password` and `OriginatorUserId` for test and production. Is `InstitutionId` per taxpayer, so that each jeweler tenant has its own and credentials are stored per tenant, or can KuyumSmart act as one integrator for many tenants? (PDF p. 22–23)
 2. **Current spec and WSDL:** is v1.2.25 (last revised 27.06.2019) still current? We need the production WSDL URL, `ÖrnekKod.txt` and the SGK sample files, which are referenced but not embedded, and confirmation that the 2019 code lists (istisna, tevkifat, units) match what the service validates today. (PDF p. 15, 22, 128, 134)
-3. **Özel matrah 808 and mixed invoices:** whether 808 (silver) takes the same shape as 805, and whether özel matrah and normal-VAT lines may share one invoice. (PDF p. 9, 47–48, 102, 122)
+3. **Mixed invoices:** whether özel matrah and normal-VAT lines may share one invoice (808 taking 805's shape is settled — §9.0). (PDF p. 9, 47–48, 102, 122)
 4. **e-Fatura sends:** the `SenderAlias` and `ReceiverAlias` an e-Fatura takes, and whether it accepts the same special-base shape — never tried. (PDF p. 27–28)
 5. **Duplicate behaviour:** what happens when a `TrackNumber` or `UUID` is resent without `IsOverrideWithRetry`? What is `TrackNumber`'s uniqueness scope? When is `IsOverrideWithRetry` allowed? Does `9999` apply to invoices or only to envelopes? (PDF p. 4, 27, 100)
 6. **Inquiry:** which statuses are final for an e-Fatura, what polling interval is acceptable, and are there rate limits? (PDF p. 83)

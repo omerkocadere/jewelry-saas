@@ -80,7 +80,10 @@ public class SalePolicyTests
     public void AtZeroLatitude_TheStandardIsTheSellerCeiling()
     {
         // This is the case that started it: a seller paying 1000 milyem for metal that holds 585.
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForPurchase(Standard, Standard, MetalValue, 0m, isOwner: false).Verdict);
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForPurchase(Standard, Standard, MetalValue, 0m, isOwner: false).Verdict
+        );
         Assert.Equal(
             PriceVerdict.Refused,
             SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false).Verdict
@@ -92,7 +95,10 @@ public class SalePolicyTests
     {
         var overMelt = MetalValue + 1m;
 
-        Assert.Equal(PriceVerdict.Refused, SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 50m, isOwner: false).Verdict);
+        Assert.Equal(
+            PriceVerdict.Refused,
+            SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 50m, isOwner: false).Verdict
+        );
         Assert.Equal(
             PriceVerdict.NeedsConfirmation,
             SalePolicy.ForPurchase(overMelt, Standard, MetalValue, 0m, isOwner: true).Verdict
@@ -227,6 +233,151 @@ public class SalePolicyTests
         Assert.Null(SalePolicy.ForSale(11_220.29m, Label, Cost, 10m, isOwner: false).Crossed);
         Assert.Null(SalePolicy.ForPurchase(MetalValue + 1m, Standard, MetalValue, 50m, isOwner: false).Crossed);
         Assert.Null(SalePolicy.ForPurchase(Standard + 0.01m, Standard, MetalValue, 0m, isOwner: false).Crossed);
+    }
+
+    // ── The red line is money, so it is compared to the kuruş ─────────────────
+    //
+    // A zero-margin piece is labelled with its cost rounded to the kuruş. The cost itself carries four
+    // more decimals, and a price at the label sat under it by what the rounding dropped.
+
+    private const decimal CostRoundedDown = 16_301.3624m;
+    private const decimal CostRoundedUp = 21_233.1393m;
+
+    [Fact]
+    public void AZeroMarginPieceAtItsLabel_WhoseCostRoundedDown_IsNotALoss_ForAnOwner()
+    {
+        var ruling = SalePolicy.ForSale(16_301.36m, CostRoundedDown, CostRoundedDown, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.Allowed, ruling.Verdict);
+        Assert.Null(ruling.Crossed);
+    }
+
+    [Fact]
+    public void AZeroMarginPieceAtItsLabel_WhoseCostRoundedDown_IsNotRefused_ForStaff()
+    {
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(16_301.36m, CostRoundedDown, CostRoundedDown, 0m, isOwner: false).Verdict
+        );
+    }
+
+    [Fact]
+    public void AKurusUnderTheCost_IsStillALoss_AndTheQuestionNamesTheCostInMoney()
+    {
+        var owner = SalePolicy.ForSale(16_301.35m, CostRoundedDown, CostRoundedDown, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, owner.Verdict);
+        Assert.Equal(16_301.36m, owner.Crossed);
+
+        Assert.Equal(
+            PriceVerdict.Refused,
+            SalePolicy.ForSale(16_301.35m, CostRoundedDown, CostRoundedDown, 0m, isOwner: false).Verdict
+        );
+    }
+
+    [Fact]
+    public void WhenTheCostRoundsUp_ThePriceAtTheLabelIsAllowed_AndAKurusUnderIsAskedAbout()
+    {
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(21_233.14m, CostRoundedUp, CostRoundedUp, 0m, isOwner: true).Verdict
+        );
+
+        var under = SalePolicy.ForSale(21_233.13m, CostRoundedUp, CostRoundedUp, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, under.Verdict);
+        Assert.Equal(21_233.14m, under.Crossed);
+    }
+
+    [Fact]
+    public void ARefusalQuotesItsLimit_WhenTheFloorIsAsHighAsTheCostInMoney()
+    {
+        // The floor is 16.301,36 and the cost 16.301,3624: the same kuruş, so the seller's own line is
+        // the binding one and quoting it names nothing the label did not.
+        var ruling = SalePolicy.ForSale(16_301.35m, 16_301.3624m, CostRoundedDown, 0m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Equal(16_301.36m, ruling.Limit);
+    }
+
+    /// <summary>
+    /// The two lines a kuruş apart, the cost on top: a floor of 21.233,13 under a cost that is ₺21.233,14
+    /// in money. A seller at their own floor is under the cost, and the line that refuses them is the
+    /// cost — so the refusal names no figure. Quoting the floor would name a price that is still refused.
+    /// </summary>
+    [Fact]
+    public void ASellerAtAFloorAKurusUnderTheCost_IsRefusedWithoutAFigure()
+    {
+        var ruling = SalePolicy.ForSale(21_233.13m, label: 21_233.13m, cost: CostRoundedUp, 0m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Null(ruling.Limit);
+    }
+
+    [Fact]
+    public void BuyingAtTheMeltInMoney_WhoseValueRoundedDown_IsAllowed_AndAKurusOverIsAskedAbout()
+    {
+        // 7.690,5621: the red line moved down to 7.690,56.
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForPurchase(7_690.56m, standard: null, metalValue: 7_690.5621m, 0m, isOwner: true).Verdict
+        );
+
+        var over = SalePolicy.ForPurchase(7_690.57m, standard: null, metalValue: 7_690.5621m, 0m, isOwner: true);
+
+        Assert.Equal(PriceVerdict.NeedsConfirmation, over.Verdict);
+        Assert.Equal(7_690.56m, over.Crossed);
+    }
+
+    [Fact]
+    public void BuyingAtTheMelt_WhoseValueRoundedUp_IsAllowedAtTheRoundedFigure()
+    {
+        // 7.690,5661: the red line moved up to 7.690,57, so a purchase at 7.690,57 is no longer above it.
+        // Before, 7.690,57 was over 7.690,5661 by a sliver.
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForPurchase(7_690.57m, standard: null, metalValue: 7_690.5661m, 0m, isOwner: true).Verdict
+        );
+    }
+
+    /// <summary>
+    /// Buying, a refusal over the melt quotes the seller's own ceiling only when that ceiling is at or
+    /// under the metal's worth <i>in money</i>. Metal worth 7.690,5661 is ₺7.690,57: a ceiling of 7.690,57
+    /// is the same kuruş, so it is the binding line and is quoted — measured against the unrounded figure
+    /// it sat a sliver over it, and the seller was refused with nothing to read.
+    /// </summary>
+    [Fact]
+    public void ARefusedPurchaseQuotesItsCeiling_WhenTheCeilingIsNoHigherThanTheMeltInMoney()
+    {
+        var ruling = SalePolicy.ForPurchase(
+            7_690.58m,
+            standard: 7_690.57m,
+            metalValue: 7_690.5661m,
+            0m,
+            isOwner: false
+        );
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Equal(7_690.57m, ruling.Limit);
+    }
+
+    /// <summary>
+    /// The mirror of it: metal worth 7.690,5621 is ₺7.690,56, a kuruş under the same ceiling. The melt is
+    /// the tighter line, and quoting the ceiling would name a price that is still refused.
+    /// </summary>
+    [Fact]
+    public void ARefusedPurchaseQuotesNothing_WhenItsCeilingIsAKurusOverTheMeltInMoney()
+    {
+        var ruling = SalePolicy.ForPurchase(
+            7_690.57m,
+            standard: 7_690.57m,
+            metalValue: 7_690.5621m,
+            0m,
+            isOwner: false
+        );
+
+        Assert.Equal(PriceVerdict.Refused, ruling.Verdict);
+        Assert.Null(ruling.Limit);
     }
 
     [Fact]

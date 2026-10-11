@@ -31,6 +31,8 @@ Key design decisions:
 - **StockOfficer scoping**: StockOfficers can only see and act on transfers involving their assigned store.
 - **Source store validation**: All products in a single request must come from the same source store.
 
+> **Not the kasa transfer.** Valuables moving between kasas are a separate flow (`VaultTransfer`) — see `pos/VAULT-CASH-SYSTEM.md` → *Moving value between drawers*. The two screens share their words and their colours on purpose (Talep Eden, İnceleyen, Beklemede, a refused or cancelled request in red), so a status must wear one colour on both: `STATUS_SEVERITY` here (`features/transfers/transfer-status.ts`) and `transferSeverity` there are one table kept in two files, and the kasa side's `transfer-status.spec.ts` reads this one's table for every status, so a colour changed here fails it until the other follows.
+
 ---
 
 ## Domain
@@ -100,7 +102,7 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 | Approve / Reject      | ✓ (incl. own request)                | ✓ (only if target store = own store, and not own request) | ✗ |
 | Cancel                | ✓ (only own request)                 | ✓ (only own request)                 | ✗           |
 
-Backend policy: `TenantAdminOrStockOfficerPolicy` on all endpoints. Business-layer guards enforce store-scoping for StockOfficers.
+Backend policy: `CanManageStorePolicy` (TenantAdmin or StockOfficer) on all endpoints. Business-layer guards enforce store-scoping for StockOfficers.
 
 **Review-vs-cancel rule:** A reviewer cannot approve/reject their **own** request — except a TenantAdmin, who may review any request including ones they created. **Cancel is requester-only for every role**: nobody (not even a TenantAdmin) can cancel someone else's request; to stop another user's request a reviewer rejects it instead.
 
@@ -182,7 +184,7 @@ Extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
 | `RecipientUserId` | `int`              | Recipient                                          |
 | `ReferenceId`     | `int`              | The related `TransferRequest.Id` (used for deep-linking) |
 | `Type`            | `NotificationType` | Event category                                     |
-| `Payload`         | `string`           | JSON payload (varies by type — see below)          |
+| `Payload`         | `string`           | The payload's own members as JSON; `Type` says which shape |
 | `IsRead`          | `bool`             | Read state                                         |
 | `ReadAt`          | `DateTimeOffset?`  | When marked read                                   |
 
@@ -231,7 +233,7 @@ Lifetime: **Singleton**. Registered in `Infrastructure/DependencyInjection.cs`.
 
 ## API Endpoints
 
-All routes under `/api/TransferRequests` — policy: `TenantAdminOrStockOfficerPolicy`.
+All routes under `/api/TransferRequests` — policy: `CanManageStorePolicy`.
 
 | Method | Route           | Returns                                    | Notes                                           |
 | ------ | --------------- | ------------------------------------------ | ----------------------------------------------- |
@@ -273,8 +275,7 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
 | `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names; **snapshots each product's gross/net weight onto the item** |
-| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
-| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
+| `ReviewTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport`, `SalesReport` | One command for both decisions. Approve updates `Product.StoreId` for each item; reject moves nothing. Either way notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
 | `MarkNotificationsReadCommand` | `ICommand`                                        | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
 | `MarkNotificationReadCommand`  | `ICommand`                                        | —              | Single notification mark-read (bell row open)     |
@@ -320,10 +321,10 @@ ProductId, ProductCode, ProductName?, GrossWeight?, ThumbnailUrl?, PreviewUrl?
 ### NotificationDto
 
 ```
-Id, Type (NotificationType), ReferenceId, Payload (JSON string), IsRead, Created
+Id, Type (NotificationType), ReferenceId, Payload (NotificationPayload), IsRead, Created
 ```
 
-The frontend parses `Payload` per `Type` to render the rich line, and uses `ReferenceId` to deep-link to the transfer's detail dialog.
+`Payload` is typed on the wire: a closed set of shapes (`NotificationPayload`), each named by `kind`. The bell switches on `payload.kind` — nothing is parsed in the browser — and uses `ReferenceId` to deep-link to the transfer's detail dialog.
 
 ---
 
@@ -339,7 +340,7 @@ The frontend parses `Payload` per `Type` to render the rich line, and uses `Refe
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
 | `core/layout/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
 | `core/services/notification-manager.ts`                   | SSE `EventSource` client (singleton); `notifications`/`unreadCount` signals; `markAllRead` / `markOneRead` / `clearAll` |
-| `core/services/transfer-alerts-store.ts`                  | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
+| `core/state/transfer-alerts.store.ts`                     | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
 
 ### Route
 
@@ -364,7 +365,7 @@ Lazy-loaded in `app.routes.ts`:
 
 Transfer signals are split across two surfaces, each carrying the concept it is best at:
 
-- **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`, mapped onto the row by `AppShell.menuBadges` (keyed on `routerLink`) and rendered by `SidebarNav`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On the collapsed 3rem desktop rail PrimeNG hides `.p-sidebar-menu-badge` outright, so the count degrades to a **dot** on the row's icon, with the number itself kept in the row's screen-reader text.
+- **Sidebar "Ürün Transferleri" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`, mapped onto the row by `AppShell.menuBadges` (keyed on `routerLink`) and rendered by `SidebarNav`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On the collapsed 3rem desktop rail PrimeNG hides `.p-sidebar-menu-badge` outright, so the count degrades to a **dot** on the row's icon, with the number itself kept in the row's screen-reader text.
 - **Notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester and — since the observer-notification fix — also updates TenantAdmins and target StockOfficers. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete. The bell appears in the topbar under normal layout and in the sidebar footer when the topbar is hidden (compact/desktop-only mode).
 
 ### Notification Bell
@@ -372,8 +373,9 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 - Reads from the singleton `NotificationManager` (`notifications`, `unreadCount`).
 - **Placement:** rendered in the topbar under normal layout; moved to the sidebar footer (expanded state, desktop-only) when the topbar is hidden (`topbarHidden()` compact mode).
 - Bell icon shows an unread **dot** (no number); click opens a PrimeNG `Popover`.
-- Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, parsed from the notification payload.
+- Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, read from the notification's typed payload.
 - **Clicking a row** marks it read and navigates to `/transfers?detail=<referenceId>`; `TransferList` reads the query param and opens that request's detail dialog (works from any page, then strips the param).
+- **A kasa transfer's three events (`VaultTransfer*`) are a kind of their own** in `notification-bell.ts`: the same number names a *different record* on `/transfers`, so their row draws the two kasa names from the payload and a tap opens `/my-vault/transfers?detail=<referenceId>` — the kasa list's own dialog, reached the same way.
 - Header actions: ✓ "mark all read" (`POST /read-all`, clears the dot) and 🗑 "clear all" (`DELETE /api/Notifications`, empties the feed).
 
 ### NotificationManager (Angular)
@@ -384,8 +386,9 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 
 ### TransferAlertsStore (Angular)
 
-- `pendingCount` signal; `refresh()` reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
-- Recounts on every `NotificationManager.notifications` change (covers cross-reviewer activity), on login, and after the user's own approve/reject/create (`transfer-list` calls `refresh()`).
+- `pendingCount` signal; `refreshProducts()` re-reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
+- Recounts on a live transfer-request notification (covers cross-reviewer activity), when the notification stream reconnects, on login, and after the user's own approve/reject/create (`transfer-list` calls `refreshProducts()`).
+- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
 
 ### Product Move Dialog (modified)
 
@@ -404,8 +407,7 @@ Commands that still invalidate the cache:
 
 | Command                        | Tags invalidated |
 | ------------------------------ | ---------------- |
-| `ApproveTransferRequestCommand`| `TenantReport`   |
-| `RejectTransferRequestCommand` | `TenantReport`   |
+| `ReviewTransferRequestCommand` | `TenantReport`, `SalesReport` |
 | `CancelTransferRequestCommand` | `TenantReport`   |
 
 `TenantReport` is invalidated on approve (product `StoreId` changes affect store distribution counts in the tenant report) and, for consistency, on reject/cancel as the request leaves the Pending set.

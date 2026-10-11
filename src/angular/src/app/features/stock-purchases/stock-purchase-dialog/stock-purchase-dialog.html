@@ -1,0 +1,283 @@
+<!-- `dismissable` off: a delivery of several lines is a minute of typing, and Escape is the one exit
+     a stray keypress fires. The X, Back and Cancel stay — they are deliberate. -->
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('stockPurchase.new')"
+  [subtitle]="t('stockPurchase.newSubtitle')"
+  [busy]="purchaseForm().submitting()"
+  [dismissable]="false"
+  submitFor="stockPurchaseForm"
+  [submitLabel]="t('stockPurchase.record')"
+  width="max-w-4xl"
+>
+  <form id="stockPurchaseForm" [formRoot]="purchaseForm" class="mt-2 flex flex-col gap-4">
+    <!-- Who from, into which drawer, when. One column on a phone; from `sm` the supplier has a row of
+         its own, over the drawer and the date side by side; from `lg` all three share one row, which
+         is all a supplier's name and its open balance, printed under the box, need. -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="flex flex-col gap-2 sm:col-span-2 lg:col-span-1">
+        <!-- Not a form control: the select holds the card, the form its id. `pickSupplier` keeps
+             the two in step. -->
+        <app-supplier-select
+          [counterparty]="supplier()"
+          (counterpartyChange)="pickSupplier($event)"
+        />
+        <app-field-error
+          [field]="purchaseForm.counterpartyId"
+          [label]="t('stockPurchase.supplier')"
+        />
+      </div>
+
+      <!-- No clear button: there is no "nowhere" to put the goods. With one drawer it is already
+           chosen; with several it is picked. -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="stockPurchaseVault"
+            [formField]="purchaseForm.vaultId"
+            [options]="drawerOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="stockPurchaseVault">{{ t('stockPurchase.vault') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="purchaseForm.vaultId" [label]="t('stockPurchase.vault')" />
+      </div>
+
+      <!-- Empty is now. A delivery entered the next morning takes yesterday's date, or the
+           supplier's statement is a day out for the rest of its life. Never a day ahead: the server
+           refuses one, so the calendar stops at today.
+           `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+           default — on the first of a month the day wanted is one of those. -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-datepicker
+            inputId="stockPurchaseDate"
+            [formField]="purchaseForm.occurredAt"
+            [maxDate]="lastDay()"
+            [showIcon]="true"
+            [showClear]="true"
+            [selectOtherMonths]="true"
+            fluid
+          />
+          <label for="stockPurchaseDate">{{ t('stockPurchase.date') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="purchaseForm.occurredAt" [label]="t('stockPurchase.date')" />
+        <p class="text-muted-color text-sm">{{ t('stockPurchase.dateHint') }}</p>
+      </div>
+    </div>
+
+    <!-- ── The lines ──────────────────────────────────────────────────────────
+         One line per rate: so many grams at a hallmark, at so much labour. -->
+    <section class="flex flex-col gap-3">
+      <ul class="flex flex-col gap-3">
+        <!-- Tracked by the field itself, not by `$index`: Signal Forms keeps one field per line
+             object, so taking the second of three lines away destroys that line's boxes rather than
+             re-pointing them at the third's values — and its "touched" stays with what was touched. -->
+        @for (line of purchaseForm.lines; track line; let i = $index) {
+          <!-- Two boxes across on a phone — hallmark and weight, labour and its unit, count and
+               note — and one row from `lg`, where the dialog has its full width. `items-start` so a
+               message under one box does not stretch the boxes beside it. -->
+          <!-- No card: on a phone a hairline under each line parts them, on a desk the row is
+               enough. -->
+          <li
+            class="border-surface grid grid-cols-2 items-start gap-x-2 gap-y-3 border-b pb-3 last:border-b-0 last:pb-0 lg:grid-cols-[8rem_7rem_7rem_7.5rem_5rem_minmax(0,1fr)_auto] lg:border-b-0 lg:pb-0"
+          >
+            <!-- The line's number and its cross: a row of its own above the boxes on a phone, and
+                 the last cell of the row from `lg`, where the number is no longer needed to tell
+                 one line from the next. -->
+            <div class="col-span-2 flex items-center justify-between lg:order-last lg:col-span-1">
+              <span class="text-muted-color text-sm lg:hidden">
+                {{ t('stockPurchase.lineNumber', { number: i + 1 }) }}
+              </span>
+              <button
+                pButton
+                type="button"
+                iconOnly
+                [text]="true"
+                severity="danger"
+                [disabled]="!canRemoveLine()"
+                [attr.aria-label]="t('stockPurchase.removeLine', { number: i + 1 })"
+                (click)="removeLine(i)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-select
+                  [inputId]="'stockPurchasePurity' + i"
+                  [formField]="line.purity"
+                  [options]="purityOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchasePurity' + i">{{ t('valuable.purity') }}</label>
+              </p-floatlabel>
+              <app-field-error [field]="line.purity" [label]="t('valuable.purity')" />
+            </div>
+
+            <!-- `[min]="0"` keeps the minus sign out and moves no figure; the real bounds are the
+                 schema's `atLeast` / `atMost`, which refuse rather than rewrite. -->
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-inputnumber
+                  [locale]="locale"
+                  [inputId]="'stockPurchaseGrams' + i"
+                  [formField]="line.grams"
+                  mode="decimal"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
+                  [min]="0"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchaseGrams' + i">{{ t('stockPurchase.grams') }}</label>
+              </p-floatlabel>
+              <app-field-error [field]="line.grams" [label]="t('stockPurchase.grams')" />
+            </div>
+
+            <!-- Whole milyem, or money a gram to the four decimals a rate keeps — the unit beside
+                 the box decides which, so the box follows it. -->
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-inputnumber
+                  [locale]="locale"
+                  [inputId]="'stockPurchaseLabour' + i"
+                  [formField]="line.labourRate"
+                  mode="decimal"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="isMilyem(line.labourUnit().value()) ? 0 : 4"
+                  [min]="0"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchaseLabour' + i">{{
+                  t('stockPurchase.labour')
+                }}</label>
+              </p-floatlabel>
+              <app-field-error [field]="line.labourRate" [label]="t('stockPurchase.labour')" />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-select
+                  [inputId]="'stockPurchaseLabourUnit' + i"
+                  [formField]="line.labourUnit"
+                  [options]="labourUnitOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchaseLabourUnit' + i">
+                  {{ t('stockPurchase.labourUnitLabel') }}
+                </label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="line.labourUnit"
+                [label]="t('stockPurchase.labourUnitLabel')"
+              />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-inputnumber
+                  [locale]="locale"
+                  [inputId]="'stockPurchasePieces' + i"
+                  [formField]="line.pieceCount"
+                  mode="decimal"
+                  [maxFractionDigits]="0"
+                  [min]="0"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchasePieces' + i">
+                  {{ t('stockPurchase.pieceCount') }}
+                </label>
+              </p-floatlabel>
+              <app-field-error [field]="line.pieceCount" [label]="t('stockPurchase.pieceCount')" />
+            </div>
+
+            <div class="flex min-w-0 flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input
+                  pInputText
+                  [id]="'stockPurchaseDescription' + i"
+                  [formField]="line.description"
+                  fluid
+                />
+                <label [attr.for]="'stockPurchaseDescription' + i">
+                  {{ t('stockPurchase.lineDescription') }}
+                </label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="line.description"
+                [label]="t('stockPurchase.lineDescription')"
+              />
+            </div>
+          </li>
+        }
+      </ul>
+
+      <!-- The server's own word on the list as a whole — none, or too many — lands here. -->
+      <app-field-error [field]="purchaseForm.lines" [label]="t('stockPurchase.lines')" />
+
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          pButton
+          type="button"
+          [outlined]="true"
+          class="w-full sm:w-auto"
+          [disabled]="!canAddLine()"
+          (click)="addLine()"
+        >
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          {{ t('stockPurchase.addLine') }}
+        </button>
+        @if (!canAddLine()) {
+          <span class="text-muted-color text-sm">
+            {{ t('stockPurchase.maxLines', { max: maxLines }) }}
+          </span>
+        }
+      </div>
+    </section>
+
+    <!-- The note on the left, what it comes to on the right from `lg`; on a phone the figures come
+         first, the note under them. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <!-- ── What it comes to ─────────────────────────────────────────────────
+           Read off the lines as they are typed, and never sent: the server works every figure out
+           again. `aria-live` so a screen reader hears the debt change with the line that changed it. -->
+      <section
+        class="border-accent-primary-surface-edge bg-accent-primary-surface rounded-border order-1 border px-3 py-2 lg:order-2"
+        aria-live="polite"
+      >
+        <app-purchase-totals
+          [grams]="preview().grams"
+          [fineGrams]="preview().fineGrams"
+          [debts]="preview().debts"
+        />
+      </section>
+
+      <div class="order-2 flex flex-col gap-2 lg:order-1">
+        <p-floatlabel variant="on">
+          <textarea
+            pTextarea
+            id="stockPurchaseNotes"
+            rows="4"
+            fluid
+            [autoResize]="true"
+            [formField]="purchaseForm.notes"
+          ></textarea>
+          <label for="stockPurchaseNotes">{{ t('stockPurchase.notes') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="purchaseForm.notes" [label]="t('stockPurchase.notes')" />
+      </div>
+    </div>
+
+    <!-- A field message that matches no box above. The refusals that are not about a field — a
+         closed drawer, a card that is not a supplier's, an account somebody else moved meanwhile —
+         arrive with no field list and are the interceptor's toast. -->
+    <app-field-error [field]="purchaseForm" />
+  </form>
+</app-dialog>

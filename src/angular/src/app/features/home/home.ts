@@ -1,11 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { UpcomingDatesCard } from '@features/customers/upcoming-dates-card/upcoming-dates-card';
 import { TenantDashboard } from '@features/dashboard/tenant-dashboard';
 import { Ripple } from 'primeng/ripple';
 import { injectT } from '@core/i18n';
 import { getMenuItems } from '@core/layout/menu-items';
 import { SessionStore, SubscriptionStore } from '@core/state';
+import { UpcomingDatesCard } from './upcoming-dates-card/upcoming-dates-card';
 
 export interface QuickAction {
   label: string;
@@ -34,6 +34,13 @@ export class Home {
 
   /** Aliased, not wrapped: it is already a signal on the store. */
   protected readonly isTenantAdmin = this.sessionStore.isTenantAdmin;
+
+  /**
+   * `?day=2026-10-03` — the day the owner's report is read as of, bound off the address bar by the
+   * router. Held here only to be handed on: this component is the route, and the dashboard it defers
+   * is not. Unread for every other role, whose home has no day.
+   */
+  readonly day = input<string>();
 
   readonly quickActions = computed<QuickAction[]>(() =>
     // Flatten the sidebar tree (sections run together; a group contributes its children, a leaf

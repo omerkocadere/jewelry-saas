@@ -7,6 +7,11 @@ namespace KuyumSmart.Application.Tenants.GetAll;
 
 public record GetAllTenantsQuery : QueryParamsBase, IQuery<PaginatedList<TenantDto>>
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("name", "created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public int? SubscriptionPlanId { get; init; }
     public SubscriptionStatus? SubscriptionStatus { get; init; }
 }
@@ -55,7 +60,7 @@ public class GetAllTenantsQueryHandler(
         if (request.SubscriptionStatus.HasValue)
             query = ApplyStatusFilter(query, request.SubscriptionStatus.Value, today, suspensionCutoff);
 
-        query = query.OrderBy(request.OrderBy ?? "Created desc");
+        query = query.OrderBy(request.OrderBy ?? "created desc", GetAllTenantsQuery.Sorts);
 
         var paginatedTenants = await query.PageByAsync(request, cancellationToken);
 

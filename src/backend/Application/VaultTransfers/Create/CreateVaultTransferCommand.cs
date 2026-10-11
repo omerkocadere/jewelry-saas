@@ -1,11 +1,8 @@
 using KuyumSmart.Application.Valuables.Common;
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
-using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.Create;
@@ -18,10 +15,17 @@ namespace KuyumSmart.Application.VaultTransfers.Create;
 /// in the morning needs it dated last night, or both drawers' day totals are wrong forever.
 /// </param>
 /// <remarks>
-/// <b>The value leaves the source drawer here, whatever the approval mode.</b> Under a mode that needs
-/// no approval it lands in the target in the same transaction; under one that does, it waits in
-/// transit. Either way the source is emptied at once, because a jeweler who has taken two çeyrek out of
-/// the safe no longer has them in the safe.
+/// <para><b>The value leaves the source drawer here and waits in transit</b> until the receiving side
+/// accepts it. The source is emptied at once, because a jeweler who has taken two çeyrek out of the
+/// safe no longer has them in the safe.</para>
+///
+/// <para><b>One rule for every transfer</b>, between two drawers of one store or of two, and between a
+/// drawer and a bank account. Who may start one is who may work the source (<c>VaultAccess</c>) and
+/// who may accept one is who may work the target — there is no tenant setting and no cross-store
+/// refusal, because the acceptance is the record of the trip that refusal was standing in for. What
+/// the sender may <i>name</i> as the target is the transfer picker's list
+/// (<c>VaultTransferAccess.NameableBy</c>): another store's kasa, never its other drawers or the
+/// shop's accounts unless they are an admin.</para>
 /// </remarks>
 public sealed record CreateVaultTransferCommand(
     int SourceVaultId,
@@ -46,15 +50,8 @@ internal sealed class CreateVaultTransferCommandHandler(
         if (request.SourceVaultId == request.TargetVaultId)
             return Result.Failure<int>(VaultTransferErrors.SameVault);
 
-        var mode = await ApprovalModeAsync(cancellationToken);
-
-        // A manager-only shop refuses a plain seller here rather than in a policy: the rule is a tenant
-        // setting, and a policy is compiled into the route for everyone.
-        if (!mode.AnySellerMayInitiate() && !currentUser.IsAnyAdmin && !currentUser.IsStockOfficer)
-            return Result.Failure<int>(VaultTransferErrors.PermissionRequired);
-
         // The caller has to be able to work the drawer the value leaves. Reaching the target is not
-        // required — under an approval mode the receiving side is by definition somebody else.
+        // required — the receiving side is by definition somebody else.
         var sourceResult = await VaultAccess.FindWritableAsync(
             context,
             currentUser,
@@ -64,7 +61,14 @@ internal sealed class CreateVaultTransferCommandHandler(
         if (sourceResult.IsFailure)
             return Result.Failure<int>(sourceResult.Error);
 
-        var target = await context.Vaults.FirstOrDefaultAsync(v => v.Id == request.TargetVaultId, cancellationToken);
+        // The target is one the caller may name: the picker's rule, applied here because the picker is
+        // only a screen. Outside it reads exactly as an id that names nothing.
+        var workable = context.Vaults.OfAnyKind().Accessible(currentUser);
+
+        var target = await context
+            .Vaults.OfAnyKind()
+            .NameableBy(workable, currentUser)
+            .FirstOrDefaultAsync(v => v.Id == request.TargetVaultId, cancellationToken);
         if (target is null)
             return Result.Failure<int>(VaultErrors.NotFound(request.TargetVaultId));
 
@@ -72,16 +76,6 @@ internal sealed class CreateVaultTransferCommandHandler(
             return Result.Failure<int>(VaultErrors.Inactive);
 
         var source = sourceResult.Value;
-
-        // Same store, and only between two drawers. The rule's own reason is that value crossing
-        // branches is a physical journey somebody makes, and settling it with one tap would move metal
-        // between towns with no record of the trip. A bank account stands in no branch and money
-        // reaches it by wire, so neither half of that reasoning applies — which is why the null
-        // StoreId is load-bearing rather than merely tidy. Written as a kind test rather than left to
-        // the null comparison, because two accounts both carrying null would otherwise pass by
-        // accident and read as a rule that had been thought about.
-        if (source.Kind is VaultKind.Drawer && target.Kind is VaultKind.Drawer && source.StoreId != target.StoreId)
-            return Result.Failure<int>(VaultTransferErrors.CrossStore);
 
         var assets = request.Items.Select(i => i.Asset).ToList();
 
@@ -103,7 +97,6 @@ internal sealed class CreateVaultTransferCommandHandler(
             return Result.Failure<int>(known.Error);
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
-        var needsApproval = mode.NeedsApproval();
 
         var recipientIds = await VaultTransferAudience.RecipientsAsync(
             context,
@@ -119,7 +112,7 @@ internal sealed class CreateVaultTransferCommandHandler(
         var targetName = target.Name;
 
         var written = await context.ExecuteInTransactionAsync(
-            ct => WriteAsync(request, occurredAt, needsApproval, recipientIds, sourceName, targetName, ct),
+            ct => WriteAsync(request, occurredAt, recipientIds, sourceName, targetName, ct),
             cancellationToken
         );
 
@@ -148,7 +141,6 @@ internal sealed class CreateVaultTransferCommandHandler(
     > WriteAsync(
         CreateVaultTransferCommand request,
         DateTimeOffset occurredAt,
-        bool needsApproval,
         IReadOnlyList<int> recipientIds,
         string sourceName,
         string targetName,
@@ -160,8 +152,7 @@ internal sealed class CreateVaultTransferCommandHandler(
             request.TargetVaultId,
             occurredAt,
             request.Description?.Trim(),
-            [.. request.Items.Select(i => VaultTransferItem.Create(i.Asset, i.Quantity))],
-            needsApproval
+            [.. request.Items.Select(i => VaultTransferItem.Create(i.Asset, i.Quantity))]
         );
 
         context.VaultTransfers.Add(transfer);
@@ -182,26 +173,9 @@ internal sealed class CreateVaultTransferCommandHandler(
         if (posted.IsFailure)
             return Result.Failure<(int, List<Notification>)>(posted.Error);
 
-        if (!needsApproval)
-        {
-            var landed = await VaultTransferPosting.PostAsync(
-                context,
-                vaultPosting,
-                transfer,
-                currentUser,
-                VaultTransferPosting.Leg.IntoTarget,
-                occurredAt,
-                cancellationToken
-            );
-            if (landed.IsFailure)
-                return Result.Failure<(int, List<Notification>)>(landed.Error);
-        }
-
-        var type = needsApproval ? NotificationType.VaultTransferCreated : NotificationType.VaultTransferApproved;
-
         var rows = VaultTransferAudience.Build(
             recipientIds,
-            type,
+            NotificationType.VaultTransferCreated,
             transfer,
             sourceName,
             targetName,
@@ -224,17 +198,5 @@ internal sealed class CreateVaultTransferCommandHandler(
         }
 
         return Result.Success((transfer.Id, rows));
-    }
-
-    private async Task<VaultTransferApprovalMode> ApprovalModeAsync(CancellationToken cancellationToken)
-    {
-        var mode = await context
-            .TenantSettings.AsNoTracking()
-            .Select(s => (VaultTransferApprovalMode?)s.VaultTransferApprovalMode)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        // No settings row yet: the stricter of the two immediate modes, never the looser. A shop that
-        // has never opened the setting has not decided that any seller may move its metal.
-        return mode ?? VaultTransferApprovalMode.RequirePermission;
     }
 }

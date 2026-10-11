@@ -18,13 +18,12 @@ function row(assetKey: string, overrides: Partial<PriceScreenRowDto> = {}): Pric
     kind: (
       {
         PURE: 'PureGold',
-        BAR: 'GoldBar',
-        SCRAP: 'ScrapGold',
+        GOLD: 'Gold',
         COIN: 'GoldCoin',
         SBAR: 'SilverBar',
         CASH: 'Cash',
       } as const
-    )[kind as 'BAR'],
+    )[kind as 'GOLD'],
     purity: null,
     currency: null,
     coinCode: null,
@@ -38,18 +37,18 @@ const t = (key: string, params?: Record<string, unknown>) =>
   params ? `${key}${JSON.stringify(params)}` : key;
 
 describe('groupRows', () => {
-  it('puts bars and scrap under gold, then coins, silver and notes, each in the order it came', () => {
+  it('puts every karat under gold, then coins, silver and notes, each in the order it came', () => {
     const groups = groupRows([
       row('CASH:USD'),
       row('COIN:3'),
-      row('BAR:24'),
-      row('SCRAP:22'),
+      row('GOLD:24'),
+      row('GOLD:22'),
       row('SBAR:999'),
       row('COIN:5'),
     ]);
 
     expect(groups.map((g) => [g.group, g.rows.map((r) => r.assetKey)])).toEqual([
-      ['gold', ['BAR:24', 'SCRAP:22']],
+      ['gold', ['GOLD:24', 'GOLD:22']],
       ['coins', ['COIN:3', 'COIN:5']],
       ['silver', ['SBAR:999']],
       ['currency', ['CASH:USD']],
@@ -57,21 +56,21 @@ describe('groupRows', () => {
   });
 
   /** Has heads the gold section, as it heads every board — it is the rate the rest are priced off. */
-  it('puts the has line under gold, ahead of the bars it came before', () => {
-    const groups = groupRows([row('PURE:GOLD'), row('COIN:3'), row('BAR:24')]);
+  it('puts the has line under gold, ahead of the karats it came before', () => {
+    const groups = groupRows([row('PURE:GOLD'), row('COIN:3'), row('GOLD:24')]);
 
-    expect(groups[0]).toEqual({ group: 'gold', rows: [row('PURE:GOLD'), row('BAR:24')] });
+    expect(groups[0]).toEqual({ group: 'gold', rows: [row('PURE:GOLD'), row('GOLD:24')] });
   });
 
   it('drops a group with nothing in it', () => {
-    expect(groupRows([row('BAR:24')]).map((g) => g.group)).toEqual(['gold']);
+    expect(groupRows([row('GOLD:24')]).map((g) => g.group)).toEqual(['gold']);
   });
 
   /** The admin's checklist is the same board without prices, so it groups the same way. */
   it('groups anything that has a kind — the admin’s asset list too', () => {
     const assets: PriceScreenAssetDto[] = [
       { assetKey: 'CASH:USD', kind: 'Cash', purity: null, currency: 'USD', coinCode: null },
-      { assetKey: 'BAR:24', kind: 'GoldBar', purity: '24K', currency: null, coinCode: null },
+      { assetKey: 'GOLD:24', kind: 'Gold', purity: '24K', currency: null, coinCode: null },
     ];
 
     const groups = groupRows(assets);
@@ -86,7 +85,7 @@ describe('isFeedSilent', () => {
   it('is silent when no row has a price on either side', () => {
     expect(
       isFeedSilent([
-        row('BAR:24', { buy: null, sell: null }),
+        row('GOLD:24', { buy: null, sell: null }),
         row('COIN:3', { buy: null, sell: null }),
       ]),
     ).toBe(true);
@@ -95,7 +94,7 @@ describe('isFeedSilent', () => {
   it('is not silent while any side of any row has a price', () => {
     expect(
       isFeedSilent([
-        row('BAR:24', { buy: null, sell: null }),
+        row('GOLD:24', { buy: null, sell: null }),
         row('SBAR:999', { buy: null, sell: 88 }),
       ]),
     ).toBe(false);
@@ -145,36 +144,32 @@ describe('isStale', () => {
 describe('priceMoves', () => {
   it('marks each side up, down or still against the previous board', () => {
     const moves = priceMoves(
-      [row('BAR:24', { buy: 100, sell: 110 }), row('COIN:3', { buy: 50, sell: 60 })],
-      [row('BAR:24', { buy: 101, sell: 109 }), row('COIN:3', { buy: 50, sell: 60 })],
+      [row('GOLD:24', { buy: 100, sell: 110 }), row('COIN:3', { buy: 50, sell: 60 })],
+      [row('GOLD:24', { buy: 101, sell: 109 }), row('COIN:3', { buy: 50, sell: 60 })],
     );
 
-    expect(moves.get('BAR:24')).toEqual({ buy: 1, sell: -1 });
+    expect(moves.get('GOLD:24')).toEqual({ buy: 1, sell: -1 });
     expect(moves.get('COIN:3')).toEqual({ buy: 0, sell: 0 });
   });
 
   it('says nothing moved on the first board, or for a price that was or became unquoted', () => {
-    expect(priceMoves(null, [row('BAR:24')]).get('BAR:24')).toEqual({ buy: 0, sell: 0 });
+    expect(priceMoves(null, [row('GOLD:24')]).get('GOLD:24')).toEqual({ buy: 0, sell: 0 });
     expect(
-      priceMoves([row('BAR:24', { buy: null })], [row('BAR:24', { buy: 100, sell: null })]).get(
-        'BAR:24',
+      priceMoves([row('GOLD:24', { buy: null })], [row('GOLD:24', { buy: 100, sell: null })]).get(
+        'GOLD:24',
       ),
     ).toEqual({ buy: 0, sell: 0 });
   });
 });
 
 describe('rowLabel', () => {
-  /** A 24-karat bar is what every board calls "Gram Altın"; other bars and scrap go by their karat. */
+  /** 24 ayar is what every board calls "Gram Altın"; every other karat goes by its number. */
   it('names a coin by its code, a note by its currency, and gold and silver as a board does', () => {
     expect(rowLabel(row('COIN:3', { coinCode: 'CEYREK_YENI' }), t)).toBe('goldCoin.CEYREK_YENI');
     expect(rowLabel(row('CASH:USD', { currency: 'USD' }), t)).toBe('settlementUnit.USD');
-    expect(rowLabel(row('BAR:24', { purity: '24K' }), t)).toBe('priceScreen.row.gramGold');
-    expect(rowLabel(row('BAR:22', { purity: '22K' }), t)).toBe(
-      'priceScreen.row.goldBar{"karat":22}',
-    );
-    expect(rowLabel(row('SCRAP:22', { purity: '22K' }), t)).toBe(
-      'priceScreen.row.scrapGold{"karat":22}',
-    );
+    expect(rowLabel(row('GOLD:24', { purity: '24K' }), t)).toBe('priceScreen.row.gramGold');
+    expect(rowLabel(row('GOLD:22', { purity: '22K' }), t)).toBe('priceScreen.row.gold{"karat":22}');
+    expect(rowLabel(row('GOLD:14', { purity: '14K' }), t)).toBe('priceScreen.row.gold{"karat":14}');
     expect(rowLabel(row('SBAR:999', { purity: '999' }), t)).toBe('priceScreen.row.silver');
     expect(rowLabel(row('PURE:GOLD'), t)).toBe('priceScreen.row.pureGold');
   });
@@ -185,12 +180,12 @@ describe('boardFigures', () => {
 
   /** A kur is quoted finer than a gram: a note keeps the places the counter rounds a unit price to. */
   it('writes gold at two places and a note at up to four', () => {
-    expect(figure(row('BAR:24'), 6950.456)).toBe('6,950.46');
+    expect(figure(row('GOLD:24'), 6950.456)).toBe('6,950.46');
     expect(figure(row('CASH:USD'), 41.25376)).toBe('41.2538');
     expect(figure(row('CASH:USD'), 41.2)).toBe('41.20');
   });
 
   it('leaves an unquoted side empty, never a zero', () => {
-    expect(figure(row('BAR:24'), null)).toBeNull();
+    expect(figure(row('GOLD:24'), null)).toBeNull();
   });
 });

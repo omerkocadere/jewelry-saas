@@ -17,5 +17,6 @@ export interface InvoiceSellerDto {
   phone: string | null;
   /** @nullable */
   email: string | null;
-  webAddress: string;
+  /** @nullable */
+  webAddress: string | null;
 }

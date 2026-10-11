@@ -9,6 +9,6 @@ import type { SettlementUnit } from './settlementUnit';
 
 export type ExportStatementParams = {
   Unit: SettlementUnit;
-  From: string;
-  To: string;
+  From?: string;
+  To?: string;
 };

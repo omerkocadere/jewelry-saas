@@ -4,7 +4,7 @@ using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -69,8 +69,8 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
     private static readonly ValuableRef Dollar = ValuableRef.Cash(SettlementUnit.USD);
-    private static readonly ValuableRef Scrap14 = ValuableRef.ScrapGold(Karat.Karat14);
-    private static readonly ValuableRef Bar24 = ValuableRef.GoldBar(Karat.Karat24);
+    private static readonly ValuableRef Scrap14 = ValuableRef.Gold(Karat.Karat14);
+    private static readonly ValuableRef Bar24 = ValuableRef.Gold(Karat.Karat24);
     private static readonly ValuableRef SilverBar = ValuableRef.SilverBar(Karat.Silver999);
 
     private static DateTimeOffset At(int day, int hour) => new(2026, 9, day, hour, 0, 0, TimeSpan.Zero);
@@ -95,7 +95,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         string no,
         int storeId,
         int vaultId,
-        int? customerId,
+        int? counterpartyId,
         SaleKind kind,
         FineSettlement settlement,
         DateTimeOffset at,
@@ -108,7 +108,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             no,
             storeId,
             vaultId,
-            customerId,
+            counterpartyId,
             DisplayCurrency.TRY,
             kind,
             items,
@@ -183,7 +183,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext();
 
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
@@ -214,13 +214,13 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         bank.TenantId = Tenant;
         db.Vaults.AddRange(kasa, depo, bank);
 
-        var mehmet = new Customer
+        var mehmet = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Mehmet Demir",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
         };
-        db.Customers.Add(mehmet);
+        db.Counterparties.Add(mehmet);
 
         Product Piece(string code, PricingMode mode, MetalType? metal) =>
             new()
@@ -251,7 +251,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             [SaleDocumentItem.ForProduct(ring, 12_124m, 1.170m, 1.714m)],
             [
                 SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
+                    TenderKind.Gold,
                     Scrap14,
                     LinePricing.Of(PriceBasis.Lot, 2.60m, 10_374m),
                     PureMetal.GoldGrams(Karat.Karat14, 2.60m),
@@ -349,8 +349,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             depo.Id,
             At(13, 12),
             "Depoya",
-            [VaultTransferItem.Create(Lira, 5_000m)],
-            needsApproval: true
+            [VaultTransferItem.Create(Lira, 5_000m)]
         );
         t.TenantId = Tenant;
         db.VaultTransfers.Add(t);
@@ -521,7 +520,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 new GetVaultTransactionsQuery
                 {
                     VaultId = seeded.VaultId,
-                    AssetKind = ValuableKind.ScrapGold,
+                    AssetKind = ValuableKind.Gold,
                     AssetPurity = Karat.Karat14,
                 }
             );
@@ -582,6 +581,125 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             Assert.Equal(seeded["B"], b.Id);
             Assert.Equal(At(14, 11), b.OccurredAt);
             Assert.Equal("2026-00002", b.Number);
+        });
+
+    [RequiresDockerFact]
+    public Task ANumber_FindsThatTransaction_AndOnlyThat_WhateverItsKind() =>
+        WithSeedAsync(async seeded =>
+        {
+            var everything = (await AllAsync(seeded)).Items;
+
+            // Every number the history prints — a fiş's, a transfer's, a hand-typed entry's, and K's,
+            // a fiş paid wholly by card that moved nothing on this drawer — finds exactly its own.
+            Assert.Equal(8, everything.Count);
+
+            foreach (var transaction in everything)
+            {
+                var found = await ReadAsync(
+                    new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = transaction.Number }
+                );
+
+                Assert.Equal(transaction.Id, Assert.Single(found.Items).Id);
+                Assert.Equal(1, found.TotalCount);
+
+                // Found whole, with the legs it would have had unfiltered.
+                Assert.Equal(transaction.Legs.Select(l => l.Id), found.Items.Single().Legs.Select(l => l.Id));
+            }
+
+            // Typed from a slip, in lower case and with a space either side.
+            var transfer = everything.Single(t => t.Id == seeded["T"]);
+            var lower = await ReadAsync(
+                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = $" {transfer.Number.ToLowerInvariant()} " }
+            );
+
+            Assert.Equal(seeded["T"], Assert.Single(lower.Items).Id);
+        });
+
+    [RequiresDockerFact]
+    public Task AFisNumber_IsMatchedFromTheFront_AndOnlyAmongFisler() =>
+        WithSeedAsync(async seeded =>
+        {
+            async Task<string[]> Find(string number) =>
+                Names(
+                    seeded,
+                    (await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = number })).Items
+                );
+
+            // The year, and then more of the sequence: a long number said aloud finds its own fiş as
+            // soon as enough of it is typed. The transfer and the two hand-typed entries are no fiş.
+            Assert.Equal(["K", "W", "G", "B", "A"], await Find("2026-"));
+            Assert.Equal(["K", "W", "G", "B", "A"], await Find("2026-0000"));
+            Assert.Equal(["B"], await Find("2026-00002"));
+
+            // From the front, never from inside: the bare sequence is not the beginning of any number.
+            Assert.Empty(await Find("00002"));
+            Assert.Empty(await Find("2027-"));
+        });
+
+    [RequiresDockerFact]
+    public Task ANumberNobodyHas_FindsNothing_AndIsNotAnError() =>
+        WithSeedAsync(async seeded =>
+        {
+            // Well-formed and absent, an unknown letter, an id too large to be one, and an id of zero.
+            foreach (var number in new[] { "T999999", "X5", "T99999999999", "M0", "A", "S1" })
+            {
+                var page = await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = number });
+
+                Assert.Empty(page.Items);
+                Assert.Equal(0, page.TotalCount);
+            }
+        });
+
+    [RequiresDockerFact]
+    public Task ANumber_MeetsTheOtherFilters_AsAnAnd() =>
+        WithSeedAsync(async seeded =>
+        {
+            var all = (await AllAsync(seeded)).Items;
+            var numberOf = (string name) => all.Single(t => t.Id == seeded[name]).Number;
+
+            async Task<string[]> Find(string number, VaultMovementType type) =>
+                Names(
+                    seeded,
+                    (
+                        await ReadAsync(
+                            new GetVaultTransactionsQuery
+                            {
+                                VaultId = seeded.VaultId,
+                                Number = number,
+                                MovementType = type,
+                            }
+                        )
+                    ).Items
+                );
+
+            // Only B and T were ever reversed: a number names a transaction, and the type narrows it.
+            Assert.Equal(["B"], await Find(numberOf("B"), VaultMovementType.Reversal));
+            Assert.Equal(["T"], await Find(numberOf("T"), VaultMovementType.Reversal));
+            Assert.Empty(await Find(numberOf("A"), VaultMovementType.Reversal));
+
+            // A date alone finds a fiş by its header's own time, with the number beside it.
+            var onTheFourteenth = await ReadAsync(
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    Number = numberOf("K"),
+                    From = At(14, 0),
+                    To = At(14, 0),
+                }
+            );
+            Assert.Equal(seeded["K"], Assert.Single(onTheFourteenth.Items).Id);
+
+            // And the same number on a day it was not rung up finds nothing.
+            var onTheThirteenth = await ReadAsync(
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    Number = numberOf("K"),
+                    From = At(13, 0),
+                    To = At(13, 0),
+                }
+            );
+            Assert.Empty(onTheThirteenth.Items);
         });
 
     [RequiresDockerFact]
@@ -675,7 +793,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 a.Legs.Where(l => l.Kind == LegKind.Tender && l.TenderKind != TenderKind.CreditCard),
                 l => Assert.Equal((seeded.VaultId, "Kasa"), (l.VaultId!.Value, l.VaultName!))
             );
-            Assert.Equal(1.482m, a.Legs.Single(l => l.TenderKind == TenderKind.ScrapGold).FineValue);
+            Assert.Equal(1.482m, a.Legs.Single(l => l.TenderKind == TenderKind.Gold).FineValue);
 
             // The card settled at the bank, and says so.
             var card = Assert.Single(a.Legs, l => l.TenderKind == TenderKind.CreditCard);

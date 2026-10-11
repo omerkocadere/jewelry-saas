@@ -1,0 +1,243 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('stockPurchase.title')"
+    [subtitle]="t('stockPurchase.subtitle')"
+    tagline
+  >
+    <ng-template #actions>
+      <button pButton type="button" severity="success" (click)="dialogOpen.set(true)">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        {{ t('stockPurchase.new') }}
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  <app-filter-panel>
+    <!-- One per row on a phone, four across only at `xl`: the open sidebar takes ~224 px off the
+         container, so an earlier four-column rule fires while each column is too narrow for a date.
+         `items-start`, because the picker prints the chosen card's open balance under itself and
+         must not stretch the three boxes beside it. -->
+    <div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <!-- Not a form control — the picker holds a card, the criteria its id — so it sits outside
+           the form and writes through `supplier`. Its placeholder is its accessible name. -->
+      <app-supplier-select
+        [counterparty]="supplier.entity()"
+        (counterpartyChange)="supplier.pick($event)"
+      />
+
+      <!-- `contents` so the form disappears from the layout and its three fields sit in the grid
+           beside the picker. -->
+      <form [formRoot]="filterForm" class="contents">
+        <!-- Cleared is the default and means every purchase, cancelled ones included. -->
+        <p-select
+          [formField]="filterForm.status"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('common.status')"
+          [placeholder]="t('common.status')"
+          [showClear]="true"
+          fluid
+        />
+
+        <!-- Either end may be left open: a start with no finish is everything since.
+             `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead
+             by default, so on the first of a month yesterday cannot be pressed. -->
+        <p-datepicker
+          [formField]="filterForm.from"
+          [showIcon]="true"
+          [showClear]="true"
+          [selectOtherMonths]="true"
+          [ariaLabel]="t('stockPurchase.from')"
+          [placeholder]="t('stockPurchase.from')"
+          fluid
+        />
+
+        <p-datepicker
+          [formField]="filterForm.to"
+          [showIcon]="true"
+          [showClear]="true"
+          [selectOtherMonths]="true"
+          [ariaLabel]="t('stockPurchase.to')"
+          [placeholder]="t('stockPurchase.to')"
+          fluid
+        />
+      </form>
+    </div>
+  </app-filter-panel>
+
+  @if (loadFailed()) {
+    <app-load-error [message]="t('stockPurchase.loadError')" (retry)="table.retry()" />
+  } @else if (nav.isMobile()) {
+    <!-- ── Phone: one box, a row a purchase ──────────────────────────────────
+         Who and what the purchase came to on the first line; where that supplier's account stands
+         now under the name; which purchase and when next, with the one state that matters —
+         cancelled — beside it; where the goods went last. Nothing scrolls sideways. -->
+    @if (rows().length) {
+      <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+        @for (row of rows(); track row.id) {
+          <li>
+            <!-- A link: the purchase has a page of its own, and a long-press should offer it. -->
+            <a
+              [routerLink]="['/stock-purchases', row.id]"
+              class="hover:bg-emphasis grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-3 py-2.5"
+            >
+              <span class="truncate font-medium">{{ row.counterpartyName }}</span>
+
+              <!-- One figure per register, never a sum, and plain: it is what the purchase
+                   came to, not a state. Capped so two wrap under each other instead of squeezing the
+                   supplier's name out of the line. -->
+              <span class="flex max-w-40 flex-col items-end font-medium tabular-nums">
+                @for (debt of row.debts; track debt.unit) {
+                  <span>{{ debt.amount | settlement: debt.unit }}</span>
+                }
+              </span>
+
+              <!-- Where the account stands today. The amount above is the purchase's and never
+                   changes; this is the account's, and moves with every payment. -->
+              <span class="col-span-2 text-sm">
+                <app-counterparty-standing [balances]="row.counterpartyBalances" />
+              </span>
+
+              <span class="text-muted-color min-w-0 truncate text-sm tabular-nums">
+                {{ row.number }} · {{ row.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
+              </span>
+              <span>
+                @if (row.status === 'Cancelled') {
+                  <p-tag severity="danger" [value]="t('stockPurchase.status.Cancelled')" />
+                }
+              </span>
+
+              <!-- Across both columns: the least urgent line, and the one that would lose its end
+                   to an ellipsis in half the width. -->
+              <span class="text-muted-color col-span-2 truncate text-sm">
+                {{ row.vaultName }} · {{ row.grams | gram }} {{ t('valuable.grams') }} ·
+                {{ row.fineGrams | fine: 'PureGoldGram' }} ·
+                <app-user-name [name]="row.recordedByFullName" />
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (isEmpty()) {
+      <app-empty-state icon="pi pi-truck" [message]="t('stockPurchase.empty')" />
+    } @else {
+      @if (table.hasMore()) {
+        <div
+          appInfiniteScroll
+          [disabled]="table.status() === 'loading'"
+          (scrolled)="table.loadMore()"
+          aria-hidden="true"
+        ></div>
+      }
+      <!-- Not under an empty list: "all shown" beneath "nothing to show" says it twice. -->
+      <app-infinite-scroll-footer
+        [state]="table"
+        [endOfResultsLabel]="t('stockPurchase.allShown')"
+      />
+    }
+  } @else {
+    <!-- ── Desk: the same purchases, one line each, in columns ──────────────── -->
+    <p-card>
+      <p-table
+        [appTableState]="table"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="table.pageSize"
+        [(first)]="table.first"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="table.totalCount()"
+        [loading]="table.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('stockPurchase.number') }}</th>
+            <th scope="col">{{ t('stockPurchase.date') }}</th>
+            <th scope="col">{{ t('stockPurchase.supplier') }}</th>
+            <th scope="col">{{ t('stockPurchase.vault') }}</th>
+            <th scope="col" class="text-right">{{ t('stockPurchase.grams') }}</th>
+            <th scope="col" class="text-right">{{ t('stockPurchase.fine') }}</th>
+            <th scope="col" class="text-right">{{ t('stockPurchase.amount') }}</th>
+            <!-- A column of its own only from `xl`. Below 1280 px the open sidebar leaves the
+                 table a tablet's width, and an eighth column there wraps the supplier's name; who
+                 recorded it rides under the drawer instead. -->
+            <th scope="col" class="hidden xl:table-cell">{{ t('stockPurchase.recordedBy') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          <!-- The whole row opens the purchase, the customer list's way: `tabindex` + Enter,
+               because a `tr` is not focusable and there is no other way to it from a keyboard. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openPurchase(row.id)"
+            (keydown.enter)="openPurchase(row.id)"
+          >
+            <!-- The state shares the number's cell: the only state there is to mark is
+                 "cancelled", and a column for it would be empty on every ordinary row. -->
+            <td class="whitespace-nowrap">
+              <span class="flex items-center gap-2">
+                <span class="font-medium tabular-nums">{{ row.number }}</span>
+                @if (row.status === 'Cancelled') {
+                  <p-tag severity="danger" [value]="t('stockPurchase.status.Cancelled')" />
+                }
+              </span>
+            </td>
+            <td class="whitespace-nowrap tabular-nums">
+              {{ row.occurredAt | date: 'dd.MM.yyyy' }}
+              <span class="text-muted-color ms-2">{{ row.occurredAt | date: 'HH:mm' }}</span>
+            </td>
+            <td class="max-w-64">
+              <span class="block truncate">{{ row.counterpartyName }}</span>
+              <!-- Under the name rather than a column of its own: the table is already nine wide
+                   at the desk, and the standing is the supplier's, so it reads with the name. -->
+              <app-counterparty-standing class="text-sm" [balances]="row.counterpartyBalances" />
+            </td>
+            <td>
+              <div>{{ row.vaultName }}</div>
+              <div class="text-muted-color text-sm xl:hidden">
+                <app-user-name [name]="row.recordedByFullName" />
+              </div>
+            </td>
+            <!-- Bare figures: each column's heading already says what it is a number of. -->
+            <td class="text-right whitespace-nowrap tabular-nums">{{ row.grams | gram }}</td>
+            <td class="text-right whitespace-nowrap tabular-nums">
+              {{ row.fineGrams | gram }}
+            </td>
+            <td class="text-right whitespace-nowrap tabular-nums">
+              <div class="flex flex-col items-end">
+                @for (debt of row.debts; track debt.unit) {
+                  <span>{{ debt.amount | settlement: debt.unit }}</span>
+                }
+              </div>
+            </td>
+            <td class="hidden xl:table-cell">
+              <app-user-name [name]="row.recordedByFullName" />
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <!-- Eight cells in a row, the last hidden below `xl`. -->
+            <td colspan="8">
+              <app-empty-state icon="pi pi-truck" [message]="t('stockPurchase.empty')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>
+
+<app-stock-purchase-dialog [(visible)]="dialogOpen" (recorded)="openRecorded($event)" />

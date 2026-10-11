@@ -20,9 +20,9 @@ import type {
   IkasOrderCountsDto,
   IkasOrderDetailDto,
   IkasOrderList,
+  InvoiceStateDto,
   IssueOrderInvoiceCommand,
   OrderInvoicePreviewDto,
-  OrderInvoiceStateDto,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -499,22 +499,22 @@ export class MarketplaceIkasService {
    * the request names. An order gets one invoice per mode; a second request is refused.
    * @summary Issue the invoice for an ikas order
    */
-  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  issueIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  issueIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  issueIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  issueIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientObserveOptions,
@@ -553,19 +553,19 @@ export class MarketplaceIkasService {
   /**
    * @summary Ask PayFlex what became of an ikas order's invoice
    */
-  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  refreshIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  refreshIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  refreshIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+  refreshIkasOrderInvoice<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
@@ -604,19 +604,19 @@ export class MarketplaceIkasService {
    * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.
    * @summary Mark an ikas order left without an invoice as invoiced elsewhere
    */
-  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+  markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+  markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+  markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+  markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
     orderId: string,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {

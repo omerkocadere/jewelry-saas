@@ -37,6 +37,21 @@
           </button>
         }
 
+        @if (!counted(line)) {
+          <button
+            pButton
+            type="button"
+            iconOnly
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [attr.aria-label]="t('common.edit') + ' ' + line.label"
+            (click)="edit.emit(i)"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+          </button>
+        }
+
         <button
           pButton
           type="button"

@@ -10,6 +10,8 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         // A percentage to the hundredth, as the shop's other percentages are.
         builder.Property(s => s.LaborSharePercent).HasPrecision(5, 2);
 
+        builder.Property(s => s.OnlineItemName).HasMaxLength(100);
+
         // The seller block as columns on the row: it is always there (empty until saved), and the screens edit it.
         builder.ComplexProperty(
             s => s.Seller,
@@ -18,8 +20,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
 
         builder.ComplexProperty(s => s.Carrier, carrier => ConfigureCarrier(carrier));
 
-        // The saved account as columns on the row, all of them null while none is saved. Named as they were before the
-        // account was one value.
+        // The saved account as columns on the row, all of them null while none is saved.
         builder.ComplexProperty(
             s => s.PayFlexAccount,
             account =>
@@ -27,7 +28,8 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
                 account.Property(a => a.Environment).HasColumnName("PayFlexEnvironment");
                 account.Property(a => a.InstitutionId).HasColumnName("PayFlexInstitutionId");
                 account.Property(a => a.Username).HasColumnName("PayFlexUsername").HasMaxLength(100);
-                account.Property(a => a.EArchivePrefix).HasColumnName("EArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.OnlineEArchivePrefix).HasColumnName("OnlineEArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.CounterEArchivePrefix).HasColumnName("CounterEArchivePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.EInvoicePrefix).HasColumnName("EInvoicePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.SenderAlias).HasColumnName("SenderAlias").HasMaxLength(200);
             }
@@ -40,7 +42,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         builder.HasIndex(s => s.TenantId).IsUnique();
     }
 
-    /// <summary>The seller block's columns — shared with <see cref="OrderInvoiceConfiguration"/>, which keeps it as JSON.</summary>
+    /// <summary>The seller block's columns — shared with <see cref="InvoiceConfiguration"/>, which keeps it as JSON.</summary>
     internal static void ConfigureSeller(ComplexPropertyBuilder<SellerIdentity> seller)
     {
         seller.Property(s => s.Title).HasMaxLength(200);
@@ -53,9 +55,10 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         seller.Property(s => s.Email).HasMaxLength(200);
         seller.Property(s => s.WebAddress).HasMaxLength(300);
         seller.Ignore(s => s.IsComplete);
+        seller.Ignore(s => s.HasWebAddress);
     }
 
-    /// <summary>The carrier's columns — shared with <see cref="OrderInvoiceConfiguration"/>, which keeps it as JSON.</summary>
+    /// <summary>The carrier's columns — shared with <see cref="InvoiceConfiguration"/>, which keeps it as JSON.</summary>
     internal static void ConfigureCarrier(ComplexPropertyBuilder<ShippingCarrier> carrier)
     {
         carrier.Property(c => c.Title).HasMaxLength(200);

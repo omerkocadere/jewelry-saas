@@ -58,10 +58,15 @@ bakarak) — aşağıdaki "Kilo → gram istisnası" bölümüne bak.
 | `EUR_TRY` | `galaxy2` | `EURTRY` | — | — |
 | `EUR_USD` | `galaxy2` | `EURUSD` | — | — |
 
-**Dükkânın kendi has fiyatı beslemeyi geçer.** `TenantFineRate` bir satır taşıyorsa o metal ve para
-birimi için besleme okunmaz; satır silinince yine beslemeye dönülür. Fişte elle girilen kur ise yalnız
-beslemenin sustuğu anda geçerlidir — biri dükkân sahibinin kararı, öbürü tezgâhtaki kişinin çaresi, ve
-ikisinin yetkisi aynı değil (`PureGoldRateSource`).
+**Mağazanın kendi has fiyatı yalnız stoku sayar.** `TenantFineRate` bugün için bir satır taşıyorsa kasadaki
+ve varlıklardaki has değeri o rakamdan hesaplanır; satır silinince ya da gün dönünce yine beslemeye
+dönülür. Fiş bu rakamı hiç okumaz: her zaman beslemeden, sepetin kur kilidindeki kopyadan mühürlenir. Fişte
+elle girilen kur yalnız beslemenin sustuğu anda geçerlidir (`PureGoldRateSource`).
+
+**Kur kilidi.** `POST /api/Valuations/rate-locks` o isteğin okuduğu kur kopyasını
+`ExchangeRate:RateLockMinutes` (10) dakika bir kimlik altında saklar; kimliği taşıyan istekler o kopyadan
+okur, fiş o kopyadan mühürlenir. Kilitler süreç belleğindedir. Ayrıntı:
+`docs/pos/VALUABLES-AND-VALUATION.md` § 3c.
 
 **Coinler artık bu tabloda yok.** Sarrafiye fiyatı kiracının kendi has çarpanı (`TenantCoinRate`) ×
 `HAS_ALTIN` — bir sağlayıcı kotasyonuna hiç bakmıyor (bkz.
@@ -136,15 +141,16 @@ basılmış bir ürün; sağlayıcı onu `SARRAFIYE` kategorisinde, sarrafiyenin
 has'ın altında, satışı üstünde. Külçeyi `ALTIN`'dan fiyatlamak kuyumcuya gramda ~27 TL, iki yönde de
 kaybettiriyordu. Aynı ayrım artık USD ve EUR'da da var — bir üstteki bölüme bak.
 
-**Uygulama külçeyi artık bu sembollerden fiyatlamıyor (2026-09).** Külçe, hurda gibi dükkânın kendi
-alış/satış milyemi × canlı has kuruyla fiyatlanıyor (bkz.
+**Uygulama külçeyi artık bu sembollerden fiyatlamıyor (2026-09).** Gram altın (24 ayar) dahil her altın
+ayarı ve gümüş külçe, dükkânın kendi alış/satış milyemi × canlı has kuruyla fiyatlanıyor (bkz.
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § invariant 2). `GRAM_ALTIN`,
-`AYAR_22`, `AYAR_14` yazılmaya devam eder — başka ekranlar okuyor — ama bir kıymetin fiyatına girmez.
+`AYAR_22`, `AYAR_14` yazılmaya devam eder — başka ekranlar okuyor — ama bir kıymetin ya da fiyat
+ekranı satırının fiyatına girmez.
 
-**`AYAR22` ve `AYAR14` kendi gram-altın katmanıdır, hurda değil.** İkisi de bitmiş takı fiyatı;
-sağlayıcı bu ayarları doğrudan kote ediyor, çarpan uygulanmıyor — `GRAM_ALTIN` (24 ayar) ile aynı
-mantık, bir ve iki ayar aşağıda. Hurdada kuyumcunun kendi milyemi hâlâ geçerli, bu ikisi onu
-değiştirmiyor; sadece "gram altın" ürününün 24/22/14 seçenekleri artık üçü de piyasadan geliyor.
+**`AYAR22` ve `AYAR14` sağlayıcının bitmiş takı katmanıdır.** Sağlayıcı bu ayarları doğrudan kote
+ediyor, çarpan uygulanmıyor — `KULCEALTIN` (24 ayar) ile aynı mantık, bir ve iki ayar aşağıda.
+Uygulama hiçbirini fiyata katmaz: 22 ve 14 ayar da dükkânın kendi milyemiyle fiyatlanır, ve tezgâh
+altını yalnız 24 ayarda gram olarak verir.
 Katalogda `haremaltin-galaxy` altında `DS_14AYAR`/`DS_22AYAR` olarak da tekrarlanıyorlar — aynı
 enstrümanın ikinci bir kaynağı; kod başına tek `(source, symbol)` çifti seçildiğinden ve `galaxy2`
 zaten aynı ailenin (`ALTIN`, `KULCEALTIN`) kaynağı olduğundan o ikinci kaynak kullanılmaz.

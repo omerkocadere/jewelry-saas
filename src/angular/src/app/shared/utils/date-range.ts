@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 /**
  * A `p-datepicker[selectionMode="range"]` value. Between the two clicks the widget emits
@@ -31,6 +31,18 @@ export function completeRangeOnly(range: DateRange | undefined): DateRange {
  */
 export function formatDay(date: Date | null | undefined): string | undefined {
   return date ? format(date, 'yyyy-MM-dd') : undefined;
+}
+
+/**
+ * A `yyyy-MM-dd` day as a `Date`: midnight on that calendar date in the reader's own zone — the
+ * inverse of {@link formatDay}, and what a calendar control wants to be handed.
+ *
+ * <p>Never `new Date(day)`. A date-only string is read as midnight UTC, which west of Greenwich is
+ * still the day before: the 3rd handed to a picker in Lisbon shows the 2nd. What crosses between a
+ * day and a `Date` is the date on the face of the calendar and nothing else.</p>
+ */
+export function parseDay(day: string): Date {
+  return parseISO(day);
 }
 
 /** `{ after, before }` as `yyyy-MM-dd`, or undefined while the range is incomplete. */

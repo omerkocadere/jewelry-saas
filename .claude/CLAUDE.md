@@ -73,8 +73,11 @@ with what the source says, then act. On major decisions, weigh pros/cons and off
 ## Never do
 
 - **Never trust a client-supplied tenant ID.** Always read `ICurrentUser.TenantId` from auth claims.
-  It is **null for SuperAdmin** — null-check before use (`TenantId!.Value` only where `ITenantScoped`
-  guarantees it). Backend FluentValidation is authoritative; never trust frontend validation alone.
+  It is **null for SuperAdmin**. `ITenantScoped` refuses every caller without one — the SuperAdmin
+  too — so `TenantId!.Value` is safe behind `ITenantScoped` and nowhere else; a request that also
+  declares `IOpenToSuperAdmin` lets a shopless SuperAdmin through, so there (and in anything not
+  tenant-scoped) null-check first. Backend FluentValidation is authoritative; never trust frontend
+  validation alone.
 - **Never hand-edit anything under `src/angular/src/app/core/api/`** — Orval generates it, and it now
   runs with `clean: true`, so anything you add there is wiped on the next run. Regenerate it yourself
   after any backend contract change; never ask the user to.
@@ -152,7 +155,7 @@ password, three roles**, so anything role-dependent is testable without asking:
 | Env key | Role | Reaches |
 | --- | --- | --- |
 | `KUYUMSMART_TENANTADMIN_EMAIL` | `TenantAdmin` | everything in the tenant, incl. cost and profit |
-| `KUYUMSMART_STOCKOFFICER_EMAIL` | `StockOfficer` | store-scoped stock and transfers; no cost, no profit |
+| `KUYUMSMART_STOCKOFFICER_EMAIL` | `StockOfficer` | store-scoped stock and transfers; product cost yes (they type it), no profit |
 | `KUYUMSMART_STORESTAFF_EMAIL` | `StoreStaff` | the counter only; no cost, no profit, its store's kasa and its own vaults |
 | `KUYUMSMART_SUPERADMIN_EMAIL` / `_PASSWORD` | `SuperAdmin` | `/platform` screens and impersonation |
 

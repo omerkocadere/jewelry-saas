@@ -22,7 +22,7 @@
     <p-card>
       <p-table
         [value]="plans()"
-        [tableStyle]="{ 'min-width': '60rem' }"
+        [tableStyle]="{ 'min-width': '48rem' }"
         [rowHover]="true"
         size="small"
       >
@@ -31,9 +31,6 @@
             <th scope="col" style="width: 3rem" class="text-center">#</th>
             <th scope="col">{{ t('plans.columnName') }}</th>
             <th scope="col">{{ t('plans.columnModules') }}</th>
-            <th scope="col" style="width: 12rem" class="text-right">
-              {{ t('plans.columnPricePerSeat') }}
-            </th>
             <th scope="col" style="width: 12rem" class="text-right">
               {{ t('plans.columnProductLimit') }}
             </th>
@@ -57,7 +54,6 @@
                 }
               </div>
             </td>
-            <td class="text-right font-mono">{{ plan.pricePerSeat | settlement: 'USD' }}</td>
             <td class="text-right font-mono">
               @if (plan.defaultProductLimit === null || plan.defaultProductLimit === undefined) {
                 <span class="text-muted-color">{{ t('plans.unlimited') }}</span>
@@ -111,7 +107,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="7">
+            <td colspan="6">
               <app-empty-state icon="pi pi-credit-card" [message]="t('plans.empty')" />
             </td>
           </tr>
@@ -141,30 +137,18 @@
       <app-field-error [field]="planForm.name" [label]="t('plans.fieldName')" />
     </div>
 
+    <!-- No price: what a shop pays is agreed shop by shop and typed as its period is opened. -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
         <p-floatlabel variant="on">
-          <!-- No `[min]`: the `min()` schema rule is what writes the native floor. -->
-          <p-inputnumber
-            inputId="pricePerSeat"
-            mode="currency"
-            currency="USD"
-            [locale]="locale"
-            [minFractionDigits]="2"
-            class="w-full"
-            [formField]="planForm.pricePerSeat"
-          />
-          <label for="pricePerSeat">{{ t('plans.fieldPricePerSeat') }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="planForm.pricePerSeat" [label]="t('plans.fieldPricePerSeat')" />
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <p-floatlabel variant="on">
+          <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound. The
+               limit's floor is the form's own (`atLeast`): handed to the box, a floor moves a typed 0
+               up to itself instead of refusing it. -->
           <p-inputnumber
             inputId="defaultProductLimit"
             [showClear]="true"
             [locale]="locale"
+            [min]="0"
             class="w-full"
             [formField]="planForm.defaultProductLimit"
           />

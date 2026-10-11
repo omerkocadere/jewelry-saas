@@ -45,7 +45,7 @@ public class VaultSummaryValuationTests
     };
 
     private static readonly ValuableRef Ceyrek = ValuableRef.Coin(CeyrekId);
-    private static readonly ValuableRef Hurda14 = ValuableRef.ScrapGold(Karat.Karat14);
+    private static readonly ValuableRef Hurda14 = ValuableRef.Gold(Karat.Karat14);
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
     private static readonly ValuableRef Sterling = ValuableRef.Cash(SettlementUnit.GBP);
     private static readonly ValuableRef SilverBar = ValuableRef.SilverBar(Karat.Silver999);
@@ -234,7 +234,7 @@ public class VaultSummaryValuationTests
     {
         var summary = Summary(
             (SilverBar, 100m),
-            (ValuableRef.ScrapGold(Karat.Karat22), 3m),
+            (ValuableRef.Gold(Karat.Karat22), 3m),
             (Hurda14, 2.60m),
             (Ceyrek, 5m),
             (ValuableRef.Cash(SettlementUnit.USD), 50m),
@@ -247,7 +247,7 @@ public class VaultSummaryValuationTests
                 ValuableRef.Cash(SettlementUnit.USD).AssetKey,
                 Ceyrek.AssetKey,
                 Hurda14.AssetKey,
-                ValuableRef.ScrapGold(Karat.Karat22).AssetKey,
+                ValuableRef.Gold(Karat.Karat22).AssetKey,
                 SilverBar.AssetKey,
             ],
             summary.Holdings.Select(h => h.Asset.AssetKey)

@@ -46,8 +46,8 @@ internal static class FisLines
                 NoHas
             )
             : SaleDocumentTender.Take(
-                TenderKind.ScrapGold,
-                ValuableRef.ScrapGold(Karat.Karat22),
+                TenderKind.Gold,
+                ValuableRef.Gold(Karat.Karat22),
                 LinePricing.Of(PriceBasis.Lot, pureGoldGrams, amount),
                 pureGoldGrams,
                 NoHas

@@ -24,6 +24,10 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
+        // Captured and asked per row inside the projection, as VaultAccess does: EF inlines it as a
+        // subquery, so the list's "Sil" and the delete itself read one rule.
+        var untouched = context.Vaults.Drawers().WithoutHistory(context);
+
         var page = await context
             .Vaults.AsNoTracking()
             // Drawers only. A bank account stands in no branch and has no staff on it, so every column
@@ -50,7 +54,8 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
                 v.Iban,
                 v.IsActive,
                 v.IsStoreDefault,
-                v.AssignedUsers.Count
+                v.AssignedUsers.Count,
+                !v.IsStoreDefault && untouched.Any(u => u.Id == v.Id)
             ))
             .PageByAsync(request, cancellationToken);
 

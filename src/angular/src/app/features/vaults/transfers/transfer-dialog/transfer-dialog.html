@@ -5,70 +5,88 @@
   submitFor="vaultTransferForm"
   [submitLabel]="t('vaultTransfer.start')"
   [submitDisabled]="!canSubmit()"
-  width="max-w-lg"
+  width="max-w-5xl"
 >
   <form id="vaultTransferForm" [formRoot]="transferForm" class="mt-2 flex flex-col gap-4">
-    <!-- Stacked on a phone, side by side from `sm`. Two selects on one 375 px row is two selects
-         nobody can read the labels of. -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="transferSource"
-            [formField]="transferForm.sourceVaultId"
-            [options]="sourceOptions()"
-            optionLabel="label"
-            optionValue="value"
-            fluid
-          />
-          <label for="transferSource">{{ t('vaultTransfer.sourceVault') }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="transferForm.sourceVaultId"
-          [label]="t('vaultTransfer.sourceVault')"
-        />
-      </div>
+    <!-- The same shape as a drawer movement: the two drawers share a row above the picking, what has
+         been added is listed on the right, and the note sits under that list. On a phone it all
+         stacks. What can be picked is capped by what the sending drawer holds, so the source is the
+         first thing to choose — until it is, the kinds are greyed. -->
+    <!-- Built only while the dialog is open. Content projected into a dialog is created with its
+         owner, shown or not, so an entry kept the shelf and the half-typed figure it had when the
+         dialog was closed, and the next opening showed them again instead of what is saved. -->
+    @if (visible()) {
+      <app-valuable-entry
+        [(lines)]="lines"
+        [stock]="stock()"
+        idPrefix="transfer"
+        (holdingChange)="holding.set($event)"
+      >
+        <!-- Stacked on a phone, side by side once the entry is wide enough. Two selects on one 375 px
+             row is two selects nobody can read the labels of. -->
+        <div entryTop class="flex flex-col gap-3">
+          <div class="grid gap-4 @lg:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="transferSource"
+                  [formField]="transferForm.sourceVaultId"
+                  [options]="sourceOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+                <label for="transferSource">{{ t('vaultTransfer.sourceVault') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="transferForm.sourceVaultId"
+                [label]="t('vaultTransfer.sourceVault')"
+              />
+            </div>
 
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="transferTarget"
-            [formField]="transferForm.targetVaultId"
-            [options]="targetOptions()"
-            optionLabel="label"
-            optionValue="value"
-            fluid
-          />
-          <label for="transferTarget">{{ t('vaultTransfer.targetVault') }}</label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="transferForm.targetVaultId"
-          [label]="t('vaultTransfer.targetVault')"
-        />
-      </div>
-    </div>
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="transferTarget"
+                  [formField]="transferForm.targetVaultId"
+                  [options]="targetOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  fluid
+                />
+                <label for="transferTarget">{{ t('vaultTransfer.targetVault') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="transferForm.targetVaultId"
+                [label]="t('vaultTransfer.targetVault')"
+              />
+            </div>
+          </div>
 
-    <!-- The valuables, the counter's way: a kind button opens its tiles, a coin is a tap, a weight is
-         typed, and what has been added is listed under them. -->
-    <app-valuable-entry [(lines)]="lines" idPrefix="transfer" (holdingChange)="holding.set($event)" />
+          <!-- Every transfer waits for the receiving side, in one store or across two — said once, here,
+              because it is what happens to the value the moment "gönder" is pressed. -->
+          <p class="text-muted-color text-sm">{{ t('vaultTransfer.waitsNote') }}</p>
+        </div>
 
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <textarea
-          pTextarea
-          id="transferDescription"
-          rows="2"
-          fluid
-          [autoResize]="true"
-          [formField]="transferForm.description"
-        ></textarea>
-        <label for="transferDescription">{{ t('vault.description') }}</label>
-      </p-floatlabel>
-      <app-field-error [field]="transferForm.description" [label]="t('vault.description')" />
-    </div>
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <textarea
+              pTextarea
+              id="transferDescription"
+              rows="2"
+              fluid
+              [autoResize]="true"
+              [formField]="transferForm.description"
+            ></textarea>
+            <label for="transferDescription">{{ t('vault.description') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="transferForm.description" [label]="t('vault.description')" />
+        </div>
+      </app-valuable-entry>
+    }
 
-    <!-- A refusal that belongs to no single field — not enough in the source drawer, the two drawers
-         are in different stores, or this shop only lets a manager start one. -->
+    <!-- A refusal that belongs to no single field — a list the source cannot cover, or a balance another
+         seller moved while this was open. -->
     <app-field-error [field]="transferForm" />
   </form>
 </app-dialog>

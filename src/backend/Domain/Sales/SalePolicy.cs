@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Sales;
 
 /// <summary>What the shop is prepared to let this line close at.</summary>
@@ -93,6 +95,15 @@ public static class SalePolicy
     /// <param name="cost">What the piece cost the shop, same money. <c>null</c> when uncosted.</param>
     /// <param name="latitudePercent">How far under the label staff may go.</param>
     /// <param name="isOwner">True for <c>IsAnyAdmin</c>. An owner is bound by the red line alone.</param>
+    /// <remarks>
+    /// <b>The red line is judged in money.</b> A zero-margin piece is labelled with its cost rounded to the
+    /// kuruş, so at its own label it sat under the full-precision cost by whatever the rounding dropped —
+    /// ₺0,0024 on a ₺16.301,3624 piece — and an owner was asked to confirm a loss nobody made while staff
+    /// were refused outright. A fraction of a kuruş is a loss nobody can pay, so the cost is rounded by
+    /// <see cref="ValuationMath.RoundMoney"/> once, and the price is under it only by a kuruş or more.
+    /// That one figure is also what <see cref="PriceRuling.Crossed"/> carries, so the "Maliyet" an owner
+    /// reads is a money figure.
+    /// </remarks>
     public static PriceRuling ForSale(
         decimal agreed,
         decimal? label,
@@ -105,7 +116,11 @@ public static class SalePolicy
         // is the binding one. An owner has none — they answer to the red line alone.
         var floor = !isOwner && label is { } asking ? FloorUnder(asking, latitudePercent) : (decimal?)null;
 
-        if (cost is { } red && agreed < red)
+        // The red line in money, rounded here and nowhere else: the comparison, the figure an owner is
+        // asked about and the test of which line binds all read this one value.
+        var costInMoney = cost is { } fullCost ? ValuationMath.RoundMoney(fullCost) : (decimal?)null;
+
+        if (costInMoney is { } red && agreed < red)
         {
             if (isOwner)
                 return PriceRuling.NeedsConfirmation(red);
@@ -132,6 +147,11 @@ public static class SalePolicy
     /// a currency, whose worth is a market quote rather than a melt: paying over melt for a çeyrek is
     /// ordinary, and treating melt as a ceiling would refuse every coin the shop buys.
     /// </param>
+    /// <remarks>
+    /// Mirrored: the metal's worth is rounded to the kuruş by <see cref="ValuationMath.RoundMoney"/> before
+    /// the price is measured against it, so a purchase is over it only by a kuruş or more — see
+    /// <see cref="ForSale"/> for why a fraction of a kuruş is not a loss.
+    /// </remarks>
     public static PriceRuling ForPurchase(
         decimal agreed,
         decimal? standard,
@@ -142,7 +162,10 @@ public static class SalePolicy
     {
         var ceiling = !isOwner && standard is { } book ? CeilingOver(book, latitudePercent) : (decimal?)null;
 
-        if (metalValue is { } red && agreed > red)
+        // Mirrored: the metal's worth in money, rounded once for all three readers below.
+        var meltInMoney = metalValue is { } melt ? ValuationMath.RoundMoney(melt) : (decimal?)null;
+
+        if (meltInMoney is { } red && agreed > red)
         {
             if (isOwner)
                 return PriceRuling.NeedsConfirmation(red);
@@ -159,9 +182,14 @@ public static class SalePolicy
 
     /// <summary>The least a seller may take for something priced at <paramref name="label"/>.</summary>
     /// <remarks>
-    /// Rounded to the minor unit, and outward — down here, up in <see cref="CeilingOver"/> — so a
+    /// <para>Rounded to the minor unit, and outward — down here, up in <see cref="CeilingOver"/> — so a
     /// figure the POS prints as the limit is a figure the server accepts. Rounding the other way
-    /// leaves a kuruş that reads as allowed and is refused.
+    /// leaves a kuruş that reads as allowed and is refused.</para>
+    ///
+    /// <para>That holds only while both sides start from one label, and the POS starts from the one it
+    /// printed. So <paramref name="label"/> is the money figure, to the kuruş —
+    /// <see cref="PriceLines.ForProduct"/> rounds a piece's, and a valuable's standard is rounded where it
+    /// is valued.</para>
     /// </remarks>
     public static decimal FloorUnder(decimal label, decimal latitudePercent) =>
         Math.Floor(label * (1m - latitudePercent / 100m) * 100m) / 100m;

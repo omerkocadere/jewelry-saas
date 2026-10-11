@@ -5,11 +5,26 @@ import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
 import { roundAwayFromZero, SettlementPipe, UNIT_PRICE_DECIMALS } from '@shared/money';
+import { LoadError } from '@shared/ui';
 import { formatUnitPrice, injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
+import type { ValuableQuote } from '../valuable-quote';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { SelectButton } from 'primeng/selectbutton';
+
+/**
+ * What the line's fields read of its quote: the four readings said under the price box, the market
+ * figure behind the price, the shop's own figure the line is measured against, and the way to ask
+ * again. Each is `ValuableQuote`'s own member, and says what it means there.
+ *
+ * <p>Narrower than the quote on purpose. The label a line is saved with is the dialog's to read,
+ * not these fields'.</p>
+ */
+export type LineQuote = Pick<
+  ValuableQuote,
+  'pricedAtPar' | 'rate' | 'isQuoting' | 'isLapsed' | 'failed' | 'standardUnitPrice' | 'retry'
+>;
 
 /** What a line is being measured against, and what the counter has put in the box. */
 export interface StandardAgainstInput {
@@ -99,7 +114,7 @@ export function standardAgainst({
  */
 @Component({
   selector: 'app-valuable-line-fields',
-  imports: [FloatLabel, InputNumber, SelectButton, SettlementPipe, SIGNAL_FORM],
+  imports: [FloatLabel, InputNumber, LoadError, SelectButton, SettlementPipe, SIGNAL_FORM],
   templateUrl: './valuable-line-fields.html',
 })
 export class ValuableLineFields {
@@ -108,7 +123,7 @@ export class ValuableLineFields {
 
   readonly quantity = input.required<Field<number | null>>();
 
-  /** Which figure {@link price} is. Hidden and irrelevant while {@link pricedAtPar}. */
+  /** Which figure {@link price} is. Hidden and irrelevant for money priced at par. */
   readonly basis = input.required<Field<PriceBasis>>();
 
   /** The one figure the seller types: a unit price, or the whole line's money. */
@@ -129,30 +144,27 @@ export class ValuableLineFields {
    */
   readonly quantityUnit = input<SettlementUnit | null>(null);
 
-  /** Hides the price: money already in the document's currency has no rate. */
-  readonly pricedAtPar = input(false);
-
-  /** The market figure behind the filled-in price, or null when nothing quotes this valuable. */
-  readonly rate = input<number | null>(null);
-  readonly isQuoting = input(false);
-
   /**
-   * A refresh running over a figure that is already on screen.
+   * The line's quote — what `injectValuableQuote` answered the dialog with, handed on as it is.
    *
-   * <p>Separate from {@link isQuoting} because the two ask for opposite treatment: one replaces the
-   * rate with a sentence, the other must leave it exactly where it is. Folded together, the
-   * fifteen-second refresh blanked a rate the seller was reading.</p>
-   */
-  readonly isRefreshing = input(false);
-
-  /**
-   * What one unit is worth at the shop's own rates, or null when nothing quotes it.
+   * <p><b>One object of signals, not its members bound one by one.</b> Both dialogs spelled the
+   * same seven bindings off the one quote they hold — six inputs and an output for its retry — and
+   * a reading added to the quote had three places to be threaded through before it was drawn.
+   * {@link LineQuote} names what is read here, so a spec builds one from seven signals and these
+   * fields lean on nothing else of a quote.</p>
    *
-   * <p>Lives here rather than in a note component of its own because both dialogs already share this
-   * one: the sell side asks the same question from the other end — a çeyrek let go under the shop's
-   * asking price loses exactly what a hurda taken under its milyem gains.</p>
+   * <p><b>What stands under the price box is the quote's four readings, and never two at a
+   * time</b>: a price on its way, a lock that has run out — said in place of the outage sentence,
+   * which asks for a price typed by hand when the answer is a new lock — a price that could not be
+   * read, said as that with the way to ask again, and, none of those, the market figure or the
+   * plain fact that nothing quotes this. Par money hides the price altogether.</p>
+   *
+   * <p><b>The shop's own figure for one unit is read here too</b>, and not in a note component of
+   * its own, because both dialogs already share this one: the sell side asks the same question
+   * from the other end — a çeyrek let go under the shop's asking price loses exactly what a hurda
+   * taken under its milyem gains.</p>
    */
-  readonly standardUnitPrice = input<number | null>(null);
+  readonly quote = input.required<LineQuote>();
 
   /**
    * True when the shop is taking this in rather than handing it out.
@@ -229,8 +241,8 @@ export class ValuableLineFields {
    * typed and nothing on screen disagreed with.</p>
    *
    * <p>Marked dirty because a converted figure came from one the counter negotiated:
-   * {@link injectValuableQuote} refills a pristine price from the feed every fifteen seconds, and it
-   * would land on top of this within the same breath.</p>
+   * {@link injectValuableQuote} fills a pristine price from the quote whenever its answer lands — a
+   * lock arriving, a rate renewed — and that would write a unit price over this.</p>
    */
   protected convertPrice(basis: PriceBasis): void {
     const quantity = this.quantity()().value();
@@ -290,10 +302,10 @@ export class ValuableLineFields {
    * offer. The price box is not even drawn for it.</p>
    */
   protected readonly standardValue = computed(() =>
-    this.pricedAtPar()
+    this.quote().pricedAtPar()
       ? null
       : standardAgainst({
-          unitPrice: this.standardUnitPrice(),
+          unitPrice: this.quote().standardUnitPrice(),
           quantity: this.quantity()().value(),
           // null is "the box is empty" — a state to offer a way out of rather than to price.
           agreed: this.pricing()?.amount ?? null,
@@ -306,11 +318,11 @@ export class ValuableLineFields {
    * Puts the shop's own figure back in the price box.
    *
    * <p>Marked dirty for the reason {@link convertPrice} gives, and for one more: an untouched price
-   * is refilled from the feed every fifteen seconds, and under `Lot` what it would write is a unit
+   * is the quote's to fill whenever its answer lands, and under `Lot` what it would write is a unit
    * price into a box that means the whole line. Dirty also keeps this a one-shot — the counter
    * pressed a button to set a number, and a number that moved by itself afterwards would not be the
-   * one they pressed for. The offer comes back the moment the market leaves it, which is this same
-   * block saying so again.</p>
+   * one they pressed for. The offer comes back the moment the shop's own figure leaves it — a rate
+   * renewed — which is this same block saying so again.</p>
    */
   protected useStandard(price: number): void {
     this.price()().value.set(price);
@@ -341,7 +353,7 @@ export class ValuableLineFields {
    * from a figure that is not there would be a number invented to constrain somebody.</p>
    */
   protected readonly ceiling = computed(() => {
-    if (!this.buying() || this.pricedAtPar()) return null;
+    if (!this.buying() || this.quote().pricedAtPar()) return null;
 
     const standard = this.standardValue()?.standard;
     const limit = this.limits.ceilingOver(standard);

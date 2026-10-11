@@ -17,7 +17,6 @@ import {
   disabled,
   form,
   hidden,
-  max,
   maxLength,
   min,
   minLength,
@@ -36,6 +35,7 @@ import type {
   UsageInfoDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import {
   MAX_MONEY_AMOUNT,
   PRODUCT_CODE_MAX_LENGTH,
@@ -45,9 +45,10 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { CURRENCY_OPTIONS, GramPipe } from '@shared/money';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { CURRENCY_OPTIONS, formatGrams, GramPipe } from '@shared/money';
+import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, Explain } from '@shared/ui';
 import {
   deriveCostFromWorkmanship,
@@ -61,7 +62,7 @@ import {
   KARAT_OPTIONS,
   toMilyem,
 } from '@shared/utils/product-helpers';
-import { Card } from 'primeng/card';
+import { holdingsOf, valuableRefOf } from '@shared/valuables/valuable';
 import { Checkbox } from 'primeng/checkbox';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -102,6 +103,11 @@ interface ProductFormModel {
   state: ProductState;
   isPublic: boolean;
   measurementValue: number | null;
+  /**
+   * The drawer whose unbarcoded goods a new piece is labelled out of, or `null` for a piece that
+   * did not come out of one. Create only — see {@link ProductFormDialog.sourceVaultOptions}.
+   */
+  sourceVaultId: number | null;
 }
 
 // Image order format constants (must match backend)
@@ -121,7 +127,6 @@ const PRODUCT_API = {
   selector: 'app-product-form-dialog',
   imports: [
     AppDialog,
-    Card,
     Checkbox,
     DecimalPipe,
     Explain,
@@ -154,6 +159,7 @@ export class ProductFormDialog {
   readonly saved = output<void>();
 
   private readonly api = inject(ProductsService);
+  private readonly vaults = inject(VaultsService);
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastHelper);
   private readonly sessionStore = inject(SessionStore);
@@ -168,11 +174,18 @@ export class ProductFormDialog {
 
   // ── Upload Phase Text ─────────────────────────────────────────────────
   // The tracker owns upload state; only the localized phase label lives here (i18n stays in the view).
-  protected readonly uploadPhaseText = computed(() => {
-    if (this.upload.processing()) return this.t('productForm.processingImages');
-    if (this.upload.progress() > 0) return this.t('productForm.uploading');
-    return '';
-  });
+  protected readonly uploadPhaseText = computed(() =>
+    this.t(this.upload.processing() ? 'productForm.processingImages' : 'productForm.uploading'),
+  );
+
+  // Pass-through for the bar. `!` because the preset's height and radius tokens out-specify a plain
+  // class (PrimeNG's own template example does the same); `aria-label` names the progressbar role,
+  // which a `[attr.aria-label]` on `<p-progressbar>` would put on the host instead. Hoisted so the
+  // object is built once per phase, not once per change-detection pass.
+  protected readonly uploadBarPt = computed(() => ({
+    root: { class: 'h-2! rounded-full!', 'aria-label': this.uploadPhaseText() },
+    value: { class: 'bg-accent-info! rounded-full!' },
+  }));
 
   // ── Product Resource ──────────────────────────────────────────────────
   // Create mode has no id and so nothing to fetch: `undefined` params keep the resource idle,
@@ -279,8 +292,70 @@ export class ProductFormDialog {
         state: product?.state ?? 'Draft',
         isPublic: product?.isPublic ?? false,
         measurementValue: product?.measurementValue ?? null,
+        sourceVaultId: null,
       };
     },
+  });
+
+  // ── Labelling out of unbarcoded goods ─────────────────────────────────
+
+  /**
+   * The drawers this user works, read only while a new piece is being added: an edit moves no
+   * drawer, so it has no use for them. No inline error state — a failed read leaves the field
+   * undrawn, which is also what a shop with no unbarcoded goods sees, and the interceptor reports it.
+   */
+  private readonly drawersResource = rxResource({
+    params: () => (this.visible() && !this.isEditMode() ? {} : undefined),
+    stream: () => this.vaults.getMyVaults(),
+  });
+
+  private readonly drawers = valueOr(this.drawersResource, []);
+
+  /**
+   * The drawers a piece of this hallmark, in this store, could be labelled out of — each with the
+   * grams it still holds, which is the figure that decides whether the piece fits.
+   *
+   * <p>Goods taken in by weight on a stock purchase sit in a drawer as unbarcoded jewellery. Naming
+   * the drawer here takes the new piece's net weight back out of it in the same save, so the drawer
+   * keeps saying how much of a delivery is still unlabelled. Left unset, nothing moves — which is
+   * every piece that was never bought by weight.</p>
+   *
+   * <p>Empty for anything that is not gram-based gold: unbarcoded goods are gold by hallmark and by
+   * gram, and the server refuses any other piece (`ProductErrors.UnbarcodedSourceNeedsGoldWeight`).</p>
+   */
+  protected readonly sourceVaultOptions = computed(() => {
+    const { pricingMode, metalType, purity, storeId } = this.draft();
+
+    if (this.isEditMode() || pricingMode !== 'GramBased' || metalType !== 'Gold' || purity === null)
+      return [];
+
+    const unbarcoded = valuableRefOf('GoldJewelry', { purity });
+
+    return this.drawers().flatMap((vault) => {
+      if (vault.kind !== 'Drawer' || vault.storeId !== storeId) return [];
+
+      const grams = holdingsOf(vault).quantityOf(unbarcoded);
+
+      return grams > 0
+        ? [
+            {
+              value: vault.id,
+              label: `${vault.name} · ${formatGrams(grams, this.locale)} ${this.t('valuable.grams')}`,
+            },
+          ]
+        : [];
+    });
+  });
+
+  /**
+   * The drawer actually sent: the one picked, while it is still one of the choices. A store or a
+   * hallmark changed after the pick leaves the model holding a drawer that no longer applies, and
+   * sending it would take grams of the wrong hallmark — or be refused for the wrong store.
+   */
+  private readonly sourceVaultId = computed(() => {
+    const picked = this.draft().sourceVaultId;
+
+    return this.sourceVaultOptions().some((option) => option.value === picked) ? picked : null;
   });
 
   // ── Category-derived state ────────────────────────────────────────────
@@ -354,6 +429,11 @@ export class ProductFormDialog {
       // clears it on every change, so it can never still be set while hidden.
       hidden(path.regenerateCode, { when: () => !this.categoryCodeChanged() });
 
+      // `min` on the two selects, and on nothing else in this form: a select has no bound to be
+      // handed. Every number box below is bounded with `atLeast` / `atMost` instead — `min` and `max`
+      // also hand the bound to the box, which moves a typed figure to it as focus leaves and lets the
+      // form validate the moved figure: a weight of 0 saved as 0,001 g, a workmanship of 1500 as 999.
+      // Each box keeps `[min]="0"`, which only keeps the minus sign out.
       requiredWhenTouched(path.categoryId);
       min(path.categoryId, 1);
 
@@ -366,8 +446,8 @@ export class ProductFormDialog {
       });
 
       requiredWhenTouched(path.profitMargin);
-      min(path.profitMargin, 0);
-      max(path.profitMargin, 10000);
+      atLeast(path.profitMargin, 0);
+      atMost(path.profitMargin, 10000);
 
       // Gram-based pricing. `hidden` rather than a second condition on every rule: a hidden field is
       // skipped by validation outright (`shouldSkipValidation` is
@@ -388,12 +468,12 @@ export class ProductFormDialog {
       requiredWhenTouched(path.purity);
 
       requiredWhenTouched(path.grossWeight);
-      min(path.grossWeight, 0.001);
-      max(path.grossWeight, 99999);
+      atLeast(path.grossWeight, 0.01);
+      atMost(path.grossWeight, 99999);
 
       requiredWhenTouched(path.netWeight);
-      min(path.netWeight, 0.001);
-      max(path.netWeight, 99999);
+      atLeast(path.netWeight, 0.01);
+      atMost(path.netWeight, 99999);
       // On the net weight because that is the box to correct — the server's own
       // `LessThanOrEqualTo(GrossWeight)` rule reports it under the same name.
       validate(path.netWeight, ({ value, valueOf }) => {
@@ -405,8 +485,8 @@ export class ProductFormDialog {
       });
 
       requiredWhenTouched(path.workmanship);
-      min(path.workmanship, 0);
-      max(path.workmanship, 999);
+      atLeast(path.workmanship, 0);
+      atMost(path.workmanship, 999);
 
       // Fixed-cost pricing — the other half of the same switch.
       const notFixedCost = (ctx: { valueOf: (p: typeof path.pricingMode) => PricingMode }) =>
@@ -415,8 +495,11 @@ export class ProductFormDialog {
       hidden(path.fixedCostCurrency, { when: notFixedCost });
 
       requiredWhenTouched(path.fixedCost);
-      min(path.fixedCost, 0.001);
-      max(path.fixedCost, MAX_MONEY_AMOUNT);
+      // The server's own floor, as this box can hold it: `ProductCommandValidatorBase` says
+      // `GreaterThan(0.01m)` and the box keeps two decimals, so the least figure it takes is 0,02.
+      // The 0,001 that stood here was one the box cannot hold — and the one its message named.
+      atLeast(path.fixedCost, 0.02);
+      atMost(path.fixedCost, MAX_MONEY_AMOUNT);
       requiredWhenTouched(path.fixedCostCurrency);
 
       maxLength(path.productName, 200);
@@ -429,8 +512,8 @@ export class ProductFormDialog {
       // The bounds belong to the category, so they are read per evaluation rather than baked in.
       hidden(path.measurementValue, { when: () => !this.showMeasurement() });
       requiredWhenTouched(path.measurementValue);
-      min(path.measurementValue, () => this.categoryMeasurementMin());
-      max(path.measurementValue, () => this.categoryMeasurementMax());
+      atLeast(path.measurementValue, () => this.categoryMeasurementMin());
+      atMost(path.measurementValue, () => this.categoryMeasurementMax());
 
       // No rule on `pricingMode`, `metalType`, `state` or `isPublic`: each is seeded and bound to a
       // control with no clear button, so it cannot be emptied and a `required` could never fire.
@@ -678,6 +761,7 @@ export class ProductFormDialog {
     if (this.showMeasurement()) {
       append('measurementValue', f.measurementValue);
     }
+    if (!isUpdate) append('sourceVaultId', this.sourceVaultId());
 
     return fd;
   }

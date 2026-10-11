@@ -16,11 +16,14 @@ import {
 } from '@shared/legs/leg-rows';
 import { signToneClass, type MetalUnit } from '@shared/money';
 import { readEarning, type ShownEarning } from '@shared/ui';
+import { groupRuns } from '@shared/utils/group-runs';
 import { valuableRefOf, type ValuableRef } from '@shared/valuables/valuable';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
 export interface TransactionLink {
   readonly route: readonly unknown[];
+  /** A transfer opens as a dialog on its list, named by `?detail=`; everything else is a page of its own. */
+  readonly queryParams?: Readonly<Record<string, number>>;
   /**
    * Who or where is at the other end — the drawer a transfer went to, the customer a cari entry is
    * for. Null on a fiş: the server sends no label for one, since its number is the row's own.
@@ -46,6 +49,12 @@ export interface TransactionLeg extends LegRow {
    * which colours debts and would paint an incoming ₺2.000 red.
    */
   readonly quantityTone: string;
+  /**
+   * What this drawer held of the leg's valuable right after the transaction, written in the valuable's
+   * own unit — the "bakiye". Null where the leg never touched this drawer (a card at the bank, the
+   * shelf, a debt), which holds none of it.
+   */
+  readonly balanceAfter: string | null;
 }
 
 /**
@@ -77,6 +86,9 @@ export interface TransactionTotals {
 export interface TransactionRow {
   /** The drawer's transaction header: unique on the list and stable across pages. */
   readonly id: number;
+  /** The drawer this block is of — what its legs are "here" against, and its balances are of. */
+  readonly vaultId: number;
+  readonly vaultName: string;
   /** The "Hareket No" — the fiş number, or a letter and an id. */
   readonly number: string;
   readonly link: TransactionLink | null;
@@ -117,10 +129,12 @@ export interface TransactionRow {
 }
 
 /**
- * What the mapper needs from the screen: a leg's own context, less the metal — each transaction says
- * its own, and a drawer's history lists gold, silver and fixed-cost fişler side by side.
+ * What the mapper needs from the screen: a leg's own context, less the metal and the drawer — each
+ * transaction says its own. A drawer's history lists gold, silver and fixed-cost fişler side by side,
+ * and the history of several drawers lists blocks of different drawers: a leg is "here" when it is on
+ * the drawer of the block it belongs to.
  */
-export interface TransactionRowContext extends Omit<LegRowContext, 'metal'> {
+export interface TransactionRowContext extends Omit<LegRowContext, 'metal' | 'vaultId'> {
   /**
    * The zone {@link TransactionRow.dayKey} is worked out in: an offset such as `'+0300'`, as
    * `formatDate` takes it. Omitted — as the screen omits it, and as its date pipe does — it is the
@@ -174,11 +188,13 @@ function toTransactionRow(
   context: TransactionRowContext,
 ): TransactionRow {
   const metal = transaction.kind === null ? null : fineUnitOf(transaction.kind);
-  const rows = toLegRows(transaction.legs, { ...context, metal });
+  const rows = toLegRows(transaction.legs, { ...context, metal, vaultId: transaction.vaultId });
   const profit = readEarning(transaction);
 
   return {
     id: transaction.id,
+    vaultId: transaction.vaultId,
+    vaultName: transaction.vaultName,
     number: transaction.number,
     link: linkOf(transaction.link),
     kindLabel: kindLabelOf(transaction, context.t),
@@ -190,7 +206,9 @@ function toTransactionRow(
     profit,
     actor: transaction.legs.find((leg) => leg.actorFullName)?.actorFullName ?? null,
     note: noteOf(transaction.legs),
-    legs: rows.map(withDirection),
+    legs: rows.map((row, index) =>
+      withDirection(row, balanceAfterOf(transaction, transaction.legs[index], row, context)),
+    ),
     totals: profit === null ? null : totalsOf(rows, metal, context),
     entry: entryOf(transaction),
   };
@@ -259,9 +277,12 @@ function linkOf(link: VaultTransactionLinkDto | null): TransactionLink | null {
     case 'SaleDocument':
       return { route: ['/sales', link.id], counterpart };
     case 'VaultTransfer':
-      return { route: ['/my-vault/transfers', link.id], counterpart };
-    case 'CustomerStatement':
-      return { route: ['/customers', link.id, 'statement'], counterpart };
+      return { route: ['/my-vault/transfers'], queryParams: { detail: link.id }, counterpart };
+    // The card itself: its ledger tab is the ekstre, which is no longer a page of its own.
+    case 'CounterpartyStatement':
+      return { route: ['/counterparties', link.id], counterpart };
+    case 'StockPurchase':
+      return { route: ['/stock-purchases', link.id], counterpart };
   }
 }
 
@@ -280,7 +301,7 @@ function noteOf(legs: readonly LegDto[]): string | null {
   return notes.size === 0 ? null : [...notes].join(' · ');
 }
 
-function withDirection(row: LegRow): TransactionLeg {
+function withDirection(row: LegRow, balanceAfter: string | null): TransactionLeg {
   const incoming = row.direction === 'in';
   const sign = incoming ? '+' : '−';
 
@@ -288,7 +309,33 @@ function withDirection(row: LegRow): TransactionLeg {
     ...row,
     signedQuantity: row.quantity === null ? null : `${sign}${row.quantity}`,
     quantityTone: signToneClass(incoming ? 1 : -1),
+    balanceAfter,
   };
+}
+
+/**
+ * The balance the server worked out for this leg, or null for a leg that did not touch this drawer.
+ *
+ * <p>A movement block's legs are matched by their own id — the server counts after each movement, so a
+ * cancelled transfer reads as the debit and then the return. A fiş's legs come from its document and
+ * have no movement to be matched to; the server counts one figure per valuable, so they are matched by
+ * the valuable, and a fiş that took two ₺ tenders shows that one figure twice.</p>
+ */
+function balanceAfterOf(
+  transaction: VaultTransactionDto,
+  leg: LegDto,
+  row: LegRow,
+  { namer }: TransactionRowContext,
+): string | null {
+  if (row.place !== null || leg.asset === null) return null;
+
+  const held =
+    transaction.balancesAfter.find((b) => b.legId === leg.id) ??
+    transaction.balancesAfter.find(
+      (b) => b.legId === null && b.asset.assetKey === leg.asset?.assetKey,
+    );
+
+  return held ? namer.quantity(valuableRefOf(leg.asset.kind, leg.asset), held.quantity) : null;
 }
 
 /** Both sides or nothing: one side's total beside a blank would be half a subtraction. */
@@ -313,18 +360,9 @@ function totalsOf(
  * way the heading's date pipe works it out.</p>
  */
 export function groupByDay(rows: readonly TransactionRow[]): TransactionDay[] {
-  const days: { key: string; occurredAt: string; rows: TransactionRow[] }[] = [];
-
-  for (const row of rows) {
-    const key = row.dayKey;
-    const open = days.at(-1);
-
-    if (open?.key === key) {
-      open.rows.push(row);
-    } else {
-      days.push({ key, occurredAt: row.occurredAt, rows: [row] });
-    }
-  }
-
-  return days;
+  return groupRuns(rows, (row) => row.dayKey).map(({ key, rows: ofDay }) => ({
+    key,
+    occurredAt: ofDay[0].occurredAt,
+    rows: ofDay,
+  }));
 }

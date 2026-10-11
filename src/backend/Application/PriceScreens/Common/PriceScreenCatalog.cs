@@ -50,9 +50,20 @@ public sealed record PriceScreenLine(
 /// <para><b>One list for all three readers</b> — the prices a board draws, the checklist the edit dialog
 /// offers and the keys the update validator accepts — so a line cannot be offered and then refused, or
 /// accepted and then never priced.</para>
+///
+/// <para><b>A board carries less than the counter trades.</b> Every karat of gold is on the list, because a
+/// shop may want 18 ayar on its wall; <b>Reşat and Hamit are not</b>
+/// (<see cref="PriceScreenLines.CoinsOffTheBoard"/>). Which lines a screen shows by default is
+/// <see cref="PriceScreenDefaults"/>'s. The counter still takes in whatever the board leaves off.</para>
 /// </remarks>
 public sealed class PriceScreenCatalog(PriceBoardCatalog catalog)
 {
     public async Task<IReadOnlyList<PriceScreenLine>> AllAsync(CancellationToken cancellationToken) =>
-        [PriceScreenLine.PureGold, .. (await catalog.AllAsync(cancellationToken)).Select(PriceScreenLine.Of)];
+        [
+            PriceScreenLine.PureGold,
+            .. (await catalog.AllAsync(cancellationToken)).Where(CanBeOnABoard).Select(PriceScreenLine.Of),
+        ];
+
+    private static bool CanBeOnABoard(PriceBoardEntry entry) =>
+        entry.CoinCode is not { } code || !PriceScreenLines.CoinsOffTheBoard.Contains(code);
 }

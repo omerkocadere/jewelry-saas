@@ -27,4 +27,16 @@ public static class ReportWindows
     /// sent enough. The hourly window is different — that one is printed in a label, so it travels.</para>
     /// </remarks>
     public const int DailyDays = 400;
+
+    /// <summary>
+    /// The Unix epoch as a calendar date — the day both daily series count their days from.
+    /// </summary>
+    /// <remarks>
+    /// <b>A day is bucketed as a count of days from the epoch, never as <c>.Year</c> / <c>.Month</c> /
+    /// <c>.Day</c>.</b> On a <c>DateTimeOffset</c> those translate to <c>DATEPART</c>, which reads the
+    /// clock the row was stamped with, while <c>DATEDIFF</c> from the epoch counts in UTC — and UTC is
+    /// what every window either series is cut on and summed over is. The whole account is on
+    /// <c>MeasuredSale.MonthIndex</c>.
+    /// </remarks>
+    public static readonly DateOnly EpochDay = DateOnly.FromDateTime(DateTime.UnixEpoch);
 }

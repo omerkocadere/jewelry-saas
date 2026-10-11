@@ -20,18 +20,19 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 9, 29, 11, 0, 0, TimeSpan.Zero);
 
-    /// <summary>No screen chooses the lines, so every one the counter prices is on it — a coin no TV lists included.</summary>
+    /// <summary>
+    /// No screen chooses the lines, so the board shows the ones a new screen would: has, gram altın, 22 and 14
+    /// ayar, silver — and not the karats and coins a TV has to tick on purpose.
+    /// </summary>
     [RequiresDockerFact]
-    public async Task TheShopsPeople_SeeEveryLineTheCounterPrices()
+    public async Task TheShopsPeople_SeeTheLinesANewScreenShows()
     {
         var (us, _) = await SeedAsync(currencies: false);
 
         var board = await AskAsync(FakeCurrentUser.OnTenant(us));
 
         var keys = board.Rows.Select(row => row.AssetKey).ToList();
-        Assert.Contains("BAR:24", keys);
-        Assert.Contains("SCRAP:14", keys);
-        Assert.Contains("SBAR:999", keys);
+        Assert.Equal([PriceScreenLines.PureGoldKey, "GOLD:24", "GOLD:22", "GOLD:14", "SBAR:999"], keys);
         Assert.All(board.Rows, row => Assert.Equal((FixedValuation.Buy, FixedValuation.Sell), (row.Buy, row.Sell)));
     }
 
@@ -122,6 +123,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
                 user,
                 new TenantRatesVersion()
             ),
+            StubGoldCoinCatalog.Empty,
             new FixedTimeProvider(Now)
         );
 

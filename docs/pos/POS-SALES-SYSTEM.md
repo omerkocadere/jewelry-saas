@@ -1,14 +1,18 @@
 # POS & Sales Documents
 
-**Last Updated**: September 17, 2026
+**Last Updated**: October 3, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
 
 > For the drawers it moves, see [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md).
-> For the ledger it posts to, see [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md).
+> For the ledger it posts to, see [COUNTERPARTY-CURRENT-ACCOUNT.md](COUNTERPARTY-CURRENT-ACCOUNT.md).
 > For `ValuableRef` and the fineness arithmetic, see
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+> For goods bought by weight from a supplier, which is not a fiş, see
+> [STOCK-PURCHASES.md](STOCK-PURCHASES.md).
+> For the invoice engine a fiş's invoice goes through — modes, the live lock, what is stored — see
+> [IKAS-INTEGRATION.md § Phase 2](../marketplace/IKAS-INTEGRATION.md#phase-2--payflex-e-invoicing).
 
 ---
 
@@ -23,8 +27,9 @@ was left between the two.
 7. [What a fiş earned](#what-a-fiş-earned)
 8. [What a seller may agree to](#what-a-seller-may-agree-to)
 9. [Money & metal invariants](#money--metal-invariants)
-10. [Things that will bite](#things-that-will-bite)
-11. [Where things live](#where-things-live)
+10. [Invoicing a fiş](#invoicing-a-fiş)
+11. [Things that will bite](#things-that-will-bite)
+12. [Where things live](#where-things-live)
 
 ---
 
@@ -68,7 +73,7 @@ perfectly valid number.
 Two refusals follow from it:
 
 - **`CurrentAccountAmount ≠ 0` requires a customer.** Veresiye with nobody's name on it is a debt the
-  shop cannot collect. `SaleErrors.CustomerRequiredForCredit` (400); `SaleDocument.Complete` throws if
+  shop cannot collect. `SaleErrors.CounterpartyRequiredForCredit` (400); `SaleDocument.Complete` throws if
   a second caller ever skips the handler.
 - **A document with no lines at all is not a document.** `SaleErrors.Empty` (400). Tenders with no
   items is an ordinary purchase and items with no tenders an ordinary veresiye; only an empty basket
@@ -121,7 +126,7 @@ typed figure grows the balance by money that never arrived *and* books those lir
 smaller sum, quietly improving the average every payout is measured against.
 
 **Two queries produce them, and both fold through `TenderBreakdown`.** `GetSalesSummaryQuery` answers
-for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
+for a period and one drawer or one store; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
 drawer list asks once rather than once per card. The fold is shared because a day that read two ways on
 two screens is a day nobody can reconcile.
 
@@ -233,9 +238,15 @@ vocabulary, their buttons and their pricing:
 - **One grid, one tray** (`CounterTray`) — a kind button opens a tray of that kind's tiles under the
   grid, and a tap adds the line: a coin per tap, a weight or an amount typed in the box a tile opens.
   No dialog, and the basket stays on screen. The giving side offers `GIVEN_VALUABLE_KINDS`, the taking
-  side every `ValuableKind` plus the two payment rails (Kart, Havale) **after** them; a rail opens its
-  dialog instead of a tray. The drawer dialogs (movement, transfer, count line) use the same
-  `KindButtons` and palette, so a valuable is picked one way everywhere.
+  side every `ValuableKind` the counter trades (all but `GoldJewelry`, which no `TenderKind` is made
+  of) plus the two payment rails (Kart, Havale) **after** them; a rail opens its
+  dialog instead of a tray — and takes no rate lock doing it: money in the fiş's own currency has no
+  price to ask. Saved as the basket's first line, it is what the basket takes its own lock for, as
+  the line lands. Turned to another currency while it is open over an empty basket, it asks for a
+  lock of its own — a dialog there is never shown one that was left behind; under lines it asks for
+  nothing and is shown the basket's own (`SaleDraft.lineLock`; `VALUABLES-AND-VALUATION.md` § 3c).
+  The drawer dialogs (movement, transfer, count line) use the same `KindButtons` and palette, so a
+  valuable is picked one way everywhere.
 - **The fiş follows the width, the tiles never move.** The trays only add; both baskets' lines are
   always read together in the fiş. A phone shows one tray at a time behind a switch with the fiş under
   it, and folds the settlement into a bar at the bottom; from `lg` both trays are on screen and the
@@ -247,30 +258,58 @@ vocabulary, their buttons and their pricing:
 - **One mark per basket** (`BASKET_TONE`) — an arrow for which way the goods move and a decorative
   `category` hue, the same on the tray, its section of the fiş and the phone's switch. Never red or
   green: on this screen those are "Kalan"'s, where they say who owes whom.
-- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold: a shop
-  takes scrap in to melt it and does not hand it back over the counter, so that button could only ever
-  open a tray nobody wanted. It still leaves a drawer — to a refinery or
-  another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.
-  This is the one place the two grids deliberately differ.
+- **Gold is taken at any karat and given at 24 ayar only.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS`
+  less GoldJewelry, which goes on no fiş on either side; the giving tray's gold holds the one tile, gram
+  altın (`purityOptionsFor(kind, handedOut)`, `GRAM_GOLD_KARAT`). A shop takes the other karats in to melt
+  them and hands them back only as finished pieces, which are barcoded stock — so the server refuses a
+  giving line of any other karat (`Valuable.OnlyGramGoldIsHandedOut`, `SaleItemInputValidator`). Gold of
+  another karat still leaves a drawer — to a refinery or another branch — as a `Withdrawal` or a
+  `TransferOut`, so nothing is trapped. This is the one place the two baskets deliberately differ.
 - **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
   one side of the counter and another on the other.
 - **One shape per substance, one tone per metal** (`kindIcon` + `kindTone`, and the rails' own pair in
-  `sale-draft.ts`) — a bar is a bar and hurda is hurda, so the glyph answers "what is this" and the
+  `sale-draft.ts`) — metal by weight is an ingot, so the glyph answers "what is this" and the
   colour answers "which metal". Splitting the glyph instead would claim gold and silver bars are
   different objects; keeping them identical without the tone is what made "Gram Altın" and "Gram
   Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
   movements list paints icons muted — takes the shape and leaves the tone.
 - **One price board per side** (`GET /api/Valuations/board`, `injectPriceBoard`) — one unit of every
-  valuable a tile can show, through the same `IValuationService` door as the single quote, loaded with
-  the screen and refreshed every fifteen seconds while a tray is open. A failed board is said in the
-  tray with its retry and never toasted — a feed that stays down would toast every refresh. The line
-  dialogs keep the single quote (`injectValuableQuote`) with the same refresh.
+  valuable a tile can show, through the same `IValuationService` door as the single quote, read on the
+  basket's rate lock as a tray of that side opens — once per lock, and never for a lock no tray is
+  opened on (`VALUABLES-AND-VALUATION.md` § 3c). Nothing asks it again on a timer: on a lock the answer
+  cannot change. A failed board is said in the tray with its retry, never toasted, and asked again
+  when the tray is next opened. The line dialogs keep the single quote (`injectValuableQuote`) on the
+  same terms: one request per question per lock, and a price that could not be read — its request
+  failed, or the lock it would be asked on would not open — is said under the price box, "Fiyat
+  alınamadı." with a retry that asks again for whichever it was; never as "Kur yok — fiyatı elle
+  girin", which is kept for a server that answered that nothing quotes the valuable.
 
 **A tap never adds a line at zero.** A tile the board has no price for (feed down, unquoted coin) opens
 the line dialog already naming that valuable and count (`start`), for the seller to price. A tile
 tapped again grows the first per-unit line of that valuable and **keeps the price it was agreed at**
 (`SaleDraft.enterItem` / `enterTender`); a `Lot` line is passed over, and counter cash never lands on a
 card or wire line. Prices are argued on the row — its pencil reopens the dialog.
+
+**Nor does a scan.** A barcoded piece the basket's lock cannot price (the feed is silent, so the server
+answers no price at all — `null`, never a 0 standing in for one) is not put in at ₺0,00, a line that could
+be completed with no floor on the server under it. Every refusal of the scan path still comes first
+(duplicate, state, store, fiş kind, the held lock); then `SaleDraft.enterPiece` answers `needsPrice` and
+`ProductLineDialog` opens on an empty box, with no label and no suggestion. Saved, the piece goes in at
+the typed price with `labelPrice: null`; closed, nothing was added. A product line with no label never
+takes a price of zero — a labelled piece an owner gives away still may.
+
+**That question takes its turn and keeps it.** The reader is silenced while a dialog is up, but only as a
+code is accepted; one already queued or in flight arrives all the same. So a scanned piece is judged only
+once no dialog of the till is open — a line dialog or the owner's loss question — against the basket as
+it is by then, as if it had just been scanned; and the scan that asks a price does not settle until its
+dialog has closed, saved or not, so the scanner's queue holds whatever was swept after it
+(`PieceScanFlow`, `whenFalse`). A second piece swept behind an unpriced one used to take the
+question's place — the first gone with nothing said — or land in the basket behind it. A basket that is
+being sealed takes no piece either: while a fiş is on its way the reader is silent and a piece already on
+its way waits exactly as it waits behind a dialog (`PosScreen.takesNoPiece`), to be judged against the
+basket there is once the fiş has been answered — it used to land between the command being built and the
+basket being reset, and was wiped with the lines that were sold, or sold under a loss question that never
+listed it.
 
 **A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
 `LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
@@ -317,10 +356,10 @@ the taking tray and the tender dialog are given no stock at all.
 4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
    balance row, **in the register the seller chose** — see below.
 
-**`Product.Sold*` is deliberately duplicated.** Every sales report, the pulse panel and the sales
-calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all
-of them keep working unchanged; moving reporting onto `SaleDocument` is its own job, and doing it
-halfway would leave two half-right answers.
+**`Product.Sold*` is a copy, and no figure of sales reads it.** The sales report and its sold-items
+list read the goods lines of completed fişler (`SoldLines`), the same documents every other report
+here counts. The stamp is what the product screens print — sold, for how much, by whom — and what the
+stock report's selling rate counts.
 
 **The sale is reported after the commit, never beside step 2.** `ProductSoldRecorder` carries the
 `ProductsSold` counter and the `PROD-SOLD` log line. It runs from `Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
@@ -355,6 +394,13 @@ statement should read, with `SourceId` naming the fiş.
 fiş put into it. That is not a bug — the shop settles it with its own movement, because the alternative
 is a balance claiming metal that is not there. It is judged on the drawer's net: the reversals go
 through `VaultPosting.ApplyAllAsync`, every arrival before any departure.
+
+**It can also fail with `CurrentAccount.Reversal.AccountClosed` (409)** when the fiş posted to a card
+that has since been deleted. A card goes only at a zero balance and takes its account with it (closed,
+not removed); a reversal posted there would be a debt on a card no screen opens. The ledger's
+reversals go through `LedgerPosting.ReverseAsync`, which refuses it, and the whole cancellation rolls
+back. An entry the ledger once stored as 0,00 is skipped there rather than failing: there is nothing
+in it to undo.
 
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
@@ -398,15 +444,16 @@ document is written. **A fiş of nothing but banknotes is a gold fiş**: changin
 is a gold dealer's trade and its margin is has altın.
 
 **Per-leg has value** (`FineValuation`, pure — no rate fetched, no tenant read; every leg of one
-document is measured against one `ValuationBoard` snapshot, read once by `Valuer`):
+document is measured against one `ValuationBoard`, built by `Valuer.DocumentBoardAsync` from the basket's
+rate lock — see `VALUABLES-AND-VALUATION.md` § 3c):
 
 | Leg | Has value |
 | --- | --- |
 | Barcoded product | `(İşçilik + Milyem) × NetGram` — no rate in the expression, gold or silver alike |
 | Sarrafiye | Count × the shop's çarpan for that coin, or the catalog default |
-| Hurda | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
-| Bullion (gram altın / gümüş külçe) | Grams × the shop's çarpan for that hallmark, or the hallmark itself |
-| Cash | Amount ÷ the fiş's own metal rate — the shop's own has fiyatı where it has set one, otherwise has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one |
+| Gold (hurda, gram altın) | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
+| Silver bar (gümüş külçe) | Grams × the shop's çarpan for 999, or the hallmark itself |
+| Cash | Amount ÷ the fiş's own metal rate on the basket's rate lock — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one. Never the shop's own has fiyatı, which counts holdings only |
 | Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
 | Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
 
@@ -433,18 +480,14 @@ not folded in as an expense.
 never rewritten, but the fiş detail, the fiş list and Kasa Hareketleri all check the cancellation first
 and print nothing — matching the reports, which count completed fişler only.
 
-**The sales report counts a sold piece at the has its sale sealed, read off the piece's own row.**
-`Product.SoldFineValue` is written by `Product.MarkSold` when the fiş is completed, and
-`SaleDocumentItem.FineValue` holds the same figure on the document — both come from one call
-(`FineValuation.OfProduct` is `ProductCost.FineOf`). The report reads the row alone, with no join: the
-`CoverWorkmanshipAndSealSoldHasOnTheRow` migration copied the leg's figure onto every sold row that
-predated the column. The two cannot disagree — `MarkAsAvailableCommand` refuses a piece a completed
-document holds, so the only road back to the shelf is cancelling the fiş, which clears the row's seal.
+**The sales report counts a sold line at the has its fiş sealed** — `SaleDocumentItem.FineValue`, in
+the fiş's own register: a ring's `(milyem + işçilik) × net gram`, a çeyrek's has çarpanı.
+`Product.SoldFineValue` holds the same figure for a barcoded piece — both come from one call
+(`FineValuation.OfProduct` is `ProductCost.FineOf`) — and the report does not read it.
 
-Neither is recomputed from the card, so an edit to that card cannot restate a closed sale. A sale with no
-seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a sale predating both
-seals, and a card nobody finished — a missing ayar, gram or işçilik leaves both unvalued, since they are
-one call.
+Never recomputed from the card, so an edit to that card cannot restate a closed sale. A line with no
+seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a card nobody
+finished — a missing ayar, gram or işçilik — and a coin the catalog no longer carries.
 
 **Neither seal carries a register, so the register is frozen instead.** Both are bare figures and the
 report reads `Product.MetalType` live to decide whether a sale counts as has altın or has gümüş, so
@@ -485,11 +528,28 @@ question returns on the next attempt.
 **One number because a seller memorises it.** Per-category would have to be looked up, looking up means
 printing it, and the screen it would print on is the one a customer can read.
 
+**The floor is worked from the label as printed.** A piece's label is its cost plus the margin, rounded to
+the kuruş (`ValuationMath.RoundMoney`) — the figure the product screen and the till print — and
+`PriceLines.ForProduct` hands `SalePolicy` that same figure. `SalePolicy.FloorUnder` then rounds
+`label × (1 − latitude)` down to the kuruş, exactly as `SellerLimits.floorUnder` does on the till, so the
+floor a seller reads is the floor the server holds. Worked from the unrounded label the two came a kuruş
+apart at any latitude above zero — 12.467,114 at 10% is ₺11.220,40 unrounded and ₺11.220,39 from the
+printed ₺12.467,11 — and a seller who typed the floor on the screen was refused. At zero latitude the
+floor is the printed label itself.
+
 **An owner is not bound by it.** Under the latitude sits a red line — a piece below its cost, metal
 above the fine content it carries — and there staff are refused while an owner is asked and may resend
 with `AcceptLoss`. The software does not overrule the shop's own commercial decisions, the same stance
 `SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
 silently.
+
+**Both red lines are compared in money.** The cost of a piece and the fine metal of a purchase are rounded to the
+kuruş by `ValuationMath.RoundMoney` before a price is measured against them, so a price is under cost (or
+over the metal) only by a kuruş or more. A zero-margin piece is labelled with its cost rounded to the
+kuruş; compared with the cost at full precision, a label that rounded down read as a loss of ₺0,0024 —
+an owner was asked to confirm it and staff were refused. Sold at its printed label, a piece is never "under
+cost" by the fraction the label's own rounding dropped. `Crossed`, which the owner's dialog prints as
+"Maliyet", is that same money figure.
 
 **Selling a piece means sending a fiş.** The price guard lives inside `CompleteSaleDocumentCommand`, so
 any new way of selling a piece sends that command rather than stamping the product. A control one path
@@ -516,6 +576,22 @@ cost. `PriceRuling.Crossed` carries the cost itself and is written by one factor
 reach under `isOwner` alone, which is the whole of why it is safe to send. It rides to the client in
 `Error.Extensions` as a per-line list rather than inside the sentence, so the screen names each line
 from its own basket row and formats the figures in the reader's locale.
+
+**The price is judged last, so a request that passes it is a sale.** `CheckPrices` runs after every
+other refusal the fiş can meet — the customer a credit needs, their account, the residual's register,
+the drawer's own stock — and just before the commit; a refusal rolls the whole transaction back. Judged
+first, as it was, a seller could send an unsellable fiş at a series of prices and read the answer: below
+cost a latitude refusal, at or above it "a customer is needed for credit" — two answers that wrote
+nothing, enough to binary-search a piece's cost, and so its işçilik, whenever the latitude floor sits
+under the cost (latitude > margin ÷ (1 + margin)). **What remains is the rule itself, kept on purpose:**
+staff are refused below cost, so a refusal still says "the cost is above this price". The cost can be
+narrowed only from below, one refusal at a time, and pinned only by selling the piece at or above it, on
+a fiş under the seller's name. See [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
+
+**A barcoded piece with no label never goes for ₺0,00** (`Sale.Price.UnlabelledPieceAtZero`). With no rate
+to price it by, it has neither a label nor a cost, so the policy holds its price to nothing — and a zero
+there is a box nobody typed in. Refused for every role; a labelled piece an owner gives away may still go
+for nothing.
 
 **Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
 its melt, and capping it at melt refuses every coin the shop buys.
@@ -549,7 +625,65 @@ does not add up.
 10.800'den"), so that is the editable field; the total follows.
 
 **A `Product` row is one physical piece.** Its line quantity is fixed at 1 and the input's is ignored;
-a second line for the same product is the same ring sold twice and is refused.
+a second line for the same product is the same ring sold twice and is refused. Two tills selling it at
+once are refused too: `Product.State` is a concurrency token, so the later save gets the retryable
+409 and its retry says the piece is sold. The same token refuses a product-screen write that a sale
+overtook — an edit, a move, a trash or a restore answers `Product.Conflict.StateChanged` (409), never
+a 500.
+
+**One fiş per basket.** The fiş stores the basket's `RateLockId` under a unique `(TenantId, RateLockId)`
+index, and the client opens a new lock only after a fiş is written. A request sent again — a phone that
+lost the response, a commit replayed by the execution strategy, two overlapping taps — is answered with
+the fiş already written, never with a second one.
+
+---
+
+## Invoicing a fiş
+
+A sale fiş gets one e-Arşiv / e-Fatura per invoicing mode, by a button — on the fiş, on its card in the
+fiş list, on its entry in the customer's ledger — and by nothing else. Only what a fiş adds to the
+engine is here; the modes, and a real invoice standing in all of them, are the engine's
+([IKAS-INTEGRATION.md § Rules](../marketplace/IKAS-INTEGRATION.md#rules)).
+
+- **One rule says what a plain sale is** (`SaleInvoiceRules`): completed, a customer on it, in TRY,
+  nothing taken in goods, something sold. The issue and the badge on all three read paths ask that one
+  rule, so no screen offers what the issue would refuse. **Purchases, exchanges and scrap are not
+  invoiced, and no automatic run invoices fişler** — deliberately not built.
+- **Why a sale gets no invoice is said in one place**: on the fiş's own screen, to whoever issues, of a
+  sale that stands (`SaleInvoiceBadgeDto.Refusal` — no customer, goods taken in exchange, another
+  currency). The lists say nothing of an invoice there will not be, and neither does a purchase or a
+  cancelled fiş.
+- **The fiş's kind picks how it is taxed** (`SaleInvoiceDraft.SchemeOf`): gold is special base 805,
+  silver 808, a fixed-cost fiş a standard invoice with a line per item — each one piece, as a product row
+  is; `StandardPlan` refuses any other quantity rather than send it as one unit. **Gram altın is invoiced like
+  coin and jewellery, under 805** — the owner's decision — and named "Külçe Altın" there, the tax code's own
+  word; the app says gram altın everywhere else. The scheme is not the issuer's to change; a gold
+  piece priced at a fixed cost rings on a fixed-cost fiş and gets a standard invoice.
+- **The share and the VAT rate are the issuer's, per invoice.** The shop's share and 20% are where the
+  dialog starts; the rate is one of `TaxSchemes.AllowedVatPercents`. The request carries those two
+  numbers and nothing else — every figure is worked out on the server, by the rule that issues it.
+- **The total is the goods'.** A cash line in the items basket — change, a currency handed back — is
+  not invoiced, and neither is a card commission the customer bore.
+- **The buyer is the fiş's customer, as their card reads at that moment** — when it is issued, and
+  again when a demo PDF is drawn: the invoice keeps nobody. No TCKN is `11111111111`; a company's card
+  needs a 10- or 11-digit tax number or the fiş is refused — at the issue only: an invoice already
+  issued is drawn whatever its card has lost since. The card has no district; the invoice prints "-".
+- **All five endpoints are the supervisor's, the reads included** (`CanManageStorePolicy`): the PDF
+  carries the buyer's identity. Which fiş is the drawer's question (`VaultAccess`), as on the fiş
+  screen. A seller is told only that a fiş was invoiced (`SaleInvoiceBadgeDto`) — and on the ledger,
+  which lists every store's fişler, a fiş the reader could not open carries no badge at all.
+- **A fiş paid in full leaves nothing on the customer's ledger**, so it is invoiced from the fiş or the
+  list; only a veresiye fiş has an entry to carry the button.
+- **Cancelling an invoiced fiş does not cancel its invoice.** The fiş is reversed like any other, the
+  invoice stays, and the confirm says so. Cancelling or returning an invoice is not built: it is done at
+  PayFlex.
+- **Outside the demo, a person's fiş needs the PayFlex account's counter prefix** — refused by the
+  preview, before PayFlex is asked anything. A company's may be an e-Fatura, numbered from another
+  prefix, and is left to the issue. What PayFlex's test service takes of a counter sale is in
+  [PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service).
+
+For the accountant, before the first real one: gram altın under 805 rather than exempt (230); a flat share
+standing in for the KDV 23 base, and the same share for silver; `11111111111` for a buyer with no TCKN.
 
 ---
 
@@ -601,12 +735,14 @@ a second line for the same product is the same ring sold twice and is refused.
 | Bank accounts (a `Vault` of kind `Bank`) | `Domain/Vaults/`, `Application/BankAccounts/` |
 | Card commission rates | `Domain/Banking/` |
 | Handlers | `Application/Sales/`, `Application/BankAccounts/` |
+| A fiş's invoice: the rule, the draft, the badge | `Application/Sales/Invoicing/` |
 | Drawer posting, shared with manual movements | `Application/Vaults/Common/VaultPosting.cs` |
 | Live price for a line; one unit of everything for the trays | `Application/Valuables/ValueValuable/`, `GetPriceBoard/` |
 | Endpoints | `Api/Endpoints/Sales.cs`, `BankAccounts.cs`, `Valuations.cs` |
 | POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
+| The invoice chip and dialog, shared with the customer's ledger and the ikas drawer | `shared/invoicing/` |
 | Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
-| Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
+| Live price and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
 | Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
 | A basket's buttons, tray and price board | `features/pos/shared/counter-tray/`, `price-board.ts` |
 | Kind buttons, tiles and the amount box — shared with the drawer dialogs | `shared/valuables/kind-buttons/`, `valuable-palette/`, `valuable-quick-add/` |
@@ -614,7 +750,8 @@ a second line for the same product is the same ring sold twice and is refused.
 | "Kasada ne var" — the header trigger and the panel it opens | `features/pos/shared/vault-contents-drawer/` |
 
 **Cache:** the documents are never cached — a seller refreshes the list while working. Completing or
-cancelling invalidates `CacheTags.SalesReport` and `CacheTags.TenantReport`, because step 2 above moves
-`Product.Sold*`, and `CacheTags.ProfitReport`, which reads `SaleDocuments` and its lines directly. See
+cancelling invalidates `CacheTags.SalesReport`, because a fiş starts or stops being a sale and the sales
+report reads completed fişler; `CacheTags.TenantReport`, because step 2 above moves a piece on or off the
+shelf; and `CacheTags.ProfitReport`, which reads `SaleDocuments` and its lines directly. See
 [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md). `CacheTags.BankAccounts` covers the one lookup that is
 cached.

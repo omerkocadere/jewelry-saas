@@ -1,7 +1,7 @@
 import { PercentPipe } from '@angular/common';
 import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, FinePipe, fineUnitKey, type MetalUnit } from '@shared/money';
+import { FinePipe, fineUnitKey, GramPipe, type MetalUnit } from '@shared/money';
 import { Explain } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { MeterGroup } from 'primeng/metergroup';
@@ -37,7 +37,7 @@ const SPLIT_METER_TOKENS = { meters: { size: '0.5rem' } };
  */
 @Component({
   selector: 'app-split-tile',
-  imports: [Card, Explain, FineGramPipe, FinePipe, MeterGroup, PercentPipe],
+  imports: [Card, Explain, FinePipe, GramPipe, MeterGroup, PercentPipe],
   templateUrl: './split-tile.html',
 })
 export class SplitTile {

@@ -1,9 +1,9 @@
 /*
-    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler ve karlari, kasa islemleri ve
-    hareketleri, cari hareketler ve bakiyeler. Tenant hic islem yapmamis gibi kalir.
+    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler, karlari ve faturalari, mal alislari,
+    kasa islemleri ve hareketleri, cari hareketler ve bakiyeler. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler, urun gorselleri, musteriler ve cari hesaplari, AI Studio, magazalar, kasalar,
-    kasa yetkileri, hasa donusum carpanlari (hurda, kulce, sarrafiye) ve gunun has
+    kasa yetkileri, hasa donusum carpanlari (altin, gumus kulce, sarrafiye) ve gunun has
     fiyati, banka hesaplari, kart komisyonlari, abonelik, kullanicilar, kategoriler,
     envanter sayimlari, transfer talepleri.
 
@@ -17,7 +17,7 @@
     silmez. Rafa dondurseydi, gercekte satilmis bir parca vitrine geri dusurdu.
 
     CARI HESAPLAR KALIR, hareketleri ve bakiyeleri gider. Hesap musteriyle birlikte acilir
-    (CreateCustomerCommand) ve kredi limitini tasir; tahsilat, ekstre ve limit ekranlari
+    (CreateCounterpartyCommand) ve kredi limitini tasir; tahsilat, ekstre ve limit ekranlari
     hesabi olmayan musteriyi "bulunamadi" diye reddeder. Musteri kalip hesabi gitseydi,
     reset sonrasi hicbir musteriye tahsilat girilemezdi.
 
@@ -79,10 +79,23 @@ DELETE i FROM SaleDocumentItems i
     INNER JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
     WHERE d.TenantId = @TenantId;
 
+-- Fisin faturasi fise bagli (FK); fisten once gider. ikas siparis faturalari (SaleDocumentId NULL)
+-- fis gecmisi degildir ve kalir: silinirse o siparisler yeniden kesilmeye acik hale gelir.
+-- Ayarlari (InvoicingSettings) kalir.
+DELETE FROM Invoices WHERE TenantId = @TenantId AND SaleDocumentId IS NOT NULL;
+
 DELETE FROM SaleDocuments WHERE TenantId = @TenantId;
 
 -- Fis numarasi sayaci da sifirlanir; yoksa yeni tenant 2026-00024'ten baslar.
 DELETE FROM SaleDocumentCounters WHERE TenantId = @TenantId;
+
+-- ── Mal alislari ────────────────────────────────────────────────────────────
+-- Tedarikciden agirlikla alinan mal: cekmeceye giren miktar ve cariye yazilan borc asagida
+-- silinen kasa ve cari kayitlaridir; belgenin kendisi kalsaydi hicbir hareketi aciklamazdi.
+DELETE l FROM StockPurchaseLines l
+    INNER JOIN StockPurchases p ON p.Id = l.StockPurchaseId
+    WHERE p.TenantId = @TenantId;
+DELETE FROM StockPurchases WHERE TenantId = @TenantId;
 
 -- ── Kasa ────────────────────────────────────────────────────────────────────
 DELETE FROM VaultTransferItems WHERE TenantId = @TenantId;
@@ -122,6 +135,8 @@ COMMIT TRANSACTION;
 
 -- ── Sonuc ───────────────────────────────────────────────────────────────────
 SELECT 'SaleDocuments          ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @TenantId;
+SELECT 'Invoices (fis)         ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @TenantId AND SaleDocumentId IS NOT NULL;
+SELECT 'StockPurchases         ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @TenantId;
 SELECT 'SaleDocumentCounters   ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocumentCounters WHERE TenantId = @TenantId;
 SELECT 'VaultTransactions      ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @TenantId;
 SELECT 'VaultMovements         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @TenantId;
@@ -134,7 +149,7 @@ SELECT 'Notifications          ' + CAST(COUNT(*) AS varchar(10)) FROM Notificati
 SELECT '';
 SELECT 'Urunler (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId;
 SELECT 'Fissiz satilmis urun   ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
-SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @TenantId;
+SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Counterparties WHERE TenantId = @TenantId;
 SELECT 'Cari hesap (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @TenantId;
 SELECT 'Kasalar (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Vaults WHERE TenantId = @TenantId;
 SELECT 'AI Studio (duruyor)    ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @TenantId;

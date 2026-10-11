@@ -18,7 +18,8 @@ interface ConfirmationConfig {
   rejectLabel: string;
   // Required: feedback & action
   successMessage: string;
-  operation: () => Observable<unknown>;
+  /** Handed what was typed into the reason box — `null` when there is none, or it was left empty. */
+  operation: (reason: string | null) => Observable<unknown>;
   // Optional: overrides
   icon?: string;
   messageHeader?: string;
@@ -27,6 +28,19 @@ interface ConfirmationConfig {
   onDismiss?: () => void;
   /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
   confirmPhrase?: string;
+  /** When set, the dialog asks why under its message. Answering is optional. */
+  reason?: ConfirmReason;
+}
+
+/**
+ * The "why" a confirm dialog may ask for beside its question — what a cancellation writes onto the
+ * lines that reverse it.
+ */
+export interface ConfirmReason {
+  /** Names the box. It is optional to fill, and the label is where that is said. */
+  label: string;
+  /** The most the server takes; the box stops there rather than let a save be refused for it. */
+  maxLength: number;
 }
 
 /** Options for actions that support an onSuccess callback (delete, remove). */
@@ -68,6 +82,11 @@ interface ConfirmCancelOptions {
   /** The accept button, naming what is taken back — "Fişi iptal et". */
   acceptLabel: string;
   onSuccess?: () => void;
+  /**
+   * Asks why it is being taken back, in a box under the message. Optional to answer: whatever is
+   * typed reaches the operation trimmed, and an empty box reaches it as `null`.
+   */
+  reason?: ConfirmReason;
 }
 
 @Service()
@@ -81,6 +100,7 @@ export class ConfirmDialogHelper {
   readonly #loading = signal(false);
   readonly #config = signal<ConfirmationConfig | null>(null);
   readonly #confirmPhraseInput = signal('');
+  readonly #reasonInput = signal('');
 
   /**
    * PrimeNG's Dialog declares `visible` as a `model()` and writes to it itself (Escape, the X, Back),
@@ -95,6 +115,7 @@ export class ConfirmDialogHelper {
   readonly loading = this.#loading.asReadonly();
   readonly config = this.#config.asReadonly();
   readonly confirmPhraseInput = this.#confirmPhraseInput.asReadonly();
+  readonly reasonInput = this.#reasonInput.asReadonly();
 
   /** True when no confirmPhrase is required, or the user's input matches it (case-insensitive, accent-sensitive). */
   readonly canAccept = computed(() => {
@@ -125,8 +146,14 @@ export class ConfirmDialogHelper {
    *
    * The reject button says "Vazgeç", not "İptal": "İptal" beside "İptal et" asks the jeweler which
    * one cancels.
+   *
+   * With {@link ConfirmCancelOptions.reason} it also asks why, and hands the answer to `operation`
+   * — the cancel endpoints take one, and it is what the reversing lines are described by.
    */
-  confirmCancel(operation: () => Observable<unknown>, options: ConfirmCancelOptions): void {
+  confirmCancel(
+    operation: (reason: string | null) => Observable<unknown>,
+    options: ConfirmCancelOptions,
+  ): void {
     this.showDialog({
       header: options.header,
       message: options.message,
@@ -137,6 +164,7 @@ export class ConfirmDialogHelper {
       acceptSeverity: 'danger',
       rejectLabel: this.#t('confirm.keepIt'),
       onSuccess: options.onSuccess,
+      reason: options.reason,
       operation,
     });
   }
@@ -176,11 +204,15 @@ export class ConfirmDialogHelper {
 
     this.#loading.set(true);
 
+    // Only a dialog that asked for a reason passes one on: the box is not drawn otherwise, so
+    // whatever the signal holds was typed for another question.
+    const reason = currentConfig.reason ? this.#reasonInput().trim() || null : null;
+
     // take(1) ensures the subscription completes after the first emission.
     // Defensive: operation() is typed as Observable<unknown> and may not always
     // be an HttpClient call — it could be any stream (Subject, timer, etc.).
     currentConfig
-      .operation()
+      .operation(reason)
       .pipe(
         take(1),
         finalize(() => this.#loading.set(false)),
@@ -189,6 +221,7 @@ export class ConfirmDialogHelper {
         next: () => {
           this.#visible.set(false);
           this.#confirmPhraseInput.set('');
+          this.#reasonInput.set('');
           this.toastHelper.success(currentConfig.successMessage, currentConfig.messageHeader);
           currentConfig.onSuccess?.();
         },
@@ -220,10 +253,16 @@ export class ConfirmDialogHelper {
     this.#confirmPhraseInput.set(value);
   }
 
+  /** Called from the template input event of the reason box. */
+  setReasonInput(value: string): void {
+    this.#reasonInput.set(value);
+  }
+
   // ============ PRIVATE ============
 
   private dismiss(): void {
     this.#confirmPhraseInput.set('');
+    this.#reasonInput.set('');
     this.#visible.set(false);
     this.#config()?.onDismiss?.();
   }
@@ -256,6 +295,7 @@ export class ConfirmDialogHelper {
   private showDialog(config: ConfirmationConfig): void {
     this.#config.set(config);
     this.#confirmPhraseInput.set('');
+    this.#reasonInput.set('');
     this.#visible.set(true);
   }
 }

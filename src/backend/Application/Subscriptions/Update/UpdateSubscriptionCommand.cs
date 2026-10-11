@@ -4,9 +4,8 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Application.Subscriptions.Update;
 
 /// <summary>
-/// Patch a subscription: change plan, billing cycle, seat count, monthly discount,
-/// and/or product-limit override in a single atomic operation.
-/// Null fields are ignored (keep existing). To clear a discount, pass <c>0</c>.
+/// Patch a subscription: change plan, billing cycle, seat count and/or product-limit override in a single
+/// atomic operation. Null fields are ignored (keep existing).
 /// Existing period snapshots are not modified.
 /// Downgrade follows the grandfather rule: existing data is preserved, new additions are blocked when over-limit.
 /// </summary>
@@ -15,7 +14,6 @@ public sealed record UpdateSubscriptionCommand(
     int? NewPlanId,
     BillingCycle? NewBillingCycle,
     int? NewSeatCount,
-    decimal? MonthlyDiscount,
     int? ProductLimitOverride
 ) : ICommand;
 
@@ -44,22 +42,14 @@ public sealed class UpdateSubscriptionCommandHandler(
         }
 
         var newCycle = request.NewBillingCycle ?? subscription.BillingCycle;
-        var newDiscount = request.MonthlyDiscount ?? subscription.MonthlyDiscount;
         var newProductLimitOverride = request.ProductLimitOverride ?? subscription.ProductLimitOverride;
         var newSeatCount = request.NewSeatCount ?? subscription.SeatCount;
 
-        // Sanity cap: a flat discount must never exceed gross monthly amount of the resolved plan/seat combo.
-        // Prevents typo blast radius (e.g. 5400 instead of 54) silently producing free service.
-        var grossMonthly = newSeatCount * newPlan!.PricePerSeat;
-        if (newDiscount > grossMonthly)
-            return Result.Failure(SubscriptionErrors.DiscountExceedsGross(newDiscount, grossMonthly));
-
         var planCycleChanged = newPlan != subscription.Plan || newCycle != subscription.BillingCycle;
         var seatCountChanged = newSeatCount != subscription.SeatCount;
-        var overridesChanged =
-            newDiscount != subscription.MonthlyDiscount || newProductLimitOverride != subscription.ProductLimitOverride;
+        var productLimitChanged = newProductLimitOverride != subscription.ProductLimitOverride;
 
-        if (!planCycleChanged && !seatCountChanged && !overridesChanged)
+        if (!planCycleChanged && !seatCountChanged && !productLimitChanged)
             return Result.Failure(SubscriptionErrors.UpdateNoChange);
 
         if (seatCountChanged)
@@ -71,9 +61,9 @@ public sealed class UpdateSubscriptionCommandHandler(
         }
 
         if (planCycleChanged)
-            subscription.UpdatePlan(newPlan, newCycle);
-        if (overridesChanged)
-            subscription.SetMonthlyDiscountAndProductLimit(newDiscount, newProductLimitOverride);
+            subscription.UpdatePlan(newPlan!, newCycle);
+        if (productLimitChanged)
+            subscription.SetProductLimitOverride(newProductLimitOverride);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await statusChangeNotifier.NotifyChangedAsync(request.TenantId);

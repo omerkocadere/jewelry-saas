@@ -5,7 +5,7 @@ using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -15,6 +15,7 @@ using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -54,21 +55,21 @@ public interface IApplicationDbContext
     DbSet<Payment> Payments { get; }
 
     // Customers and their running accounts (cari)
-    DbSet<Customer> Customers { get; }
-    DbSet<CustomerSpecialDate> CustomerSpecialDates { get; }
-    DbSet<CustomerMeasurement> CustomerMeasurements { get; }
-    DbSet<CustomerNote> CustomerNotes { get; }
-    DbSet<CustomerTag> CustomerTags { get; }
-    DbSet<CustomerTagLink> CustomerTagLinks { get; }
+    DbSet<Counterparty> Counterparties { get; }
+    DbSet<CounterpartySpecialDate> CounterpartySpecialDates { get; }
+    DbSet<CounterpartyMeasurement> CounterpartyMeasurements { get; }
+    DbSet<CounterpartyNote> CounterpartyNotes { get; }
+    DbSet<CounterpartyTag> CounterpartyTags { get; }
+    DbSet<CounterpartyTagLink> CounterpartyTagLinks { get; }
     DbSet<CurrentAccount> CurrentAccounts { get; }
     DbSet<CurrentAccountBalance> CurrentAccountBalances { get; }
     DbSet<CurrentAccountEntry> CurrentAccountEntries { get; }
 
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     DbSet<GoldCoin> GoldCoins { get; }
-    DbSet<TenantScrapRate> TenantScrapRates { get; }
+    DbSet<TenantGoldRate> TenantGoldRates { get; }
     DbSet<TenantCoinRate> TenantCoinRates { get; }
-    DbSet<TenantBarRate> TenantBarRates { get; }
+    DbSet<TenantSilverBarRate> TenantSilverBarRates { get; }
     DbSet<TenantFineRate> TenantFineRates { get; }
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
     DbSet<TenantPureGoldRate> TenantPureGoldRates { get; }
@@ -79,9 +80,9 @@ public interface IApplicationDbContext
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
-    // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
+    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }
-    DbSet<OrderInvoice> OrderInvoices { get; }
+    DbSet<Invoice> Invoices { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }
@@ -101,6 +102,10 @@ public interface IApplicationDbContext
     DbSet<SaleDocumentCounter> SaleDocumentCounters { get; }
 
     DbSet<CardCommissionRate> CardCommissionRates { get; }
+
+    // Stock purchases (mal alış) — goods taken in by weight from a workshop or a wholesaler
+    DbSet<StockPurchase> StockPurchases { get; }
+    DbSet<StockPurchaseLine> StockPurchaseLines { get; }
 
     // Transfer entities
     DbSet<TransferRequest> TransferRequests { get; }

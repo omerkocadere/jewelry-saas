@@ -7,8 +7,10 @@ import type { VaultRailTakingsDto, VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { valueOr } from '@core/utils/resource-value';
 import { RailTakings } from '@features/pos/shared/rail-takings/rail-takings';
+import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
@@ -52,6 +54,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
     LoadError,
     PageHeader,
     RailTakings,
+    RateLines,
     VaultContents,
     VaultMovementDialog,
   ],
@@ -76,6 +79,21 @@ export class MyVault {
   });
 
   protected readonly vaults = valueOr(this.resource, [] as VaultSummaryDto[]);
+
+  /**
+   * What the cash on the cards was divided by, once for all of them, one line per currency.
+   *
+   * <p>A union, not a contest: the server values every drawer of one answer on one board
+   * (`VaultSummaryMapper.MapAsync`), so each card that holds a currency carries the very same quote
+   * for it and there is no newer one to pick between.</p>
+   */
+  protected readonly rates = computed(() => [
+    ...new Map(
+      this.vaults()
+        .flatMap((vault) => vault.rates)
+        .map((rate) => [rate.currency, rate]),
+    ).values(),
+  ]);
 
   /**
    * The first load, and only that. A refresh keeps the cards on screen — their figures are a moment
@@ -138,8 +156,8 @@ export class MyVault {
    */
   protected readonly guideSections = computed(() =>
     this.session.canSeeEarnings()
-      ? ['whatIsAVault', 'inHas', 'cashFloats', 'actions', 'vaultChange']
-      : ['whatIsAVault', 'inHas', 'cashFloats', 'actions'],
+      ? ['whatIsAVault', 'inHas', 'actions', 'vaultChange']
+      : ['whatIsAVault', 'inHas', 'actions'],
   );
 
   /** Everything on the screen, again: the has figures move with the rate, the rails with the day. */
@@ -149,6 +167,9 @@ export class MyVault {
   }
 
   // ── Recording a movement ─────────────────────────────────────────────
+  /** The words beside a drawer's two icons — only where a card has room for them. */
+  protected readonly actionLabelsVisible = mediaQuerySignal(BREAKPOINT.atLeastLg);
+
   protected readonly dialogVisible = signal(false);
   protected readonly activeVault = signal<VaultSummaryDto | null>(null);
 

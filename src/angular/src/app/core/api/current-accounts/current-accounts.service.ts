@@ -13,14 +13,14 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
-  CurrentAccountStatementDto,
-  CustomerCreditStandingDto,
+  CounterpartyCreditStandingDto,
+  CurrentAccountBalanceTotalDto,
   ExportStatementParams,
+  GetBalanceTotalsParams,
   GetBalancesParams,
   GetEntriesParams,
-  GetStatementParams,
+  PaginatedListOfCounterpartyBalanceRowDto,
   PaginatedListOfCurrentAccountEntryDto,
-  PaginatedListOfCustomerBalanceRowDto,
   PostCurrentAccountEntryCommand,
   SetCreditLimitCommand,
   Stream,
@@ -141,19 +141,19 @@ export class CurrentAccountsService {
   /**
    * @summary Who owes the shop, with each debt aged
    */
-  getBalances<TData = PaginatedListOfCustomerBalanceRowDto>(
+  getBalances<TData = PaginatedListOfCounterpartyBalanceRowDto>(
     params?: GetBalancesParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getBalances<TData = PaginatedListOfCustomerBalanceRowDto>(
+  getBalances<TData = PaginatedListOfCounterpartyBalanceRowDto>(
     params?: GetBalancesParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getBalances<TData = PaginatedListOfCustomerBalanceRowDto>(
+  getBalances<TData = PaginatedListOfCounterpartyBalanceRowDto>(
     params?: GetBalancesParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getBalances<TData = PaginatedListOfCustomerBalanceRowDto>(
+  getBalances<TData = PaginatedListOfCounterpartyBalanceRowDto>(
     params?: GetBalancesParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
@@ -182,32 +182,28 @@ export class CurrentAccountsService {
     });
   }
   /**
-   * @summary One customer's ledger movements
+   * @summary What the balance list adds up to: owed and owing, per unit
    */
-  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
-    customerId: number,
-    params?: GetEntriesParams,
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
-    customerId: number,
-    params?: GetEntriesParams,
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
-    customerId: number,
-    params?: GetEntriesParams,
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
-    customerId: number,
-    params?: GetEntriesParams,
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/entries`, {
+      return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
         params: filteredParams,
@@ -215,14 +211,61 @@ export class CurrentAccountsService {
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/entries`, {
+      return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
         params: filteredParams,
       });
     }
 
-    return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/entries`, {
+    return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * @summary One customer's ledger movements
+   */
+  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
+    counterpartyId: number,
+    params?: GetEntriesParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
+    counterpartyId: number,
+    params?: GetEntriesParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
+    counterpartyId: number,
+    params?: GetEntriesParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getEntries<TData = PaginatedListOfCurrentAccountEntryDto>(
+    counterpartyId: number,
+    params?: GetEntriesParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/entries`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/entries`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/entries`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
@@ -232,28 +275,28 @@ export class CurrentAccountsService {
    * @summary Post a collection, payment, correction or opening balance
    */
   postEntry<TData = number>(
-    customerId: number,
+    counterpartyId: number,
     postCurrentAccountEntryCommand: PostCurrentAccountEntryCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   postEntry<TData = number>(
-    customerId: number,
+    counterpartyId: number,
     postCurrentAccountEntryCommand: PostCurrentAccountEntryCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   postEntry<TData = number>(
-    customerId: number,
+    counterpartyId: number,
     postCurrentAccountEntryCommand: PostCurrentAccountEntryCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   postEntry<TData = number>(
-    customerId: number,
+    counterpartyId: number,
     postCurrentAccountEntryCommand: PostCurrentAccountEntryCommand,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-        `/api/CurrentAccounts/${customerId}/entries`,
+        `/api/CurrentAccounts/${counterpartyId}/entries`,
         postCurrentAccountEntryCommand,
         {
           ...(options as Omit<NonNullable<typeof options>, 'observe'>),
@@ -264,7 +307,7 @@ export class CurrentAccountsService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-        `/api/CurrentAccounts/${customerId}/entries`,
+        `/api/CurrentAccounts/${counterpartyId}/entries`,
         postCurrentAccountEntryCommand,
         {
           ...(options as Omit<NonNullable<typeof options>, 'observe'>),
@@ -274,7 +317,7 @@ export class CurrentAccountsService {
     }
 
     return this.http.post<TData>(
-      `/api/CurrentAccounts/${customerId}/entries`,
+      `/api/CurrentAccounts/${counterpartyId}/entries`,
       postCurrentAccountEntryCommand,
       {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
@@ -283,117 +326,72 @@ export class CurrentAccountsService {
     );
   }
   /**
-   * @summary Account statement (cari ekstre) for one settlement unit
-   */
-  getStatement<TData = CurrentAccountStatementDto>(
-    customerId: number,
-    params: GetStatementParams,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    customerId: number,
-    params: GetStatementParams,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    customerId: number,
-    params: GetStatementParams,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    customerId: number,
-    params: GetStatementParams,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/statement`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/statement`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,
-      });
-    }
-
-    return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/statement`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-      params: filteredParams,
-    });
-  }
-  /**
    * @summary One customer's risk position: credit limit and open balances
    */
-  getCreditStanding<TData = CustomerCreditStandingDto>(
-    customerId: number,
+  getCreditStanding<TData = CounterpartyCreditStandingDto>(
+    counterpartyId: number,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getCreditStanding<TData = CustomerCreditStandingDto>(
-    customerId: number,
+  getCreditStanding<TData = CounterpartyCreditStandingDto>(
+    counterpartyId: number,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getCreditStanding<TData = CustomerCreditStandingDto>(
-    customerId: number,
+  getCreditStanding<TData = CounterpartyCreditStandingDto>(
+    counterpartyId: number,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getCreditStanding<TData = CustomerCreditStandingDto>(
-    customerId: number,
+  getCreditStanding<TData = CounterpartyCreditStandingDto>(
+    counterpartyId: number,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/credit-standing`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       });
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/credit-standing`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       });
     }
 
-    return this.http.get<TData>(`/api/CurrentAccounts/${customerId}/credit-standing`, {
+    return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/credit-standing`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
   }
   /**
-   * @summary Account statement as a spreadsheet, devir and closing balance included
+   * Either end of the period may be left out: the sheet then starts at the account's first movement, or runs to its
+   * last. It closes with the closing balance, and opens with the balance carried in (devir) when it has a start.
+   * @summary Account statement (cari ekstre) for one settlement unit, as a spreadsheet
    */
   exportStatement<TData = Stream>(
-    customerId: number,
+    counterpartyId: number,
     params: ExportStatementParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   exportStatement<TData = Stream>(
-    customerId: number,
+    counterpartyId: number,
     params: ExportStatementParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   exportStatement<TData = Stream>(
-    customerId: number,
+    counterpartyId: number,
     params: ExportStatementParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   exportStatement<TData = Stream>(
-    customerId: number,
+    counterpartyId: number,
     params: ExportStatementParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+      return this.http.get(`/api/CurrentAccounts/${counterpartyId}/statement/export`, {
         responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
@@ -402,7 +400,7 @@ export class CurrentAccountsService {
     }
 
     if (options?.observe === 'response') {
-      return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+      return this.http.get(`/api/CurrentAccounts/${counterpartyId}/statement/export`, {
         responseType: 'blob',
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
@@ -410,7 +408,7 @@ export class CurrentAccountsService {
       }) as Observable<AngularHttpResponse<TData>>;
     }
 
-    return this.http.get(`/api/CurrentAccounts/${customerId}/statement/export`, {
+    return this.http.get(`/api/CurrentAccounts/${counterpartyId}/statement/export`, {
       responseType: 'blob',
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
@@ -421,28 +419,28 @@ export class CurrentAccountsService {
    * @summary Set or clear a customer's risk limit
    */
   setCreditLimit<TData = void>(
-    customerId: number,
+    counterpartyId: number,
     setCreditLimitCommand: SetCreditLimitCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   setCreditLimit<TData = void>(
-    customerId: number,
+    counterpartyId: number,
     setCreditLimitCommand: SetCreditLimitCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   setCreditLimit<TData = void>(
-    customerId: number,
+    counterpartyId: number,
     setCreditLimitCommand: SetCreditLimitCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   setCreditLimit<TData = void>(
-    customerId: number,
+    counterpartyId: number,
     setCreditLimitCommand: SetCreditLimitCommand,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.put<TData>(
-        `/api/CurrentAccounts/${customerId}/credit-limit`,
+        `/api/CurrentAccounts/${counterpartyId}/credit-limit`,
         setCreditLimitCommand,
         {
           ...(options as Omit<NonNullable<typeof options>, 'observe'>),
@@ -453,7 +451,7 @@ export class CurrentAccountsService {
 
     if (options?.observe === 'response') {
       return this.http.put<TData>(
-        `/api/CurrentAccounts/${customerId}/credit-limit`,
+        `/api/CurrentAccounts/${counterpartyId}/credit-limit`,
         setCreditLimitCommand,
         {
           ...(options as Omit<NonNullable<typeof options>, 'observe'>),
@@ -463,7 +461,7 @@ export class CurrentAccountsService {
     }
 
     return this.http.put<TData>(
-      `/api/CurrentAccounts/${customerId}/credit-limit`,
+      `/api/CurrentAccounts/${counterpartyId}/credit-limit`,
       setCreditLimitCommand,
       {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),

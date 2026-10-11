@@ -8,14 +8,14 @@ import {
   model,
   output,
 } from '@angular/core';
-import { email, form, maxLength, min, minLength } from '@angular/forms/signals';
+import { email, form, maxLength, minLength } from '@angular/forms/signals';
 import type { BillingCycle, CreateTenantCommand, DisplayCurrency } from '@core/api/models';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { getBillingCycleOptions } from '@features/admin/subscription/subscription.utils';
 import { CURRENCY_OPTIONS } from '@shared/money';
-import { SIGNAL_FORM, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, newPassword, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { Checkbox } from 'primeng/checkbox';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -107,7 +107,10 @@ export class CreateTenantDialog {
       requiredWhenTouched(path.planId);
 
       requiredWhenTouched(path.seatCount);
-      min(path.seatCount, 1);
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a typed 0 into 1
+      // as focus leaves it — a tenant provisioned with a seat count nobody typed. The box keeps
+      // `[min]="0"`, which only keeps the minus sign out.
+      atLeast(path.seatCount, 1);
 
       // No rule on the currency or the billing cycle: both are seeded, the `p-selectbutton` is
       // `[allowEmpty]="false"` and the cycle's `p-select` has no clear button, so neither can be

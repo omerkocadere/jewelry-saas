@@ -21,8 +21,8 @@ public class PlanProductAreaTests
     [InlineData(TenantModules.Core | TenantModules.Marketplace)]
     public void APlanOpeningTheCounterOrTheOnlineOrders_IsAccepted(TenantModules modules)
     {
-        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules.Split(), 10m, null)).ShouldNotHaveAnyValidationErrors();
-        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules.Split(), 10m, null)).ShouldNotHaveAnyValidationErrors();
+        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules.Split(), null)).ShouldNotHaveAnyValidationErrors();
+        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules.Split(), null)).ShouldNotHaveAnyValidationErrors();
     }
 
     /// <summary>Nothing ticked, or only the name of nothing — both are a plan that opens no screen.</summary>
@@ -30,8 +30,8 @@ public class PlanProductAreaTests
     [MemberData(nameof(Neither))]
     public void APlanOpeningNeither_IsRefused(TenantModules[] modules)
     {
-        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
-        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
+        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
+        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
     }
 
     public static TheoryData<TenantModules[]> Neither => new() { Array.Empty<TenantModules>(), new[] { TenantModules.None } };
@@ -52,9 +52,9 @@ public class PlanProductAreaTests
     [Fact]
     public void APlanOpeningNeither_CannotBeMade()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => SubscriptionPlan.Create("Plan", TenantModules.None, 10m, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SubscriptionPlan.Create("Plan", TenantModules.None, null));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SubscriptionPlan.Create("Plan", TenantModules.Core, 10m, null).Update("Plan", TenantModules.None, 10m, null)
+            SubscriptionPlan.Create("Plan", TenantModules.Core, null).Update("Plan", TenantModules.None, null)
         );
     }
 }

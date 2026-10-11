@@ -436,6 +436,30 @@ export const KuyumPreset = definePreset(Aura, {
     },
 
     /*
+     * A table's column headings are the table's own voice, not its rows': a tone of their own.
+     * Aura sets them in `{content.color}` — the rows' own white at 600 weight — so in a list whose
+     * first column is bold names the heading row read as one more row ("kolon yazısının rengi başka
+     * olsun, satırlardan ayrılsın"). Muted grey was tried and was still the family of the rows' own
+     * secondary text; the brand amber at full strength is also the colour of every link and number a
+     * row carries, so the headings and the things to press were one yellow; and steel blue, the one
+     * hue no row draws in, was tried on the real screen and looked foreign beside the brand's gold.
+     *
+     * So the brand's own family, but muted: the link amber (`primary.400`) taken 28% of the way to
+     * neutral grey on the dark surface (#fbbf24 → #cca033, 7.3:1 on the page), a deep bronze
+     * (`primary.800`) on the light. Every step of the ramp itself was tried on the real screen and
+     * missed: `primary.200` read washed out, `primary.300` sits on the link's own yellow, `primary.500`
+     * is the old orange again, `primary.600` turns brown. A muted gold is none of those — darker than
+     * the pale one, and not the bright yellow a link is — so it reads as the brand and still as
+     * another kind of line. Only `color`: the column being sorted keeps `selectedColor`, so the one
+     * heading that is acting on the rows stays in the body's colour.
+     */
+    datatable: {
+      headerCell: {
+        color: 'light-dark({primary.800}, color-mix(in srgb, {primary.400} 72%, {surface.600}))',
+      },
+    },
+
+    /*
      * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
      * its icon instead of read word by word. A phone gets the same row.
      *

@@ -8,14 +8,12 @@
 import type { DisplayCurrency } from './displayCurrency';
 import type { LabelSheetSize } from './labelSheetSize';
 import type { LabelType } from './labelType';
-import type { VaultTransferApprovalMode } from './vaultTransferApprovalMode';
 
 export interface TenantSettingsDto {
   allowPublicProducts: boolean;
   preferredCurrency: DisplayCurrency;
   defaultLabelType: null | LabelType;
   defaultLabelSheetSize: null | LabelSheetSize;
-  vaultTransferApprovalMode: VaultTransferApprovalMode;
   sellerLatitudePercent: number;
   showCurrenciesOnPriceScreens: boolean;
 }

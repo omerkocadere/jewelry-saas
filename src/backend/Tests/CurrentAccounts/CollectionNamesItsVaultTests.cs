@@ -24,7 +24,7 @@ public class CollectionNamesItsVaultTests
         SettlementUnit unit,
         int? vaultId,
         LedgerDirection? direction = null
-    ) => new(CustomerId: 7, unit, Amount: 100_000m, type, direction, OccurredAt: null, vaultId, Description: null);
+    ) => new(CounterpartyId: 7, unit, Amount: 100_000m, type, direction, OccurredAt: null, vaultId, Description: null);
 
     [Theory]
     [InlineData(CurrentAccountEntryType.Collection, SettlementUnit.TRY)]

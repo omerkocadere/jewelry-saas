@@ -1,7 +1,7 @@
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Sales;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -76,11 +76,30 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // The number is on the customer's paper copy — it has to find exactly one document.
         builder.HasIndex(d => new { d.TenantId, d.DocumentNo }).IsUnique();
 
+        // One fiş per rate lock (one per basket), so a request sent twice cannot write two. Filtered: a fiş
+        // written before the column existed carries none.
+        builder.HasIndex(d => new { d.TenantId, d.RateLockId }).IsUnique().HasFilter("[RateLockId] IS NOT NULL");
+
         // The list screen and every daily total: this tenant, newest first.
-        builder.HasIndex(d => new { d.TenantId, d.OccurredAt });
+        //
+        // Covering for the sales report, whose every aggregation reads each completed fiş of a window
+        // beside its lines and needs these six columns of it. Measured on 20.000 fişler: the report's
+        // unbounded daily grouping read 958 pages of this table without the INCLUDE list — the whole
+        // clustered index, notes and all — and 143 with it.
+        builder
+            .HasIndex(d => new { d.TenantId, d.OccurredAt })
+            .IncludeProperties(d => new
+            {
+                d.Status,
+                d.StoreId,
+                d.Kind,
+                d.Currency,
+                d.SellerId,
+                d.SellerFullName,
+            });
 
         // "What has this customer bought" — the 360 screen's sales tab.
-        builder.HasIndex(d => new { d.TenantId, d.CustomerId }).HasFilter("[CustomerId] IS NOT NULL");
+        builder.HasIndex(d => new { d.TenantId, d.CounterpartyId }).HasFilter("[CounterpartyId] IS NOT NULL");
 
         // The fişler rung on one drawer: the day's takings by tender, and the profit report's drawer
         // filter.
@@ -95,7 +114,7 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
 
         // Restrict, not SetNull: a customer with documents is soft-deleted, and dropping the link
         // would orphan a debt from the person who owes it.
-        builder.HasOne<Customer>().WithMany().HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Counterparty>().WithMany().HasForeignKey(d => d.CounterpartyId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(d => d.Items).WithOne().HasForeignKey(i => i.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
 

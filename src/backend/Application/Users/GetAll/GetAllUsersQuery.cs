@@ -5,6 +5,11 @@ namespace KuyumSmart.Application.Users.GetAll;
 
 public record GetAllUsersQuery : QueryParamsBase, IQuery<PaginatedList<UserProfileDto>>
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("firstName", "lastName", "email", "Tenant.Name");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public string? FirstName { get; init; }
     public string? LastName { get; init; }
     public string? Email { get; init; }
@@ -46,7 +51,7 @@ public sealed class GetAllUsersQueryHandler(
 
         // Paginate + project to DTO at DB level (same pattern as GetUserProfileQuery)
         var pagedUsers = await query
-            .OrderBy(request.OrderBy ?? "FirstName, LastName")
+            .OrderBy(request.OrderBy ?? "firstName, lastName", GetAllUsersQuery.Sorts)
             .ProjectToPagedAsync<UserProfileDto>(request, cancellationToken);
 
         // Enrich: FullName (computed) + Roles (separate Identity table) — in-memory after DB

@@ -7,8 +7,8 @@ public static class IkasRuleBuilder
 {
     /// <summary>
     /// The id ikas gave an order — bounded by the column an invoiced order's id is kept in
-    /// (<see cref="OrderInvoice.ExternalOrderIdMaxLength"/>).
+    /// (<see cref="Invoice.ExternalOrderIdMaxLength"/>).
     /// </summary>
     public static IRuleBuilderOptions<T, string> IkasOrderId<T>(this IRuleBuilder<T, string> rule, ILocalizer localizer) =>
-        rule.NotEmpty().MaximumLength(OrderInvoice.ExternalOrderIdMaxLength).WithName(localizer["PropertyName.OrderId"]);
+        rule.NotEmpty().MaximumLength(Invoice.ExternalOrderIdMaxLength).WithName(localizer["PropertyName.OrderId"]);
 }

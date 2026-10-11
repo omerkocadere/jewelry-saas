@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -28,7 +29,7 @@ namespace KuyumSmart.Application.Sales.Export;
 public sealed record GetSalesExportQuery : IQuery<byte[]>, ITenantScoped, ISaleFilter
 {
     public int? VaultId { get; init; }
-    public int? CustomerId { get; init; }
+    public int? CounterpartyId { get; init; }
     public SaleDocumentStatus? Status { get; init; }
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
@@ -56,9 +57,13 @@ internal sealed class GetSalesExportQueryHandler(
     {
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
+        // The names the sheet may print and the search may match — the list's own rule, so a seller's
+        // export carries exactly the names their screen does. See CounterpartyAccess.
+        var cards = context.Counterparties.VisibleTo(currentUser);
+
         var rows = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers)
+            .ApplySaleFilters(request, reachable, cards)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Take(ExportLimit)
@@ -71,10 +76,7 @@ internal sealed class GetSalesExportQueryHandler(
                 // are HasOne<T>().WithMany()). Both are PK equality returning one row, which the
                 // optimizer decorrelates into the same outer join a hand-written one would produce —
                 // so writing the join out buys nothing and costs the reader ten lines.
-                CustomerName = context
-                    .Customers.Where(c => c.Id == d.CustomerId)
-                    .Select(c => c.FullName)
-                    .FirstOrDefault(),
+                CounterpartyName = cards.Where(c => c.Id == d.CounterpartyId).Select(c => c.FullName).FirstOrDefault(),
                 VaultName = context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault(),
                 Currency = d.Currency,
                 ItemsTotal = d.ItemsTotal,
@@ -103,7 +105,7 @@ internal sealed class GetSalesExportQueryHandler(
             (localizer["Export.DocumentNo"], r => r.DocumentNo),
             (localizer["Export.Date"], r => r.OccurredAt),
             (localizer["Export.State"], r => localizer[$"Export.SaleStatus.{r.Status}"]),
-            (localizer["Export.Customer"], r => r.CustomerName),
+            (localizer["Export.Counterparty"], r => r.CounterpartyName),
             (localizer["Export.Vault"], r => r.VaultName),
             (localizer["Export.SoldCurrency"], r => r.Currency.ToString()),
             (localizer["Export.ItemsTotal"], r => r.ItemsTotal),
@@ -130,7 +132,7 @@ internal sealed class SaleExportRow
     public string DocumentNo { get; init; } = string.Empty;
     public DateTimeOffset OccurredAt { get; init; }
     public SaleDocumentStatus Status { get; init; }
-    public string? CustomerName { get; init; }
+    public string? CounterpartyName { get; init; }
     public string? VaultName { get; init; }
     public DisplayCurrency Currency { get; init; }
     public decimal ItemsTotal { get; init; }

@@ -90,7 +90,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
 
         var command = new CompleteSaleDocumentCommand(
             shop.VaultId,
-            CustomerId: null,
+            CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: null,
@@ -114,7 +114,8 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
                     null,
                     null
                 ),
-            ]
+            ],
+            RateLockId: Guid.NewGuid()
         );
 
         var result = await handler.Handle(command, CancellationToken.None);

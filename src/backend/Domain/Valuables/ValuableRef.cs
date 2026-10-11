@@ -23,7 +23,7 @@ public sealed record ValuableRef
     /// <summary>Set for <see cref="ValuableKind.Cash"/> only, and only to a currency unit.</summary>
     public SettlementUnit? Currency { get; init; }
 
-    /// <summary>Set for scrap and bullion only — a gold karat, or 999 for a silver bar.</summary>
+    /// <summary>Set for gold, a silver bar and unbarcoded jewellery only — a gold karat, or 999 for a silver bar.</summary>
     public Karat? Purity { get; init; }
 
     /// <summary>Set for <see cref="ValuableKind.GoldCoin"/> only — a <see cref="GoldCoin"/> id.</summary>
@@ -31,11 +31,11 @@ public sealed record ValuableRef
 
     public static ValuableRef Cash(SettlementUnit currency) => new() { Kind = ValuableKind.Cash, Currency = currency };
 
-    public static ValuableRef ScrapGold(Karat purity) => new() { Kind = ValuableKind.ScrapGold, Purity = purity };
-
-    public static ValuableRef GoldBar(Karat purity) => new() { Kind = ValuableKind.GoldBar, Purity = purity };
+    public static ValuableRef Gold(Karat purity) => new() { Kind = ValuableKind.Gold, Purity = purity };
 
     public static ValuableRef SilverBar(Karat purity) => new() { Kind = ValuableKind.SilverBar, Purity = purity };
+
+    public static ValuableRef GoldJewelry(Karat purity) => new() { Kind = ValuableKind.GoldJewelry, Purity = purity };
 
     public static ValuableRef Coin(int goldCoinId) => new() { Kind = ValuableKind.GoldCoin, GoldCoinId = goldCoinId };
 
@@ -55,23 +55,23 @@ public sealed record ValuableRef
         };
 
     /// <summary>
-    /// A compact, stable key for this valuable — <c>CASH:TRY</c>, <c>SCRAP:22</c>, <c>BAR:24</c>,
-    /// <c>SBAR:999</c>, <c>COIN:7</c>.
+    /// A compact, stable key for this valuable — <c>CASH:TRY</c>, <c>GOLD:22</c>, <c>SBAR:999</c>,
+    /// <c>JEWEL:18</c>, <c>COIN:7</c>.
     /// </summary>
     /// <remarks>
     /// Groups a drawer's rows and addresses them in API payloads. Computed rather than stored: the
     /// database constraint is the composite unique index over the columns themselves, so a persisted
     /// copy would be one more thing to keep in sync. Two different valuables never collapse onto one
-    /// string — 22K scrap and a 22K bar least of all.
+    /// string — 22K gold and 22K jewellery least of all.
     /// </remarks>
     public string AssetKey =>
         Kind switch
         {
             ValuableKind.Cash => $"CASH:{Currency}",
             ValuableKind.GoldCoin => $"COIN:{GoldCoinId}",
-            ValuableKind.ScrapGold => $"SCRAP:{(int?)Purity}",
-            ValuableKind.GoldBar => $"BAR:{(int?)Purity}",
+            ValuableKind.Gold => $"GOLD:{(int?)Purity}",
             ValuableKind.SilverBar => $"SBAR:{(int?)Purity}",
+            ValuableKind.GoldJewelry => $"JEWEL:{(int?)Purity}",
             _ => $"?:{Kind}",
         };
 
@@ -81,11 +81,11 @@ public sealed record ValuableRef
         {
             ValuableKind.Cash => Only(currency: true) && Currency!.Value.IsCurrency(),
             ValuableKind.GoldCoin => Only(coin: true) && GoldCoinId > 0,
-            ValuableKind.ScrapGold => Only(purity: true) && KaratFineness.GoldKarats.Contains(Purity!.Value),
-            // A bar only exists at the hallmarks the market quotes directly — see GoldBarKarats.
-            ValuableKind.GoldBar => Only(purity: true) && KaratFineness.GoldBarKarats.Contains(Purity!.Value),
+            ValuableKind.Gold => Only(purity: true) && KaratFineness.GoldKarats.Contains(Purity!.Value),
             // 999 and nothing else — the market quotes one silver instrument. See SilverBarKarats.
             ValuableKind.SilverBar => Only(purity: true) && KaratFineness.SilverBarKarats.Contains(Purity!.Value),
+            // Every alloyed hallmark, and not 24 ayar: gold that pure is gram altın, not a piece of jewellery.
+            ValuableKind.GoldJewelry => Only(purity: true) && KaratFineness.AlloyedGoldKarats.Contains(Purity!.Value),
             _ => false,
         };
 

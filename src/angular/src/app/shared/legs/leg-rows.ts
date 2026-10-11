@@ -39,16 +39,18 @@ export type LegSide = 'in' | 'out';
 export type LegCode =
   | 'productOut'
   | 'coinOut'
+  | 'goldOut'
   | 'barOut'
-  | 'scrapOut'
+  | 'jewelleryOut'
   | 'cashOut'
   | 'payableOut'
   | 'cashIn'
   | 'cardIn'
   | 'transferIn'
   | 'coinIn'
+  | 'goldIn'
   | 'barIn'
-  | 'scrapIn'
+  | 'jewelleryIn'
   | 'receivableIn';
 
 /**
@@ -99,11 +101,12 @@ export interface LegRow {
    */
   readonly unitPrice: string | null;
   /**
-   * A card's own terms, one line each: the run, what the terminal was charged, what the bank kept.
+   * A card's own terms, one line each: the run, and what the terminal was charged.
    *
    * <p>Each only when it says something the amount does not. The customer's copy has to state the
    * charge: on a customer-borne card the slip was larger than the goods, and a fiş that said ₺1.000
-   * beside a statement reading ₺1.025,64 explained nothing.</p>
+   * beside a statement reading ₺1.025,64 explained nothing. What the bank deposits has no line of
+   * its own because it is the amount: the server writes a card leg's amount as its net.</p>
    */
   readonly cardNotes: readonly string[];
   /**
@@ -120,7 +123,7 @@ export interface LegRow {
    * placeholder either: the row simply has no has line.</p>
    */
   readonly fineValue: number | null;
-  /** {@link fineValue} in words — "1,714 has", "45,000 has gümüş". */
+  /** {@link fineValue} in words — "1,71 has", "45,00 has gümüş". */
   readonly fine: string | null;
   /** A fixed-cost piece's cost, sale and profit; null on every other leg and for a seller. */
   readonly fixedCost: FixedCostLine | null;
@@ -273,11 +276,14 @@ function substanceCode(asset: ValuableRefDto | null, side: LegSide): LegCode {
   switch (asset?.kind) {
     case 'GoldCoin':
       return incoming ? 'coinIn' : 'coinOut';
-    case 'GoldBar':
+    case 'Gold':
+      return incoming ? 'goldIn' : 'goldOut';
     case 'SilverBar':
       return incoming ? 'barIn' : 'barOut';
-    case 'ScrapGold':
-      return incoming ? 'scrapIn' : 'scrapOut';
+    // Unbarcoded goods taken in on a purchase, or leaving as a piece is labelled. Named, because
+    // the default below is cash — and a kilo of bracelets read as "nakit giriş" in a drawer's history.
+    case 'GoldJewelry':
+      return incoming ? 'jewelleryIn' : 'jewelleryOut';
     default:
       return incoming ? 'cashIn' : 'cashOut';
   }
@@ -358,6 +364,14 @@ function standardNoteOf(
   return `${t('sale.standardBuy')}: ${formatMoney(leg.standardAmount, locale, currency)}`;
 }
 
+/**
+ * {@link LegRow.cardNotes}.
+ *
+ * <p><b>No "after commission" line.</b> A card leg's amount is the tender's `LineAmount`, which the
+ * server sets to `CardSettlement.Net` — so the net always equals the amount and a line for it could
+ * never print. A store-borne card says what it says through the charge: ₺1.950 on the row, "charged
+ * ₺2.000" under it.</p>
+ */
 function cardNotesOf(
   leg: LegDto,
   currency: CurrencyUnit | null,
@@ -382,8 +396,6 @@ function cardNotesOf(
 
     notes.push(`${t('sale.cardCharged')}: ${money(card.charged)}${rate}`);
   }
-
-  if (card.net !== amount) notes.push(`${t('sale.netAfterCommission')}: ${money(card.net)}`);
 
   return notes;
 }
@@ -444,7 +456,7 @@ export function legTotals(rows: readonly LegRow[]): LegTotals {
   };
 }
 
-/** {@link LegTotals} written out in the fiş's own metal — "1,714 has" — each side null without a total. */
+/** {@link LegTotals} written out in the fiş's own metal — "1,71 has" — each side null without a total. */
 export interface FormattedLegTotals {
   readonly outgoing: string | null;
   readonly incoming: string | null;

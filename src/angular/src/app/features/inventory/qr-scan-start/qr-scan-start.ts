@@ -5,14 +5,13 @@ import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-sto
 import type { Karat, StartQrScanCommand } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, requiredWhenTouched, submitForBody } from '@shared/forms';
 import { PageHeader } from '@shared/ui';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { tap } from 'rxjs';
 
 @Component({
   selector: 'app-qr-scan-start',
@@ -58,23 +57,15 @@ export class QrScanStart {
             notes: notes || null,
           };
 
-          // `submitToApi` drops the response body, and the body is the new session's id.
-          let scanId: number | undefined;
-
-          const failure = await submitToApi(field, (o) =>
-            this.api.startQrScan(command, o).pipe(
-              tap((id) => {
-                scanId = id;
-              }),
-            ),
-          );
-          if (failure) return failure;
+          // The body is the new session's id.
+          const sent = await submitForBody(field, (o) => this.api.startQrScan(command, o));
+          if (sent.failure) return sent.failure;
 
           // The session exists from here on, and a retry could only come back "this store already
           // has an active scan". `FormRoot.onSubmit` calls `submit()` without a catch, so an
           // escaping rejection would leave the user on a re-enabled form with no message at all.
           try {
-            await this.router.navigate(['/inventory/qr-scan', scanId]);
+            await this.router.navigate(['/inventory/qr-scan', sent.body]);
             return undefined;
           } catch {
             return { kind: 'server', message: this.t('inventory.scan.qr.genericError') };

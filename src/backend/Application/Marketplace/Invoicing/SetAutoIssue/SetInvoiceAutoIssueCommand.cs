@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
@@ -12,23 +12,47 @@ public sealed record SetInvoiceAutoIssueCommand(bool Enabled) : ICommand<Invoici
 
 internal sealed class SetInvoiceAutoIssueCommandHandler(
     InvoicingSettingsService settings,
-    OrderInvoiceIssuer issuer,
     ICurrentUser currentUser,
     TimeProvider timeProvider
 ) : ICommandHandler<SetInvoiceAutoIssueCommand, InvoicingSettingsDto>
 {
-    public Task<Result<InvoicingSettingsDto>> Handle(SetInvoiceAutoIssueCommand request, CancellationToken cancellationToken) =>
-        settings.ChangeAsync(s => request.Enabled ? SwitchOn(s) : s.SetAutoIssue(false, timeProvider.GetUtcNow()), cancellationToken);
-
-    /// <summary>Only where an invoice could be issued now: in a mode this server allows, with an account whose password opens.</summary>
-    private Result SwitchOn(InvoicingSettings s)
+    public async Task<Result<InvoicingSettingsDto>> Handle(
+        SetInvoiceAutoIssueCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        if (issuer.EnsureAllowed(s.Mode) is { IsFailure: true } locked)
+        var tenantId = currentUser.TenantId!.Value;
+        var changed = await settings.ChangeAsync(
+            tenantId,
+            s => request.Enabled ? SwitchOn(tenantId, s) : s.SetAutoIssue(false, timeProvider.GetUtcNow()),
+            cancellationToken
+        );
+
+        return changed.Map(s => settings.Describe(tenantId, s));
+    }
+
+    /// <summary>
+    /// Only where an online order's invoice could be issued now: in a mode this server allows, with an account whose
+    /// password opens and that has an internet-sale prefix.
+    /// </summary>
+    private Result SwitchOn(int tenantId, InvoicingSettings s)
+    {
+        if (settings.EnsureAllowed(s.Mode) is { IsFailure: true } locked)
             return locked;
 
-        if (InvoicingSettings.EnvironmentOf(s.Mode) is not null
-            && issuer.OpenPayFlex(currentUser.TenantId!.Value, s, s.Mode) is { IsFailure: true } closed)
-            return Result.Failure(closed.Error);
+        if (InvoicingSettings.EnvironmentOf(s.Mode) is not null)
+        {
+            if (settings.OpenPayFlex(tenantId, s, s.Mode) is { IsFailure: true } closed)
+                return Result.Failure(closed.Error);
+
+            // The run invoices online orders, and a person's invoice is an e-Arşiv one: switched on without the
+            // internet-sale prefix, it would halt on the first order — over an account only the platform can change.
+            if (
+                s.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, InvoiceSourceKind.ChannelOrder) is
+                { IsFailure: true } unnumbered
+            )
+                return Result.Failure(unnumbered.Error);
+        }
 
         return s.SetAutoIssue(true, timeProvider.GetUtcNow());
     }

@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
@@ -102,5 +104,58 @@ public class OrderInvoiceDraftTests
         var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(firstName: null, lastName: null))).Value.Buyer;
 
         Assert.Equal(("Ayşe", "Yılmaz"), (buyer.FirstName, buyer.FamilyName));
+    }
+
+    [Fact]
+    public void TheDraftTheIssuerTakes_IsTheOrders_SoldWhenItWasPlaced_AndPaidAsIkasSays()
+    {
+        var order = Order(orderedAt: Now.AddHours(-3));
+
+        var prepared = OrderInvoiceDraft.Prepare(Settings(), order).Value;
+        var draft = prepared.Invoice;
+
+        Assert.Same(prepared.Plan, draft.Plan);
+        Assert.Equal(TaxScheme.GoldExempt, draft.Plan.Scheme);
+        Assert.Equal(prepared.Buyer, draft.Buyer);
+        Assert.Equal(Now.AddHours(-3), draft.SoldAt);
+        Assert.Equal(new OnlinePayment("KREDIKARTI/BANKAKARTI", Now.AddHours(-3), "iyzico", null), draft.Payment);
+    }
+
+    [Fact]
+    public void WhateverWasBought_TheInvoiceNamesTheShopsOwnWordForIt_OnceOnEachLine()
+    {
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m), new IkasInvoiceSourceLine("Kolye", 1m)],
+        };
+        var settings = Settings();
+        settings.UpdateRule(20m, "  Özel tasarım takı ", Seller, Carrier);
+
+        var plan = OrderInvoiceDraft.Prepare(settings, order).Value.Plan;
+
+        Assert.Equal(["Özel tasarım takı", "Özel tasarım takı işçiliği"], plan.Lines.Select(l => l.Name));
+        Assert.Equal("Özel tasarım takı", Assert.Single(plan.Items).Name);
+    }
+
+    [Fact]
+    public void TheOrder_IsItsInvoicesSource()
+    {
+        var source = OrderInvoiceDraft.SourceOf(7, Order());
+
+        Assert.Equal((InvoiceSourceKind.ChannelOrder, 7, "o-1", "1001"), (source.Kind, source.TenantId, source.ExternalOrderId, source.Number));
+    }
+
+    [Theory]
+    [InlineData("CREDIT_CARD", "KREDIKARTI/BANKAKARTI", null)]
+    [InlineData("MONEY_ORDER", "EFT/HAVALE", null)]
+    [InlineData("CASH_ON_DELIVERY", "KAPIDAODEME", null)]
+    [InlineData("APP_PAYMENT", "ODEMEARACISI", null)]
+    [InlineData("GIFT_CARD", "DIGER", "GIFT_CARD")]
+    public void ThePayment_IsNamedInPayFlexsWords(string ikasType, string payFlexType, string? explanation)
+    {
+        var payment = OrderInvoiceDraft.PaymentOf(Order(payments: [new IkasPaymentDto(ikasType, null, 10m)]));
+
+        Assert.Equal(payFlexType, payment.PaymentType);
+        Assert.Equal(explanation, payment.OtherExplanation);
     }
 }

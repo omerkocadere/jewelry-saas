@@ -227,7 +227,7 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         // The order's invoices first: they prove the invoice is this order's, and name the file.
         var read = await api.QueryAsync<ListOrderData>(
             credentials,
-            IkasGraphQlDocuments.OrderInvoices,
+            IkasGraphQlDocuments.Invoices,
             new { id = orderId },
             "orderInvoices",
             cancellationToken

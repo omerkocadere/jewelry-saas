@@ -8,20 +8,27 @@ import {
   model,
   output,
 } from '@angular/core';
-import { form, max, min } from '@angular/forms/signals';
+import { form } from '@angular/forms/signals';
 import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
-import type { DraftItem } from '../shared/sale-draft';
+import { pricedByHand, type DraftItem, type ScannedPiece } from '../shared/sale-draft';
 import { SellerLimits } from '../shared/seller-limits';
 
 /**
- * Corrects the price of a barcoded piece already in the basket.
+ * The least a piece with no label may be priced at: one kuruş, the smallest figure the box can hold
+ * (`maxFractionDigits=2`). See `ProductLineDialog.least`.
+ */
+const LEAST_UNLABELLED_PRICE = 0.01;
+
+/**
+ * The price of a barcoded piece, typed at the counter: a row already in the basket being corrected,
+ * or a scanned piece nothing could price being given its first one.
  *
  * <p><b>One field, and deliberately one.</b> A `Product` row is one physical piece: its quantity is
  * fixed at 1, `lineTotal` ignores it outright, and the backend validator skips the quantity rule for
@@ -29,9 +36,11 @@ import { SellerLimits } from '../shared/seller-limits';
  * nothing, which is worse than no box at all. What a jeweler actually negotiates over a scanned
  * piece is the price — indirim, yuvarlama — so that is the whole of this dialog.</p>
  *
- * <p>Adding is not a shape this has: barcoded stock arrives by scanner, straight into the basket,
- * because a dialog between the reader and the basket is two taps per piece with a customer waiting.
- * This is the way back to a row, not a second way in.</p>
+ * <p><b>Not how a piece is added, with one exception.</b> Barcoded stock arrives by scanner,
+ * straight into the basket, because a dialog between the reader and the basket is two taps per piece
+ * with a customer waiting. The exception is a piece the server could not price — the rate it needs
+ * is not on the basket's lock, a feed outage. It used to go in at ₺0,00; now it stops here
+ * ({@link unpriced}) and goes in at the figure the seller types, or not at all.</p>
  *
  * <p>Nothing is sent anywhere. The basket lives on the phone until "fişi tamamla", and the price
  * typed here rides out on that one call like every other line — which is also why the seller may
@@ -49,16 +58,29 @@ export class ProductLineDialog {
 
   readonly visible = model.required<boolean>();
 
-  /** The row being corrected. Null only while the dialog has never been opened. */
+  /** The row being corrected, or null while there is none. */
   readonly editing = input<DraftItem | null>(null);
+
+  /**
+   * A scanned piece nothing could price, waiting for its first price — or null. Never together with
+   * {@link editing}: the piece is not in the basket yet.
+   *
+   * <p>The box opens empty, with no label to go back to and no floor to read: the server had no
+   * figure for the piece, and one made up here would be a price sold by a tap.</p>
+   */
+  readonly unpriced = input<ScannedPiece | null>(null);
 
   /** The money the fiş is written in — what this price is quoted in. */
   readonly currency = input.required<DisplayCurrency>();
 
+  /** The finished line: the row with its corrected price, or the piece priced by hand. */
   readonly saved = output<DraftItem>();
 
-  /** The piece's own name, so the header says which of five rows is being corrected. */
-  protected readonly label = computed(() => this.editing()?.label ?? '');
+  /** Drives the dialog's own wording: a row being corrected is not a piece being added. */
+  protected readonly isEditing = computed(() => this.editing() !== null);
+
+  /** The piece's own name, so the header says which of five rows this is. */
+  protected readonly label = computed(() => (this.editing() ?? this.unpriced())?.label ?? '');
 
   private readonly limits = inject(SellerLimits);
 
@@ -70,6 +92,25 @@ export class ProductLineDialog {
    * a time.</p>
    */
   protected readonly floor = computed(() => this.limits.floorUnder(this.editing()?.labelPrice));
+
+  /**
+   * The least the box takes: the seller's floor where there is one, and otherwise nothing — or, for
+   * a piece that carries no label, a kuruş.
+   *
+   * <p><b>A labelled piece may be given away.</b> A piece thrown in for free is a real thing at a
+   * counter, and the backend's own item validator says so in as many words. The shop priced it; an
+   * owner typing zero chose zero.</p>
+   *
+   * <p><b>A piece with no label may not.</b> Nothing priced it — it is being priced by hand for the
+   * first time, or a rate renewal could not read it — so no floor stands under it here or on the
+   * server, and a zero in the box is exactly the ₺0,00 line this dialog exists to stop.</p>
+   */
+  private readonly least = computed(() => {
+    const floor = this.floor();
+    if (floor !== null) return floor;
+
+    return this.editing()?.labelPrice == null ? LEAST_UNLABELLED_PRICE : 0;
+  });
 
   /**
    * The price the piece was scanned at, offered back — and only while the box disagrees with it.
@@ -102,7 +143,7 @@ export class ProductLineDialog {
   }
 
   private readonly draft = linkedSignal({
-    source: () => ({ visible: this.visible(), editing: this.editing() }),
+    source: () => ({ visible: this.visible(), editing: this.editing(), unpriced: this.unpriced() }),
     computation: ({ editing }) => ({ price: (editing?.price ?? null) as number | null }),
   });
 
@@ -110,12 +151,18 @@ export class ProductLineDialog {
     this.draft,
     (path) => {
       requiredWhenTouched(path.price);
-      // The shop's floor where there is one, and zero where there is not: a piece thrown in for free
-      // is a real thing at a counter, and the backend's own item validator says so in as many words.
-      // One validator for both because they are the same rule — the least this line may be — and two
-      // would eventually disagree about which wins.
-      min(path.price, () => this.floor() ?? 0);
-      max(path.price, MAX_MONEY_AMOUNT);
+      // One validator for every lower bound — the seller's floor, zero, or a kuruş — because they
+      // are the same rule, the least this line may be, and two would eventually disagree about
+      // which wins. See `least`.
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed
+      // under it into the bound as focus leaves — 0 became ₺0,01 and a figure under the floor
+      // became the floor, each saved by the same tap. A figure under the least is refused, and
+      // stays in the box as it was typed.
+      atLeast(path.price, () => this.least());
+      // `atMost`, not `max`, for the same reason from the other end: a price with a digit too
+      // many became the ceiling and was saved.
+      atMost(path.price, MAX_MONEY_AMOUNT);
     },
     {
       // No API call — this writes to the in-memory basket — but the action still belongs here:
@@ -127,15 +174,28 @@ export class ProductLineDialog {
   );
 
   private saveLine(): undefined {
-    const line = this.editing();
     const { price } = this.draft();
-    if (line === null || price === null) return undefined;
+    if (price === null) return undefined;
 
-    // A barcoded piece is one piece: its price and its line total are the same figure, so there is
-    // no lot to price and `PriceBasis.Lot` would mean nothing here.
-    this.saved.emit({ ...line, basis: 'PerUnit', price });
+    const line = this.pricedAt(price);
+    if (line === null) return undefined;
+
+    this.saved.emit(line);
     this.visible.set(false);
 
     return undefined;
+  }
+
+  /** The line the dialog leaves with at `price`, or null while it was opened on nothing. */
+  private pricedAt(price: number): DraftItem | null {
+    const editing = this.editing();
+
+    // A barcoded piece is one piece: its price and its line total are the same figure, so there is
+    // no lot to price and `PriceBasis.Lot` would mean nothing here.
+    if (editing !== null) return { ...editing, basis: 'PerUnit', price };
+
+    const unpriced = this.unpriced();
+
+    return unpriced === null ? null : pricedByHand(unpriced, price);
   }
 }

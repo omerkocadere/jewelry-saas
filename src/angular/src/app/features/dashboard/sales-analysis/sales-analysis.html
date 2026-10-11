@@ -1,0 +1,43 @@
+<!-- `pb-36`: clears SalesPanel's floating metric/dimension pill, which is `fixed` to the viewport
+     bottom rather than sited in this flow — without this, scrolling all the way down would leave it
+     sitting over the last row of the ranking table. `sm:pb-24` because the pill only wraps to two
+     stacked rows below that breakpoint. -->
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-36 sm:pb-24">
+  <app-page-header
+    [title]="t('reports.analysis.title')"
+    [subtitle]="t('reports.analysis.subtitle')"
+    tagline
+  >
+    <ng-template #actions>
+      <app-report-toolbar [refreshing]="isRefreshing()" (refresh)="refresh()" />
+    </ng-template>
+  </app-page-header>
+
+  <!-- The report first, and only then whether a request is out: a refresh keeps the report it is
+       replacing, so the panel stays as the reader set it under the spinning button rather than
+       falling back to skeletons and being built again. -->
+  @if (sales(); as salesReport) {
+    <app-sales-panel
+      [sales]="salesReport"
+      [inventory]="inventory()"
+      [storeFiltered]="scope.isFiltered()"
+    />
+  } @else if (salesHasError()) {
+    <app-load-error
+      [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
+      (retry)="refresh()"
+    />
+  } @else {
+    <div class="space-y-4">
+      <p-skeleton height="28px" width="180px" />
+      <!-- The same directive the real row uses, so the skeleton reserves the columns the tiles will
+           actually land in. -->
+      <div [appCardGrid]="3">
+        <p-skeleton height="120px" />
+        <p-skeleton height="120px" />
+        <p-skeleton height="120px" />
+      </div>
+      <p-skeleton height="320px" />
+    </div>
+  }
+</div>

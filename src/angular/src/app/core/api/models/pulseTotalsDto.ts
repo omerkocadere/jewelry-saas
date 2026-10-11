@@ -10,4 +10,6 @@ export interface PulseTotalsDto {
   saleCount: number;
   fineValueGoldGrams: number;
   fineValueSilverGrams: number;
+  revenue: number;
+  weightGrams: number;
 }

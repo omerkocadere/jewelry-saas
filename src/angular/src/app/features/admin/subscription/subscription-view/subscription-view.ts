@@ -11,14 +11,8 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import {
-  disabled,
-  form,
-  max,
-  maxLength,
-  min,
-  type TreeValidationResult,
-} from '@angular/forms/signals';
+import { disabled, form, maxLength, type TreeValidationResult } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import type {
   BillingCycle,
   CancelSubscriptionCommand,
@@ -38,8 +32,14 @@ import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
 import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
+import {
+  leastAmountOf,
+  maxPeriodCountOf,
+  MIN_PERIOD_COUNT,
+  periodProjection,
+} from '@features/admin/subscription/subscription-view/payment-terms';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -69,13 +69,16 @@ import {
 } from '../subscription.utils';
 
 /**
- * Structural equality for the two form seeds below — both are flat objects of primitives.
+ * Structural equality for the change-plan form's seed — a flat object of primitives.
  *
- * It is what makes them derivations instead of wipes. Every refetch hands back a fresh DTO, so a
- * seed compared by reference is "new" on every `reloadAndNotify()` — and a VIP toggle from the
- * Actions tab or an undo-cancellation would silently discard whatever was typed in the
- * Record-payment or Change-plan tab. Compared by value, a reload only re-seeds when the server
- * state the form mirrors actually moved.
+ * It is what makes that seed a derivation instead of a wipe. Every refetch hands back a fresh DTO,
+ * so a seed compared by reference is "new" on every `reloadAndNotify()` — and a VIP toggle from the
+ * Actions tab or an undo-cancellation would silently discard whatever was typed in the Change-plan
+ * tab. Compared by value, a reload only re-seeds when the server state the form mirrors actually
+ * moved.
+ *
+ * The record-payment form has no use for it: its seed is the shop and the opening, never the DTO,
+ * so a refetch is not a change of seed at all.
  */
 const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
   Object.keys(a).every((key) => a[key] === b[key]);
@@ -127,6 +130,7 @@ const AI_PLUS_SLUG = 'ai-plus';
     NgTemplateOutlet,
     PageHeader,
     RadioButton,
+    RouterLink,
     Select,
     SettlementPipe,
     SIGNAL_FORM,
@@ -345,10 +349,7 @@ export class SubscriptionView {
       },
       usage: sub.usage,
       seatCount: sub.seatCount ?? 0,
-      effectivePricePerSeat: sub.effectivePricePerSeat ?? 0,
       effectiveProductLimit: sub.effectiveProductLimit ?? null,
-      monthlyDiscount: sub.monthlyDiscount ?? 0,
-      monthlyNet: sub.monthlyNet ?? null,
       productLimitOverride: sub.productLimitOverride ?? null,
       periods:
         sub.periods?.map((p) => {
@@ -372,7 +373,6 @@ export class SubscriptionView {
     billingCycle: 'Monthly' as BillingCycle,
     seatCount: 1,
     isTrial: true,
-    monthlyDiscount: 0,
     productLimitOverride: null as number | null,
   });
 
@@ -381,9 +381,14 @@ export class SubscriptionView {
     (path) => {
       requiredWhenTouched(path.planId);
       requiredWhenTouched(path.seatCount);
-      min(path.seatCount, 1);
-      min(path.monthlyDiscount, 0);
-      min(path.productLimitOverride, 1);
+      // `atLeast`, not `min`, on every bound of the three forms here, and `atMost`, not `max`: those
+      // also hand the bound to the box, which moves a typed figure to it as focus leaves — a
+      // subscription of 0 seats saved as 1, a payment for 99 periods recorded as 36 — and the form
+      // then validates the moved figure. Each box keeps `[min]="0"`, which only keeps the minus sign
+      // out. The product limit has no box on this form; it is bounded the way the change-plan form's
+      // is, so a box added for it inherits no clamp.
+      atLeast(path.seatCount, 1);
+      atLeast(path.productLimitOverride, 1);
 
       // No rule on billingCycle: it is a two-option radio group seeded to Monthly, so it cannot be
       // emptied and a `required` here could never fire.
@@ -402,7 +407,6 @@ export class SubscriptionView {
             billingCycle: value.billingCycle,
             seatCount: value.seatCount,
             isTrial: value.isTrial,
-            monthlyDiscount: value.monthlyDiscount,
             productLimitOverride: value.productLimitOverride,
           };
 
@@ -421,34 +425,44 @@ export class SubscriptionView {
 
   // ── Record payment ────────────────────────────────────────────────────────
   /**
-   * Payment defaults for the current subscription: re-seeded when the price or cycle they are
-   * derived from changes — an upgrade, a VIP discount — and left alone by every other reload
-   * ({@link sameSeed}). Going back to a fresh period-one payment after a save is the save's own
-   * job, below, not a side effect of the refetch.
+   * A payment not yet typed. The amount starts empty, not at a figure: every shop is on a price of
+   * its own, so there is none to suggest — and a box that arrives filled is saved by habit, which
+   * opens a period at an amount nobody agreed. A shop that pays nothing is a typed 0.
    */
-  private readonly paymentSeed = computed(
-    () => ({
-      amount: this.autoAmount(1),
+  private static blankPayment() {
+    return {
+      amount: null as number | null,
       isSupplementary: false,
       periodCount: 1 as number | null,
       paymentMethod: 'Manual' as PaymentMethod,
       transactionReference: '',
       notes: '',
-    }),
-    { equal: sameSeed },
-  );
+    };
+  }
 
-  private readonly payment = linkedSignal(() => this.paymentSeed());
+  /**
+   * Blank again for every shop and every opening. The dialog stays mounted between shops, so a form
+   * that only held what was typed would show the next shop the last one's amount, typed and waiting.
+   * A reload of the same shop — a VIP toggle, an undone cancellation — leaves it as typed; going back
+   * to blank after a save is the save's own job, below.
+   */
+  private readonly payment = linkedSignal({
+    source: () => ({ tenant: this.tenantId(), open: this.visible() }),
+    computation: () => SubscriptionView.blankPayment(),
+  });
 
   readonly paymentForm = form(
     this.payment,
     (path) => {
+      // The amount is the admin's to say and the server records it as said: nothing computes what a
+      // shop pays. Nothing for a period (a shop that pays nothing), no less than 1 for money added
+      // to a period already open.
       requiredWhenTouched(path.amount);
-      min(path.amount, 1);
+      atLeast(path.amount, () => leastAmountOf(this.payment().isSupplementary));
 
       requiredWhenTouched(path.periodCount);
-      min(path.periodCount, 1);
-      max(path.periodCount, () => this.maxPeriodCount());
+      atLeast(path.periodCount, MIN_PERIOD_COUNT);
+      atMost(path.periodCount, () => this.maxPeriodCount());
       // A supplementary payment settles an upgrade difference, so it opens no period at all.
       // `disabled` also suppresses the rules above, which is why none of them repeat the condition.
       disabled(path.periodCount, { when: ({ valueOf }) => valueOf(path.isSupplementary) });
@@ -481,7 +495,7 @@ export class SubscriptionView {
           this.reloadAndNotify();
           // Value *and* touched: `submit()` marked the whole tree, so putting the values back
           // without clearing touched would reopen the form already red.
-          field().reset(this.paymentSeed());
+          field().reset(SubscriptionView.blankPayment());
           return undefined;
         },
       },
@@ -490,9 +504,9 @@ export class SubscriptionView {
 
   // ── Change plan ───────────────────────────────────────────────────────────
   /**
-   * Seeded from the subscription and re-seeded whenever the five fields it mirrors change — the
+   * Seeded from the subscription and re-seeded whenever the four fields it mirrors change — the
    * reload after a successful update is what repopulates this form with the new server state, and
-   * any normalization the server applied shows up here. A reload that returns those five unchanged
+   * any normalization the server applied shows up here. A reload that returns those four unchanged
    * leaves the form as typed ({@link sameSeed}).
    */
   private readonly editSeed = computed(
@@ -502,7 +516,6 @@ export class SubscriptionView {
         newPlanId: (sub?.plan.planId ?? null) as number | null,
         newBillingCycle: (sub?.billingCycle ?? null) as BillingCycle | null,
         newSeatCount: sub?.seatCount ?? 1,
-        monthlyDiscount: sub?.monthlyDiscount ?? 0,
         productLimitOverride: sub?.productLimitOverride ?? null,
       };
     },
@@ -515,9 +528,8 @@ export class SubscriptionView {
     this.edit,
     (path) => {
       requiredWhenTouched(path.newSeatCount);
-      min(path.newSeatCount, 1);
-      min(path.monthlyDiscount, 0);
-      min(path.productLimitOverride, 1);
+      atLeast(path.newSeatCount, 1);
+      atLeast(path.productLimitOverride, 1);
     },
     {
       submission: {
@@ -586,9 +598,10 @@ export class SubscriptionView {
     this.activePlans().map((plan) => ({
       label: plan.name,
       value: plan.id,
-      description: this.t('subscriptionView.planPriceHint', {
-        price: plan.pricePerSeat.toFixed(2),
-      }),
+      // What tells two plans apart is what each opens: a plan carries no price.
+      description: plan.enabledModules
+        .map((module) => this.t(`plans.module.${module}`))
+        .join(' + '),
     })),
   );
 
@@ -598,69 +611,34 @@ export class SubscriptionView {
     { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' },
   ]);
 
-  maxPeriodCount = computed(() => (this.subscription()?.billingCycle === 'Yearly' ? 3 : 36));
+  maxPeriodCount = computed(() => maxPeriodCountOf(this.subscription()?.billingCycle));
 
+  /**
+   * What recording the payment in the form would do — or null where there is nothing to preview: no
+   * subscription, or a count the form refuses (see {@link periodProjection}). Drawing a period for a
+   * count the form will not take showed the admin, beside the refusal, a payment that cannot be
+   * recorded.
+   */
   paymentPreview = computed(() => {
     const sub = this.subscription();
     if (!sub) return null;
 
     const payment = this.payment();
-    const isSupplementary = payment.isSupplementary;
-    const periodCount = payment.periodCount ?? 1;
-    const total = payment.amount ?? 0;
 
-    const billingCycle = sub.billingCycle;
-    const isMonthly = billingCycle === 'Monthly';
-    const cycleMonths = isMonthly ? 1 : 12;
-
-    const monthlyDiscount = sub.monthlyDiscount ?? 0;
-    const monthlySubtotal = sub.seatCount * sub.effectivePricePerSeat;
-    const monthlyNet = sub.monthlyNet ?? Math.max(0, monthlySubtotal - monthlyDiscount);
-
-    // Supplementary payment (upgrade difference) — no new period
-    if (isSupplementary) {
-      return {
-        billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
-        periodCount: 0,
-        startDate: null,
-        newEndDate: null,
-        perMonth: null,
-        isYearly: !isMonthly,
-        isFreshStart: false,
-        isSupplementary: true,
-        monthlyDiscount,
-        monthlySubtotal,
-        monthlyNet,
-      };
-    }
+    // Supplementary payment (upgrade difference) — no new period, so nothing of one to show. The
+    // literal `true` / `false` is what lets the template read a period's fields only where there is one.
+    if (payment.isSupplementary) return { isSupplementary: true as const, isFreshStart: false };
 
     // Fair Billing start date + fresh-start flag are server-computed (single source of truth with
     // RecordPaymentCommand), so the preview can never drift from what a payment actually does. The
     // client only projects the end date forward by the chosen period count.
-    // Parse the DateOnly string ("yyyy-MM-dd") as LOCAL midnight, matching how DatePipe renders bare
-    // date strings. `new Date("2026-07-21")` would parse as UTC and display a day early in UTC− zones.
-    const [sy, sm, sd] = sub.nextPeriodStartDate.split('-').map(Number);
-    const startDate = new Date(sy, sm - 1, sd);
-
-    const newEndDate = new Date(startDate);
-    newEndDate.setMonth(newEndDate.getMonth() + periodCount * cycleMonths);
-    // Subtract 1 day to get period end (period is inclusive)
-    newEndDate.setDate(newEndDate.getDate() - 1);
-
-    const monthlyEquivalent = isMonthly ? total / periodCount : total / (periodCount * 12);
+    const projection = periodProjection(payment, sub);
+    if (projection === null) return null;
 
     return {
-      billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
-      periodCount,
-      startDate,
-      newEndDate,
-      perMonth: Number(monthlyEquivalent.toFixed(2)), // Round to 2 decimals
-      isYearly: !isMonthly,
+      ...projection,
       isFreshStart: sub.isNextPeriodFreshStart,
-      isSupplementary: false,
-      monthlyDiscount,
-      monthlySubtotal,
-      monthlyNet,
+      isSupplementary: false as const,
     };
   });
 
@@ -669,35 +647,6 @@ export class SubscriptionView {
     // card and the AI+ tab always see this view's tenant. Nothing mirrors a value on each change —
     // there is no effect and no subscription to tear down.
     this.creditWalletStore.connectTenant(this.tenantId);
-  }
-
-  /**
-   * What the server charges for `periodCount` periods: its own per-period price (flat and yearly
-   * discounts already applied) times the count. The discount math lives only on the server, so this
-   * can't drift from `RecordPaymentCommand`.
-   */
-  private autoAmount(periodCount: number): number | null {
-    const sub = this.subscription();
-    if (!sub) return null;
-
-    return sub.standardPeriodAmount * periodCount;
-  }
-
-  private setPaymentAmount(periodCount: number): void {
-    const amount = this.autoAmount(periodCount);
-    if (amount != null) this.payment.update((p) => ({ ...p, amount }));
-  }
-
-  /** The total follows the period count, the way the old `valueChanges` subscription made it. */
-  protected onPeriodCountInput(periodCount: number | null): void {
-    if (this.payment().isSupplementary) return;
-    this.setPaymentAmount(periodCount ?? 1);
-  }
-
-  /** Leaving supplementary mode puts the total back on the plan; entering it keeps what was typed,
-   *  since an upgrade difference is not a period price. */
-  protected onSupplementaryChange(isSupplementary: boolean): void {
-    if (!isSupplementary) this.setPaymentAmount(this.payment().periodCount ?? 1);
   }
 
   /** Modal mode is opened for one tenant; without it there is nothing to act on. */

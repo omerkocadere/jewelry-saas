@@ -57,34 +57,6 @@
   }
 
   @if (sale(); as s) {
-    <div class="flex flex-wrap items-center gap-2">
-      @if (s.status === 'Cancelled') {
-        <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
-      } @else {
-        <p-tag [value]="t('sale.status.Completed')" severity="success" />
-      }
-      <span class="text-muted-color text-base">{{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}</span>
-
-      <!-- The customer's copy is the only record of what the metal cost at that minute. Printed
-           for whoever the server sends it to: it is the price the counter quoted out loud. -->
-      @if (sealedRate(); as sealed) {
-        <span class="text-muted-color text-base tabular-nums">
-          {{ t(sealed.labelKey) }} {{ sealed.rate | settlement: s.currency }}
-          <!-- Quiet on purpose: the ordinary case (fed rate) says nothing here, and this only ever
-               marks the exception — a rate somebody typed because the feed had nothing to say. -->
-          @if (sealed.entered) {
-            <span class="text-sm">({{ t('sale.rateEntered') }})</span>
-          }
-        </span>
-      }
-
-      @if (s.customerId) {
-        <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-base">
-          {{ s.customerName }}
-        </a>
-      }
-    </div>
-
     @if (s.status === 'Cancelled' && s.cancelledAt) {
       <p-message severity="warn" class="w-full">
         {{
@@ -96,71 +68,160 @@
       </p-message>
     }
 
-    <!-- The two sides of the fiş, stacked on a phone and side by side from `lg`. -->
-    <div class="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-      <app-sale-legs [heading]="t('sale.outgoing')" [rows]="outgoing()" />
-      <app-sale-legs [heading]="t('sale.incoming')" [rows]="incoming()" />
-    </div>
+    <!-- One card for the whole fiş, the way a jeweler reads the slip. Across the top, side by side,
+         three short columns — what is left, who it was with, what it earned — so no line has to
+         reach across the screen to its figure; under them, the movements in a ruled table, wide
+         enough to give every fact its own column.
 
-    <!-- What the fiş earned under the sides it is worked out from, and what is left between them
-         beside it. The earnings are the shop's own reasoning: never on paper, and never drawn for a
-         reader the server withheld them from. -->
-    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      @if (profit(); as earning) {
-        <app-sale-earnings data-print="hide" [kind]="s.kind" [rows]="legs()" [earning]="earning" />
-      }
+         Phone: one column, in the order it is read — what is owed, who with, what moved, and only
+         then the shop's own reasoning. `order-*` does that without a second copy of the markup. -->
+    <p-card>
+      <div
+        class="grid grid-cols-1 gap-x-6 gap-y-4"
+        [class]="profit() ? 'lg:grid-cols-3 print:grid-cols-2' : 'lg:grid-cols-2 print:grid-cols-2'"
+      >
+        <!-- ── What is left ──────────────────────────────────────────────────
+             The number the customer came for, so it is the biggest on the page. In words too: print
+             drops the colour. -->
+        <div class="order-1 flex flex-col gap-0.5">
+          <span class="text-muted-color text-sm">{{ t('sale.remaining') }}</span>
+          <span
+            class="text-2xl font-semibold tabular-nums"
+            [class]="balanceTone(s.currentAccountAmount)"
+          >
+            {{ s.currentAccountAmount | settlement: s.currency }}
+          </span>
 
-      <p-card>
-        <dl class="flex flex-col gap-2">
-          <div class="flex items-baseline justify-between gap-3 text-base">
-            <dt class="text-muted-color">{{ t('sale.itemsTotal') }}</dt>
-            <dd class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</dd>
-          </div>
-
-          <div class="flex items-baseline justify-between gap-3 text-base">
-            <dt class="text-muted-color">{{ t('sale.tendersTotal') }}</dt>
-            <dd class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</dd>
-          </div>
-
-          <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-            <dt class="min-w-0">
-              <span class="font-medium">{{ t('sale.remaining') }}</span>
-              <!-- In words, not only in colour: print drops the colour, and this is the number the
-                   customer came for. -->
-              @if (residualDirection(); as direction) {
-                <span class="text-muted-color block text-sm">{{ direction }}</span>
-              }
-            </dt>
-            <dd
-              class="shrink-0 text-xl font-semibold tabular-nums"
-              [class]="balanceTone(s.currentAccountAmount)"
-            >
-              {{ s.currentAccountAmount | settlement: s.currency }}
-            </dd>
-          </div>
+          @if (residualDirection(); as direction) {
+            <span class="text-muted-color text-sm">{{ direction }}</span>
+          } @else {
+            <span class="text-muted-color flex items-center gap-2 text-sm">
+              <i class="pi pi-check-circle" aria-hidden="true"></i>
+              {{ t('counterparty.settled') }}
+            </span>
+          }
 
           <!-- Only when the debt was agreed in metal. Then the lira above is what the goods came to
                and this is what is actually owed — indistinguishable on the page without this line. -->
           @if (metalResidual(); as metal) {
-            <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-              <dt class="min-w-0">
-                <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
-                @if (metal.rate) {
-                  <span class="text-muted-color block text-sm tabular-nums">
-                    {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
-                  </span>
+            <span class="flex flex-wrap items-baseline gap-x-1.5 pt-1 text-sm tabular-nums">
+              <span class="text-muted-color">{{ t('sale.ledgerRegister') }}</span>
+              <span class="font-semibold">{{ metal.amount }}</span>
+              @if (metal.rate) {
+                <span class="text-muted-color">
+                  · {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
+                </span>
+              }
+            </span>
+          }
+        </div>
+
+        <!-- ── Who it was with ───────────────────────────────────────────────
+             Each fact on a line of its own, led by a glyph rather than a label: the glyph says which
+             fact it is, and the page keeps its words for the money. -->
+        <div
+          class="border-surface order-2 flex flex-col gap-1.5 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 print:border-t-0 print:border-l print:pt-0 print:pl-6"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            @if (s.status === 'Cancelled') {
+              <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
+            } @else {
+              <p-tag [value]="t('sale.status.Completed')" severity="success" />
+            }
+            <span class="text-muted-color tabular-nums">
+              {{ s.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
+            </span>
+          </div>
+
+          <!-- A counterparty this reader may not see comes with its id and no name. The card would
+               refuse them, so there is no link to it — only that the fiş was written to someone. -->
+          @if (s.counterpartyId !== null && s.counterpartyName !== null) {
+            <a
+              [routerLink]="['/counterparties', s.counterpartyId]"
+              class="text-primary flex min-w-0 items-center gap-2 font-medium"
+            >
+              <i class="pi pi-user" aria-hidden="true"></i>
+              <span class="truncate">{{ s.counterpartyName }}</span>
+            </a>
+          } @else if (s.counterpartyId !== null) {
+            <span class="text-muted-color flex min-w-0 items-center gap-2">
+              <i class="pi pi-user" aria-hidden="true"></i>
+              <span class="truncate">{{ t('sale.withheldCounterparty') }}</span>
+            </span>
+          }
+
+          <!-- The customer's copy is the only record of what the metal cost at that minute. Printed
+               for whoever the server sends it to: it is the price the counter quoted out loud. -->
+          @if (sealedRate(); as sealed) {
+            <span class="flex items-center gap-2 tabular-nums">
+              <i class="pi pi-chart-line text-muted-color" aria-hidden="true"></i>
+              <span>
+                <span class="text-muted-color">{{ t(sealed.labelKey) }}</span>
+                {{ sealed.rate | settlement: s.currency }}
+                <!-- Quiet on purpose: the ordinary case (fed rate) says nothing here, and this only
+                     ever marks the exception — a rate somebody typed because the feed had nothing to
+                     say. -->
+                @if (sealed.entered) {
+                  <span class="text-muted-color text-sm">({{ t('sale.rateEntered') }})</span>
                 }
-              </dt>
-              <dd class="shrink-0 text-xl font-semibold tabular-nums">{{ metal.amount }}</dd>
+              </span>
+            </span>
+          }
+
+          <!-- The fiş's invoice: a button for whoever issues, a plain state for everyone else. Not on
+               paper — the page the customer keeps says it is not an invoice, and that stays true of
+               the page. A sale with no button says why, where the button is looked for. -->
+          @if (invoiceLineShown()) {
+            <div data-print="hide" class="flex flex-wrap items-center gap-2">
+              @if (invoiceChipShown()) {
+                <app-sale-invoice-chip [badge]="s.invoice" (open)="openInvoice()" />
+              }
+              @if (invoiceRefusal(); as reason) {
+                <!-- An icon first, like the rate line above: the lines of this block start on one edge. -->
+                <span
+                  data-testid="invoice-refusal"
+                  class="text-muted-color flex items-center gap-2"
+                >
+                  <i class="pi pi-info-circle" aria-hidden="true"></i>
+                  {{ t('invoicing.sale.refusal.' + reason) }}
+                </span>
+              }
             </div>
           }
-        </dl>
 
-        @if (s.notes) {
-          <p class="text-muted-color border-surface mt-2 border-t pt-2 text-sm">{{ s.notes }}</p>
+          @if (s.notes) {
+            <p class="text-muted-color pt-1 text-sm wrap-break-word whitespace-pre-line">
+              {{ s.notes }}
+            </p>
+          }
+        </div>
+
+        <!-- ── What it earned ────────────────────────────────────────────────
+             The shop's own reasoning: never on paper, and never drawn for a reader the server
+             withheld it from. -->
+        @if (profit(); as earning) {
+          <app-sale-earnings
+            data-print="hide"
+            class="border-surface order-5 block border-t pt-4 lg:order-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+            [kind]="s.kind"
+            [rows]="legs()"
+            [earning]="earning"
+          />
         }
-      </p-card>
-    </div>
+
+        <!-- ── What moved ────────────────────────────────────────────────────
+             Full width, under the three columns on a desk; between who and what-it-earned on a
+             phone. -->
+        <div class="border-surface order-4 border-t pt-4 lg:col-span-full print:col-span-full">
+          <app-sale-legs
+            [legs]="legs()"
+            [outgoingTotal]="s.itemsTotal"
+            [incomingTotal]="s.tendersTotal"
+            [currency]="s.currency"
+          />
+        </div>
+      </div>
+    </p-card>
 
     <!-- Paper only, and not negotiable: a page that lists goods and a price, handed over at a
          counter, is taken for a fatura unless it says otherwise. -->
@@ -183,4 +244,8 @@
       </button>
     }
   }
+
+  <!-- The fiş is read again rather than its chip redrawn from the badge handed over: why a sale gets no
+       invoice is said on this screen alone, comes with the fiş, and no invoice answer carries it. -->
+  <app-sale-invoice-dialog [(fis)]="invoiceFis" (changed)="reload()" />
 </div>

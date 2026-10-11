@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -57,10 +58,7 @@ public static class RateLimitingExtensions
             RateLimitPolicies.Register,
             context => TokenBucket(context.GetClientNetwork(), limits.Register)
         );
-        options.AddPolicy(
-            RateLimitPolicies.PublicScan,
-            context => TokenBucket(context.GetClientNetwork(), limits.PublicScan)
-        );
+        options.AddPolicy(RateLimitPolicies.PublicScan, context => ScanBucket(context, limits));
         options.AddPolicy(
             RateLimitPolicies.PublicImage,
             context => TokenBucket(context.GetClientNetwork(), limits.PublicImage)
@@ -89,6 +87,17 @@ public static class RateLimitingExtensions
         options.AddPolicy(
             RateLimitPolicies.IntegrationCredentials,
             context => ShopBucket(context, limits.IntegrationCredentials, SecurityExtensions.TenantAdminRoles)
+        );
+
+        // Per user: a platform admin has no shop for ShopBucket to key on, and the caller is who to slow down. Anyone
+        // else reaching the SuperAdmin endpoint spends only their own bucket before authorization refuses them.
+        options.AddPolicy(
+            RateLimitPolicies.PlatformCredentials,
+            context =>
+                TokenBucket(
+                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
+                    limits.PlatformCredentials
+                )
         );
 
         // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
@@ -170,10 +179,49 @@ public static class RateLimitingExtensions
     /// caller — another role, a platform admin, a stranger — is refused by authorization one step later and is counted by
     /// the global budget meanwhile, so it takes no permit here.
     /// </remarks>
-    internal static RateLimitPartition<string> ShopBucket(HttpContext context, RateLimit limit, IReadOnlyList<string> admittedRoles) =>
+    internal static RateLimitPartition<string> ShopBucket(
+        HttpContext context,
+        RateLimit limit,
+        IReadOnlyList<string> admittedRoles
+    ) =>
         context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
             ? TokenBucket($"tenant:{tenantId}", limit)
             : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
+
+    /// <summary>
+    /// The product scan's budget: a counter's own for a signed-in seller reading the shop's pieces, the public one for
+    /// everyone else.
+    /// </summary>
+    /// <remarks>
+    /// The endpoint is anonymous for the public QR page, and the till reads every swept barcode through it too. A whole
+    /// shop sits behind one address, so counting its tills by network would pool them with every customer on its Wi-Fi
+    /// into the thirty a minute meant for scraping. A signed-in own-tenant read is counted per user (the global limiter's
+    /// key), so two sellers do not share a bucket, and a seller and a stranger on one network do not either.
+    /// <para>
+    /// A request that could resolve another tenant's code stays on the public per-network budget, signed in or not: the
+    /// higher rate is for the shop's own catalogue, never for enumerating a stranger's. The limiter runs before model
+    /// binding, so the query value is read raw, and only an absent <c>codeType</c> (the endpoint's default,
+    /// <see cref="ScanCodeType.OwnTenant"/>) or one value that parses to <see cref="ScanCodeType.OwnTenant"/> counts as
+    /// own-tenant, parsed as the binder parses (case-sensitive, surrounding whitespace trimmed). Anything else — <c>AnyTenant</c>, a repeated or empty value, one that does not parse — takes the public
+    /// budget; the endpoint refuses an unparsable value with a 400 anyway.
+    /// </para>
+    /// </remarks>
+    internal static RateLimitPartition<string> ScanBucket(HttpContext context, RateLimitingOptions limits) =>
+        context.User.GetUserId() is int userId && ReadsOwnTenantOnly(context.Request)
+            ? TokenBucket($"user:{userId}", limits.StaffScan)
+            : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
+
+    /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly that.</summary>
+    private static bool ReadsOwnTenantOnly(HttpRequest request) =>
+        request.Query["codeType"] is var values
+        && (
+            values.Count == 0
+            || (
+                values.Count == 1
+                && Enum.TryParse(values[0], ignoreCase: false, out ScanCodeType codeType)
+                && codeType == ScanCodeType.OwnTenant
+            )
+        );
 
     /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
     private static bool IsEmailSendingIdentityPath(string? path) =>

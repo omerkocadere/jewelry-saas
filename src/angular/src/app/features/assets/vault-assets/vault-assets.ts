@@ -1,13 +1,11 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import type { VaultAssetRowDto, VaultAssetsDto } from '@core/api/models';
+import type { CashBalanceDto, VaultAssetRowDto, VaultAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
-import { HoldingRow, type Holding } from '../holding-row/holding-row';
-import { InGold } from '../in-gold/in-gold';
+import { HoldingsTable, type Holding } from '../holdings-table/holdings-table';
+import { MoneyTable, type MoneyLine } from '../money-table/money-table';
 import { registerFigure, withShares } from '../register-figures';
 import { RegisterHeading } from '../register-heading/register-heading';
 
@@ -34,16 +32,7 @@ import { RegisterHeading } from '../register-heading/register-heading';
  */
 @Component({
   selector: 'app-vault-assets',
-  imports: [
-    Card,
-    EmptyState,
-    Explain,
-    HoldingRow,
-    InGold,
-    NgTemplateOutlet,
-    RegisterHeading,
-    SettlementPipe,
-  ],
+  imports: [Card, EmptyState, Explain, HoldingsTable, MoneyTable, RegisterHeading],
   templateUrl: './vault-assets.html',
 })
 export class VaultAssets {
@@ -69,8 +58,29 @@ export class VaultAssets {
     return { held: measured.slice(0, held.length), inTransit: measured.slice(held.length) };
   });
 
+  /** The drawers' cash, and the cash in envelopes between two of them — which only the icon tells apart. */
+  protected readonly cash = computed(() =>
+    this.moneyLines(this.vault().cash, 'pi-money-bill text-tender-cash'),
+  );
+
+  protected readonly cashInTransit = computed(() =>
+    this.moneyLines(this.vault().inTransitCash, 'pi-arrows-h text-muted-color'),
+  );
+
   /** Nothing held, nothing in flight and no cash. */
   protected readonly isEmpty = computed(() => vaultIsEmpty(this.vault()));
+
+  private moneyLines(rows: readonly CashBalanceDto[], icon: string): MoneyLine[] {
+    return rows.map((row) => ({
+      key: row.currency,
+      icon,
+      label: this.t('settlementUnit.' + row.currency),
+      link: null,
+      currency: row.currency,
+      amount: row.amount,
+      fineGoldGrams: row.fineGoldGrams,
+    }));
+  }
 
   private toHolding(row: VaultAssetRowDto, inTransit: boolean): Omit<Holding, 'share'> {
     const kind = row.asset.kind;
@@ -79,7 +89,8 @@ export class VaultAssets {
       key: row.asset.assetKey,
       icon: inTransit ? 'pi-arrows-h text-muted-color' : `${kindIcon(kind)} ${kindTone(kind)}`,
       label: this.namer.label(row.asset),
-      detail: this.namer.quantity(row.asset, row.quantity),
+      quantity: this.namer.quantity(row.asset, row.quantity),
+      weight: null,
       // A nought — a coin the catalog no longer carries — states no figure rather than a worthless one,
       // the rule `registersHeld` applies to a heading.
       fine: row.fineGrams ? registerFigure(row.fineGrams, row.metal) : null,

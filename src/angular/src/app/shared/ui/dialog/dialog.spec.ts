@@ -46,6 +46,19 @@ class FormHostComponent {
   readonly busy = signal(false);
 }
 
+/** A dialog of tabs: what it holds differs in length from one tab to the next. */
+@Component({
+  imports: [AppDialog],
+  template: `
+    <app-dialog [(visible)]="open" title="Subscription" width="max-w-6xl" height="h-176">
+      <p>a short tab</p>
+    </app-dialog>
+  `,
+})
+class TabbedHostComponent {
+  readonly open = signal(true);
+}
+
 describe('AppDialog', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
@@ -92,6 +105,26 @@ describe('AppDialog', () => {
     // PrimeNG marks a resizable dialog with a handle and a draggable one via its header grip.
     expect(document.body.querySelector('.p-dialog-resizable')).toBeNull();
     expect(document.body.querySelector('.p-dialog-draggable')).toBeNull();
+  });
+
+  /**
+   * A dialog is as tall as what it holds, which is right until what it holds changes under the user:
+   * a dialog of tabs jumped in height at every tab. Given a height, the panel keeps it and PrimeNG
+   * scrolls the content inside — the header stays where it was.
+   */
+  it('keeps the height it is given, and is sized by its content when given none', async () => {
+    await setOpen(true);
+    const sizedByContent = [...panel()!.classList].filter((name) => name.startsWith('h-'));
+    await setOpen(false);
+
+    const tabbed = TestBed.createComponent(TabbedHostComponent);
+    tabbed.detectChanges();
+    await tabbed.whenStable();
+    tabbed.detectChanges();
+
+    expect(sizedByContent).toEqual([]);
+    expect(panel()?.classList.contains('h-176')).toBe(true);
+    expect(panel()?.classList.contains('max-w-6xl')).toBe(true);
   });
 
   // PrimeNG writes `closeAriaLabel` straight onto the X and never reads the `aria.close` locale

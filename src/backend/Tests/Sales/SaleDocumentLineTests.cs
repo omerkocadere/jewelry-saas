@@ -57,7 +57,12 @@ public class SaleDocumentLineTests
             FixedCostInfo = new FixedCostInfo(6_000m, DisplayCurrency.TRY),
         };
 
-        var item = SaleDocumentItem.ForFixedCostProduct(watch, 9_500m, DisplayCurrency.TRY, new Dictionary<DisplayCurrency, decimal?>());
+        var item = SaleDocumentItem.ForFixedCostProduct(
+            watch,
+            9_500m,
+            DisplayCurrency.TRY,
+            new Dictionary<DisplayCurrency, decimal?>()
+        );
 
         // The card may be edited tomorrow; what this sale cost the shop may not.
         Assert.Equal(6_000m, item.CostAmount);
@@ -89,7 +94,71 @@ public class SaleDocumentLineTests
         // 22-karat dollars. No price, no fine weight, no place on a count sheet.
         var nonsense = ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, Karat.Karat22, null);
 
-        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, null));
+        Assert.Throws<ArgumentException>(() =>
+            SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, null)
+        );
+    }
+
+    // What the counter hands out is the line's own rule: the request's validator refuses both of these against
+    // the field that broke them, and the line refuses them for a caller that never passed one.
+
+    /// <summary>
+    /// Unbarcoded jewellery arrives on a stock purchase and leaves by being labelled. A fiş that took it by weight
+    /// would print a profit with no labour in it.
+    /// </summary>
+    [Fact]
+    public void AValuableLine_RefusesUnbarcodedJewellery()
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            SaleDocumentItem.ForValuable(
+                ValuableRef.GoldJewelry(Karat.Karat14),
+                LinePricing.Of(PriceBasis.PerUnit, 12.5m, 4_100m),
+                pureGoldGrams: 7.3125m,
+                null
+            )
+        );
+
+        Assert.Equal("asset", refused.ParamName);
+    }
+
+    /// <summary>Gold is taken in at any karat and handed out at one: 22 and 14 ayar leave as finished pieces.</summary>
+    [Theory]
+    [InlineData(Karat.Karat22)]
+    [InlineData(Karat.Karat14)]
+    [InlineData(Karat.Karat8)]
+    public void AValuableLine_RefusesGoldThatIsNotGramAltin(Karat purity)
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            SaleDocumentItem.ForValuable(
+                ValuableRef.Gold(purity),
+                LinePricing.Of(PriceBasis.PerUnit, 5m, 7_000m),
+                0m,
+                null
+            )
+        );
+
+        Assert.Equal("asset", refused.ParamName);
+    }
+
+    /// <summary>The rule is gold's: gram altın leaves by the gram, and so does a silver bar at its own hallmark.</summary>
+    [Fact]
+    public void AValuableLine_TakesGramAltin_AndASilverBar()
+    {
+        var gram = SaleDocumentItem.ForValuable(
+            ValuableRef.Gold(KaratFineness.GramGoldKarat),
+            LinePricing.Of(PriceBasis.PerUnit, 5m, 7_000m),
+            pureGoldGrams: 4.975m,
+            null
+        );
+        var bar = SaleDocumentItem.ForValuable(
+            ValuableRef.SilverBar(Karat.Silver999),
+            LinePricing.Of(PriceBasis.PerUnit, 100m, 60m),
+            pureGoldGrams: 0m,
+            null
+        );
+
+        Assert.Equal(KaratFineness.GramGoldKarat, gram.Purity);
+        Assert.Equal(ValuableKind.SilverBar, bar.Kind);
     }
 
     // ── Tenders ──────────────────────────────────────────────────────────────
@@ -99,16 +168,16 @@ public class SaleDocumentLineTests
     {
         // 34.55 g of 22K hurda taken at 868 a gram.
         var tender = SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat22),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat22),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 34.55m, price: 868m),
             pureGoldGrams: 31.6478m,
             settlement: FisLines.NoHas,
             rateUsed: 6627.34m
         );
 
-        Assert.Equal(TenderKind.ScrapGold, tender.TenderKind);
-        Assert.Equal(ValuableKind.ScrapGold, tender.Kind);
+        Assert.Equal(TenderKind.Gold, tender.TenderKind);
+        Assert.Equal(ValuableKind.Gold, tender.Kind);
         Assert.Equal(29_989.40m, tender.LineAmount);
 
         // No commission, so the shop keeps the line whole.
@@ -123,7 +192,7 @@ public class SaleDocumentLineTests
         Assert.Throws<ArgumentException>(() =>
             SaleDocumentTender.Take(
                 TenderKind.CreditCard,
-                ValuableRef.ScrapGold(Karat.Karat22),
+                ValuableRef.Gold(Karat.Karat22),
                 LinePricing.Of(PriceBasis.PerUnit, 1m, 1m),
                 0m,
                 FisLines.NoHas

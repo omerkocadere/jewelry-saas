@@ -1,13 +1,29 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input, LOCALE_ID, numberAttribute } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+  numberAttribute,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import type { SaleInvoiceBadgeDto } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { isUnresolved, saleRefusalReason } from '@shared/invoicing/invoice-labels';
+import {
+  SaleInvoiceChip,
+  showsSaleInvoice,
+} from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
+import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
+import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
 import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
 import { balanceToneClass, formatFine, formatMoney, SettlementPipe } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader, readDocumentEarning, whatsappUrl } from '@shared/ui';
@@ -46,6 +62,8 @@ import { SaleLegs } from './sale-legs/sale-legs';
     PageHeader,
     RouterLink,
     SaleEarnings,
+    SaleInvoiceChip,
+    SaleInvoiceDialog,
     SaleLegs,
     SettlementPipe,
     Skeleton,
@@ -91,7 +109,8 @@ export class SaleDetail {
   });
 
   /**
-   * Every leg of the fiş, drawn once and split into the two sides.
+   * Every leg of the fiş, drawn once — read whole by the earnings beside it, and side by side by
+   * the legs under it.
    *
    * <p>Measured against the fiş's own drawer: a piece off the shelf, a card that landed at a bank and
    * a debt left on the account each carry the place they are in instead.</p>
@@ -108,12 +127,6 @@ export class SaleDetail {
       t: this.t,
     });
   });
-
-  protected readonly outgoing = computed(() =>
-    this.legs().filter((leg) => leg.direction === 'out'),
-  );
-
-  protected readonly incoming = computed(() => this.legs().filter((leg) => leg.direction === 'in'));
 
   /**
    * Whether the server let this reader see the fiş's earnings figures at all — the profit and every
@@ -194,6 +207,43 @@ export class SaleDetail {
     () => this.session.canManageStore() && this.sale()?.status === 'Completed',
   );
 
+  // ── the fiş's invoice ────────────────────────────────────────────────────
+
+  /**
+   * The fiş as the dialog is open for it — named at the tap, the dialog's own from there, and null
+   * while the dialog is shut.
+   */
+  protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
+
+  /** Why this sale gets no invoice from here — the words that stand where the button would. */
+  protected readonly invoiceRefusal = computed(() =>
+    saleRefusalReason(this.sale()?.invoice?.refusal),
+  );
+
+  /**
+   * Whether the chip draws anything for this reader. Asked before it is placed: an empty chip still
+   * takes the row's gap, and the line under it then starts a step to the right of the lines above.
+   */
+  protected readonly invoiceChipShown = computed(() =>
+    showsSaleInvoice(this.sale()?.invoice ?? null, this.session.canManageStore()),
+  );
+
+  /** Whether the invoice line has anything to say to this reader — a glyph with nothing beside it is noise. */
+  protected readonly invoiceLineShown = computed(
+    () => this.invoiceChipShown() || this.invoiceRefusal() !== null,
+  );
+
+  /**
+   * Opens the fiş's invoice: to read it where there is one, to issue it where there is none. The chip
+   * that calls this is a button only for whoever issues — the line the endpoints draw.
+   */
+  protected openInvoice(): void {
+    const sale = this.sale();
+    if (!sale?.invoice) return;
+
+    this.invoiceFis.set({ id: sale.id, documentNo: sale.documentNo, badge: sale.invoice });
+  }
+
   /**
    * Who owes whom, in words.
    *
@@ -246,7 +296,7 @@ export class SaleDetail {
    */
   protected readonly whatsappHref = computed(() => {
     const s = this.sale();
-    if (!s?.customerPhoneNumber) return null;
+    if (!s?.counterpartyPhoneNumber) return null;
 
     const lines = [
       `${this.shopName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
@@ -263,7 +313,7 @@ export class SaleDetail {
       lines.push(`${this.t('sale.remaining')}: ${residual} (${direction})`);
     }
 
-    return whatsappUrl(s.customerPhoneNumber, lines.join('\n'));
+    return whatsappUrl(s.counterpartyPhoneNumber, lines.join('\n'));
   });
 
   /**
@@ -282,17 +332,37 @@ export class SaleDetail {
    * Through `ConfirmDialogHelper`, which owns the dialog, the in-flight lock and the success toast —
    * so a refusal (a drawer that has already spent what the fiş put into it) surfaces through the
    * interceptor exactly as everywhere else, and this method holds no state of its own.
+   *
+   * <p><b>An invoiced fiş is still cancelled — and its invoice is not.</b> Cancelling takes back the
+   * drawer and the debt; an invoice that went out is taken back where it was issued, by hand. So the
+   * confirm names the invoice and says so, rather than leave the shop believing both are undone.</p>
    */
   protected cancel(): void {
     const sale = this.sale();
     if (!sale) return;
 
+    const confirmation = this.t('sale.cancelConfirm', { documentNo: sale.documentNo });
+    const invoiceNote = this.cancelInvoiceNote(sale.invoice);
+
     this.confirm.confirmCancel(() => this.api.cancelSale(sale.id, { id: sale.id, reason: null }), {
       header: this.t('sale.cancelTitle'),
-      message: this.t('sale.cancelConfirm', { documentNo: sale.documentNo }),
+      // On a line of its own: the confirm dialog keeps line breaks.
+      message: invoiceNote ? [confirmation, invoiceNote].join('\n\n') : confirmation,
       successMessage: this.t('sale.cancelled'),
       acceptLabel: this.t('sale.cancelAccept'),
       onSuccess: () => this.resource.reload(),
+    });
+  }
+
+  /**
+   * What the cancel confirm says of the fiş's invoice, in the mode it was issued in — or nothing, where the
+   * fiş has none that went out: one PayFlex refused is no invoice.
+   */
+  private cancelInvoiceNote(invoice: SaleInvoiceBadgeDto | null): string | null {
+    if (!invoice?.status || isUnresolved(invoice.status)) return null;
+
+    return this.t(`sale.cancelInvoiceNote.${invoice.mode}`, {
+      number: invoice.invoiceNumber ?? this.t('invoicing.noNumberYet'),
     });
   }
 }

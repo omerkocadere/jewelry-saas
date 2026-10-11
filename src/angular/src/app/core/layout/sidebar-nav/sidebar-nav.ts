@@ -170,4 +170,20 @@ export class SidebarNav {
   protected badgeOf(item: NavItem): NavBadge | undefined {
     return item.routerLink ? this.badges()[item.routerLink] : undefined;
   }
+
+  /**
+   * What a group's children are waiting with, in a screen reader's words, for the group's own row to
+   * say — or null while none of them has a count.
+   *
+   * <p>A child's count is only seen with its group open at full width: a closed group and the icon
+   * rail both hide it, and a pending request nobody can see is one nobody answers. The group's row
+   * therefore carries a dot (and these words for a screen reader) whenever any child has a count.</p>
+   *
+   * <p>Null, not an empty string, for "none": whether the dot is drawn must not hang on what a
+   * badge's label happens to say.</p>
+   */
+  protected childBadgeLabel(item: NavItem): string | null {
+    const labels = (item.children ?? []).flatMap((child) => this.badgeOf(child)?.ariaLabel ?? []);
+    return labels.length ? labels.join(', ') : null;
+  }
 }

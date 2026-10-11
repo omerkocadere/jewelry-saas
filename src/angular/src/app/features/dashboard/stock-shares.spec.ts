@@ -4,7 +4,7 @@ import type {
   StoreDistributionDto,
   TenantReportDto,
 } from '@core/api/models';
-import { stockShares } from './stock-shares';
+import { offShelfCount, rankedSales, stockShares } from './stock-shares';
 
 function category(id: number, count: number, gold: number, silver = 0): CategoryDistributionDto {
   return {
@@ -147,5 +147,40 @@ describe('stockShares', () => {
         [925, 25],
       ]),
     );
+  });
+});
+
+/** A ranking row: forty pieces sold, ten of them off the shelf. */
+const MIXED = {
+  totalSaleCount: 40,
+  totalFineValueGoldGrams: 80,
+  totalFineValueSilverGrams: 6,
+  shelfSaleCount: 10,
+  shelfFineValueGoldGrams: 32,
+  shelfFineValueSilverGrams: 6,
+};
+
+describe('rankedSales', () => {
+  it('reads shelf pieces alone wherever stock stands behind the dimension', () => {
+    // Thirty çeyrek sold out of the drawer are sales, and are no part of what the case is compared
+    // with: counted in, a store's share of sales would outgrow its share of stock on coins it never
+    // stocked, and every row would read as wanting more of what it already holds.
+    for (const dimension of ['category', 'purity', 'store'] as const) {
+      expect(rankedSales(MIXED, dimension)).toEqual({ count: 10, gold: 32, silver: 6 });
+    }
+  });
+
+  it('reads every sale for a seller, who holds no stock to be compared with', () => {
+    expect(rankedSales(MIXED, 'seller')).toEqual({ count: 40, gold: 80, silver: 6 });
+  });
+});
+
+describe('offShelfCount', () => {
+  it('counts the pieces a stock-backed ranking leaves out', () => {
+    const shelfOnly = { totalSaleCount: 5, shelfSaleCount: 5 };
+
+    expect(offShelfCount([MIXED, shelfOnly])).toBe(30);
+    expect(offShelfCount([shelfOnly])).toBe(0);
+    expect(offShelfCount([])).toBe(0);
   });
 });

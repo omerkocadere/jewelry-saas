@@ -30,6 +30,8 @@ export interface VaultTransferDto {
   reviewedAt: string | null;
   /** @nullable */
   reviewNote: string | null;
+  canReview: boolean;
+  canCancel: boolean;
   itemCount: number;
   totalPureGold: number;
   items: VaultTransferItemDto[];

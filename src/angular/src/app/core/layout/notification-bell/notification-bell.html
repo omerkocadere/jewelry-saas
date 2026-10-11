@@ -114,26 +114,16 @@
         >
           <i [class]="row.icon + ' mt-0.5 shrink-0'" aria-hidden="true"></i>
           <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-            <span class="text-sm font-medium text-color truncate">
-              {{ t('notification.' + row.notification.type) }}
-            </span>
-            @if (row.detail) {
-              <span class="text-sm text-muted-color truncate">{{ row.detail }}</span>
-            }
-            @if (row.payload.sourceStoreName && row.payload.targetStoreName) {
-              <span class="text-sm text-muted-color truncate">
-                {{ row.payload.sourceStoreName }} → {{ row.payload.targetStoreName }}
-                @if (row.payload.productCount) {
-                  <span class="text-muted-color"
-                    >· {{ t('notification.itemCount', { count: row.payload.productCount }) }}</span
-                  >
-                }
-              </span>
+            <span class="text-sm font-medium text-color truncate">{{ row.title }}</span>
+            <!-- What it is about and who did it are the row's own, worked out from the payload's
+                 kind where each member is known to be there: the template reads no payload. -->
+            @if (row.detail; as detail) {
+              <span class="text-sm text-muted-color truncate">{{ detail }}</span>
             }
             <span class="text-sm text-muted-color flex items-center gap-1.5 min-w-0">
-              @if (row.payload.actorName) {
+              @if (row.actor; as actor) {
                 <span class="inline-flex items-center gap-1 truncate">
-                  <i class="pi pi-user text-[10px] shrink-0"></i>{{ row.payload.actorName }}
+                  <i class="pi pi-user text-[10px] shrink-0" aria-hidden="true"></i>{{ actor }}
                 </span>
                 <span class="text-muted-color shrink-0">•</span>
               }

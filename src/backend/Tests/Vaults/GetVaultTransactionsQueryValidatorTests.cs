@@ -66,6 +66,27 @@ public class GetVaultTransactionsQueryValidatorTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("T14")]
+    [InlineData("2026-00418")]
+    [InlineData("12345678901234567890")] // exactly as long as a fiş's number can be
+    public void ANumber_ThatCouldBeOneOurs_IsAccepted(string? number)
+    {
+        Validator.TestValidate(Query() with { Number = number }).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ANumber_LongerThanAnyNumberThereIs_IsRefused()
+    {
+        // Nothing the history prints is longer than a fiş's number; a longer string was pasted from
+        // somewhere else, and saying so beats an empty list that reads as "not here".
+        Validator
+            .TestValidate(Query() with { Number = "123456789012345678901" })
+            .ShouldHaveValidationErrorFor(q => q.Number);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(51)]
     public void APageSizeOutsideTheCap_IsRefused(int pageSize)

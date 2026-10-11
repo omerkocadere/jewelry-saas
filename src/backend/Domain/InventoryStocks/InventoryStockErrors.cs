@@ -38,6 +38,12 @@ public static class InventoryStockErrors
         "Store not found."
     );
 
+    /// <summary>A stock officer tried to open a count in a store other than their own.</summary>
+    public static readonly Error StartStoreForbidden = Error.Forbidden(
+        "InventoryStock.Start.StoreForbidden",
+        "You can only start a count in your own store."
+    );
+
     public static readonly Error StartCategoryNotFound = Error.NotFound(
         "InventoryStock.Start.CategoryNotFound",
         "Category not found."

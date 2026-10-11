@@ -205,4 +205,71 @@ internal sealed class VaultPosting(IApplicationDbContext context)
 
         return Result.Success();
     }
+
+    /// <summary>
+    /// Every line a source wrote, on every drawer and account it touched — the lines a cancellation has
+    /// to take back.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Off the drawers' own history, not off the document.</b> A line of a fiş says what was
+    /// agreed, a movement what actually moved, and where: what has to come back out is wherever it
+    /// went, which only these rows record.</para>
+    ///
+    /// <para><b>Read with their transactions</b>, tracked, so <see cref="VaultMovement.Reverse"/> can
+    /// put each undo in the block it undoes. <b>And materialised:</b> each reversal joins its
+    /// transaction's <see cref="VaultTransaction.Movements"/> as it is posted, and enumerating that
+    /// collection while it grows would reverse the reversals.</para>
+    ///
+    /// <para>Reversal lines are among them when the source has been taken back before. Which of the
+    /// lines count is the caller's to say — a fiş leaves them out, a label reads one as "already put
+    /// back" — so nothing is filtered here.</para>
+    /// </remarks>
+    public async Task<List<VaultMovement>> MovementsOfAsync(
+        VaultSourceKind sourceKind,
+        int sourceId,
+        CancellationToken cancellationToken
+    )
+    {
+        var transactions = await context
+            .VaultTransactions.Include(t => t.Movements)
+            .Where(t => t.SourceKind == sourceKind && t.SourceId == sourceId)
+            .ToListAsync(cancellationToken);
+
+        return [.. transactions.SelectMany(t => t.Movements)];
+    }
+
+    /// <summary>
+    /// Takes <paramref name="originals"/> back: the same quantity the other way for each, in the
+    /// transaction it undoes, stamped with <paramref name="movementContext"/>.
+    /// </summary>
+    /// <param name="originals">
+    /// The lines to undo, from <see cref="MovementsOfAsync"/> — read with their transactions, and already
+    /// narrowed to the ones the caller means. None is nothing to do.
+    /// </param>
+    /// <returns>
+    /// What <see cref="ApplyAllAsync"/> answers. <see cref="VaultErrors.InsufficientQuantity"/> means a
+    /// drawer has already let go of what the source put into it: taking it back would drive the balance
+    /// below nothing, which is metal that is not there. What that means for a fiş, a purchase or a label
+    /// is the caller's to say.
+    /// </returns>
+    /// <remarks>
+    /// The one way a document is taken back out of the drawers, so that the three things every undo
+    /// needs cannot be done in two ways: the balances read off the lines' own drawers rather than the
+    /// document's — it is undone wherever it went — and in one query (<see cref="LoadBalancesAsync"/>);
+    /// each line reversed by <see cref="VaultMovement.Reverse"/>; and arrivals posted first, so a source
+    /// that both took a çeyrek in and gave one out is judged on its net.
+    /// </remarks>
+    public async Task<Result> ReverseAsync(
+        IReadOnlyCollection<VaultMovement> originals,
+        VaultMovementContext movementContext,
+        CancellationToken cancellationToken
+    )
+    {
+        if (originals.Count == 0)
+            return Result.Success();
+
+        await LoadBalancesAsync([.. originals.Select(m => m.VaultId).Distinct()], cancellationToken);
+
+        return await ApplyAllAsync(originals.Select(original => original.Reverse(movementContext)), cancellationToken);
+    }
 }

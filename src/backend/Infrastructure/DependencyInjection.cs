@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Data;
@@ -11,8 +13,6 @@ using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Marketplace;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.PriceScreens.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -60,6 +60,10 @@ public static class DependencyInjection
         // and awaited by every open price-screen stream.
         services.AddSingleton<RateFeed>();
         services.AddSingleton<IRateFeed>(provider => provider.GetRequiredService<RateFeed>());
+
+        // One table of rate locks for the whole process: a basket's lock is opened on one request and
+        // read by the ones that price the basket and by its fiş.
+        services.AddSingleton<RateLocks>();
 
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
         // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned

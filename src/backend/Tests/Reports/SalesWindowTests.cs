@@ -16,8 +16,24 @@ public class SalesWindowTests
         int count = 1,
         decimal gold = 0m,
         decimal silver = 0m,
-        long days = 0
-    ) => new(year, month, id, label, count, gold, silver, days);
+        long days = 0,
+        int? shelfCount = null
+    ) =>
+        // Off the shelf unless a test says otherwise: every piece of the cell is a barcoded one, so its
+        // shelf figures are its figures.
+        new(
+            year,
+            month,
+            id,
+            label,
+            count,
+            gold,
+            silver,
+            shelfCount ?? count,
+            shelfCount is 0 ? 0m : gold,
+            shelfCount is 0 ? 0m : silver,
+            days
+        );
 
     // ============================================================
     // Calendar

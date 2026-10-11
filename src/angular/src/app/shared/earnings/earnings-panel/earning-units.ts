@@ -1,0 +1,49 @@
+import type { ProfitRankRowDto, SettlementUnit } from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
+import { currencySymbol, isMetalUnit } from '@shared/money';
+
+/**
+ * A period's earnings, one unit at a time.
+ *
+ * <p><b>Units are never added.</b> Gold fişler earn has altın, silver ones has gümüş, and a watch earns
+ * the currency it was bought in. So the day's answer is one line per unit, and a ranking is a ranking
+ * <i>in</i> a unit: "who earned the most gold" and "who earned the most euros" are two questions, and
+ * a list that ordered sellers by a sum of the two would be ordering by a number with no unit.</p>
+ */
+
+/**
+ * What a unit is called on a totals line and on the ranking toggle — "Altın", "Gümüş", "€".
+ *
+ * <p>A currency by its symbol, which every locale prints the same way and which is what a jeweler
+ * says out loud: "euro kârı" is written "€ kârı" on the till's own receipts.</p>
+ */
+export function unitName(unit: SettlementUnit, t: TranslateFn): string {
+  return isMetalUnit(unit) ? t(`reports.profit.unit.${unit}`) : currencySymbol(unit);
+}
+
+/** One line of a ranking: who, what they earned in the unit being ranked, and on how many fişler. */
+export interface RankedRow {
+  readonly row: ProfitRankRowDto;
+  readonly amount: number;
+  /** The fişler behind {@link amount} — never the row's fişler in other units. */
+  readonly documentCount: number;
+}
+
+/**
+ * The rows that earned in `unit`, most first; of two equal earners, the one with more fişler in that
+ * unit first.
+ *
+ * <p>A seller who sold only watches is not on the gold ranking at all, rather than at the bottom of
+ * it with a nought they never earned.</p>
+ */
+export function rankByUnit(rows: readonly ProfitRankRowDto[], unit: SettlementUnit): RankedRow[] {
+  return rows
+    .flatMap((row) => {
+      const earned = row.profits.find((profit) => profit.unit === unit);
+
+      return earned === undefined
+        ? []
+        : [{ row, amount: earned.amount, documentCount: earned.documentCount }];
+    })
+    .sort((a, b) => b.amount - a.amount || b.documentCount - a.documentCount);
+}

@@ -74,7 +74,15 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
 
         product.ReturnToStock();
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed the piece's state at once and this one lost the race. Retry, do not merge.
+            return Result.Failure(ProductErrors.StateChanged);
+        }
 
         return Result.Success();
     }

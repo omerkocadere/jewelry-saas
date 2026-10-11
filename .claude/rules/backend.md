@@ -45,7 +45,9 @@ current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can
 ## Application
 
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the key).
+SortValidation → RateLock → Performance → Caching → CacheInvalidation. Caching skips a shopless SuperAdmin (no TenantId to
+prefix the key), who reaches only an `IOpenToSuperAdmin` request. RateLock pins a request that carries a rate lock (`IRateLocked`, on the request) to that lock's rate
+copy before any handler reads a rate; such a request is never `ICacheableQuery`.
 Module gating is not a behaviour — it happens per endpoint group, see **API** below.
 
 **CQRS** — use the custom interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw
@@ -56,6 +58,14 @@ MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validat
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the _request_
 > type at runtime — a handler marked instead compiles, runs, and silently skips tenant scoping.
 
+> **`ITenantScoped` is closed to anyone without a shop — the SuperAdmin included.**
+> `TenantValidationBehaviour` answers them `Tenant.Access.MissingContext` (403) before the handler runs,
+> which is what makes `TenantId!.Value`, the tenant filter and the row stamp safe behind it. A request a
+> platform admin must reach without impersonating also declares `IOpenToSuperAdmin`, and its handler then
+> owns what "no shop" means: the tenant named on the request, the tenant of the row it was handed, or a
+> read that is the whole platform's on purpose. Every such request is pinned by name in
+> `TenantValidationBehaviourTests` — the list grows only when someone decides it should.
+
 **Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
 TTL 30 min. `ITenantScoped` queries get auto-prefixed keys `t:{tenantId}:{key}`. **Always use the
 constants in `Application/Common/CacheTags.cs`** — never an inline tag string; add the constant first
@@ -64,8 +74,14 @@ for a new cacheable aggregate. Mapster does entity → DTO.
 
 **Queries must use the fluent helpers** in `Application/Common/Extensions/QueryableExtensions.cs` —
 never raw `if` blocks or inline `.Where()` for optional filters. `.WhereIf(...)` skips null/whitespace
-strings, null structs, and `false` bools. `.OrderBy("Name asc")` takes the sort string straight from
-the frontend. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapster projection, the
+strings, null structs, and `false` bools. **A list is sorted only by columns it declares**: the client's
+`OrderBy` text never reaches Dynamic LINQ as it came — a query that takes one overrides
+`QueryParamsBase.SortableBy` with its `SortColumns` (client name → path), `SortValidationBehaviour` answers
+anything else with a 400, and a column a role may not read is not offered to that role (an order ranks what
+the payload withheld). `.OrderBy(request.OrderBy ?? "created desc", Sorts)` then ends the sort with the
+row's `Id`, so a page is a page of a total order — name the unique column for a projection without one
+(`OrderBy(sort, Sorts, nameof(Dto.ProductId))`), and end a sort written in LINQ with its own
+`ThenBy(x => x.Id)`. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapster projection, the
 usual choice) or `PageByAsync(request)` after a manual `.Select()` — never a bare `.ToListAsync()`.
 Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 
@@ -116,8 +132,9 @@ does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot re
 filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — every
 module for a VIP, plan or none — so the screens and the wire cannot disagree. Set
 `None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
-platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
-in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.
+platform tooling) and for the invoicing settings, which both modules share; name `Marketplace` for the
+online orders. A new module needs its "not enabled" error in `ModuleAccess.NotEnabled` — a test fails
+until it has one. Never check modules inside a handler.
 
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
 
@@ -161,6 +178,7 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `Login`              | 10 / min   | client IP                 | brute force / credential stuffing |
 | `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
 | `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
+| ↳ `StaffScan` budget | 120 / min  | **user**, own-shop reads  | a shop's tills sharing the thirty |
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
 | `AiGeneration`       | 15 / min   | **tenant**, admitted roles only | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
@@ -168,6 +186,10 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
 | `IntegrationCredentials` | 5 / 10 min | **tenant**, admitted roles only | guessing a third party's credentials through us — each save is a live call to it |
 
+- **`PublicScan` carries two budgets** (`ScanBucket`). A signed-in caller reading its own shop's pieces —
+  `codeType` absent or `OwnTenant` — is counted per user on `StaffScan`: a whole shop sits behind one address,
+  and the till reads every barcode through this endpoint. Everything else stays on the per-network thirty:
+  an anonymous caller, and any request that asks for another tenant's catalogue, signed in or not.
 - **A budget the whole shop shares is spent only by a role the endpoint admits** (`ShopBucket`, reading the
   role lists `SecurityExtensions` builds its policies from). The limiter runs before authorization —
   Microsoft's order, so a flood is shed before any work — and a bucket keyed by the tenant alone could be
@@ -209,9 +231,10 @@ claim that survives SecurityStamp revalidation.
 
 ## Subscriptions & module gating
 
-Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (per-seat pricing,
-`TenantModules` flags — `Core`, the counter, and `Marketplace`, the online orders; a plan is one or
-both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
+Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags —
+`Core`, the counter, and `Marketplace`, the online orders; a plan is one or both — and no price: what a
+shop pays is said as each period is opened, `RecordPaymentCommand.Amount`). Use
+`ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
 (`IEndpointGroup.RequiredModule`, see **API**), never inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
 **computed at runtime, never stored**, enforced by `SubscriptionStatusMiddleware`.
 → **[docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)**
@@ -225,7 +248,8 @@ both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per
   scale reads 2 decimals, **never 3**. A sale line's `UnitPrice` and every rate are `(18, 4)`: a unit
   price can be a kur, and a lira on a dollar fiş is $0,0243. Computed fine-metal grams are the one carve-out: a product of
   weight and fineness, not something anyone weighed, stored `(12, 3)` (`SaleDocument.PureGoldOut` is
-  the reference). **Strings:** init `= string.Empty;` or configure in EF.
+  the reference). That is how a has figure is *held*; every screen *prints* it at two decimals, like
+  any gram (`formatGrams`, `gram` pipe), so a printed column can sit 0,01 off its printed total. **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** never add a standalone `HasIndex(e => e.TenantId)` — `ApplicationDbContext` creates it
   already. Do add explicit unique/composite indexes, e.g. `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)`

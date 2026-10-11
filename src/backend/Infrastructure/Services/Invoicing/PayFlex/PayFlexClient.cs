@@ -1,6 +1,6 @@
 using System.ServiceModel;
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated;
 
@@ -46,31 +46,44 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// <summary>Envelope states that end an invoice's journey in failure (PayFlex <c>EnvelopeStatus</c>).</summary>
     private static readonly IReadOnlySet<int> FailedEnvelope = new HashSet<int>
     {
-        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36,
-        38, 40, 41, 42, 43, 44, 45,
+        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 38,
+        40, 42, 43, 44, 45,
     };
 
-    public async Task<Result> VerifyAsync(
-        PayFlexCredentials credentials,
-        string eArchivePrefix,
-        string eInvoicePrefix,
-        CancellationToken cancellationToken
-    )
-    {
-        // PayFlex types its prefixes, in Turkish: "E-Arşiv Ön Eki" with a sub-type "Normal Satış" or "Internet Satış", or
-        // "E-Fatura Ön Eki" (live service, 2026-10-01). An online order is an internet sale — a normal-sale prefix is
-        // refused when the invoice is sent ("Belge ön eki bulunamadı"), so it is refused here, before it is saved.
-        var eArchive = await PrefixAsync(credentials, eArchivePrefix, cancellationToken);
-        if (eArchive.IsFailure)
-            return eArchive;
-        if (!Folded(eArchive.Value.PrefixType).Contains("arsiv") || !Folded(eArchive.Value.SubPrefixType).Contains("internet"))
-            return Result.Failure(InvoicingErrors.PayFlexPrefixNotForInternetSales(eArchivePrefix));
+    /// <summary>
+    /// Envelope states that say the document is already in the system — 24 <i>InvoiceAlreadyExists</i>, 41
+    /// <i>EnvelopeAlreadyExists</i>: duplicate signals, not refusals (PAYFLEX-EINVOICE-NOTES §7.2).
+    /// </summary>
+    /// <remarks>
+    /// Our track number is new per attempt, so either most likely means this same invoice already reached GİB. Read as a
+    /// refusal, it marked the row failed and let the sale be invoiced again under a new track number — a second legal
+    /// invoice for one sale. Only a definitive <c>InvoiceStatus</c> (1, 6) fails an invoice.
+    /// </remarks>
+    private static readonly IReadOnlySet<int> AlreadyInSystemEnvelope = new HashSet<int> { 24, 41 };
 
-        var eInvoice = await PrefixAsync(credentials, eInvoicePrefix, cancellationToken);
-        if (eInvoice.IsFailure)
-            return eInvoice;
-        if (Folded(eInvoice.Value.PrefixType).Contains("arsiv") || !Folded(eInvoice.Value.PrefixType).Contains("fatura"))
-            return Result.Failure(InvoicingErrors.PayFlexPrefixNotEInvoice(eInvoicePrefix));
+    public async Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken)
+    {
+        // An invoice numbered from a prefix of the wrong kind is refused when it is sent ("Belge ön eki bulunamadı"):
+        // an online order is an internet sale, a fiş a normal one. So each prefix is refused here, before it is saved.
+        // The e-Fatura one is asked last and always, so the account is proved even for a shop with one e-Arşiv prefix.
+        (string? Prefix, PayFlexPrefixKind Kind, Func<string, Error> Refusal)[] expected =
+        [
+            (prefixes.OnlineEArchive, PayFlexPrefixKind.InternetEArchive, InvoicingErrors.PayFlexPrefixNotForInternetSales),
+            (prefixes.CounterEArchive, PayFlexPrefixKind.CounterEArchive, InvoicingErrors.PayFlexPrefixNotForCounterSales),
+            (prefixes.EInvoice, PayFlexPrefixKind.EInvoice, InvoicingErrors.PayFlexPrefixNotEInvoice),
+        ];
+
+        foreach (var (prefix, kind, refusal) in expected)
+        {
+            if (prefix is null)
+                continue;
+
+            var found = await PrefixAsync(credentials, prefix, cancellationToken);
+            if (found.IsFailure)
+                return found;
+            if (PayFlexPrefixKinds.Of(found.Value.PrefixType, found.Value.SubPrefixType) != kind)
+                return Result.Failure(refusal(prefix));
+        }
 
         return Result.Success();
     }
@@ -110,9 +123,6 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         );
     }
 
-    /// <summary>PayFlex's Turkish label folded for matching: lower case, Turkish letters to their plain ones.</summary>
-    private static string Folded(string? label) => (label ?? string.Empty).FoldDiacritics();
-
     public async Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
         string taxNumber,
@@ -146,10 +156,10 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
 
         // A tax number without a mailbox comes back as an error message rather than an empty list: either way it is
         // not registered for e-Fatura, and gets e-Arşiv.
-        var customer = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
+        var counterparty = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
 
         // Explicit: "no mailbox" is an answer, not a failure — the implicit conversion would make null one.
-        return Result.Success(customer?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
+        return Result.Success(counterparty?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
     }
 
     public async Task<Result<PayFlexAnswer>> SendAsync(
@@ -243,6 +253,20 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         );
 
         // InvoiceStatus: 1 error, 2 processing, 3 completed, 4 awaiting the buyer, 5 accepted, 6 rejected.
+        var completed = inquiry.IsCompleted || inquiry.InvoiceStatus is 3 or 5;
+
+        // "Already in the system", and nothing definitive beside it: the invoice is not taken for failed — that would let
+        // the sale be invoiced twice — nor for delivered on PayFlex's word alone. It stays as it is, and is asked again.
+        if (inquiry.InvoiceStatus is not (1 or 6) && !completed && AlreadyInSystemEnvelope.Contains(inquiry.EnvelopeStatus))
+        {
+            logger.LogWarning(
+                "PayFlex InvoiceInquiry {TrackNumber}: envelope status {EnvelopeStatus} says the document is already in the system; left as it is",
+                trackNumber,
+                inquiry.EnvelopeStatus
+            );
+            return new PayFlexAnswer(PayFlexOutcome.Unknown, number, Code: $"E{inquiry.EnvelopeStatus}");
+        }
+
         if (inquiry.InvoiceStatus is 1 or 6 || FailedEnvelope.Contains(inquiry.EnvelopeStatus))
         {
             return new PayFlexAnswer(
@@ -253,7 +277,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
             );
         }
 
-        return inquiry.IsCompleted || inquiry.InvoiceStatus is 3 or 5
+        return completed
             ? new PayFlexAnswer(PayFlexOutcome.Delivered, number, ViewUrl: viewUrl)
             : new PayFlexAnswer(PayFlexOutcome.Accepted, number, ViewUrl: viewUrl);
     }

@@ -1,98 +1,98 @@
 @if (view(); as contents) {
-  <!-- ── The headline: what the drawer is worth in has ──
-       The number the jeweler came for, so it is the largest thing on the card and sits above the
-       rows that explain it. Silver beside it and never added to it — the two metals share no rate.
-       `flex-wrap`, so on a phone the silver figure drops under the gold one rather than squeezing it. -->
-  <dl class="flex flex-wrap items-end gap-x-8 gap-y-3">
-    <div>
-      <dt class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</dt>
-      <dd class="mt-1 flex items-baseline gap-1.5">
-        <span class="text-3xl leading-none font-semibold tabular-nums">
-          {{ contents.totalPureGold | fineGram }}
-        </span>
-        <span class="text-muted-color text-sm">{{ t(unitKey('PureGoldGram')) }}</span>
-      </dd>
-    </div>
-
-    @if (contents.totalPureSilver !== null) {
-      <div>
-        <dt class="text-muted-color text-sm">{{ t('vault.totalPureSilver') }}</dt>
-        <dd class="mt-1 flex items-baseline gap-1.5">
-          <span class="text-xl leading-none font-semibold tabular-nums">
-            {{ contents.totalPureSilver | fineGram }}
-          </span>
-          <span class="text-muted-color text-sm">{{ t(unitKey('PureSilverGram')) }}</span>
-        </dd>
-      </div>
-    }
-  </dl>
-
-  <!-- A row the server could not value is left out of its own register's total. Named here, so a
-       short total is never read as the whole drawer — and so the figure that is whole carries no
-       warning: sterling nobody can value says nothing about the silver bars beside it. -->
-  @for (total of contents.shortTotals; track total) {
-    <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
-      {{ t('vault.totalIncomplete', { total: t(total) }) }}
-    </p-message>
-  }
-
   @if (contents.rows.length === 0) {
     <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
   } @else {
-    <!-- ── One grid over the whole list, not one per row ──
-         Only a shared grid puts the has figures under each other; each column is as wide as its
-         longest row and no wider. `contents` on the row puts its cells into this grid.
+    <!-- ── A table, like the dashboard's lists ──
+         The two figure columns are as wide as their widest figure and no wider (`w-px` plus nowrap),
+         so they line up down the card; the name column takes all the rest (`w-full max-w-0`) and wraps instead of
+         pushing them out — a cut name leaves the seller guessing which item it is. Fixed columns of 7rem each left a 375px card's names at "Tür…".
+         Every row renders all three cells: a missing one would slide the figures of that row one
+         place to the left. -->
+    <p-table
+      class="[&_tbody_tr:last-child>td]:border-b-0"
+      [value]="rows()"
+      dataKey="asset.assetKey"
+      size="small"
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col" class="w-full">{{ t('vault.contents') }}</th>
+          <th scope="col" class="w-px text-right whitespace-nowrap">{{ t('vault.quantity') }}</th>
+          <th scope="col" class="w-px text-right whitespace-nowrap">
+            {{ t('vault.pureGoldShort') }}
+          </th>
+        </tr>
+      </ng-template>
 
-         Sized by the container, not the viewport: the same list sits in a phone-wide card, a
-         three-up desktop card and the counter's side panel. Narrow, the quantity stacks under the
-         name so the name keeps its room; from `@sm` (24rem, which the side panel clears on a desk)
-         the wrapper turns into `contents` and the quantity takes a column of its own.
-
-         Every row renders all its cells, empty where it has nothing to say — a missing cell would
-         slide every column of every row below it one place to the left. -->
-    <div class="border-surface @container border-t pt-3">
-      <ul
-        class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-3 text-sm @sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @sm:gap-y-2"
-      >
-        @for (row of contents.rows; track row.asset.assetKey) {
-          <li class="contents">
-            <i
-              class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }}"
-              aria-hidden="true"
-            ></i>
-
-            <span class="flex min-w-0 flex-col @sm:contents">
-              <span class="truncate">{{ namer.label(row.asset) }}</span>
-              <span class="text-muted-color tabular-nums @sm:text-right">
-                {{ namer.quantity(row.asset, row.quantity) }}
-              </span>
-            </span>
-
+      <ng-template #body let-row>
+        <tr>
+          <td class="w-full max-w-0">
+            <div class="flex items-center gap-2">
+              <i
+                class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
+                aria-hidden="true"
+              ></i>
+              <span class="text-color font-medium wrap-break-word">{{
+                namer.label(row.asset)
+              }}</span>
+            </div>
+          </td>
+          <td class="text-right whitespace-nowrap tabular-nums">
+            {{ namer.quantity(row.asset, row.quantity) }}
+          </td>
+          <td class="text-right whitespace-nowrap tabular-nums">
             @if (row.fineValue !== null) {
-              <span class="text-right font-medium whitespace-nowrap tabular-nums">
-                {{ row.fineValue | fine: row.unit }}
-              </span>
+              <span class="font-semibold">{{ row.fineValue | fine: row.unit }}</span>
               <!-- The same mark as the rate line below: this figure is that rate's to move. -->
-              <span class="text-muted-color">
-                @if (row.floatsWithRate) {
-                  <i class="pi pi-sync text-xs" aria-hidden="true"></i>
-                  <span class="sr-only">{{ t('vault.floatsWithRate') }}</span>
-                }
-              </span>
+              @if (row.floatsWithRate) {
+                <i class="pi pi-sync text-muted-color ml-1 text-xs" aria-hidden="true"></i>
+                <span class="sr-only">{{ t('vault.floatsWithRate') }}</span>
+              }
             } @else {
-              <span class="text-muted-color text-right whitespace-nowrap">
-                {{ t('vault.noRate') }}
-              </span>
-              <span></span>
+              <span class="text-muted-color">{{ t('vault.noRate') }}</span>
             }
-          </li>
-        }
-      </ul>
-    </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+
+    <!-- ── The totals: a footer to the list, not its headline ──
+         What the drawer holds is the rows above; these two lines only add them up, so they are
+         written at the rows' own size. Silver beside gold and never added to it — the two metals
+         share no rate. -->
+    <dl class="mt-3 space-y-1 text-sm">
+      <div class="flex items-baseline justify-between gap-2">
+        <dt class="text-muted-color">{{ t('vault.totalPureGold') }}</dt>
+        <dd class="font-medium whitespace-nowrap tabular-nums">
+          {{ contents.totalPureGold | gram }}
+          <span class="text-muted-color font-normal">{{ t(unitKey('PureGoldGram')) }}</span>
+        </dd>
+      </div>
+      @if (contents.totalPureSilver !== null) {
+        <div class="flex items-baseline justify-between gap-2">
+          <dt class="text-muted-color">{{ t('vault.totalPureSilver') }}</dt>
+          <dd class="font-medium whitespace-nowrap tabular-nums">
+            {{ contents.totalPureSilver | gram }}
+            <span class="text-muted-color font-normal">{{ t(unitKey('PureSilverGram')) }}</span>
+          </dd>
+        </div>
+      }
+    </dl>
+
+    <!-- A row the server could not value is left out of its own register's total. Named here, so a
+       short total is never read as the whole drawer — and so the figure that is whole carries no
+       warning: sterling nobody can value says nothing about the silver bars beside it. -->
+    @for (total of contents.shortTotals; track total) {
+      <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
+        {{ t('vault.totalIncomplete', { total: t(total) }) }}
+      </p-message>
+    }
   }
 
   <!-- ── What the cash was divided by, and when it was read ──
        One line per currency the drawer holds, none for a drawer without cash: nothing else on the
        card moves with the rate. -->
-  <app-rate-lines [rates]="contents.rates" />
+  @if (showRates()) {
+    <app-rate-lines [rates]="contents.rates" />
+  }
 }

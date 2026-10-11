@@ -23,7 +23,7 @@ public class VaultLedgerTests
 
     private static readonly ValuableRef Ceyrek = ValuableRef.Coin(goldCoinId: 3);
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
-    private static readonly ValuableRef Scrap22 = ValuableRef.ScrapGold(Karat.Karat22);
+    private static readonly ValuableRef Scrap22 = ValuableRef.Gold(Karat.Karat22);
 
     private static readonly VaultMovementContext Context = new(
         DateTimeOffset.UnixEpoch,
@@ -228,6 +228,6 @@ public class VaultLedgerTests
     {
         // The key groups a drawer's rows and names them in payloads — the same spelling the movement
         // uses, or the two can never be matched up.
-        Assert.Equal("SCRAP:22", Balance(Scrap22).Asset.AssetKey);
+        Assert.Equal("GOLD:22", Balance(Scrap22).Asset.AssetKey);
     }
 }

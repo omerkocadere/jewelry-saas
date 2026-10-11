@@ -13,8 +13,8 @@ const board: PriceScreenDto = {
   quoteCurrency: 'TRY',
   rows: [
     {
-      assetKey: 'BAR:24',
-      kind: 'GoldBar',
+      assetKey: 'GOLD:24',
+      kind: 'Gold',
       purity: '24K',
       currency: null,
       coinCode: null,
@@ -46,7 +46,7 @@ describe('TvBoard', () => {
       ...board,
       rows: [
         line('PURE:GOLD', 'PureGold'),
-        ...['BAR:24', 'SCRAP:22', 'SCRAP:18', 'SCRAP:14'].map((key) => line(key, 'GoldBar')),
+        ...['GOLD:24', 'GOLD:22', 'GOLD:18', 'GOLD:14'].map((key) => line(key, 'Gold')),
         ...Array.from({ length: 12 }, (_, i) => line(`COIN:${i + 1}`, 'GoldCoin')),
         line('SBAR:999', 'SilverBar'),
         line('CASH:USD', 'Cash'),
@@ -81,7 +81,7 @@ describe('TvBoard', () => {
     fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('stale', false);
     fixture.componentRef.setInput('clock', new Date('2026-09-28T09:00:00Z'));
-    fixture.componentRef.setInput('moves', new Map([['BAR:24', { buy: 1, sell: -1 }]]));
+    fixture.componentRef.setInput('moves', new Map([['GOLD:24', { buy: 1, sell: -1 }]]));
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
@@ -102,7 +102,7 @@ describe('TvBoard', () => {
     fixture.componentRef.setInput('board', board);
     fixture.componentRef.setInput('stale', false);
     fixture.componentRef.setInput('clock', new Date('2026-09-28T09:00:00Z'));
-    fixture.componentRef.setInput('moves', new Map([['BAR:24', { buy: 1, sell: -1 }]]));
+    fixture.componentRef.setInput('moves', new Map([['GOLD:24', { buy: 1, sell: -1 }]]));
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;

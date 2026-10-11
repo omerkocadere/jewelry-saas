@@ -6,7 +6,6 @@ namespace KuyumSmart.Application.SubscriptionPlans.Create;
 public sealed record CreateSubscriptionPlanCommand(
     string Name,
     IReadOnlyList<TenantModules> EnabledModules,
-    decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand<int>, ISubscriptionPlanFields, ICacheInvalidating
 {
@@ -24,12 +23,7 @@ public sealed class CreateSubscriptionPlanCommandHandler(IApplicationDbContext d
         if (nameTaken)
             return Result.Failure<int>(SubscriptionPlanErrors.NameAlreadyExists(trimmed));
 
-        var plan = SubscriptionPlan.Create(
-            trimmed,
-            request.EnabledModules.Combine(),
-            request.PricePerSeat,
-            request.DefaultProductLimit
-        );
+        var plan = SubscriptionPlan.Create(trimmed, request.EnabledModules.Combine(), request.DefaultProductLimit);
 
         dbContext.SubscriptionPlans.Add(plan);
         await dbContext.SaveChangesAsync(cancellationToken);

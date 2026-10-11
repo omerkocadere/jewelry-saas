@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Notifications.Common;
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Vaults;
 
@@ -17,9 +17,10 @@ public enum VaultTransferDecision
 /// The receiving side accepts a pending transfer — or refuses it, sending the value back.
 /// </summary>
 /// <remarks>
-/// Only a transfer created under <see cref="VaultTransferApprovalMode.RequireApproval"/> is ever
-/// pending, so this is the whole of the bank-teller handover. Whoever started it may not review it:
-/// that is what the mode is for. Admins are exempt — they are who the rule protects.
+/// Every transfer is pending until this runs, so this is the whole of the bank-teller handover. The
+/// receiving side is whoever works the target drawer (or an admin), and whoever started the transfer
+/// may not review it — <see cref="VaultTransferAccess.ReviewRefusal"/>, the rule a transfer's reads
+/// answer with too.
 /// </remarks>
 public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDecision Decision, string? ReviewNote)
     : ICommand,
@@ -49,6 +50,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
                 t.CreatedBy,
                 SourceName = t.SourceVault!.Name,
                 TargetName = t.TargetVault!.Name,
+                TargetIsActive = t.TargetVault.IsActive,
                 // The receiving side is whoever works the target drawer — VaultAccess's rule, inlined,
                 // which is what lets a store's staff accept a transfer into their kasa. Read here rather
                 // than in the transaction because it is an authorization answer, not something being
@@ -60,14 +62,19 @@ internal sealed class ReviewVaultTransferCommandHandler(
         if (header is null)
             return Result.Failure(VaultTransferErrors.NotFound(request.TransferId));
 
-        if (header.Status != VaultTransferStatus.Pending)
-            return Result.Failure(VaultTransferErrors.NotPending);
+        // The rule the transfer's own reads answered ahead of this tap (VaultTransferDto.CanReview).
+        if (
+            VaultTransferAccess.ReviewRefusal(header.Status, header.CreatedBy, header.MayReceive, currentUser) is
+            { } refusal
+        )
+            return Result.Failure(refusal);
 
-        if (!header.MayReceive)
-            return Result.Failure(VaultErrors.NotAssigned);
-
-        if (header.CreatedBy == currentUser.UserId && !currentUser.IsAnyAdmin)
-            return Result.Failure(VaultTransferErrors.SelfReview);
+        // A closed drawer takes no new movements, and the target may have been closed while the
+        // transfer waited: accepted now, the value would land where no picker shows it and nothing can
+        // move it out. Creation asks the same of the target. Refusing it stays open — that sends the
+        // value back, which is exactly what a closed target needs.
+        if (request.Decision == VaultTransferDecision.Approve && !header.TargetIsActive)
+            return Result.Failure(VaultErrors.Inactive);
 
         var recipientIds = await VaultTransferAudience.RecipientsAsync(
             context,
@@ -111,9 +118,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
             .FirstOrDefaultAsync(t => t.Id == request.TransferId, cancellationToken);
 
         if (transfer is null)
-            return Result.Failure<List<Notification>>(
-                VaultTransferErrors.NotFound(request.TransferId)
-            );
+            return Result.Failure<List<Notification>>(VaultTransferErrors.NotFound(request.TransferId));
 
         var now = timeProvider.GetUtcNow();
         var note = request.ReviewNote?.Trim();

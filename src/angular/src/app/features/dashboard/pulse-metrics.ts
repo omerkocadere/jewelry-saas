@@ -1,20 +1,16 @@
-import type { PulseLeaderRowDto } from '@core/api/models';
 import {
-  addTotals,
   DailyPoint,
   DayRange,
-  EMPTY,
   PulsePeriod,
   RankingMetric,
   scaleTotals,
   sumRange,
   Totals,
-  valueOf,
 } from './sales-calendar';
 
 /**
  * The arithmetic behind the pulse strip's badges: what a normal period looks like here, what the
- * current one should have reached by now, how fast the shop is selling, and who led.
+ * current one should have reached by now, and how fast the shop is selling.
  *
  * Here rather than on the component for the reason every sibling in this folder is: everything with
  * a threshold in it is pinned by a spec instead of a TestBed. These are the figures most likely to
@@ -54,7 +50,7 @@ const GRAIN_DAYS: Record<PulsePeriod, number> = { day: 1, week: 7, month: RATE_D
  * sides of a percentage.
  */
 export function rateAtGrain(current: Totals, period: PulsePeriod, metric: RankingMetric): number {
-  return valueOf(scaleTotals(current, GRAIN_DAYS[period] / RATE_DAYS), metric);
+  return scaleTotals(current, GRAIN_DAYS[period] / RATE_DAYS)[metric];
 }
 
 /**
@@ -107,69 +103,4 @@ export function sellingRate(
     // `some`, not a minimum over the series: this short-circuits and assumes no ordering.
     comparable: points.some((point) => point.day <= previousOpened),
   };
-}
-
-/**
- * How a leader row is ranked: the selected metric, then the other reading to break a tie.
- *
- * Ties are not hypothetical here — a day's trading is small numbers, and two categories on four
- * pieces each is an ordinary Tuesday. Left to the metric alone the winner was whichever row the
- * server happened to list first, which is a leader chosen by nothing at all. The alternate reading
- * is already printed on the card, so breaking on it is both meaningful and legible: of two
- * four-piece categories, the one carrying more gold led.
- */
-export function rankTotals(
-  total: Totals,
-  metric: RankingMetric,
-): [value: number, tieBreak: number] {
-  return metric === 'count'
-    ? [total.count, Math.max(total.gold, total.silver)]
-    : [valueOf(total, metric), total.count];
-}
-
-/** One cell of the seller × category grid, already narrowed to the selected period. */
-export interface LeaderEntry {
-  row: PulseLeaderRowDto;
-  totals: Totals;
-}
-
-/**
- * Folds the seller × category grid along one axis and returns the heaviest row in the selected
- * metric, or null when nothing sold in the period.
- *
- * `keyOf` may return a string so a caller can fold on something other than an id — see
- * `PulseStrip.topSeller`, where a removed account leaves `sellerId` null on rows that are still
- * different people.
- */
-export function pickLeader(
-  entries: readonly LeaderEntry[],
-  keyOf: (entry: LeaderEntry) => string | number,
-  metric: RankingMetric,
-): { key: PulseLeaderRowDto; total: Totals } | null {
-  const folded = new Map<string | number, { key: PulseLeaderRowDto; total: Totals }>();
-
-  for (const entry of entries) {
-    const key = keyOf(entry);
-    const existing = folded.get(key);
-
-    folded.set(key, {
-      key: existing?.key ?? entry.row,
-      total: addTotals(existing?.total ?? EMPTY, entry.totals),
-    });
-  }
-
-  let best: { key: PulseLeaderRowDto; total: Totals; rank: [number, number] } | null = null;
-
-  for (const candidate of folded.values()) {
-    const [value, tie] = rankTotals(candidate.total, metric);
-
-    if (value <= 0) continue;
-
-    // The incumbent carries its own rank rather than being re-ranked on every comparison.
-    if (!best || value > best.rank[0] || (value === best.rank[0] && tie > best.rank[1])) {
-      best = { ...candidate, rank: [value, tie] };
-    }
-  }
-
-  return best;
 }

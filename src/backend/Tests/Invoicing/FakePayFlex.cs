@@ -1,0 +1,68 @@
+using KuyumSmart.Application.Common.Interfaces.Invoicing;
+using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Domain.Common;
+
+namespace KuyumSmart.Tests.Invoicing;
+
+/// <summary>PayFlex, answering what it is told to and counting what it was sent.</summary>
+internal sealed class FakePayFlex : IPayFlexClient
+{
+    public Result<PayFlexAnswer> SendAnswer { get; set; } =
+        new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000001", 42, "https://view/1");
+
+    public Result<PayFlexAnswer> InquiryAnswer { get; set; } =
+        new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", ViewUrl: "https://view/1");
+
+    public List<PayFlexInvoice> Sent { get; } = [];
+
+    /// <summary>How many times it was asked what became of an invoice.</summary>
+    public int Inquiries { get; private set; }
+
+    /// <summary>What it says when asked whether an account and its prefixes are real — set to a failure for the account it refuses.</summary>
+    public Result VerifyAnswer { get; set; } = Result.Success();
+
+    /// <summary>The accounts it was asked to vouch for.</summary>
+    public List<PayFlexCredentials> Verified { get; } = [];
+
+    public Task<Result> VerifyAsync(
+        PayFlexCredentials credentials,
+        PayFlexPrefixes prefixes,
+        CancellationToken cancellationToken
+    )
+    {
+        Verified.Add(credentials);
+        return Task.FromResult(VerifyAnswer);
+    }
+
+    public Task<Result<string?>> FindEInvoiceMailboxAsync(
+        PayFlexCredentials credentials,
+        string taxNumber,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(Result.Success<string?>(null));
+
+    public Task<Result<PayFlexAnswer>> SendAsync(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        CancellationToken cancellationToken
+    )
+    {
+        Sent.Add(invoice);
+        return Task.FromResult(SendAnswer);
+    }
+
+    public Task<Result<PayFlexAnswer>> InquireAsync(
+        PayFlexCredentials credentials,
+        Guid trackNumber,
+        CancellationToken cancellationToken
+    )
+    {
+        Inquiries++;
+        return Task.FromResult(InquiryAnswer);
+    }
+
+    public Task<Result<byte[]>> DownloadPdfAsync(
+        PayFlexCredentials credentials,
+        Guid trackNumber,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(Result.Success("%PDF-1.7 demo"u8.ToArray()));
+}

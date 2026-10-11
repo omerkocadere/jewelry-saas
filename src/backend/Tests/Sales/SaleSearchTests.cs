@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -17,7 +17,7 @@ namespace KuyumSmart.Tests.Sales;
 /// </summary>
 /// <remarks>
 /// <para><b>Against a real server, because the half that matters is a correlated subquery.</b> A fiş
-/// holds a <c>CustomerId</c> and no name — the name is one table away — so searching by "Ahmet" is an
+/// holds a <c>CounterpartyId</c> and no name — the name is one table away — so searching by "Ahmet" is an
 /// <c>EXISTS</c> over <c>Customers</c> composed into the page. That is also the half a screen cannot
 /// be used to check: it needs a fiş written against a named customer. And it is the half worth
 /// having, because nobody remembers a document number.</para>
@@ -44,13 +44,13 @@ public class SaleSearchTests(SqlServerFixture fixture)
     private const int Tenant = 1;
 
     /// <summary>A settled fiş: nothing on account, so one without a customer is legal.</summary>
-    private static SaleDocument Fis(string documentNo, int storeId, int vaultId, int? customerId)
+    private static SaleDocument Fis(string documentNo, int storeId, int vaultId, int? counterpartyId)
     {
         var fis = SaleDocument.Complete(
             documentNo,
             storeId,
             vaultId,
-            customerId,
+            counterpartyId,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             [FisLines.Given(42_000m)],
@@ -73,7 +73,7 @@ public class SaleSearchTests(SqlServerFixture fixture)
         // Each test owns the tables it reads: a document left behind by a neighbour would be a fiş
         // this shop never wrote, and which documents come back is the entire question here.
         await db.SaleDocuments.ExecuteDeleteAsync();
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         // Before the stores, and not because this class seeds any: a neighbour on the same container
         // does, and `Products` carries a real foreign key to `Stores`. Owning a table means owning
@@ -98,32 +98,32 @@ public class SaleSearchTests(SqlServerFixture fixture)
 
         var vault = Vault.OpenDrawer("Smoke Test Kasa", store.Id);
         vault.TenantId = Tenant;
-        var ahmet = new Customer
+        var ahmet = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Ahmet Yılmaz",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
         };
-        var mehmet = new Customer
+        var mehmet = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Mehmet Demir",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
         };
         db.Vaults.Add(vault);
-        db.Customers.AddRange(ahmet, mehmet);
+        db.Counterparties.AddRange(ahmet, mehmet);
         await db.SaveChangesAsync();
 
         db.SaleDocuments.AddRange(
             Fis("2026-00001", store.Id, vault.Id, ahmet.Id),
             Fis("2026-00002", store.Id, vault.Id, mehmet.Id),
-            Fis("2026-00003", store.Id, vault.Id, customerId: null)
+            Fis("2026-00003", store.Id, vault.Id, counterpartyId: null)
         );
         await db.SaveChangesAsync();
 
         return await db
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(new Term(term), db.Vaults.Select(v => v.Id), db.Customers)
+            .ApplySaleFilters(new Term(term), db.Vaults.Select(v => v.Id), db.Counterparties)
             .OrderBy(d => d.DocumentNo)
             .Select(d => d.DocumentNo)
             .ToListAsync();
@@ -160,7 +160,7 @@ public class SaleSearchTests(SqlServerFixture fixture)
     private sealed record Term(string? SearchTerm) : ISaleFilter
     {
         public int? VaultId => null;
-        public int? CustomerId => null;
+        public int? CounterpartyId => null;
         public SaleDocumentStatus? Status => null;
         public DateOnly? From => null;
         public DateOnly? To => null;

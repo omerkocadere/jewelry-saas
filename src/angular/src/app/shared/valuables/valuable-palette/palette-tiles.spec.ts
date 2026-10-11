@@ -14,7 +14,7 @@ function holding(...rows: [ValuableRef, number][]): ValuableStock {
 }
 
 const nothing = holding();
-const bar22: ValuableRef = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null };
+const gold22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 
 describe('paletteTiles', () => {
   it('shows every valuable where nothing bounds what can be taken', () => {
@@ -77,10 +77,10 @@ describe('paletteTiles', () => {
   it('keeps a weighed tile open while its line can still be corrected', () => {
     // The whole 20 g is on the list: nothing more can be given, but the tile is also how 20 g is
     // corrected to 15 g, and the box allows that.
-    const { shown } = paletteTiles([bar22], {
-      stock: holding([bar22, 0]),
-      added: holding([bar22, 20]),
-      replaces: holding([bar22, 20]),
+    const { shown } = paletteTiles([gold22], {
+      stock: holding([gold22, 0]),
+      added: holding([gold22, 20]),
+      replaces: holding([gold22, 20]),
       prices: null,
     });
 

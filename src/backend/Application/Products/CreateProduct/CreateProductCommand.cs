@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.AspNetCore.Http;
@@ -77,6 +78,13 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public decimal? MeasurementValue { get; init; }
 
     /// <summary>
+    /// The drawer whose unbarcoded goods this piece is being labelled out of — goods taken in by weight
+    /// on a stock purchase. The piece's net weight leaves that drawer, at the piece's hallmark, in the
+    /// same transaction that creates it. Null for a piece that did not come out of one.
+    /// </summary>
+    public int? SourceVaultId { get; init; }
+
+    /// <summary>
     /// Images to upload. Array order determines <c>DisplayOrder</c> (index 0 = main image with DisplayOrder 1).
     /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
@@ -90,9 +98,14 @@ internal sealed partial class CreateProductCommandHandler(
     IProductImageService ProductImageService,
     IShortCodeService shortCodeService,
     ISubscriptionLimitService limitService,
+    VaultPosting vaultPosting,
+    TimeProvider timeProvider,
     ILogger<CreateProductCommandHandler> logger
 ) : ICommandHandler<CreateProductCommand, int>
 {
+    /// <summary>How often <see cref="RemoveAgainAsync"/> is tried before a drawer conflict is let out.</summary>
+    private const int RemoveAgainAttempts = 3;
+
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
@@ -119,6 +132,18 @@ internal sealed partial class CreateProductCommandHandler(
         var storeExists = await context.Stores.AnyAsync(s => s.Id == effectiveStoreId, cancellationToken);
         if (!storeExists)
             return Result.Failure<int>(ProductErrors.CreateStoreNotFound);
+
+        // A piece labelled out of a drawer: the drawer has to be one this user works, and one that
+        // stands in the store the piece is going to. Asked before any work, like the lookups above.
+        if (request.SourceVaultId is { } sourceVaultId)
+        {
+            var source = await VaultAccess.FindWritableAsync(context, currentUser, sourceVaultId, cancellationToken);
+            if (source.IsFailure)
+                return Result.Failure<int>(source.Error);
+
+            if (source.Value.StoreId != effectiveStoreId)
+                return Result.Failure<int>(ProductErrors.UnbarcodedSourceInAnotherStore);
+        }
 
         // ── 3. Resolve product code ────────────────────────────────────────────
         string code;
@@ -193,6 +218,25 @@ internal sealed partial class CreateProductCommandHandler(
                 product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
                 await context.SaveChangesAsync(ct);
 
+                // In the same transaction as the piece: a label printed while its weight is still
+                // counted in the drawer is the same grams on the books twice. A drawer that is short
+                // fails the whole create, and the piece rolls back with it.
+                if (request.SourceVaultId is { } vaultId)
+                {
+                    var labelled = await UnbarcodedGoods.LabelOutAsync(
+                        context,
+                        vaultPosting,
+                        currentUser,
+                        product,
+                        vaultId,
+                        timeProvider.GetUtcNow(),
+                        ct
+                    );
+
+                    if (labelled.IsFailure)
+                        return Result.Failure<int>(labelled.Error);
+                }
+
                 return Result.Success(product.Id);
             },
             cancellationToken
@@ -212,10 +256,7 @@ internal sealed partial class CreateProductCommandHandler(
             var attachResult = await UploadAndAttachImagesAsync(productId, request.Images, cancellationToken);
             if (attachResult.IsFailure)
             {
-                // ExecuteDeleteAsync, not Remove: SoftDeleteInterceptor would turn a tracked delete into
-                // IsDeleted = true and leave the product sitting in the tenant's trash. Safe here because it
-                // runs outside ExecuteInTransactionAsync, which the execution strategy may replay.
-                await context.Products.Where(p => p.Id == productId).ExecuteDeleteAsync(CancellationToken.None);
+                await RemoveAgainAsync(productId);
                 LogProductRolledBack(LogCodes.ProductCreateRolledBack, tenantId, productId, attachResult.Error.Code);
                 return Result.Failure<int>(attachResult.Error);
             }
@@ -229,6 +270,61 @@ internal sealed partial class CreateProductCommandHandler(
         LogProductCreated(LogCodes.ProductCreated, tenantId, productId, code, request.Images?.Count ?? 0);
 
         return Result.Success(productId);
+    }
+
+    /// <summary>
+    /// Removes a piece whose creation could not be finished, and puts back the weight it was labelled
+    /// out of a drawer with — together, or not at all.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>One transaction for both.</b> A piece removed with its weight still out of the drawer
+    /// is grams the shop holds and nothing accounts for; a weight put back under a piece that stays
+    /// is the same grams counted twice. Either half alone is worse than neither.</para>
+    ///
+    /// <para><b>Retried on a concurrency conflict</b>, because the other writer is whoever happened to
+    /// move the same drawer in that instant, and there is nobody to hand a "try again" to: the caller
+    /// is being told its create failed. Each attempt starts clean —
+    /// <c>ExecuteInTransactionAsync</c> clears the change tracker — and <c>PutBackAsync</c> does
+    /// nothing a second time.</para>
+    ///
+    /// <para><c>ExecuteDeleteAsync</c>, not <c>Remove</c>: <c>SoftDeleteInterceptor</c> would turn a
+    /// tracked delete into <c>IsDeleted = true</c> and leave the product sitting in the tenant's trash.
+    /// <c>CancellationToken.None</c> throughout: the upload may have failed because of a cancellation,
+    /// and the cleanup must still run.</para>
+    /// </remarks>
+    private async Task RemoveAgainAsync(int productId)
+    {
+        // The last attempt's conflict is not caught below, so it leaves as the exception it is.
+        for (var attempt = 1; attempt <= RemoveAgainAttempts; attempt++)
+        {
+            try
+            {
+                await context.ExecuteInTransactionAsync(
+                    async ct =>
+                    {
+                        await UnbarcodedGoods.PutBackAsync(
+                            context,
+                            vaultPosting,
+                            currentUser,
+                            productId,
+                            timeProvider.GetUtcNow(),
+                            ct
+                        );
+
+                        await context.Products.Where(p => p.Id == productId).ExecuteDeleteAsync(ct);
+
+                        return Result.Success();
+                    },
+                    CancellationToken.None
+                );
+
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < RemoveAgainAttempts)
+            {
+                // Rolled back whole. Read the drawer again and repeat.
+            }
+        }
     }
 
     /// <summary>

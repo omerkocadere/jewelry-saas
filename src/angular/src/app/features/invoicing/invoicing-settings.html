@@ -1,0 +1,297 @@
+<!-- Fatura Ayarları. One column on a phone; from a wide container the rule form takes the left and, for a shop
+     with online orders, the automatic run the right. `@container`, because the open sidebar takes ~224px a
+     viewport breakpoint would not see. Each card saves on its own — no page-level save bar; the long rule form
+     keeps its Save in reach while it is on screen (`STICKY_CARD_FOOTER`). Where the invoices go and the PayFlex
+     account are the platform's, set per tenant — not on this page. -->
+<div class="@container max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('invoicing.settings.title')"
+    [subtitle]="t('invoicing.settings.subtitle')"
+    tagline
+  />
+
+  @if (loadFailed()) {
+    <app-load-error [message]="t('invoicing.settings.loadFailed')" (retry)="reload()" />
+  } @else if (settings(); as current) {
+    <!-- The server's own word on whether a fiş can be invoiced as things stand — the seller unfinished, or the
+         account the platform set up missing or without a counter prefix. Said to the owner here, rather than to
+         whoever presses "Fatura kes" with a customer waiting. -->
+    @if (counter() && !current.canIssueCounter) {
+      <p-message severity="warn" data-testid="counter-not-ready">
+        {{ t('invoicing.settings.counterNotReady') }}
+      </p-message>
+    }
+    <div
+      class="grid items-start gap-4"
+      [class]="online() ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''"
+    >
+      <!-- ── The rule and the seller — and, for a shop with online orders, the carrier: one form, one
+           save. ────────────────────────────────────────────────────────────────────────────── -->
+      <form [formRoot]="ruleForm" class="flex min-w-0 flex-col">
+        <p-card [pt]="stickyFooter">
+          <div class="flex flex-col gap-6">
+            <section class="flex flex-col gap-3" aria-labelledby="invoicing-rule">
+              <h2 id="invoicing-rule" class="font-semibold">{{ t('invoicing.rule.title') }}</h2>
+              <p class="text-muted-color text-sm">{{ t('invoicing.rule.hint') }}</p>
+
+              <div class="flex flex-col gap-2 sm:max-w-60">
+                <p-floatlabel variant="on">
+                  <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound.
+                       The share's bounds are the form's (`laborShareBounds`): told them, the box moved
+                       a typed 150 to 99,99 and saved that as the shop's rule. -->
+                  <p-inputnumber
+                    inputId="laborSharePercent"
+                    [formField]="ruleForm.laborSharePercent"
+                    suffix=" %"
+                    [min]="0"
+                    [maxFractionDigits]="2"
+                    [locale]="locale"
+                    fluid
+                  />
+                  <label for="laborSharePercent">{{ t('invoicing.rule.laborShare') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="ruleForm.laborSharePercent"
+                  [label]="t('invoicing.rule.laborShare')"
+                />
+              </div>
+
+              @if (counter()) {
+                <p-message severity="secondary" variant="simple" data-testid="counter-law">
+                  {{
+                    t('invoicing.rule.law', {
+                      code: current.specialBaseCode,
+                      rate: current.vatPercent,
+                    })
+                  }}
+                </p-message>
+              }
+            </section>
+
+            <!-- The seller: a heading, and the boxes the invoice prints it from. -->
+            <section class="flex flex-col gap-3" aria-labelledby="invoicing-seller">
+              <h2 id="invoicing-seller" class="font-semibold">{{ t('invoicing.seller.title') }}</h2>
+              <ng-container *ngTemplateOutlet="boxes; context: { $implicit: sellerBoxes() }" />
+            </section>
+
+            <!-- ikas orders only, and rarely touched: folded. Its own panel, so the counter's rule above
+                 is not read as covering it. What an online order's invoice names that a fiş's never does —
+                 the product's name and the carrier — lives here. The panel's own `pt-2`: a floating label
+                 sits half above its box, and the panel clips what leaves it while it moves. -->
+            @if (online()) {
+              <p-accordion [(value)]="onlineOpen">
+                <p-accordion-panel value="online" class="border-b-0!">
+                  <p-accordion-header>{{ t('invoicing.online.title') }}</p-accordion-header>
+                  <p-accordion-content>
+                    <div class="flex flex-col gap-4 pt-2">
+                      <p class="text-muted-color text-sm">
+                        {{ t('invoicing.rule.onlineItemName.hint') }}
+                      </p>
+                      <div class="flex flex-col gap-2 sm:max-w-md">
+                        <p-floatlabel variant="on">
+                          <input
+                            pInputText
+                            id="onlineItemName"
+                            fluid
+                            [formField]="ruleForm.onlineItemName"
+                          />
+                          <label for="onlineItemName">{{
+                            t('invoicing.rule.onlineItemName')
+                          }}</label>
+                        </p-floatlabel>
+                        <app-field-error
+                          [field]="ruleForm.onlineItemName"
+                          [label]="t('invoicing.rule.onlineItemName')"
+                        />
+                      </div>
+
+                      <!-- The carrier: an e-Arşiv internet sale names who carried the goods. -->
+                      <section class="flex flex-col gap-3" aria-labelledby="invoicing-carrier">
+                        <h3 id="invoicing-carrier" class="font-semibold">
+                          {{ t('invoicing.carrier.title') }}
+                        </h3>
+                        <p class="text-muted-color text-sm">{{ t('invoicing.carrier.hint') }}</p>
+                        <ng-container
+                          *ngTemplateOutlet="boxes; context: { $implicit: carrierBoxes }"
+                        />
+                      </section>
+
+                      <!-- The law's part, not the shop's: shown so the owner can see what each invoice will say. -->
+                      <p-message severity="secondary" variant="simple" data-testid="online-law">
+                        {{
+                          t('invoicing.rule.lawOnline', {
+                            code: current.exemptionCode,
+                            rate: current.vatPercent,
+                          })
+                        }}
+                      </p-message>
+                    </div>
+                  </p-accordion-content>
+                </p-accordion-panel>
+              </p-accordion>
+            }
+
+            <app-field-error [field]="ruleForm" />
+          </div>
+
+          <ng-template #footer>
+            <div class="flex justify-end">
+              <button
+                pButton
+                type="submit"
+                class="w-full sm:w-auto"
+                [disabled]="ruleForm().submitting()"
+              >
+                <i
+                  [class]="ruleForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+                  aria-hidden="true"
+                ></i>
+                {{ t('common.save') }}
+              </button>
+            </div>
+          </ng-template>
+        </p-card>
+      </form>
+
+      <!-- ── Automatic invoicing — the online orders'. A fiş is invoiced by its button and by nothing
+           else, so a shop without online orders has no run to switch on. ───────────────────── -->
+      @if (online()) {
+        <div class="flex min-w-0 flex-col gap-4">
+          <p-card>
+            <section class="flex flex-col gap-3" aria-labelledby="invoicing-auto">
+              <div class="flex items-center gap-1">
+                <h2 id="invoicing-auto" class="font-semibold">{{ t('invoicing.auto.title') }}</h2>
+                <!-- How the run works, for whoever asks — not in the way of whoever does not. Opened in
+                   place rather than as an overlay: six lines over a card at the bottom of a phone screen
+                   ran off its top. -->
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  iconOnly
+                  [attr.aria-label]="t('invoicing.auto.help.title')"
+                  [attr.aria-expanded]="autoHelpOpen()"
+                  aria-controls="invoicing-auto-help"
+                  (click)="autoHelpOpen.set(!autoHelpOpen())"
+                >
+                  <i class="pi pi-question-circle" aria-hidden="true"></i>
+                </button>
+              </div>
+              @if (autoHelpOpen()) {
+                <div
+                  id="invoicing-auto-help"
+                  class="bg-emphasis rounded-border flex flex-col gap-2 p-3 text-sm"
+                >
+                  <h3 class="font-semibold">{{ t('invoicing.auto.help.title') }}</h3>
+                  <ul class="flex list-disc flex-col gap-1.5 ps-4">
+                    @for (point of autoHelpPoints; track point) {
+                      <li>{{ t('invoicing.auto.help.' + point) }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+              <p class="text-muted-color text-sm">{{ t('invoicing.auto.hint') }}</p>
+              @if (current.autoIssueEnabled) {
+                @if (current.autoIssueHalt; as halt) {
+                  <p-message severity="error">
+                    {{ t('invoicing.auto.halted.' + halt) }}
+                  </p-message>
+                } @else if (current.autoIssueStalled) {
+                  <!-- The server's verdict, by its own clock and the run's own schedule: it is on,
+                       not halted, and has not got through a turn for three turns' time. Judged as
+                       the settings are read — a page left open is reloaded by its owner. -->
+                  <p-message severity="warn">
+                    {{
+                      t('invoicing.auto.stale', {
+                        time: (current.autoIssueCheckedUntil | date: 'dd.MM.yyyy HH:mm'),
+                      })
+                    }}
+                  </p-message>
+                } @else {
+                  <p-message severity="success">
+                    <div class="flex flex-col gap-0.5">
+                      <span>
+                        {{ t('invoicing.auto.since') }}
+                        {{ current.autoIssueSince | date: 'dd.MM.yyyy HH:mm' }}
+                      </span>
+                      @if (current.autoIssueCheckedUntil) {
+                        <span>
+                          {{
+                            t('invoicing.auto.checkedUntil', {
+                              time: (current.autoIssueCheckedUntil | date: 'HH:mm'),
+                            })
+                          }}
+                        </span>
+                      }
+                    </div>
+                  </p-message>
+                }
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  [outlined]="true"
+                  class="self-start"
+                  [disabled]="savingAuto()"
+                  (click)="turnAutoOff()"
+                >
+                  <i
+                    [class]="savingAuto() ? 'pi pi-spin pi-spinner' : 'pi pi-pause'"
+                    aria-hidden="true"
+                  ></i>
+                  {{ t('invoicing.auto.turnOff') }}
+                </button>
+              } @else {
+                @if (!current.canIssueOnline) {
+                  <p class="text-muted-color text-sm">{{ t('invoicing.auto.notReady') }}</p>
+                }
+                <button
+                  pButton
+                  type="button"
+                  class="self-start"
+                  [disabled]="!current.canIssueOnline"
+                  (click)="turnAutoOn()"
+                >
+                  <i class="pi pi-bolt" aria-hidden="true"></i>
+                  {{ t('invoicing.auto.turnOn') }}
+                </button>
+              }
+            </section>
+          </p-card>
+        </div>
+      }
+    </div>
+
+    <!-- A run of text boxes — the seller's, the carrier's — two to a row from a wide container. -->
+    <ng-template #boxes let-fields>
+      <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        @for (box of fields; track box.id) {
+          <div class="flex flex-col gap-2" [class]="box.wide ? '@xl:col-span-2' : ''">
+            <p-floatlabel variant="on">
+              <input
+                pInputText
+                [id]="box.id"
+                fluid
+                [attr.type]="box.type"
+                [attr.inputmode]="box.inputmode"
+                [attr.placeholder]="box.placeholder"
+                [formField]="box.field"
+              />
+              <label [for]="box.id">{{ t(box.label) }}</label>
+            </p-floatlabel>
+            <app-field-error [field]="box.field" [label]="t(box.label)" />
+          </div>
+        }
+      </div>
+    </ng-template>
+  } @else if (loading()) {
+    <div class="flex flex-col gap-3">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="8rem" />
+      }
+    </div>
+  }
+</div>

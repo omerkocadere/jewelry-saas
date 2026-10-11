@@ -38,7 +38,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public int VaultId { get; private set; }
 
     /// <summary>Required whenever the document does not settle — see <see cref="SaleTotals"/>.</summary>
-    public int? CustomerId { get; private set; }
+    public int? CounterpartyId { get; private set; }
 
     /// <summary>The money every line total on this document is expressed in.</summary>
     public DisplayCurrency Currency { get; private set; }
@@ -193,6 +193,12 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
     public string? CancelledByFullName { get; private set; }
 
+    /// <summary>
+    /// The rate lock the basket was priced under. The counter opens one per basket, so it is also the
+    /// request's idempotency key: one fiş per lock. <c>null</c> on a fiş written before the column existed.
+    /// </summary>
+    public Guid? RateLockId { get; private set; }
+
     /// <summary>Guards the cancel: two sellers may hit it at once from two phones.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
@@ -214,6 +220,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// <param name="items">What left the shop. Each carries its own has value, or its own money profit.</param>
     /// <param name="tenders">What arrived. Each carries the has of what actually landed.</param>
     /// <param name="seal">The day's rates, and what the residual came to in has.</param>
+    /// <param name="rateLockId">The lock the basket was priced under — see <see cref="RateLockId"/>.</param>
     /// <remarks>
     /// <b>The totals and the profit are folded here, from the lines this method attaches.</b> Both are
     /// facts about those lines, so the only place that can state them without being handed a figure to
@@ -229,7 +236,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         string documentNo,
         int storeId,
         int vaultId,
-        int? customerId,
+        int? counterpartyId,
         DisplayCurrency currency,
         SaleKind kind,
         IReadOnlyCollection<SaleDocumentItem> items,
@@ -237,7 +244,8 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         LedgerResidual residual,
         SaleSeal seal,
         SaleDocumentContext context,
-        string? notes = null
+        string? notes = null,
+        Guid? rateLockId = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(documentNo);
@@ -246,7 +254,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
         var totals = SaleTotals.Of(items, tenders);
 
-        if (!totals.IsSettled && customerId is null)
+        if (!totals.IsSettled && counterpartyId is null)
         {
             throw new InvalidOperationException(
                 $"A document leaving {totals.CurrentAccountAmount} on account must name a customer."
@@ -270,7 +278,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             Status = SaleDocumentStatus.Completed,
             StoreId = storeId,
             VaultId = vaultId,
-            CustomerId = customerId,
+            CounterpartyId = counterpartyId,
             Currency = currency,
             Kind = kind,
             ItemsTotal = totals.ItemsTotal,
@@ -290,6 +298,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             SellerId = context.SellerId,
             SellerFullName = context.SellerFullName,
             Notes = notes,
+            RateLockId = rateLockId,
             Items = [.. items],
             Tenders = [.. tenders],
             Profits = [.. profits ?? []],

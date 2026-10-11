@@ -1,4 +1,5 @@
-﻿using KuyumSmart.Application.Transfers.Cancel;
+﻿using System.Globalization;
+using KuyumSmart.Application.Transfers.Cancel;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Application.Transfers.Create;
 using KuyumSmart.Application.Transfers.Export;
@@ -140,7 +141,8 @@ public sealed class TransferRequests : IEndpointGroup
     internal static async Task<IResult> ExportTransferRequest(ISender sender, int id)
     {
         var result = await sender.Send(new GetTransferRequestExportQuery(id));
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        // Invariant: the request's own culture would print the day with slashes, in a file name.
+        var today = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return result.Match(
             bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"transfer-{id}-{today}.xlsx"),
             CustomResults.Problem

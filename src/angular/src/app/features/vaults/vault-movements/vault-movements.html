@@ -1,10 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="vault()?.name ?? t('vault.movements')"
-    [subtitle]="subtitle()"
-    [backTo]="backTo()"
-    preferHistory
-  >
+  <app-page-header [title]="title()" [subtitle]="subtitle()" [backTo]="backTo()" preferHistory>
     <ng-template #actions>
       <!-- The one thing this screen creates, so a success "+"; icon-only below `lg` with the same
            words as its accessible name. A closed drawer or account takes no more entries. -->
@@ -25,7 +20,42 @@
           }
         </button>
       }
-      <app-guide-drawer key="vaultMovements.guide" [sections]="guideSections()" />
+      <app-guide-drawer key="vaultMovements.guide" [sections]="guideSections()">
+        <!-- The letters, as the same tags the table draws them in, so a reader matches what they saw
+             to what it means instead of reading a rule about letters. -->
+        <section>
+          <h3 class="text-color mb-2 font-semibold">
+            {{ t('vaultMovements.guide.numberLettersTitle') }}
+          </h3>
+          <ul class="flex flex-col gap-2">
+            @for (letter of numberLetters; track letter) {
+              <li class="flex items-center gap-3">
+                <p-tag [value]="letter" severity="secondary" class="w-8 justify-center" />
+                <span>{{ t('vaultMovements.letter.' + letter) }}</span>
+              </li>
+            }
+          </ul>
+          <p class="text-muted-color mt-2">{{ t('vaultMovements.guide.numberLettersNote') }}</p>
+        </section>
+
+        <section>
+          <h3 class="text-color mb-2 font-semibold">
+            {{ t('vaultMovements.guide.legLettersTitle') }}
+          </h3>
+          <ul class="flex flex-col gap-2">
+            @for (code of legCodes; track code) {
+              <li class="flex items-center gap-3">
+                <p-tag
+                  [value]="t('legs.code.' + code)"
+                  severity="secondary"
+                  class="w-10 justify-center"
+                />
+                <span>{{ t('legs.codeName.' + code) }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      </app-guide-drawer>
     </ng-template>
   </app-page-header>
 
@@ -34,11 +64,66 @@
     filter row whose last control nobody reaches. The panel brings the active-filter badge, the
     record count and the clear button with it.
   -->
-  <app-filter-panel>
+  <app-filter-panel barInline>
+    <!-- The one box that stays in reach while the panel is folded: the number a customer, a slip or a
+         colleague reads out. Typed whole ("T14", "M199") or, for a fiş, from its front ("2026-0012") —
+         the server answers it. The rest narrow by what moved and stay inside the panel. It is one
+         control, so on a wide card it sits in the header's line instead of under it. -->
+    <div filterBar>
+      <p-iconfield iconPosition="left" class="md:w-72">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.number"
+          [placeholder]="t('vaultMovements.filter.numberPlaceholder')"
+          [attr.aria-label]="t('vaultMovements.columnNumber')"
+        />
+      </p-iconfield>
+    </div>
+
     <form
       [formRoot]="filterForm"
-      class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+      class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
     >
+      <!-- Which drawers, on the history of all of them. Each is offered only while it has something to
+           choose, and changing either starts the valuable and the person over — their pickers are read
+           for the scope. Clearing is a change like any other: the select's own `clear()` emits
+           `onChange` before `onClear`, so the one handler covers both and a second on `onClear` would
+           only run it twice. -->
+      @if (showsStoreFilter()) {
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="movementStore"
+            [formField]="filterForm.storeId"
+            [options]="storeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            fluid
+            (onChange)="onStoreChange()"
+          />
+          <label for="movementStore">{{ t('vaultMovements.filter.store') }}</label>
+        </p-floatlabel>
+      }
+
+      @if (showsVaultFilter()) {
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="movementVault"
+            [formField]="filterForm.vaultId"
+            [options]="vaultOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            fluid
+            (onChange)="onVaultChange()"
+          />
+          <label for="movementVault">{{ t('vaultMovements.filter.vault') }}</label>
+        </p-floatlabel>
+      }
+
       <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
            something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
            "Kıymet" were rendering on top of each other as an unreadable smear. The other controls
@@ -46,7 +131,8 @@
       <p-floatlabel variant="on">
         <p-select
           inputId="movementAsset"
-          [formField]="filterForm.assetKey"
+          [formField]="filterForm.asset"
+          dataKey="assetKey"
           [options]="assetOptions()"
           optionLabel="label"
           optionValue="value"
@@ -70,10 +156,22 @@
       </p-floatlabel>
 
       <p-floatlabel variant="on">
+        <p-select
+          inputId="movementActor"
+          [formField]="filterForm.actorId"
+          [options]="actorOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="movementActor">{{ t('vaultMovements.filter.person') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
         <p-datepicker
           inputId="movementFrom"
           [formField]="filterForm.from"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
           [selectOtherMonths]="true"
           fluid
@@ -85,7 +183,6 @@
         <p-datepicker
           inputId="movementTo"
           [formField]="filterForm.to"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
           [selectOtherMonths]="true"
           fluid
@@ -115,7 +212,7 @@
   @if (balanceStrip(); as held) {
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color min-w-0 truncate text-sm">
-        {{ held.label }} — {{ t('vaultMovements.balanceNow')
+        {{ held.label }} — {{ t(balanceNowKey())
         }}<app-explain key="vaultMovements.help.balanceNow" />
       </span>
       <span class="shrink-0 text-xl font-semibold tabular-nums">
@@ -129,30 +226,26 @@
   }
 
   <!-- What every block says in its head, the same on a card and in the merged cell: which
-       transaction, what kind, when and by whom, what was typed against it, and its two has sides. Each
-       layout arranges them; the words are these. -->
+       transaction, what kind, what was typed against it, and its two has sides. Each layout arranges
+       them; the words are these. When and by whom is each layout's own: a card says the time under
+       its day's heading, the table gives the date and the person a cell apiece. -->
   <ng-template #numberOf let-row>
     @if (row.link; as link) {
-      <a [routerLink]="link.route" class="text-primary hover:underline">{{ row.number }}</a>
+      <a
+        [routerLink]="link.route"
+        [queryParams]="link.queryParams"
+        class="text-primary hover:underline"
+        >{{ row.number }}</a
+      >
     } @else {
       <span>{{ row.number }}</span>
     }
   </ng-template>
 
-  <!-- A secondary tag is drawn in the same tone as a tinted block, so there it sits on the card's own
-       surface instead. -->
-  <ng-template #kindOf let-row let-tinted="tinted">
-    <p-tag [value]="row.kindLabel" severity="secondary" [class.bg-content]="tinted" />
+  <ng-template #kindOf let-row>
+    <p-tag [value]="row.kindLabel" severity="secondary" />
     @if (row.isCancelled) {
       <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
-    }
-  </ng-template>
-
-  <!-- The time at the grain its layout reads it — a card sits under its day's heading. -->
-  <ng-template #whenOf let-row let-format="format">
-    <time [attr.datetime]="row.occurredAt">{{ row.occurredAt | date: format }}</time>
-    @if (row.actor) {
-      · {{ row.actor }}
     }
   </ng-template>
 
@@ -239,6 +332,15 @@
                 >
                   <!-- The head: which transaction and what it earned, then what kind, when, who. -->
                   <header class="border-surface flex flex-col gap-1.5 border-b px-3 py-2.5">
+                    <!-- Whose ledger this block is of, on the history of several drawers: a balance
+                         below is that drawer's. Its name opens its own history. -->
+                    @if (showsVault()) {
+                      <a
+                        [routerLink]="['/my-vault', row.vaultId]"
+                        class="text-muted-color hover:text-primary w-fit text-sm font-medium hover:underline"
+                        >{{ row.vaultName }}</a
+                      >
+                    }
                     <div class="flex items-baseline justify-between gap-3">
                       <h3
                         [id]="'tx-' + row.id"
@@ -261,10 +363,14 @@
 
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
+                      <!-- Only the time: the card sits under its day's heading. -->
                       <span class="text-muted-color text-sm tabular-nums">
-                        <ng-container
-                          *ngTemplateOutlet="whenOf; context: { $implicit: row, format: 'HH:mm' }"
-                        />
+                        <time [attr.datetime]="row.occurredAt">{{
+                          row.occurredAt | date: 'HH:mm'
+                        }}</time>
+                        @if (row.actor) {
+                          · {{ row.actor }}
+                        }
                       </span>
                     </div>
 
@@ -278,15 +384,7 @@
                       >
                         <!-- The letters a jeweler reads a fiş by; they already say which way the leg
                              went. A screen reader hears the name behind them instead. -->
-                        <span class="shrink-0">
-                          <p-tag
-                            [value]="leg.codeText"
-                            severity="secondary"
-                            class="tabular-nums"
-                            aria-hidden="true"
-                          />
-                          <span class="sr-only">{{ leg.codeName }}</span>
-                        </span>
+                        <app-leg-code [leg]="leg" />
 
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                           <!-- A leg that never touched this drawer is drawn quieter and says where
@@ -333,6 +431,12 @@
                           }
 
                           <!-- A row the server withheld the has from simply has no line here. -->
+                          @if (leg.balanceAfter) {
+                            <p class="text-muted-color text-sm tabular-nums">
+                              {{ t('vaultMovements.columnBalance') }} {{ leg.balanceAfter }}
+                            </p>
+                          }
+
                           @if (leg.fine) {
                             <p class="text-muted-color text-sm tabular-nums">{{ leg.fine }}</p>
                           }
@@ -373,109 +477,152 @@
       [endOfResultsLabel]="t('vault.allMovementsShown')"
     />
   } @else {
-    <!-- ══ Desk: one block of rows per transaction ════════════════════════════
-         `[value]` is the transactions, so paging, the record count and rows-per-page all count
-         blocks; each block writes one row per leg, and its first cell spans them. Not PrimeNG's
-         `rowGroupMode="rowspan"`: that groups by sorting the page it was handed, which a lazy,
-         server-ordered table never lets it do.
+    <!-- ══ Desk: one table, a transaction's own columns merged over its legs ═══════
+         PrimeNG's `rowGroupMode="rowspan"`: `[value]` is one item per leg, in the order the server
+         gave, and the table spans the cells that are written only for the first leg of a
+         transaction — when, who, which one, of what kind, what was typed against it — over the rest.
+         Safe on a lazy table: the group is read off neighbours and nothing is sorted; sorting a lazy
+         table only asks for a load, and nothing here listens for one.
 
-         Blocks alternate in tint by their place on the page and open with a heavier rule, so where
-         one ends is visible without reading the first column. -->
+         The paging is a `p-paginator` of its own, not the table's. With `[paginator]` on, the
+         table cuts `value` to `rows` items even when lazy — one page-row is assumed to be one item —
+         and this value is one item per *leg*: a page of ten transactions of thirteen legs lost its
+         last three transactions without a word. Paging, the record count and rows-per-page are the
+         server's, and count transactions, not these rows.
+
+         One fact to a column, and a column only while a row on the page has something for it: the
+         note, the money, the has figure and the undo pair stay off a page that has none of them.
+         The merged cells are row headers so a screen reader moving down the legs hears which
+         transaction they belong to; `row` scope, not `rowgroup`, which would reach every later
+         transaction in PrimeNG's single body. PrimeNG styles only data cells, so they carry their
+         padding and rule by hand — and, with `showGridlines` on, the left rule too, in the table's own
+         colour, which PrimeNG draws for data cells only. One set of classes for all of them:
+         `mergedCell`. -->
     <p-card>
       <p-table
         [appTableState]="movements"
-        [value]="transactions()"
-        dataKey="id"
+        [value]="legItems()"
+        dataKey="leg.id"
+        rowGroupMode="rowspan"
+        groupRowsBy="row.id"
         [lazy]="true"
-        [paginator]="true"
-        [(first)]="movements.first"
-        [(rows)]="movements.pageSize"
-        [rowsPerPageOptions]="pageSizes"
-        [showCurrentPageReport]="true"
-        [currentPageReportTemplate]="t('common.pageReport')"
-        [totalRecords]="movements.totalCount()"
+        [showGridlines]="true"
         [loading]="movements.status() === 'loading'"
+        [tableStyle]="{ 'min-width': '60rem' }"
       >
         <ng-template #header>
           <tr>
-            <th scope="col" class="w-64">{{ t('vaultMovements.columnNumber') }}</th>
-            <th scope="col">{{ t('vaultMovements.columnLeg') }}</th>
+            <th scope="col">{{ t('vault.occurredAt') }}</th>
+            @if (showsVault()) {
+              <th scope="col">{{ t('vaultMovements.columnVault') }}</th>
+            }
+            <th scope="col">{{ t('vaultMovements.columnActor') }}</th>
+            <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnNumber') }}</th>
+            <th scope="col">{{ t('vaultMovements.columnType') }}</th>
+            @if (showsNote()) {
+              <th scope="col" class="min-w-48">{{ t('vault.description') }}</th>
+            }
+            <th scope="col" class="min-w-56">{{ t('vaultMovements.columnLeg') }}</th>
             <th scope="col" class="text-right whitespace-nowrap">
               {{ t('vaultMovements.columnQuantity') }}
             </th>
-            <th scope="col" class="text-right whitespace-nowrap">
-              {{ t('vaultMovements.columnAmount') }}
-            </th>
+            @if (showsBalance()) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.columnBalance') }}
+              </th>
+            }
+            @if (showsAmount()) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.columnAmount') }}
+              </th>
+            }
             @if (showsFine()) {
               <th scope="col" class="text-right whitespace-nowrap">
                 {{ t('vaultMovements.columnFine') }}
               </th>
             }
+            @if (showsActions()) {
+              <th scope="col">
+                <span class="sr-only">{{ t('vaultMovements.columnActions') }}</span>
+              </th>
+            }
           </tr>
         </ng-template>
 
-        <ng-template #body let-row let-index="rowIndex">
-          <!-- A secondary tag is drawn in the same tone as the tint, so on a tinted block it would
-               lose its edge; there it sits on the card's own surface instead. -->
-          @let tinted = index % 2 === 1;
+        <ng-template #body let-item let-rowgroup="rowgroup" let-rowspan="rowspan">
+          @let row = item.row;
+          @let leg = item.leg;
+          <!-- The stripe is the table's own striped tone, never `bg-emphasis`: that one is the hover tone,
+               which in the dark scheme is the very colour of the rule between two legs, so the rule
+               vanished on a striped block. -->
+          <tr [class]="item.tinted ? 'bg-(--p-datatable-row-striped-background)' : ''">
+            @if (rowgroup) {
+              <th
+                scope="row"
+                [attr.rowspan]="rowspan"
+                class="text-left font-normal whitespace-nowrap tabular-nums"
+                [class]="mergedCell"
+              >
+                <time [attr.datetime]="row.occurredAt">
+                  <span class="block font-semibold">{{ row.occurredAt | date: 'dd.MM.yy' }}</span>
+                  <span class="text-muted-color block text-sm">{{
+                    row.occurredAt | date: 'HH:mm'
+                  }}</span>
+                </time>
+              </th>
 
-          @for (leg of row.legs; track leg.id; let first = $first) {
-            <tr [class.bg-emphasis]="tinted">
-              @if (first) {
-                <!-- A row header for every row it spans, so a screen reader moving down the legs
-                     hears which transaction they belong to when it changes.
-
-                     `row`, not `rowgroup`, and on purpose. A rowgroup header applies to the rest of
-                     its row group, and PrimeNG stamps every body template into its single table body
-                     — a body per transaction would nest inside it — so a rowgroup header here would
-                     label every later transaction on the page too. A row header with a rowspan is
-                     assigned to each row it covers (HTML's header-assignment algorithm scans left
-                     along every row a data cell occupies), which is exactly one block.
-
-                     PrimeNG styles only the data cells of a body, so this one carries their padding
-                     and rule by hand. -->
+              @if (showsVault()) {
                 <th
                   scope="row"
-                  [attr.rowspan]="row.legs.length"
-                  class="border-surface border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+                  [attr.rowspan]="rowspan"
+                  class="text-left font-normal"
+                  [class]="mergedCell"
                 >
+                  <a
+                    [routerLink]="['/my-vault', row.vaultId]"
+                    class="text-primary whitespace-nowrap hover:underline"
+                    >{{ row.vaultName }}</a
+                  >
+                </th>
+              }
+
+              <th
+                scope="row"
+                [attr.rowspan]="rowspan"
+                class="text-left font-normal"
+                [class]="mergedCell"
+              >
+                <span class="whitespace-nowrap">{{ row.actor }}</span>
+              </th>
+
+              <th
+                scope="row"
+                [attr.rowspan]="rowspan"
+                class="text-left font-semibold whitespace-nowrap tabular-nums"
+                [class]="mergedCell"
+              >
+                <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
+                @if (row.link?.counterpart; as counterpart) {
+                  <span class="text-muted-color block text-sm font-normal">{{ counterpart }}</span>
+                }
+              </th>
+
+              <th
+                scope="row"
+                [attr.rowspan]="rowspan"
+                class="text-left font-normal"
+                [class]="mergedCell"
+              >
+                <span class="flex flex-wrap items-center gap-1">
+                  <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
+                </span>
+              </th>
+
+              @if (showsNote()) {
+                <td [attr.rowspan]="rowspan" [class]="mergedCell">
                   <div class="flex flex-col gap-1">
-                    <span class="flex flex-wrap items-baseline gap-x-2 font-semibold tabular-nums">
-                      <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
-                      @if (row.link?.counterpart; as counterpart) {
-                        <span class="text-muted-color text-sm font-normal">{{ counterpart }}</span>
-                      }
-                    </span>
-
-                    <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <ng-container
-                        *ngTemplateOutlet="kindOf; context: { $implicit: row, tinted }"
-                      />
-                    </span>
-
-                    <span class="text-muted-color text-sm tabular-nums">
-                      <ng-container
-                        *ngTemplateOutlet="
-                          whenOf;
-                          context: { $implicit: row, format: 'dd.MM.yy HH:mm' }
-                        "
-                      />
-                    </span>
-
                     <ng-container *ngTemplateOutlet="noteOf; context: { $implicit: row }" />
-
-                    <span class="flex justify-start">
-                      <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
-                    </span>
-
-                    @if (row.entry && canWrite()) {
-                      <span class="-ml-2">
-                        <ng-container
-                          *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }"
-                        />
-                      </span>
-                    }
-
+                    <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
                     @if (row.totals; as totals) {
                       <span class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
                         <ng-container
@@ -484,82 +631,84 @@
                       </span>
                     }
                   </div>
-                </th>
+                </td>
               }
+            }
 
-              <td class="align-top" [class.border-t-2]="first">
-                <span class="flex items-start gap-2">
-                  <span class="shrink-0">
-                    <p-tag
-                      [value]="leg.codeText"
-                      severity="secondary"
-                      class="tabular-nums"
-                      [class.bg-content]="tinted"
-                      aria-hidden="true"
-                    />
-                    <span class="sr-only">{{ leg.codeName }}</span>
+            <td class="align-top" [class.border-t-2]="rowgroup">
+              <span class="flex items-start gap-2">
+                <!-- The letters a jeweler reads a line by — they say which way it went and of what.
+                     On every line, a hand-typed entry's too: the guide spells them out, and a table
+                     where some lines carry one and some do not reads as a lost cell. A fixed width, so
+                     the item names start on one x whatever the letters are. -->
+                <app-leg-code [leg]="leg" fixedWidth />
+                <span class="flex min-w-0 flex-col gap-0.5">
+                  <span class="wrap-break-word" [class.text-muted-color]="leg.place !== null">
+                    {{ leg.label }}
+                    @if (leg.sublabel) {
+                      <span class="text-muted-color">· {{ leg.sublabel }}</span>
+                    }
                   </span>
-                  <span class="flex min-w-0 flex-col gap-0.5">
-                    <span class="wrap-break-word" [class.text-muted-color]="leg.place !== null">
-                      {{ leg.label }}
-                      @if (leg.sublabel) {
-                        <span class="text-muted-color">· {{ leg.sublabel }}</span>
-                      }
-                    </span>
-                    <app-leg-notes [leg]="leg" [tinted]="tinted" />
-                  </span>
+                  <app-leg-notes [leg]="leg" />
                 </span>
-              </td>
+              </span>
+            </td>
 
+            <td
+              class="text-right align-top whitespace-nowrap tabular-nums"
+              [class.border-t-2]="rowgroup"
+            >
+              @if (leg.signedQuantity) {
+                <span class="block font-semibold" [class]="leg.quantityTone">
+                  {{ leg.signedQuantity }}
+                </span>
+              }
+              @if (leg.unitPrice) {
+                <span class="text-muted-color block text-sm">× {{ leg.unitPrice }}</span>
+              }
+            </td>
+
+            @if (showsBalance()) {
               <td
                 class="text-right align-top whitespace-nowrap tabular-nums"
-                [class.border-t-2]="first"
+                [class.border-t-2]="rowgroup"
               >
-                @if (leg.signedQuantity) {
-                  <span class="block font-semibold" [class]="leg.quantityTone">
-                    {{ leg.signedQuantity }}
-                  </span>
-                }
-                @if (leg.unitPrice) {
-                  <span class="text-muted-color block text-sm">× {{ leg.unitPrice }}</span>
-                }
+                {{ leg.balanceAfter }}
               </td>
+            }
 
+            @if (showsAmount()) {
               <td
                 class="text-right align-top whitespace-nowrap tabular-nums"
-                [class.border-t-2]="first"
+                [class.border-t-2]="rowgroup"
                 [class.text-muted-color]="leg.place !== null"
               >
                 {{ leg.amount }}
               </td>
+            }
 
-              @if (showsFine()) {
-                <td
-                  class="text-muted-color text-right align-top whitespace-nowrap tabular-nums"
-                  [class.border-t-2]="first"
-                >
-                  {{ leg.fine }}
-                </td>
-              }
-            </tr>
-          } @empty {
-            <!-- Every transaction the server writes has a leg; should one ever arrive without, its
-                 head still shows rather than the block silently vanishing from a counted page. -->
-            <tr [class.bg-emphasis]="tinted">
-              <th
-                scope="row"
-                class="border-surface border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+            @if (showsFine()) {
+              <td
+                class="text-muted-color text-right align-top whitespace-nowrap tabular-nums"
+                [class.border-t-2]="rowgroup"
               >
-                <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
-              </th>
-              <td class="border-t-2" [attr.colspan]="showsFine() ? 4 : 3"></td>
-            </tr>
-          }
+                {{ leg.fine }}
+              </td>
+            }
+
+            @if (showsActions() && rowgroup) {
+              <td [attr.rowspan]="rowspan" [class]="mergedCell">
+                @if (row.entry) {
+                  <ng-container *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }" />
+                }
+              </td>
+            }
+          </tr>
         </ng-template>
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="showsFine() ? 5 : 4">
+            <td [attr.colspan]="columnCount()">
               <app-empty-state
                 icon="pi pi-arrow-right-arrow-left"
                 [message]="t(noMovementsKey())"
@@ -568,14 +717,26 @@
           </tr>
         </ng-template>
       </p-table>
+
+      <p-paginator
+        [(first)]="movements.first"
+        [(rows)]="movements.pageSize"
+        [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="movements.totalCount()"
+      />
     </p-card>
   }
 
-  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces. -->
-  <app-vault-movement-dialog
-    [(visible)]="entryOpen"
-    [vault]="vault()"
-    [corrects]="correcting()"
-    (recorded)="reloadAll()"
-  />
+  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces.
+       One drawer's, so the history of all of them has none. -->
+  @if (!isAll()) {
+    <app-vault-movement-dialog
+      [(visible)]="entryOpen"
+      [vault]="vault()"
+      [corrects]="correcting()"
+      (recorded)="reloadAll()"
+    />
+  }
 </div>

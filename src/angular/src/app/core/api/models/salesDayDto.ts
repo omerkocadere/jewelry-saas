@@ -11,4 +11,9 @@ export interface SalesDayDto {
   saleCount: number;
   fineValueGoldGrams: number;
   fineValueSilverGrams: number;
+  revenue: number;
+  shelfSaleCount: number;
+  shelfFineValueGoldGrams: number;
+  shelfFineValueSilverGrams: number;
+  otherCurrencySaleCount: number;
 }

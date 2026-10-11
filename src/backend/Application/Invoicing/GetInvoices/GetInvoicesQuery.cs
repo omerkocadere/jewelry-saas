@@ -1,0 +1,75 @@
+using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
+
+namespace KuyumSmart.Application.Invoicing.GetInvoices;
+
+/// <summary>
+/// The invoices KuyumSmart drew for the shop — a fiş's and an online order's alike — newest attempt first, one row for
+/// each sale: the invoice the shop's own screens show for it (<see cref="InvoiceQueries"/>), in the shop's current mode.
+/// </summary>
+/// <remarks>
+/// Not cacheable: an invoice that was just issued, or that PayFlex just refused, is what the owner opens this list to
+/// see. There is no search box — an invoice is found by its source, and the source's own screen is where its number is
+/// searched; a prefix search over these two number columns would need an index this table has no other use for.
+/// </remarks>
+public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<InvoiceListItemDto>>, ITenantScoped
+{
+    public InvoiceStatus? Status { get; init; }
+
+    /// <summary>A fiş, or an online order; left null both are read.</summary>
+    public InvoiceSourceKind? Source { get; init; }
+
+    /// <summary>First day, by when the attempt was made — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
+    public DateOnly? From { get; init; }
+
+    /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
+    public DateOnly? To { get; init; }
+}
+
+internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+    : IQueryHandler<GetInvoicesQuery, PaginatedList<InvoiceListItemDto>>
+{
+    public async Task<Result<PaginatedList<InvoiceListItemDto>>> Handle(
+        GetInvoicesQuery request,
+        CancellationToken cancellationToken
+    )
+    {
+        var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
+
+        // Days in, instants out, cut at the shop's midnight rather than UTC's: the automatic run claims an online
+        // order's invoice at any hour, and one claimed at 01:30 in Istanbul belongs to that day, as the list prints it —
+        // not to the UTC day before. The validator keeps both ends inside the calendar, so the day after never overflows.
+        var fromUtc = request.From?.AtShopMidnight();
+        var toExclusiveUtc = request.To?.AddDays(1).AtShopMidnight();
+
+        // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
+        // A sale may bring two rows — its demo one and a real one — and the row that stands for it is the real one alone.
+        return await context
+            .Invoices.AsNoTracking()
+            .OnePerSaleIn(mode)
+            .WhereIf(request.Status, i => i.Status == request.Status!.Value)
+            .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
+            .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)
+            .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
+            .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
+            .OrderByDescending(i => i.AttemptedAt)
+            .ThenByDescending(i => i.Id)
+            .Select(i => new InvoiceListItemDto(
+                i.Id,
+                i.SaleDocumentId == null ? InvoiceSourceKind.ChannelOrder : InvoiceSourceKind.SaleDocument,
+                i.SourceNumber,
+                i.SaleDocumentId,
+                i.ExternalOrderId,
+                i.Mode,
+                i.Status,
+                i.Kind,
+                i.Origin,
+                i.InvoiceNumber,
+                i.BuyerIsCompany,
+                i.Total,
+                i.IssuedAt ?? i.AttemptedAt,
+                i.ErrorCode
+            ))
+            .PageByAsync(request, cancellationToken);
+    }
+}

@@ -39,7 +39,7 @@ public class SaleFlowTests
 
     /// <summary>The hurda that came in for it: ₺60.000, valued at 9,690 has.</summary>
     private static TenderLineGroup TheHurda =>
-        new(TenderKind.ScrapGold, SettlementVaultId: null, Gold, 1, 60_000m, 60_000m, 60_000m, Fine: 9.690m);
+        new(TenderKind.Gold, SettlementVaultId: null, Gold, 1, 60_000m, 60_000m, 60_000m, Fine: 9.690m);
 
     private static TenderLineGroup Tender(TenderKind kind, FineMetal? metal, decimal amount, decimal? fine, int lines = 1) =>
         new(kind, SettlementVaultId: null, metal, lines, amount, amount, amount, fine);
@@ -92,7 +92,7 @@ public class SaleFlowTests
 
         Assert.Equal(60_000m, bought.Amount);
         Assert.Equal([GoldHas(9.690m)], bought.Fine);
-        Assert.Equal(GoodsKind.ScrapGold, Assert.Single(bought.Rows).Kind);
+        Assert.Equal(GoodsKind.Gold, Assert.Single(bought.Rows).Kind);
     }
 
     [Fact]
@@ -165,9 +165,8 @@ public class SaleFlowTests
     {
         var (received, bought) = SaleFlow.SplitTenders(
             [
-                Tender(TenderKind.ScrapGold, Gold, 60_000m, 9.690m),
+                Tender(TenderKind.Gold, Gold, 60_000m, 9.690m),
                 Tender(TenderKind.GoldCoin, Gold, 21_800m, 3.210m, lines: 2),
-                Tender(TenderKind.GoldBar, Gold, 7_000m, 1.000m),
                 Tender(TenderKind.SilverBar, Silver, 1_200m, 19.980m),
             ],
             NoBanks
@@ -176,10 +175,22 @@ public class SaleFlowTests
         Assert.Empty(received.ByInstrument);
         Assert.Equal(0m, received.Amount);
 
-        Assert.Equal(
-            [GoodsKind.ScrapGold, GoodsKind.GoldCoin, GoodsKind.GoldBar, GoodsKind.SilverBar],
-            bought.Rows.Select(r => r.Kind)
+        Assert.Equal([GoodsKind.Gold, GoodsKind.GoldCoin, GoodsKind.SilverBar], bought.Rows.Select(r => r.Kind));
+    }
+
+    /// <summary>Gold by weight is one kind at every karat, so two groups of it are one row — not one per karat.</summary>
+    [Fact]
+    public void GoldTakenInTwice_IsOneGoodsRow()
+    {
+        var (_, bought) = SaleFlow.SplitTenders(
+            [Tender(TenderKind.Gold, Gold, 60_000m, 9.690m), Tender(TenderKind.Gold, Gold, 7_000m, 1.000m)],
+            NoBanks
         );
+
+        var row = Assert.Single(bought.Rows);
+        Assert.Equal(GoodsKind.Gold, row.Kind);
+        Assert.Equal(67_000m, row.Amount);
+        Assert.Equal(10.690m, row.Fine);
     }
 
     [Fact]
@@ -204,7 +215,7 @@ public class SaleFlowTests
     public void SilverIsCountedInHasGumus_AndNeverAddedToGold()
     {
         var (_, bought) = SaleFlow.SplitTenders(
-            [Tender(TenderKind.ScrapGold, Gold, 10_000m, 1.482m), Tender(TenderKind.SilverBar, Silver, 2_697m, 49.950m)],
+            [Tender(TenderKind.Gold, Gold, 10_000m, 1.482m), Tender(TenderKind.SilverBar, Silver, 2_697m, 49.950m)],
             NoBanks
         );
 
@@ -245,7 +256,7 @@ public class SaleFlowTests
         // that looks like the day's gold and is not; the silver beside it is untouched.
         var (_, bought) = SaleFlow.SplitTenders(
             [
-                Tender(TenderKind.ScrapGold, Gold, 10_000m, 1.482m),
+                Tender(TenderKind.Gold, Gold, 10_000m, 1.482m),
                 Tender(TenderKind.GoldCoin, Gold, 11_000m, null),
                 Tender(TenderKind.SilverBar, Silver, 2_697m, 49.950m),
             ],
@@ -254,7 +265,7 @@ public class SaleFlowTests
         var (_, sold) = SaleFlow.SplitItems([new ItemLineGroup(null, Gold, 1, 12_000m, 1.714m)]);
 
         Assert.Null(bought.Rows.Single(r => r.Kind == GoodsKind.GoldCoin).Fine);
-        Assert.Equal(1.482m, bought.Rows.Single(r => r.Kind == GoodsKind.ScrapGold).Fine);
+        Assert.Equal(1.482m, bought.Rows.Single(r => r.Kind == GoodsKind.Gold).Fine);
         Assert.Equal([GoldHas(null), SilverHas(49.950m)], bought.Fine);
 
         Assert.Equal([GoldHas(null), SilverHas(49.950m)], SaleFlow.Net(sold, bought));
@@ -265,7 +276,7 @@ public class SaleFlowTests
     {
         // The handler passes a seller nothing but nulls; the fold must not turn them into noughts.
         var (_, sold) = SaleFlow.SplitItems([new ItemLineGroup(null, Gold, 2, 24_000m, null)]);
-        var (_, bought) = SaleFlow.SplitTenders([Tender(TenderKind.ScrapGold, Gold, 10_000m, null)], NoBanks);
+        var (_, bought) = SaleFlow.SplitTenders([Tender(TenderKind.Gold, Gold, 10_000m, null)], NoBanks);
 
         Assert.Equal(24_000m, sold.Amount);
         Assert.Equal(2, Assert.Single(sold.Rows).LineCount);
@@ -292,7 +303,7 @@ public class SaleFlowTests
         // contradicts sends the reader hunting a line that is not missing.
         var (_, bought) = SaleFlow.SplitTenders(
             [
-                Tender(TenderKind.ScrapGold, Gold, 60_000m, 9.690m, lines: 3),
+                Tender(TenderKind.Gold, Gold, 60_000m, 9.690m, lines: 3),
                 Tender(TenderKind.GoldCoin, Gold, 21_800m, 3.210m, lines: 2),
             ],
             NoBanks
@@ -309,7 +320,7 @@ public class SaleFlowTests
         // SQL groups the tenders by account as well as instrument, so a kind can reach the fold more
         // than once. Two hurda rows on one screen would read as two different things.
         var (_, bought) = SaleFlow.SplitTenders(
-            [Tender(TenderKind.ScrapGold, Gold, 60_000m, 9.690m), Tender(TenderKind.ScrapGold, Gold, 14_000m, 2.000m, lines: 2)],
+            [Tender(TenderKind.Gold, Gold, 60_000m, 9.690m), Tender(TenderKind.Gold, Gold, 14_000m, 2.000m, lines: 2)],
             NoBanks
         );
 
@@ -326,11 +337,11 @@ public class SaleFlowTests
         // The rows are in two metals and none, and only the money is one unit across all of them —
         // ordering on has would put forty grams of silver above a gram of gold worth six times more.
         var (_, bought) = SaleFlow.SplitTenders(
-            [Tender(TenderKind.GoldBar, Gold, 7_000m, 1.000m), Tender(TenderKind.SilverBar, Silver, 40_000m, 666.000m)],
+            [Tender(TenderKind.Gold, Gold, 7_000m, 1.000m), Tender(TenderKind.SilverBar, Silver, 40_000m, 666.000m)],
             NoBanks
         );
 
-        Assert.Equal([GoodsKind.SilverBar, GoodsKind.GoldBar], bought.Rows.Select(r => r.Kind));
+        Assert.Equal([GoodsKind.SilverBar, GoodsKind.Gold], bought.Rows.Select(r => r.Kind));
     }
 
     [Fact]

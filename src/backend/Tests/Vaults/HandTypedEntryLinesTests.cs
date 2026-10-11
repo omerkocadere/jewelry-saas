@@ -29,7 +29,7 @@ public class HandTypedEntryLinesTests
             Entry(
                 Coin(1, 3),
                 Coin(2, 10),
-                new ValuableLineInput(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
+                new ValuableLineInput(ValuableKind.Gold, null, Karat.Karat22, null, 12.50m)
             )
         );
 

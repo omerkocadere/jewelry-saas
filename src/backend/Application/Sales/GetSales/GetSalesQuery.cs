@@ -1,5 +1,7 @@
 using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 
@@ -22,7 +24,7 @@ public sealed record GetSalesQuery
     /// </summary>
     public int? VaultId { get; init; }
 
-    public int? CustomerId { get; init; }
+    public int? CounterpartyId { get; init; }
 
     public SaleDocumentStatus? Status { get; init; }
 
@@ -35,8 +37,11 @@ public sealed record GetSalesQuery
     // SearchTerm comes from QueryParamsBase and satisfies ISaleFilter as it stands.
 }
 
-internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetSalesQuery, PaginatedList<SaleDocumentListItemDto>>
+internal sealed class GetSalesQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    SaleInvoiceBadges invoiceBadges
+) : IQueryHandler<GetSalesQuery, PaginatedList<SaleDocumentListItemDto>>
 {
     public async Task<Result<PaginatedList<SaleDocumentListItemDto>>> Handle(
         GetSalesQuery request,
@@ -55,9 +60,12 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
         // template is an honest UI and the payload is one fetch away in any browser.
         var showsEarnings = currentUser.CanSeeEarnings;
 
-        var documents = context
-            .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers);
+        // Whose name a row may carry, and whose name the search may match. A fiş rung to a workshop —
+        // a bar handed over against what it is owed — is still a row of the drawer it left, but a
+        // seller is not handed the workshop's name with it: see CounterpartyAccess.
+        var cards = context.Counterparties.VisibleTo(currentUser);
+
+        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(request, reachable, cards);
 
         // Counted on the documents rather than on the projection: every row below carries correlated
         // reads — a customer, a drawer, its line counts, its profit rows — that a COUNT has no use for.
@@ -69,8 +77,8 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.DocumentNo,
                 d.Status,
                 d.OccurredAt,
-                d.CustomerId,
-                context.Customers.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
+                d.CounterpartyId,
+                cards.Where(c => c.Id == d.CounterpartyId).Select(c => c.FullName).FirstOrDefault(),
                 context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault() ?? string.Empty,
                 d.Currency,
                 d.ItemsTotal,
@@ -84,10 +92,19 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount)).ToList(),
                 d.IsProfitUncomputed,
                 d.PureGoldRate,
-                d.PureGoldRateSource
+                d.PureGoldRateSource,
+                null
             ))
             .PageByAsync(request, documents, cancellationToken);
 
-        return Result.Success(page.Map(row => EarningsConfidentiality.Redact(row, showsEarnings)));
+        // Each row's invoice, read for the page rather than joined into it: whether a fiş can still be invoiced is a
+        // rule over its lines, asked in code — the same rule the issue applies.
+        var invoices = await invoiceBadges.ForSalesAsync([.. page.Items.Select(row => row.Id)], cancellationToken);
+
+        return Result.Success(
+            page.Map(row =>
+                EarningsConfidentiality.Redact(row with { Invoice = invoices.GetValueOrDefault(row.Id) }, showsEarnings)
+            )
+        );
     }
 }

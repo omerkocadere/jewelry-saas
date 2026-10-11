@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -8,14 +9,15 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// Our invoice in PayFlex's object model: a special-base invoice (type 6) of two lines under code 805 — the gold at 0%,
-/// the workmanship at 20% — whose figures close the way GİB adds them up.
+/// Our invoice in PayFlex's object model: two lines — the gold at 0%, the workmanship at 20% — whose figures close the
+/// way GİB adds them up. An online order's is an exemption invoice (type 4) under 230, named for the product; a counter
+/// sale's is a special-base one (type 6) under 805.
 /// </summary>
 public class PayFlexContractMapperTests
 {
     private static readonly PayFlexCredentials Credentials = new(PayFlexEnvironment.Test, 4242, "kuyumcu", "secret");
 
-    private static PayFlexInvoice Invoice(
+    private static PayFlexInvoice Composed(
         IkasInvoiceSource order,
         InvoiceKind kind = InvoiceKind.EArchive,
         string? mailbox = null,
@@ -23,8 +25,8 @@ public class PayFlexContractMapperTests
     )
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
-        var claimed = OrderInvoice.Claim(
-            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+        var claimed = Invoice.Claim(
+            InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 kind,
@@ -37,8 +39,27 @@ public class PayFlexContractMapperTests
                 Now
             )
         );
-        return PayFlexInvoiceComposer.Compose(claimed, draft, Account(environment), order, mailbox, Now);
+        return PayFlexInvoiceComposer.Compose(claimed, draft.Invoice, Account(environment), mailbox, Now);
     }
+
+    /// <summary>A fiş's invoice under <paramref name="plan"/>, as the counter issues it: no order, no site, nothing shipped.</summary>
+    private static PayFlexInvoice CounterSale(InvoicePlan plan, InvoiceKind kind = InvoiceKind.EArchive)
+    {
+        var buyer = new InvoiceBuyer("12345678901", null, "Mehmet", "Demir", null, "-", "-", "İstanbul", "Türkiye", null, null);
+        var draft = new InvoiceDraft(plan, buyer, SoldAt: Now.AddMinutes(-5), Payment: null);
+        var claimed = Invoice.Claim(
+            InvoiceSource.Sale(1, 42, "2026-00042"),
+            InvoicingMode.PayFlexTest,
+            new InvoiceAttempt(kind, false, InvoiceOrigin.Manual, plan, Seller with { WebAddress = "" }, new ShippingCarrier(), 4242, Now)
+        );
+        return PayFlexInvoiceComposer.Compose(claimed, draft, Account(), null, Now);
+    }
+
+    private static InvoicedItem Sold(string name, decimal? total = null, decimal quantity = 1m) =>
+        new() { Name = name, Quantity = quantity, Total = total };
+
+    private static SpecialBasePlan Special(TaxScheme scheme = TaxScheme.GoldSpecialBase, decimal vatPercent = 20m) =>
+        SpecialBasePlan.Create(scheme, 10_000m, "TRY", 20m, vatPercent, [Sold("Bilezik")]).Value;
 
     private static IkasInvoiceSource TwoProducts() =>
         Order() with
@@ -47,42 +68,44 @@ public class PayFlexContractMapperTests
         };
 
     [Fact]
-    public void TheInvoice_IsASpecialBaseOne_InHeaderAndBody()
+    public void AnOrdersInvoice_IsAnExemptionOne_InHeaderAndBody()
     {
-        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single();
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single();
 
-        Assert.Equal(6, sent.Header.InvoiceTypeCode);
-        Assert.Equal(6, sent.Body.InvoiceTypeCode);
+        Assert.Equal(4, sent.Header.InvoiceTypeCode);
+        Assert.Equal(4, sent.Body.InvoiceTypeCode);
         Assert.Equal("TRY", sent.Body.DocumentCurrencyCode);
     }
 
     [Fact]
-    public void TheLines_AreTheGoldAtNothing_AndTheWorkmanshipAtTwenty_HoweverManyProducts()
+    public void TheLines_AreTheGoldAtNothingUnder230_AndTheWorkmanshipAtTwenty_NamedForTheProduct_HoweverManyWereBought()
     {
-        var lines = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body.InvoiceLine;
+        var lines = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body.InvoiceLine;
 
         Assert.Collection(
             lines,
             gold =>
             {
-                Assert.Equal("Altın", gold.Item.Name);
+                Assert.Equal("Kişiselleştirilebilir takı", gold.Item.Name);
                 Assert.Equal(8_000m, gold.LineExtensionAmount.Value);
                 var tax = Assert.Single(gold.TaxTotal.TaxSubtotal);
                 Assert.Equal(0m, tax.Percent);
-                Assert.Equal(0m, tax.TaxableAmount.Value);
+                // An exemption is declared on its base, as the vendor's exemption example sends it: the gold's 8.000
+                // at no VAT — not nought, which only a special base's metal has.
+                Assert.Equal(8_000m, tax.TaxableAmount.Value);
                 Assert.Equal(0m, tax.TaxAmount.Value);
-                // No special base, no reason for one: PayFlex prints the 805 reason once per line that carries it.
-                Assert.Null(tax.TaxCategoryExemptionReasonCode);
+                // The gold is what 230 exempts, so it is the line that carries it.
+                Assert.Equal("230", tax.TaxCategoryExemptionReasonCode);
             },
             labor =>
             {
-                Assert.Equal("İşçilik", labor.Item.Name);
+                Assert.Equal("Kişiselleştirilebilir takı işçiliği", labor.Item.Name);
                 Assert.Equal(1_666.67m, labor.LineExtensionAmount.Value);
                 var tax = Assert.Single(labor.TaxTotal.TaxSubtotal);
                 Assert.Equal(20m, tax.Percent);
                 Assert.Equal(1_666.67m, tax.TaxableAmount.Value);
                 Assert.Equal(333.33m, tax.TaxAmount.Value);
-                Assert.Equal("805", tax.TaxCategoryExemptionReasonCode);
+                Assert.Null(tax.TaxCategoryExemptionReasonCode);
             }
         );
         Assert.All(
@@ -102,13 +125,13 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheTotals_CloseTheWayGibAddsThemUp()
     {
-        var body = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body;
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body;
         var invoiceTax = Assert.Single(body.TaxTotal);
 
-        // Both rates, each once and each under 805: a 0% subtotal without a reason is refused.
+        // Both rates, each once, the exempt one under 230: a 0% subtotal without a reason is refused.
         Assert.Equal([0m, 20m], invoiceTax.TaxSubtotal.Select(t => t.Percent));
-        Assert.All(invoiceTax.TaxSubtotal, t => Assert.Equal("805", t.TaxCategoryExemptionReasonCode));
-        Assert.Equal([0m, 1_666.67m], invoiceTax.TaxSubtotal.Select(t => t.TaxableAmount.Value));
+        Assert.Equal(["230", null], invoiceTax.TaxSubtotal.Select(t => t.TaxCategoryExemptionReasonCode));
+        Assert.Equal([8_000m, 1_666.67m], invoiceTax.TaxSubtotal.Select(t => t.TaxableAmount.Value));
         Assert.Equal(333.33m, invoiceTax.TaxAmount.Value);
         Assert.Equal(body.InvoiceLine.Sum(l => l.LineExtensionAmount.Value), body.LegalMonetaryTotal.LineExtensionAmount.Value);
         Assert.Equal(9_666.67m, body.LegalMonetaryTotal.TaxExclusiveAmount.Value);
@@ -117,17 +140,17 @@ public class PayFlexContractMapperTests
     }
 
     [Fact]
-    public void TheProducts_AreNamedInTheNote()
+    public void AnOrdersProducts_AreNotListed_TheLinesNameThemOnce()
     {
-        var body = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body;
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body;
 
-        Assert.Equal(["Sipariş No: 1001", "Ürünler: Yüzük × 2, Kolye × 1"], body.Notes);
+        Assert.Equal(["Sipariş No: 1001"], body.Notes);
     }
 
     [Fact]
     public void TheTrackNumber_IsTheEttnToo()
     {
-        var invoice = Invoice(Order());
+        var invoice = Composed(Order());
         var sent = PayFlexContractMapper.ToSendRequest(Credentials, invoice).Invoices.Single();
 
         Assert.Equal(invoice.TrackNumber.ToString("N"), sent.Header.TrackNumber);
@@ -139,7 +162,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void ATestInvoice_GoesOnPaper_ToNoMailbox()
     {
-        var header = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single().Header;
+        var header = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Header;
 
         Assert.Equal(2, header.InvoiceSendType);
         Assert.Null(header.InvoiceMailList);
@@ -148,12 +171,12 @@ public class PayFlexContractMapperTests
     [Fact]
     public void AnEArchiveInvoice_IsAnInternetSale()
     {
-        var header = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single().Header;
+        var header = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Header;
 
         Assert.Equal(2, header.InvoiceMembershipType);
         Assert.Equal(2, header.InvoiceSaleType);
-        Assert.Equal("KGA", header.InvoiceNumberPrefix);
-        Assert.Equal("https://altin.example", header.OnlineSaleInfo.WebAddress);
+        Assert.Equal("ARI", header.InvoiceNumberPrefix);
+        Assert.Equal("www.altin.example", header.OnlineSaleInfo.WebAddress);
         Assert.Null(header.ReceiverAlias);
     }
 
@@ -161,7 +184,7 @@ public class PayFlexContractMapperTests
     public void AnEInvoice_GoesToTheCompanysMailbox()
     {
         var order = Order(billing: Address(company: "Parlak AŞ", taxNumber: "9876543210"));
-        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(order, InvoiceKind.EInvoice, "urn:mail:pk@parlak.com"))
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Composed(order, InvoiceKind.EInvoice, "urn:mail:pk@parlak.com"))
             .Invoices.Single();
 
         Assert.Equal(1, sent.Header.InvoiceMembershipType);
@@ -178,7 +201,7 @@ public class PayFlexContractMapperTests
     public void ASoleTraderBuying_IsTheBusinessByTitle_AndThePersonItsTcknNames()
     {
         var order = Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556"));
-        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(order, environment: PayFlexEnvironment.Live))
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Composed(order, environment: PayFlexEnvironment.Live))
             .Invoices.Single().Body.AccountingCustomerParty.Party;
 
         Assert.Equal("Yılmaz Ticaret", buyer.PartyName);
@@ -189,7 +212,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void APersonBuying_IsNamedAsOne()
     {
-        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order(), environment: PayFlexEnvironment.Live))
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order(), environment: PayFlexEnvironment.Live))
             .Invoices.Single().Body.AccountingCustomerParty.Party;
 
         Assert.Null(buyer.PartyName);
@@ -200,9 +223,100 @@ public class PayFlexContractMapperTests
     [Fact]
     public void ThePassword_TravelsOnlyInTheHeader()
     {
-        var request = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order()));
+        var request = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order()));
 
         Assert.Equal(("kuyumcu", "secret", 4242L), (request.Header.Username, request.Header.Password, request.Header.InstitutionId));
         Assert.DoesNotContain("secret", Credentials.ToString());
+    }
+
+    [Fact]
+    public void ACounterEArchiveInvoice_IsANormalSale_WithNoOnlineSaleInfo()
+    {
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, CounterSale(Special())).Invoices.Single();
+
+        Assert.Equal(2, sent.Header.InvoiceMembershipType);
+        Assert.Equal(1, sent.Header.InvoiceSaleType);
+        Assert.Null(sent.Header.OnlineSaleInfo);
+        Assert.Equal("KGA", sent.Header.InvoiceNumberPrefix);
+        // Still the jeweler's special base: where it was sold changes how it is numbered, not how it is taxed.
+        Assert.Equal(6, sent.Header.InvoiceTypeCode);
+    }
+
+    [Fact]
+    public void ACounterInvoice_NamesItsFis_AndNoOrder()
+    {
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, CounterSale(Special())).Invoices.Single().Body;
+
+        Assert.Equal(["Fiş No: 2026-00042", "Ürünler: Bilezik × 1"], body.Notes);
+        Assert.Null(body.OrderReference);
+        Assert.Null(body.AccountingSupplierParty.Party.WebsiteURI);
+    }
+
+    [Fact]
+    public void AnOrdersInvoice_StillRefersToItsOrder()
+    {
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Body;
+
+        Assert.Equal("1001", body.OrderReference.ID);
+        Assert.Equal("www.altin.example", body.AccountingSupplierParty.Party.WebsiteURI);
+    }
+
+    [Fact]
+    public void AStandardInvoice_IsASale_WithALinePerPiece_AndOneSubtotalForItsRate()
+    {
+        var plan = StandardPlan.Create("TRY", 20m, [Sold("Saat", 12_000m), Sold("Kordon", 600m)]).Value;
+
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, CounterSale(plan)).Invoices.Single();
+
+        Assert.Equal(1, sent.Header.InvoiceTypeCode);
+        Assert.Equal(1, sent.Body.InvoiceTypeCode);
+        Assert.Equal(["Saat", "Kordon"], sent.Body.InvoiceLine.Select(l => l.Item.Name));
+        Assert.Equal([10_000m, 500m], sent.Body.InvoiceLine.Select(l => l.LineExtensionAmount.Value));
+        Assert.All(
+            sent.Body.InvoiceLine,
+            line =>
+            {
+                var tax = Assert.Single(line.TaxTotal.TaxSubtotal);
+                Assert.Equal(20m, tax.Percent);
+                // Taxed on all of it: the base is the line itself, and nothing is exempt, so there is no reason to give.
+                Assert.Equal(line.LineExtensionAmount.Value, tax.TaxableAmount.Value);
+                Assert.Null(tax.TaxCategoryExemptionReasonCode);
+                Assert.Null(tax.TaxCategoryExemptionReason);
+            }
+        );
+
+        // One subtotal per rate on the invoice, however many lines carry it.
+        var invoiceTax = Assert.Single(Assert.Single(sent.Body.TaxTotal).TaxSubtotal);
+        Assert.Equal((20m, 10_500m, 2_100m), (invoiceTax.Percent, invoiceTax.TaxableAmount.Value, invoiceTax.TaxAmount.Value));
+        Assert.Null(invoiceTax.TaxCategoryExemptionReasonCode);
+        Assert.Equal(10_500m, sent.Body.LegalMonetaryTotal.TaxExclusiveAmount.Value);
+        Assert.Equal(12_600m, sent.Body.LegalMonetaryTotal.PayableAmount.Value);
+        // The pieces are the lines; the note has no need to list them again.
+        Assert.Equal(["Fiş No: 2026-00042"], sent.Body.Notes);
+    }
+
+    [Fact]
+    public void ASilverInvoice_CarriesCode808_OnItsWorkmanshipAndOnTheInvoice()
+    {
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, CounterSale(Special(TaxScheme.SilverSpecialBase))).Invoices.Single().Body;
+
+        Assert.Equal(6, body.InvoiceTypeCode);
+        Assert.Equal(["Gümüş", "İşçilik"], body.InvoiceLine.Select(l => l.Item.Name));
+        Assert.Equal([null, "808"], body.InvoiceLine.Select(l => l.TaxTotal.TaxSubtotal.Single().TaxCategoryExemptionReasonCode));
+        Assert.All(Assert.Single(body.TaxTotal).TaxSubtotal, t => Assert.Equal("808", t.TaxCategoryExemptionReasonCode));
+        Assert.All(
+            Assert.Single(body.TaxTotal).TaxSubtotal,
+            t => Assert.Equal("Külçe Gümüş ve Gümüşten Mamül Eşya Teslimleri", t.TaxCategoryExemptionReason)
+        );
+    }
+
+    [Fact]
+    public void TheVatRate_IsThePlans()
+    {
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, CounterSale(Special(vatPercent: 10m))).Invoices.Single().Body;
+
+        Assert.Equal([0m, 10m], body.InvoiceLine.Select(l => l.TaxTotal.TaxSubtotal.Single().Percent));
+        Assert.Equal([0m, 10m], Assert.Single(body.TaxTotal).TaxSubtotal.Select(t => t.Percent));
+        Assert.Equal(181.82m, Assert.Single(body.TaxTotal).TaxAmount.Value);
     }
 }

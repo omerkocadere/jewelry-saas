@@ -3,7 +3,7 @@
     Test DB'de tenant 1'in (Goldman) alim-satim gecmisini siler.
 
 .DESCRIPTION
-    Fisler ve karlari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
+    Fisler, karlari ve faturalari, mal alislari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
     ve sayimlari, cari hareketler ve bakiyeler, bildirimler. Fisle satilmis
     urunler rafa doner; fissiz satilanlar (her satisin fisi olmadan once
     satilmis isaretlenenler) satilmis kalir. Tenant hic islem yapmamis gibi kalir.
@@ -80,6 +80,8 @@ SET NOCOUNT ON;
 DECLARE @T int = $tenantId;
 SELECT 'Tenant                 : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
 SELECT 'Fisler                 : ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @T;
+SELECT 'Fis faturalari         : ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @T AND SaleDocumentId IS NOT NULL;
+SELECT 'Mal alislari           : ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @T;
 SELECT 'Kasa islemleri         : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @T;
 SELECT 'Kasa hareketleri       : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @T;
 SELECT 'Kasa bakiyeleri        : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBalances WHERE TenantId = @T;
@@ -92,7 +94,7 @@ SELECT 'Fissiz satilmis urun   : ' + CAST(COUNT(*) AS varchar(10)) + ' (satilmis
     AND NOT EXISTS (SELECT 1 FROM SaleDocumentItems i JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
                     WHERE i.ProductId = p.Id AND d.TenantId = @T AND d.CancelledAt IS NULL);
 SELECT 'Urun (dokunulmaz)      : ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @T;
-SELECT 'Musteri (dokunulmaz)   : ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @T;
+SELECT 'Musteri (dokunulmaz)   : ' + CAST(COUNT(*) AS varchar(10)) FROM Counterparties WHERE TenantId = @T;
 SELECT 'Cari hesap (dokunulmaz): ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @T;
 SELECT 'AI Studio (dokunulmaz) : ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @T;
 "@

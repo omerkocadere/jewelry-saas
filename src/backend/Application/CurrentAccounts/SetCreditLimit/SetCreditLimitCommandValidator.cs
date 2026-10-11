@@ -4,7 +4,7 @@ public class SetCreditLimitCommandValidator : AbstractValidator<SetCreditLimitCo
 {
     public SetCreditLimitCommandValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.CustomerId"]);
+        RuleFor(x => x.CounterpartyId).GreaterThan(0).WithName(localizer["PropertyName.CounterpartyId"]);
 
         RuleFor(x => x.Limit).GreaterThanOrEqualTo(0).When(x => x.Limit.HasValue).WithName(localizer["PropertyName.CreditLimit"]);
 

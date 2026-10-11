@@ -16,7 +16,10 @@ public enum VaultTransactionLinkTarget
 {
     SaleDocument = 1,
     VaultTransfer = 2,
-    CustomerStatement = 3,
+    CounterpartyStatement = 3,
+
+    /// <summary>A stock purchase — goods taken in by weight from a workshop or a wholesaler.</summary>
+    StockPurchase = 4,
 }
 
 /// <summary>The one place a transaction can send its reader.</summary>
@@ -32,7 +35,7 @@ public enum VaultTransactionLinkTarget
 public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, int Id, string? Label);
 
 /// <summary>
-/// One transaction on a drawer's history — a fiş, a transfer, a cari entry or a movement typed in by
+/// One transaction on a drawer's ledger — a fiş, a transfer, a cari entry or a movement typed in by
 /// hand — with every leg it is made of.
 /// </summary>
 /// <remarks>
@@ -54,6 +57,12 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// The drawer's transaction header — one per source on this drawer, so unique across the list and
 /// stable across reads. The same fiş has another id on the bank account its card settled into.
 /// </param>
+/// <param name="VaultId">
+/// The drawer whose ledger this block is a part of — and the one its <see cref="BalancesAfter"/> are
+/// of. On one drawer's history it is the same on every row; on the history of several it is what tells
+/// the rows apart: a transfer is two blocks, one in each drawer's ledger, with the same number.
+/// </param>
+/// <param name="VaultName">That drawer's name, for the column that says which one.</param>
 /// <param name="SourceKind">What wrote it; <see cref="VaultSourceKind.Manual"/> for a hand-typed movement.</param>
 /// <param name="SourceId">The source's id; <c>null</c> for a hand-typed movement, which has no source.</param>
 /// <param name="Number">The "Hareket No" — see <c>TransactionNumber</c>.</param>
@@ -80,8 +89,16 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// Everything the transaction is made of, in the order it reads: a fiş's items, tenders and residual;
 /// otherwise this drawer's own movements, oldest first.
 /// </param>
+/// <param name="BalancesAfter">
+/// What this drawer held of each valuable the transaction moved here — the "bakiye". A transfer, a cari
+/// entry or a hand-typed row carries one per movement, found by the leg's id, so a cancellation reads
+/// line by line: the debit, then the return. A fiş carries one per valuable, right after the fiş, found
+/// by the valuable. A leg that did not touch this drawer finds none.
+/// </param>
 public sealed record VaultTransactionDto(
     int Id,
+    int VaultId,
+    string VaultName,
     VaultSourceKind SourceKind,
     string Number,
     DateTimeOffset OccurredAt,
@@ -90,5 +107,13 @@ public sealed record VaultTransactionDto(
     IReadOnlyList<ProfitAmountDto>? Profits,
     bool? IsProfitUncomputed,
     VaultTransactionLinkDto? Link,
-    IReadOnlyList<LegDto> Legs
+    IReadOnlyList<LegDto> Legs,
+    IReadOnlyList<VaultBalanceAfterDto> BalancesAfter
 );
+
+/// <summary>What a drawer held of one valuable, immediately after a movement or a transaction moved it.</summary>
+/// <param name="LegId">
+/// The leg this is the balance after — a movement's own leg. <c>null</c> for a fiş, whose legs are read
+/// from its document and so are matched by <paramref name="Asset"/>.
+/// </param>
+public sealed record VaultBalanceAfterDto(ValuableRefDto Asset, decimal Quantity, string? LegId);

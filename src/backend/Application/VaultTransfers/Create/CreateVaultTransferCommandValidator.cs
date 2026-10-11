@@ -12,7 +12,12 @@ public class CreateVaultTransferCommandValidator : AbstractValidator<CreateVault
 
         RuleFor(x => x.Items).NotEmpty().WithName(localizer["PropertyName.Items"]);
 
-        RuleForEach(x => x.Items).SetValidator(new ValuableLineInputValidator(localizer));
+        // NotNull first: JSON binding never refuses a null element ("items": [null]), and a child
+        // validator is not run on one — the handler would then dereference it and answer 500.
+        RuleForEach(x => x.Items)
+            .NotNull()
+            .WithName(localizer["PropertyName.Items"])
+            .SetValidator(new ValuableLineInputValidator(localizer));
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }

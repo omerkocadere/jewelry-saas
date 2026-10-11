@@ -23,7 +23,9 @@
    satis 1,625 has gram. 7.000'den satis 11.375 TL, alis 11.095 TL; satilan her
    ceyrek 0,020 has kazandirir. Ekrandan da girilir (Urunler > Sarrafiye).
 
-   Iki ayar tablosu da onbellekte degil: yazildigi an okunur.
+   Iki ayar tablosu da onbellekte (TenantRateSheet, surumlu anahtar; bellekte en fazla 10 dk).
+   Dogrudan SQL ile yazmak surumu artirmaz: ekran eski rakamlari API yeniden baslayana,
+   ayarlar ekrandan bir kez kaydedilene ya da 10 dk dolana kadar gosterir.
 
    TEKRAR CALISTIRILABILIR. Kur satirlari eklenir (eskiler pencereden duser),
    ayar satirlari varsa guncellenir, yoksa eklenir.
@@ -77,14 +79,14 @@ BEGIN TRY
         (1, 'HAS_ALTIN', 'ALTIN', 7000.000, 7000.000, DATEADD(second, -1, SYSDATETIMEOFFSET()), DATEADD(second, -1, SYSDATETIMEOFFSET())),
         (1, 'HAS_ALTIN', 'ALTIN', 7000.000, 7000.000,                    SYSDATETIMEOFFSET(),                     SYSDATETIMEOFFSET());
 
-    /* --- 14 ayar hurda ------------------------------------------------------- */
-    UPDATE TenantScrapRates
+    /* --- 14 ayar altin ------------------------------------------------------- */
+    UPDATE TenantGoldRates
     SET BuyFineness = 0.5700, SellFineness = 0.5850, PureFineness = 0.5700, LastModified = @Now
     WHERE TenantId = @TenantId AND Purity = 14;
 
-    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created)
+    INSERT INTO TenantGoldRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created)
     SELECT @TenantId, 14, 0.5700, 0.5850, 0.5700, @Now
-    WHERE NOT EXISTS (SELECT 1 FROM TenantScrapRates WHERE TenantId = @TenantId AND Purity = 14);
+    WHERE NOT EXISTS (SELECT 1 FROM TenantGoldRates WHERE TenantId = @TenantId AND Purity = 14);
 
     /* --- Ceyrek, eski ve yeni ------------------------------------------------ */
     UPDATE r
@@ -111,7 +113,7 @@ SELECT TOP 3 CurrencyCode, BuyingPrice, SellingPrice, QueryDate
 FROM ExchangeRates WHERE CurrencyCode = 'HAS_ALTIN' ORDER BY QueryDate DESC, Id DESC;
 
 SELECT Purity, BuyFineness, SellFineness, PureFineness
-FROM TenantScrapRates WHERE TenantId = @TenantId AND Purity = 14;
+FROM TenantGoldRates WHERE TenantId = @TenantId AND Purity = 14;
 
 SELECT c.Code, r.BuyPureGoldGrams, r.PureGoldGrams, r.SellPureGoldGrams
 FROM TenantCoinRates AS r INNER JOIN GoldCoins AS c ON c.Id = r.GoldCoinId

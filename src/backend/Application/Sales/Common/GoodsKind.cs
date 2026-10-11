@@ -25,14 +25,21 @@ public enum GoodsKind
     /// <summary>Minted gold (sarrafiye) — çeyrek, yarım, tam, ata, beşibirlik.</summary>
     GoldCoin = 2,
 
-    /// <summary>Scrap gold (hurda) over the counter, held by karat.</summary>
-    ScrapGold = 3,
-
-    /// <summary>Gold bullion by weight (gram altın / külçe).</summary>
-    GoldBar = 4,
+    /// <summary>Gold by weight over the counter, held by karat — what is taken in, and gram altın.</summary>
+    Gold = 3,
 
     /// <summary>Silver bullion by weight (gümüş külçe).</summary>
     SilverBar = 6,
+
+    /// <summary>
+    /// Unbarcoded gold jewellery by weight (etiketsiz mamul).
+    /// </summary>
+    /// <remarks>
+    /// Classified, though no fiş carries it yet (<c>ValuableKindExtensions.IsOnTheCounter</c>): the
+    /// money/goods line below is total on purpose, and jewellery is goods on whichever day a document
+    /// first moves it.
+    /// </remarks>
+    GoldJewelry = 7,
 }
 
 /// <summary>Sorting a fiş's lines into money and goods.</summary>
@@ -55,9 +62,9 @@ public static class GoodsKindExtensions
         {
             ValuableKind.Cash => null,
             ValuableKind.GoldCoin => GoodsKind.GoldCoin,
-            ValuableKind.ScrapGold => GoodsKind.ScrapGold,
-            ValuableKind.GoldBar => GoodsKind.GoldBar,
+            ValuableKind.Gold => GoodsKind.Gold,
             ValuableKind.SilverBar => GoodsKind.SilverBar,
+            ValuableKind.GoldJewelry => GoodsKind.GoldJewelry,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

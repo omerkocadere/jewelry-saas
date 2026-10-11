@@ -8,12 +8,25 @@ import type {
 /**
  * The three quantities the whole sales section switches between.
  *
- * Declared here, in the pure layer, rather than on the table that renders it: `valueOf` below,
+ * Declared here, in the pure layer, rather than on the table that renders it: this file,
  * `pulse-metrics.ts` and `stock-shares.ts` all speak in this vocabulary, and all three were reaching
  * up into a *component* file for the type. That import runs the wrong way and is one re-export away
  * from a cycle — the first time `ranking-table.ts` needs anything from here, it closes.
+ *
+ * **A metric is named for the member of {@link Totals} it reads**, so reading one is `totals[metric]`
+ * — no accessor, and no branching at any use.
  */
 export type RankingMetric = 'count' | 'gold' | 'silver';
+
+/**
+ * What the period report reads: the analysis section's three, and what the pieces sold for.
+ *
+ * A wider type rather than a fourth {@link RankingMetric}: the twelve-month charts, the ranking table
+ * and the records are cut by has and by piece, and none of them carries a revenue series. Money is
+ * read where a period is short enough for it to mean one thing — across a year of gold prices, two
+ * lira totals are in two different liras, which is the whole reason the analysis counts in has.
+ */
+export type PeriodMetric = RankingMetric | 'revenue';
 
 /**
  * Everything the dashboard derives from the server's two sparse daily series.
@@ -38,6 +51,8 @@ export interface DailyPoint {
   count: number;
   gold: number;
   silver: number;
+  /** What the day's pieces sold for, in the report's currency. Nought on the intake series. */
+  revenue: number;
 }
 
 /** An inclusive range of day numbers. */
@@ -50,20 +65,27 @@ export interface Totals {
   count: number;
   gold: number;
   silver: number;
+  revenue: number;
 }
 
 /**
  * A zero reading. Only ever spread or used as a reduce seed — nothing here mutates it, and
  * {@link addInto} is deliberately not exported so nothing outside can.
  */
-export const EMPTY: Totals = { count: 0, gold: 0, silver: 0 };
+export const EMPTY: Totals = { count: 0, gold: 0, silver: 0, revenue: 0 };
 
 /**
- * The three measures, added. One definition rather than the seven hand-written copies this had
- * grown: a fourth measure is then one edit, not a search for every place that spelled the sum out.
+ * The measures, added. One definition rather than the seven hand-written copies this had grown:
+ * revenue joining the three was this edit and the two beside it, not a search for every place that
+ * spelled the sum out.
  */
 export function addTotals(a: Totals, b: Totals): Totals {
-  return { count: a.count + b.count, gold: a.gold + b.gold, silver: a.silver + b.silver };
+  return {
+    count: a.count + b.count,
+    gold: a.gold + b.gold,
+    silver: a.silver + b.silver,
+    revenue: a.revenue + b.revenue,
+  };
 }
 
 /**
@@ -81,7 +103,7 @@ export function sumTotals(readings: readonly Totals[]): Totals {
 }
 
 /**
- * The three measures, scaled by one factor — an average, or a share of a period.
+ * The measures, scaled by one factor — an average, or a share of a period.
  *
  * The other half of the algebra `addTotals` opens. Without it the scalar map was spelled out twice
  * with different operators (`/ traded.length` in one place, `* share` in the other), so a fourth
@@ -92,6 +114,7 @@ export function scaleTotals(totals: Totals, factor: number): Totals {
     count: totals.count * factor,
     gold: totals.gold * factor,
     silver: totals.silver * factor,
+    revenue: totals.revenue * factor,
   };
 }
 
@@ -100,12 +123,13 @@ function addInto(slot: Totals, point: Totals): void {
   slot.count += point.count;
   slot.gold += point.gold;
   slot.silver += point.silver;
+  slot.revenue += point.revenue;
 }
 
 /**
  * How every sales aggregate arrives on the wire — the server's names for the same three measures.
  *
- * Shared by the daily, hourly and leader rows, so the one place that translates those names into
+ * Shared by the daily, hourly and period-breakdown rows, so the one place that translates those names into
  * {@link Totals} is {@link measuresOf} and not each caller.
  *
  * **`fineValue*`, not `pure*`.** These are what the fişler sealed each sold piece at — its milyem *plus*
@@ -117,11 +141,21 @@ export interface SalesMeasures {
   saleCount: number;
   fineValueGoldGrams: number;
   fineValueSilverGrams: number;
+  /**
+   * What the pieces sold for. On the daily, monthly and period rows only — the hourly rhythm and the
+   * all-time records are cut by has and by piece, and read as nought here.
+   */
+  revenue?: number;
 }
 
 /** A wire row as a reading this module can add up. */
 export function measuresOf(row: SalesMeasures): Totals {
-  return { count: row.saleCount, gold: row.fineValueGoldGrams, silver: row.fineValueSilverGrams };
+  return {
+    count: row.saleCount,
+    gold: row.fineValueGoldGrams,
+    silver: row.fineValueSilverGrams,
+    revenue: row.revenue ?? 0,
+  };
 }
 
 /** `"2026-08-13"` → whole days since the epoch. ISO date-only strings parse as UTC midnight by spec. */
@@ -144,12 +178,51 @@ export function startOfWeek(day: number): number {
   return day - weekdayIndex(day);
 }
 
+/** The first day of the month containing `day`. */
+export function startOfMonth(day: number): number {
+  const date = toDate(day);
+
+  return Math.round(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / DAY_MS);
+}
+
+/**
+ * The same calendar day one year earlier — 11 Oct 2026 is 11 Oct 2025 — clamped to the month's length,
+ * so 29 Feb lands on 28 Feb rather than spilling into March. By the calendar, not by 365 days: the
+ * days a year-over-year comparison sets side by side are the ones on the same date.
+ */
+export function yearEarlier(day: number): number {
+  const date = toDate(day);
+  const year = date.getUTCFullYear() - 1;
+  const month = date.getUTCMonth();
+  const lastOfMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+  return Math.round(Date.UTC(year, month, Math.min(date.getUTCDate(), lastOfMonth)) / DAY_MS);
+}
+
 export function salesPoints(days: readonly SalesDayDto[]): DailyPoint[] {
   return days.map((d) => ({ day: toDayNumber(d.date), ...measuresOf(d) }));
 }
 
 /**
- * The intake series, in the same has as {@link salesPoints} — `net gram × (milyem + işçilik)` per piece.
+ * What left the shelf, day by day: the barcoded pieces among {@link salesPoints}.
+ *
+ * **The only series stock can be set beside.** A day's sales are everything a fiş sold — and two
+ * çeyrek out of the drawer are sales that were never stock. Drawn against the day's intake they
+ * would read as the case emptying, on the chart whose whole job is to say whether it is.
+ */
+export function shelfPoints(days: readonly SalesDayDto[]): DailyPoint[] {
+  return days.map((d) => ({
+    day: toDayNumber(d.date),
+    count: d.shelfSaleCount,
+    gold: d.shelfFineValueGoldGrams,
+    silver: d.shelfFineValueSilverGrams,
+    // Asked of this series by nobody: it is read in pieces and in has, against stock.
+    revenue: 0,
+  }));
+}
+
+/**
+ * The intake series, in the same has as {@link shelfPoints} — `net gram × (milyem + işçilik)` per piece.
  *
  * **That the two match is the whole point of the chart they feed**: it draws what came in against what
  * went out, and a nominal intake side made a shop that took in exactly what it sold read as emptying out
@@ -162,12 +235,20 @@ export function intakePoints(days: readonly InventoryDayDto[]): DailyPoint[] {
     count: d.productCount,
     gold: d.fineCostGoldGrams,
     silver: d.fineCostSilverGrams,
+    // Stock taken in was not sold for anything.
+    revenue: 0,
   }));
 }
 
-/** Reads one metric off a point, so callers switch measure without branching at every use. */
-export function valueOf(point: Totals | DailyPoint, metric: RankingMetric): number {
-  return metric === 'count' ? point.count : metric === 'gold' ? point.gold : point.silver;
+/**
+ * The metal a reading is weighed in: whichever of the two weighs more, gold on a tie.
+ *
+ * For a figure that has to be in one metal though nobody chose which — a breakdown row's has
+ * column, the rate tile of a reader counting pieces — so a silver-only jeweler is never shown a
+ * column of zero grams of gold.
+ */
+export function heavierMetal(totals: Pick<Totals, 'gold' | 'silver'>): 'gold' | 'silver' {
+  return totals.silver > totals.gold ? 'silver' : 'gold';
 }
 
 export function sumRange(points: readonly DailyPoint[], range: DayRange): Totals {
@@ -179,10 +260,10 @@ export function sumRange(points: readonly DailyPoint[], range: DayRange): Totals
 }
 
 /**
- * The days a pulse card covers so far — the period start through today, both ends inclusive.
+ * The days a period figure covers so far — the period start through today, both ends inclusive.
  *
  * @param starts The three boundaries as the server cut them (`SalesReportDto.periodStarts`), so the
- * totals here and the leaders on the same response cannot disagree about where today began.
+ * totals here and the period breakdown on the same response cannot disagree about where today began.
  */
 export function pulseWindow(period: PulsePeriod, starts: SalesPeriodStartsDto): DayRange {
   const today = toDayNumber(starts.day);

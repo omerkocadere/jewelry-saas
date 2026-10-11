@@ -157,6 +157,7 @@ function sales(counts: number[]): SalesReportDto {
     saleCount,
     fineValueGoldGrams: 0,
     fineValueSilverGrams: 0,
+    revenue: 0,
   }));
 
   return {
@@ -165,6 +166,7 @@ function sales(counts: number[]): SalesReportDto {
     totalFineValueSilverGrams: 0,
     unvaluedSaleCount: 0,
     averageDaysToSell: null,
+    currency: 'TRY',
     monthly,
     byPurity: [],
     byCategory: [],
@@ -174,7 +176,7 @@ function sales(counts: number[]): SalesReportDto {
     // rules, and `sales-calendar.spec.ts` covers everything derived from the daily grain.
     daily: [],
     records: { byCount: {}, byGold: {}, bySilver: {} },
-    leaders: [],
+    periodBreakdown: { byCategory: [], byPurity: [], bySeller: [], byStore: [] },
     hourly: [],
     hourlyDays: WINDOW_DAYS,
     periodStarts: { day: '2026-08-13', week: '2026-08-10', month: '2026-08-01' },

@@ -1,0 +1,77 @@
+using KuyumSmart.Domain.CurrentAccounts;
+
+namespace KuyumSmart.Domain.Counterparties;
+
+/// <summary>
+/// A person or company the shop deals with.
+/// </summary>
+/// <remarks>
+/// <para>The contact card. Everything that accumulates around it lives in its own table — the
+/// running account, the recurring dates, the measurements, the conversations, the tags — because
+/// each is a list, and a card with five embedded lists is a card nobody can query.</para>
+///
+/// <para>A <see cref="CurrentAccounts.CurrentAccount"/> is opened with every customer, one to one.
+/// It is not created lazily on the first debt: the POS has to be able to check a risk limit before
+/// there is any history to check it against.</para>
+/// </remarks>
+public class Counterparty : FullAuditableEntity<int>, ITenantEntity
+{
+    public int TenantId { get; set; }
+
+    /// <summary>Person's full name, or the company's trading name.</summary>
+    public string FullName { get; set; } = string.Empty;
+
+    public CounterpartyType Type { get; set; }
+
+    /// <summary>
+    /// Whether the shop sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
+    /// for why a supplier is a card rather than an entity of its own.
+    /// </summary>
+    public CounterpartyRole Role { get; set; }
+
+    /// <summary>Also the WhatsApp number — the counter's usual way of reaching someone.</summary>
+    public string? PhoneNumber { get; set; }
+
+    public string? Email { get; set; }
+
+    /// <summary>TC Kimlik No. Needed by the invoice layer for an individual.</summary>
+    public string? NationalId { get; set; }
+
+    /// <summary>Vergi numarası. Needed by the invoice layer for a company.</summary>
+    public string? TaxNumber { get; set; }
+
+    public string? TaxOffice { get; set; }
+
+    public string? Address { get; set; }
+
+    public string? City { get; set; }
+
+    /// <summary>Free text. Recorded conversations go to <see cref="CounterpartyNote"/> instead.</summary>
+    public string? Notes { get; set; }
+
+    // ── KVKK ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Whether the customer agreed to marketing contact.
+    /// </summary>
+    /// <remarks>
+    /// Turkish law requires it before any campaign message. Enforced <b>in the query</b> that builds
+    /// a contact list, never by hiding a button — a UI control is not a legal boundary.
+    /// </remarks>
+    public bool MarketingConsent { get; set; }
+
+    /// <summary>When consent was given, so the shop can show what it relied on.</summary>
+    public DateTimeOffset? MarketingConsentAt { get; set; }
+
+    // ── Relationships ─────────────────────────────────────────────────────────
+
+    public virtual CurrentAccount? CurrentAccount { get; set; }
+
+    public virtual ICollection<CounterpartySpecialDate> SpecialDates { get; set; } = [];
+
+    public virtual ICollection<CounterpartyMeasurement> Measurements { get; set; } = [];
+
+    public virtual ICollection<CounterpartyNote> CounterpartyNotes { get; set; } = [];
+
+    public virtual ICollection<CounterpartyTagLink> TagLinks { get; set; } = [];
+}

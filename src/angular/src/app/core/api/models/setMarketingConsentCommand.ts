@@ -7,6 +7,6 @@
  */
 
 export interface SetMarketingConsentCommand {
-  customerId: number;
+  counterpartyId: number;
   consent: boolean;
 }

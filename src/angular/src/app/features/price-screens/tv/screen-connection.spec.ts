@@ -37,8 +37,8 @@ function board(overrides: Partial<PriceScreenDto> = {}): PriceScreenDto {
     quoteCurrency: 'TRY',
     rows: [
       {
-        assetKey: 'BAR:24',
-        kind: 'GoldBar',
+        assetKey: 'GOLD:24',
+        kind: 'Gold',
         purity: '24K',
         currency: null,
         coinCode: null,
@@ -194,7 +194,7 @@ describe('ScreenConnection', () => {
       JSON.stringify(board({ rows: [{ ...board().rows[0], buy: 6960, sell: 7040 }] })),
     );
 
-    expect(connection.moves().get('BAR:24')).toEqual({ buy: 1, sell: -1 });
+    expect(connection.moves().get('GOLD:24')).toEqual({ buy: 1, sell: -1 });
   });
 
   /** A price that stays up after the line is cut is one the shop may be held to. */

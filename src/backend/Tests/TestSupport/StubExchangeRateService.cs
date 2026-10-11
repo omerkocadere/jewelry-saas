@@ -46,6 +46,16 @@ internal class StubExchangeRateService(
 
     public Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default) => Task.FromResult(Stamp);
 
+    /// <remarks>
+    /// Unused by default like every member a test does not lean on, and virtual like the gram rate: the
+    /// tests that are about a lock override the one they need.
+    /// </remarks>
+    public virtual Task<RateLock> OpenLockAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    /// <inheritdoc cref="OpenLockAsync" path="/remarks" />
+    public virtual bool TryPin(Guid lockId) => throw new NotSupportedException();
+
     public virtual Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,
@@ -58,10 +68,7 @@ internal class StubExchangeRateService(
         CancellationToken cancellationToken = default
     ) => Task.FromResult(asOf is { } when && lastKnown is { } price ? new LastKnownMetalRate(price, when) : null);
 
-    public Task<PairSnapshot> GetPairSnapshotAsync(
-        CurrencyCode symbol,
-        CancellationToken cancellationToken = default
-    )
+    public Task<PairSnapshot> GetPairSnapshotAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
     {
         if (pairs is null)
             throw new NotSupportedException();
@@ -69,7 +76,11 @@ internal class StubExchangeRateService(
         if (Pair(symbol) is not { } rate)
             return Task.FromResult(PairSnapshot.Unavailable(symbol));
 
-        var reading = new ProviderReading(Provider.Harem, rate, RateVerdict.For(rate, baseline: null, maxDeviationPercent: 5));
+        var reading = new ProviderReading(
+            Provider.Harem,
+            rate,
+            RateVerdict.For(rate, baseline: null, maxDeviationPercent: 5)
+        );
         return Task.FromResult(new PairSnapshot(symbol, [reading], Provider.Harem));
     }
 

@@ -15,13 +15,13 @@ namespace KuyumSmart.Application.Products.DeleteProduct;
 /// - Permanent deletion happens after 30 days via background job
 /// </para>
 /// </remarks>
-public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
-}
+public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped, IOpenToSuperAdmin;
 
-internal sealed class DeleteProductCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<DeleteProductCommand>
+internal sealed class DeleteProductCommandHandler(
+    IApplicationDbContext context,
+    ICacheService cacheService,
+    TimeProvider timeProvider
+) : ICommandHandler<DeleteProductCommand>
 {
     public async Task<Result> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
@@ -40,7 +40,22 @@ internal sealed class DeleteProductCommandHandler(IApplicationDbContext context,
         // DO NOT call Remove() - we want to keep it queryable for trash view
         // SoftDeleteInterceptor will set IsDeleted=true only when we do permanent delete
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The piece changed state under this write — sold at a till, most likely. Retry, do not merge.
+            return Result.Failure(ProductErrors.StateChanged);
+        }
+
+        // Invalidated by the product's own tenant, not through ICacheInvalidating: that behaviour takes
+        // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.
+        await cacheService.RemoveByTagAsync(
+            CacheTags.ForTenant(product.TenantId, CacheTags.TenantReport),
+            cancellationToken
+        );
 
         return Result.Success();
     }

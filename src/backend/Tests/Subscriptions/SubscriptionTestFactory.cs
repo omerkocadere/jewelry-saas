@@ -17,11 +17,8 @@ internal static class SubscriptionTestFactory
     /// <summary>Fixed subscription start date used as the anchor for every fixture.</summary>
     public static readonly DateOnly Start = new(2026, 1, 1);
 
-    public static SubscriptionPlan Plan(
-        TenantModules modules = TenantModules.Core,
-        decimal pricePerSeat = 10m,
-        int? productLimit = 100
-    ) => SubscriptionPlan.Create("Test Plan", modules, pricePerSeat, productLimit);
+    public static SubscriptionPlan Plan(TenantModules modules = TenantModules.Core, int? productLimit = 100) =>
+        SubscriptionPlan.Create("Test Plan", modules, productLimit);
 
     /// <summary>
     /// A monthly subscription with a single PAID period. The period runs from <paramref name="today"/>

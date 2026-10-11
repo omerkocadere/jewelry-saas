@@ -1,124 +1,99 @@
-<div class="max-w-9xl mx-auto flex flex-col gap-4">
+<!-- Four small cards, two to a row once the container is wide enough. `@container`, not a viewport
+     breakpoint: the open sidebar takes ~224px a viewport breakpoint would not see. One column on a
+     phone. -->
+<div class="@container max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
     [title]="t('tenantSettings.title')"
     [subtitle]="t('tenantSettings.subtitle')"
     tagline
   />
 
-  <!-- Currency Card -->
-  <p-card [header]="t('tenantSettings.currencySection')">
-    <div class="flex flex-col gap-4">
-      <p-message severity="secondary" size="small" variant="simple">{{
-        t('tenantSettings.currencyHint')
-      }}</p-message>
-      <!-- LookupData owns the saved value; `pending` first so a rejected save cannot leave the
-           group stuck on the currency the server refused — see FlagSelect. -->
-      <app-flag-select
-        [options]="currencyOptions"
-        [value]="pendingCurrency() ?? settings()?.preferredCurrency"
-        [pending]="pendingCurrency()"
-        [label]="t('tenantSettings.currencySection')"
-        (valueChange)="onCurrencyChange($event)"
-      />
-    </div>
-  </p-card>
-
-  <!-- Public Product Access Card -->
-  <p-card [header]="t('tenantSettings.publicProductsSection')">
-    <div class="flex flex-col gap-4">
-      <p-message severity="secondary" size="small" variant="simple">{{
-        t('tenantSettings.publicProductsHint')
-      }}</p-message>
-      <div class="flex items-center gap-3">
-        <p-toggleswitch
-          [ngModel]="settings()?.allowPublicProducts ?? true"
-          (ngModelChange)="onAllowPublicProductsChange($event)"
-          [disabled]="savingPublicProducts()"
+  <div class="grid items-start gap-4 @3xl:grid-cols-2">
+    <!-- Currency -->
+    <p-card [header]="t('tenantSettings.currencySection')">
+      <div class="flex flex-col gap-3">
+        <p class="text-muted-color text-sm">{{ t('tenantSettings.currencyHint') }}</p>
+        <!-- LookupData owns the saved value; `pending` first so a rejected save cannot leave the
+             group stuck on the currency the server refused — see FlagSelect. -->
+        <app-flag-select
+          [options]="currencyOptions"
+          [value]="pendingCurrency() ?? settings()?.preferredCurrency"
+          [pending]="pendingCurrency()"
+          [label]="t('tenantSettings.currencySection')"
+          (valueChange)="onCurrencyChange($event)"
         />
-        <span class="text-sm text-color">
-          {{ t('tenantSettings.allowPublicProductsLabel') }}
-        </span>
-        @if (savingPublicProducts()) {
-          <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
-        }
       </div>
-    </div>
-  </p-card>
+    </p-card>
 
-  <!-- Vault transfer approval -->
-  <p-card [header]="t('tenantSettings.transferModeSection')">
-    <div class="flex flex-col gap-4">
-      <p-message severity="secondary" size="small" variant="simple">{{
-        t('tenantSettings.transferModeHint')
-      }}</p-message>
-      <div class="flex items-center gap-3">
-        <p-select
-          [ngModel]="settings()?.vaultTransferApprovalMode ?? 'RequirePermission'"
-          (ngModelChange)="onTransferModeChange($event)"
-          [options]="transferModeOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [disabled]="savingTransferMode()"
-          class="w-full sm:w-96"
-          fluid
-        >
-          <ng-template #item let-option>
-            <div class="flex flex-col">
-              <span>{{ option.label }}</span>
-              <span class="text-muted-color text-xs">{{ option.hint }}</span>
-            </div>
-          </ng-template>
-        </p-select>
-        @if (savingTransferMode()) {
-          <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
-        }
+    <!-- Public product access -->
+    <p-card [header]="t('tenantSettings.publicProductsSection')">
+      <div class="flex flex-col gap-3">
+        <p class="text-muted-color text-sm">{{ t('tenantSettings.publicProductsHint') }}</p>
+        <div class="flex items-center gap-3">
+          <p-toggleswitch
+            [ngModel]="settings()?.allowPublicProducts ?? true"
+            (ngModelChange)="onAllowPublicProductsChange($event)"
+            [disabled]="savingPublicProducts()"
+          />
+          <span class="text-color text-sm">{{ t('tenantSettings.allowPublicProductsLabel') }}</span>
+          @if (savingPublicProducts()) {
+            <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
+          }
+        </div>
       </div>
-    </div>
-  </p-card>
+    </p-card>
 
-  <!-- Seller latitude -->
-  <p-card>
-    <ng-template #header>
-      <div class="flex items-center gap-1 px-5 pt-5">
-        <span class="text-lg font-medium">{{ t('tenantSettings.latitudeSection') }}</span>
-        <app-explain key="tenantSettings.help.latitude" />
-      </div>
-    </ng-template>
+    <!-- Seller latitude -->
+    <p-card>
+      <ng-template #header>
+        <div class="flex items-center gap-1 px-5 pt-5">
+          <span class="text-lg font-medium">{{ t('tenantSettings.latitudeSection') }}</span>
+          <app-explain key="tenantSettings.help.latitude" />
+        </div>
+      </ng-template>
 
-    <div class="flex flex-col gap-4">
-      <p-message severity="secondary" size="small" variant="simple">{{
-        t('tenantSettings.latitudeHint')
-      }}</p-message>
+      <div class="flex flex-col gap-3">
+        <p class="text-muted-color text-sm">{{ t('tenantSettings.latitudeHint') }}</p>
 
-      <!-- Committed on blur, never per keystroke: this is one number and every digit typed on the
-           way to "10" would be a rule the shop briefly had. -->
-      <div class="flex items-center gap-3">
-        <p-inputnumber
-          inputId="sellerLatitude"
-          [(ngModel)]="latitudeDraft"
-          (onBlur)="onLatitudeCommit()"
-          [min]="0"
-          [max]="100"
-          [maxFractionDigits]="2"
-          [locale]="locale"
-          suffix=" %"
-          [disabled]="savingLatitude()"
-          class="w-32"
-        />
-        @if (savingLatitude()) {
-          <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
-        }
-      </div>
+        <!-- Committed on blur, never per keystroke: this is one number and every digit typed on the
+             way to "10" would be a rule the shop briefly had.
 
-      <!-- Says what the number the shop just typed actually means at the counter, because "10" on
-           its own reads as either direction and the two are opposite mistakes. -->
-      <p class="text-muted-color text-sm">
-        @if (latitudeDraft() > 0) {
-          {{ t('tenantSettings.latitudeMeaning', { percent: latitudeDraft() }) }}
+             `[min]="0"` keeps the minus sign out and is all the box is told about a bound. Told the
+             most as `[max]` it moved a typed 150 to 100 on that same blur, and 100 was what got
+             saved. A figure over the most is refused under the box instead. -->
+        <div class="flex items-center gap-3">
+          <p-inputnumber
+            inputId="sellerLatitude"
+            [(ngModel)]="latitudeDraft"
+            (onBlur)="onLatitudeCommit()"
+            [min]="0"
+            [invalid]="latitudeRefusal() !== null"
+            [maxFractionDigits]="2"
+            [locale]="locale"
+            suffix=" %"
+            [disabled]="savingLatitude()"
+            class="w-32"
+          />
+          @if (savingLatitude()) {
+            <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
+          }
+        </div>
+
+        <!-- Says what the number the shop just typed actually means at the counter, because "10" on
+             its own reads as either direction and the two are opposite mistakes. A figure the shop
+             cannot have means nothing there: it is told its bound instead. -->
+        @if (latitudeRefusal(); as refusal) {
+          <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
         } @else {
-          {{ t('tenantSettings.latitudeMeaningZero') }}
+          <p class="text-color text-sm">
+            @if (typedLatitude() > 0) {
+              {{ t('tenantSettings.latitudeMeaning', { percent: typedLatitude() }) }}
+            } @else {
+              {{ t('tenantSettings.latitudeMeaningZero') }}
+            }
+          </p>
         }
-      </p>
-    </div>
-  </p-card>
+      </div>
+    </p-card>
+  </div>
 </div>

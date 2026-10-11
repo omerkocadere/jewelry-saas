@@ -15,6 +15,7 @@ import type { DisplayCurrency, ProductDto, ScanCodeType } from '@core/api/models
 import { ProductsService } from '@core/api/products/products.service';
 import { PressToReveal } from '../shared/press-to-reveal';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
 import {
@@ -23,10 +24,11 @@ import {
   DrawerScrollBlocker,
   injectModalHistory,
 } from '@core/ui';
+import { hasEarlierScreen } from '@core/utils/earlier-screen';
 import { QuickSaleDialog } from '@features/products/quick-sale-dialog/quick-sale-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
-import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
+import { GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
@@ -57,10 +59,7 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
  * `'pure-metal'` was a fourth variant that never had its own branch — it rendered through the same
  * default arm as `'weight'` from the day it was added, so it is one of these.
  *
- * `'weight'` and `'fineWeight'` carry the same type and are still two variants: a weighed gram is
- * what the scale reads and prints at two decimals, a fine gram is a weight times a milyem and its
- * third decimal is real. Printed as a weight, 4,626 has came out 4,63 — the same figure the fiş
- * beside it shows in full.
+ * A fine gram is a `'weight'` too: every gram, weighed or fine, prints at two decimals.
  */
 type DetailItem =
   | { type: 'text'; label: string; value: string | null }
@@ -71,8 +70,7 @@ type DetailItem =
       currencyCode?: DisplayCurrency;
       provider?: string | null;
     }
-  | { type: 'weight'; label: string; value: number | null }
-  | { type: 'fineWeight'; label: string; value: number | null };
+  | { type: 'weight'; label: string; value: number | null };
 
 @Component({
   selector: 'app-product-detail',
@@ -88,7 +86,6 @@ type DetailItem =
     NgOptimizedImage,
     SettlementPipe,
     GramPipe,
-    FineGramPipe,
     SkeletonModule,
     ProductFormDialog,
     QuickSaleDialog,
@@ -218,10 +215,12 @@ export class ProductDetail {
       const code = this.currentCode();
       return code ? { code } : undefined;
     },
+    // Suppressed: the template draws its own not-found panel for a failed read — a deleted piece's
+    // label, an unknown code scanned into the drawer — and a toast on top of it says it twice.
     stream: ({ params }) =>
       'id' in params
-        ? this.client.getProductById(params.id)
-        : this.client.scanProduct(params.code, { codeType: this.scanReach() }),
+        ? this.client.getProductById(params.id, undefined, suppressErrors())
+        : this.client.scanProduct(params.code, { codeType: this.scanReach() }, suppressErrors()),
   });
 
   // Exposed reactive state from resource. Prefer the parent-supplied seed (already fetched); the resource
@@ -301,7 +300,7 @@ export class ProductDetail {
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
       if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
         details.push({
-          type: 'fineWeight',
+          type: 'weight',
           label:
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')
@@ -424,8 +423,10 @@ export class ProductDetail {
     if (this.drawerMode()) {
       // Drawer mode: just hide — parent component controls the URL.
       this.visible.set(false);
-    } else if (globalThis.history.length > 1) {
-      // Page mode: navigate back if there is SPA history, otherwise go home.
+    } else if (hasEarlierScreen(this.location)) {
+      // Page mode: back to the screen of the app it was opened from; home when there is none — a
+      // printed QR code's page opened cold, or a reload. Not `history.length`, which also counts
+      // what the tab held before the app and would step back out onto it.
       this.location.back();
     } else {
       this.router.navigate(['/home']);

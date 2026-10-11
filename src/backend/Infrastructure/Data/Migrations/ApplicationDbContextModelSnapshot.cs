@@ -668,6 +668,327 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("CardCommissionRates");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.Counterparty", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("MarketingConsent")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("MarketingConsentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TaxOffice")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId", "Created");
+
+                    b.HasIndex("TenantId", "FullName");
+
+                    b.HasIndex("TenantId", "PhoneNumber")
+                        .IsUnique()
+                        .HasFilter("[PhoneNumber] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("Counterparties");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyMeasurement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MeasurementType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("CounterpartyId", "MeasurementType")
+                        .IsUnique();
+
+                    b.ToTable("CounterpartyMeasurements");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("CounterpartyId", "Created");
+
+                    b.ToTable("CounterpartyNotes");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartySpecialDate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Day")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("int")
+                        .HasComputedColumnSql("DATEPART(day, [Date])", true);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Month")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("int")
+                        .HasComputedColumnSql("DATEPART(month, [Date])", true);
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId", "Kind");
+
+                    b.HasIndex("TenantId", "Month", "Day");
+
+                    b.ToTable("CounterpartySpecialDates");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyTag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("CounterpartyTags");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyTagLink", b =>
+                {
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CounterpartyTagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CounterpartyId", "CounterpartyTagId");
+
+                    b.HasIndex("CounterpartyTagId");
+
+                    b.ToTable("CounterpartyTagLinks");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>
                 {
                     b.Property<int>("Id")
@@ -675,6 +996,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -687,9 +1011,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("CreditLimitUnit")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
@@ -715,7 +1036,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId")
+                    b.HasIndex("CounterpartyId")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
@@ -839,330 +1160,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("VaultId")
+                        .HasFilter("[VaultId] IS NOT NULL");
+
                     b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
 
                     b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
 
                     b.ToTable("CurrentAccountEntries");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.Customer", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Address")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("City")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("DeletedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("FullName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("MarketingConsent")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("MarketingConsentAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("NationalId")
-                        .HasMaxLength(11)
-                        .HasColumnType("nvarchar(11)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("TaxNumber")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("TaxOffice")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId", "Created");
-
-                    b.HasIndex("TenantId", "FullName");
-
-                    b.HasIndex("TenantId", "PhoneNumber")
-                        .IsUnique()
-                        .HasFilter("[PhoneNumber] IS NOT NULL AND [IsDeleted] = 0");
-
-                    b.ToTable("Customers");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerMeasurement", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MeasurementType")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("Value")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("CustomerId", "MeasurementType")
-                        .IsUnique();
-
-                    b.ToTable("CustomerMeasurements");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerNote", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("DeletedBy")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("CustomerId", "Created");
-
-                    b.ToTable("CustomerNotes");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerSpecialDate", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("date");
-
-                    b.Property<int>("Day")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("int")
-                        .HasComputedColumnSql("DATEPART(day, [Date])", true);
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Label")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Month")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("int")
-                        .HasComputedColumnSql("DATEPART(month, [Date])", true);
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CustomerId", "Kind");
-
-                    b.HasIndex("TenantId", "Month", "Day");
-
-                    b.ToTable("CustomerSpecialDates");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerTag", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Color")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("DeletedBy")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "Name")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
-
-                    b.ToTable("CustomerTags");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerTagLink", b =>
-                {
-                    b.Property<int>("CustomerId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("CustomerTagId")
-                        .HasColumnType("int");
-
-                    b.HasKey("CustomerId", "CustomerTagId");
-
-                    b.HasIndex("CustomerTagId");
-
-                    b.ToTable("CustomerTagLinks");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.ExchangeRates.ExchangeRate", b =>
@@ -1487,6 +1493,238 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("InventoryStockProductSnapshots");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.Invoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("BuyerIsCompany")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ChannelRecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ExternalOrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LaborSharePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("PayFlexInstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ReferenceNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("SaleDocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Scheme")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("SpecialBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("TrackNumber")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("VatPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("ViewUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Carrier", "KuyumSmart.Domain.Invoicing.Invoice.Carrier#ShippingCarrier", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("TaxNumber")
+                                .IsRequired()
+                                .HasMaxLength(11);
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200);
+
+                            b1
+                                .ToJson("Carrier")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "Items", "KuyumSmart.Domain.Invoicing.Invoice.Items#InvoicedItem", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<decimal>("Quantity");
+
+                            b1.Property<decimal?>("Total");
+
+                            b1
+                                .ToJson("Items")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Seller", "KuyumSmart.Domain.Invoicing.Invoice.Seller#SellerIdentity", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("AddressLine")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("District")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Email")
+                                .HasMaxLength(200);
+
+                            b1.Property<string>("Phone")
+                                .HasMaxLength(30);
+
+                            b1.Property<string>("TaxNumber")
+                                .IsRequired()
+                                .HasMaxLength(11);
+
+                            b1.Property<string>("TaxOffice")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200);
+
+                            b1.Property<string>("WebAddress")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1
+                                .ToJson("Seller")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SaleDocumentId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IssuedAt")
+                        .HasFilter("[IssuedAt] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "IssuedAt"), new[] { "Status", "Mode", "Total", "SaleDocumentId", "Channel", "ExternalOrderId" });
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasFilter("[Status] IN (1, 2)");
+
+                    b.HasIndex("TenantId", "Mode", "Created")
+                        .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SaleDocumentId", "Mode")
+                        .IsUnique()
+                        .HasFilter("[SaleDocumentId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Channel", "ExternalOrderId", "Mode")
+                        .IsUnique()
+                        .HasFilter("[ExternalOrderId] IS NOT NULL");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_Invoices_TenantId_LiveNotRecorded")
+                        .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
+
+                    b.ToTable("Invoices", t =>
+                        {
+                            t.HasCheckConstraint("CK_Invoices_OneSource", "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL) OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Invoicing.InvoicingSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -1529,6 +1767,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Mode")
                         .HasColumnType("int");
 
+                    b.Property<string>("OnlineItemName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("PayFlexProtectedPassword")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1556,11 +1799,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "PayFlexAccount", "KuyumSmart.Domain.Invoicing.InvoicingSettings.PayFlexAccount#PayFlexAccount", b1 =>
                         {
-                            b1.Property<string>("EArchivePrefix")
-                                .IsRequired()
+                            b1.Property<string>("CounterEArchivePrefix")
                                 .HasMaxLength(3)
                                 .HasColumnType("nchar(3)")
-                                .HasColumnName("EArchivePrefix")
+                                .HasColumnName("CounterEArchivePrefix")
                                 .IsFixedLength();
 
                             b1.Property<string>("EInvoicePrefix")
@@ -1577,6 +1819,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                             b1.Property<long>("InstitutionId")
                                 .HasColumnType("bigint")
                                 .HasColumnName("PayFlexInstitutionId");
+
+                            b1.Property<string>("OnlineEArchivePrefix")
+                                .HasMaxLength(3)
+                                .HasColumnType("nchar(3)")
+                                .HasColumnName("OnlineEArchivePrefix")
+                                .IsFixedLength();
 
                             b1.Property<string>("SenderAlias")
                                 .IsRequired()
@@ -1645,210 +1893,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("InvoicingSettings");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.OrderInvoice", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Attempt")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset>("AttemptedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<bool>("BuyerIsCompany")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Channel")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("ChannelRecordedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("CheckedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ErrorCode")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("ExternalOrderId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("InvoiceNumber")
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<DateTimeOffset?>("IssuedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("LaborSharePercent")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Mode")
-                        .HasColumnType("int");
-
-                    b.Property<string>("OrderNumber")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("Origin")
-                        .HasColumnType("int");
-
-                    b.Property<long?>("PayFlexInstitutionId")
-                        .HasColumnType("bigint");
-
-                    b.Property<long?>("ReferenceNumber")
-                        .HasColumnType("bigint");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<decimal>("SpecialBase")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("Total")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<Guid>("TrackNumber")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("VatAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("ViewUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Carrier", "KuyumSmart.Domain.Invoicing.OrderInvoice.Carrier#ShippingCarrier", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("TaxNumber")
-                                .IsRequired()
-                                .HasMaxLength(11);
-
-                            b1.Property<string>("Title")
-                                .IsRequired()
-                                .HasMaxLength(200);
-
-                            b1
-                                .ToJson("Carrier")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "Items", "KuyumSmart.Domain.Invoicing.OrderInvoice.Items#InvoicedItem", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("Name")
-                                .IsRequired();
-
-                            b1.Property<decimal>("Quantity");
-
-                            b1
-                                .ToJson("Items")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Seller", "KuyumSmart.Domain.Invoicing.OrderInvoice.Seller#SellerIdentity", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("AddressLine")
-                                .IsRequired()
-                                .HasMaxLength(300);
-
-                            b1.Property<string>("City")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("District")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("Email")
-                                .HasMaxLength(200);
-
-                            b1.Property<string>("Phone")
-                                .HasMaxLength(30);
-
-                            b1.Property<string>("TaxNumber")
-                                .IsRequired()
-                                .HasMaxLength(11);
-
-                            b1.Property<string>("TaxOffice")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("Title")
-                                .IsRequired()
-                                .HasMaxLength(200);
-
-                            b1.Property<string>("WebAddress")
-                                .IsRequired()
-                                .HasMaxLength(300);
-
-                            b1
-                                .ToJson("Seller")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "Status")
-                        .HasFilter("[Status] IN (1, 2)");
-
-                    b.HasIndex("TenantId", "Mode", "Created")
-                        .HasFilter("[Status] IN (4, 5)");
-
-                    b.HasIndex("TenantId", "Channel", "ExternalOrderId", "Mode")
-                        .IsUnique();
-
-                    b.HasIndex(new[] { "TenantId" }, "IX_OrderInvoices_TenantId_LiveNotRecorded")
-                        .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL");
-
-                    b.ToTable("OrderInvoices");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Marketplace.MarketplaceConnection", b =>
@@ -2234,6 +2278,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("State")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
@@ -2305,7 +2350,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "SoldAt")
                         .HasFilter("[SoldAt] IS NOT NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "PricingMode", "MetalType", "Purity", "NetWeight", "CategoryId", "StoreId", "SoldByUserId", "SoldByUserFullName", "SoldFineValue", "Created" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "CategoryId", "StoreId" });
 
                     b.HasIndex("TenantId", "SoldByUserId");
 
@@ -2396,6 +2441,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CancelledByUserId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("CounterpartyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -2425,9 +2473,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<decimal>("CurrentAccountUnitAmount")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
-
-                    b.Property<int?>("CustomerId")
-                        .HasColumnType("int");
 
                     b.Property<string>("DocumentNo")
                         .IsRequired()
@@ -2478,6 +2523,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid?>("RateLockId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2510,17 +2558,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
+                    b.HasIndex("CounterpartyId");
 
                     b.HasIndex("StoreId");
 
-                    b.HasIndex("TenantId", "CustomerId")
-                        .HasFilter("[CustomerId] IS NOT NULL");
+                    b.HasIndex("TenantId", "CounterpartyId")
+                        .HasFilter("[CounterpartyId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "DocumentNo")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "OccurredAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "OccurredAt"), new[] { "Status", "StoreId", "Kind", "Currency", "SellerId", "SellerFullName" });
+
+                    b.HasIndex("TenantId", "RateLockId")
+                        .IsUnique()
+                        .HasFilter("[RateLockId] IS NOT NULL");
 
                     b.HasIndex("VaultId", "OccurredAt");
 
@@ -2629,6 +2683,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("SaleDocumentId");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SaleDocumentId"), new[] { "ProductId", "Kind", "GoldCoinId", "Purity", "Quantity", "LineTotal", "FineValue", "NetWeight" });
+
                     b.ToTable("SaleDocumentItems");
                 });
 
@@ -2726,6 +2782,134 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("SaleDocumentTenders");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CancelledByFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("CancelledByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedByFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StoreId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VaultId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("StoreId");
+
+                    b.HasIndex("VaultId");
+
+                    b.HasIndex("TenantId", "CounterpartyId");
+
+                    b.HasIndex("TenantId", "OccurredAt");
+
+                    b.ToTable("StockPurchases");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchaseLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("FineGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<decimal>("Grams")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<decimal>("LabourAmount")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("LabourRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("LabourUnit")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PieceCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Purity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StockPurchaseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockPurchaseId");
+
+                    b.ToTable("StockPurchaseLines");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>
                 {
                     b.Property<int>("Id")
@@ -2794,10 +2978,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("EffectivePricePerSeatSnapshot")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<int>("EnabledModulesSnapshot")
                         .HasColumnType("int");
 
@@ -2812,12 +2992,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
-
-                    b.Property<decimal>("MonthlyDiscountSnapshot")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0m);
 
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date");
@@ -2872,12 +3046,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
-
-                    b.Property<decimal>("MonthlyDiscount")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0m);
 
                     b.Property<int>("PlanId")
                         .HasColumnType("int");
@@ -2937,10 +3105,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
-
-                    b.Property<decimal>("PricePerSeat")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 
@@ -3112,11 +3276,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<int>("VaultTransferApprovalMode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(2);
-
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId")
@@ -3286,52 +3445,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("GoldCoins");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantBarRate", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("BuyFineness")
-                        .HasPrecision(6, 4)
-                        .HasColumnType("decimal(6,4)");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("PureFineness")
-                        .HasPrecision(6, 4)
-                        .HasColumnType("decimal(6,4)");
-
-                    b.Property<int>("Purity")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("SellFineness")
-                        .HasPrecision(6, 4)
-                        .HasColumnType("decimal(6,4)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "Purity")
-                        .IsUnique();
-
-                    b.ToTable("TenantBarRates");
-                });
-
             modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCoinRate", b =>
                 {
                     b.Property<int>("Id")
@@ -3466,46 +3579,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("TenantFineRates");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantPureGoldRate", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("BuyFineness")
-                        .HasPrecision(6, 4)
-                        .HasColumnType("decimal(6,4)");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("SellFineness")
-                        .HasPrecision(6, 4)
-                        .HasColumnType("decimal(6,4)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId")
-                        .IsUnique();
-
-                    b.ToTable("TenantPureGoldRates");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantScrapRate", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantGoldRate", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -3548,7 +3622,92 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Purity")
                         .IsUnique();
 
-                    b.ToTable("TenantScrapRates");
+                    b.ToTable("TenantGoldRates");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantPureGoldRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BuyFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SellFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("TenantPureGoldRates");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantSilverBarRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BuyFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PureFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("Purity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SellFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Purity")
+                        .IsUnique();
+
+                    b.ToTable("TenantSilverBarRates");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.Vault", b =>
@@ -3888,13 +4047,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "TenantId" });
 
+                    b.HasIndex("VaultId", "ActorId", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "ActorId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "TenantId" });
+
                     b.HasIndex("VaultId", "MovementType", "OccurredAt", "Id");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "MovementType", "OccurredAt", "Id"), new[] { "VaultTransactionId", "TenantId" });
 
                     b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "MovementType", "TenantId" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "MovementType", "Quantity", "TenantId" });
 
                     b.ToTable("VaultMovements");
                 });
@@ -4406,15 +4569,64 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyMeasurement", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
+                        .WithMany("Measurements")
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Counterparty");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyNote", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
+                        .WithMany("CounterpartyNotes")
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Counterparty");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartySpecialDate", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
+                        .WithMany("SpecialDates")
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Counterparty");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyTagLink", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
+                        .WithMany("TagLinks")
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("KuyumSmart.Domain.Counterparties.CounterpartyTag", "Tag")
+                        .WithMany("Links")
+                        .HasForeignKey("CounterpartyTagId");
+
+                    b.Navigation("Counterparty");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", "Customer")
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
                         .WithOne("CurrentAccount")
-                        .HasForeignKey("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", "CustomerId")
+                        .HasForeignKey("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", "CounterpartyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Customer");
+                    b.Navigation("Counterparty");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccountBalance", b =>
@@ -4433,55 +4645,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("CurrentAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerMeasurement", b =>
-                {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", "Customer")
-                        .WithMany("Measurements")
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Customer");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerNote", b =>
-                {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", "Customer")
-                        .WithMany("CustomerNotes")
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Customer");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerSpecialDate", b =>
-                {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", "Customer")
-                        .WithMany("SpecialDates")
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Customer");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerTagLink", b =>
-                {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", "Customer")
-                        .WithMany("TagLinks")
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("KuyumSmart.Domain.Customers.CustomerTag", "Tag")
-                        .WithMany("Links")
-                        .HasForeignKey("CustomerTagId");
-
-                    b.Navigation("Customer");
-
-                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
@@ -4535,6 +4698,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("InventoryStockId");
 
                     b.Navigation("InventoryStock");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.Invoice", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Sales.SaleDocument", null)
+                        .WithMany()
+                        .HasForeignKey("SaleDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_Invoices_SaleDocuments_SaleDocumentId");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
@@ -4607,9 +4779,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Sales.SaleDocument", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Customers.Customer", null)
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
-                        .HasForeignKey("CustomerId")
+                        .HasForeignKey("CounterpartyId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", null)
@@ -4683,6 +4855,36 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("SettlementVaultId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchase", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Stores.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("VaultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchaseLine", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.StockPurchases.StockPurchase", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("StockPurchaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>
@@ -4993,18 +5195,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Favorites");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.Counterparty", b =>
                 {
-                    b.Navigation("Balances");
+                    b.Navigation("CounterpartyNotes");
 
-                    b.Navigation("Entries");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.Customer", b =>
-                {
                     b.Navigation("CurrentAccount");
-
-                    b.Navigation("CustomerNotes");
 
                     b.Navigation("Measurements");
 
@@ -5013,9 +5208,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("TagLinks");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Customers.CustomerTag", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyTag", b =>
                 {
                     b.Navigation("Links");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", b =>
+                {
+                    b.Navigation("Balances");
+
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
@@ -5044,6 +5246,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Tenders");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchase", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>

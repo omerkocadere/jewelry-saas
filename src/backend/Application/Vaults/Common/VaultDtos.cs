@@ -104,12 +104,23 @@ public sealed record PureGoldRateQuoteDto(
 /// </remarks>
 public sealed record VaultAssetOptionDto(ValuableRefDto Asset, decimal Quantity);
 
+/// <summary>One person who recorded a movement on a drawer — an option of the history's person filter.</summary>
+/// <param name="Id">The user's id: what the history filters by.</param>
+/// <param name="FullName">
+/// The name on the person's latest movement here — a snapshot, so it still reads after they leave.
+/// </param>
+public sealed record VaultActorOptionDto(int Id, string FullName);
+
 /// <summary>A vault as the admin list and the picker show it.</summary>
 /// <param name="StoreId">Null for a bank account, which stands in no branch.</param>
 /// <param name="Currency">The money a bank account is held in. Null for a drawer.</param>
 /// <param name="IsStoreDefault">
 /// Its store's own kasa — worked by everyone in the store, so the admin list reads it as staffed with
 /// nobody assigned, and the edit form keeps it in its store.
+/// </param>
+/// <param name="CanDelete">
+/// Nothing refers to it and it is not a store's own kasa — so the edit form offers "Sil". A drawer with
+/// a history can only be closed.
 /// </param>
 public sealed record VaultDto(
     int Id,
@@ -123,7 +134,8 @@ public sealed record VaultDto(
     string? Iban,
     bool IsActive,
     bool IsStoreDefault,
-    int AssignedUserCount
+    int AssignedUserCount,
+    bool CanDelete
 );
 
 /// <summary>A drawer, as a picker lists it. Names only — never balances.</summary>

@@ -48,9 +48,9 @@ public class FineValuationTests
     {
         var conversions = new Dictionary<ValuableRef, decimal>
         {
-            [ValuableRef.ScrapGold(Karat.Karat14)] = scrapConfigured ? Milyem14K : Karat.Karat14.GetFineness(),
-            [ValuableRef.GoldBar(Karat.Karat22)] = Karat.Karat22.GetFineness(),
-            [ValuableRef.GoldBar(Karat.Karat24)] = Karat.Karat24.GetFineness(),
+            [ValuableRef.Gold(Karat.Karat14)] = scrapConfigured ? Milyem14K : Karat.Karat14.GetFineness(),
+            [ValuableRef.Gold(Karat.Karat22)] = Karat.Karat22.GetFineness(),
+            [ValuableRef.Gold(Karat.Karat24)] = Karat.Karat24.GetFineness(),
             [ValuableRef.SilverBar(Karat.Silver999)] = Karat.Silver999.GetFineness(),
         };
 
@@ -89,18 +89,18 @@ public class FineValuationTests
     // ── Metal over the counter ────────────────────────────────────────────────
 
     [Fact]
-    public void ScrapGold_CountsAtTheShopsOwnHasMilyem()
+    public void Gold_CountsAtTheShopsOwnHasMilyem()
     {
         // 2,60 g of 14K at 570 milyem. The 585 hallmark is what it is made of; 570 is what the shop
         // counts it as, and the fifteen milyem between them is the money.
-        Assert.Equal(1.482m, GoldOf(ValuableRef.ScrapGold(Karat.Karat14), 2.60m));
+        Assert.Equal(1.482m, GoldOf(ValuableRef.Gold(Karat.Karat14), 2.60m));
     }
 
     [Fact]
-    public void ScrapGold_WithNoRowOfItsOwn_CountsAtTheHallmark()
+    public void Gold_WithNoRowOfItsOwn_CountsAtTheHallmark()
     {
         // An unconfigured shop earns exactly nothing on the purchase rather than a margin nobody set.
-        Assert.Equal(1.521m, GoldOf(ValuableRef.ScrapGold(Karat.Karat14), 2.60m, Board(scrapConfigured: false)));
+        Assert.Equal(1.521m, GoldOf(ValuableRef.Gold(Karat.Karat14), 2.60m, Board(scrapConfigured: false)));
     }
 
     [Fact]
@@ -118,27 +118,26 @@ public class FineValuationTests
     }
 
     [Fact]
-    public void AGoldBar_WithNoRowOfItsOwn_CountsAtItsHallmark()
+    public void GramGold_WithNoRowOfItsOwn_CountsAtItsHallmark()
     {
-        Assert.Equal(9.160m, GoldOf(ValuableRef.GoldBar(Karat.Karat22), 10m));
+        Assert.Equal(9.160m, GoldOf(ValuableRef.Gold(Karat.Karat22), 10m));
     }
 
     /// <summary>
-    /// <b>A bar counts at the shop's own çarpan, exactly as a çeyrek does.</b> A stamped gram altın
-    /// changes hands above its metal content — the market pays for a certified, resaleable bar — so a
-    /// shop booking one at its 995 hallmark understates the metal it holds and hands the premium away
-    /// the first time it sells one.
+    /// <b>A gram altın counts at the shop's own çarpan, exactly as a çeyrek does</b> — at or under its 995
+    /// hallmark, where the shop counts any gold it takes in: a refinery pays for the metal and not a milyem
+    /// more, so the settings refuse a çarpan over the mark. Only its satış may pass it.
     /// </summary>
     /// <remarks>
     /// This was the one instrument with no figure of its own: the bar read <c>PureMetal.GoldGrams</c>
     /// and never the board, so there was nowhere for a shop to say otherwise.
     /// </remarks>
     [Fact]
-    public void AGoldBar_CountsAtTheShopsOwnCarpan_NotItsHallmark()
+    public void GramGold_CountsAtTheShopsOwnCarpan_NotItsHallmark()
     {
-        var board = BoardCounting(ValuableRef.GoldBar(Karat.Karat24), 1.002m);
+        var board = BoardCounting(ValuableRef.Gold(Karat.Karat24), 0.990m);
 
-        Assert.Equal(10.020m, GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, board));
+        Assert.Equal(9.900m, GoldOf(ValuableRef.Gold(Karat.Karat24), 10m, board));
     }
 
     [Fact]
@@ -149,15 +148,20 @@ public class FineValuationTests
         Assert.Equal(99.900m, value);
     }
 
-    /// <summary>The silver bar gets its own çarpan too — 999 is a hallmark, not a ceiling.</summary>
+    /// <summary>
+    /// <b>The silver bar gets its own çarpan too — and 999 is a hallmark, not a ceiling.</b> It is the one
+    /// figure a shop may count over its mark: a certified bar changes hands above its metal content, so a
+    /// shop booking one at 999 understates what it holds and hands the premium away the first time it
+    /// sells one.
+    /// </summary>
     [Fact]
     public void ASilverBar_CountsAtTheShopsOwnCarpan()
     {
-        var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 0.990m);
+        var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 1.002m);
 
         var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, board);
 
-        Assert.Equal(99.000m, value);
+        Assert.Equal(100.200m, value);
     }
 
     /// <summary>
@@ -167,9 +171,9 @@ public class FineValuationTests
     [Fact]
     public void AValuableTheBoardHasNoCarpanFor_IsUnvalued()
     {
-        var board = BoardCounting(ValuableRef.ScrapGold(Karat.Karat14), Milyem14K);
+        var board = BoardCounting(ValuableRef.Gold(Karat.Karat14), Milyem14K);
 
-        Assert.Null(GoldOf(ValuableRef.GoldBar(Karat.Karat22), 10m, board));
+        Assert.Null(GoldOf(ValuableRef.Gold(Karat.Karat22), 10m, board));
     }
 
     // ── Money ─────────────────────────────────────────────────────────────────
@@ -339,17 +343,17 @@ public class FineValuationTests
         // Quantities are unsigned here; direction is the caller's, and a negative one would flip a
         // leg from one side of the difference to the other.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            FineValuation.Of(ValuableRef.ScrapGold(Karat.Karat14), -2.60m, FineMetal.Gold, Board())
+            FineValuation.Of(ValuableRef.Gold(Karat.Karat14), -2.60m, FineMetal.Gold, Board())
         );
     }
 
     [Fact]
     public void EveryFigure_RoundsToThreeDecimalsAwayFromZero()
     {
-        var board = BoardCounting(ValuableRef.ScrapGold(Karat.Karat14), 0.5005m);
+        var board = BoardCounting(ValuableRef.Gold(Karat.Karat14), 0.5005m);
 
         // 1,0000 × 0,5005 = 0,5005 — half a milyem, which goes up rather than to the even neighbour.
-        Assert.Equal(0.501m, GoldOf(ValuableRef.ScrapGold(Karat.Karat14), 1m, board));
+        Assert.Equal(0.501m, GoldOf(ValuableRef.Gold(Karat.Karat14), 1m, board));
 
         // And the rounding lands on the product, never on the unit: a lira is 0,000142857 has, which
         // is nothing on its own and 0,286 g fifty thousand times over.

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 
 namespace KuyumSmart.Tests.ExchangeRates;
@@ -12,4 +13,22 @@ public class ExchangeRateOptionsTests
     [Fact]
     public void TheFreshnessWindow_OutlastsTheFeedsSlowestNormalCadence() =>
         Assert.True(new ExchangeRateOptions().MaxRateAgeMinutes >= 20);
+
+    /// <summary>A basket's rates hold for ten minutes unless the deployment says otherwise.</summary>
+    [Fact]
+    public void ARateLock_LivesTenMinutes_UnlessConfigured() =>
+        Assert.Equal(10, new ExchangeRateOptions().RateLockMinutes);
+
+    /// <summary>A lock of no length is no lock, and one of hours is a stale rate somebody could keep selling at.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(61)]
+    public void ARateLockOutsideOneToSixtyMinutes_FailsAtStartup(int minutes)
+    {
+        var options = new ExchangeRateOptions { RateLockMinutes = minutes };
+
+        Assert.False(
+            Validator.TryValidateObject(options, new ValidationContext(options), null, validateAllProperties: true)
+        );
+    }
 }

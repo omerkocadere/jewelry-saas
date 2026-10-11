@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -13,6 +14,10 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
+        // A body that leaves the lock out binds it as the empty id. Whether a named lock still stands is
+        // RateLockBehaviour's question, asked after this one.
+        RuleFor(x => x.RateLockId).NotEmpty().WithName(localizer["PropertyName.RateLockId"]);
+
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
         // Undefined past this, IsMetal() reads any out-of-range value as metal (it is
@@ -22,14 +27,24 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);
 
-        RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
-        RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
+        // NotNull first: JSON binding never refuses a null element ("items": [null]), and a child
+        // validator is not run on one — the handler would then dereference it and answer 500.
+        RuleForEach(x => x.Items)
+            .NotNull()
+            .WithName(localizer["PropertyName.Items"])
+            .SetValidator(new SaleItemInputValidator(localizer));
+        RuleForEach(x => x.Tenders)
+            .NotNull()
+            .WithName(localizer["PropertyName.Tenders"])
+            .SetValidator(new SaleTenderInputValidator(localizer));
 
         // A document that gives and takes the same valuable describes an exchange that did not
         // happen — see SaleLines.GivenAndTaken for what that costs. Refused here rather than repaired
-        // downstream: the arithmetic is right, and it is the document that is wrong.
+        // downstream: the arithmetic is right, and it is the document that is wrong. It reads every
+        // line, so it waits until none is null — that line is already refused above, by name.
         RuleFor(x => x)
             .Must(x => SaleLines.GivenAndTaken(x.Items, x.Tenders).Count == 0)
+            .When(x => x.Items?.All(item => item is not null) != false && x.Tenders?.All(t => t is not null) != false)
             .WithName(localizer["PropertyName.Items"])
             .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
 
@@ -53,6 +68,23 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithName(localizer["PropertyName.Product"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
+            // An item line's kind is any ValuableKind off the wire, and the handler would take whatever
+            // is a valid valuable. Unbarcoded jewellery is one, and it does not go on a fiş — see
+            // ValuableKindExtensions.IsOnTheCounter. The tender side cannot name it at all.
+            RuleFor(x => x.Kind)
+                .Must(kind => kind!.Value.IsOnTheCounter())
+                .When(x => x.Kind.HasValue)
+                .WithName(localizer["PropertyName.Kind"])
+                .WithMessage(localizer[ValuableErrors.NotOnTheCounter.Code]);
+
+            // Gold is taken in at any karat but handed out at one: gram altın. 22 ayar and 14 ayar leave as
+            // finished pieces, which are barcoded stock — see ValuableErrors.OnlyGramGoldIsHandedOut.
+            RuleFor(x => x.Purity)
+                .Must(purity => purity == KaratFineness.GramGoldKarat)
+                .When(x => x.Kind == ValuableKind.Gold)
+                .WithName(localizer["PropertyName.Purity"])
+                .WithMessage(localizer[ValuableErrors.OnlyGramGoldIsHandedOut.Code]);
+
             // Skipped for a product: its quantity is fixed at one piece and the input's is ignored.
             //
             // The ceiling belongs here as much as on the price, and was missing: a valuable line is
@@ -70,8 +102,8 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // not: it would be a refund smuggled into a sale line, where nothing reverses it.
             //
             // The ceiling is ValidationLimits.MaxTypedAmount, the same one the product screen applies:
-            // a mistyped price rides straight through to Product.SoldPrice, where every sales report
-            // averages it in. The product screen has refused such a figure all along; the till, which
+            // a mistyped price rides straight through to the fiş line, where every sales report adds it
+            // in. The product screen has refused such a figure all along; the till, which
             // is where prices are actually typed, did not. It bounds whichever figure the seller
             // entered — a rate under PerUnit, the line's whole money under Lot — and both are what
             // reaches the ledger.

@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -34,7 +35,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// recorded in ikas for a shop halted over its connection until it is connected again. An order that cannot be invoiced
 /// here — another currency, nothing to invoice — is recorded as such, and the owner is told; so is an invoice PayFlex
 /// accepted and then refused on its way, at GİB or by the buyer.</para>
-/// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="OrderInvoice.CheckedAt"/>), every
+/// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="Invoice.CheckedAt"/>), every
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
 /// <para><b>Whose shop.</b> No session: the shop is named on every call. A shop whose plan has no online orders, or whose
@@ -44,7 +45,9 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// </remarks>
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
-    OrderInvoiceIssuer issuer,
+    InvoiceIssuer issuer,
+    InvoicingSettingsService invoicingSettings,
+    OrderInvoiceIssuer orders,
     IkasCredentialsReader credentialsReader,
     IIkasClient ikas,
     ISubscriptionStatusService subscriptions,
@@ -59,8 +62,8 @@ public sealed class InvoiceAutoIssueRun(
     /// <summary>How many unsettled invoices one shop's turn asks after.</summary>
     private const int SettleBatchSize = 50;
 
-    /// <summary>Asked again every turn: a little under the run's five minutes, so a turn that starts early still asks.</summary>
-    private static readonly TimeSpan AskEveryTurn = TimeSpan.FromMinutes(4);
+    /// <summary>Asked again every turn: a little under the run's own interval, so a turn that starts early still asks.</summary>
+    private static readonly TimeSpan AskEveryTurn = InvoicingSettings.AutoIssueEvery - TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// How long an invoice is asked after every turn. PayFlex settles nearly all within minutes; one still open a day on
@@ -101,7 +104,11 @@ public sealed class InvoiceAutoIssueRun(
         // Only a shop with settings has a turn to take (RunAsync). A deleted shop's settings go with it while its invoices
         // stay; sent for on their account, it would be dispatched every five minutes for ever, to do nothing.
         var withSettings = shops.Select(s => s.TenantId);
-        var unsettled = await Due(Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
+        var unsettled = await Due(
+                Unsettled(context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant])),
+                timeProvider.GetUtcNow(),
+                issuer.ArrivalGrace
+            )
             .Select(i => i.TenantId)
             .Where(tenantId => withSettings.Contains(tenantId))
             .Distinct()
@@ -113,7 +120,7 @@ public sealed class InvoiceAutoIssueRun(
     /// <summary>The shop's turn. A shop's own trouble ends its turn, never the job.</summary>
     public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
     {
-        var settings = await issuer.SettingsAsync(tenantId, cancellationToken);
+        var settings = await invoicingSettings.FindAsync(tenantId, cancellationToken);
         if (settings is null)
             return;
 
@@ -130,7 +137,12 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>Invoices the shop's newly paid orders, oldest first, and moves the checkpoint if it got through them all.</summary>
-    private async Task IssueAsync(int tenantId, InvoicingSettings settings, DateTimeOffset since, CancellationToken cancellationToken)
+    private async Task IssueAsync(
+        int tenantId,
+        InvoicingSettings settings,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    )
     {
         var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
         if (credentials.IsFailure)
@@ -156,7 +168,7 @@ public sealed class InvoiceAutoIssueRun(
         {
             // The settings as they are now: switched off, moved to another mode or switched off and on again since the
             // turn began, the turn ends here; a changed account is the one each order is sent with.
-            var current = await issuer.SettingsAsync(tenantId, cancellationToken);
+            var current = await invoicingSettings.FindAsync(tenantId, cancellationToken);
             if (
                 current is not { AutoIssueEnabled: true, AutoIssueHalt: null }
                 || current.Mode != settings.Mode
@@ -174,11 +186,17 @@ public sealed class InvoiceAutoIssueRun(
                 return;
             }
 
-            var issued = await issuer.IssueAsync(tenantId, current, order.Value, InvoiceOrigin.Automatic, cancellationToken);
+            var issued = await orders.IssueAsync(
+                tenantId,
+                current,
+                order.Value,
+                InvoiceOrigin.Automatic,
+                cancellationToken
+            );
             if (issued.IsSuccess)
             {
                 // Sent, and PayFlex took no stand on it: what it is doing with the rest is no clearer. Asked next turn.
-                if (issued.Value.Status == OrderInvoiceStatus.Pending)
+                if (issued.Value.Status == InvoiceStatus.Pending)
                     return;
 
                 continue;
@@ -187,12 +205,22 @@ public sealed class InvoiceAutoIssueRun(
             switch (NextAfter(issued.Error))
             {
                 case Next.RecordUnissuable:
-                    if (await issuer.RecordUnissuableAsync(tenantId, settings.Mode, order.Value, InvoiceOrigin.Automatic, issued.Error, cancellationToken) is { } unissuable)
-                        await notifier.OrderNotInvoicedAsync(tenantId, unissuable, cancellationToken);
+                    if (
+                        await orders.RecordUnissuableAsync(
+                            tenantId,
+                            settings.Mode,
+                            order.Value,
+                            InvoiceOrigin.Automatic,
+                            issued.Error,
+                            cancellationToken
+                        ) is
+                        { } unissuable
+                    )
+                        await notifier.NotInvoicedAsync(tenantId, unissuable, cancellationToken);
                     break;
                 case Next.TellRefused:
-                    if (await issuer.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
-                        await notifier.OrderNotInvoicedAsync(tenantId, refused, cancellationToken);
+                    if (await orders.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
+                        await notifier.NotInvoicedAsync(tenantId, refused, cancellationToken);
                     break;
                 case Next.Stop:
                     await StopForAsync(tenantId, issued.Error, cancellationToken);
@@ -205,8 +233,9 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// The orders of <paramref name="changed"/> the run would invoice, oldest first: placed after
-    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode — save one refused for
-    /// the account's sake, not its own, which goes again now that the run does.
+    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode nor really invoiced in
+    /// another (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again
+    /// now that the run does.
     /// </summary>
     private async Task<IReadOnlyList<string>> CandidatesAsync(
         int tenantId,
@@ -229,10 +258,15 @@ public sealed class InvoiceAutoIssueRun(
         var ids = open.Select(o => o.Id).ToList();
         var accountFault = PayFlexCodes.AccountFault.ToList();
         var tried = await context
-            .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId))
-            .Where(i => !(i.Status == OrderInvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode)))
-            .Select(i => i.ExternalOrderId)
+            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(i =>
+                i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && ids.Contains(i.ExternalOrderId!)
+            )
+            .StandingIn(mode)
+            .Where(i =>
+                !(i.Status == InvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode))
+            )
+            .Select(i => i.ExternalOrderId!)
             .ToListAsync(cancellationToken);
 
         return [.. open.Where(o => !tried.Contains(o.Id)).OrderBy(o => o.OrderedAt).Select(o => o.Id)];
@@ -248,7 +282,7 @@ public sealed class InvoiceAutoIssueRun(
     /// </returns>
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
-        var shop = context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId);
+        var shop = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId);
         var due = await Due(Unsettled(shop), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .OrderBy(i => i.CheckedAt)
             .ThenBy(i => i.Id)
@@ -264,13 +298,18 @@ public sealed class InvoiceAutoIssueRun(
                 if (refreshed.Error == InvoicingErrors.PayFlexUnavailable)
                     return false;
 
-                logger.LogInformation("Could not settle invoice {InvoiceId} of shop {TenantId}: {Error}", invoice.Id, tenantId, refreshed.Error.Code);
+                logger.LogInformation(
+                    "Could not settle invoice {InvoiceId} of shop {TenantId}: {Error}",
+                    invoice.Id,
+                    tenantId,
+                    refreshed.Error.Code
+                );
                 continue;
             }
 
             var (current, channelError) = refreshed.Value;
-            if (invoice.Status is OrderInvoiceStatus.Pending or OrderInvoiceStatus.Sent && current.Status == OrderInvoiceStatus.Failed)
-                await notifier.OrderNotInvoicedAsync(tenantId, current, cancellationToken);
+            if (invoice.Status is InvoiceStatus.Pending or InvoiceStatus.Sent && current.Status == InvoiceStatus.Failed)
+                await notifier.NotInvoicedAsync(tenantId, current, cancellationToken);
 
             // Not recorded in ikas over something of the shop's rather than the invoice's: the next invoice would only
             // be refused the same way, and a refused call counts toward the rate at which ikas locks the app out.
@@ -317,11 +356,13 @@ public sealed class InvoiceAutoIssueRun(
     /// One change to the shop's settings, on a fresh read: the owner may have changed them meanwhile, and only what the
     /// run touches is written.
     /// </summary>
-    private async Task ChangeSettingsAsync(int tenantId, Action<InvoicingSettings> change, CancellationToken cancellationToken)
+    private async Task ChangeSettingsAsync(
+        int tenantId,
+        Action<InvoicingSettings> change,
+        CancellationToken cancellationToken
+    )
     {
-        var settings = await context
-            .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
+        var settings = await context.InvoicingSettings.OfShop(tenantId).FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
             return;
 
@@ -330,7 +371,9 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>Failures no order of the shop's gets past until the owner fixes something, and what they stop the run for.</summary>
-    private static readonly IReadOnlyDictionary<string, AutoIssueHalt> Halts = new Dictionary<string, AutoIssueHalt>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, AutoIssueHalt> Halts = new Dictionary<string, AutoIssueHalt>(
+        StringComparer.Ordinal
+    )
     {
         [InvoicingErrors.SettingsIncomplete.Code] = AutoIssueHalt.Settings,
         [InvoicingErrors.PayFlexAccountMissing.Code] = AutoIssueHalt.PayFlexAccount,
@@ -340,6 +383,7 @@ public sealed class InvoiceAutoIssueRun(
         [InvoicingErrors.PayFlexUnknownPrefix(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotForInternetSales(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotEInvoice(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexOnlinePrefixMissing.Code] = AutoIssueHalt.PayFlexAccount,
         [MarketplaceErrors.NotConnected.Code] = AutoIssueHalt.IkasConnection,
         [MarketplaceErrors.CredentialsRejected.Code] = AutoIssueHalt.IkasConnection,
         [MarketplaceErrors.CredentialsUnreadable.Code] = AutoIssueHalt.IkasConnection,
@@ -354,7 +398,9 @@ public sealed class InvoiceAutoIssueRun(
     };
 
     /// <summary>Order-level failures and what the turn does after each; anything else ends it, to be looked at.</summary>
-    private static readonly IReadOnlyDictionary<string, Next> AfterOrderFailure = new Dictionary<string, Next>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, Next> AfterOrderFailure = new Dictionary<string, Next>(
+        StringComparer.Ordinal
+    )
     {
         [InvoicingErrors.OrderCancelled.Code] = Next.Skip,
         [InvoicingErrors.InvoicedInIkas.Code] = Next.Skip,
@@ -373,12 +419,18 @@ public sealed class InvoiceAutoIssueRun(
     private async Task<bool> MayActAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
         var status = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
-        if (status.EffectiveAccessLevel() != AccessLevel.Full || !status.EffectiveModules().Contains(TenantModules.Marketplace))
+        if (
+            status.EffectiveAccessLevel() != AccessLevel.Full
+            || !status.EffectiveModules().Contains(TenantModules.Marketplace)
+        )
             return false;
 
-        if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true })
+        if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true })
         {
-            logger.LogWarning("Automatic invoicing skipped shop {TenantId}: live invoicing is locked on this server", tenantId);
+            logger.LogWarning(
+                "Automatic invoicing skipped shop {TenantId}: live invoicing is locked on this server",
+                tenantId
+            );
             return false;
         }
 
@@ -386,17 +438,24 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>
-    /// Invoices whose outcome is not settled: pending or sent, and — the other half — delivered live and not yet recorded
-    /// in ikas. Two halves joined rather than one OR: each is read from its own filtered index
-    /// (<c>OrderInvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read every invoice
-    /// ever issued, every turn.
+    /// Invoices whose outcome is not settled: pending or sent — an order's or a fiş's alike — and, the other half, an
+    /// order's delivered live and not yet recorded in ikas. Two halves joined rather than one OR: each is read from its
+    /// own filtered index (<c>InvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read
+    /// every invoice ever issued, every turn.
     /// </summary>
-    private static IQueryable<OrderInvoice> Unsettled(IQueryable<OrderInvoice> invoices) =>
+    /// <remarks>
+    /// The second half is an order's alone. A fiş's invoice is recorded nowhere but here, so a delivered one is settled:
+    /// left in, it would be asked after every hour for ever.
+    /// </remarks>
+    private static IQueryable<Invoice> Unsettled(IQueryable<Invoice> invoices) =>
         invoices
-            .Where(i => i.Status == OrderInvoiceStatus.Pending || i.Status == OrderInvoiceStatus.Sent)
+            .Where(i => i.Status == InvoiceStatus.Pending || i.Status == InvoiceStatus.Sent)
             .Concat(
                 invoices.Where(i =>
-                    i.Status == OrderInvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null
+                    i.Status == InvoiceStatus.Issued
+                    && i.Mode == InvoicingMode.PayFlexLive
+                    && i.ChannelRecordedAt == null
+                    && i.ExternalOrderId != null
                 )
             );
 
@@ -404,7 +463,7 @@ public sealed class InvoiceAutoIssueRun(
     /// Those of <paramref name="invoices"/> due a question at <paramref name="now"/>: a pending one once it has had
     /// <paramref name="arrivalGrace"/> to arrive at PayFlex; then every turn for a day after it was sent, hourly from there.
     /// </summary>
-    private static IQueryable<OrderInvoice> Due(IQueryable<OrderInvoice> invoices, DateTimeOffset now, TimeSpan arrivalGrace)
+    private static IQueryable<Invoice> Due(IQueryable<Invoice> invoices, DateTimeOffset now, TimeSpan arrivalGrace)
     {
         var arrived = now - arrivalGrace;
         var recent = now - AskEveryTurnFor;
@@ -412,7 +471,7 @@ public sealed class InvoiceAutoIssueRun(
         var lastHour = now - AskHourly;
 
         return invoices.Where(i =>
-            (i.Status != OrderInvoiceStatus.Pending || i.AttemptedAt < arrived)
+            (i.Status != InvoiceStatus.Pending || i.AttemptedAt < arrived)
             && (i.CheckedAt == null || i.CheckedAt < lastHour || (i.AttemptedAt > recent && i.CheckedAt < lastTurn))
         );
     }

@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Application.Reports.Common;
 
 /// <summary>
@@ -24,6 +26,36 @@ public record SalesDayDto
 
     /// <inheritdoc cref="FineValueGoldGrams"/>
     public decimal FineValueSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.Currency" path="/remarks"/>
+    public decimal Revenue { get; init; }
+
+    /// <summary>The part of <see cref="SaleCount"/> that came off the shelf: barcoded pieces.</summary>
+    /// <remarks>
+    /// What the stock-flow chart draws against the day's intake. Intake is barcoded pieces coming on to
+    /// the shelf, so only what left the shelf can be set beside it — a çeyrek sold out of the drawer never
+    /// came in as stock, and counted there it would read as the shelf emptying.
+    /// </remarks>
+    public int ShelfSaleCount { get; init; }
+
+    /// <summary>The part of <see cref="FineValueGoldGrams"/> the shelf pieces carried.</summary>
+    /// <remarks><inheritdoc cref="ShelfSaleCount" path="/remarks"/></remarks>
+    public decimal ShelfFineValueGoldGrams { get; init; }
+
+    /// <summary>The part of <see cref="FineValueSilverGrams"/> the shelf pieces carried.</summary>
+    /// <remarks><inheritdoc cref="ShelfSaleCount" path="/remarks"/></remarks>
+    public decimal ShelfFineValueSilverGrams { get; init; }
+
+    /// <summary>
+    /// The day's sales rung up in a currency other than <see cref="SalesReportDto.Currency"/>: in
+    /// <see cref="SaleCount"/> and the has figures, and not in <see cref="Revenue"/>.
+    /// </summary>
+    /// <remarks>
+    /// Per day so a screen can say how many sales its own revenue figures leave out — summed over the days
+    /// it shows, not over the whole series. Stated, never converted: no rate on a fiş line says what those
+    /// dollars were in lira.
+    /// </remarks>
+    public int OtherCurrencySaleCount { get; init; }
 }
 
 /// <summary>
@@ -85,33 +117,48 @@ public record SalesRecordsDto
     public SalesRecordSetDto BySilver { get; init; } = new();
 }
 
-/// <summary>Sales totals for one leader row over one period.</summary>
+/// <summary>Sales totals for one breakdown row over one period.</summary>
 public record PulseTotalsDto
 {
     public int SaleCount { get; init; }
     public decimal FineValueGoldGrams { get; init; }
     public decimal FineValueSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.Currency" path="/remarks"/>
+    public decimal Revenue { get; init; }
+
+    /// <summary>
+    /// What the pieces weighed on the scale, in grams — a shelf piece's net weight, a bar's or hurda's
+    /// grams; a coin and a watch add nothing.
+    /// </summary>
+    /// <remarks>
+    /// Not a has, and not comparable across purities: only a list of one purity can honestly say it. The
+    /// client prints it on the purity list and nowhere else.
+    /// </remarks>
+    public decimal WeightGrams { get; init; }
 }
 
 /// <summary>
-/// One (seller × category) pair with its totals for each of the three pulse periods. The client
-/// sums along whichever axis the card needs — by seller for "who sold most", by category for "what
-/// sold most" — so one small response answers six questions.
+/// One value of one dimension — a category or a valuable, a purity, a seller or a store — with what it
+/// sold today, this week and this month.
 /// </summary>
 /// <remarks>
-/// Bounded by the number of distinct pairs that actually traded this month, not by the calendar:
-/// six sellers across ten categories is sixty rows at worst. That is why this is a cross-product
-/// rather than a day-grain grid — the grid would have carried one row per day per pair.
+/// The same identity members as <see cref="SalesSeriesDto"/>, so the client names a row of either the
+/// same way; only the measures differ — three period totals here, twenty-four months there.
 /// </remarks>
-public record PulseLeaderRowDto
+public record PeriodBreakdownRowDto
 {
-    /// <summary>Null for a sale recorded before seller metadata existed.</summary>
-    public int? SellerId { get; init; }
+    /// <inheritdoc cref="SalesSeriesDto.Id"/>
+    public int? Id { get; init; }
 
-    /// <summary>The seller's name as snapshotted at sale time. Empty when the account had no name.</summary>
-    public string SellerName { get; init; } = string.Empty;
+    /// <inheritdoc cref="SalesSeriesDto.IsDeleted"/>
+    public bool IsDeleted { get; init; }
 
-    public int CategoryId { get; init; }
+    /// <inheritdoc cref="SalesSeriesDto.Valuable"/>
+    public ValuableKind? Valuable { get; init; }
+
+    /// <inheritdoc cref="SalesSeriesDto.Label"/>
+    public string Label { get; init; } = string.Empty;
 
     public PulseTotalsDto Day { get; init; } = new();
     public PulseTotalsDto Week { get; init; } = new();
@@ -119,13 +166,41 @@ public record PulseLeaderRowDto
 }
 
 /// <summary>
+/// What sold in the three pulse periods, cut four ways — the period report under the dashboard's
+/// day/week/month selector.
+/// </summary>
+/// <remarks>
+/// <para><b>Four short lists rather than one cross-product.</b> The query groups on all four keys at
+/// once, and that grid is bounded only by what the shop sold in five weeks; folded along each edge it is
+/// a dozen rows a list. The client ranks them — which row leads depends on the period and the metric
+/// the reader has selected, and neither is known here.</para>
+///
+/// <para>Every list holds the same sales, so each sums to the same total for a period: the one the
+/// client reads off <see cref="SalesReportDto.Daily"/> between the boundaries in
+/// <see cref="SalesPeriodStartsDto"/>.</para>
+/// </remarks>
+public record SalesPeriodBreakdownDto
+{
+    /// <summary>By what was sold: a shelf piece under its category, a valuable under itself.</summary>
+    public List<PeriodBreakdownRowDto> ByCategory { get; init; } = [];
+
+    /// <summary>Ascending by karat/ayar, with the no-purity bucket (<c>Id = null</c>) last.</summary>
+    public List<PeriodBreakdownRowDto> ByPurity { get; init; } = [];
+
+    public List<PeriodBreakdownRowDto> BySeller { get; init; } = [];
+
+    /// <summary>Empty when the request filtered to a single store — see <see cref="SalesReportDto.ByStore"/>.</summary>
+    public List<PeriodBreakdownRowDto> ByStore { get; init; } = [];
+}
+
+/// <summary>
 /// The UTC dates the three pulse periods open on — today, this week's Monday, this month's first.
 /// </summary>
 /// <remarks>
 /// <b>On the wire so the two halves cannot drift.</b> The client slices the daily series to get
-/// "sold today" and reads <see cref="SalesReportDto.Leaders"/> to get "today's top seller". If each
-/// side decided where today starts, a reader near midnight — or anyone whose clock disagrees with
-/// the server's — could see a leader who sold more than the total. Same reasoning as
+/// "sold today" and reads <see cref="SalesReportDto.PeriodBreakdown"/> to get what today's sales were
+/// made of. If each side decided where today starts, a reader near midnight — or anyone whose clock
+/// disagrees with the server's — could see a category that sold more than the total. Same reasoning as
 /// <see cref="TenantReportDto.RecentSalesDays"/>: a window needs both halves measured against one
 /// boundary, and the boundary travels with the data.
 /// </remarks>
@@ -144,8 +219,8 @@ public record SalesPeriodStartsDto
 /// <para>Sparse, for the same reason.</para>
 ///
 /// <para><b>The same substance as the series it is drawn against, which is the whole point of the
-/// chart.</b> The client plots this opposite <see cref="SalesDayDto"/> as "what came in against what went
-/// out": the sold side is what each fiş sealed its pieces at and this side is what <c>StockValuation</c>
+/// chart.</b> The client plots this opposite <see cref="SalesDayDto"/>'s shelf figures as "what came in
+/// against what went out": the sold side is what each fiş sealed its pieces at and this side is what <c>StockValuation</c>
 /// says the day's intake counts for — both <c>net gram × (milyem + işçilik)</c>. Measured in nominal metal
 /// here instead, a shop that took in exactly what it sold would read as emptying out by its own labour
 /// bill every week, on the chart whose whole job is to answer whether it is.</para>

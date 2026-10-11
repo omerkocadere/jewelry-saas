@@ -56,7 +56,8 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class NotificationsService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns the 50 most recent notifications for the authenticated user, ordered by newest first.
+   * Returns the 10 most recent notifications for the authenticated user, ordered by newest first. Each carries its
+   * payload typed: the shape its type has, told apart by the payload's kind.
    * @summary Get notifications for the current user
    */
   getNotifications<TData = NotificationDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
@@ -194,8 +195,9 @@ export class NotificationsService {
   }
   /**
    * Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
-   * user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes. A 'ping'
-   * keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+   * user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
+   * the payload typed as the list's are. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout
+   * disconnects.
    * @summary Stream real-time notifications (SSE)
    */
   streamNotifications<TData = NotificationSseEvent>(

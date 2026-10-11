@@ -11,4 +11,6 @@ export type InvoiceLineKind = (typeof InvoiceLineKind)[keyof typeof InvoiceLineK
 export const InvoiceLineKind = {
   Gold: 'Gold',
   Labor: 'Labor',
+  Silver: 'Silver',
+  Goods: 'Goods',
 } as const;

@@ -17,19 +17,20 @@ internal static class InvoicingTestData
         District = "Kadıköy",
         City = "İstanbul",
         Email = "dukkan@altin.example",
-        WebAddress = "https://altin.example",
+        WebAddress = "www.altin.example",
     };
 
     public static readonly ShippingCarrier Carrier = new() { Title = "Yurtiçi Kargo Servisi A.Ş.", TaxNumber = "9860008925" };
 
+    /// <summary>The prefixes PayFlex's own test institution has: ARI for internet sales, KGA for the counter, KGF for e-Fatura.</summary>
     public static PayFlexAccount Account(PayFlexEnvironment environment = PayFlexEnvironment.Test) =>
-        new(environment, 4242, "kuyumcu", "KGA", "KGF", "defaultgb");
+        new(environment, 4242, "kuyumcu", "ARI", "KGA", "KGF", "defaultgb");
 
     /// <summary>20% workmanship, the seller set, in the demo.</summary>
     public static InvoicingSettings Settings(decimal laborSharePercent = 20m)
     {
         var settings = new InvoicingSettings();
-        settings.UpdateRule(laborSharePercent, Seller, Carrier);
+        settings.UpdateRule(laborSharePercent, TaxSchemes.DefaultOnlineItemName, Seller, Carrier);
         return settings;
     }
 

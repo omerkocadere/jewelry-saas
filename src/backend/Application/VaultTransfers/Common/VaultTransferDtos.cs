@@ -12,9 +12,17 @@ public sealed record VaultTransferItemDto(ValuableRefDto Asset, decimal Quantity
 /// Sent alongside <see cref="Items"/> so the list can render "3 kalem" without paging every line in.
 /// </param>
 /// <param name="InitiatedByUserId">
-/// Exposed beside the name so the client compares ids rather than full-name strings when deciding
-/// whether to offer "cancel" or "approve" — two sellers can share a name, and one of them would then
-/// be shown a button that 403s.
+/// Who started it, by id beside the name: two sellers can share a name. Not for deciding which buttons
+/// to offer — <paramref name="CanReview"/> and <paramref name="CanCancel"/> say that.
+/// </param>
+/// <param name="CanReview">
+/// This reader may accept or refuse it now: it is still pending, they work the receiving drawer (or are an
+/// admin), and they did not start it themselves — an admin may accept their own. The answer
+/// <c>ReviewVaultTransferCommand</c> would give, by its own rule (<see cref="VaultTransferAccess"/>).
+/// </param>
+/// <param name="CanCancel">
+/// This reader may take it back now: it is still pending, and they started it or are an admin. The answer
+/// <c>CancelVaultTransferCommand</c> would give, by its own rule.
 /// </param>
 /// <param name="TotalPureGold">
 /// The has altın of the gold the transfer moves — sarrafiye, hurda and külçe — valued exactly as the
@@ -42,6 +50,8 @@ public sealed record VaultTransferDto(
     UserDisplay? ReviewedBy,
     DateTimeOffset? ReviewedAt,
     string? ReviewNote,
+    bool CanReview,
+    bool CanCancel,
     int ItemCount,
     decimal TotalPureGold,
     IReadOnlyList<VaultTransferItemDto> Items

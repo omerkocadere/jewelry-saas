@@ -2,19 +2,33 @@ import type { SalesDayDto, SalesHourDto, SalesPeriodStartsDto } from '@core/api/
 import {
   calendarGrid,
   densify,
+  heavierMetal,
   localHours,
   percentChange,
   pulseWindow,
   salesPoints,
+  shelfPoints,
   startOfWeek,
   sumRange,
   toDayNumber,
   weekdayBuckets,
   weeklyBuckets,
+  yearEarlier,
 } from './sales-calendar';
 
+/** A day of shelf pieces: everything it sold came off the shelf, unless a test says otherwise. */
 function day(date: string, count = 1, gold = 0, silver = 0): SalesDayDto {
-  return { date, saleCount: count, fineValueGoldGrams: gold, fineValueSilverGrams: silver };
+  return {
+    date,
+    saleCount: count,
+    fineValueGoldGrams: gold,
+    fineValueSilverGrams: silver,
+    revenue: count * 1000,
+    shelfSaleCount: count,
+    shelfFineValueGoldGrams: gold,
+    shelfFineValueSilverGrams: silver,
+    otherCurrencySaleCount: 0,
+  };
 }
 
 /** 2026-08-13 is a Thursday, so week arithmetic has to move backwards to reach Monday. */
@@ -83,6 +97,8 @@ describe('sumRange', () => {
       count: 7,
       gold: 50,
       silver: 0,
+      // Revenue rides the same fold: three thousand on Monday, four on Thursday.
+      revenue: 7000,
     });
   });
 
@@ -93,7 +109,55 @@ describe('sumRange', () => {
       count: 0,
       gold: 0,
       silver: 0,
+      revenue: 0,
     });
+  });
+});
+
+describe('yearEarlier', () => {
+  it('is the same calendar date a year before', () => {
+    expect(yearEarlier(toDayNumber('2026-10-11'))).toBe(toDayNumber('2025-10-11'));
+    expect(yearEarlier(toDayNumber('2026-01-01'))).toBe(toDayNumber('2025-01-01'));
+  });
+
+  it('keeps a leap day inside its month instead of spilling into March', () => {
+    expect(yearEarlier(toDayNumber('2028-02-29'))).toBe(toDayNumber('2027-02-28'));
+  });
+});
+
+describe('shelfPoints', () => {
+  it('reads what left the shelf, never what sold out of the drawer', () => {
+    // A ring off the shelf and five pieces out of the drawer — two çeyrek among them. Six sales; one
+    // of them was ever stock, and that is the one a day's intake can be set beside.
+    const sold: SalesDayDto = {
+      date: '2026-08-13',
+      saleCount: 6,
+      fineValueGoldGrams: 11.504,
+      fineValueSilverGrams: 99.9,
+      revenue: 75_000,
+      shelfSaleCount: 1,
+      shelfFineValueGoldGrams: 1.714,
+      shelfFineValueSilverGrams: 0,
+      otherCurrencySaleCount: 0,
+    };
+
+    expect(shelfPoints([sold])).toEqual([
+      { day: THURSDAY, count: 1, gold: 1.714, silver: 0, revenue: 0 },
+    ]);
+    // The same day read as sales is all six.
+    expect(salesPoints([sold])[0].count).toBe(6);
+  });
+});
+
+describe('heavierMetal', () => {
+  it('is the metal that weighs more', () => {
+    expect(heavierMetal({ gold: 2, silver: 40 })).toBe('silver');
+    expect(heavierMetal({ gold: 40, silver: 2 })).toBe('gold');
+  });
+
+  it('is gold on a tie, and where nothing was weighed at all', () => {
+    expect(heavierMetal({ gold: 5, silver: 5 })).toBe('gold');
+    expect(heavierMetal({ gold: 0, silver: 0 })).toBe('gold');
   });
 });
 

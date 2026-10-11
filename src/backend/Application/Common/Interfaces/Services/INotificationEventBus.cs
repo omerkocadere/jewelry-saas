@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Notifications;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
@@ -9,14 +10,16 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// <param name="NotificationId">The persisted notification's database ID.</param>
 /// <param name="Type">The category of notification (e.g. transfer request created/approved/rejected).</param>
 /// <param name="ReferenceId">The ID of the related entity (e.g. TransferRequestId).</param>
-/// <param name="Payload">JSON-serialised event payload string.</param>
+/// <param name="Payload">
+/// What the bell draws for it, typed — the same object <see cref="NotificationDto.Payload"/> carries for the same row.
+/// </param>
 /// <param name="Created">Server timestamp the notification was persisted at — lets the frontend
 /// render a consistent "time ago" regardless of the client clock.</param>
 public sealed record NotificationSseEvent(
     int NotificationId,
     NotificationType Type,
     int ReferenceId,
-    string Payload,
+    NotificationPayload Payload,
     DateTimeOffset Created
 );
 

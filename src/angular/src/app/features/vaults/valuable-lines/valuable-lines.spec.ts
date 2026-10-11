@@ -4,7 +4,7 @@ import { enterLine, stepLine, type ValuableLine } from './valuable-lines';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
 const yarim: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 7 };
-const bar22: ValuableRef = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null };
+const gold22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 
 const namer = {
   label: (ref: ValuableRef) => `${ref.kind}:${ref.goldCoinId ?? ref.purity}`,
@@ -36,8 +36,8 @@ describe('vault entry lines', () => {
   });
 
   it('makes a weighed line exactly what was typed', () => {
-    let lines = enterLine([], typed(bar22, 3), namer);
-    lines = enterLine(lines, typed(bar22, 5), namer);
+    let lines = enterLine([], typed(gold22, 3), namer);
+    lines = enterLine(lines, typed(gold22, 5), namer);
 
     expect(lines.map((line) => line.quantity)).toEqual([5]);
   });
@@ -57,6 +57,6 @@ describe('vault entry lines', () => {
     const tally = tallyOf(lines, (line) => line.ref);
 
     expect(tally.quantityOf(ceyrek)).toBe(2);
-    expect(tally.quantityOf(bar22)).toBe(0);
+    expect(tally.quantityOf(gold22)).toBe(0);
   });
 });

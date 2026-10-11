@@ -18,6 +18,7 @@ import type {
   GetTransfersParams,
   PaginatedListOfVaultTransferDto,
   ReviewVaultTransferCommand,
+  VaultOptionDto,
   VaultTransferDto,
 } from '../models';
 
@@ -134,6 +135,7 @@ function filterParams(
 export class VaultTransfersService {
   private readonly http = inject(HttpClient);
   /**
+   * Each says what this user may do with it now: accept or refuse it (canReview), take it back (canCancel).
    * @summary Transfers touching the drawers this user may work
    */
   getTransfers<TData = PaginatedListOfVaultTransferDto>(
@@ -215,6 +217,39 @@ export class VaultTransfersService {
     });
   }
   /**
+   * @summary Every drawer and account a transfer may name, as either end
+   */
+  getTransferVaults<TData = VaultOptionDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Says what this user may do with it now, by the rules the review and the cancel refuse on.
    * @summary One transfer and every line on it
    */
   getTransfer<TData = VaultTransferDto>(

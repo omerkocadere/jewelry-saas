@@ -39,9 +39,41 @@ describe('getMenuItems', () => {
   it('opens everything but the online orders on a counter-only plan', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 
-    expect(row('marketplace-ikas')?.unavailable).toBe('module');
+    expect(row('marketplace-group')?.unavailable).toBe('module');
     expect(row('products')?.unavailable).toBeUndefined();
     expect(row('customers')?.unavailable).toBeUndefined();
+  });
+
+  /**
+   * A heading that still drew its chevron over four locked rows read as something to open, and opened on
+   * nothing. With every row under it locked it is locked with them, and the menu is that much shorter.
+   */
+  it('locks a heading whose every row is locked, as one row with nothing under it', () => {
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+
+    for (const id of ['reports-group', 'counterparties-group', 'vault-group', 'banking']) {
+      expect(row(id)?.unavailable).toBe('module');
+      expect(row(id)?.children).toBeUndefined();
+    }
+    expect(row('customers')).toBeUndefined();
+
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    // The online orders are one heading over one row: on a counter-only plan, one locked row.
+    expect(row('marketplace-group')?.children).toBeUndefined();
+    expect(row('marketplace-ikas')).toBeUndefined();
+  });
+
+  it('leaves a heading open while one row under it still opens', () => {
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+
+    // Yönetim keeps the stores, the users, the subscription and the invoicing settings on every plan;
+    // the counter's settings beside them stay drawn, locked, each on its own row.
+    expect(row('admin')?.unavailable).toBeUndefined();
+    expect(row('admin-stores')?.unavailable).toBeUndefined();
+    expect(row('vault-manage')?.unavailable).toBe('module');
+    expect(row('marketplace-group')?.unavailable).toBeUndefined();
+    expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
   });
 
   it('opens both on a plan with both', () => {
@@ -55,15 +87,38 @@ describe('getMenuItems', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
 
     expect(openLeaves()).toEqual([
+      'admin-invoicing',
       'admin-stores',
       'admin-subscription',
       'admin-users',
+      'invoices',
       'marketplace-ikas',
-      'marketplace-invoicing',
     ]);
     expect(row('products')?.unavailable).toBe('module');
-    expect(row('customers')?.unavailable).toBe('module');
+    expect(row('counterparties-group')?.unavailable).toBe('module');
     expect(row('home')?.unavailable).toBe('module');
+  });
+
+  it('opens the invoicing settings to the owner on a counter-only plan too: a fiş is invoiced as an order is', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    expect(row('admin-invoicing')?.unavailable).toBeUndefined();
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+  });
+
+  it('keeps the invoicing settings the owner’s: a stock officer issues invoices and sets none up', () => {
+    signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
+
+    expect(row('admin-invoicing')).toBeUndefined();
+  });
+
+  it('gives the invoice list to the owner alone, on any plan: it reads the whole shop', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('invoices')?.unavailable).toBeUndefined();
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+
+    signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
+    expect(row('invoices')).toBeUndefined();
   });
 
   it('on an online-orders-only plan, leaves the counter staff ikas alone', () => {
@@ -83,6 +138,104 @@ describe('getMenuItems', () => {
 
     expect(row('marketplace-group')).toBeUndefined();
     expect(row('products')?.unavailable).toBeUndefined();
+  });
+
+  it('shows goods bought by weight to whoever manages the store, and not to the counter', () => {
+    // A purchase says what the shop paid for its goods; its endpoints refuse a seller, reads included.
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
+
+    signIn(AppRoles.StockOfficer, ['Core']);
+    expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
+
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(row('stock-purchases')).toBeUndefined();
+  });
+
+  /** The ids of the section a row sits in, top to bottom — group headings by their own id. */
+  const sectionOf = (id: string) =>
+    getMenuItems(session, subscription, t)
+      .find((section) => section.some((item) => item.id === id))
+      ?.map((item) => item.id);
+
+  it('puts the product transfers and the count straight under the sale, for those who manage the store', () => {
+    for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer]) {
+      signIn(role, ['Core']);
+
+      expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos', 'transfers', 'inventory']);
+    }
+
+    // A seller moves no stock between stores and counts none: the counter's three rows, as before.
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos']);
+  });
+
+  it('lists the goods bought under the fişler: what the shop sold, then what it bought', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    const below = sectionOf('sales')!;
+    expect(below.slice(below.indexOf('sales'), below.indexOf('sales') + 2)).toEqual([
+      'sales',
+      'stock-purchases',
+    ]);
+    expect(below[0]).toBe('ai-studio');
+  });
+
+  it('gives the suppliers a row of their own, under a heading that names both kinds of card', () => {
+    // A wholesaler is not a customer: it is listed and added under its own name, by those the
+    // server shows a supplier's card to at all.
+    for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer]) {
+      signIn(role, ['Core']);
+
+      expect(row('suppliers')?.routerLink).toBe('/suppliers');
+      expect(row('counterparties-group')?.label).toBe('nav.cardsGroup');
+      expect(row('counterparties-group')?.children?.map((child) => child.id)).toEqual([
+        'customers',
+        'suppliers',
+        'counterparty-balances',
+        'counterparty-tags',
+      ]);
+    }
+  });
+
+  it('leaves a seller the customers alone, under the customers’ own heading', () => {
+    signIn(AppRoles.StoreStaff, ['Core']);
+
+    expect(row('suppliers')).toBeUndefined();
+    expect(row('counterparties-group')?.label).toBe('nav.customersGroup');
+    expect(row('customers')?.routerLink).toBe('/customers');
+  });
+
+  it('gathers the owner’s reports under one heading: the closing screen, the sales analysis and the stock report', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    expect(row('reports-group')?.children?.map((child) => child.id)).toEqual([
+      'day-summary',
+      'sales-analysis',
+      'stock-report',
+    ]);
+    expect(row('sales-analysis')?.routerLink).toBe('/reports/sales');
+    expect(row('stock-report')?.routerLink).toBe('/reports/stock');
+  });
+
+  it('gives a seller the closing screen as a row of its own, and neither of the owner’s reports', () => {
+    signIn(AppRoles.StoreStaff, ['Core']);
+
+    // A heading to open with one screen under it is a tap that buys nothing at closing time — and the
+    // two long views would bounce a seller, whose role their endpoints refuse.
+    expect(row('reports-group')).toBeUndefined();
+    expect(row('day-summary')?.routerLink).toBe('/sales/summary');
+    expect(row('sales-analysis')).toBeUndefined();
+    expect(row('stock-report')).toBeUndefined();
+  });
+
+  it('names the first row for the screen its reader lands on', () => {
+    // One address, two screens: the owner's is the report of the day, a seller's is their shortcuts.
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('home')?.label).toBe('nav.today');
+
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(row('home')?.label).toBe('nav.home');
   });
 
   it('draws nothing while the plan is payment-only', () => {

@@ -14,7 +14,7 @@ import type { SettlementUnit } from './settlementUnit';
 export interface CompleteSaleDocumentCommand {
   vaultId: number;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   currency: DisplayCurrency;
   currentAccountUnit: null | SettlementUnit;
   /** @nullable */
@@ -23,6 +23,7 @@ export interface CompleteSaleDocumentCommand {
   notes: string | null;
   items: SaleItemInput[];
   tenders: SaleTenderInput[];
+  rateLockId: string;
   acceptLoss: boolean;
   /** @nullable */
   enteredPureGoldRates?: EnteredPureGoldRate[] | null;

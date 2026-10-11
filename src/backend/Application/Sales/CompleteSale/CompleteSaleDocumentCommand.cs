@@ -1,10 +1,11 @@
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -30,7 +31,7 @@ public sealed record EnteredPureGoldRate(DisplayCurrency Currency, decimal Rate)
 /// Closes a fiş: what the customer took, what they handed over, and what is left between them.
 /// </summary>
 /// <param name="VaultId">The drawer everything physical moves through.</param>
-/// <param name="CustomerId">Required whenever the document does not settle in full.</param>
+/// <param name="CounterpartyId">Required whenever the document does not settle in full.</param>
 /// <param name="OccurredAt">
 /// When the deal was struck. Defaults to now — a jeweler entering last night's sale in the morning
 /// needs it dated last night, or the day's takings are wrong for the rest of their life.
@@ -46,7 +47,7 @@ public sealed record EnteredPureGoldRate(DisplayCurrency Currency, decimal Rate)
 /// </remarks>
 public sealed record CompleteSaleDocumentCommand(
     int VaultId,
-    int? CustomerId,
+    int? CounterpartyId,
     DisplayCurrency Currency,
     /// <summary>
     /// The register any residual is carried in. Null means <paramref name="Currency"/> — the debt
@@ -63,6 +64,18 @@ public sealed record CompleteSaleDocumentCommand(
     string? Notes,
     IReadOnlyList<SaleItemInput> Items,
     IReadOnlyList<SaleTenderInput> Tenders,
+    /// <summary>
+    /// The rate lock the basket was priced under. The fiş is sealed on that same rate copy.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Required: there is no fiş without one.</b> Priced at one reading and sealed at another,
+    /// a document's own rate does not reproduce its prices, and a piece sold at its label with no
+    /// margin reports the seconds in between as a loss — and asks its owner to confirm it.</para>
+    ///
+    /// <para>An id and nothing else. The rates are the server's own copy; a client that could send
+    /// them could choose what its sale earned.</para>
+    /// </remarks>
+    Guid RateLockId,
     /// <summary>
     /// The owner has been shown that a line trades at a loss and means it.
     /// </summary>
@@ -81,12 +94,18 @@ public sealed record CompleteSaleDocumentCommand(
     /// and never carrying anything the feed said — see <see cref="EnteredPureGoldRate"/>.
     /// </summary>
     IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null
-) : ICommand<int>, ITenantScoped, ICacheInvalidating
+) : ICommand<int>, ITenantScoped, ICacheInvalidating, IRateLocked
 {
-    // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
-    // documents themselves — a fiş list is a live thing a seller refreshes while working.
+    // Completing a fiş is how a sale comes to be: the sales and profit reports read the lines of
+    // completed fişler (SoldLines, GetProfitReportQuery), and the tenant report counts the pieces that
+    // left the shelf. Nothing caches the documents themselves — a fiş list is a live thing a seller
+    // refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
         [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
+
+    // The marker's id is optional because a price may be asked live; a fiş's is not, so the property
+    // above is not nullable and this is the only place the two meet.
+    Guid? IRateLocked.RateLockId => RateLockId;
 
     /// <summary>Whether these lines leave anything on the customer's account.</summary>
     /// <remarks>
@@ -124,6 +143,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // the tender side cannot be priced off two different instants and leave the document's own
         // arithmetic not adding up.
         //
+        // And it is the rate the basket was priced at. RateLockBehaviour pinned this request's rate
+        // service to the copy the command's lock holds before this handler was called, so the board,
+        // the standard values and a piece's cost rates below all read that copy and never a newer one.
+        // Nothing here asks for the lock: reading the rates is what honours it.
+        //
         // What the counter typed is declared first, and FineGramRates decides which figure actually
         // stands — it never reads these while the feed can speak. Declaring has to happen before the
         // board is built: the Valuer reads the same FineGramRates instance, so a figure declared here
@@ -138,7 +162,22 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         foreach (var entered in request.EnteredPureGoldRates ?? [])
             rates.Declare(entered.Currency, entered.Rate);
 
-        var written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
+        Result<SaleWriteResult> written;
+        try
+        {
+            written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Two copies of this request overlapped: both passed the check below, and the one-fiş-per-lock
+            // index let the other write first. That fiş is this request's answer too. Any other failed
+            // save finds no fiş under the lock and stays the failure it was.
+            if (await WrittenUnderLockAsync(cancellationToken) is not { } documentId)
+                throw;
+
+            return Result.Success(documentId);
+        }
+
         if (written.IsFailure)
             return Result.Failure<int>(written.Error);
 
@@ -164,6 +203,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // second read.
         async Task<Result<SaleWriteResult>> WriteDrawerAsync(CancellationToken ct)
         {
+            // The counter opens one rate lock per basket, so a fiş already under this lock is this same
+            // request sent again — a phone that lost the response, or the execution strategy replaying a
+            // commit whose acknowledgement was lost. It is answered with that fiş, not a second one.
+            if (await WrittenUnderLockAsync(ct) is { } documentId)
+                return Result.Success(new SaleWriteResult(documentId, []));
+
             var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, request.VaultId, ct);
             if (vaultResult.IsFailure)
                 return Result.Failure<SaleWriteResult>(vaultResult.Error);
@@ -177,6 +222,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 ? await WriteAsync(request, storeId, ct)
                 : Result.Failure<SaleWriteResult>(VaultErrors.NotADrawer);
         }
+
+        Task<int?> WrittenUnderLockAsync(CancellationToken ct) =>
+            context.SaleDocuments.Where(d => d.RateLockId == request.RateLockId).Select(d => (int?)d.Id).FirstOrDefaultAsync(ct);
     }
 
     /// <summary>
@@ -236,16 +284,19 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var kind = kindResult.Value;
 
-        // The board this fiş is measured by, resolved once: the day's has altın and has gümüş rates
+        // The board this fiş is measured by, resolved once: the market's has altın and has gümüş rates
         // and the shop's own multipliers, frozen so that no two legs of one document are priced off
-        // two readings. Whatever the counter typed was declared before the transaction opened — see
-        // Handle — because building a board closes FineGramRates.Declare for every currency.
+        // two readings. The document board, never the holdings one: the shop's own has fiyatı counts
+        // what is in its drawers and seals no fiş, so the label, the floor under it, the has of the
+        // money and the profit all work off the one rate. Whatever the counter typed was declared
+        // before the transaction opened — see Handle — because building a board closes
+        // FineGramRates.Declare for every currency.
         //
         // A missing rate is not fatal here, unlike in ResolveResidual. A residual has to be sized
         // in something and guessing would invent a debt; a profit figure can simply be absent — the
         // fiş says it was not computed — and refusing the sale would close the counter over a feed
         // outage.
-        var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.BoardAsync(cancellationToken));
+        var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.DocumentBoardAsync(cancellationToken));
 
         var goldRate = settlement.Board.RateFor(FineMetal.Gold, request.Currency);
         var pureGoldRate = goldRate?.Price;
@@ -279,27 +330,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var items = priced.Select(p => p.Item).ToList();
         var tenders = tendersResult.Value;
 
-        // After the lines are priced and before anything is written: the check needs the shop's own
-        // figures, and those are what building a line works out.
-        var policy = CheckPrices(
-            priced,
-            tenders,
-            pureGoldRate,
-            request.Currency,
-            await ProductPriceGuard.SellerLatitudeAsync(context, currentUser, cancellationToken),
-            request.AcceptLoss
-        );
-        if (policy.IsFailure)
-            return Result.Failure<SaleWriteResult>(policy.Error);
-
         // The same fold SaleDocument.Complete applies to these same lines, asked here because the
         // customer and the residual have to be settled before the document exists.
         var totals = SaleTotals.Of(items, tenders);
 
-        if (!totals.IsSettled && request.CustomerId is null)
-            return Result.Failure<SaleWriteResult>(SaleErrors.CustomerRequiredForCredit);
+        if (!totals.IsSettled && request.CounterpartyId is null)
+            return Result.Failure<SaleWriteResult>(SaleErrors.CounterpartyRequiredForCredit);
 
-        var accountResult = await FindAccountAsync(request.CustomerId, totals, cancellationToken);
+        var accountResult = await FindAccountAsync(request.CounterpartyId, totals, cancellationToken);
         if (accountResult.IsFailure)
             return Result.Failure<SaleWriteResult>(accountResult.Error);
 
@@ -330,7 +368,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             documentNo,
             storeId,
             request.VaultId,
-            request.CustomerId,
+            request.CounterpartyId,
             request.Currency,
             kind,
             items,
@@ -338,7 +376,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             residual,
             seal,
             counterContext,
-            request.Notes?.Trim()
+            request.Notes?.Trim(),
+            request.RateLockId
         );
 
         context.SaleDocuments.Add(document);
@@ -416,14 +455,37 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (account is not null && !totals.IsSettled)
             await PostResidual(account, document, totals, residual, occurredAt, cancellationToken);
 
+        // ── The price, judged last ────────────────────────────────────────────
+        //
+        // After every other refusal this fiş can meet, and before the commit: nothing above depends on
+        // what a piece cost, so by the time the price is judged the fiş is one the shop would complete,
+        // and a request that passes here is a sale. Judged first, as it used to be, the answer to a
+        // probe was a choice between two refusals that wrote nothing — a staff price under cost was
+        // refused, one at or above cost met "no customer for credit" or an empty drawer instead — and
+        // a seller could binary-search a piece's cost, and so its işçilik, without selling it. Now the
+        // only way past the check is to sell the piece. A refusal here rolls back the transaction, the
+        // document and its number with it. What a refusal below cost still says, it says by design —
+        // see docs/auth/ROLES-AND-VISIBILITY.md.
+        var policy = CheckPrices(
+            priced,
+            tenders,
+            pureGoldRate,
+            request.Currency,
+            await ProductPriceGuard.SellerLatitudeAsync(context, currentUser, cancellationToken),
+            request.AcceptLoss
+        );
+        if (policy.IsFailure)
+            return Result.Failure<SaleWriteResult>(policy.Error);
+
         try
         {
             await context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Two sellers moved this drawer at once and this one lost the race. Retry, do not merge —
-            // the quantities this handler read are stale, and merging would invent metal.
+            // Two sellers moved this drawer at once, or sold the same piece (Product.State is a concurrency
+            // token), and this one lost the race. Retry, do not merge — what this handler read is stale,
+            // and a retry re-checks the piece and says it is sold.
             return Result.Failure<SaleWriteResult>(VaultErrors.BalanceChanged);
         }
 
@@ -434,10 +496,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// Keeps <c>Product.Sold*</c> in step with the document.
     /// </summary>
     /// <remarks>
-    /// <b>Deliberate duplication.</b> Every sales report, the pulse panel and the sales calendar read
-    /// <c>Products WHERE SoldAt IS NOT NULL</c> off a covering index. Writing both here is what lets
-    /// all of them keep working unchanged; moving reporting onto <c>SaleDocument</c> is its own job,
-    /// and doing it halfway would leave two half-right answers.
+    /// <b>Deliberate duplication.</b> The reports read the lines of completed fişler (<c>SoldLines</c>),
+    /// not these fields; the product card still carries its sale — the product list filters by
+    /// <c>SoldAt</c>, and the product page, the scan and the product export say when the piece went, for
+    /// what and by whom — so a piece answers "sold?" without a join to the fiş that sold it.
     /// </remarks>
     private static void MarkSold(
         Product product,
@@ -467,6 +529,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para><b>The metal needs no check against the fiş's own.</b> A debt carried in grams names its
     /// metal, and <see cref="Classify"/> has already refused a document whose residual disagrees with
     /// the rest of it.</para>
+    ///
+    /// <para><b>Money too little to be a centigram is refused</b>, not posted as an entry of nothing —
+    /// <see cref="LedgerResidual.IsNothingOnTheLedger"/>.</para>
     /// </remarks>
     private static Result<LedgerResidual> ResolveResidual(
         CompleteSaleDocumentCommand request,
@@ -500,7 +565,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             );
         }
 
-        return Result.Success(LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, rate.Price));
+        var inMetal = LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, rate.Price);
+
+        return inMetal.IsNothingOnTheLedger
+            ? Result.Failure<LedgerResidual>(SaleErrors.ResidualTooSmallForMetal)
+            : Result.Success(inMetal);
     }
 
     /// <summary>Posts what the document did not settle onto the customer's current account.</summary>
@@ -637,22 +706,20 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         CompleteSaleDocumentCommand request,
         IReadOnlyDictionary<int, Product> products
     ) =>
-        SaleKinds.Of(
-            [
-                .. request.Items.Select(item =>
-                    item switch
-                    {
-                        { ProductId: { } id } => SaleKinds.OfProduct(products[id].PricingMode, products[id].MetalType),
-                        { Kind: { } valuable } => SaleKinds.OfValuable(valuable),
-                        _ => null,
-                    }
-                ),
-                .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
-                request.LeavesResidual
-                    ? SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit())
-                    : null,
-            ]
-        );
+        SaleKinds.Of([
+            .. request.Items.Select(item =>
+                item switch
+                {
+                    { ProductId: { } id } => SaleKinds.OfProduct(products[id].PricingMode, products[id].MetalType),
+                    { Kind: { } valuable } => SaleKinds.OfValuable(valuable),
+                    _ => null,
+                }
+            ),
+            .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
+            request.LeavesResidual
+                ? SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit())
+                : null,
+        ]);
 
     /// <summary>
     /// Every account a tender names exists, is one of this tenant's, and is open for business.
@@ -740,7 +807,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                                 product,
                                 input.Price,
                                 request.Currency,
-                                conversions.GetValueOrDefault(product.FixedCostCurrency ?? request.Currency, NoConversions)
+                                conversions.GetValueOrDefault(
+                                    product.FixedCostCurrency ?? request.Currency,
+                                    NoConversions
+                                )
                             )
                             // Physics, from the product's own metal, karat and net weight — never from
                             // the client, and never from the karat alone: a silver mark converts just as
@@ -813,12 +883,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para>Asked once per distinct currency and only where it differs from the document's: a ₺ watch
     /// sold in ₺ costs no read at all, and a basket of five € watches costs one.</para>
     /// </remarks>
-    private async Task<IReadOnlyDictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>>
-        FixedCostConversionsAsync(
-            CompleteSaleDocumentCommand request,
-            Dictionary<int, Product> products,
-            CancellationToken cancellationToken
-        )
+    private async Task<
+        IReadOnlyDictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>
+    > FixedCostConversionsAsync(
+        CompleteSaleDocumentCommand request,
+        Dictionary<int, Product> products,
+        CancellationToken cancellationToken
+    )
     {
         var currencies = request
             .Items.Where(i => i.ProductId is not null)
@@ -838,7 +909,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// Holds every line to the shop's own figures before the document exists.
+    /// Holds every line to the shop's own figures before the document is committed.
     /// </summary>
     /// <remarks>
     /// <para>Here rather than in the validator: the two lines a price is judged against — a piece's
@@ -871,6 +942,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         for (var index = 0; index < items.Count; index++)
         {
             var (item, lines) = items[index];
+
+            // No label means no rate to price the piece by, and then the policy has no line to hold a
+            // price to — so nothing would stop ₺0,00. Asked of every role, and before the policy: it
+            // depends on no cost, and says nothing about one.
+            if (item.ProductId is not null && lines.Label is null && item.LineTotal == 0m)
+                return Result.Failure(SaleErrors.UnlabelledPieceAtZero(item.ProductCode));
+
             var ruling = SalePolicy.ForSale(item.LineTotal, lines.Label, lines.Red, latitudePercent, isOwner);
 
             if (Refuse(ruling, currency, SaleErrors.PriceBelowSellerFloor) is { } error)
@@ -931,7 +1009,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
             _ => null,
         };
-
 
     /// <summary>
     /// The rate board the money-costed pieces need, or <c>null</c> when this basket holds none.
@@ -1032,26 +1109,30 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     private async Task<Result<CurrentAccount?>> FindAccountAsync(
-        int? customerId,
+        int? counterpartyId,
         SaleTotals totals,
         CancellationToken cancellationToken
     )
     {
-        if (customerId is not { } id)
+        if (counterpartyId is not { } id)
             return Result.Success<CurrentAccount?>(null);
 
+        // Through the card rule: a seller cannot ring a fiş to a supplier's card, which they cannot
+        // see either — see CounterpartyAccess. Both lookups ask it, so such a card falls through to
+        // "not found" below, the answer the counter gets for it everywhere else.
         var account = await context
-            .CurrentAccounts.Include(a => a.Balances)
-            .FirstOrDefaultAsync(a => a.CustomerId == id, cancellationToken);
+            .CurrentAccounts.VisibleTo(currentUser)
+            .Include(a => a.Balances)
+            .FirstOrDefaultAsync(a => a.CounterpartyId == id, cancellationToken);
 
         if (account is null)
         {
-            // A customer card without an account behind it. `CreateCustomerCommand` opens one with
+            // A customer card without an account behind it. `CreateCounterpartyCommand` opens one with
             // every customer, so this is only ever a card that predates that — and telling the seller
             // "customer not found" about somebody they just picked off a list was a lie the counter
             // could do nothing about. Opening it here is the same thing, a few months late.
-            if (!await context.Customers.AnyAsync(c => c.Id == id, cancellationToken))
-                return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
+            if (!await context.Counterparties.VisibleTo(currentUser).AnyAsync(c => c.Id == id, cancellationToken))
+                return Result.Failure<CurrentAccount?>(CounterpartyErrors.NotFound(id));
 
             account = CurrentAccount.Open(id);
             context.CurrentAccounts.Add(account);

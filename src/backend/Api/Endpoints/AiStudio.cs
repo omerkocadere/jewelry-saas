@@ -39,10 +39,10 @@ public sealed class AiStudio : IEndpointGroup
         // A second sub-group, never a widening of the one above, and the difference is data loss rather than
         // style. The global tenant filter is a NO-OP for SuperAdmin (CurrentTenantId is null), and
         // DeleteAsset / SetAssetFavorite / LinkAssetToProduct have zero tenant logic
-        // in their handlers — 100% of their isolation is that filter. Widening line 35 would hand a SuperAdmin
-        // delete rights over every tenant's paid images. The create/edit/upscale handlers would not even reach
-        // that far: they open on `currentUser.TenantId!.Value` and would throw, so the caller gets a 500 where a
-        // 403 is the correct answer.
+        // in their handlers — their isolation is that filter, and the shop every caller is known to stand in
+        // before it. So the two queries mapped here are the only requests of the group that declare
+        // IOpenToSuperAdmin: every other one is refused for a caller with no shop before its handler runs
+        // (TenantValidationBehaviour), and the policy above says the same a step earlier, at the door.
         var readAcross = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);

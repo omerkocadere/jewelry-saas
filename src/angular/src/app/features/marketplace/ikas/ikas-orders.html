@@ -16,12 +16,12 @@
           severity="secondary"
           [text]="true"
           [iconOnly]="nav.isMobile()"
-          routerLink="/marketplace/invoicing"
-          [attr.aria-label]="t('marketplace.invoicing.settings.title')"
+          routerLink="/admin/invoicing"
+          [attr.aria-label]="t('invoicing.settings.title')"
         >
           <i class="pi pi-file-edit" aria-hidden="true"></i>
           @if (!nav.isMobile()) {
-            <span>{{ t('marketplace.invoicing.settings.title') }}</span>
+            <span>{{ t('invoicing.settings.title') }}</span>
           }
         </a>
       }
@@ -48,9 +48,9 @@
   <!-- Said where the orders are invoiced from, while what is cut here is not a real invoice. -->
   @if (invoicingNotLive(); as notLive) {
     <p-message [severity]="notLive.severity" class="w-full">
-      {{ t('marketplace.invoicing.banner.' + notLive.mode) }}
-      <a routerLink="/marketplace/invoicing" class="text-primary ms-1 font-medium">
-        {{ t('marketplace.invoicing.settings.title') }}
+      {{ t('invoicing.banner.' + notLive.mode) }}
+      <a routerLink="/admin/invoicing" class="text-primary ms-1 font-medium">
+        {{ t('invoicing.settings.title') }}
       </a>
     </p-message>
   }
@@ -124,7 +124,7 @@
         optionValue="value"
         [allowEmpty]="false"
         [(ngModel)]="view"
-        [attr.aria-label]="t('marketplace.invoicing.unresolved.views')"
+        [attr.aria-label]="t('invoicing.unresolved.views')"
       />
     }
     @if (view() === 'unresolved') {
@@ -273,10 +273,16 @@
                   <span class="flex min-w-0 items-center gap-2 overflow-hidden text-sm">
                     <span class="shrink-0 whitespace-nowrap tabular-nums">
                       {{ order.orderedAt | date: 'dd.MM.yyyy' }}
-                      <span class="text-muted-color ms-1">{{ order.orderedAt | date: 'HH:mm' }}</span>
+                      <span class="text-muted-color ms-1">{{
+                        order.orderedAt | date: 'HH:mm'
+                      }}</span>
                     </span>
                     @if (row.leadTag; as tag) {
-                      <p-tag [value]="tag.label" [severity]="tag.severity" class="min-w-0 truncate" />
+                      <p-tag
+                        [value]="tag.label"
+                        [severity]="tag.severity"
+                        class="min-w-0 truncate"
+                      />
                     }
                   </span>
                   <span class="text-sm">
@@ -363,7 +369,9 @@
                 <th scope="col" class="hidden xl:table-cell">
                   {{ t('marketplace.ikas.packageStatusLabel') }}
                 </th>
-                <th scope="col" class="hidden xl:table-cell">{{ t('marketplace.ikas.payment') }}</th>
+                <th scope="col" class="hidden xl:table-cell">
+                  {{ t('marketplace.ikas.payment') }}
+                </th>
                 <th scope="col" class="text-center">{{ t('marketplace.ikas.invoice') }}</th>
                 <th scope="col" class="text-right">{{ t('marketplace.ikas.amount') }}</th>
               </tr>
@@ -402,17 +410,29 @@
                 </td>
                 <td class="xl:hidden">
                   @if (row.leadTag; as tag) {
-                    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                    <p-tag
+                      [value]="tag.label"
+                      [severity]="tag.severity"
+                      class="whitespace-nowrap"
+                    />
                   }
                 </td>
                 <td class="hidden xl:table-cell">
                   @if (row.packageTag; as tag) {
-                    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                    <p-tag
+                      [value]="tag.label"
+                      [severity]="tag.severity"
+                      class="whitespace-nowrap"
+                    />
                   }
                 </td>
                 <td class="hidden xl:table-cell">
                   @if (row.paymentTag; as tag) {
-                    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                    <p-tag
+                      [value]="tag.label"
+                      [severity]="tag.severity"
+                      class="whitespace-nowrap"
+                    />
                   }
                 </td>
                 <!-- Whether ikas holds an invoice for it: the question this screen was built to answer. -->
@@ -423,7 +443,11 @@
                       {{ t('marketplace.ikas.invoiced') }}
                     </span>
                   } @else if (row.invoiceTag; as tag) {
-                    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                    <p-tag
+                      [value]="tag.label"
+                      [severity]="tag.severity"
+                      class="whitespace-nowrap"
+                    />
                   } @else {
                     <span class="text-muted-color" aria-hidden="true">—</span>
                     <span class="sr-only">{{ t('marketplace.ikas.notInvoiced') }}</span>
@@ -439,7 +463,10 @@
               <tr>
                 <!-- Eight cells in a row, one status shape hidden at any width. -->
                 <td colspan="8">
-                  <app-empty-state icon="pi pi-shopping-bag" [message]="t('marketplace.ikas.none')" />
+                  <app-empty-state
+                    icon="pi pi-shopping-bag"
+                    [message]="t('marketplace.ikas.none')"
+                  />
                 </td>
               </tr>
             </ng-template>
@@ -463,7 +490,6 @@
       inputId="ikasRange"
       [formField]="filterForm.period.range"
       selectionMode="range"
-      dateFormat="dd.mm.yy"
       [readonlyInput]="true"
       [showIcon]="true"
       [showButtonBar]="true"

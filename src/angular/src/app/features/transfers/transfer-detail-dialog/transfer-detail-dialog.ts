@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { ReviewTransferRequestBody, TransferRequestDetailDto } from '@core/api/models';
@@ -83,7 +92,11 @@ export class TransferDetailDialog {
   /** Emitted after approve/reject/cancel succeeds so the parent can refresh the list. */
   readonly reviewed = output<void>();
 
-  protected readonly reviewNote = signal('');
+  /**
+   * The note belongs to one opening: the dialog outlives its rows, so a note typed on a request and
+   * left undecided would otherwise be waiting in the box of the next one, and go out with its decision.
+   */
+  protected readonly reviewNote = linkedSignal({ source: this.visible, computation: () => '' });
   protected readonly inProgress = signal(false);
 
   /**
@@ -175,8 +188,7 @@ export class TransferDetailDialog {
     }
 
     this.toast.success(this.t(`transferRequest.${key}`));
-    this.reviewNote.set('');
-    this.transferAlerts.refresh();
+    this.transferAlerts.refreshProducts();
     this.reviewed.emit();
     this.visible.set(false);
   }

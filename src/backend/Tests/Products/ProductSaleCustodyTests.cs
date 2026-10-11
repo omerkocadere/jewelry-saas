@@ -566,7 +566,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             FisNo,
             store.Id,
             vault.Id,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             [SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, null)],

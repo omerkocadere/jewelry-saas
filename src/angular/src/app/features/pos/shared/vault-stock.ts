@@ -1,5 +1,6 @@
 import type { ValuableKind, VaultSummaryDto } from '@core/api/models';
 import {
+  canBeHandedOut,
   holdingsOf,
   kindsWithStock,
   stockLess,
@@ -34,9 +35,12 @@ export function vaultStock(
  * Which substances the drawer can still give out at all.
  *
  * <p>The button grid's gate, and deliberately coarser than {@link vaultStock}: a kind covers a whole
- * family — every karat of scrap, every minted coin — so "no 24K scrap" is emphatically not "no
- * scrap". Only a kind with nothing left in any of its rows is closed off, which is the one case where
- * pressing the button could lead to a dialog with no reachable answer in it.</p>
+ * family — every minted coin — so "no Reşat" is emphatically not "no sarrafiye". Only a kind with
+ * nothing left in any of its rows is closed off, which is the one case where pressing the button could
+ * lead to a dialog with no reachable answer in it.</p>
+ *
+ * <p>Only rows the counter hands out count: a drawer of 22 ayar and nothing else has no gold to give,
+ * since gold goes over a fiş at 24 ayar alone ({@link canBeHandedOut}).</p>
  */
 export function kindsInStock(
   vault: VaultSummaryDto | null,
@@ -46,6 +50,6 @@ export function kindsInStock(
 
   return kindsWithStock(
     vaultStock(vault, basket),
-    vault.holdings.map((row) => row.asset),
+    vault.holdings.map((row) => row.asset).filter(canBeHandedOut),
   );
 }

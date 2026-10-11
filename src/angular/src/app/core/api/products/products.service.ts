@@ -25,6 +25,7 @@ import type {
   GenerateProductLabelsPdfCommand,
   GenerateProductLabelsZplCommand,
   GetDeletedProductsParams,
+  GetProductByIdParams,
   GetProductImageParams,
   GetProductsParams,
   PaginatedListOfDeletedProductDto,
@@ -152,7 +153,9 @@ export class ProductsService {
    * Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how
    * the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves
    * another tenant's publicly visible product by ShortCode — which is what the public product page needs and no
-   * authenticated stock screen should ask for.
+   * authenticated stock screen should ask for. rateLockId prices the product on the rate copy that lock holds
+   * instead of the live one, which is how every line of one basket comes off one reading; 409 RateLock.Expired when
+   * the lock is unknown or has run out.
    * @summary Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup
    */
   scanProduct<TData = ProductDto>(
@@ -377,6 +380,12 @@ export class ProductsService {
     ) {
       formData.append(`measurementValue`, createProductCommand.measurementValue.toString());
     }
+    if (
+      createProductCommand.sourceVaultId !== undefined &&
+      createProductCommand.sourceVaultId !== null
+    ) {
+      formData.append(`sourceVaultId`, createProductCommand.sourceVaultId.toString());
+    }
     if (createProductCommand.images !== undefined && createProductCommand.images !== null) {
       createProductCommand.images.forEach((value) => formData.append(`images`, value));
     }
@@ -446,28 +455,37 @@ export class ProductsService {
     });
   }
   /**
+   * rateLockId prices the product on the rate copy that lock holds instead of the live one — what the counter asks
+   * when a basket's rate is renewed. 409 RateLock.Expired when the lock is unknown or has run out.
    * @summary Get product details by ID
    */
   getProductById<TData = ProductDto>(
     id: number,
+    params?: GetProductByIdParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   getProductById<TData = ProductDto>(
     id: number,
+    params?: GetProductByIdParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   getProductById<TData = ProductDto>(
     id: number,
+    params?: GetProductByIdParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   getProductById<TData = ProductDto>(
     id: number,
+    params?: GetProductByIdParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
+        params: filteredParams,
       });
     }
 
@@ -475,12 +493,14 @@ export class ProductsService {
       return this.http.get<TData>(`/api/Products/${id}`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
+        params: filteredParams,
       });
     }
 
     return this.http.get<TData>(`/api/Products/${id}`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
+      params: filteredParams,
     });
   }
   /**

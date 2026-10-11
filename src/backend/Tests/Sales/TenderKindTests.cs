@@ -15,9 +15,8 @@ namespace KuyumSmart.Tests.Sales;
 public class TenderKindTests
 {
     [Theory]
-    [InlineData(TenderKind.ScrapGold, ValuableKind.ScrapGold)]
+    [InlineData(TenderKind.Gold, ValuableKind.Gold)]
     [InlineData(TenderKind.GoldCoin, ValuableKind.GoldCoin)]
-    [InlineData(TenderKind.GoldBar, ValuableKind.GoldBar)]
     [InlineData(TenderKind.SilverBar, ValuableKind.SilverBar)]
     [InlineData(TenderKind.Cash, ValuableKind.Cash)]
     [InlineData(TenderKind.CreditCard, ValuableKind.Cash)]
@@ -42,9 +41,8 @@ public class TenderKindTests
 
     [Theory]
     [InlineData(TenderKind.Cash)]
-    [InlineData(TenderKind.ScrapGold)]
+    [InlineData(TenderKind.Gold)]
     [InlineData(TenderKind.GoldCoin)]
-    [InlineData(TenderKind.GoldBar)]
     [InlineData(TenderKind.SilverBar)]
     public void WhatArrivesPhysically_LandsInTheDrawerInHand(TenderKind kind)
     {

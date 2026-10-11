@@ -12,4 +12,5 @@ export type CurrentAccountSourceKind =
 export const CurrentAccountSourceKind = {
   Manual: 'Manual',
   SaleDocument: 'SaleDocument',
+  StockPurchase: 'StockPurchase',
 } as const;

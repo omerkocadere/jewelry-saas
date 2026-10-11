@@ -46,7 +46,7 @@ public class PriceScreenStreamTests
         {
             Rows =
             [
-                new PriceScreenRowDto("BAR:24", PriceScreenLineKind.GoldBar, Karat.Karat24, null, null, price, price + 30m),
+                new PriceScreenRowDto("GOLD:24", PriceScreenLineKind.Gold, Karat.Karat24, null, null, price, price + 30m),
             ],
         };
 

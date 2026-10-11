@@ -1,6 +1,6 @@
 # MASAK ve KVKK — Kuyumcu Uyum Gereksinimleri ve Uygulama Tasarımı
 
-**Kaynak kontrol tarihi**: 25 Eylül 2026
+**Kaynak kontrol tarihi**: 25 Eylül 2026. Kimlik tespiti eşiği, Tedbirler Yönetmeliği md. 16, 24, 24/A ve 38 ile MASAK Genel Tebliği Sıra No: 34, 8 Ekim 2026'da Resmî Gazete'den yeniden okundu.
 
 Bu belge iki şey söyler: kuyumcu **mevzuat gereği** neyi yapmak zorunda, ve KuyumSmart bunu nasıl
 destekleyecek. Hedef yasal asgaridir — mevzuatın istemediği hiçbir şey (OFAC, AB, Birleşik Krallık,
@@ -35,10 +35,11 @@ bırakır.
 
 | Yükümlülük | Yasal dayanak | KuyumSmart ne yapar |
 |---|---|---|
-| 185.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** | Tedbirler Yön. md. 5/1-b, 5/2 | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
+| 370.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** (eşik 7.10.2026'dan beri; öncesinde 185.000 TL) | Tedbirler Yön. md. 5/1-b, 5/2; 11845 sayılı CK | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
 | Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok |
 | Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Fiş kapanırken liste MASAK'tan taze çekilir ve müşteri TC ile taranır, arka planda 30 dakikada bir yenilenir; liste değişince cari bakiyesi, emaneti ya da teslim edilmemiş işi açık olan müşteriler hemen yeniden taranır |
 | Listede olan kişiyle işlem yapılmaz; ona ödeme yalnız banka hesabına | 6415 s.K. md. 10, 13/1, 13/5 | Eşleşmede fiş durur, yetkili inceleme ister |
+| BM Güvenlik Konseyi listesindeki (A bölümü) kişinin işlemini **ertelemek** ve **ivedilikle** MASAK'a bildirmek | MASAK Genel Tebliği Sıra No: 34, md. 3 ve 5 (RG 23.09.2026) | Eşleşmede fiş durur (yukarıdaki satırla aynı engel); A bölümü eşleşmesinde yönetici ekranı "ivedilikle MASAK'a bildirin" der. Bildirimi işletme yapar |
 | Kamusal nüfuz sahibi kişi (PEP) olup olmadığını makul tedbirle belirleme | MASAK Genel Tebliği Sıra No: 21, md. 4/1 | Kimlik tespitinde meslek + KNSK beyanı alınır; yabancı KNSK'da yönetici onayı |
 | Şüpheli işlem bildirimi (ŞİB), 10 iş günü içinde, MASAK Online'dan | Tedbirler Yön. md. 27–28 | Bildirimi kuyumcu yapar (API yok); sistem gereken bilgiyi hazırlar ve kaydını gizli tutar |
 | ŞİB'in hiç kimseye açıklanmaması | 5549 s.K. md. 4/2; Tedbirler Yön. md. 29 | ŞİB kaydını yalnız işletme sahibi görür; satıcıya genel bir "onay gerekiyor" mesajı çıkar |
@@ -97,6 +98,7 @@ Rakip sitelerde geçen terimlerin mevzuatta karşılığı (SarrafPro, KuyumPro,
 | **Uyum görevlisi** | Kuyumcu atamak zorunda değil (MASAK *Yükümlülükler*). | Hayır |
 | **Eğitim** | Uyum Yön. md. 32/A-1 *"eğitim, gözetim"*. | Evet — kuyumcunun işi, yazılımın değil |
 | **NVİ (MERNİS) sorgusuyla kimlik teyidi, imzasız** | MASAK Genel Tebliği 31 (RG 07.01.2026) bu yolu yalnız sigorta şirketlerinin üçüncü kişi ödemelerine ve kamu kurumlarının açtırdığı hesaplara tanır. | Kuyumcuya uygulanmaz — kuyumcuda imza zorunlu kalır |
+| **SMS OTP ile imzasız doğrulama** | Var — Tedbirler Yön. md. 16/1, 7.10.2026'da eklendi: *"Finansal kuruluşlarca; internet veya mobil hizmet kanalları üzerinden ya da … SMS OTP … yoluyla doğrulama yapılması durumunda imza örneği alınmayabilir."* Madde, sürekli iş ilişkisi kapsamındaki müteakip işlemleri düzenler. | **Kuyumcuya uygulanmaz** — kuyumcu finansal kuruluş değildir (md. 3/f: md. 4/1 (a)–(h), (m) ve (ü) bentleri; kuyumcu (k)) ve sürekli iş ilişkisi yoktur. Haberler "SMS ile imza gerekmez" diye genelliyor; kuyumcuda imza zorunlu kalır |
 
 ---
 
@@ -107,9 +109,12 @@ Rakip sitelerde geçen terimlerin mevzuatta karşılığı (SarrafPro, KuyumPro,
 Tedbirler Yönetmeliği md. 5/1 — kuyumcuyu ilgilendiren bentler:
 
 - **(b)** *"İşlem tutarı ya da birbiriyle bağlantılı birden fazla işlemin toplam tutarı
-  yüzseksenbeşbin TL … veya üzerinde olduğunda"* — eşik 14.01.2023 tarihli, 6702 sayılı
-  Cumhurbaşkanı Kararıyla 185.000 TL oldu ve yönetmeliğin 13.02.2026 değişikliklerini de içeren
-  güncel metninde aynıdır.
+  üçyüzyetmişbin TL … veya üzerinde olduğunda"* — eşik 7.10.2026 tarihli ve 33393 sayılı
+  Resmî Gazete'de yayımlanan 11845 sayılı Cumhurbaşkanı Kararının 1. maddesiyle 185.000 TL'den
+  **370.000 TL**'ye çıktı. Karar yayımı tarihinde yürürlüğe girdi (md. 6), geçiş hükmü yoktur.
+  Önceki 185.000 TL 14.01.2023 tarihli 6702 sayılı Karardan geliyordu. Parantezdeki kripto
+  varlık hizmet sağlayıcıları tutarı ile (c) bendi (elektronik transfer ve kripto transferi) 30.000
+  TL oldu; bunlar kuyumcuyu ilgilendirmez.
 - **(d)** Şüpheli işlem bildirimini gerektiren durumlarda **tutar gözetmeksizin**.
 - **(e)** Daha önce alınan kimlik bilgilerinin doğruluğundan şüphe edildiğinde **tutar gözetmeksizin**.
 - **Md. 5/2:** *"Kimlik tespiti, iş ilişkisi tesisinden veya işlem yapılmadan önce tamamlanır."*
@@ -118,6 +123,23 @@ Tedbirler Yönetmeliği md. 5/1 — kuyumcuyu ilgilendiren bentler:
 aynı mahiyette olan parça parça işlemlerin bütünü"* — ve *"tüm yükümlüler için geçerli olacak tek bir
 bağlantılı işlem tanımı yapılması mümkün"* değildir. **Mevzuatta sabit bir gün penceresi yoktur**;
 piyasada dolaşan "30 gün" kuralı mevzuatta geçmez.
+
+### 7 Ekim 2026 değişikliği (11845 sayılı Karar) — kuyumcu için sonuç
+
+Karar, Tedbirler Yönetmeliğinin md. 5, 16, 24, 24/A ve 38'ini değiştirir (RG 7.10.2026, sayı 33393;
+gövdesi taramadır, sayfa görüntüsünden okundu; mevzuat.gov.tr'deki birleştirilmiş metin aynısını 9
+numaralı dipnotta taşır):
+
+| Madde | Değişiklik | Kuyumcuya | Üründe |
+|---|---|---|---|
+| 5/1-b | Kimlik tespiti eşiği 185.000 → **370.000 TL** | Uygulanır | Eşik motoru yeni eşiği kullanır |
+| 5/1-b (kripto), 5/1-c | 15.000 → 30.000 TL | Uygulanmaz (kripto ve elektronik transfer) | — |
+| 16 | SMS OTP ile doğrulamada imza örneği alınmayabilir | Uygulanmaz — madde *"Finansal kuruluşlarca"* der | İmza zorunlu kalır |
+| 24, 24/A | Transfer mesajı sınırı 15.000 → 30.000 TL | Uygulanmaz (banka ve kripto transfer mesajının içeriği) | — |
+| 38/3 | (f) bendi dışındaki yükümlülerde yalnız yükümlülük uyum denetimi raporu düzenlenir; ihlal çıkarsa rapor aynı zamanda ihlal inceleme raporu yerine geçer | Uygulanır — kuyumcu md. 3/f'deki finansal kuruluşlardan değil | [Denetim dışa aktarımı](#9-denetim-dışa-aktarımı) denetimde sunulacak kaydı hazır tutar; eksik kayıt denetim raporuna girer |
+
+Denetimde fark: md. 38/2'ye göre denetim elemanı bulduğu her ihlal için ayrıca ihlal inceleme raporu
+düzenler; md. 38/3 bunu kuyumcuda tek rapora indirir. Mevzuat bundan fazlasını yazmaz.
 
 ### Kimlik tespiti — hangi bilgiler
 
@@ -302,8 +324,9 @@ Bugünkü altyapı (kod taraması, 25.09.2026):
 - Ürün fotoğrafları ve AI Studio görselleri **AWS S3, eu-north-1 (Stockholm)**.
 - AI Studio çağrıları **kie.ai** ve **OpenAI**'ye (ABD'li, bölgesiz uç noktalar) gider.
 - Üretim veritabanı `<db-host>` **Türkiye'de** (sahip teyidi, 25.09.2026).
-- ikas siparişlerinin e-faturası **Innova PayFlex**'e gider; alıcının kimliği yalnız o çağrıda taşınır.
-  KuyumSmart'taki fatura kaydı (`OrderInvoice`) alıcı verisi tutmaz, fatura PDF'i hiç saklanmaz —
+- ikas siparişlerinin ve satış fişlerinin e-faturası **Innova PayFlex**'e gider; alıcının kimliği yalnız o
+  çağrıda taşınır — fişte müşteri kartından, o anda okunur. KuyumSmart'taki fatura kaydı (`Invoice`) alıcı
+  verisi tutmaz, fatura PDF'i hiç saklanmaz —
   istendiğinde üretilir ya da PayFlex'ten akıtılır; S3'e, CloudFront'a, loglara gitmez.
 
 → Kimlik verisi (T.C. kimlik no, belge no, doğum tarihi, adres, imza, KNSK beyanı, liste eşleşmeleri,
@@ -366,6 +389,7 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
 ### 2. Eşik motoru
 
 - **İşlem tutarı.** Fişin iki tarafı ayrı değerlendirilir: verilenlerin (satılan ürün, sarrafiye, gram altın, nakit döviz) ve alınanların (hurda, sarrafiye, döviz) fiş anındaki kurla TL karşılığı. İki taraftan **büyüğü** eşikle karşılaştırılır. *Ürün kararı* — mevzuat takas fişinde tutarın nasıl alınacağını tanımlamaz; brüt taraf net farktan daha temkinlidir.
+- **Eşik tarihli tutulur** (*ürün kararı*). Eşik Cumhurbaşkanı Kararıyla değişir ve dört kez değişti (birleştirilmiş metnin dipnotları): 24.02.2021'de 75.000, 16.06.2022'de 85.000, 14.01.2023'te 185.000, 7.10.2026'da **370.000 TL**. Bu yüzden eşik kod sabiti değil, geçerlilik tarihli (`EffectiveFrom`) bir ayardır: fiş, kapandığı tarihte yürürlükte olan eşikle değerlendirilir; kayıtlar sekiz yıl saklandığı ve denetim geçmiş fişlere baktığı için "o gün eşik neydi" sorusu cevaplanabilmelidir. Bağlantılı işlemde toplam, son fişin tarihindeki eşikle karşılaştırılır. 11845 sayılı Karar geçiş hükmü içermez; fiş tarihi esas alınır.
 - **Tek fiş eşiği aşarsa** fiş, kimlik alanları eksiksiz olmadan **kapanmaz** (md. 5/2, md. 22). Bu mevzuatın açık hükmüdür; yönetici bypass'ı yoktur. Müşterisiz fiş eşiği aşamaz.
 - **Bağlantılı işlem — uyarı, zorlama yok.** Mevzuat bağlantılı işlemlerin toplanmasını ister ama süre vermez ve neyin bağlantılı olduğunu işlemin niteliğine bırakır (MASAK SSS 44). Bu yüzden yazılım sabit bir süre dayatmaz: müşterinin aynı mahiyetteki (satış↔satış, alım↔alım) önceki fişleriyle toplam eşiğe ulaşıyorsa satıcıya bu fişleri listeleyip **"Bu işlemler bağlantılı mı?"** diye sorar. Satıcı "evet" derse kimlik zorunlu olur (md. 5/1-b); "hayır" derse fiş kapanır ve cevap kaydedilir. Uyarının geriye kaç gün baktığı yalnız bir ekran ayarıdır, yasal bir süre olarak sunulmaz.
 
@@ -403,6 +427,7 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
   - Fiş kapanmaz; satıcı yalnız "Bu işlem için yönetici onayı gerekiyor" görür — liste adı geçmez (ŞİB gizliliği, md. 29/2).
   - İşletme sahibi inceleme ekranında müşteri ile liste kaydını yan yana görür ve karar verir: **yanlış eşleşme** (gerekçe zorunlu, 8 yıl saklanır) ya da **gerçek eşleşme**.
   - Gerçek eşleşmede işlem yapılmaz (6415 md. 10, 13/1). Ekran ŞİB'i (SK-35) 10 iş günü içinde MASAK Online'dan göndermeyi hatırlatır; müşterinin cari bakiyesi varsa md. 12/3'teki **30 günlük** alacak/borç bildirimini de hatırlatır.
+  - **A bölümü (BM Güvenlik Konseyi) eşleşmesinde süre "ivedilikle"dir.** MASAK Genel Tebliği Sıra No: 34 md. 5 (RG 23.09.2026), BM listesindeki kişinin yapmak istediği işlemin *"ivedilikle Başkanlığa bildirilmesine ve ertelenmesine"* yönelik tedbirleri yükümlüye yükler; fiş zaten kapanmaz (erteleme). Gerçek eşleşme A bölümündense inceleme ekranı 10 iş günü yerine **"ivedilikle MASAK'a bildirin"** der; bildirimi işletme yapar. Tebliğ gün sayısı ve kanal yazmaz ([Açık sorular](#açık-sorular--sahip-kararı), 6).
   - Müşteriye yapılacak ödemelerde nakit seçeneği kapanır (md. 13/5).
 
 ### 4. KNSK
@@ -462,6 +487,7 @@ Mevzuat istemediği ya da risk getirdiği için:
 - Kimlik görüntüsünü zorunlu tutmak (isteğe bağlı seçenektir, varsayılan kapalı).
 - Bağlantılı işlem için sabit bir gün sayısı dayatmak (mevzuatta yok).
 - MASAK verisi için açık rıza ya da SMS onayı.
+- SMS OTP ile imzasız kimlik tespiti (md. 16 yalnız finansal kuruluşlar içindir; kuyumcuda imza zorunlu).
 - Kimlik verisini S3'e, CDN'e, loglara ya da AI sağlayıcılarına göndermek.
 - Satıcıya ya da müşteriye "MASAK listesi", "şüpheli işlem" ifadesi göstermek.
 
@@ -472,13 +498,14 @@ Mevzuat istemediği ya da risk getirdiği için:
 Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
 bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır, varsayılan kapalı.
 
-Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak beş yorum:
+Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak altı yorum:
 
 1. Kuyumcu carisinin "sürekli iş ilişkisi" sayılmadığı.
 2. Takas fişinde işlem tutarının iki taraftan büyüğü olarak alınması.
 3. Aynı müşterinin her eşik üstü işleminde kimliğin aslının yeniden görülüp imzanın yeniden alınması. Kuyumcuda sürekli iş ilişkisi olmadığından yönetmelik metni her eşik üstü işlemi ayrı bir kimlik tespiti olarak okuyor; kayıtlı bilgiler yeniden yazılmaz, yalnız teyit edilir.
 4. Yasaklı listesindeki gecikme: (a) Gazete ile MASAK sitesi arasındaki, bizim dışımızdaki sürenin kuyumcuya yüklenmemesi (6415 md. 15/1 "ihmal veya gecikme"); (b) MASAK'ın sitesine ulaşılamadığında satışa izin verilmesi ve eski yerel listeyle yapılan taramanın "devamlı izleme" için yeterli sayılması.
 5. Uyum Yön. md. 32/A-2'deki *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"*nin kapsamı: ilişkisi kapanmış (cari, emanet ve açık işi olmayan) eski müşterilerin liste değişince yeniden taranmasını zorunlu saymıyoruz; gerekçe 6415 md. 12/3 ve 13/1'in yalnız elde malvarlığı ya da alacak-borç bulunan kişiyi konu alması ve kuyumcuda sürekli iş ilişkisi bulunmamasıdır.
+6. MASAK Genel Tebliği Sıra No: 34'ün (23.09.2026) kuyumcuya uygulanması. Tebliğ yükümlüyü Tedbirler Yön. md. 4'te sayılanlar olarak tanımlar (md. 3) ve kuyumcu md. 4/1-k'dadır; tebliğ kuyumcuyu ayrıca anmaz, bildirim için gün sayısı ve kanal yazmaz, yalnız *"ivedilikle"* der. Okuma: A bölümü eşleşmesinde işlem ertelenir ve MASAK'a derhal bildirilir; kanal (MASAK Online ŞİB mi, başka bir yol mu) ve "ivedilikle"nin pratikte ne kadar olduğu MASAK'a ya da avukata sorulur.
 
 ---
 
@@ -495,6 +522,7 @@ Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak beş yorum:
 - 5549 md. 14 — **adli:** ŞİB gizliliğinin ihlali, bilgi-belge vermeme, saklama ve ibraz ihlali → **1–3 yıl hapis** ve 5.000 güne kadar adli para cezası.
 - 6415 md. 15 — dondurma kararının gereğini yerine getirmeme **6 ay–2 yıl**; dondurulan kişiye bilerek fon sağlama ya da finansal hizmet verme **1–3 yıl**; tüzel kişiye ayrıca 10.000–2.000.000 TL idari para cezası (kanundaki taban).
 - 7262 md. 5/3 — kitle imha silahları kapsamındaki dondurma kararının gereğini yerine getirmeme **6 ay–2 yıl**.
+- 5549 md. 19/A — Bakan'ın şüpheli işlemi **7 iş günü** askıya alma yetkisi; askıya alınan işlemi karara aykırı gerçekleştirene **işlem tutarı kadar**, en az **50.000 TL** idari para cezası (md. 19/A/3). MASAK Genel Tebliği Sıra No: 34 md. 5 bu maddeyi başta anar.
 - KVKK md. 18 (kanundaki taban tutarlar; her yıl yeniden değerlenir):
   - aydınlatma 5.000–100.000 TL
   - veri güvenliği 15.000–1.000.000 TL
@@ -505,10 +533,13 @@ Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak beş yorum:
 
 ## Kaynaklar
 
-Hepsi 25.09.2026'da açılıp okundu.
+Hepsi 25.09.2026'da açılıp okundu; Resmî Gazete kaynakları 8.10.2026'da.
+
+- [Resmî Gazete, 7 Ekim 2026, sayı 33393 — 11845 sayılı Cumhurbaşkanı Kararı ve ekindeki Tedbirler Yönetmeliği değişikliği](https://www.resmigazete.gov.tr/eskiler/2026/10/20261007-9.pdf) — eşik 370.000 TL, md. 16, 24, 24/A, 38/3
+- [MASAK Genel Tebliği (Sıra No: 34)](https://www.resmigazete.gov.tr/eskiler/2026/09/20260923-2.htm) — RG 23.09.2026, sayı 33379; BM Güvenlik Konseyi listeleri
 
 - [5549 sayılı Suç Gelirlerinin Aklanmasının Önlenmesi Hakkında Kanun](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5549.pdf)
-- [Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik](https://www.mevzuat.gov.tr/MevzuatMetin/21.5.200713012.pdf) (13.02.2026 değişikliği işlenmiş metin)
+- [Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik](https://www.mevzuat.gov.tr/MevzuatMetin/21.5.200713012.pdf) (7.10.2026 değişikliği işlenmiş metin)
 - [Yükümlülüklere Uyum Programı Hakkında Yönetmelik](https://mevzuat.gov.tr/File/GeneratePdf?mevzuatNo=12426&mevzuatTur=KurumVeKurulusYonetmeligi&mevzuatTertip=5) — md. 32/A
 - [Uyum Yönetmeliği değişikliği, RG 25.12.2024 — md. 10 ve md. 13](https://www.alomaliye.com/2024/12/25/suc-gelirlerinin-aklanmasinin-ve-terorun-finansmaninin-onlenmesi-uyum-degisiklik-25-12-2024/)
 - [6415 sayılı Terörizmin Finansmanının Önlenmesi Hakkında Kanun](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6415.pdf)

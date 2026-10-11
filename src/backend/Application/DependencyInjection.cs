@@ -23,6 +23,10 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(LoggingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(TenantValidationBehaviour<,>));
+            cfg.AddOpenBehavior(typeof(SortValidationBehaviour<,>));
+            // After the two refusals that need no rates, and before anything that could read one: the
+            // pin has to land ahead of the first read of the rate copy, or it throws.
+            cfg.AddOpenBehavior(typeof(RateLockBehaviour<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));
@@ -73,9 +77,22 @@ public static class DependencyInjection
         // Opens a shop's ikas secret for one call — scoped, over the request's (or the run's) DbContext.
         services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
 
-        // Invoicing the online orders: the owner's button and the automatic run share the issuer.
+        // Invoicing: one issuer for every sale — an online order's or a fiş's, by a button or by the automatic run.
+        services.AddScoped<Invoicing.Common.InvoiceIssuer>();
+        services.AddScoped<Invoicing.Common.InvoiceFiles>();
+        services.AddScoped<Invoicing.Common.InvoicingSettingsService>();
+
+        // The platform's side of a shop's invoicing: the mode and the PayFlex account, set by an admin for another shop.
+        services.AddScoped<TenantInvoicing.Common.TenantInvoicingService>();
+
+        // The online orders' side of it: an order read from ikas and figured, and its invoice written back there.
+        services.AddScoped<
+            Invoicing.Common.IChannelInvoiceRecorder,
+            Marketplace.Invoicing.Common.IkasInvoiceRecorder
+        >();
+        services.AddScoped<Sales.Invoicing.Common.SaleInvoiceReader>();
+        services.AddScoped<Sales.Invoicing.Common.SaleInvoiceBadges>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
-        services.AddScoped<Marketplace.Invoicing.Common.InvoicingSettingsService>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();

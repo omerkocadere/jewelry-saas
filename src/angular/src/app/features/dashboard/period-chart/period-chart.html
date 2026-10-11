@@ -1,0 +1,12 @@
+<app-chart-card [config]="chartConfig()">
+  <!-- On the card it drives and nowhere else: the table above prints every measure at once, so this
+       is the one block on the report that has to be told which to draw. -->
+  <app-selector-field
+    chartLead
+    class="mb-3"
+    labelId="period-chart-metric"
+    [label]="t('reports.metricLabel')"
+    [options]="metricOptions()"
+    [(value)]="metric"
+  />
+</app-chart-card>

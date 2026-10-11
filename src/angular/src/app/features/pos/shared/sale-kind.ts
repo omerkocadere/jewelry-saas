@@ -41,8 +41,8 @@ export function kindOfProduct(
 export function kindOfValuable(kind: ValuableKind): SaleKind | null {
   switch (kind) {
     case 'GoldCoin':
-    case 'ScrapGold':
-    case 'GoldBar':
+    case 'Gold':
+    case 'GoldJewelry':
       return 'Gold';
     case 'SilverBar':
       return 'Silver';

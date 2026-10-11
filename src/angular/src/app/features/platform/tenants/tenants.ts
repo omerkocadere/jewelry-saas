@@ -29,6 +29,7 @@ import { TagModule } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 import { CreateTenantDialog } from './create-tenant-dialog/create-tenant-dialog';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
+import { TenantInvoicingDialog } from './tenant-invoicing/tenant-invoicing-dialog';
 
 @Component({
   selector: 'app-tenants',
@@ -52,6 +53,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     SubscriptionView,
     Card,
     FilterPanel,
+    TenantInvoicingDialog,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
@@ -111,6 +113,10 @@ export class Tenants {
   editDialogVisible = signal(false);
   tenantUsersDialogVisible = signal(false);
   subscriptionDialogVisible = signal(false);
+  /** A tenant's invoicing — its mode and PayFlex account, which only the platform sets. */
+  protected readonly invoicingDialogVisible = signal(false);
+  /** The tenant the invoicing dialog is mounted for: kept until the dialog has closed, so it reads afresh each time. */
+  protected readonly invoicingTenant = signal<TenantDto | null>(null);
   selectedTenant = signal<TenantDto | null>(null);
 
   // Enriched tenant rows for the table
@@ -156,6 +162,16 @@ export class Tenants {
   openSubscriptionDialog(tenant: TenantDto): void {
     this.selectedTenant.set(tenant);
     this.subscriptionDialogVisible.set(true);
+  }
+
+  openInvoicing(tenant: TenantDto): void {
+    this.invoicingTenant.set(tenant);
+    this.invoicingDialogVisible.set(true);
+  }
+
+  /** Let go of the tenant once the panel is out — unless the row was tapped again while it was leaving. */
+  protected invoicingClosed(): void {
+    if (!this.invoicingDialogVisible()) this.invoicingTenant.set(null);
   }
 
   deleteTenant(tenant: TenantDto): void {

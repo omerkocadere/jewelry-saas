@@ -57,7 +57,11 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
 
 /**
  * Each leaf the plan lacks the module of, locked — shown, so the shop sees what it could add. A row
- * without a module of its own takes its group's. Group headers are never locked themselves.
+ * without a module of its own takes its group's.
+ *
+ * A heading whose every row is locked is locked with them, and drawn as that one row: a heading that
+ * kept its chevron over four locked rows read as something to open, and opened on nothing. A heading
+ * with one row that still opens stays a heading, its locked rows beside the open one.
  */
 function lockByPlan(
   rows: readonly NavRow[],
@@ -66,8 +70,14 @@ function lockByPlan(
 ): NavItem[] {
   return rows.map(({ module, children, ...item }): NavItem => {
     const own = module === undefined ? inherited : module;
-    if (children) return { ...item, children: lockByPlan(children, session, own) };
-    return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+    if (!children) {
+      return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+    }
+
+    const under = lockByPlan(children, session, own);
+    return under.every((row) => row.unavailable)
+      ? { ...item, unavailable: 'module' }
+      : { ...item, children: under };
   });
 }
 
@@ -105,9 +115,11 @@ export function getMenuItems(
   // Yönetim (stores, users, subscription), which every plan keeps, the online orders, and the platform.
   // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
 
+  // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
+  // shortcuts (`Home` branches on role), so the row is named for the screen its reader lands on.
   const home: NavRow = {
     id: 'home',
-    label: t('nav.home'),
+    label: session.isTenantAdmin() ? t('nav.today') : t('nav.home'),
     icon: 'pi pi-home',
     routerLink: '/home',
   };
@@ -141,25 +153,17 @@ export function getMenuItems(
               description: t('nav.desc.ikas'),
               routerLink: '/marketplace/ikas',
             },
-            // Invoicing those orders is the owner's to set up, as the endpoints say.
-            ...(session.isTenantAdmin()
-              ? [
-                  {
-                    id: 'marketplace-invoicing',
-                    label: t('nav.invoicingSettings'),
-                    icon: 'pi pi-file-edit',
-                    description: t('nav.desc.invoicingSettings'),
-                    routerLink: '/marketplace/invoicing',
-                  },
-                ]
-              : []),
           ],
         },
       ]
     : [];
 
   // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches all three; only the plan can lock them.
+  // role reaches those three; only the plan can lock them.
+  //
+  // Under them, for whoever manages the store, the two jobs done on the same shelves every day: moving
+  // pieces between stores and counting them. They sit with the counter rather than further down because
+  // they are reached as often as the sale is.
   const counter: NavRow[] = [
     {
       id: 'products',
@@ -182,12 +186,6 @@ export function getMenuItems(
       description: t('nav.desc.pos'),
       routerLink: '/pos',
     },
-  ];
-
-  const items: NavRow[] = [
-    // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
-    // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
-    // for sale before anything can be rung up.
     ...(session.canManageStore()
       ? [
           {
@@ -204,6 +202,45 @@ export function getMenuItems(
             description: t('nav.desc.inventory'),
             routerLink: '/inventory',
           },
+        ]
+      : []),
+  ];
+
+  // What the day took AND what it earned, on one row, because they are one question asked twice
+  // over the same documents. They used to be two: the takings any role could reach, and a profit
+  // report that shipped with no menu entry at all and so was never opened once.
+  const daySummary: NavRow = {
+    id: 'day-summary',
+    label: t('nav.daySummary'),
+    icon: 'pi pi-chart-bar',
+    description: t('nav.desc.daySummary'),
+    routerLink: '/sales/summary',
+  };
+
+  // The owner's long views. Admin only, matching their endpoints: drawn for a seller they would be
+  // rows that bounce them, and a menu that lists what an account cannot open is a menu it stops
+  // reading.
+  const ownerReports: NavRow[] = [
+    {
+      id: 'sales-analysis',
+      label: t('nav.salesAnalysis'),
+      icon: 'pi pi-chart-line',
+      description: t('nav.desc.salesAnalysis'),
+      routerLink: '/reports/sales',
+    },
+    {
+      id: 'stock-report',
+      label: t('nav.stockReport'),
+      icon: 'pi pi-box',
+      description: t('nav.desc.stockReport'),
+      routerLink: '/reports/stock',
+    },
+  ];
+
+  const items: NavRow[] = [
+    // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only.
+    ...(session.canManageStore()
+      ? [
           {
             id: 'ai-studio',
             label: t('nav.aiStudio'),
@@ -211,12 +248,19 @@ export function getMenuItems(
             description: t('nav.desc.aiStudio'),
             routerLink: '/ai-studio',
           },
-          // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
-          // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
+        ]
+      : []),
+    // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
+    // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
+    ...(session.isTenantAdmin()
+      ? [
           {
             id: 'invoices',
             label: t('nav.invoices'),
             icon: 'pi pi-file-edit',
+            description: t('nav.desc.invoices'),
+            routerLink: '/invoices',
+            module: null,
           },
         ]
       : []),
@@ -245,21 +289,45 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
-    // What the day took AND what it earned, on one row, because they are one question asked twice
-    // over the same documents. They used to be two: the takings any role could reach, and a profit
-    // report that shipped with no menu entry at all and so was never opened once.
+    // Goods bought by weight from a workshop or a wholesaler, under the fişler: what the shop sold,
+    // then what it bought. Reached far less often than the rows above it, so it no longer heads a
+    // block. TenantAdmin and StockOfficer only, and for a reason of its own: a purchase says what the
+    // shop paid, which is withheld from the counter everywhere else.
+    ...(session.canManageStore()
+      ? [
+          {
+            id: 'stock-purchases',
+            label: t('nav.stockPurchases'),
+            icon: 'pi pi-truck',
+            description: t('nav.desc.stockPurchases'),
+            routerLink: '/stock-purchases',
+          },
+        ]
+      : []),
+    // The reports, under one heading for the account that has more than one of them. The owner's
+    // panel at /home is the short form of all three; these are where each is read in full.
+    //
+    // A seller has only the first, and gets it as a row rather than as a group of one: a heading to
+    // open, to find a single screen under it, is a tap that buys nothing at closing time.
+    ...(session.isTenantAdmin()
+      ? [
+          {
+            id: 'reports-group',
+            label: t('nav.reportsGroup'),
+            icon: 'pi pi-chart-bar',
+            children: [daySummary, ...ownerReports],
+          },
+        ]
+      : [daySummary]),
+    // The cards and their accounts under one heading. Grouping is not cosmetic here: this list ran
+    // to fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
+    //
+    // A wholesaler or a workshop is not a customer, so the suppliers have a row of their own and the
+    // heading over both is the word that holds both. A seller is served no supplier's card anywhere:
+    // their group holds customers alone, and keeps the customers' name.
     {
-      id: 'day-summary',
-      label: t('nav.daySummary'),
-      icon: 'pi pi-chart-bar',
-      description: t('nav.desc.daySummary'),
-      routerLink: '/sales/summary',
-    },
-    // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
-    // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
-    {
-      id: 'customers-group',
-      label: t('nav.customersGroup'),
+      id: 'counterparties-group',
+      label: t(session.canManageStore() ? 'nav.cardsGroup' : 'nav.customersGroup'),
       icon: 'pi pi-users',
       children: [
         {
@@ -269,19 +337,30 @@ export function getMenuItems(
           description: t('nav.desc.customers'),
           routerLink: '/customers',
         },
+        ...(session.canManageStore()
+          ? [
+              {
+                id: 'suppliers',
+                label: t('nav.suppliers'),
+                icon: 'pi pi-building',
+                description: t('nav.desc.suppliers'),
+                routerLink: '/suppliers',
+              },
+            ]
+          : []),
         {
-          id: 'customer-balances',
+          id: 'counterparty-balances',
           label: t('nav.currentAccounts'),
           icon: 'pi pi-wallet',
           description: t('nav.desc.currentAccounts'),
-          routerLink: '/customers/balances',
+          routerLink: '/counterparties/balances',
         },
         {
-          id: 'customer-tags',
-          label: t('nav.customerTags'),
+          id: 'counterparty-tags',
+          label: t('nav.counterpartyTags'),
           icon: 'pi pi-tags',
-          description: t('nav.desc.customerTags'),
-          routerLink: '/customers/tags',
+          description: t('nav.desc.counterpartyTags'),
+          routerLink: '/counterparties/tags',
         },
       ],
     },
@@ -296,6 +375,14 @@ export function getMenuItems(
           icon: 'pi pi-inbox',
           description: t('nav.desc.myVaults'),
           routerLink: '/my-vault',
+        },
+        {
+          // Every kasa's history in one list — the way in for an owner who asks "what happened today".
+          id: 'vault-movements',
+          label: t('nav.vaultMovements'),
+          icon: 'pi pi-list',
+          description: t('nav.desc.vaultMovements'),
+          routerLink: '/my-vault/all',
         },
         {
           id: 'vault-transfers',
@@ -365,8 +452,6 @@ export function getMenuItems(
           description: t('nav.desc.vaultManagement'),
           routerLink: '/my-vault/manage',
         },
-        // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
-        // the first menu item, so a second link to it would point at where they already are.
         {
           id: 'admin-category-margins',
           label: t('nav.categoryMargins'),
@@ -387,6 +472,15 @@ export function getMenuItems(
           icon: 'pi pi-desktop',
           description: t('nav.desc.priceScreens'),
           routerLink: '/admin/price-screens',
+        },
+        // How the shop invoices — a counter's fiş and an online order alike, so on every plan.
+        {
+          id: 'admin-invoicing',
+          label: t('nav.invoicingSettings'),
+          icon: 'pi pi-file-edit',
+          description: t('nav.desc.invoicingSettings'),
+          routerLink: '/admin/invoicing',
+          module: null,
         },
         {
           id: 'admin-subscription',

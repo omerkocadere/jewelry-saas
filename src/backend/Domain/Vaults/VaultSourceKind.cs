@@ -37,4 +37,16 @@ public enum VaultSourceKind
     /// of them has a ledger entry on the other side to reconcile against.
     /// </remarks>
     CurrentAccountEntry = 4,
+
+    /// <summary>Goods taken in by weight from a workshop or a wholesaler (mal alış).</summary>
+    StockPurchase = 5,
+
+    /// <summary>
+    /// A piece barcoded out of the drawer's unbarcoded goods. The source id is the product's.
+    /// </summary>
+    /// <remarks>
+    /// One transaction per piece, so a drawer's history can say which label took which grams — the
+    /// question a short count of unbarcoded goods sends a jeweler there to ask.
+    /// </remarks>
+    Product = 6,
 }

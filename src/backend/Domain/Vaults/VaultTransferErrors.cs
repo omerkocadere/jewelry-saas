@@ -15,27 +15,6 @@ public static class VaultTransferErrors
     );
 
     /// <summary>
-    /// The two drawers belong to different stores.
-    /// </summary>
-    /// <remarks>
-    /// Value crossing between branches is a physical journey somebody makes, and settling it as a
-    /// drawer transfer would let a shop move metal between towns with one tap and no record of the
-    /// trip. Until that flow exists, refusing is the honest answer.
-    /// </remarks>
-    public static readonly Error CrossStore = Error.Validation(
-        "VaultTransfer.CrossStore",
-        "Both vaults must belong to the same store."
-    );
-
-    /// <summary>
-    /// This shop only lets a manager start a transfer, and the caller is not one.
-    /// </summary>
-    public static readonly Error PermissionRequired = Error.Forbidden(
-        "VaultTransfer.PermissionRequired",
-        "Only a manager may start a vault transfer in this tenant."
-    );
-
-    /// <summary>
     /// Already accepted, refused or taken back. A state conflict rather than a not-found: the row is
     /// right there, it just is not pending any more.
     /// </summary>
@@ -45,8 +24,8 @@ public static class VaultTransferErrors
     );
 
     /// <summary>
-    /// Whoever started a transfer cannot be the one who accepts it — that is the entire point of a
-    /// mode that asks for approval. Admins are exempt: they are who the rule is enforced on behalf of.
+    /// Whoever started a transfer cannot be the one who accepts it — that is the entire point of asking
+    /// the receiving side. Admins are exempt: they are who the rule is enforced on behalf of.
     /// </summary>
     public static readonly Error SelfReview = Error.Forbidden(
         "VaultTransfer.SelfReview",

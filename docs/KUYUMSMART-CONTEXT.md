@@ -59,7 +59,7 @@ Altın ürünlerin güncel satış fiyatı; canlı altın kuru, ayar, gram, iş�
 
 #### Fiyat Ekranı (TV)
 
-Mağazadaki TV'de kuyumcunun **kendi alış ve satış fiyatlarını** gösteren canlı ekran: gram altın, 22 ve 14 ayar külçe, 8–24 ayar arası hurda/bilezik ayarları, çeyrekten gremseye sarrafiye ve gram gümüş — hangilerinin görüneceğini kuyumcu seçer. Fiyatlar tezgâhtaki satış ekranıyla aynı hesaptan gelir, yani ekrandaki fiyat kasadaki fiyatın aynısıdır; kur değiştikçe saniyeler içinde güncellenir. Bağlantı ya da kur verisi kesilirse ekran eski rakamı göstermez, "Güncel fiyat için lütfen sorunuz" yazar. TV'ye giriş yapılmaz: TV tarayıcısında açılan ekrandaki 6 haneli kod telefondan girilerek mağazaya bağlanır. Koyu/açık tema, kayan duyuru yazısı ve mağaza logosu; yatay ve dikey ekranda çalışır. Döviz (USD, EUR) varsayılan olarak kapalıdır; kuyumcu yasal uyarıyı onaylayarak açar. Ons fiyatı gösterilmez.
+Mağazadaki TV'de kuyumcunun **kendi alış ve satış fiyatlarını** gösteren canlı ekran: has altın, gram altın, 22 ve 14 ayar, çeyrekten beşibirliğe eski ve yeni sarrafiye ve gram gümüş; 8–24 ayar arası öteki ayarlar da eklenebilir — hangilerinin görüneceğini kuyumcu seçer. Fiyatlar tezgâhtaki satış ekranıyla aynı hesaptan gelir, yani ekrandaki fiyat kasadaki fiyatın aynısıdır; kur değiştikçe saniyeler içinde güncellenir. Bağlantı ya da kur verisi kesilirse ekran eski rakamı göstermez, "Güncel fiyat için lütfen sorunuz" yazar. TV'ye giriş yapılmaz: TV tarayıcısında açılan ekrandaki 6 haneli kod telefondan girilerek mağazaya bağlanır. Koyu/açık tema, kayan duyuru yazısı ve mağaza logosu; yatay ve dikey ekranda çalışır. Döviz (USD, EUR) varsayılan olarak kapalıdır; kuyumcu yasal uyarıyı onaylayarak açar. Ons fiyatı gösterilmez.
 
 #### Stok ve Ürün Yönetimi
 
@@ -79,7 +79,7 @@ QR kodu, barkod, ürün kodu, ayar ve ağırlık tek etikette. PDF termal (A4/A5
 
 #### Satış Kaydı
 
-Her satışta fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı olarak kaydedilir. Metal fiyatı sonradan değişse de, personel ayrılsa da kayıt bozulmaz. **Kapsam sınırı:** kayıt **ürün bazlıdır** — ürün satıldı olarak işaretlenir ve satış bilgisi o üründe kalıcılaşır. Çok kalemli tek satış belgesi (fiş), müşteriye bağlama, çoklu tahsilat ve müşteriden alım yol haritasındadır.
+Her satış bir **fiştir**: çok kalemli tek belge — barkodlu ürünler, çekmeceden satılan çeyrek, gram altın ve gümüş külçe, müşteriden alınan altın ve döviz — müşteriye bağlanabilir, nakit, kart, havale, altın ve veresiyeyle karışık tahsil edilir. Fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı olarak kaydedilir; metal fiyatı sonradan değişse de, personel ayrılsa da kayıt bozulmaz. Tedarikçiden mal alımı (stok alımı) da kasaya ve tedarikçinin cari hesabına aynı şekilde işlenir.
 
 #### Çoklu Mağaza / Şube
 
@@ -146,7 +146,7 @@ Satış raporları: hangi mağaza kaç ürün sattı, kim, kaç gram, hangi tari
 
 **Analiz paneli.** Raporlar liste çıktısıyla sınırlı değil; panel karar üreten görünümler taşır:
 
-- **Nabız** — günlük/haftalık/aylık has altın ve adet hızı, son 30 günün ortalamasına göre yüzde sapma, günün en çok satan kişisi ve kategorisi.
+- **Bugün** — bugün, bu hafta ya da bu ay mağazada ne oldu: ciro, satılan has ve adet — barkodlu ürünler ile çekmeceden satılan çeyrek, gram altın ve gümüş külçe birlikte; dün, geçen haftanın aynı günü ve normal tempoyla yan yana. Ardından dönemin kategori, ayar, satıcı ve mağaza dökümü, satılanların tek tek listesi, kasadan geçen para ve mal, kesilen faturalar ve dönemin kazancı. Takvimden geçmiş bir gün seçilince aynı sayfa o günün sonu itibarıyla okunur.
 - **Satış trendi** — son 12 ay, bir önceki yılın aynı aylarıyla üst üste; gram ya da adet, haftalık ya da aylık.
 - **Aylık kırılım** — aynı grafik kategori, satıcı ve mağaza kırılımına çevrilir.
 - **Satış takvimi** — bir yılın her günü yoğunluk haritası olarak; en iyi gün, hafta ve ay rekorlarıyla.
@@ -277,7 +277,7 @@ LinkedIn Sayfa Detayları:
 
 **Yakın dönem:** AI içerik üretimi (fotoğraftan otomatik ürün açıklaması ve sosyal medya metni) · Facebook/Instagram/X'e doğrudan paylaşım · WhatsApp otomasyonu (bildirim, toplu duyuru, canlı kur push) · Trendyol/Hepsiburada/Etsy entegrasyonu · GBP para birimi · masraf takibi (giderin HAS altın karşılığı).
 
-**Orta dönem:** POS/kasa (hızlı satış, taksitli POS, müşteriden alım ve **KARMA usulü** satış+alış tek belge, gün sonu kasa denkliği, yeni nesil ÖKC — aggregator bulut API'siyle) · gelişmiş müşteri CRM — segmentasyon, kampanya, hatırlatma _(temel müşteri kaydı ve satış geçmişi zaten canlıdır)_ · yerleşik e-ticaret — sepet/checkout, sipariş→satış→fatura, SEO ürün sayfaları _(gezilebilir online katalog zaten canlıdır)_ · taksitli/layaway · tedarikçi ve alım yönetimi · online ödeme (Iyzico/Stripe/PayTR) · kâr-zarar ve mağaza pozisyon raporu · ürün bazlı fiyat geçmişi grafiği · Google/Meta reklam pikseli · muhasebe entegrasyonu (Logo/Mikro/SAP, e-defter, mali müşavir).
+**Orta dönem:** yeni nesil ÖKC (aggregator bulut API'siyle) _(fiş, müşteriden alım, satış+alış tek belge ve kasa sayımı zaten canlıdır)_ · gelişmiş müşteri CRM — segmentasyon, kampanya, hatırlatma _(temel müşteri kaydı ve satış geçmişi zaten canlıdır)_ · yerleşik e-ticaret — sepet/checkout, sipariş→satış→fatura, SEO ürün sayfaları _(gezilebilir online katalog zaten canlıdır)_ · taksitli/layaway · gelişmiş tedarikçi yönetimi _(stok alımı ve tedarikçi carisi zaten canlıdır)_ · online ödeme (Iyzico/Stripe/PayTR) · kâr-zarar ve mağaza pozisyon raporu · ürün bazlı fiyat geçmişi grafiği · Google/Meta reklam pikseli · muhasebe entegrasyonu (Logo/Mikro/SAP, e-defter, mali müşavir).
 
 **MASAK ve KVKK uyumu:** kuyumcunun yasal yükümlülükleri ve uygulama tasarımı → [compliance/MASAK-KVKK.md](compliance/MASAK-KVKK.md).
 

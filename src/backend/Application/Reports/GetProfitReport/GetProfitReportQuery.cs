@@ -24,11 +24,17 @@ namespace KuyumSmart.Application.Reports.GetProfitReport;
 /// `(VaultId, OccurredAt)`, which a store filter could not use. The by-store ranking below is
 /// unaffected — a breakdown and a filter are different questions.
 /// </param>
-public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = null, int? VaultId = null)
-    : IQuery<ProfitReportDto>,
-        ICacheableQuery,
-        ITenantScoped,
-        ISaleFilter
+/// <param name="StoreId">
+/// Optional store filter — the owner's panel's, which is narrowed to a branch and has no drawer picker.
+/// Applied on top of the reachable drawers, which still drive the index: it narrows what they found by
+/// the store each fiş was sealed with, and widens nothing.
+/// </param>
+public sealed record GetProfitReportQuery(
+    DateOnly? From = null,
+    DateOnly? To = null,
+    int? VaultId = null,
+    int? StoreId = null
+) : IQuery<ProfitReportDto>, ICacheableQuery, ITenantScoped, IOpenToSuperAdmin, ISaleFilter
 {
     /// <summary>
     /// Written by hand, and every filter is in it. The interface default is <c>GetType().Name</c>,
@@ -42,7 +48,7 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     /// totals and rankings under today's heading, with the payload's own From/To disagreeing with the
     /// filter on screen.
     /// </remarks>
-    string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{VaultId}";
+    string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{VaultId}:{StoreId}";
 
     /// <summary>
     /// Shorter than the 30-minute default: this is a shop owner watching the day, and a sale rung up
@@ -59,7 +65,7 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
     /// <summary>Never narrowed to one customer: the question is what the shop made, from anyone.</summary>
-    int? ISaleFilter.CustomerId => null;
+    int? ISaleFilter.CounterpartyId => null;
 
     /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
     string? ISaleFilter.SearchTerm => null;
@@ -118,7 +124,8 @@ internal sealed class GetProfitReportQueryHandler(
             // Drawer, dates and completed-only all travel in the filter — the same one the fiş list,
             // the export and the day summary use, so none of the four can disagree about which
             // fişler a day holds. `reachable` is what keeps a seller out of another branch's figures.
-            .ApplySaleFilters(filter, reachable, context.Customers);
+            .ApplySaleFilters(filter, reachable, context.Counterparties)
+            .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and
         // two aggregates racing on one connection fail in ways that look like data problems.

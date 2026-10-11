@@ -38,13 +38,15 @@ public class VaultTransactionIndexTests
             { typeof(VaultMovement), ["VaultTransactionId", "VaultId"], [], null, false },
             // The type filter.
             { typeof(VaultMovement), ["VaultId", "MovementType", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
+            // The person filter and its picker.
+            { typeof(VaultMovement), ["VaultId", "ActorId", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
             // The date filter, and the Kasa card's clock.
             { typeof(VaultMovement), ["VaultId", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
-            // The valuable filter.
+            // The valuable filter, and the running balance's range: the quantity rides in the index.
             {
                 typeof(VaultMovement),
                 ["VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"],
-                ["VaultTransactionId", "MovementType", "TenantId"],
+                ["VaultTransactionId", "MovementType", "Quantity", "TenantId"],
                 null,
                 false
             },
@@ -99,7 +101,7 @@ public class VaultTransactionIndexTests
         // ToQueryString throws on anything EF would evaluate on the client, so reaching the text at
         // all says the whole thing translated.
         var sql = GetVaultTransactionsQueryHandler
-            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5 })
+            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5 }, [5])
             .Skip(20)
             .Take(10)
             .ToQueryString();
@@ -128,7 +130,8 @@ public class VaultTransactionIndexTests
                     MovementType = VaultMovementType.SaleTender,
                     From = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero),
                     OrderBy = GetVaultTransactionsQuery.OldestFirst,
-                }
+                },
+                [5]
             )
             .ToQueryString();
 
@@ -150,7 +153,8 @@ public class VaultTransactionIndexTests
                 {
                     VaultId = 5,
                     To = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero),
-                }
+                },
+                [5]
             )
             .ToQueryString();
 

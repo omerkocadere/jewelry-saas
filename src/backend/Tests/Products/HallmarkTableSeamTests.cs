@@ -67,9 +67,8 @@ public class HallmarkTableSeamTests
     }
 
     [Fact]
-    public void TheBarSubsets_AreTheSameOnBothSidesOfTheWire()
+    public void TheSilverBarSubset_IsTheSameOnBothSidesOfTheWire()
     {
-        AssertSameSet("GOLD_BAR_KARATS", KaratFineness.GoldBarKarats);
         AssertSameSet("SILVER_BAR_KARATS", KaratFineness.SilverBarKarats);
     }
 

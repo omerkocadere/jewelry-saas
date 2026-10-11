@@ -67,15 +67,17 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 /**
- * Metal weights render at exactly two decimals app-wide.
+ * Metal grams render at exactly two decimals app-wide — a weighed gram and a has gram alike.
+ *
+ * <p>This is how a has figure <i>reads</i>, not how it is held: the backend computes and stores fine
+ * grams at three decimals (`ValuationMath.FineGramsOf`, `(12,3)`) and the client keeps summing and
+ * comparing those untouched figures. Only the printed face is rounded, so a column of has can differ
+ * from its printed total by 0,01 — the same way a column of lira does.</p>
  *
  * Exported as the raw `digitsInfo` because a couple of callers feed it to `DecimalPipe` rather than
  * formatting through {@link formatGrams} — `SummaryCard` picks a format per value kind.
  */
 export const GRAM_DIGITS_INFO = '1.2-2';
-
-/** Fine metal: three decimals, always — see {@link formatFineGrams}. */
-export const FINE_GRAM_DIGITS_INFO = '1.3-3';
 
 /**
  * True when a value is a number worth printing.
@@ -89,41 +91,26 @@ export function isFiniteAmount(value: number | null | undefined): value is numbe
   return value != null && Number.isFinite(value);
 }
 
-/** Grams of metal: `14,20`. The unit itself is the caller's to append. */
+/** Grams of metal, weighed or fine: `14,20`. The unit itself is the caller's to append. */
 export function formatGrams(value: number, locale: string): string {
   return formatNumber(value, locale, GRAM_DIGITS_INFO);
 }
 
 /**
- * Fine-metal grams at three decimals: `14,203`.
+ * The smallest has figure that still prints as something other than zero — 0,005 g rounds up to
+ * "0,01" — less half a milligram.
  *
- * <p>Distinct from {@link formatGrams} on purpose. A weighed gram is what the scale reads, and a
- * jeweler's scale reads two decimals — but a <i>fine</i> gram is the product of a weight and a
- * milyem, so its third decimal is real and is what the ledger stores. Printing a metal residual at
- * two would round away a figure the customer is owed.</p>
- *
- * <p><b>Always three, never two-to-three.</b> A minimum of two dropped the digit exactly where it
- * looked most wrong: a cost of 1,370 has printed as "1,37" beside a target of "1,781", so the column
- * did not line up and the figure the jeweler had worked out by hand was not the figure on screen.
- * The trailing zero is not padding here — it is the precision the ledger holds.</p>
- */
-export function formatFineGrams(value: number, locale: string): string {
-  return formatNumber(value, locale, FINE_GRAM_DIGITS_INFO);
-}
-
-/**
- * Half a milligram — half of the last digit {@link FINE_GRAM_DIGITS_INFO} prints, so nothing that
- * would render as a non-zero figure is ever suppressed.
- *
- * <p>Bound to that precision rather than chosen: move the pipe to four decimals and this moves with
- * it. It had been spelled four times — twice as a bare literal — which is three places that would
- * have quietly kept the old floor.</p>
+ * <p>Fine grams arrive at three decimals, so every real figure is a whole number of milligrams and
+ * nothing lies between 0,004 (prints "0,00") and 0,005 (prints "0,01"). The half-milligram is for
+ * the double, not the ledger: 1,505 − 1,5 is 0,004999999999999893 in floating point, and a floor of
+ * exactly 0,005 would read that fiş as no movement while its card printed "0,01".</p>
  *
  * <p>What it is for: two has figures that both arrived rounded to three places subtract to exactly
- * zero in decimal and to something like 1e-16 in a double. Without a floor that residue reads as a
- * direction, and a card prints "+0,000 Has" — a gain of none, where the honest answer is none.</p>
+ * zero in decimal and to something like 1e-16 in a double, and a figure under the printed precision
+ * renders "0,00". Without a floor that residue reads as a direction, and a card prints "+0,00 Has" —
+ * a gain of none, where the honest answer is none.</p>
  */
-export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
+export const NEGLIGIBLE_FINE_GRAMS = 0.0045;
 
 /**
  * Moves the decimal point by `places`, through the number's own decimal spelling.
@@ -153,6 +140,14 @@ function shiftPoint(value: number, places: number): number {
  * purchase fiş's residual is negative and so is a losing fiş's profit, so the sign is folded out
  * first and back in after.</p>
  *
+ * <p><b>Normalised to fifteen significant digits first.</b> {@link shiftPoint} keeps a figure's
+ * decimal spelling exact, but the callers multiply before they round — a unit price by a quantity, a
+ * card line by its share — and the binary error is already in the product by then: 1.007 × 0,975 is
+ * `981.8249999999999` in a double, which rounds to 981,82 while the backend's `decimal` holds 981,825
+ * and writes 981,83. Fifteen digits is what a double always carries faithfully, and every product
+ * this app rounds — a four-decimal price by a two- or three-decimal quantity — fits in it, so the
+ * re-read lands on the decimal the server is working with and the residue past it is dropped.</p>
+ *
  * <p>Here rather than in the basket that first needed it: a fiş's has totals are the same kind of
  * figure, added on a different screen, and two copies of this rule are two chances for the counter
  * and the receipt to disagree in the third decimal.</p>
@@ -160,7 +155,7 @@ function shiftPoint(value: number, places: number): number {
 export function roundAwayFromZero(value: number, decimals: number): number {
   if (!Number.isFinite(value)) return value;
 
-  const shifted = shiftPoint(value, decimals);
+  const shifted = shiftPoint(Number(value.toPrecision(15)), decimals);
   const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
 
   return shiftPoint(rounded, -decimals);
@@ -199,6 +194,19 @@ export function compareEarningUnits(a: SettlementUnit, b: SettlementUnit): numbe
 }
 
 /**
+ * Rows that each earn in a unit, in the order {@link EARNING_UNITS} reads them — a new array, the
+ * caller's own left as it was.
+ *
+ * <p>Three screens each sorted their profit lines by hand with {@link compareEarningUnits}, and the
+ * one that forgets is the one where "Altın kârı" comes second.</p>
+ */
+export function byEarningUnit<T extends { readonly unit: SettlementUnit }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort((a, b) => compareEarningUnits(a.unit, b.unit));
+}
+
+/**
  * The unit a has figure in this register is written in.
  *
  * <p>The client half of `FineMetalExtensions.ToSettlementUnit`. The server says which register a
@@ -219,22 +227,24 @@ export function fineUnitKey(metal: MetalUnit): string {
   return `fineUnit.${metal}`;
 }
 
-/** A has figure with its metal: `1,714 has`, `5,000 has gümüş`. */
+/** A has figure with its metal: `1,71 has`, `5,00 has gümüş`. */
 export function formatFine(
   value: number,
   metal: MetalUnit,
   locale: string,
   t: TranslateFn,
 ): string {
-  return `${formatFineGrams(value, locale)} ${t(fineUnitKey(metal))}`;
+  return `${formatGrams(value, locale)} ${t(fineUnitKey(metal))}`;
 }
 
 /**
- * What something earned, signed, in its own unit: `+0,054 has`, `−5,000 has gümüş`, `+100,00 €`.
+ * What something earned, signed, in its own unit: `+0,05 has`, `−5,00 has gümüş`, `+100,00 €`.
  *
  * <p><b>The one spelling of a profit.</b> The fiş, the fiş list, the day's tiles and the rankings all
  * print through this, so a fiş's figure and the total it feeds cannot be written two ways. A plus is
  * written because a profit is read as a verdict; a minus comes from the formatter itself.</p>
+ *
+ * <p>Signed from {@link printedEarning}, never from the stored figure — see there.</p>
  */
 export function formatEarning(
   value: number,
@@ -242,11 +252,27 @@ export function formatEarning(
   locale: string,
   t: TranslateFn,
 ): string {
-  const sign = value > 0 ? '+' : '';
+  const shown = printedEarning(value);
+  const sign = shown > 0 ? '+' : '';
 
   return isMetalUnit(unit)
-    ? `${sign}${formatFine(value, unit, locale, t)}`
-    : `${sign}${formatMoney(value, locale, unit)}`;
+    ? `${sign}${formatFine(shown, unit, locale, t)}`
+    : `${sign}${formatMoney(shown, locale, unit)}`;
+}
+
+/**
+ * A profit as it is printed: two decimals, away from zero — a has figure at {@link GRAM_DIGITS_INFO}
+ * and money at its own two.
+ *
+ * <p><b>The sign and the colour are read off this, not off the stored figure.</b> The ledger holds
+ * has at three decimals and a fixed-cost money profit at more, so a fiş can earn −0,001 has. Signed
+ * from that, it printed "0,00 has" in red — the formatter drops the minus once the digits it shows
+ * are all zero — and +0,003 printed "+0,00 has" in green: a gain of none, drawn as a verdict.
+ * {@link formatEarning} and {@link signToneClass} both ask this, so the plus, the colour and the
+ * digits cannot disagree about the same figure.</p>
+ */
+function printedEarning(value: number): number {
+  return roundAwayFromZero(value, 2);
 }
 
 /**
@@ -411,6 +437,25 @@ export function balanceToneClass(balance: number): string {
   return 'text-muted-color';
 }
 
+/** Which way an open balance runs: the other side's debt to the shop, or the shop's to them. */
+export type BalanceDirection = 'owedToUs' | 'owedByUs';
+
+/**
+ * Who owes whom on an open balance — the words' half of {@link balanceToneClass}, and the one place
+ * the sign is read for them: positive is what the other side owes the shop.
+ *
+ * <p>The direction and not a sentence, because the screens word it differently on purpose: a caption
+ * after the figure on the card's own page ("Owes us"), the start of a line in a supplier's standing
+ * ("They owe us 300,00 $"). Each maps this to its own keys, and a `Record` over it is what keeps a
+ * screen from wording one direction and forgetting the other.</p>
+ *
+ * <p>Asked of an open balance only: a settled register is not in the list at all, and every caller
+ * says "settled" for the empty list rather than for a nought.</p>
+ */
+export function balanceDirection(balance: number): BalanceDirection {
+  return balance > 0 ? 'owedToUs' : 'owedByUs';
+}
+
 /**
  * The colour a profit or a gain is drawn in: positive is better, which is the ordinary rule.
  *
@@ -420,12 +465,15 @@ export function balanceToneClass(balance: number): string {
  * as three `[class.…]` bindings each, repeating the value expression — and its `?? 0` — three times
  * per site, which is how one of them ended up with no neutral arm at all.</p>
  *
- * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it.</p>
+ * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it —
+ * through {@link formatEarning}, so the tone is read off the same printed figure
+ * ({@link printedEarning}): a profit that prints as nought is drawn as nought.</p>
  */
 export function signToneClass(value: number | null | undefined): string {
-  if (value === null || value === undefined || value === 0) return 'text-muted-color';
+  const shown = value === null || value === undefined ? 0 : printedEarning(value);
+  if (shown === 0) return 'text-muted-color';
 
-  return value > 0 ? 'text-accent-success' : 'text-accent-error';
+  return shown > 0 ? 'text-accent-success' : 'text-accent-error';
 }
 
 /**

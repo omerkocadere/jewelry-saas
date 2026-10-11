@@ -44,7 +44,7 @@ public class AssetFoldTests
     /// <summary>A sarrafiye id the board carries a çarpan for.</summary>
     private const int CeyrekId = 7;
 
-    private static VaultBalanceRow Scrap(Karat purity, decimal grams) => Balance(ValuableRef.ScrapGold(purity), grams);
+    private static VaultBalanceRow Scrap(Karat purity, decimal grams) => Balance(ValuableRef.Gold(purity), grams);
 
     private static VaultBalanceRow Cash(SettlementUnit currency, decimal amount) =>
         Balance(ValuableRef.Cash(currency), amount);
@@ -136,7 +136,7 @@ public class AssetFoldTests
         // A pending transfer left the source the moment it was created and reaches the target only on
         // acceptance, so it sits in neither drawer's balances. The shop still owns it — leaving it out
         // would make a screen answering "kaç gram altınım var" short by the whole envelope.
-        var carried = new[] { (ValuableRef.ScrapGold(Karat.Karat22), 5m) };
+        var carried = new[] { (ValuableRef.Gold(Karat.Karat22), 5m) };
 
         var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], carried, Board, [], [], 0);
 
@@ -532,7 +532,7 @@ public class AssetFoldTests
     {
         // The balance table keeps a row that reached zero — that is what lets the movements screen
         // still answer "nereye gitti". It is not worth a line on a screen listing what the shop holds.
-        var asset = ValuableRef.ScrapGold(Karat.Karat14);
+        var asset = ValuableRef.Gold(Karat.Karat14);
         var emptied = VaultBalance.Open(vaultId: 1, asset);
         emptied.TryApply(VaultMovement.Create(HandTyped(1), asset, 5m, VaultMovementType.OpeningBalance, Context));
         emptied.TryApply(VaultMovement.Create(HandTyped(1), asset, 5m, VaultMovementType.Withdrawal, Context));

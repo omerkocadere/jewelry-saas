@@ -5,7 +5,7 @@
   submitFor="vaultMovementForm"
   [submitLabel]="t('vault.record')"
   [submitDisabled]="!canSubmit()"
-  width="max-w-lg"
+  [width]="account() ? 'max-w-lg' : 'max-w-5xl'"
 >
   <form id="vaultMovementForm" [formRoot]="movementForm" class="mt-2 flex flex-col gap-4">
     @if (vault(); as v) {
@@ -25,23 +25,65 @@
       </p-message>
     }
 
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <p-select
-          inputId="movementType"
-          [formField]="movementForm.movementType"
-          [options]="typeOptions()"
-          optionLabel="label"
-          optionValue="value"
-          fluid
+    <ng-template #typeField>
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="movementType"
+            [formField]="movementForm.movementType"
+            [options]="typeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="movementForm.movementType"
+          [label]="t('vault.movementTypeLabel')"
         />
-        <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
-      </p-floatlabel>
-      <app-field-error [field]="movementForm.movementType" [label]="t('vault.movementTypeLabel')" />
-    </div>
+      </div>
+    </ng-template>
+
+    <ng-template #dateField>
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead
+               by default — a tap on one does nothing and says nothing. -->
+          <p-datepicker
+            inputId="movementOccurredAt"
+            [formField]="movementForm.occurredAt"
+            [showIcon]="true"
+            [selectOtherMonths]="true"
+            fluid
+          />
+          <label for="movementOccurredAt">{{ t('vault.occurredAt') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="movementForm.occurredAt" [label]="t('vault.occurredAt')" />
+      </div>
+    </ng-template>
+
+    <ng-template #noteField>
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <textarea
+            pTextarea
+            id="movementDescription"
+            rows="2"
+            fluid
+            [autoResize]="true"
+            [formField]="movementForm.description"
+          ></textarea>
+          <label for="movementDescription">{{ t('vault.description') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="movementForm.description" [label]="t('vault.description')" />
+      </div>
+    </ng-template>
 
     @if (account()) {
       <!-- A bank account holds only its own money, so it is asked for an amount of that money. -->
+      <ng-container [ngTemplateOutlet]="typeField" />
+
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputnumber
@@ -60,45 +102,31 @@
         </p-floatlabel>
         <app-field-error [field]="movementForm.amount" [label]="accountLabel()" />
       </div>
+
+      <ng-container [ngTemplateOutlet]="dateField" />
+      <ng-container [ngTemplateOutlet]="noteField" />
     } @else {
-      <!-- The valuables, the counter's way: a kind button opens its tiles, a coin is a tap, a weight
-           is typed, and what has been added is listed under them. -->
-      <app-valuable-entry
-        [(lines)]="lines"
-        [stock]="stock()"
-        idPrefix="movement"
-        (holdingChange)="holding.set($event)"
-      />
+      <!-- The valuables, the counter's way: everything is filled in on the left, and what has been
+           added is listed on the right. The type and the date share a row above the picking, the
+           note sits under it. -->
+      <!-- Built only while the dialog is open. Content projected into a dialog is created with its
+           owner, shown or not, so an entry kept the shelf and the half-typed figure it had when the
+           dialog was closed, and the next opening showed them again instead of what is saved. -->
+      @if (visible()) {
+        <app-valuable-entry
+          [(lines)]="lines"
+          [stock]="stock()"
+          idPrefix="movement"
+          (holdingChange)="holding.set($event)"
+        >
+          <div entryTop class="grid gap-3 @lg:grid-cols-2">
+            <ng-container [ngTemplateOutlet]="typeField" />
+            <ng-container [ngTemplateOutlet]="dateField" />
+          </div>
+          <ng-container [ngTemplateOutlet]="noteField" />
+        </app-valuable-entry>
+      }
     }
-
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <p-datepicker
-          inputId="movementOccurredAt"
-          [formField]="movementForm.occurredAt"
-          dateFormat="dd.mm.yy"
-          [showIcon]="true"
-          fluid
-        />
-        <label for="movementOccurredAt">{{ t('vault.occurredAt') }}</label>
-      </p-floatlabel>
-      <app-field-error [field]="movementForm.occurredAt" [label]="t('vault.occurredAt')" />
-    </div>
-
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <textarea
-          pTextarea
-          id="movementDescription"
-          rows="2"
-          fluid
-          [autoResize]="true"
-          [formField]="movementForm.description"
-        ></textarea>
-        <label for="movementDescription">{{ t('vault.description') }}</label>
-      </p-floatlabel>
-      <app-field-error [field]="movementForm.description" [label]="t('vault.description')" />
-    </div>
 
     <!-- A refusal that belongs to no single field — not enough in the drawer, a closed drawer, or a
          balance another seller moved while this dialog was open. -->

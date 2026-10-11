@@ -4,7 +4,10 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Subscriptions.GetByTenant;
 
-public sealed record GetSubscriptionByTenantQuery(int TenantId) : IQuery<SubscriptionDetailDto?>;
+public sealed record GetSubscriptionByTenantQuery(int TenantId)
+    : IQuery<SubscriptionDetailDto?>,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 public sealed class GetSubscriptionByTenantQueryHandler(
     IApplicationDbContext dbContext,
@@ -15,7 +18,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 ) : IQueryHandler<GetSubscriptionByTenantQuery, SubscriptionDetailDto?>
 {
     private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
-    private readonly decimal _yearlyDiscountPercentage = subscriptionOptions.Value.YearlyDiscountPercentage;
 
     public async Task<Result<SubscriptionDetailDto?>> Handle(
         GetSubscriptionByTenantQuery request,
@@ -63,7 +65,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         // Plan is always loaded: ForTenant() always calls .Include(s => s.Plan).
         var planInfo = PlanInfoDto.Of(subscription);
-        var effectivePricePerSeat = planInfo.PricePerSeat;
 
         var paymentsDto = await dbContext
             .Payments.AsNoTracking()
@@ -102,8 +103,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             },
         };
 
-        var standardPrice = effectivePricePerSeat * subscription.SeatCount;
-        var monthlyNet = subscription.GetMonthlyNetAmount();
         var nextPeriodStart = subscription.GetNextPeriodStart(today);
 
         return Result.Success<SubscriptionDetailDto?>(
@@ -113,9 +112,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 Plan = planInfo,
                 BillingCycle = subscription.BillingCycle,
                 SeatCount = subscription.SeatCount,
-                EffectivePricePerSeat = effectivePricePerSeat,
                 EffectiveProductLimit = subscription.GetEffectiveProductLimit(),
-                MonthlyDiscount = subscription.MonthlyDiscount,
                 ProductLimitOverride = subscription.ProductLimitOverride,
                 Periods = periodsDto,
                 Payments = paymentsDto,
@@ -127,9 +124,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 IsNextPeriodFreshStart = nextPeriodStart.IsFreshStart,
                 CurrentPeriod = currentPeriodDto,
                 Usage = usageDto,
-                StandardPrice = standardPrice,
-                MonthlyNet = monthlyNet,
-                StandardPeriodAmount = subscription.ComputePeriodAmount(_yearlyDiscountPercentage),
                 CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
                 // CancellationReason is an internal operator note — not disclosed to TenantAdmin.
                 CancellationReason = currentUser.IsSuperAdmin ? subscription.CancellationReason : null,

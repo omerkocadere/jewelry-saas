@@ -81,6 +81,26 @@ public class ExchangeRateOptions
     public int SnapshotCacheTtlSeconds { get; set; } = 5;
 
     /// <summary>
+    /// <b>How long a rate lock holds its copy of the rates</b>, in minutes — how long a basket may be
+    /// priced, and its fiş sealed, on the rates it was first priced at.
+    /// Default: 10 minutes.
+    /// </summary>
+    /// <remarks>
+    /// <para>Read when a lock is opened. A lock already running keeps the lifetime it was given, so an
+    /// edit here reaches the next basket and never one a seller is in the middle of.</para>
+    ///
+    /// <para><b>It adds to <see cref="MaxRateAgeMinutes"/>, it does not sit inside it.</b> A lock opened
+    /// on a reading already nineteen minutes old holds that reading for this long again, so the oldest
+    /// rate a fiş can be sealed at is the two added together — thirty minutes at the defaults. Raising
+    /// either lengthens that.</para>
+    ///
+    /// <para>Capped at an hour: past that it is no longer "the rate the customer was quoted" but a rate
+    /// somebody kept.</para>
+    /// </remarks>
+    [Range(1, 60, ErrorMessage = "RateLockMinutes must be between 1 and 60.")]
+    public int RateLockMinutes { get; set; } = 10;
+
+    /// <summary>
     /// Write a captured price feed into <c>ExchangeRates</c> on a tick, standing in for the real
     /// provider until it exists. <b>Development only</b> — <see cref="DevExchangeRateFeedService"/>
     /// checks the environment as well, and both must agree before a single row is written.
@@ -97,6 +117,29 @@ public class ExchangeRateOptions
     /// without a rebuild. Ignored unless <see cref="UseDevFeed"/> is on.
     /// </summary>
     public string? DevFeedPath { get; set; }
+
+    /// <summary>
+    /// Answer as though the feed had gone silent: no reading counts as inside the freshness window, so
+    /// every instrument is unavailable and the counter falls back to a typed rate — while the table goes
+    /// on being written. <b>Development only</b> — <see cref="ExchangeRateService"/> checks the
+    /// environment as well, and both must agree before a single rate is withheld.
+    /// Default: false.
+    /// </summary>
+    /// <remarks>
+    /// <para>The lever for rehearsing an outage on a developer's machine. Shortening
+    /// <see cref="MaxRateAgeMinutes"/> cannot stage one: the outside job writes the table at least once
+    /// a minute, in the test database too, so some reading is always inside the window.</para>
+    ///
+    /// <para>Nothing is written, and while this is off the table is read exactly as it always was. A rate
+    /// lock opened while it is on holds that silence for as long as it lives, and one opened before it
+    /// keeps its rates — both as in a real outage. The last-known figure is still read, as it is then.</para>
+    ///
+    /// <para>Switched on per process, with <c>ExchangeRate__SimulateOutage=true</c> in the environment, and
+    /// kept out of every appsettings file on purpose: the failure mode is a shop that can price nothing,
+    /// and a line forgotten in a settings file is how that would reach one. Outside Development it does
+    /// nothing, whatever it says.</para>
+    /// </remarks>
+    public bool SimulateOutage { get; set; }
 
     /// <summary>
     /// Whether a substitute feed may price a trade when the primary has nothing usable.

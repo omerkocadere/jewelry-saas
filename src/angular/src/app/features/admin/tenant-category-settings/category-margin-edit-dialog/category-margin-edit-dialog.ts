@@ -8,7 +8,7 @@ import {
   model,
   output,
 } from '@angular/core';
-import { form, min } from '@angular/forms/signals';
+import { form } from '@angular/forms/signals';
 import type {
   CategoryDto,
   PricingMode,
@@ -17,7 +17,7 @@ import type {
 import { TenantCategorySettingsService } from '@core/api/tenant-category-settings/tenant-category-settings.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { getPricingModeOptions } from '@shared/utils/product-helpers';
 import { InputNumber } from 'primeng/inputnumber';
@@ -67,8 +67,12 @@ export class CategoryMarginEditDialog {
     (path) => {
       // Mirrors `UpdateTenantCategorySettingCommandValidator`: `GreaterThanOrEqualTo(0)`. No ceiling
       // there, so none here — a margin above 100% is a real, if unusual, thing to charge.
+      //
+      // `atLeast`, not `min`: a bound on a number box is the form's to refuse by, never the box's
+      // to move a figure to. Nothing can be typed under this one — the box's own `[min]="0"` keeps
+      // the minus sign out — so it only ever catches a margin that did not come from the box.
       requiredWhenTouched(path.profitMargin);
-      min(path.profitMargin, 0);
+      atLeast(path.profitMargin, 0);
 
       // No rule on the pricing mode: it is seeded from the row and `p-select` has no clear button
       // here, so it cannot be emptied and a `required` could never fire.

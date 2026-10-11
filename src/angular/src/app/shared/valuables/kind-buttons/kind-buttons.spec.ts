@@ -19,8 +19,8 @@ import { KindButtons, type KindButton } from './kind-buttons';
 })
 class HostComponent {
   readonly options = signal<KindButton<ValuableKind>[]>([
-    { value: 'GoldBar', label: 'Gram Altın', icon: 'ki-ingot text-tender-gold' },
-    { value: 'ScrapGold', label: 'Hurda Altın', icon: 'pi-hammer text-tender-gold' },
+    { value: 'Gold', label: 'Altın', icon: 'ki-ingot text-tender-gold' },
+    { value: 'GoldCoin', label: 'Sarrafiye', icon: 'ki-coin text-tender-gold' },
     { value: 'Cash', label: 'Nakit', icon: 'pi-money-bill text-tender-cash' },
   ]);
 
@@ -48,13 +48,13 @@ describe('KindButtons', () => {
 
   it('offers one button per kind, labelled and named for a screen reader', () => {
     expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-      'Gram Altın',
-      'Hurda Altın',
+      'Altın',
+      'Sarrafiye',
       'Nakit',
     ]);
     expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Gram Altın',
-      'Hurda Altın',
+      'Altın',
+      'Sarrafiye',
       'Nakit',
     ]);
   });
@@ -63,7 +63,7 @@ describe('KindButtons', () => {
     buttons()[1].click();
     fixture.detectChanges();
 
-    expect(host.picked()).toBe('ScrapGold');
+    expect(host.picked()).toBe('GoldCoin');
   });
 
   it('wraps a long label instead of cutting it', () => {
@@ -85,11 +85,11 @@ describe('KindButtons', () => {
     // The pressed grid button leaves the page with the grid; focus fell to <body>, and the next Tab
     // started again from the top of the screen.
     buttons()[1].focus();
-    host.active.set('ScrapGold');
+    host.active.set('GoldCoin');
     fixture.detectChanges();
 
     const focused = document.activeElement;
-    expect(focused?.getAttribute('aria-label')).toBe('Hurda Altın');
+    expect(focused?.getAttribute('aria-label')).toBe('Sarrafiye');
     expect(focused?.closest('[data-strip]')).not.toBeNull();
   });
 
@@ -99,7 +99,7 @@ describe('KindButtons', () => {
 
   describe('with a tray open', () => {
     beforeEach(() => {
-      host.active.set('ScrapGold');
+      host.active.set('GoldCoin');
       fixture.detectChanges();
     });
 
@@ -110,8 +110,8 @@ describe('KindButtons', () => {
       const strip: HTMLElement = fixture.nativeElement.querySelector('[data-strip]');
       expect(strip.classList.contains('overflow-x-auto')).toBe(true);
       expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-        'Gram Altın',
-        'Hurda Altın',
+        'Altın',
+        'Sarrafiye',
         'Nakit',
       ]);
     });
@@ -162,7 +162,7 @@ describe('KindButtons', () => {
       // button is the tray's only way shut.
       host.options.update((options) =>
         options.map((option) =>
-          option.value === 'ScrapGold' ? { ...option, disabled: true } : option,
+          option.value === 'GoldCoin' ? { ...option, disabled: true } : option,
         ),
       );
       fixture.detectChanges();
@@ -174,7 +174,7 @@ describe('KindButtons', () => {
       buttons()[1].click();
       fixture.detectChanges();
 
-      expect(host.picked()).toBe('ScrapGold');
+      expect(host.picked()).toBe('GoldCoin');
     });
   });
 });

@@ -8,6 +8,6 @@
 import type { MeasurementInput } from './measurementInput';
 
 export interface SetMeasurementsCommand {
-  customerId: number;
+  counterpartyId: number;
   measurements: MeasurementInput[];
 }

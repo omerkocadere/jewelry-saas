@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.CardCommissions.SaveCardCommissions;
-using KuyumSmart.Application.Customers.Crm.SetMeasurements;
-using KuyumSmart.Application.Customers.Crm.SetSpecialDates;
+using KuyumSmart.Application.Counterparties.Crm.SetMeasurements;
+using KuyumSmart.Application.Counterparties.Crm.SetSpecialDates;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.Update;
 using KuyumSmart.Application.Transfers.Create;
@@ -96,7 +96,7 @@ public class NullListValidationTests
         );
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [.. Enumerable.Repeat("BAR:24", 61)])
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [.. Enumerable.Repeat("GOLD:24", 61)])
         );
 
         result.ShouldHaveValidationErrorFor(x => x.VisibleAssets);

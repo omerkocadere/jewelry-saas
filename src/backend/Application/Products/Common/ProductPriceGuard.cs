@@ -39,10 +39,12 @@ internal static class ProductPriceGuard
     /// the same milyem and weight. At the default latitude of zero the floor <i>is</i> the label, so
     /// that difference refused a seller who typed exactly what the screen said.</para>
     ///
-    /// <para>A gram-based gold piece is costed at the caller's own sealed has rate — the rate it is
-    /// priced off <i>is</i> the has rate (<c>GetMetalGramRateAsync</c> routes through the same call
-    /// product pricing uses), so asking the board again would only price one line off a second instant.
-    /// Everything else — silver, a fixed-cost piece — needs the board.</para>
+    /// <para>A gram-based gold piece is costed at the caller's own sealed has rate. A fiş is sealed at
+    /// the market's has alış and never at the shop's own has fiyatı, so that rate is the reading the
+    /// label itself was priced from (<c>GetMetalGramRateAsync</c> routes through the same call product
+    /// pricing uses): the label and the floor under it cannot disagree, and asking the board again would
+    /// only price one line off a second instant. Everything else — silver, a fixed-cost piece — needs
+    /// the board.</para>
     /// </remarks>
     public static PriceLines LinesFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx) =>
         PriceLines.ForProduct(MoneyCostOf(product, pureGoldRate, costCtx), product.ProfitMargin);
@@ -59,9 +61,10 @@ internal static class ProductPriceGuard
     ) =>
         currentUser.IsAnyAdmin
             ? 0m
-            : await context.TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent).FirstOrDefaultAsync(
-                cancellationToken
-            ) ?? 0m;
+            : await context
+                .TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? 0m;
 
     /// <summary>What the piece cost the shop, in <paramref name="costCtx"/>'s money.</summary>
     private static decimal? MoneyCostOf(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)

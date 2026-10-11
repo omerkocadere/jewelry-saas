@@ -1,12 +1,29 @@
 @if (isLoading()) {
-  <div class="flex items-center justify-between gap-3">
-    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
+  <div class="flex min-h-7 items-center justify-between gap-3">
+    <span class="text-muted-color text-sm">{{ t(captionKey()) }}</span>
     <span class="text-muted-color text-sm">{{ t('rate.loading') }}</span>
   </div>
 } @else if (needsInput()) {
+  <!-- A lock opened while the feed was silent holds no rate, and goes on holding none after the feed
+       is back. So the row the read-out has is here too while a lock is held — whose rate this is,
+       what is left of it, and the one tap that asks again on a new lock. The same row at the same
+       height, so nothing under it moves when a renewal finds a rate and the input gives way. -->
+  @if (rateLockId() !== null) {
+    <div class="flex min-h-7 items-center justify-between gap-3">
+      <span class="text-muted-color shrink-0 text-sm">{{ t(captionKey()) }}</span>
+      <span class="flex min-w-0 items-center justify-end gap-x-1.5 text-sm tabular-nums">
+        <ng-container [ngTemplateOutlet]="lockClock" />
+      </span>
+    </div>
+  }
+
   <p-message severity="warn" class="w-full">{{ t('rate.feedDown') }}</p-message>
 
   <p-floatlabel variant="on">
+    <!-- `[min]="0"` keeps the minus sign out, and that is all the box is told about a bound. A
+         least of 0,01 here was a clamp: the box moved a typed 0 up to it as focus left, and ₺0,01
+         became the rate in force. A zero stays in the box as typed and is read as no rate at all
+         (`declaredRate`). -->
     <p-inputnumber
       [locale]="locale"
       [inputId]="idPrefix() + 'Rate'"
@@ -16,7 +33,7 @@
       currencyDisplay="narrowSymbol"
       [minFractionDigits]="2"
       [maxFractionDigits]="2"
-      [min]="0.01"
+      [min]="0"
       fluid
     />
     <label [for]="idPrefix() + 'Rate'">{{ t('rate.enterIt') }}</label>
@@ -35,14 +52,70 @@
     <p class="text-accent-error text-sm">{{ t('rate.farFromLastKnown', { percent }) }}</p>
   }
 } @else {
-  <div class="flex items-center justify-between gap-3">
-    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
-    <span class="text-sm tabular-nums">
-      {{ boardRate() | settlement: currency() }}
-      <span class="text-muted-color">{{ t('rate.perGram') }}</span>
-      @if (isShopRate()) {
-        <span class="text-muted-color">· {{ t('rate.shopRate') }}</span>
+  <!-- One row at 375 px: the caption, the figure, what is left of the lock and the way to renew it.
+       `min-h-7` is the small icon button's own height, so the row — and the phone's bar under it —
+       does not grow by a few pixels the moment a lock opens. The figures wrap under the caption
+       rather than push the page sideways. -->
+  <div class="flex min-h-7 items-center justify-between gap-3">
+    <span class="text-muted-color shrink-0 text-sm">{{ t(captionKey()) }}</span>
+    <span class="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-sm tabular-nums">
+      <!-- Muted once the lock has lapsed: still the rate the basket was priced at, no longer one a
+           fiş can be sealed at. Over lines the screen says "Kur eskidi" where "Tamamla" was; over
+           an empty basket the way to renew it is in this row. -->
+      <span [class.text-muted-color]="lockExpired()">{{
+        boardRate() | settlement: currency()
+      }}</span>
+      <!-- One item of the row that wraps: the dot, the time it introduces and the way to renew it.
+           As items of their own, a wrap between them left the dot alone at the end of a line. The
+           dot goes with the time: a lapsed lock has none left to introduce. -->
+      @if (timeLeft() !== null || offersRenewal()) {
+        <span class="flex items-center gap-x-1.5">
+          @if (timeLeft() !== null) {
+            <span class="text-muted-color" aria-hidden="true">·</span>
+          }
+          <ng-container [ngTemplateOutlet]="lockClock" />
+        </span>
       }
     </span>
   </div>
 }
+
+<!-- What is left of the basket's lock, and the way to renew it — beside the rate in force, and beside
+     the input when the lock holds none. One control and one output for both.
+
+     The time is drawn while the lock counts down. The control is drawn for as long as a lock is
+     held and the screen is not offering the renewal itself (`offersRenewal`): over a live lock,
+     and over a lapsed one the screen's "Kur eskidi · Kuru yenile" does not cover — an empty
+     basket's. Where the screen does offer it over a lock still counting down, the time stays and
+     the control goes. -->
+<ng-template #lockClock>
+  @if (timeLeft(); as time) {
+    <!-- The figure for the eye, the sentence for a screen reader: "8:42" read aloud is a time of
+         day. -->
+    <span class="text-muted-color" aria-hidden="true">{{ time }}</span>
+    <span class="sr-only">{{ t('rate.lockTimeLeft', { time }) }}</span>
+  }
+  @if (offersRenewal()) {
+    <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name.
+
+         `mousedown`'s default is prevented so the press does not move the focus. In an outage the
+         seller is typing the rate in the box under this row, and a tap here took the caret — and
+         on a phone the keyboard — out from under them; a tap raises the same compatibility
+         `mousedown`. The click still fires, and the button is still reached by Tab. The quick
+         sale's "Anlık" does the same beside its price box. -->
+    <button
+      (mousedown)="$event.preventDefault()"
+      pButton
+      type="button"
+      severity="secondary"
+      [text]="true"
+      size="small"
+      iconOnly
+      [disabled]="renewing() || renewBlocked()"
+      [attr.aria-label]="t('rate.renew')"
+      (click)="renewRequested.emit()"
+    >
+      <i [class]="renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" aria-hidden="true"></i>
+    </button>
+  }
+</ng-template>

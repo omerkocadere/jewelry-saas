@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Application.Reports.Common;
 
 /// <summary>
@@ -5,6 +7,11 @@ namespace KuyumSmart.Application.Reports.Common;
 /// cross-tabs (purity, category, store, seller).
 /// </summary>
 /// <remarks>
+/// <para><b>A sale is a goods line on a completed fiş</b> — a barcoded piece off the shelf or a valuable
+/// out of the drawer: a çeyrek, gram altın, a bar. The lira a hurda alımı hands over is a line too, and
+/// is money; a cancelled fiş sold nothing. Every figure here counts exactly those lines, so it counts
+/// the fişler the till's own summary and the earnings report count.</para>
+///
 /// <para><b>Two windows, deliberately.</b> <see cref="Monthly"/> and every
 /// <c>SalesSeriesDto.Monthly*</c> array carry <b>24</b> buckets; the UI plots the last 12 and uses
 /// the previous 12 for the year-over-year comparison. Jewelry is seasonal — wedding season, Ramadan,
@@ -21,7 +28,7 @@ namespace KuyumSmart.Application.Reports.Common;
 /// </remarks>
 public record SalesReportDto
 {
-    /// <summary>Units sold in the last 12 months.</summary>
+    /// <summary>Pieces sold in the last 12 months — a coin by the piece, weighed metal by the line.</summary>
     public int TotalSaleCount { get; init; }
 
     /// <summary>
@@ -29,9 +36,10 @@ public record SalesReportDto
     /// </summary>
     /// <remarks>
     /// <para><b>The valuation has, read off a seal and not recomputed.</b> A gram-priced piece counts for
-    /// <c>net gram × (milyem + işçilik)</c>, sealed on <c>Product.SoldFineValue</c> the moment the piece
-    /// left the shop on its fiş. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
-    /// here once it sells, and an edit to its card next month cannot restate a closed sale.</para>
+    /// <c>net gram × (milyem + işçilik)</c> and a çeyrek for its has çarpanı, sealed on the fiş line
+    /// (<c>SaleDocumentItem.FineValue</c>) the moment it left the shop. So a ring the dashboard counted at
+    /// 1,714 g on the shelf is counted at 1,714 g here once it sells, and an edit to its card next month
+    /// cannot restate a closed sale.</para>
     ///
     /// <para><b>Sums what is valued, counts what could not be.</b> A sale with no seal behind it lowers no
     /// total instead of pulling one down as though the piece had been given away;
@@ -52,12 +60,10 @@ public record SalesReportDto
     /// </summary>
     /// <remarks>
     /// <para><b>A gap stated, never a zero summed</b> — the sold-side twin of
-    /// <c>TenantReportDto.TotalIncompleteProducts</c>, and like it never an addend. Two things land here:
-    /// a sale from before anything sealed a has, and a sale of a card nobody finished — a missing purity,
-    /// weight or işçilik, which leaves <c>Product.SoldFineValue</c> and a fiş's own leg equally unvalued,
-    /// since both are one call to <c>ProductCost</c>. A piece rung up at the product screen is no longer
-    /// one of them: that door seals the figure on the product row. A watch is not one either — it carries
-    /// no has by its nature and earns money instead.</para>
+    /// <c>TenantReportDto.TotalIncompleteProducts</c>, and like it never an addend. What lands here is a
+    /// line on a metal fiş that nothing could value: a card nobody finished — a missing purity, weight or
+    /// işçilik — or a coin the catalog no longer carries. A watch is not one — it sells on a fixed-cost
+    /// fiş, carries no has by its nature and earns money instead.</para>
     ///
     /// <para><b>The twelve-month window only</b>, matching every scalar total here. The all-time
     /// <see cref="Records"/> and the unbounded <see cref="Daily"/> series reach further back, where
@@ -66,10 +72,26 @@ public record SalesReportDto
     public int UnvaluedSaleCount { get; init; }
 
     /// <summary>
-    /// Mean shelf life in days (sale date − creation date) over the last 12 months.
-    /// Null when nothing sold in that window.
+    /// Mean shelf life in days (sale date − creation date) of the shelf pieces sold in the last 12 months.
+    /// Null when none sold in that window.
     /// </summary>
+    /// <remarks>A valuable out of the drawer stood on no shelf, and is in neither half of the division.</remarks>
     public double? AverageDaysToSell { get; init; }
+
+    /// <summary>
+    /// The money every <c>Revenue</c> on this response is in: the shop's own currency, as it stood when the
+    /// report was built.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>What the pieces sold for</b> — each fiş line's own total, so it counts exactly the sales
+    /// the piece count and the has beside it count.</para>
+    ///
+    /// <para><b>One currency, never a sum across two.</b> A fiş is written in the shop's currency of the day,
+    /// and a customer's dollars are a tender on it, already in that money — so in a shop that never changed
+    /// its currency every sale is here. Sales rung up while it priced in another are in every count and has
+    /// figure and in no revenue: each day's <see cref="SalesDayDto.OtherCurrencySaleCount"/> says how many.</para>
+    /// </remarks>
+    public DisplayCurrency Currency { get; init; }
 
     /// <summary>
     /// Exactly 24 buckets, oldest first, zero-filled. Every <c>SalesSeriesDto.Monthly*</c> array is
@@ -80,11 +102,14 @@ public record SalesReportDto
     /// <summary>
     /// By karat/ayar, ascending (8K … 24K, then 800 … 999). Includes a no-purity bucket
     /// (<c>Id = null</c>) for FixedCost sales, so the series still sum to
-    /// <see cref="TotalSaleCount"/>.
+    /// <see cref="TotalSaleCount"/>. A coin is listed under its catalog hallmark.
     /// </summary>
     public List<SalesSeriesDto> ByPurity { get; init; } = [];
 
-    /// <summary>By category, best-selling first.</summary>
+    /// <summary>
+    /// By what was sold, best-selling first: a shelf piece under its category, a valuable out of the
+    /// drawer under itself (<see cref="SalesSeriesDto.Valuable"/>).
+    /// </summary>
     public List<SalesSeriesDto> ByCategory { get; init; } = [];
 
     /// <summary>By store, best-selling first. Empty when the request filtered to a single store —
@@ -113,8 +138,8 @@ public record SalesReportDto
     /// <summary>All-time bests per metric — see <see cref="SalesRecordsDto"/>.</summary>
     public SalesRecordsDto Records { get; init; } = new();
 
-    /// <summary>Seller × category totals for today, this week and this month.</summary>
-    public List<PulseLeaderRowDto> Leaders { get; init; } = [];
+    /// <summary>Today, this week and this month by category, purity, seller and store.</summary>
+    public SalesPeriodBreakdownDto PeriodBreakdown { get; init; } = new();
 
     /// <summary>
     /// Sales by hour of day, <b>UTC</b>. Up to 24 rows, sparse. The client shifts to local — see
@@ -130,7 +155,7 @@ public record SalesReportDto
     /// </remarks>
     public int HourlyDays { get; init; }
 
-    /// <summary>The boundaries <see cref="Leaders"/> was cut on, so the client cuts <see cref="Daily"/> the same way.</summary>
+    /// <summary>The boundaries <see cref="PeriodBreakdown"/> was cut on, so the client cuts <see cref="Daily"/> the same way.</summary>
     public SalesPeriodStartsDto PeriodStarts { get; init; } = new();
 }
 
@@ -149,6 +174,9 @@ public record SalesMonthDto
 
     /// <inheritdoc cref="SalesReportDto.TotalFineValueSilverGrams"/>
     public decimal FineValueSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.Currency" path="/remarks"/>
+    public decimal Revenue { get; init; }
 }
 
 /// <summary>
@@ -159,11 +187,18 @@ public record SalesSeriesDto
 {
     /// <summary>
     /// Purity value, CategoryId, StoreId or UserId. <c>null</c> in <see cref="SalesReportDto.ByPurity"/>
-    /// for a FixedCost sale that has no purity at all, and for a sale predating sale metadata. A
-    /// deleted seller keeps their ID: users are soft-deleted, so the <c>ON DELETE SET NULL</c> on the
-    /// FK never fires.
+    /// for a FixedCost sale that has no purity at all, and in <see cref="SalesReportDto.ByCategory"/>
+    /// for a valuable, which has no category. A deleted seller keeps their ID: users are soft-deleted,
+    /// so the <c>ON DELETE SET NULL</c> on the FK never fires.
     /// </summary>
     public int? Id { get; init; }
+
+    /// <summary>
+    /// The valuable this row stands for — a coin, gram altın, a bar, hurda. Only ever set on
+    /// <see cref="SalesReportDto.ByCategory"/>, on the rows that are not a category; a coin's own code is
+    /// its <see cref="Label"/>.
+    /// </summary>
+    public ValuableKind? Valuable { get; init; }
 
     /// <summary>
     /// The user behind this row has been deleted. Only ever true on
@@ -175,12 +210,13 @@ public record SalesSeriesDto
 
     /// <summary>
     /// The only label the server can supply without knowing the caller's language: a store name, the
-    /// seller's name as snapshotted at sale time, a category <b>code</b>, or the purity number. Empty
-    /// on the no-purity bucket and a sale recorded by a user with no name — the client names both.
+    /// seller's name as snapshotted at sale time, a category or coin <b>code</b>, or the purity number.
+    /// Empty on the no-purity bucket, a valuable that is not a coin and a sale recorded by a user with no
+    /// name — the client names all three.
     /// </summary>
     public string Label { get; init; } = string.Empty;
 
-    /// <summary>Units sold in the last 12 months.</summary>
+    /// <summary>Pieces sold in the last 12 months — every goods line, shelf piece or valuable.</summary>
     public int TotalSaleCount { get; init; }
 
     /// <summary>Has altın sold in the last 12 months, in grams.</summary>
@@ -191,7 +227,29 @@ public record SalesSeriesDto
     /// <remarks><inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams" path="/remarks"/></remarks>
     public decimal TotalFineValueSilverGrams { get; init; }
 
-    /// <summary>Mean shelf life in days over the last 12 months. Null when this row sold nothing then.</summary>
+    /// <summary>
+    /// The part of <see cref="TotalSaleCount"/> that came off the shelf: barcoded pieces.
+    /// </summary>
+    /// <remarks>
+    /// <b>What stock is set beside, and only this.</b> A row's share of sales is read against its share of
+    /// the case to say whether the shop holds too much or too little of it — and the case holds barcoded
+    /// pieces. A hundred çeyrek sold out of the drawer are sales and are in every total above; counted
+    /// into that comparison they would make every category read as overstocked.
+    /// </remarks>
+    public int ShelfSaleCount { get; init; }
+
+    /// <summary>The part of <see cref="TotalFineValueGoldGrams"/> the shelf pieces carried.</summary>
+    /// <remarks><inheritdoc cref="ShelfSaleCount" path="/remarks"/></remarks>
+    public decimal ShelfFineValueGoldGrams { get; init; }
+
+    /// <summary>The part of <see cref="TotalFineValueSilverGrams"/> the shelf pieces carried.</summary>
+    /// <remarks><inheritdoc cref="ShelfSaleCount" path="/remarks"/></remarks>
+    public decimal ShelfFineValueSilverGrams { get; init; }
+
+    /// <summary>
+    /// Mean shelf life in days of the shelf pieces sold in the last 12 months. Null when this row sold
+    /// none then.
+    /// </summary>
     public double? AverageDaysToSell { get; init; }
 
     /// <summary>24 elements, index-aligned with <see cref="SalesReportDto.Monthly"/>.</summary>

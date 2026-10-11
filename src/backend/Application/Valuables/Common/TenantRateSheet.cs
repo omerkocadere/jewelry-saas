@@ -49,25 +49,26 @@ internal sealed class TenantRateSheet(
     internal static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
     private TenantRateRows? _rows;
-    private Dictionary<Karat, TenantScrapRate>? _scrap;
-    private Dictionary<Karat, TenantBarRate>? _bars;
+    private Dictionary<Karat, TenantGoldRate>? _gold;
+    private Dictionary<Karat, TenantSilverBarRate>? _silverBars;
     private Dictionary<int, TenantCoinRate>? _coins;
     private Dictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>? _fine;
     private Dictionary<SettlementUnit, TenantCurrencyRate>? _currencies;
 
     /// <summary>
-    /// The tenant's scrap rows by hallmark. A hallmark with no row is simply absent — callers fall
-    /// back through <see cref="ValuationRates"/> to the hallmark itself, never to zero.
+    /// The tenant's gold rows by karat. A karat with no row is simply absent — callers fall back through
+    /// <see cref="ValuationRates"/> to the hallmark itself, never to zero.
     /// </summary>
-    public async Task<IReadOnlyDictionary<Karat, TenantScrapRate>> ScrapAsync(CancellationToken cancellationToken) =>
-        _scrap ??= (await RowsAsync(cancellationToken)).Scrap.ToDictionary(rate => rate.Purity);
+    public async Task<IReadOnlyDictionary<Karat, TenantGoldRate>> GoldAsync(CancellationToken cancellationToken) =>
+        _gold ??= (await RowsAsync(cancellationToken)).Gold.ToDictionary(rate => rate.Purity);
 
     /// <summary>
-    /// The tenant's bullion rows by hallmark. A hallmark with no row is simply absent — callers fall
-    /// back through <see cref="ValuationRates.BarPureFineness"/> to the hallmark itself.
+    /// The tenant's silver bar rows by hallmark. A hallmark with no row is simply absent — callers fall
+    /// back through <see cref="ValuationRates.CountedFineness"/> to the hallmark itself.
     /// </summary>
-    public async Task<IReadOnlyDictionary<Karat, TenantBarRate>> BarsAsync(CancellationToken cancellationToken) =>
-        _bars ??= (await RowsAsync(cancellationToken)).Bars.ToDictionary(rate => rate.Purity);
+    public async Task<IReadOnlyDictionary<Karat, TenantSilverBarRate>> SilverBarsAsync(
+        CancellationToken cancellationToken
+    ) => _silverBars ??= (await RowsAsync(cancellationToken)).SilverBars.ToDictionary(rate => rate.Purity);
 
     /// <summary>The tenant's coin rows by coin id. A coin with no row is simply absent.</summary>
     public async Task<IReadOnlyDictionary<int, TenantCoinRate>> CoinsAsync(CancellationToken cancellationToken) =>
@@ -129,8 +130,8 @@ internal sealed class TenantRateSheet(
 
     private async Task<TenantRateRows> LoadAsync(int tenantId, DateOnly today, CancellationToken cancellationToken) =>
         new(
-            await Own(context.TenantScrapRates, tenantId).ToListAsync(cancellationToken),
-            await Own(context.TenantBarRates, tenantId).ToListAsync(cancellationToken),
+            await Own(context.TenantGoldRates, tenantId).ToListAsync(cancellationToken),
+            await Own(context.TenantSilverBarRates, tenantId).ToListAsync(cancellationToken),
             await Own(context.TenantCoinRates, tenantId).ToListAsync(cancellationToken),
             // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
             await Own(context.TenantFineRates, tenantId)
@@ -155,8 +156,8 @@ internal sealed class TenantRateSheet(
 /// </remarks>
 [ImmutableObject(true)]
 internal sealed record TenantRateRows(
-    IReadOnlyList<TenantScrapRate> Scrap,
-    IReadOnlyList<TenantBarRate> Bars,
+    IReadOnlyList<TenantGoldRate> Gold,
+    IReadOnlyList<TenantSilverBarRate> SilverBars,
     IReadOnlyList<TenantCoinRate> Coins,
     IReadOnlyList<TenantFineRate> Fine,
     IReadOnlyList<TenantCurrencyRate> Currencies,

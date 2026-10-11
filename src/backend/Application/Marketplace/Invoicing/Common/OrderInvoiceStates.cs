@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -7,31 +8,31 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 public sealed class OrderInvoiceStates(IApplicationDbContext context)
 {
     /// <summary>
-    /// The shop's invoices for these orders in its current mode, by order id. A demo's invoices are not shown once the
-    /// shop invoices live — they never stood in the way of a live one, and are not one.
+    /// The invoice of each of these orders for the shop in the mode it is in, by order id (<see cref="InvoiceQueries"/>):
+    /// a demo's is not shown once the shop invoices through PayFlex, a real one is shown from every mode.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, OrderInvoiceStateDto>> ForOrdersAsync(
+    public async Task<IReadOnlyDictionary<string, InvoiceStateDto>> ForOrdersAsync(
         int tenantId,
         IReadOnlyCollection<string> orderIds,
         CancellationToken cancellationToken
     )
     {
         if (orderIds.Count == 0)
-            return new Dictionary<string, OrderInvoiceStateDto>();
+            return new Dictionary<string, InvoiceStateDto>();
 
         var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
         var invoices = await context
-            .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
             .AsNoTracking()
             .Where(i =>
-                i.TenantId == tenantId
-                && i.Channel == MarketplaceChannel.Ikas
-                && i.Mode == mode
-                && orderIds.Contains(i.ExternalOrderId)
+                i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && orderIds.Contains(i.ExternalOrderId!)
             )
+            .StandingIn(mode)
+            .RealFirst()
             .ToListAsync(cancellationToken);
 
-        return invoices.ToDictionary(i => i.ExternalOrderId, OrderInvoiceStateDto.From);
+        // Real first, so the first row of an order is its invoice.
+        return invoices.DistinctBy(i => i.ExternalOrderId).ToDictionary(i => i.ExternalOrderId!, InvoiceStateDto.From);
     }
 }

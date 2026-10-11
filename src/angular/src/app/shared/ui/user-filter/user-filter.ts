@@ -16,6 +16,12 @@ import { UserAutocomplete } from '../user-autocomplete/user-autocomplete';
  * `FormValueControl<number | null>` — and `[formField]` cannot bridge that, so the unwrap lives
  * here. `FormField` injects nothing from an ancestor form (only `ElementRef`, `NG_VALUE_ACCESSOR`
  * and friends), so passing the field down as an input binds exactly as it would inline.
+ *
+ * The field is `number[]` and empty is `[]`, never `null`: that is what the select's own clear button
+ * writes in multiple mode, and `TableState` reads an empty array as "no filter" on the way out.
+ *
+ * `placeholder` is also the box's accessible name. These filters carry no visible label, and a
+ * placeholder is gone the moment a user is picked.
  */
 @Component({
   selector: 'app-user-filter',

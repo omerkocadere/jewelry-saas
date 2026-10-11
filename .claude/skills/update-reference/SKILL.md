@@ -57,12 +57,13 @@ are not references — propose deleting them.
 | `ai-studio/AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
 | `ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
 | `platform/CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
-| `pos/CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
+| `pos/COUNTERPARTY-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
 | `pos/VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
 | `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
-| `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts |
+| `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts, what invoicing a fiş adds |
+| `pos/STOCK-PURCHASES.md` | Goods bought by weight from a supplier: unbarcoded jewellery in a drawer, the supplier card and who may see it, labelling a piece out, and the stock labour cost that is deliberately not built |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules`, endpoint-group module gating |
-| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, invoicing them (Phase 2): modes, the live lock, duplicates, automatic run |
+| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, and the invoice engine an order and a fiş share (Phase 2): modes, the live lock, duplicates, the orders' automatic run |
 | `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API: the vendor PDF summarised, and what its test service settled |
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
@@ -76,7 +77,7 @@ are not references — propose deleting them.
 | `platform/API-CLIENT.md` | Orval config, generated client structure, tag → service mapping |
 | `platform/DESIGN-SYSTEM.md` | PrimeNG-first rule, design tokens, layout patterns |
 | `rfid/RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
-| `DASHBOARD-THRESHOLDS.md` | The numbers on `/home` that decide what the reader is told |
+| `DASHBOARD-THRESHOLDS.md` | The numbers on the owner's reports (`/home`, `/reports/*`) that decide what the reader is told |
 | `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
 | `platform/PWA-SETUP.md` | Manifest, icons, service worker policy, the static files' cache headers |
 | `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |

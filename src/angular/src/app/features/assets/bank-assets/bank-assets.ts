@@ -1,11 +1,10 @@
 import { Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type { BankBalanceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FinePipe, SettlementPipe } from '@shared/money';
+import { FinePipe } from '@shared/money';
 import { Explain } from '@shared/ui';
 import { Card } from 'primeng/card';
-import { InGold } from '../in-gold/in-gold';
+import { MoneyTable, type MoneyLine } from '../money-table/money-table';
 
 /**
  * Bankada — the shop's money at its accounts, one line per account.
@@ -21,13 +20,26 @@ import { InGold } from '../in-gold/in-gold';
  */
 @Component({
   selector: 'app-bank-assets',
-  imports: [Card, Explain, FinePipe, InGold, RouterLink, SettlementPipe],
+  imports: [Card, Explain, FinePipe, MoneyTable],
   templateUrl: './bank-assets.html',
 })
 export class BankAssets {
   protected readonly t = injectT();
 
   readonly accounts = input.required<readonly BankBalanceDto[]>();
+
+  /** One line a account, each a link to that account's ledger. */
+  protected readonly lines = computed<MoneyLine[]>(() =>
+    this.accounts().map((row) => ({
+      key: String(row.vaultId),
+      icon: 'pi-building-columns text-muted-color',
+      label: row.name,
+      link: ['/bank/accounts', row.vaultId],
+      currency: row.currency,
+      amount: row.amount,
+      fineGoldGrams: row.fineGoldGrams,
+    })),
+  );
 
   /** What the accounts hold together, in has at today's rate. */
   readonly inGold = input.required<number>();

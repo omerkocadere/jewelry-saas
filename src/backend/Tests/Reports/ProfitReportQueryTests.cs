@@ -50,9 +50,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             {
                 [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
             },
-            FineConversions = Boards.Conversions(
-                scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }
-            ),
+            FineConversions = Boards.Conversions(scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }),
         };
 
     private sealed record Shop(int StoreId, int VaultId, Product Watch, Product Strap);
@@ -82,8 +80,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             [SaleDocumentItem.ForValuable(cash, LinePricing.Of(PriceBasis.PerUnit, paid, 1m), 0m, gold.Of(cash, paid))],
             [
                 SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
-                    ValuableRef.ScrapGold(Karat.Karat14),
+                    TenderKind.Gold,
+                    ValuableRef.Gold(Karat.Karat14),
                     LinePricing.Of(PriceBasis.Lot, 2.60m, paid),
                     PureMetal.GoldGrams(Karat.Karat14, 2.60m),
                     gold
@@ -105,7 +103,14 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             seller,
             SaleKind.Silver,
             silver,
-            [SaleDocumentItem.ForValuable(cash, LinePricing.Of(PriceBasis.PerUnit, 2_697m, 1m), 0m, silver.Of(cash, 2_697m))],
+            [
+                SaleDocumentItem.ForValuable(
+                    cash,
+                    LinePricing.Of(PriceBasis.PerUnit, 2_697m, 1m),
+                    0m,
+                    silver.Of(cash, 2_697m)
+                ),
+            ],
             [
                 SaleDocumentTender.Take(
                     TenderKind.SilverBar,
@@ -174,7 +179,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             no,
             shop.StoreId,
             shop.VaultId,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             kind,
             items,
@@ -186,7 +191,11 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 kind == SaleKind.Silver ? settlement.RateIn(DisplayCurrency.TRY)?.Price : null,
                 settlement.OfResidual(SettlementUnit.TRY, 0m)
             ),
-            new SaleDocumentContext(new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero), null, seller)
+            new SaleDocumentContext(
+                new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero),
+                null,
+                seller
+            )
         );
 
         fis.TenantId = Tenant;
@@ -202,8 +211,11 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     /// hurda for ₺10.234 (+0,020), buys a silver bar (+5,000 has gümüş), and buys hurda during a gold
     /// outage (uncomputed); a fourth fiş of his, +0,053, was cancelled.
     /// </remarks>
-    private async Task<ProfitReportDto> ReportAsync()
+    /// <param name="narrowTo">The store to narrow to, given the id of the one the shop has; null asks for the whole shop.</param>
+    private async Task<ProfitReportDto> ReportAsync(Func<int, int?>? narrowTo = null)
     {
+        int storeId;
+
         await using (var db = fixture.CreateContext())
         {
             // Each test owns the tables it reads: a document left behind by a neighbour would be a
@@ -255,6 +267,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
 
             var shop = new Shop(store.Id, vault.Id, watch, strap);
+            storeId = store.Id;
 
             var cancelled = ScrapPurchase(shop, "2026-00006", Tuesday, "Mehmet", 10_000m);
             cancelled.Cancel(DateTimeOffset.UtcNow, null, "Mehmet");
@@ -278,7 +291,10 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero))
         );
 
-        var result = await handler.Handle(new GetProfitReportQuery(Monday, Tuesday), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetProfitReportQuery(Monday, Tuesday, StoreId: narrowTo?.Invoke(storeId)),
+            CancellationToken.None
+        );
 
         return result.Value;
     }
@@ -396,5 +412,21 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
 
         var store = Assert.Single(report.ByStore);
         Assert.Equal(Everything, store.Profits);
+    }
+
+    [RequiresDockerFact]
+    public async Task NarrowedToAStore_OnlyThatStoresFislerEarn()
+    {
+        // The shop has one store, so its figures are the shop's — and a store that rang up nothing has
+        // earned nothing, rather than being handed the shop's total.
+        var store = await ReportAsync(id => id);
+        var elsewhere = await ReportAsync(id => id + 1_000_000);
+
+        Assert.Equal(Everything, store.Totals.Profits);
+        Assert.Equal(Everything, Assert.Single(store.ByStore).Profits);
+
+        Assert.Equal(0, elsewhere.Totals.DocumentCount);
+        Assert.Empty(elsewhere.Totals.Profits);
+        Assert.Empty(elsewhere.ByStore);
     }
 }

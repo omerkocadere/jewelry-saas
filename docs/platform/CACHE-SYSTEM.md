@@ -1,8 +1,8 @@
 # Cache System
 
 **HybridCache** — L1 in-memory (≤10 min) + L2 distributed (Redis, 30 min default). Two MediatR
-behaviours: `CachingBehaviour` (position 6, `ICacheableQuery`) and `CacheInvalidationBehaviour`
-(position 7, `ICacheInvalidating`).
+behaviours: `CachingBehaviour` (position 7, `ICacheableQuery`) and `CacheInvalidationBehaviour`
+(position 8, `ICacheInvalidating`).
 
 Invalidation is best-effort — logged, never bubbled. Only successful `Result`s are cached.
 
@@ -15,13 +15,13 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | ----------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------ |
 | Tenant-scoped command invalidating a **global** entry | The prefix makes it miss                    | `ICacheService.RemoveByTagAsync(tag)` in the handler    |
 | `CacheTags.All` in tenant-scoped `InvalidationTags`   | Prefixed to `t:42:all` — matches nothing    | `ICacheService.RemoveByTagAsync(CacheTags.All)` directly |
-| `ITenantScoped` + `TenantId == null` (SuperAdmin)     | Both behaviours skip entirely               | The manual pattern below                                |
+| `ITenantScoped` + `IOpenToSuperAdmin`, `TenantId == null` (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
 
 `All` is attached to every entry **without** a prefix, which is why it can't go through the pipeline.
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **19 tags**, in file order.
+`Application/Common/CacheTags.cs` — **18 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |
@@ -33,7 +33,6 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | `TenantReport`           | Tenant |                                                |
 | `SalesReport`            | Tenant | Split from `TenantReport` — see below          |
 | `ProfitReport`           | Tenant | Reads `SaleDocuments` and its lines directly, not `Products.Sold*` |
-| `CustomerTags`           | Tenant |                                                |
 | `BankAccounts`           | Tenant | Read on every POS load                         |
 | `CardCommissions`        | Tenant | Read on every card line                        |
 | `Tenants`                | Global | SuperAdmin autocomplete · **manual**           |
@@ -53,14 +52,13 @@ it must invalidate the tag, or edits stay stale.
 | Query                          | Tag                      | TTL        | Key varies by        |
 | ------------------------------ | ------------------------ | ---------- | -------------------- |
 | `GetTenantReportQuery`         | `TenantReport`           | 30 min     | `StoreId`            |
-| `GetSalesReportQuery`          | `SalesReport`            | **15 min** | `StoreId`            |
-| `GetProfitReportQuery`         | `ProfitReport`           | **15 min** | `From:To:VaultId`    |
+| `GetSalesReportQuery`          | `SalesReport`            | **15 min** | `StoreId:AsOf`       |
+| `GetProfitReportQuery`         | `ProfitReport`           | **15 min** | `From:To:VaultId:StoreId` |
 | `GetStoresQuery`               | `Stores`                 | 30 min     | —                    |
 | `GetTenantSettingsQuery`       | `TenantSettings`         | 30 min     | —                    |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | 30 min     | —                    |
 | `GetCategoriesQuery`           | `Categories`             | 30 min     | UI language          |
 | `GetGoldCoinsQuery`            | `GoldCoins`              | 30 min     | — · codes, not names |
-| `GetCustomerTagsQuery`         | `CustomerTags`           | 30 min     | —                    |
 | `GetDashboardStatisticsQuery`  | `Dashboard`              | **5 min**  | —                    |
 | `GetAllSubscriptionPlansQuery` | `SubscriptionPlans`      | **1 h**    | `active`/`all`       |
 | `GetCreditPackagesQuery`       | `CreditPackages`         | 30 min     | `ActiveOnly`         |
@@ -80,6 +78,7 @@ it must invalidate the tag, or edits stay stale.
 | Store rename / delete                                     | `Stores`, `TenantReport`, `SalesReport` (delete also `PriceScreens`) |
 | Tenant metadata                                           | `Tenants`                               |
 | Tenant settings                                           | `TenantSettings`                        |
+| Tenant currency                                           | `TenantSettings`, `SalesReport`         |
 | Tenant category settings                                  | `TenantCategorySettings`                |
 | Subscription plan                                         | `SubscriptionPlans`                     |
 | AI Studio direction (set-active, thumbnail)               | `AiStudioDirections`                    |
@@ -91,13 +90,17 @@ it must invalidate the tag, or edits stay stale.
 | Price-screen currency consent                             | `TenantSettings`, `PriceScreens`        |
 
 **Why `SalesReport` is separate.** Traffic, not correctness. The dashboard is the TenantAdmin's landing
-page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the sales report's eight
+page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the sales report's seven
 `GROUP BY` queries on every load. The split keeps the sales half warm.
 
-**Which commands carry it** follows from `GetSalesReportQuery` filtering on `SoldAt`, not `State`:
+**Which commands carry it** follows from `GetSalesReportQuery` reading the lines of completed fişler:
 
-- Moves `State` only (trash, restore, bulk delete) → **no** tag.
-- Removes the row (purge) or rewrites `StoreId`, `CategoryId`, weight, purity → **tag**.
+- Completes or cancels a fiş → **tag**: the only two ways a sale comes to be or stops being one.
+- Changes the shop's currency → **tag**: the report's revenue is summed in it.
+- Edits a product card → **tag**: a sold piece's category is read off its card.
+- Renames or deletes a store → **tag**: its name labels a row.
+- Trash, restore, purge, a move between stores → the report no longer reads anything they change. The
+  tag some of them still carry costs one early rebuild and is not what keeps the report right.
 - `CreateProduct` → never; a new product is never already sold.
 
 The same rule puts the daily intake series (`DailyAdded`, grouped on `Created`) on the inventory half.
@@ -105,7 +108,7 @@ The same rule puts the daily intake series (`DailyAdded`, grouped on `Created`) 
 **Not in the table:** `Dashboard` uses its 5-min TTL as the freshness bound — coupling every tenant
 mutation to a SuperAdmin-only global tag is noise. QR commands other than `FinalizeQrScan` mutate a live
 session that nothing caches; there is deliberately no `InventoryStocks` tag. **The valuation sheet
-(`GetValuationSettingsQuery` — scrap, coin and bar rates) is not cached either** — a handful of rows,
+(`GetValuationSettingsQuery` — gold, coin and silver bar rates) is not cached either** — a handful of rows,
 admin-only, read by the Değerleme Ayarları screen on load rather than on every fiş line. No drawer figure is cached:
 `VaultSummaryDto` and every Kasa Hareketleri page are live reads, because a stale one is one a seller
 acts on.

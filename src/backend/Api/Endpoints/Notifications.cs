@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Subscriptions;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
@@ -7,6 +6,7 @@ using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Notifications.Delete;
 using KuyumSmart.Application.Notifications.GetList;
 using KuyumSmart.Application.Notifications.MarkRead;
+using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -48,7 +48,10 @@ public sealed class Notifications : IEndpointGroup
     }
 
     /// <summary>Get notifications for the current user</summary>
-    /// <remarks>Returns the 50 most recent notifications for the authenticated user, ordered by newest first.</remarks>
+    /// <remarks>
+    /// Returns the 10 most recent notifications for the authenticated user, ordered by newest first. Each carries its
+    /// payload typed: the shape its type has, told apart by the payload's kind.
+    /// </remarks>
     internal static async Task<IResult> GetNotifications(ISender sender)
     {
         var result = await sender.Send(new GetNotificationsQuery());
@@ -87,8 +90,9 @@ public sealed class Notifications : IEndpointGroup
     /// <summary>Stream real-time notifications (SSE)</summary>
     /// <remarks>
     /// Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
-    /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes. A 'ping'
-    /// keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+    /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
+    /// the payload typed as the list's are. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout
+    /// disconnects.
     /// </remarks>
     internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,

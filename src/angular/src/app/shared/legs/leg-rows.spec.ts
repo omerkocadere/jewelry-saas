@@ -16,7 +16,7 @@ import { fineUnitOf, fixedCostTotals, legTotals, toLegRows, type LegRowContext }
 /** Only `label` and `quantity` are ever asked of the namer here; the rest of it needs an injector. */
 const namer = {
   label: (asset: { kind: string; purity: string | null }) =>
-    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Hurda`,
+    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Altın`,
   quantity: (_asset: unknown, quantity: number) => `${quantity} gr`,
 } as unknown as ValuableNamer;
 
@@ -80,13 +80,13 @@ const ring = leg({});
 const scrap = tender({
   id: 'tender:1',
   asset: {
-    kind: 'ScrapGold',
+    kind: 'Gold',
     currency: null,
     purity: '14K',
     goldCoinId: null,
-    assetKey: 'SCRAP:14',
+    assetKey: 'GOLD:14',
   },
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   quantity: 2.6,
   unitPrice: 3_846.15,
   amount: 10_000,
@@ -123,18 +123,18 @@ describe('toLegRows', () => {
       quantity: null,
       unitPrice: null,
       place: 'legs.place.shelf',
-      fine: '1.714 fineUnit.PureGoldGram',
+      fine: '1.71 fineUnit.PureGoldGram',
     });
   });
 
-  it('prints a hurda by weight and the price per gram, and the shop standard beside it', () => {
+  it('prints gold taken in by weight and the price per gram, and the shop standard beside it', () => {
     const [row] = toLegRows([scrap], context);
 
     expect(row).toMatchObject({
       direction: 'in',
-      code: 'scrapIn',
+      code: 'goldIn',
       // Metal over the counter is named by what it is; its instrument would only say it again.
-      label: '14K Hurda',
+      label: '14K Altın',
       sublabel: null,
       quantity: '2.6 gr',
       unitPrice: `${lira(3_846.15)}/valuable.grams`,
@@ -276,13 +276,14 @@ describe('toLegRows', () => {
     ]);
   });
 
-  it('keeps a store-borne cut to the net, and never prints the shop rate', () => {
+  it('states the charge of a store-borne card, and never prints the shop rate', () => {
+    // The server's shape: a card leg's amount is the tender's LineAmount, which is the net.
     const [row] = toLegRows(
       [
         tender({
           asset: cash.asset,
           tenderKind: 'CreditCard',
-          amount: 2_000,
+          amount: 1_950,
           card: {
             instalments: 1,
             commissionRate: 2.5,
@@ -297,7 +298,7 @@ describe('toLegRows', () => {
       context,
     );
 
-    expect(row.cardNotes).toEqual([`sale.netAfterCommission: ${lira(1_950)}`]);
+    expect(row.cardNotes).toEqual([`sale.cardCharged: ${lira(2_000)}`]);
   });
 
   it('marks a leg in an account removed since the fiş as elsewhere all the same', () => {
@@ -347,7 +348,7 @@ describe('toLegRows', () => {
       context,
     );
 
-    expect(row.amount).toBe('0.714 fineUnit.PureGoldGram');
+    expect(row.amount).toBe('0.71 fineUnit.PureGoldGram');
   });
 
   it('reads what leaves the drawer by what it is made of — change is a cash exit, not a sale', () => {
@@ -369,14 +370,14 @@ describe('toLegRows', () => {
     expect(rows.map((row) => [row.code, row.place])).toEqual([
       ['coinOut', null],
       ['cashOut', null],
-      ['scrapOut', null],
+      ['goldOut', null],
     ]);
   });
 
   it('prints a silver fiş in has gümüş, never in has', () => {
     const [row] = toLegRows([leg({ fineValue: 45 })], { ...context, metal: fineUnitOf('Silver') });
 
-    expect(row.fine).toBe('45.000 fineUnit.PureSilverGram');
+    expect(row.fine).toBe('45.00 fineUnit.PureSilverGram');
   });
 
   it('draws no has line where the server withheld it', () => {

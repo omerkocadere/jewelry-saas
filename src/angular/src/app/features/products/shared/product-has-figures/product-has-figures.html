@@ -17,8 +17,8 @@
         {{ f.cost | fine: f.unit }}
         @if (costParts(); as parts) {
           <span class="text-muted-color block text-xs font-normal">
-            {{ parts.metal | fineGram }} {{ t(parts.metalKey) }} +
-            {{ parts.workmanship | fineGram }} {{ t('productDetail.hasCostWorkmanship') }}
+            {{ parts.metal | gram }} {{ t(parts.metalKey) }} + {{ parts.workmanship | gram }}
+            {{ t('productDetail.hasCostWorkmanship') }}
           </span>
         }
       </dd>
@@ -40,10 +40,11 @@
       </dt>
       <dd class="font-medium tabular-nums">
         {{ f.target | fine: f.unit }}
-        @if (price()) {
-          <span class="text-muted-color font-normal">
-            · {{ price() | settlement: currency() }}
-          </span>
+        <!-- Only where the piece has a price today. No price is no figure to set beside the has; a
+             zero is a price, and is printed. -->
+        @let today = price() ?? null;
+        @if (today !== null) {
+          <span class="text-muted-color font-normal"> · {{ today | settlement: currency() }} </span>
         }
       </dd>
     </div>

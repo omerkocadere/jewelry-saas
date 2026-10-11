@@ -19,7 +19,7 @@ public class CreditLimitTests
 {
     private static CurrentAccount WithLimit(decimal? limit, SettlementUnit? unit = SettlementUnit.TRY)
     {
-        var account = CurrentAccount.Open(customerId: 7);
+        var account = CurrentAccount.Open(counterpartyId: 7);
         account.SetCreditLimit(limit, limit is null ? null : unit);
 
         return account;
@@ -91,7 +91,7 @@ public class CreditLimitTests
     public void ALimitWithoutAUnit_IsRejected()
     {
         // "50,000 of what?" — a limit whose unit is unknown cannot be checked against anything.
-        var account = CurrentAccount.Open(customerId: 7);
+        var account = CurrentAccount.Open(counterpartyId: 7);
 
         Assert.Throws<ArgumentNullException>(() => account.SetCreditLimit(50_000m, null));
     }
@@ -99,7 +99,7 @@ public class CreditLimitTests
     [Fact]
     public void ANegativeLimit_IsRejected()
     {
-        var account = CurrentAccount.Open(customerId: 7);
+        var account = CurrentAccount.Open(counterpartyId: 7);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => account.SetCreditLimit(-1m, SettlementUnit.TRY));
     }
@@ -107,7 +107,7 @@ public class CreditLimitTests
     [Fact]
     public void ANewAccount_IsActiveAndUnlimited()
     {
-        var account = CurrentAccount.Open(customerId: 7);
+        var account = CurrentAccount.Open(counterpartyId: 7);
 
         Assert.True(account.IsActive);
         Assert.Null(account.CreditLimit);

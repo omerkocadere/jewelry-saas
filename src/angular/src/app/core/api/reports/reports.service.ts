@@ -13,9 +13,13 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  GetInvoicePulseParams,
   GetProfitReportParams,
   GetSalesReportParams,
+  GetSoldItemsParams,
   GetTenantReportParams,
+  InvoicePulseDto,
+  PaginatedListOfSoldItemDto,
   ProfitReportDto,
   SalesReportDto,
   TenantReportDto,
@@ -179,9 +183,13 @@ export class ReportsService {
     });
   }
   /**
-   * Returns a 24-month sales trend plus month-by-dimension breakdowns for purity, category, store and seller. The
-   * last 12 months are meant to be plotted and the 12 before them exist for the year-over-year comparison.
-   * Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * Returns a 24-month sales trend plus month-by-dimension breakdowns for purity, category, store and seller. A sale
+   * is a goods line of a completed sale document - a barcoded piece off the shelf or a valuable out of the drawer
+   * such as a coin, bullion or scrap - so every figure counts both. The last 12 months are meant to be plotted and
+   * the 12 before them exist for the year-over-year comparison.
+   * Optionally filter by StoreId. Optionally read as of a past day with AsOf: every window then ends on that
+   * day and nothing sold after it is counted; today or a future day reads the report live. Requires
+   * TenantAdmin or SuperAdmin role.
    * @summary Get tenant sales analytics
    */
   getSalesReport<TData = SalesReportDto>(
@@ -225,11 +233,60 @@ export class ReportsService {
     });
   }
   /**
+   * Returns the goods lines of the completed sale documents in a period - a barcoded piece off the shelf or a
+   * valuable out of the drawer such as a coin, bullion or scrap - newest first, paged and sorted by the server. These
+   * are exactly the sales the sales analytics counts; a line is one row whatever it holds, so two coins rung up
+   * together are one row of two pieces. From and To are UTC calendar dates, both inclusive, and default to today.
+   * Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * @summary List what sold over a period, line by line
+   */
+  getSoldItems<TData = PaginatedListOfSoldItemDto>(
+    params?: GetSoldItemsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getSoldItems<TData = PaginatedListOfSoldItemDto>(
+    params?: GetSoldItemsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getSoldItems<TData = PaginatedListOfSoldItemDto>(
+    params?: GetSoldItemsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getSoldItems<TData = PaginatedListOfSoldItemDto>(
+    params?: GetSoldItemsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Reports/sold-items`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Reports/sold-items`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Reports/sold-items`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
    * Returns what completed sale documents earned over a period - each document's has in less its has out - summed
    * per unit (fine gold, fine silver, or a fixed-cost piece's own currency) and never across units: totals with the
    * number of documents whose profit could not be computed, and breakdowns by seller and store. From/To default
    * to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a
-   * store filter would. Requires TenantAdmin or SuperAdmin role.
+   * store filter would - or by StoreId, for a reader narrowed to a branch rather than a drawer. Requires
+   * TenantAdmin or SuperAdmin role.
    * @summary Get the period's transaction profit, per unit
    */
   getProfitReport<TData = ProfitReportDto>(
@@ -267,6 +324,54 @@ export class ReportsService {
     }
 
     return this.http.get<TData>(`/api/Reports/profit`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * Returns how many invoices the shop issued and what they came to (VAT included) over the same three periods the
+   * sales analytics cuts, with the invoicing mode they were issued in. Only issued invoices are counted - one still
+   * on its way, a refused one and one that could not be made are not. Optionally filter by StoreId, which keeps a
+   * store's counter invoices and leaves online orders out. Optionally count as of a past day with AsOf, read
+   * exactly as the sales analytics reads it. Requires TenantAdmin or SuperAdmin role.
+   * @summary Get the invoices issued today, this week and this month
+   */
+  getInvoicePulse<TData = InvoicePulseDto>(
+    params?: GetInvoicePulseParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getInvoicePulse<TData = InvoicePulseDto>(
+    params?: GetInvoicePulseParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getInvoicePulse<TData = InvoicePulseDto>(
+    params?: GetInvoicePulseParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getInvoicePulse<TData = InvoicePulseDto>(
+    params?: GetInvoicePulseParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Reports/invoices`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Reports/invoices`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Reports/invoices`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

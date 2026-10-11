@@ -1,0 +1,310 @@
+<!-- `pb-24` on the phone leaves room for the sticky action bar; from `sm` up the bar is inline and
+     the padding goes away. -->
+<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
+  <!-- Outside every branch: the way back has to exist while the card is still loading and while it
+       has failed, which is exactly when it is needed most. The title comes from the card once it
+       lands and falls back to the section's own name until then, so the header is never blank.
+
+       History first: the card is opened from the address book, the suppliers' list, the current
+       accounts, the upcoming dates and a sale's fiş. A fixed parent strands everyone but the one who
+       came from the list it names — the list is only where a cold link, or a delete, lands.
+
+       The three things done to the card sit on the title's row, icon-only (`stackUntil="never"`):
+       they used to be a row of their own inside the first card. `aria-label` is the whole accessible
+       name for each. -->
+  <app-page-header
+    [title]="card()?.fullName ?? t('counterparty.detailTitle')"
+    [backTo]="[listRoute()]"
+    preferHistory
+    stackUntil="never"
+  >
+    <ng-template #actions>
+      @if (card()) {
+        @if (whatsappHref(); as href) {
+          <a
+            pButton
+            iconOnly
+            [text]="true"
+            severity="success"
+            [href]="href"
+            target="_blank"
+            rel="noopener"
+            [attr.aria-label]="t('counterparty.openWhatsapp')"
+          >
+            <i class="pi pi-whatsapp text-xl"></i>
+          </a>
+        }
+        <button
+          pButton
+          type="button"
+          iconOnly
+          [text]="true"
+          severity="secondary"
+          [attr.aria-label]="t('common.edit')"
+          (click)="editVisible.set(true)"
+        >
+          <i class="pi pi-pencil"></i>
+        </button>
+        @if (session.isTenantAdmin()) {
+          <button
+            pButton
+            type="button"
+            iconOnly
+            [text]="true"
+            severity="danger"
+            [attr.aria-label]="t('common.delete')"
+            (click)="deleteCounterparty()"
+          >
+            <i class="pi pi-trash"></i>
+          </button>
+        }
+      }
+    </ng-template>
+  </app-page-header>
+
+  @if (failed()) {
+    <app-load-error [message]="t('counterparty.cardLoadError')" (retry)="reload()" />
+  } @else if (loading()) {
+    <p-skeleton height="9rem" borderRadius="0.75rem" />
+    <p-skeleton height="14rem" borderRadius="0.75rem" />
+  } @else if (card(); as customer) {
+    <!-- ── The card at a glance ────────────────────────────────────────────────
+         Three narrow cards side by side across the top — where it stands, who it is, what it has been
+         worth — and the ledger under them at full width, where eight columns have room. A tall column
+         of facts beside the ledger took the width the table needed. One column on a phone, two from
+         `sm`, three from `xl`. Each row is a key on the left and its value on the right, one line. -->
+    <div class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="flex flex-col gap-4">
+        <!-- Where it stands. One grid for every balance, so its three columns are shared: the unit, the
+             figure right-aligned so the digits line up row under row, and the verdict — in the words,
+             because this is the one place the colour is explained. -->
+        <!-- Three states, never two: the figures, the failure with its retry, and the shimmer only
+             while the summary is on its way. A failed read that kept shimmering told the seller the
+             balance was coming when nothing was. -->
+        <p-card>
+          @if (summary(); as s) {
+            @if (s.balances.length) {
+              <dl class="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 gap-y-1.5">
+                @for (balance of s.balances; track balance.unit) {
+                  <div class="contents">
+                    <dt class="text-muted-color text-sm whitespace-nowrap">
+                      {{ t('settlementUnit.' + balance.unit) }}
+                    </dt>
+                    <dd
+                      class="text-right font-semibold whitespace-nowrap tabular-nums"
+                      [class]="balanceTone(balance.balance)"
+                    >
+                      {{ balance.balance | settlement: balance.unit }}
+                    </dd>
+                    <dd class="text-muted-color text-sm whitespace-nowrap">
+                      {{ verdict(balance.balance) }}
+                    </dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <p class="text-muted-color flex items-center gap-2 text-sm">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                {{ t('counterparty.settled') }}
+              </p>
+            }
+          } @else if (summaryFailed()) {
+            <app-load-error
+              [message]="t('counterparty.summaryLoadError')"
+              (retry)="reloadSummary()"
+            />
+          } @else {
+            <p-skeleton height="1.25rem" />
+          }
+        </p-card>
+
+        <!-- ── The action ──────────────────────────────────────────────────────
+             Pinned to the viewport on a phone: taking a collection is why this screen gets opened, and
+             a button under a page this long is a button nobody reaches. Inline from `sm` up. `z-10`,
+             like the shell's own bars: under the off-canvas menu's backdrop (z-15) and its panel
+             (z-30), so an open menu is never covered by a bar that still takes the tap. -->
+        <div
+          class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3 sm:static sm:border-0 sm:p-0"
+        >
+          <button
+            pButton
+            type="button"
+            severity="success"
+            class="w-full"
+            (click)="collectionVisible.set(true)"
+          >
+            <!-- The way the money goes, as the dialog behind it opens: in from a customer, out to a supplier. -->
+            <i
+              [class]="kind() === 'supplier' ? 'pi pi-arrow-up-right' : 'pi pi-arrow-down-left'"
+            ></i>
+            {{ t('currentAccount.recordEntry') }}
+          </button>
+        </div>
+      </div>
+
+      <p-card>
+        <dl class="flex flex-col gap-1.5">
+          @if (customer.phoneNumber) {
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-muted-color text-sm">{{ t('counterparty.phoneNumber') }}</dt>
+              <dd class="font-medium">{{ customer.phoneNumber | phone }}</dd>
+            </div>
+          }
+          @if (customer.city) {
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-muted-color text-sm">{{ t('counterparty.city') }}</dt>
+              <dd class="font-medium">{{ customer.city }}</dd>
+            </div>
+          }
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="text-muted-color text-sm">{{ t('counterparty.typeFilter') }}</dt>
+            <dd class="font-medium">{{ t('counterparty.type.' + customer.type) }}</dd>
+          </div>
+          @if (customer.role !== 'Customer') {
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-muted-color text-sm">{{ t('supplier.roleFilter') }}</dt>
+              <dd class="font-medium">{{ t('counterparty.role.' + customer.role) }}</dd>
+            </div>
+          }
+          @if (customer.tags.length) {
+            <div>
+              <dt class="sr-only">{{ t('counterparty.tags') }}</dt>
+              <dd class="flex flex-wrap gap-1 pt-1">
+                @for (tag of customer.tags; track tag.id) {
+                  <p-tag [value]="tag.name" severity="secondary" />
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </p-card>
+
+      <!-- Not drawn when the summary failed: the balance card already says so, with the retry that
+           brings this one back too. -->
+      @if (!summaryFailed()) {
+        <p-card class="sm:col-span-2 xl:col-span-1">
+          @if (summary(); as s) {
+            <dl class="flex flex-col gap-1.5">
+              <!-- What they have been worth — off the completed fişler, so a customer who always pays
+                   cash counts the same as one who buys on account. The unit comes off the DTO, never
+                   re-derived here. -->
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-color text-sm">{{ t('customer.totalPurchases') }}</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ s.totalPurchases | settlement: s.currency }}
+                </dd>
+              </div>
+              <!-- The has of what they bought, per metal. A piece's has gives away its işçilik, so the
+                   server sends it to admins only and the row is not drawn for anyone else. -->
+              @if (session.canSeeEarnings()) {
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-muted-color text-sm">{{ t('customer.hasBought') }}</dt>
+                  <dd class="text-right font-medium tabular-nums">
+                    @for (has of s.hasBought; track has.unit) {
+                      <span class="block">
+                        @if (has.amount !== null) {
+                          {{ has.amount | fine: has.unit }}
+                        } @else {
+                          {{ t('sale.uncomputed') }}
+                        }
+                      </span>
+                    } @empty {
+                      —
+                    }
+                  </dd>
+                </div>
+              }
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-color text-sm">{{ t('customer.documentCount') }}</dt>
+                <dd class="font-medium tabular-nums">{{ s.documentCount }}</dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-color text-sm">{{ t('customer.lastPurchase') }}</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ s.lastPurchaseAt ? (s.lastPurchaseAt | date: 'shortDate') : '—' }}
+                </dd>
+              </div>
+            </dl>
+            <!-- After the list, not inside it: a <dl> holds terms and their values, and a caption or
+                 a divider among them is read out as a broken pair. -->
+            <p class="text-muted-color pt-2.5 text-sm">{{ t('customer.tradeFiguresHint') }}</p>
+
+            @if (s.upcomingDates.length) {
+              <div class="border-surface mt-2.5 flex flex-col gap-1.5 border-t pt-2.5 text-sm">
+                <p id="counterpartyUpcomingDates" class="text-muted-color">
+                  {{ t('customer.upcomingDates') }}
+                </p>
+                <ul class="flex flex-col gap-1.5" aria-labelledby="counterpartyUpcomingDates">
+                  @for (day of s.upcomingDates; track day.id) {
+                    <li class="flex items-center justify-between gap-3">
+                      <span>
+                        {{ day.label || t('customer.specialDateKind.' + day.kind) }}
+                        <span class="text-muted-color">{{ day.date | date: 'dd MMM' }}</span>
+                      </span>
+                      <p-tag
+                        [value]="t('customer.daysUntil', { count: day.daysUntil })"
+                        [severity]="day.daysUntil <= 7 ? 'warn' : 'secondary'"
+                      />
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          } @else {
+            <p-skeleton height="5rem" />
+          }
+        </p-card>
+      }
+    </div>
+
+    <!-- ── The relationship ──────────────────────────────────────────────────
+         The ledger leads and opens first: it is what this card is read for, the conversations are what
+         is written about it. `overflow-x-auto` on the tab strip: three labels do not fit at 375px, and
+         a wrapped tab row pushes the panel below the fold. -->
+    <p-card class="min-w-0">
+      <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
+        <div class="overflow-x-auto">
+          <p-tablist>
+            <p-tab value="entries">{{ t('counterparty.tab.entries') }}</p-tab>
+            <p-tab value="notes">{{ t('counterparty.tab.notes') }}</p-tab>
+            <!-- Ring sizes, anniversaries and marketing consent are a customer's. -->
+            @if (kind() === 'customer') {
+              <p-tab value="crm">{{ t('customer.tab.crm') }}</p-tab>
+            }
+          </p-tablist>
+        </div>
+      </p-tabs>
+
+      <!-- Rendered outside `p-tabpanels` on purpose: each panel owns a resource, and keeping the
+           inactive ones unmounted is what stops opening a card from firing three list queries. -->
+      <div class="pt-4">
+        @switch (activeTab()) {
+          @case ('entries') {
+            <app-counterparty-entries [counterpartyId]="customer.id" />
+          }
+          @case ('notes') {
+            <app-counterparty-notes [counterpartyId]="customer.id" />
+          }
+          @case ('crm') {
+            <app-counterparty-crm-panel [customer]="customer" (changed)="onEdited()" />
+          }
+        }
+      </div>
+    </p-card>
+
+    <app-counterparty-form-dialog
+      [(visible)]="editVisible"
+      [kind]="kind()"
+      [counterpartyId]="customer.id"
+      (saved)="onEdited()"
+    />
+
+    <app-collection-dialog
+      [(visible)]="collectionVisible"
+      [kind]="kind()"
+      [counterpartyId]="customer.id"
+      [counterpartyName]="customer.fullName"
+      (posted)="onPosted()"
+    />
+  }
+</div>

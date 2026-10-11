@@ -5,7 +5,6 @@ import type { GetProfitReportParams, GetSummaryParams } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
@@ -18,7 +17,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
-import { EarningsPanel } from './earnings-panel/earnings-panel';
+import { EarningsPanel } from '@shared/earnings/earnings-panel/earnings-panel';
 import { GoodsFlow } from './goods-flow/goods-flow';
 import { MoneyFlow } from './money-flow/money-flow';
 import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-presets';
@@ -70,7 +69,6 @@ export class DaySummary {
   private readonly sales = inject(SalesService);
   private readonly reports = inject(ReportsService);
   private readonly vaults = inject(VaultsService);
-  private readonly lookup = inject(LookupData);
   protected readonly t = injectT();
 
   /**
@@ -149,11 +147,6 @@ export class DaySummary {
 
   protected readonly vaultOptions = computed(() =>
     this.vaultsOrEmpty().map((vault) => ({ value: vault.id, label: vault.name })),
-  );
-
-  /** Store names for the ranking, which travels as ids so a renamed branch still reads correctly. */
-  protected readonly stores = computed(
-    () => new Map(this.lookup.stores().map((store) => [store.id, store.name])),
   );
 
   // ── What crossed the counter ─────────────────────────────────────────

@@ -8,10 +8,14 @@
 import type { VaultTransferStatus } from './vaultTransferStatus';
 
 export type GetTransfersParams = {
-  VaultId?: number;
+  SourceVaultId?: number;
+  TargetVaultId?: number;
   Status?: VaultTransferStatus;
   From?: string;
   To?: string;
+  InitiatedByUserIds?: number[];
+  ReviewedByUserIds?: number[];
+  AwaitingMyReview?: boolean;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;
