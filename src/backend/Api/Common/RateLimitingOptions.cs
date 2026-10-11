@@ -93,6 +93,16 @@ public sealed class RateLimitingOptions
     [ValidateObjectMembers]
     public RateLimit IntegrationCredentials { get; init; } =
         new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
+
+    /// <summary>
+    /// A platform admin saving a shop's PayFlex account, per user. Each attempt logs in at PayFlex with the typed
+    /// password and asks it for every prefix; a wrong password tried over and over — a retry loop, a script, a stolen
+    /// session — can get the shop's institution locked, or this server's address blocked by PayFlex. An admin sets up a
+    /// few shops in a row and retries a typo or two. Per user rather than per shop: the caller has no shop, and the
+    /// budget follows whoever is typing.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PlatformCredentials { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

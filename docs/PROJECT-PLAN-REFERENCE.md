@@ -306,6 +306,7 @@ counts rejections per policy.
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |
+| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a shop's PayFlex account |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per

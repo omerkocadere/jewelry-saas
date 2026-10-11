@@ -89,6 +89,17 @@ public static class RateLimitingExtensions
             context => ShopBucket(context, limits.IntegrationCredentials, SecurityExtensions.TenantAdminRoles)
         );
 
+        // Per user: a platform admin has no shop for ShopBucket to key on, and the caller is who to slow down. Anyone
+        // else reaching the SuperAdmin endpoint spends only their own bucket before authorization refuses them.
+        options.AddPolicy(
+            RateLimitPolicies.PlatformCredentials,
+            context =>
+                TokenBucket(
+                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
+                    limits.PlatformCredentials
+                )
+        );
+
         // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
         // email-sending paths are throttled. The rest pass a no-op limiter, so a shared office IP can't lock a user out
         // of account management through a password reset elsewhere.
