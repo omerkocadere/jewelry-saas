@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CounterpartyTagsService } from '@core/api/counterparty-tags/counterparty-tags.service';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
 import type {
@@ -96,6 +96,7 @@ const noFilters = (): CounterpartyFilters => ({
     LoadError,
     PageHeader,
     PhonePipe,
+    RouterLink,
     Select,
     SettlementPipe,
     SIGNAL_FORM,
