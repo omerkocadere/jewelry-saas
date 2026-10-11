@@ -3,7 +3,7 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 /// <summary>What an invoice prefix numbers, as PayFlex types it.</summary>
 internal enum PayFlexPrefixKind
 {
-    /// <summary>Nothing an invoice from here is numbered from — a despatch note's prefix, or one PayFlex gave no type for.</summary>
+    /// <summary>Nothing an invoice from here is numbered from — a despatch note's prefix, one PayFlex gave no type for, or an e-Arşiv one whose sub-type says neither kind.</summary>
     Other = 0,
 
     /// <summary>e-Fatura invoices.</summary>
@@ -30,7 +30,16 @@ internal static class PayFlexPrefixKinds
 
         // The archive first: its label may carry the word "fatura" as well.
         if (type.Contains("arsiv"))
-            return Folded(subPrefixType).Contains("internet") ? PayFlexPrefixKind.InternetEArchive : PayFlexPrefixKind.CounterEArchive;
+        {
+            // Each e-Arşiv kind by its own word, never one as whatever the other is not: a sub-type missing or unheard of
+            // numbers neither until PayFlex says which, and the account is refused before it is saved rather than every
+            // fiş invoice at send.
+            var subType = Folded(subPrefixType);
+
+            return subType.Contains("internet") ? PayFlexPrefixKind.InternetEArchive
+                : subType.Contains("normal") ? PayFlexPrefixKind.CounterEArchive
+                : PayFlexPrefixKind.Other;
+        }
 
         return type.Contains("fatura") ? PayFlexPrefixKind.EInvoice : PayFlexPrefixKind.Other;
     }

@@ -37,4 +37,15 @@ public class PayFlexPrefixKindTests
     [InlineData("İrsaliye Ön Eki", null)]
     public void APrefixOfAnotherKind_IsNeither(string? type, string? subType) =>
         Assert.Equal(nameof(PayFlexPrefixKind.Other), KindOf(type, subType));
+
+    /// <summary>
+    /// An e-Arşiv prefix numbers counter sales only when PayFlex says "normal": taken as a counter prefix for lacking the
+    /// word "internet", it was saved, and every fiş invoice was then refused at send.
+    /// </summary>
+    [Theory]
+    [InlineData("E-Arşiv Ön Eki", null)]
+    [InlineData("E-Arşiv Ön Eki", "")]
+    [InlineData("E-Arşiv Ön Eki", "İhracat")]
+    public void AnEArchivePrefixWithNoKnownSubType_NumbersNeither(string type, string? subType) =>
+        Assert.Equal(nameof(PayFlexPrefixKind.Other), KindOf(type, subType));
 }
