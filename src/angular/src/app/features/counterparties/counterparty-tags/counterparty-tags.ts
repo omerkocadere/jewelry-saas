@@ -1,10 +1,11 @@
-import { Component, computed, inject, linkedSignal, model, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength } from '@angular/forms/signals';
 import { CounterpartyTagsService } from '@core/api/counterparty-tags/counterparty-tags.service';
 import type { CounterpartyTagDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, GlobalDialogHelper, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
@@ -53,6 +54,7 @@ export class CounterpartyTags {
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly dialog = inject(GlobalDialogHelper);
   private readonly toast = inject(ToastHelper);
+  protected readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
   // Toast suppressed: the template shows a failure inline, and without this the same failure would
@@ -73,7 +75,12 @@ export class CounterpartyTags {
 
   protected readonly severity = tagSeverity;
 
-  protected readonly dialogVisible = model(false);
+  /**
+   * A plain signal, not a `model()`: a model is an input, and on a routed component
+   * `withComponentInputBinding()` writes every input on activation — `undefined` here, or whatever a
+   * `?dialogVisible=` in the URL said.
+   */
+  protected readonly dialogVisible = signal(false);
   protected readonly selected = signal<CounterpartyTagDto | null>(null);
 
   protected readonly isEditMode = computed(() => this.selected() !== null);
