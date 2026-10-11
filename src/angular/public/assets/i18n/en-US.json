@@ -2317,7 +2317,6 @@
   "sale.loadError": "Could not load the document",
   "sale.marketRate": "Market rate",
   "sale.monthlyInstalment": "Monthly instalment",
-  "sale.netAfterCommission": "After commission",
   "sale.netGivenAndTaken": "Net down to one line",
   "sale.noCustomerMatch": "No customer found",
   "sale.openBalance": "Open balance",

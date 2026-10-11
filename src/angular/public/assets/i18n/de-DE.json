@@ -2317,7 +2317,6 @@
   "sale.loadError": "Beleg konnte nicht geladen werden",
   "sale.marketRate": "Marktkurs",
   "sale.monthlyInstalment": "Monatsrate",
-  "sale.netAfterCommission": "Nach Provision",
   "sale.netGivenAndTaken": "Auf eine Zeile verrechnen",
   "sale.noCustomerMatch": "Kein Kunde gefunden",
   "sale.openBalance": "Offener Saldo",
