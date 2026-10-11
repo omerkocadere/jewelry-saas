@@ -23,7 +23,7 @@ public class StockPurchaseKaratTests
         );
 
     private static TestValidationResult<RecordStockPurchaseCommand> Validate(Karat purity) =>
-        new RecordStockPurchaseCommandValidator(new FakeLocalizer()).TestValidate(Purchase(purity));
+        new RecordStockPurchaseCommandValidator(new FakeLocalizer(), TimeProvider.System).TestValidate(Purchase(purity));
 
     [Theory]
     [InlineData(Karat.Karat22)]

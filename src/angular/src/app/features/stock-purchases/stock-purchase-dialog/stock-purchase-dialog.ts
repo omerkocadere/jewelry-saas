@@ -85,6 +85,18 @@ export class StockPurchaseDialog {
 
   protected readonly maxLines = MAX_LINES;
 
+  /**
+   * The last day a delivery can be dated: today. The server refuses a future date
+   * (`StockPurchase.OccurredAt.InFuture`); the calendar offers none.
+   */
+  protected readonly lastDay = computed(() => {
+    // Read for the dependency alone: the list stays open at the counter across midnight, and each
+    // opening is a chance to notice that today has moved.
+    this.visible();
+
+    return new Date();
+  });
+
   // ── The drawer the goods go into ─────────────────────────────────────────
 
   /**

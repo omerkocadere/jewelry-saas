@@ -65,6 +65,10 @@ reads the fiş, without the supplier's name on it.
   and is refused once the drawer no longer holds the goods — labelled, moved or taken out since — or
   once the supplier's card has been deleted, which closed its account
   (`CurrentAccount.Reversal.AccountClosed`; see `COUNTERPARTY-CURRENT-ACCOUNT.md` → Things that will bite).
+- **A purchase is dated now or earlier, never ahead** (`StockPurchase.OccurredAt.InFuture`, five
+  minutes' slack for a phone's clock; the dialog's calendar stops at today). Dated tomorrow, it would
+  sit on the statement and the drawer's history after movements that came later, and its
+  cancellation — stamped now — would sort before it.
 - **A purchase names a supplier's card only.** That is what keeps what the shop paid off a statement
   the counter can open.
 

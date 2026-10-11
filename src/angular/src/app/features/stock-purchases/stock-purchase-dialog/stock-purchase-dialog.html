@@ -46,7 +46,8 @@
       </div>
 
       <!-- Empty is now. A delivery entered the next morning takes yesterday's date, or the
-           supplier's statement is a day out for the rest of its life.
+           supplier's statement is a day out for the rest of its life. Never a day ahead: the server
+           refuses one, so the calendar stops at today.
            `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
            default — on the first of a month the day wanted is one of those. -->
       <div class="flex flex-col gap-2">
@@ -54,6 +55,7 @@
           <p-datepicker
             inputId="stockPurchaseDate"
             [formField]="purchaseForm.occurredAt"
+            [maxDate]="lastDay()"
             [showIcon]="true"
             [showClear]="true"
             [selectOtherMonths]="true"
