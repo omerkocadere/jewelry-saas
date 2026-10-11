@@ -1398,6 +1398,7 @@
   "notification.TransferRequestCreated": "Yeni transfer talebi alındı",
   "notification.TransferRequestRejected": "Transfer talebi reddedildi",
   "notification.VaultTransferApproved": "Kasa transfer talebi onaylandı",
+  "notification.VaultTransferCancelled": "Kasa transfer talebi geri alındı",
   "notification.VaultTransferCreated": "Yeni kasa transfer talebi alındı",
   "notification.VaultTransferRejected": "Kasa transfer talebi reddedildi",
   "notification.clearAll": "Tümünü temizle",

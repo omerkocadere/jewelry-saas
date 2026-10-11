@@ -1398,6 +1398,7 @@
   "notification.TransferRequestCreated": "New transfer request received",
   "notification.TransferRequestRejected": "Transfer request rejected",
   "notification.VaultTransferApproved": "Vault transfer request approved",
+  "notification.VaultTransferCancelled": "Vault transfer request withdrawn",
   "notification.VaultTransferCreated": "New vault transfer request received",
   "notification.VaultTransferRejected": "Vault transfer request rejected",
   "notification.clearAll": "Clear all",

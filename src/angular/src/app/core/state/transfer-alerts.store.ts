@@ -22,6 +22,7 @@ const VAULT_TRANSFER_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set<Noti
   'VaultTransferCreated',
   'VaultTransferApproved',
   'VaultTransferRejected',
+  'VaultTransferCancelled',
 ]);
 
 /**
@@ -30,8 +31,8 @@ const VAULT_TRANSFER_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set<Noti
  *
  * Badge semantics: the number of **Pending transfer requests awaiting the current
  * user's review** — an action counter, NOT a notification-read counter. It reflects
- * real outstanding work, so it only drops when a request is actually approved/rejected
- * (by anyone), never on merely glancing at the list.
+ * real outstanding work, so it only drops when a request is actually approved, rejected or taken
+ * back (by anyone), never on merely glancing at the list.
  *
  * Source of truth: the existing paginated transfer queries, read only for their `totalCount`.
  * Products: `status=Pending`; StockOfficers are scoped to requests targeting their own store,

@@ -1398,6 +1398,7 @@
   "notification.TransferRequestCreated": "Neue Transferanfrage erhalten",
   "notification.TransferRequestRejected": "Transferanfrage abgelehnt",
   "notification.VaultTransferApproved": "Kassentransferanfrage genehmigt",
+  "notification.VaultTransferCancelled": "Kassentransferanfrage zurückgezogen",
   "notification.VaultTransferCreated": "Neue Kassentransferanfrage erhalten",
   "notification.VaultTransferRejected": "Kassentransferanfrage abgelehnt",
   "notification.clearAll": "Alle löschen",

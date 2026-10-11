@@ -153,6 +153,11 @@ describe('NotificationBell', () => {
       VAULT_TRANSFER,
       [['/my-vault/transfers'], { queryParams: { detail: 31 } }],
     ],
+    [
+      'a kasa transfer taken back on the kasa list too',
+      { ...VAULT_TRANSFER, type: 'VaultTransferCancelled' as const },
+      [['/my-vault/transfers'], { queryParams: { detail: 31 } }],
+    ],
     ['a fiş left without an invoice on the fiş itself', FIS_NOT_INVOICED, [['/sales', '88']]],
     [
       'an order left without one in its drawer on the ikas list',
