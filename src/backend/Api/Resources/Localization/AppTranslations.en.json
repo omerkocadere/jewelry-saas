@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "No existing billing period found to attach a supplementary payment to.",
   "Subscription.Payment.SupplementaryAmountRequired": "Supplementary payments must specify an explicit amount.",
   "Subscription.Payment.AmountRequired": "State the amount collected for the period — 0 for a period given at no charge.",
+  "Subscription.Payment.PeriodCountTooLarge": "One payment can open at most {0} periods on this billing cycle — three years.",
   "Subscription.Limit.SeatsReached": "Seat limit reached ({0}/{1}). Increase seat count to add more users.",
   "Subscription.Seats.BelowActiveUsers": "Seat count cannot be reduced below the number of active users ({0}).",
 

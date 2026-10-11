@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ergänzungszahlungen müssen einen ausdrücklichen Betrag enthalten.",
   "Subscription.Payment.AmountRequired": "Geben Sie den Betrag für den Zeitraum an — 0 für einen kostenlosen Zeitraum.",
+  "Subscription.Payment.PeriodCountTooLarge": "Eine Zahlung kann in diesem Abrechnungszyklus höchstens {0} Zeiträume eröffnen — drei Jahre.",
   "Subscription.Limit.SeatsReached": "Sitzplatzlimit erreicht ({0}/{1}). Erhöhen Sie die Sitzplatzanzahl, um weitere Benutzer hinzuzufügen.",
   "Subscription.Seats.BelowActiveUsers": "Die Sitzplatzanzahl kann nicht unter die Anzahl aktiver Benutzer ({0}) reduziert werden.",
 

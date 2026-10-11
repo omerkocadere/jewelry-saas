@@ -57,6 +57,17 @@ public static class SubscriptionErrors
         "State the amount collected for the period — 0 for a period given at no charge."
     );
 
+    /// <summary>
+    /// More periods than three years' worth on the subscription's cycle. The validator caps every payment
+    /// at 36, but does not know the cycle: 36 yearly periods would open 36 years of service.
+    /// </summary>
+    public static Error PeriodCountTooLarge(int maxPeriods) =>
+        Error.Validation(
+            "Subscription.Payment.PeriodCountTooLarge",
+            "One payment can open at most {0} periods on this billing cycle — three years.",
+            maxPeriods
+        );
+
     public static readonly Error NotScheduledForCancellation = Error.Conflict(
         "Subscription.UndoCancellation.NotScheduledForCancellation",
         "Subscription is not scheduled for cancellation. Only subscriptions marked for cancellation at period end can have the cancellation undone."

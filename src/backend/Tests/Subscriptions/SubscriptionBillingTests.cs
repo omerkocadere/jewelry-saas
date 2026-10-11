@@ -67,6 +67,55 @@ public class SubscriptionBillingTests
         Assert.False(onGraceEnd.IsFreshStart);
     }
 
+    /// <summary>
+    /// A trial carries a GracePeriodEnd but no grace: it is Inactive the day after it ends. A shop that
+    /// converts five days later starts paying that day, not from the end of the trial — it would otherwise
+    /// pay for the five days it was locked out.
+    /// </summary>
+    [Fact]
+    public void CreatePeriod_ConvertingAfterTheTrialEnded_StartsFresh()
+    {
+        // 30-day trial: 2026-01-01 → 01-30, a GracePeriodEnd of 02-06 it never grants.
+        var sub = Subscription.StartTrial(1, Plan(), BillingCycle.Monthly, Start, trialDays: 30, GraceDays);
+        var payday = new DateOnly(2026, 2, 4);
+
+        Assert.Equal(SubscriptionStatus.Inactive, sub.GetStatusSnapshot(SuspensionDays, payday).Status);
+
+        var paid = sub.CreatePeriodForPayment(10m, 1, GraceDays, payday);
+
+        Assert.Equal(payday, paid.PeriodStart);
+    }
+
+    /// <summary>Converting on the trial's last day, while it still serves, keeps the cycle: no gap, no overlap.</summary>
+    [Fact]
+    public void CreatePeriod_ConvertingOnTheTrialsLastDay_ContinuesFromIt()
+    {
+        var sub = Subscription.StartTrial(1, Plan(), BillingCycle.Monthly, Start, trialDays: 30, GraceDays);
+
+        var paid = sub.CreatePeriodForPayment(10m, 1, GraceDays, new DateOnly(2026, 1, 30));
+
+        Assert.Equal(new DateOnly(2026, 1, 31), paid.PeriodStart);
+    }
+
+    /// <summary>
+    /// A subscription cancelled at period end gets no grace either: renewed inside what would have been
+    /// its grace window, it starts the day it is paid. The flag is read before the payment resets it.
+    /// </summary>
+    [Fact]
+    public void CreatePeriod_RenewingACancelledSubscriptionAfterItsEnd_StartsFresh()
+    {
+        var sub = PaidMonthly(out _); // 2026-01-01 → 01-31, grace to 02-07
+        sub.Cancel("closing for winter");
+        var payday = new DateOnly(2026, 2, 5);
+
+        Assert.Equal(SubscriptionStatus.Inactive, sub.GetStatusSnapshot(SuspensionDays, payday).Status);
+
+        var renewed = sub.CreatePeriodForPayment(10m, 1, GraceDays, payday);
+
+        Assert.Equal(payday, renewed.PeriodStart);
+        Assert.False(sub.CancelAtPeriodEnd);
+    }
+
     [Fact]
     public void CreatePeriod_ResetsScheduledCancellation()
     {

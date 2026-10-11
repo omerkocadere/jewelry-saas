@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ek ödemeler için tutar açıkça belirtilmelidir.",
   "Subscription.Payment.AmountRequired": "Dönemin tutarını yazın — ücret alınmadıysa 0 yazın.",
+  "Subscription.Payment.PeriodCountTooLarge": "Bu ödeme döngüsünde tek ödemeyle en fazla {0} dönem açılabilir — üç yıl.",
   "Subscription.Limit.SeatsReached": "Koltuk limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için koltuk sayısını artırın.",
   "Subscription.Seats.BelowActiveUsers": "Koltuk sayısı aktif kullanıcı sayısının ({0}) altına düşürülemez.",
 

@@ -19,6 +19,16 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public SubscriptionPlan? Plan { get; private set; }
 
     public BillingCycle BillingCycle { get; private set; }
+
+    /// <summary>The most months one payment may open: three years.</summary>
+    public const int MaxMonthsPerPayment = 36;
+
+    /// <summary>
+    /// The most periods one payment may open on this subscription's cycle — three years, in months or in
+    /// years: 36 monthly periods, 3 yearly ones.
+    /// </summary>
+    public int MaxPeriodsPerPayment => MaxMonthsPerPayment / (int)BillingCycle;
+
     public DateOnly StartedAt { get; init; }
 
     /// <summary>Number of user seats. Tenant may not have more active users than this.</summary>
@@ -224,8 +234,8 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Opens a period at <paramref name="amount"/> — what was agreed with this shop for it, 0 for a shop that pays
     /// nothing — with fair billing, and adds it to this subscription.
-    /// If today is within the last period's grace window, service continues from PeriodEnd+1.
-    /// Otherwise a fresh period starts today (gap is forgiven).
+    /// While the last period is still served (its grace window; PeriodEnd for a trial or a cancelled
+    /// subscription), service continues from PeriodEnd+1. Otherwise a fresh period starts today (gap is forgiven).
     /// </summary>
     public SubscriptionPeriod CreatePeriodForPayment(
         decimal amount,
@@ -238,11 +248,13 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
 
+        // Worked out before the cancellation flag is reset below: a cancelled subscription had no grace
+        // window, and the start has to know that.
+        var periodStart = GetNextPeriodStart(today).Date;
+
         // A new period payment resets the cancellation flag — tenant chose to continue.
         CancelAtPeriodEnd = false;
         CancellationReason = null;
-
-        var periodStart = GetNextPeriodStart(today).Date;
 
         var cycleMonths = (int)BillingCycle;
         var periodEnd = periodStart.AddMonths(cycleMonths * periodCount).AddDays(-1);
@@ -270,18 +282,27 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).MaxBy(p => p.PeriodEnd);
 
     /// <summary>
-    /// Where the next paid period would start under fair billing, given <paramref name="today"/>: inside
-    /// the last valid period's grace window it continues from PeriodEnd + 1; otherwise it's a fresh start
+    /// Where the next paid period would start under fair billing, given <paramref name="today"/>: while
+    /// the last valid period is still served it continues from PeriodEnd + 1; otherwise it's a fresh start
     /// today (the gap is forgiven). Single source of truth shared by <see cref="CreatePeriodForPayment"/>
     /// and the payment-preview DTO, so the client preview can never drift from what a payment actually does.
     /// </summary>
     public NextPeriodStart GetNextPeriodStart(DateOnly today)
     {
         var lastPeriod = GetLatestValidPeriod();
-        return lastPeriod is not null && today <= lastPeriod.GracePeriodEnd
+        return lastPeriod is not null && today <= ServedThrough(lastPeriod)
             ? new NextPeriodStart(lastPeriod.PeriodEnd.AddDays(1), IsFreshStart: false)
             : new NextPeriodStart(today, IsFreshStart: true);
     }
+
+    /// <summary>
+    /// The last day <paramref name="period"/> gave the shop service: a paid period runs on through its
+    /// grace window, while a trial — or a subscription cancelled at period end — stops at PeriodEnd and is
+    /// Inactive the day after (<see cref="GetStatusSnapshot"/>). Continuing a cycle past that day would
+    /// bill the shop for days it was locked out.
+    /// </summary>
+    private DateOnly ServedThrough(SubscriptionPeriod period) =>
+        period.IsTrial || CancelAtPeriodEnd ? period.PeriodEnd : period.GracePeriodEnd;
 
     // ─── Private Helpers ──────────────────────────────────────────────────────
 
