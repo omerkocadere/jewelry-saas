@@ -7,7 +7,7 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { currencySymbol, formatGrams, formatMoney } from '@shared/money';
+import { currencySymbol, formatGrams } from '@shared/money';
 import { EmptyState, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -47,7 +47,11 @@ interface BreakdownItem {
   label: string;
   /** Only ever set on the seller list — a category cannot resign. */
   isDeleted: boolean;
-  /** What the row sold for, with its symbol — the figure the list is ranked by. */
+  /**
+   * What the row sold for, bare — the figure the list is ranked by. The symbol rides the column's
+   * heading ({@link PeriodBreakdown.revenueHeading}): repeated in every cell it widened a fixed,
+   * unwrapping phone column toward the share beside it.
+   */
   revenue: string;
   /** Pieces sold, as a bare number — the column heading says what it counts. */
   pieces: string;
@@ -165,7 +169,7 @@ export class PeriodBreakdown {
       key: `${row.id ?? ''}:${row.valuable ?? ''}:${row.label}`,
       label: dimensionLabel(this.t, this.lookup, dimension, row),
       isDeleted: dimension === 'seller' && row.isDeleted,
-      revenue: formatMoney(totals.revenue, this.locale, this.currency()),
+      revenue: formatNumber(totals.revenue, this.locale, '1.2-2'),
       pieces: formatNumber(totals.count, this.locale, '1.0-0'),
       fine: this.fine(totals),
       weight: this.weight(row[period].weightGrams),
