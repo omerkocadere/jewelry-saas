@@ -4,6 +4,8 @@ public sealed class GetAllUsersQueryValidator : AbstractValidator<GetAllUsersQue
 {
     public GetAllUsersQueryValidator(ILocalizer localizer)
     {
+        this.ApplyPagingRules(localizer);
+
         RuleFor(x => x.Role)
             .Must(role => Roles.AllRoles.Contains(role))
             .WithMessage(localizer.Format("Validation.User.Role.Invalid", string.Join(", ", Roles.AllRoles)))

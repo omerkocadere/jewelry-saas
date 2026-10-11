@@ -4,6 +4,8 @@ public class GetAllTenantsQueryValidator : AbstractValidator<GetAllTenantsQuery>
 {
     public GetAllTenantsQueryValidator(ILocalizer localizer)
     {
+        this.ApplyPagingRules(localizer);
+
         // SearchTerm minimum length validation (3 chars for better tenant search quality)
         RuleFor(x => x.SearchTerm)
             .MinimumLength(3)
