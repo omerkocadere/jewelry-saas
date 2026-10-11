@@ -174,7 +174,8 @@ Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
   a sale on a fiş written in another is counted (`OtherCurrencySaleCount`) and never converted. **`AsOf`**
   reads the whole response as of the end of a day that has ended; today or later reads live.
 - **`GetSoldItemsQuery`** (uncached, paged) — the same sales one line at a time, for the list under the
-  figures.
+  figures. Sorted by time, weight, amount or seller only: the name and the hallmark it prints are filled in
+  after paging (a coin's karat, a valuable's label), so SQL cannot order by what the reader sees.
 - **`GetInvoicePulseQuery`** (uncached) — invoices issued today / this week / this month, one a sale,
   on the same three windows, `AsOf` included.
 
