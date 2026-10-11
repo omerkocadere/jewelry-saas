@@ -109,7 +109,7 @@ async function render({
     toast,
     settle,
     text: () => (host.textContent ?? '').replace(/\s+/g, ' '),
-    // The page header's "Kaydet". The submit action answers some turns after the click — how many
+    // The sheet's "Kaydet", in the card's footer. The submit action answers some turns after the click — how many
     // is the action's own business — so the page is settled until the form says it is done, and
     // once more: what the action hands back only reaches the template on the pass after that.
     save: async () => {
@@ -416,12 +416,13 @@ describe('CardCommissions — the sheet as one form', () => {
   /**
    * The form is the whole page, so every button on it sits inside the form — and a button that does
    * not say what it is, is a submit. One left that way would be a second "Kaydet": the way out of a
-   * shop with no terminal would save an empty sheet on its way to the bank accounts.
+   * shop with no terminal would save an empty sheet on its way to the bank accounts. With no
+   * terminal there is no sheet, so there is no "Kaydet" at all: it is the sheet card's footer.
    */
   it.each([
-    ['with terminals on the sheet', SAVED, 'cardCommission.addRow'],
-    ['with no terminal yet', [], 'cardCommission.noAccountsAction'],
-  ] as const)('has one button that submits, %s', async (_, terminals, alsoThere) => {
+    ['one, with terminals on the sheet', SAVED, 'cardCommission.addRow', ['common.save']],
+    ['none, with no terminal yet', [], 'cardCommission.noAccountsAction', []],
+  ] as const)('has a button that submits: %s', async (_, terminals, alsoThere, submits) => {
     const { host } = await render({ terminals: [...terminals] });
 
     expect(buttonSaying(host, alsoThere).type).toBe('button');
@@ -429,6 +430,6 @@ describe('CardCommissions — the sheet as one form', () => {
       [...host.querySelectorAll('button')]
         .filter((button) => button.type === 'submit')
         .map((button) => button.textContent?.trim()),
-    ).toEqual(['common.save']);
+    ).toEqual(submits);
   });
 });
