@@ -13,6 +13,7 @@ import {
   toDayNumber,
   weekdayBuckets,
   weeklyBuckets,
+  yearEarlier,
 } from './sales-calendar';
 
 /** A day of shelf pieces: everything it sold came off the shelf, unless a test says otherwise. */
@@ -109,6 +110,17 @@ describe('sumRange', () => {
       silver: 0,
       revenue: 0,
     });
+  });
+});
+
+describe('yearEarlier', () => {
+  it('is the same calendar date a year before', () => {
+    expect(yearEarlier(toDayNumber('2026-10-11'))).toBe(toDayNumber('2025-10-11'));
+    expect(yearEarlier(toDayNumber('2026-01-01'))).toBe(toDayNumber('2025-01-01'));
+  });
+
+  it('keeps a leap day inside its month instead of spilling into March', () => {
+    expect(yearEarlier(toDayNumber('2028-02-29'))).toBe(toDayNumber('2027-02-28'));
   });
 });
 

@@ -26,6 +26,7 @@ import { metalsTraded } from '../metals-traded';
 import { RankingRow, RankingTable } from '../ranking-table/ranking-table';
 import { RateStrip } from '../rate-strip/rate-strip';
 import {
+  addTotals,
   calendarGrid,
   dominantOffsetMinutes,
   intakePoints,
@@ -35,11 +36,15 @@ import {
   RankingMetric,
   salesPoints,
   shelfPoints,
+  startOfMonth,
+  sumRange,
+  sumTotals,
   toDate,
   toDayNumber,
   Totals,
   weekdayBuckets,
   weeklyBuckets,
+  yearEarlier,
 } from '../sales-calendar';
 import { SelectorField } from '../selector-field';
 import { labelledOptions } from '@shared/utils/labelled-options';
@@ -138,8 +143,9 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
  * **Windows.** The response holds 24 months, 400 days and 90 days of hour-of-day. The newer 12
  * months are plotted and every monthly headline covers them; the older 12 exist to compare against.
  * Jewelry is seasonal — wedding season, Ramadan, New Year — so month-over-month reads as noise. The
- * badges therefore compare a full year against the full year before it: no partial current month,
- * and every season counted once on both sides.
+ * badges therefore compare the plotted year against the year before it, measured to the same day:
+ * eleven complete months against their twins, the month still running against the same days of its
+ * twin, and every season counted once on both sides (see {@link SalesPanel.yearBefore}).
  */
 @Component({
   selector: 'app-sales-panel',
@@ -280,6 +286,28 @@ export class SalesPanel {
 
   private readonly today = computed(() => toDayNumber(this.sales().periodStarts.day));
 
+  /**
+   * Where the year before stood on this day of its year — every badge's baseline.
+   *
+   * The plotted window's last month is still running: on 11 October it holds eleven days. Set beside
+   * the whole of the October before, every tile read some 8% down for the first third of each month
+   * while nothing had changed — past the colour band, so it turned red. So the eleven complete months
+   * stand against their twins, and the month still running against the same days of its twin a year
+   * earlier, read off the daily series: its 400 days reach back past the first of that month whatever
+   * the date. The figure the badge sits under is the plotted year as it stands today, so both sides
+   * now end on the same day.
+   */
+  private readonly yearBefore = computed<Totals>(() => {
+    const today = this.today();
+    const completeMonths = sumTotals(this.previous().slice(0, -1).map(measuresOf));
+    const runningMonth = sumRange(this.soldPoints(), {
+      from: yearEarlier(startOfMonth(today)),
+      to: yearEarlier(today),
+    });
+
+    return addTotals(completeMonths, runningMonth);
+  });
+
   /** Derived once here and handed to {@link RateStrip}, which reads the same two series. */
   protected readonly soldPoints = computed(() => salesPoints(this.sales().daily));
 
@@ -345,8 +373,7 @@ export class SalesPanel {
       icon: string,
       caveat?: string,
     ): SummaryCardData => {
-      const before = this.previous().reduce((sum, m) => sum + MONTH_VALUE[metric](m), 0);
-      const change = percentChange(value, before);
+      const change = percentChange(value, this.yearBefore()[metric]);
 
       // No baseline, no percentage: a jump from zero is not "+100%", it is a first year — and then
       // the window takes the caption instead, which is the more useful of the two. A caveat about
