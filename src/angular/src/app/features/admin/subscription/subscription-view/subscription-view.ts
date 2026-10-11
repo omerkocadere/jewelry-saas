@@ -68,13 +68,16 @@ import {
 } from '../subscription.utils';
 
 /**
- * Structural equality for the two form seeds below — both are flat objects of primitives.
+ * Structural equality for the change-plan form's seed — a flat object of primitives.
  *
- * It is what makes them derivations instead of wipes. Every refetch hands back a fresh DTO, so a
- * seed compared by reference is "new" on every `reloadAndNotify()` — and a VIP toggle from the
- * Actions tab or an undo-cancellation would silently discard whatever was typed in the
- * Record-payment or Change-plan tab. Compared by value, a reload only re-seeds when the server
- * state the form mirrors actually moved.
+ * It is what makes that seed a derivation instead of a wipe. Every refetch hands back a fresh DTO,
+ * so a seed compared by reference is "new" on every `reloadAndNotify()` — and a VIP toggle from the
+ * Actions tab or an undo-cancellation would silently discard whatever was typed in the Change-plan
+ * tab. Compared by value, a reload only re-seeds when the server state the form mirrors actually
+ * moved.
+ *
+ * The record-payment form has no use for it: its seed is the shop and the opening, never the DTO,
+ * so a refetch is not a change of seed at all.
  */
 const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
   Object.keys(a).every((key) => a[key] === b[key]);
@@ -444,7 +447,6 @@ export class SubscriptionView {
   private readonly payment = linkedSignal({
     source: () => ({ tenant: this.tenantId(), open: this.visible() }),
     computation: () => SubscriptionView.blankPayment(),
-    equal: sameSeed,
   });
 
   readonly paymentForm = form(
@@ -595,7 +597,9 @@ export class SubscriptionView {
       label: plan.name,
       value: plan.id,
       // What tells two plans apart is what each opens: a plan carries no price.
-      description: plan.enabledModules.map((module) => this.t(`plans.module.${module}`)).join(' + '),
+      description: plan.enabledModules
+        .map((module) => this.t(`plans.module.${module}`))
+        .join(' + '),
     })),
   );
 
@@ -619,17 +623,9 @@ export class SubscriptionView {
 
     const payment = this.payment();
 
-    // Supplementary payment (upgrade difference) — no new period
-    if (payment.isSupplementary) {
-      return {
-        periodCount: 0,
-        startDate: null,
-        newEndDate: null,
-        perMonth: null,
-        isFreshStart: false,
-        isSupplementary: true,
-      };
-    }
+    // Supplementary payment (upgrade difference) — no new period, so nothing of one to show. The
+    // literal `true` / `false` is what lets the template read a period's fields only where there is one.
+    if (payment.isSupplementary) return { isSupplementary: true as const, isFreshStart: false };
 
     // Fair Billing start date + fresh-start flag are server-computed (single source of truth with
     // RecordPaymentCommand), so the preview can never drift from what a payment actually does. The
@@ -637,7 +633,11 @@ export class SubscriptionView {
     const projection = periodProjection(payment, sub);
     if (projection === null) return null;
 
-    return { ...projection, isFreshStart: sub.isNextPeriodFreshStart, isSupplementary: false };
+    return {
+      ...projection,
+      isFreshStart: sub.isNextPeriodFreshStart,
+      isSupplementary: false as const,
+    };
   });
 
   constructor() {

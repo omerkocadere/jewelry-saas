@@ -1,6 +1,5 @@
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Admin.Impersonate;
-using Microsoft.AspNetCore.Mvc;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Api.Endpoints.Admin;
 
@@ -18,7 +17,7 @@ public class Impersonation : IEndpointGroup
         groupBuilder
             .MapPost(ImpersonateUser, "{userId:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         // Exit does NOT use SuperAdminPolicy — during impersonation the current identity
@@ -27,8 +26,8 @@ public class Impersonation : IEndpointGroup
         groupBuilder
             .MapPost(ExitImpersonation, "exit")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .Produces<ProblemDetails>(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization();
     }
 

@@ -31,25 +31,30 @@
        What happened in the shop on the day, in its week or in its month. Gated on the sales report
        alone: the inventory half only adds the intake line and tells the table which metal columns a
        new shop gets, and arrives when it does.
+
+       The report first, and only then whether a request is out: a refresh keeps the report it is
+       replacing, so the block stays as it is under the spinning button. Asked "is it loading?"
+       first, every refresh took the block down to skeletons and built it again — selector back on
+       "Gün", the sold lines back on their first page, the chart drawn twice.
        ============================================================ -->
-  @if (salesResource.isLoading()) {
-    <div class="space-y-4">
-      <p-skeleton height="28px" width="180px" />
-      <p-skeleton height="220px" />
-      <p-skeleton height="320px" />
-    </div>
-  } @else if (salesHasError()) {
-    <app-load-error
-      [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
-      (retry)="refresh()"
-    />
-  } @else if (sales(); as salesReport) {
+  @if (sales(); as salesReport) {
     <app-period-panel
       [sales]="salesReport"
       [inventory]="report()"
       [storeId]="storeId()"
       [live]="live()"
     />
+  } @else if (salesHasError()) {
+    <app-load-error
+      [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
+      (retry)="refresh()"
+    />
+  } @else {
+    <div class="space-y-4">
+      <p-skeleton height="28px" width="180px" />
+      <p-skeleton height="220px" />
+      <p-skeleton height="320px" />
+    </div>
   }
 
   <!-- ============================================================

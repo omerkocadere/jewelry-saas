@@ -84,7 +84,11 @@ balance is a perfectly valid number, and nothing downstream can detect it.
 1. **Positive means the customer owes us.** `+` is borç, `−` is alacak — one convention across the
    entity, the DTO, the API and the screen.
 2. **Direction never travels in the sign of an amount.** The factory takes a positive magnitude and
-   refuses zero or negative; the entry type supplies the sign.
+   refuses zero or negative; the entry type supplies the sign. Zero is zero **as the ledger holds it**: an
+   entry is rounded to the ledger's two decimals before it moves the balance
+   (`CurrentAccountEntry.AtLedgerPrecision`), and a figure that rounds to nothing is refused — so a fiş
+   whose remainder would be under half a centigram of has is turned away before it exists
+   (`SaleErrors.ResidualTooSmallForMetal`), and the seller leaves it in money.
 3. **The two types that go both ways refuse to be created without an explicit `LedgerDirection`** —
    `Adjustment` and `OpeningBalance`. There is no safe default for a correction.
 4. **A unit is never inferred.** Every amount — balance, entry, limit, statement, ageing bucket —
@@ -162,6 +166,10 @@ That line is what lets the page be checked by hand, which is what the page is fo
 Both columns hold **positive** numbers. The stored amount is signed; a statement is not, and a minus
 sign in a borç column is how a customer stops believing the paper. One unit per statement — a gram
 statement and a lira statement are two documents.
+
+Both ends of the period are optional, and the statement exists only as the spreadsheet
+(`…/statement/export`): with no start there is no opening row and it runs from the first movement, with
+no end it closes as of now.
 
 The opening balance is summed **in SQL**; a decade of entries does not belong on the page, only the
 number they add up to. Lines are ordered by `OccurredAt` with a **stable** sort, so a sale and the

@@ -116,7 +116,12 @@ public class DeleteVaultTests(SqlServerFixture fixture)
             {
                 var seller = await CounterSeller.EnsureAsync(db);
                 db.VaultUsers.Add(
-                    new VaultUser { VaultId = shop.EmptyId, UserId = seller.UserId!.Value, AssignedAt = Morning }
+                    new VaultUser
+                    {
+                        VaultId = shop.EmptyId,
+                        UserId = seller.UserId!.Value,
+                        AssignedAt = Morning,
+                    }
                 );
                 await db.SaveChangesAsync();
             }
@@ -179,6 +184,42 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                     shop.EmptyId,
                     Morning,
                     "Vitrinden",
+                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
+                );
+                transfer.TenantId = Tenant;
+                db.VaultTransfers.Add(transfer);
+                await db.SaveChangesAsync();
+            }
+
+            var result = await DeleteAsync(new FakeCurrentUser(), shop.EmptyId);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(VaultErrors.HasHistory.Code, result.Error.Code);
+            Assert.True(await IsLiveAsync(shop.EmptyId));
+        }
+        finally
+        {
+            await CleanUpAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task ADrawerOnlyATransferLeftFrom_IsRefused()
+    {
+        // The other end of the same question: a transfer names the drawer it left as well as the one it
+        // is for, and the drawer it left is no freer to go. Asked of each end on its own, so this is
+        // the half the test above does not reach.
+        var shop = await SeedShopAsync();
+
+        try
+        {
+            await using (var db = fixture.CreateContext())
+            {
+                var transfer = VaultTransfer.Start(
+                    shop.EmptyId,
+                    shop.UsedId,
+                    Morning,
+                    "Vitrine",
                     [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
                 );
                 transfer.TenantId = Tenant;
@@ -265,9 +306,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
             var user = new FakeCurrentUser();
             await using var db = fixture.CreateContext(user);
 
-            var page = (
-                await new GetVaultsQueryHandler(db).Handle(new GetVaultsQuery(), CancellationToken.None)
-            ).Value;
+            var page = (await new GetVaultsQueryHandler(db).Handle(new GetVaultsQuery(), CancellationToken.None)).Value;
 
             Assert.True(page.Items.Single(v => v.Id == shop.EmptyId).CanDelete);
             Assert.False(page.Items.Single(v => v.Id == shop.UsedId).CanDelete);

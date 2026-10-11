@@ -1,4 +1,13 @@
-import { Component, computed, inject, linkedSignal, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, validate } from '@angular/forms/signals';
 import type { CreateVaultTransferCommand, VaultOptionDto, VaultSummaryDto } from '@core/api/models';
@@ -46,28 +55,28 @@ import { transferShortfall } from './transfer-shortfall';
 })
 export class TransferDialog {
   private readonly api = inject(VaultTransfersService);
-  private readonly vaults = inject(VaultsService);
+  private readonly vaultsApi = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
+
+  /**
+   * Every kasa and account a transfer may name — the transfer's own list, not the pickers': it also
+   * names the other stores' kasas, which is the only way to send to one.
+   *
+   * <p><b>Handed in, not fetched here.</b> The list this dialog opens over reads it once for its own
+   * two end filters, and a dialog that asked again on every opening was a second request for an
+   * answer the page was already holding. Empty until that one read lands.</p>
+   */
+  readonly vaults = input.required<readonly VaultOptionDto[]>();
+
   readonly created = output<void>();
-
-  private readonly options = rxResource({
-    // Only once the dialog opens. Fetching a drawer list behind a closed dialog is a request per
-    // screen that renders one.
-    params: () => (this.visible() ? {} : undefined),
-    // The transfer's own list, not the pickers': it also names the other stores' kasas, which is the
-    // only way to send to one.
-    stream: () => this.api.getTransferVaults(),
-  });
-
-  private readonly allVaults = valueOr<VaultOptionDto[], VaultOptionDto[]>(this.options, []);
 
   /** Value can only leave a drawer this user works. */
   protected readonly sourceOptions = computed(() =>
-    this.allVaults()
+    this.vaults()
       .filter((v) => v.canWork)
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
@@ -94,7 +103,7 @@ export class TransferDialog {
    */
   private readonly sourceSummary = rxResource({
     params: () => this.draft().sourceVaultId ?? undefined,
-    stream: ({ params }) => this.vaults.getVaultSummary(params),
+    stream: ({ params }) => this.vaultsApi.getVaultSummary(params),
   });
 
   private readonly source = valueOr<VaultSummaryDto, null>(this.sourceSummary, null);
@@ -120,7 +129,7 @@ export class TransferDialog {
   protected readonly targetOptions = computed(() => {
     const sourceId = this.draft().sourceVaultId;
 
-    return this.allVaults()
+    return this.vaults()
       .filter((v) => v.id !== sourceId)
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) }));
   });

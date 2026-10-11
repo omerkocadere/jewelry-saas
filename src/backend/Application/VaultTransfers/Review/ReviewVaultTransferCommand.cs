@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Notifications.Common;
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Vaults;
 
@@ -19,8 +19,8 @@ public enum VaultTransferDecision
 /// <remarks>
 /// Every transfer is pending until this runs, so this is the whole of the bank-teller handover. The
 /// receiving side is whoever works the target drawer (or an admin), and whoever started the transfer
-/// may not review it: that is what asking the receiving side is for. Admins are exempt — they are who
-/// the rule protects, and a shop with one person in it has to be able to accept its own.
+/// may not review it — <see cref="VaultTransferAccess.ReviewRefusal"/>, the rule a transfer's reads
+/// answer with too.
 /// </remarks>
 public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDecision Decision, string? ReviewNote)
     : ICommand,
@@ -61,14 +61,12 @@ internal sealed class ReviewVaultTransferCommandHandler(
         if (header is null)
             return Result.Failure(VaultTransferErrors.NotFound(request.TransferId));
 
-        if (header.Status != VaultTransferStatus.Pending)
-            return Result.Failure(VaultTransferErrors.NotPending);
-
-        if (!header.MayReceive)
-            return Result.Failure(VaultErrors.NotAssigned);
-
-        if (header.CreatedBy == currentUser.UserId && !currentUser.IsAnyAdmin)
-            return Result.Failure(VaultTransferErrors.SelfReview);
+        // The rule the transfer's own reads answered ahead of this tap (VaultTransferDto.CanReview).
+        if (
+            VaultTransferAccess.ReviewRefusal(header.Status, header.CreatedBy, header.MayReceive, currentUser) is
+            { } refusal
+        )
+            return Result.Failure(refusal);
 
         var recipientIds = await VaultTransferAudience.RecipientsAsync(
             context,
@@ -112,9 +110,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
             .FirstOrDefaultAsync(t => t.Id == request.TransferId, cancellationToken);
 
         if (transfer is null)
-            return Result.Failure<List<Notification>>(
-                VaultTransferErrors.NotFound(request.TransferId)
-            );
+            return Result.Failure<List<Notification>>(VaultTransferErrors.NotFound(request.TransferId));
 
         var now = timeProvider.GetUtcNow();
         var note = request.ReviewNote?.Trim();

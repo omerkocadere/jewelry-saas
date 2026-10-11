@@ -2,7 +2,11 @@ using KuyumSmart.Application.Tenants.Common;
 
 namespace KuyumSmart.Application.Tenants.GetSettings;
 
-public sealed record GetTenantSettingsQuery : IQuery<TenantSettingsDto>, ICacheableQuery, ITenantScoped
+public sealed record GetTenantSettingsQuery
+    : IQuery<TenantSettingsDto>,
+        ICacheableQuery,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.TenantSettings];
 }

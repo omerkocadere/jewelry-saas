@@ -13,6 +13,8 @@ import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
 import { reportingRefusal } from '@shared/pricing/rate-lock';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
+import { failedAsk } from './failed-ask';
+import type { LineLock } from './sale-draft';
 import { tap } from 'rxjs/operators';
 import {
   isPricedAtPar,
@@ -37,59 +39,43 @@ export interface ValuableQuoteParams {
   readonly quoteIn: Signal<DisplayCurrency>;
 
   /**
-   * The rate lock this dialog is shown (`SaleDraft.lineLock`) — the basket's live one under lines,
-   * and over an empty basket only one this dialog asked for — or null while it has none to price
-   * on: none asked for yet, one on its way, or one that has lapsed.
+   * The basket's rate lock as this dialog is shown it — `SaleDraft.lineLock`, handed on whole. One
+   * object of signals read live, for the reason the dialogs' own `lock` input gives: three values
+   * unpacked on the way here were a pass behind, and each dialog unpacked them for itself.
    *
-   * <p><b>No lock, no quote.</b> A price read off the market of this moment would go into a basket
-   * that is sealed on another snapshot, which is the mismatch the lock exists to end. The dialog
-   * waits; the seller can still type a price.</p>
-   */
-  readonly rateLockId: Signal<string | null>;
-
-  /**
-   * Whether that lock is on its way.
+   * <p><b>`id` — no lock, no quote.</b> The basket's live lock under lines, and over an empty
+   * basket only one this dialog asked for; null while there is none to price on — none asked for
+   * yet, one on its way, or one that has lapsed. A price read off the market of this moment would
+   * go into a basket that is sealed on another snapshot, which is the mismatch the lock exists to
+   * end. The dialog waits; the seller can still type a price.</p>
    *
-   * <p>What tells a wait from an outage while {@link rateLockId} is null. With an open in flight the
-   * price is coming, and the dialog says it is being fetched — see {@link ValuableQuote.isQuoting}.
-   * With none, nothing is coming.</p>
-   */
-  readonly lockOpening: Signal<boolean>;
-
-  /**
-   * Whether the rate has to be renewed before this dialog is priced: the lock it is shown has run
-   * out, or — under lines — the basket's own would not open.
+   * <p><b>`opening` — what tells a wait from an outage</b> while `id` is null. With an open in
+   * flight the price is coming, and the dialog says it is being fetched — see
+   * {@link ValuableQuote.isQuoting}. With none, nothing is coming.</p>
    *
-   * <p>The other reason {@link rateLockId} is null, and not an outage either: there was a rate and
-   * its time is up. The dialog says that rather than asking for a price typed by hand — see
-   * {@link ValuableQuote.isLapsed}.</p>
+   * <p><b>`expired` — the rate has to be renewed before this dialog is priced</b>: the lock it is
+   * shown has run out, or — under lines — the basket's own would not open. The other reason `id`
+   * is null, and not an outage either: there was a rate and its time is up. The dialog says that
+   * rather than asking for a price typed by hand — see {@link ValuableQuote.isLapsed}. Not
+   * `SaleDraft.rateStale` alone: that is false on an empty basket whatever its lock says, so a
+   * dialog left open on one through the lapse would be told there was no rate. What the dialog is
+   * priced on is the lock it is shown.</p>
    *
-   * <p><b>Not `SaleDraft.rateStale` alone.</b> That is false on an empty basket whatever its lock
-   * says, so a dialog left open on one through the lapse would be told there was no rate. What the
-   * dialog is priced on is the lock it is shown.</p>
-   */
-  readonly lockExpired: Signal<boolean>;
-
-  /**
-   * Told that a price is wanted and this dialog has been shown no lock to ask it on, with none on
-   * its way — the till's way of asking for one.
-   *
-   * <p><b>Why the quote asks.</b> A dialog takes the lock as it opens only when what it opens on
-   * needs a price (`opensOnAQuote`); one opened on the fiş's own money takes none. Turned to
-   * dollars afterwards, its quote would wait on a lock nobody had asked for. Only this file knows
-   * the moment a price starts being wanted, so it is said from here — once per thing wanted, see
-   * {@link injectValuableQuote} — and once more for each tap on the retry a lock that would not
-   * open is said with ({@link ValuableQuote.retry}).</p>
-   *
-   * <p><b>Which lock, and whether one may be taken at all, is the basket's to say</b>
+   * <p><b>`need()` — told that a price is wanted and this dialog has been shown no lock to ask it
+   * on, with none on its way</b>: the till's way of being asked for one. A dialog takes the lock
+   * as it opens only when what it opens on needs a price (`opensOnAQuote`); one opened on the
+   * fiş's own money takes none. Turned to dollars afterwards, its quote would wait on a lock
+   * nobody had asked for. Only this file knows the moment a price starts being wanted, so it is
+   * said from here — once per thing wanted, see {@link injectValuableQuote} — and once more for
+   * each tap on the retry a lock that would not open is said with ({@link ValuableQuote.retry}).
+   * Which lock, and whether one may be taken at all, is the basket's to say
    * (`SaleDraft.lockForOpenLine`): an empty basket takes a new one, whatever it was left holding,
    * and a basket whose own has lapsed under its lines takes none until the rate is renewed. That
-   * is why this is told over a lapsed lock too — the quote cannot tell those two baskets apart.</p>
+   * is why it is told over a lapsed lock too — the quote cannot tell those two baskets apart.</p>
+   *
+   * <p><b>`refuse(id)` — told when the server no longer knows the lock a quote was asked on.</b></p>
    */
-  readonly lockNeeded: () => void;
-
-  /** Told when the server no longer knows the lock a quote was asked on. */
-  readonly lockRefused: (rateLockId: string) => void;
+  readonly lock: Signal<LineLock>;
 }
 
 /** A row already in the basket, as far as its label goes: what it is, and the label it carries. */
@@ -169,7 +155,7 @@ export interface ValuableQuote {
   readonly failed: Signal<boolean>;
   /**
    * Asks again for whatever failed — the question, on the same lock, or the lock itself
-   * ({@link ValuableQuoteParams.lockNeeded}). The seller's tap, never a timer's.
+   * (`LineLock.need`). The seller's tap, never a timer's.
    */
   retry(): void;
   /** Money already in the document's own currency — no rate, so no price to show. */
@@ -276,11 +262,11 @@ function questionKey(query: ValueValuableParams): string {
  *
  * <p><b>A lock that would not open is said the same way</b>, and is the commoner failure: with no
  * lock no question is sent at all. The retry beside it asks the till for the lock again
- * ({@link ValuableQuoteParams.lockNeeded}), and the lock landing asks the question.</p>
+ * (`LineLock.need`), and the lock landing asks the question.</p>
  *
  * <p><b>A failure is the dialog's to say, not a toast's</b>, so the request claims its own errors:
  * said by the interceptor as well, one failure would reach the seller twice. A lock the server no
- * longer knows is told to the till ({@link ValuableQuoteParams.lockRefused}) and reads as lapsed.</p>
+ * longer knows is told to the till (`LineLock.refuse`) and reads as lapsed.</p>
  *
  * <p>Call from an injection context (a field initializer).</p>
  */
@@ -328,11 +314,11 @@ export function injectValuableQuote(
   });
 
   // A price wanted with no lock to ask it on asks the till for the lock — see
-  // `ValuableQuoteParams.lockNeeded`.
+  // `ValuableQuoteParams.lock`.
   //
   // Told once per thing wanted: as the dialog opens on it, and as the selection turns to it. Only
   // `wanted` is tracked, and that is the point. Nothing is said again because the lock's own state
-  // moved — an open that failed has been reported, and asking again as `lockOpening` fell back
+  // moved — an open that failed has been reported, and asking again as `opening` fell back
   // would be a request loop against a server already refusing — and nothing is said by a clock: a
   // lock running out changes nothing that is wanted.
   //
@@ -342,7 +328,9 @@ export function injectValuableQuote(
     if (wanted() === undefined) return;
 
     untracked(() => {
-      if (params.rateLockId() === null && !params.lockOpening()) params.lockNeeded();
+      const lock = params.lock();
+
+      if (lock.id() === null && !lock.opening()) lock.need();
     });
   });
 
@@ -353,18 +341,15 @@ export function injectValuableQuote(
     const valuable = wanted();
     if (valuable === undefined) return undefined;
 
-    // No live lock, no quote — see `ValuableQuoteParams.rateLockId`.
-    const rateLockId = params.rateLockId();
+    // No live lock, no quote — see `ValuableQuoteParams.lock`.
+    const rateLockId = params.lock().id();
     if (rateLockId === null) return undefined;
 
     return valuableQuery(valuable, params.side, params.quoteIn(), rateLockId);
   });
 
-  // The question whose last finished ask failed, or undefined. Written as an ask finishes rather
-  // than read off the resource's status: a retry in flight is neither failed nor fine, and a
-  // status read then cannot say what the ask before it came to — nor can a signal that only works
-  // it out when somebody looks.
-  const failedQuestion = signal<ValueValuableParams | undefined>(undefined);
+  // Which question's last finished ask failed, written as an ask finishes — see `failedAsk`.
+  const asks = failedAsk<ValueValuableParams>();
 
   // Every answer the basket's lock has given this dialog. One lock's at a time: an answer belongs
   // to the lock it was read on, and the first one read on another lock starts over.
@@ -410,41 +395,38 @@ export function injectValuableQuote(
     params: () => (quoted() === null ? question() : undefined),
     stream: ({ params: query }) =>
       valuations.valueValuable(query, suppressErrors()).pipe(
-        reportingRefusal<ValuationDto>(params.lockRefused, query.RateLockId),
-        tap({
-          next: (answer) => {
-            failedQuestion.set(undefined);
-            remember(query, answer);
-          },
-          error: () => failedQuestion.set(query),
-        }),
+        reportingRefusal<ValuationDto>((id) => params.lock().refuse(id), query.RateLockId),
+        asks.following(query),
+        tap((answer) => remember(query, answer)),
       ),
   });
 
   // A verdict is about one question. A retry asks that very one again, so it goes on reading as
   // failed until the retry lands; another valuable, another lock, or the dialog opened again is
   // another question, and has not failed.
-  const askFailed = computed(() => {
-    const asked = question();
-
-    return asked !== undefined && failedQuestion() === asked;
-  });
+  const askFailed = computed(() => asks.isOf(question()));
 
   // A price is wanted and there is no lock to ask it on: none shown, none on its way, and none
   // that ran out. A lock was asked for — by the till as the dialog opened, or from here as the
   // selection turned — and it would not open. Read off the lock's state as it stands, with
   // nothing remembered: the next lock on its way ends it.
-  const lockFailed = computed(
-    () =>
-      wanted() !== undefined &&
-      params.rateLockId() === null &&
-      !params.lockOpening() &&
-      !params.lockExpired(),
-  );
+  const lockFailed = computed(() => {
+    const lock = params.lock();
+
+    return wanted() !== undefined && lock.id() === null && !lock.opening() && !lock.expired();
+  });
 
   // Either way the price could not be read, and the seller is offered the same retry.
   const failed = computed(() => lockFailed() || askFailed());
 
+  // Fills the price field: an effect, and the one place here that writes state from one.
+  //
+  // The rule turns on whether the field has been argued, which is the form's own state of the very
+  // field being filled — and a form's state cannot be read while its model is being derived, since
+  // the form reads that model to know its fields. So "the feed's figure until a person types" has
+  // no spelling as a derived value; it follows the model from outside. What keeps it honest is the
+  // shape: every read that should bring it back is tracked and named below, and both writes sit
+  // under `untracked` behind a "is it already so" guard, so the effect never answers its own write.
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed
     // against a dollar note would otherwise survive the switch back to lira, on a field that is no
@@ -488,11 +470,11 @@ export function injectValuableQuote(
   // A lock on its way comes first. The holder keeps a lapsed lock until its replacement is here, so
   // "lapsed" and "opening" are true together for the length of an open, and that is a wait: the
   // price will be asked on the new lock the moment it lands.
-  const lapsed = computed(() => params.lockExpired() && !params.lockOpening());
+  const lapsed = computed(() => params.lock().expired() && !params.lock().opening());
 
   // A price is wanted and the lock to ask it on is still on its way.
   const awaitingLock = computed(
-    () => wanted() !== undefined && params.rateLockId() === null && params.lockOpening(),
+    () => wanted() !== undefined && params.lock().id() === null && params.lock().opening(),
   );
 
   return {
@@ -512,7 +494,7 @@ export function injectValuableQuote(
     // is asked for, as it is when the selection first wants a price, and its landing asks the
     // question.
     retry: () => {
-      if (lockFailed()) params.lockNeeded();
+      if (lockFailed()) params.lock().need();
       else quote.reload();
     },
     pricedAtPar,

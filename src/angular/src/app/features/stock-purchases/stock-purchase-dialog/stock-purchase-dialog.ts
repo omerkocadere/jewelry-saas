@@ -8,12 +8,13 @@ import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { SupplierSelect } from '@shared/counterparties/supplier-select/supplier-select';
-import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
 import { isMetalUnit } from '@shared/money';
 import { AppDialog } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { ALLOYED_GOLD_KARATS } from '@shared/valuables/valuable';
+import { storeQualifiedName } from '@shared/valuables/vault-option';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -21,9 +22,9 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { tap } from 'rxjs';
 import { LABOUR_UNITS } from '../labour';
 import { PurchaseTotals } from '../purchase-totals/purchase-totals';
+import { SupplierSelect } from '../supplier-select/supplier-select';
 import {
   freshDraft,
   lineAfter,
@@ -102,16 +103,13 @@ export class StockPurchaseDialog {
 
   /**
    * The drawers by name, with the store beside each once they span more than one — an admin looking
-   * across two branches has to see which one the goods will land in. The till names them the same way.
+   * across two branches has to see which one the goods will land in. Named as the till names them.
    */
   protected readonly drawerOptions = computed(() => {
     const drawers = this.drawers();
-    const acrossStores = new Set(drawers.map((v) => v.storeId)).size > 1;
+    const nameOf = storeQualifiedName(drawers);
 
-    return drawers.map((v) => ({
-      value: v.id,
-      label: acrossStores && v.storeName ? `${v.name} · ${v.storeName}` : v.name,
-    }));
+    return drawers.map((drawer) => ({ value: drawer.id, label: nameOf(drawer) }));
   });
 
   /** The drawer the dialog starts on: the only one there is, or none — then it is picked. */
@@ -195,21 +193,13 @@ export class StockPurchaseDialog {
         action: async (field) => {
           const command = toCommand(this.draft(), new Date());
 
-          // `submitToApi` drops the response body, and the body is the new purchase's id.
-          let purchaseId: number | undefined;
-
-          const failure = await submitToApi(field, (o) =>
-            this.api.recordStockPurchase(command, o).pipe(
-              tap((id) => {
-                purchaseId = id;
-              }),
-            ),
-          );
-          if (failure) return failure;
+          // The body is the new purchase's id.
+          const sent = await submitForBody(field, (o) => this.api.recordStockPurchase(command, o));
+          if (sent.failure) return sent.failure;
 
           this.toast.success(this.t('stockPurchase.recorded'));
           this.visible.set(false);
-          if (purchaseId !== undefined) this.recorded.emit(purchaseId);
+          this.recorded.emit(sent.body);
 
           return undefined;
         },
@@ -259,7 +249,7 @@ export class StockPurchaseDialog {
   }));
 
   protected readonly labourUnitOptions = computed(() =>
-    LABOUR_UNITS.map((value) => ({ value, label: this.t(`stockPurchase.labourUnit.${value}`) })),
+    labelledOptions(this.t, LABOUR_UNITS, 'stockPurchase.labourUnit'),
   );
 
   /** Whether a line's labour is quoted in milyem — the box takes whole numbers then. */

@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Outside every branch: the way back has to exist while the purchase is still loading and when
        it has failed, which is when it is needed most. History first — a purchase is opened from the
-       list, and may be reached from a supplier's statement or a drawer's history, and only the
+       list, and may be reached from a supplier's ledger or a drawer's history, and only the
        first of those wants the list back. -->
   <app-page-header
     [title]="purchase()?.number ?? t('stockPurchase.detailTitle')"
@@ -37,21 +37,20 @@
   }
 
   @if (purchase(); as p) {
-    <!-- State, moment and supplier on one wrapping line. The supplier is a link to their statement:
-         that is where this purchase's debt is read in its account, and the next thing looked at. -->
+    <!-- State, moment and supplier on one wrapping line. The supplier is a link to their card: its
+         ledger is where this purchase's debt is read in its account, and the next thing looked at. -->
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      @if (p.status === 'Cancelled') {
-        <p-tag severity="danger" [value]="t('stockPurchase.status.Cancelled')" />
-      } @else {
-        <p-tag severity="success" [value]="t('stockPurchase.status.Completed')" />
-      }
+      <p-tag
+        [severity]="p.status === 'Cancelled' ? 'danger' : 'success'"
+        [value]="t('stockPurchase.status.' + p.status)"
+      />
 
       <span class="text-muted-color text-base tabular-nums">
         {{ p.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
       </span>
 
       <a
-        [routerLink]="['/counterparties', p.counterpartyId, 'statement']"
+        [routerLink]="['/counterparties', p.counterpartyId]"
         class="text-primary min-w-0 truncate text-base font-medium"
       >
         {{ p.counterpartyName }}

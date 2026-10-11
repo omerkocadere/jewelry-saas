@@ -1,6 +1,5 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type {
@@ -13,7 +12,13 @@ import type {
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import {
+  type Criteria,
+  InfiniteScroll,
+  stripEmpty,
+  TableState,
+  TableStateDirective,
+} from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
   SaleInvoiceChip,
@@ -35,6 +40,7 @@ import {
   type ShownEarning,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
+import { groupRuns } from '@shared/utils/group-runs';
 import { kindIcon } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
@@ -49,13 +55,11 @@ import { Tag } from 'primeng/tag';
 import {
   datePresetLabel,
   datePresetOptions,
-  rangeOf,
-  type DatePreset,
+  presetWindow,
+  type ListPreset,
 } from '@shared/utils/date-presets';
+import { DIRECTION_ICON } from '../shared/basket-tone';
 import { badgeOf, type SaleBadge } from './sale-reading';
-
-/** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
-type SalePreset = DatePreset | 'all';
 
 /** The fişler of one calendar day, in the order they arrived. */
 interface DayGroup {
@@ -66,6 +70,7 @@ interface DayGroup {
 
 /** The icon, tint and words one badge is drawn with. */
 interface BadgeStyle {
+  /** The whole class, `pi` included — what the badge's tag is handed as its icon. */
   readonly icon: string;
   readonly chip: string;
   readonly labelKey: string;
@@ -91,13 +96,6 @@ interface SaleRow {
    * decision would leave the figure on the wire for anyone with a browser.</p>
    */
   readonly profit: ShownEarning | null;
-
-  /**
-   * The has altın rate the fiş was sealed at — only on a gold fiş, where it is the rate every figure
-   * on the card was measured by. A silver fiş is measured by the silver rate and a watch by none, so
-   * printing the gold one beside them dated nothing.
-   */
-  readonly rate: number | null;
 
   /**
    * The fiş's money: the larger of what the drawer gave and what it took.
@@ -172,7 +170,6 @@ interface SaleRow {
     SaleInvoiceDialog,
     SettlementPipe,
     SIGNAL_FORM,
-    FormsModule,
   ],
   providers: [TableState],
   templateUrl: './sale-list.html',
@@ -206,7 +203,13 @@ export class SaleList {
    * to find a document, and a screen that opens on one day hides the history behind a filter nobody
    * was told about.
    */
-  protected readonly preset = signal<SalePreset>('all');
+  protected readonly preset = signal<ListPreset>('all');
+
+  /**
+   * The period's own Signal Form, rather than an `ngModel`: the picker sits inside the filter
+   * `<form>`, and `FormsModule` would attach its own `NgForm` to that element beside `FormRoot`.
+   */
+  protected readonly presetForm = form(this.preset);
 
   /** A filter form has no validators — the model *is* the criteria. */
   protected readonly filterForm = form(this.criteria);
@@ -234,27 +237,17 @@ export class SaleList {
   );
 
   /**
-   * The dates a preset resolves to, spelled as the endpoint takes them.
-   *
-   * <p>Static, and the export calls it too: a jeweler who filters a list and exports it must get the
-   * rows they were looking at, and two spellings of "this month" is how that stops being true.</p>
-   *
-   * <p>"Custom" keeps its two dates raw rather than going through {@link rangeOf}, which needs both
-   * ends. Here a missing end means no bound at all — picking a start and no finish asks for
-   * everything since, which is what the two pickers have always done.</p>
+   * The filter half of the fiş query, read by the list and by its export alike — so the file is the
+   * rows the jeweler was looking at, period included, and cannot drift from the screen.
    */
-  private static window(
-    preset: SalePreset,
-    from: Date | undefined,
-    to: Date | undefined,
-  ): { From?: string; To?: string } {
-    if (preset === 'all') return {};
-    if (preset === 'custom') return { From: formatDay(from), To: formatDay(to) };
-
-    const today = new Date();
-    const range = rangeOf(preset, today, { from: from ?? today, to: to ?? today });
-
-    return { From: formatDay(range.from), To: formatDay(range.to) };
+  private saleFilters(
+    f: Criteria<ReturnType<typeof SaleList.defaults>>,
+  ): Pick<ExportSalesParams, 'SearchTerm' | 'Status' | 'From' | 'To'> {
+    return {
+      SearchTerm: f.search,
+      Status: f.status,
+      ...presetWindow(this.preset(), f.from, f.to),
+    };
   }
 
   constructor() {
@@ -267,12 +260,7 @@ export class SaleList {
         // One character matches most of the fiş numbers in a year. The state holds the last applied
         // filters until the second, rather than emptying the list on the way to a real term.
         minLength: 2,
-        params: (f, page): GetSalesParams => ({
-          ...page,
-          SearchTerm: f.search,
-          Status: f.status ?? undefined,
-          ...SaleList.window(this.preset(), f.from, f.to),
-        }),
+        params: (f, page): GetSalesParams => ({ ...page, ...this.saleFilters(f) }),
         fetch: (params) => this.api.getSales(params),
       });
   }
@@ -298,7 +286,6 @@ export class SaleList {
         stripe: SaleList.stripeOf(profit),
         badgeLabel: this.t(style.labelKey),
         profit,
-        rate: sale.kind === 'Gold' ? sale.pureGoldRate : null,
         invoice,
         showsInvoice: showsSaleInvoice(invoice, issues),
       };
@@ -309,29 +296,25 @@ export class SaleList {
    * The phone's rows under their days, in the order they arrived — which is newest first, so a day is
    * a run and one pass is enough. The heading carries the whole date; the rows below it only the time.
    */
-  protected readonly days = computed<DayGroup[]>(() => {
-    const groups: DayGroup[] = [];
+  protected readonly days = computed<DayGroup[]>(() =>
+    groupRuns(this.rows(), (row) => formatDay(new Date(row.sale.occurredAt)) ?? '').map(
+      ({ key, rows }) => ({ key, date: new Date(rows[0].sale.occurredAt), rows }),
+    ),
+  );
 
-    for (const row of this.rows()) {
-      const date = new Date(row.sale.occurredAt);
-      const key = formatDay(date) ?? '';
-      const last = groups.at(-1);
-
-      if (last?.key === key) last.rows.push(row);
-      else groups.push({ key, date, rows: [row] });
-    }
-
-    return groups;
-  });
+  /**
+   * A row is its fiş. {@link rows} builds new row objects every time it is worked out — an invoice
+   * recorded, a language switched — and the table tells rows apart by the object unless it is told
+   * otherwise, so each of those rebuilt every `<tr>` on the page to change one chip.
+   */
+  protected readonly trackSale = (_index: number, row: SaleRow) => row.sale.id;
 
   // ── a fiş's invoice ──────────────────────────────────────────────────────
 
   /** What the dialog did to a fiş's invoice, laid over its card without reading the list again. */
   protected readonly invoices = saleInvoiceMoves(this.sales.page, (sale) => sale.id);
 
-  protected readonly invoiceOpen = signal(false);
-
-  /** The fiş the one dialog is opened for — handed over at the tap. */
+  /** The fiş the one dialog is open for — named at the tap, and null while the dialog is shut. */
   protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
 
   protected openSale(id: number): void {
@@ -342,7 +325,6 @@ export class SaleList {
     if (!invoice) return;
 
     this.invoiceFis.set({ id: sale.id, documentNo: sale.documentNo, badge: invoice });
-    this.invoiceOpen.set(true);
   }
 
   /**
@@ -356,36 +338,39 @@ export class SaleList {
    *
    * <p>The word carries the meaning and the tint only repeats it. A bare arrow was on the card first
    * and nobody could say which way it pointed — up is equally "sold" and "went up".</p>
+   *
+   * <p>The two arrows are the till's own (`DIRECTION_ICON`): gold that came in points the way the
+   * basket it came in through does, here and on the fiş itself.</p>
    */
   private static readonly styles: Record<SaleBadge, BadgeStyle> = {
     in: {
-      icon: 'pi-arrow-down-left',
+      icon: DIRECTION_ICON.in,
       chip: 'bg-category-teal-surface border-category-teal-surface-edge text-category-teal',
       labelKey: 'sale.direction.in',
     },
     out: {
-      icon: 'pi-arrow-up-right',
+      icon: DIRECTION_ICON.out,
       chip: 'bg-category-indigo-surface border-category-indigo-surface-edge text-category-indigo',
       labelKey: 'sale.direction.out',
     },
     even: {
-      icon: 'pi-sync',
+      icon: 'pi pi-sync',
       chip: 'bg-category-cyan-surface border-category-cyan-surface-edge text-category-cyan',
       labelKey: 'sale.direction.even',
     },
     cash: {
-      icon: 'pi-wallet',
+      icon: 'pi pi-wallet',
       chip: 'bg-emphasis border-surface text-muted-color',
       labelKey: 'sale.direction.cash',
     },
     silver: {
       // The ingot every silver line wears in the POS, so the same metal reads the same everywhere.
-      icon: kindIcon('SilverBar'),
+      icon: `pi ${kindIcon('SilverBar')}`,
       chip: 'bg-category-lime-surface border-category-lime-surface-edge text-category-lime',
       labelKey: 'sale.kind.Silver',
     },
     fixedCost: {
-      icon: 'pi-clock',
+      icon: 'pi pi-clock',
       chip: 'bg-category-fuchsia-surface border-category-fuchsia-surface-edge text-category-fuchsia',
       labelKey: 'sale.kind.FixedCost',
     },
@@ -412,15 +397,8 @@ export class SaleList {
   }
 
   /** Exactly what the filters select — the same criteria the list is reading. */
-  protected readonly exportFn = () => {
-    const f = this.criteria();
-
-    return this.api.exportSales({
-      SearchTerm: f.search || undefined,
-      Status: f.status ?? undefined,
-      ...SaleList.window(this.preset(), f.from ?? undefined, f.to ?? undefined),
-    } satisfies ExportSalesParams);
-  };
+  protected readonly exportFn = () =>
+    this.api.exportSales(this.saleFilters(stripEmpty(this.criteria())));
 
   /** A factory, not a computed: the stamp must be the moment of the click. */
   protected readonly exportFileName = timestampedFileName(this.t('export.filePrefix.sales'));

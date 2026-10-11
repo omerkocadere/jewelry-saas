@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, signal, viewChild } from '@angular/core';
+import { Component, computed, signal, viewChild, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
@@ -20,7 +20,13 @@ import {
 } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { deviationPercent } from '@shared/money';
-import { declaredRate, formatCountdown, needsEntry, PureGoldRate } from './pure-gold-rate';
+import {
+  declaredRate,
+  formatCountdown,
+  needsEntry,
+  PureGoldRate,
+  type ReadOutLock,
+} from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
@@ -96,16 +102,13 @@ const NEVER_SAID = Symbol('never said');
   imports: [PureGoldRate],
   template: `<app-pure-gold-rate
     [currency]="currency()"
-    [(enteredRate)]="enteredRate"
-    [rateLockId]="lockId()"
-    [lockDeadline]="deadline()"
-    [lockExpired]="expired()"
+    [lock]="lock"
     [screenOffersRenewal]="screenOffers()"
     [renewing]="renewing()"
     [renewBlocked]="blocked()"
+    (enteredRateChange)="enteredRate.set($event)"
     (rateInForceChange)="rateInForce.set($event)"
     (rateReadOnChange)="readOn.set($event)"
-    (lockRefused)="refused.push($event)"
     (renewRequested)="renews = renews + 1"
   />`,
 })
@@ -114,7 +117,19 @@ class HostComponent {
   readonly rate = viewChild.required(PureGoldRate);
 
   readonly currency = signal<DisplayCurrency>('TRY');
+  /** The typed figure as the POS holds it: only ever what the control reported. */
   readonly enteredRate = signal<number | null>(null);
+
+  /**
+   * Puts a figure in the control's box, where the seller's keys put it. A parent has no way to —
+   * the control takes no figure from outside — so a spec that needs one typed writes the signal
+   * the box itself writes, rather than driving the keys for every case that is not about them.
+   */
+  type(figure: number | null): void {
+    (this.rate() as unknown as { enteredRate: WritableSignal<number | null> }).enteredRate.set(
+      figure,
+    );
+  }
   /**
    * What the control last reported. `undefined` until it reports at all, so a control that never
    * reports fails every assertion below rather than passing the "none in force" ones by default.
@@ -141,6 +156,18 @@ class HostComponent {
   /** When that lock stops being sent, on this device's clock. */
   readonly deadline = signal<number | null>(null);
   readonly expired = signal(false);
+
+  /**
+   * The basket's lock as the POS hands it down — `SaleDraft.rateLock`, as much of it as the row
+   * uses: the three readings above, and where the row says the server no longer knows a lock.
+   */
+  readonly lock: ReadOutLock = {
+    id: this.lockId,
+    deadline: this.deadline,
+    expired: this.expired,
+    refuse: (rateLockId) => void this.refused.push(rateLockId),
+  };
+
   /**
    * The screen is offering the renewal itself — "Kur eskidi · Kuru yenile" where "Tamamla" was. At
    * the till that is `RateRenewalFlow.mustRenew`: a lapsed lock under a basket with lines in it,
@@ -232,10 +259,11 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
     expect(fixture.componentInstance.enteredRate()).toBeNull();
   });
 
-  // The display branch renders `feedRate()`, never the model — a caller may already be writing a
-  // restored draft into it while the feed still answers, and that draft must never appear under
-  // "İşlem kuru" dressed up as the feed's own figure.
-  it('renders the feed while it answers, even after a parent writes over the model', async () => {
+  // The display branch renders `boardRate()`, never the typed figure. Nothing can put one in while
+  // the feed answers — the box is off screen and the control takes no figure from outside — so this
+  // writes the box's own signal from the inside, to pin the read-out to the feed's figure alone:
+  // whatever that signal held, it must never appear under "İşlem kuru" dressed up as the feed's.
+  it('renders the feed while it answers, whatever the typed figure holds', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
       source: 'Feed',
@@ -244,9 +272,9 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
       lastKnownAsOf: null,
     });
 
-    // The clearing effect tracks `currency` and `feedRate`, neither of which this write moves, so it
-    // does not re-fire and the value survives to be rendered — or, as asserted, not rendered.
-    fixture.componentInstance.enteredRate.set(9999);
+    // The figure is linked to `currency` and `boardRate`, neither of which this write moves, so it
+    // is not cleared and survives to be rendered — or, as asserted, not rendered.
+    fixture.componentInstance.type(9999);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -268,7 +296,7 @@ describe('PureGoldRate — a typed figure belongs to one currency and one silenc
   it('drops a figure typed for the currency before it', async () => {
     const fixture = await renderResolved(SILENT);
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.componentInstance.enteredRate()).toBe(7100);
@@ -296,7 +324,7 @@ describe('PureGoldRate — a typed figure belongs to one currency and one silenc
     await fixture.whenStable();
     fixture.detectChanges();
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.componentInstance.enteredRate()).toBe(7100);
@@ -347,7 +375,7 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
       lastKnownAsOf: null,
     });
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -359,7 +387,7 @@ describe('PureGoldRate — the rate in force', () => {
   it('reports what the counter typed as the rate in force while nothing else is', async () => {
     const fixture = await renderResolved(SILENT);
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -519,7 +547,7 @@ describe('PureGoldRate — a refresh over a failed request keeps the field on sc
       expect(textOf(fixture)).toContain('rate.feedDown');
       expect(input()).not.toBeNull();
 
-      fixture.componentInstance.enteredRate.set(7100);
+      fixture.componentInstance.type(7100);
       fixture.detectChanges();
 
       // The refusal sends it back to the feed: the retry is in flight and the feed is still down.
@@ -593,7 +621,7 @@ describe('PureGoldRate — the basket’s lock', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -628,7 +656,7 @@ describe('PureGoldRate — the basket’s lock', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -749,7 +777,7 @@ describe('PureGoldRate — which lock its figure was read on', () => {
       (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate'),
     ).not.toBeNull();
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     await settled(fixture);
 
     expect(fixture.componentInstance.rateInForce()).toBe(7100);
@@ -808,7 +836,7 @@ describe('PureGoldRate — which lock its figure was read on', () => {
         params.RateLockId ? onLock : throwError(() => new Error('the feed is unreachable')),
       );
       const fixture = await drawn();
-      fixture.componentInstance.enteredRate.set(7100);
+      fixture.componentInstance.type(7100);
       await settled(fixture);
 
       // Asked on no lock, and failed: the typed figure is what is in force, and it is no lock's.
@@ -1349,7 +1377,7 @@ describe('PureGoldRate — a lock opened in the feed’s silence can be renewed 
   it('keeps the typed figure through a renewal that finds the feed still silent', async () => {
     const fixture = await renderHolding(() => SILENT);
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1366,7 +1394,7 @@ describe('PureGoldRate — a lock opened in the feed’s silence can be renewed 
   it('drops the typed figure when the renewal finds a rate', async () => {
     const fixture = await renderHolding((rateLockId) => (rateLockId === 'lock-1' ? SILENT : FEED));
 
-    fixture.componentInstance.enteredRate.set(7100);
+    fixture.componentInstance.type(7100);
     fixture.detectChanges();
     await fixture.whenStable();
 

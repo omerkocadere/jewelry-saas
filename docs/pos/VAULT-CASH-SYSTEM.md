@@ -245,9 +245,9 @@ movement**, found by the leg's id (`movement:{id}`), so a cancelled one reads li
 then the return, the drawer going down and back up — never one figure for the whole block. A fiş has
 no movement to be matched to (its legs come from its document), so it carries **one per valuable**,
 right after its **own** movements, the ones stamped with the header's time: a fiş cancelled later reads
-before its undoing. It travels as `VaultTransactionDto.BalancesAfter`. A page costs one range of the
-asset index per valuable it shows, from its oldest line to now — which is why that index carries
-`Quantity`.
+before its undoing. It travels as `VaultTransactionDto.BalancesAfter`. A page costs one read of the
+asset index per valuable it shows — the lines from its oldest to its newest, and everything written
+since as one sum, never as rows — which is why that index carries `Quantity`.
 
 **The history of all the drawers is the same query with no vault in it** ("Tüm Kasalar",
 `/my-vault/all`). Which drawers a history covers — and the valuable and person pickers beside it — is

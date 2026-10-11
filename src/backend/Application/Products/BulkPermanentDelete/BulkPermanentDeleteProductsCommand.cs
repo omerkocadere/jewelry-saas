@@ -7,7 +7,8 @@ public sealed record BulkDeleteResultDto(int DeletedCount);
 
 public sealed record BulkPermanentDeleteProductsCommand(IReadOnlyList<int> ProductIds)
     : ICommand<BulkDeleteResultDto>,
-        ITenantScoped;
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class BulkPermanentDeleteProductsCommandHandler(
     IApplicationDbContext context,

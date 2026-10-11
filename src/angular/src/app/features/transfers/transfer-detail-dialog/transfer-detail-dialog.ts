@@ -176,7 +176,7 @@ export class TransferDetailDialog {
 
     this.toast.success(this.t(`transferRequest.${key}`));
     this.reviewNote.set('');
-    this.transferAlerts.refresh();
+    this.transferAlerts.refreshProducts();
     this.reviewed.emit();
     this.visible.set(false);
   }

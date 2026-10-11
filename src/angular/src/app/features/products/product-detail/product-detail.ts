@@ -23,6 +23,7 @@ import {
   DrawerScrollBlocker,
   injectModalHistory,
 } from '@core/ui';
+import { hasEarlierScreen } from '@core/utils/earlier-screen';
 import { QuickSaleDialog } from '@features/products/quick-sale-dialog/quick-sale-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
@@ -419,8 +420,10 @@ export class ProductDetail {
     if (this.drawerMode()) {
       // Drawer mode: just hide — parent component controls the URL.
       this.visible.set(false);
-    } else if (globalThis.history.length > 1) {
-      // Page mode: navigate back if there is SPA history, otherwise go home.
+    } else if (hasEarlierScreen(this.location)) {
+      // Page mode: back to the screen of the app it was opened from; home when there is none — a
+      // printed QR code's page opened cold, or a reload. Not `history.length`, which also counts
+      // what the tab held before the app and would step back out onto it.
       this.location.back();
     } else {
       this.router.navigate(['/home']);

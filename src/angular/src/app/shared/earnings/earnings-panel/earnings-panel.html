@@ -1,0 +1,62 @@
+<section class="flex flex-col gap-4">
+  <!-- `min-h-9` on both headings: the breakdown's carries a toggle, and the two cards sit in a row
+       beside each other — a heading a few pixels shorter would put its card out of line. -->
+  <h2 class="text-color m-0 flex min-h-9 items-center text-lg font-semibold">
+    <span>{{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" /></span>
+  </h2>
+
+  @if (failed()) {
+    <app-load-error [message]="t('reports.profit.loadError')" (retry)="retry.emit()" />
+  }
+
+  @if (totals(); as totals) {
+    <p-card>
+      <app-profit-lines [title]="t('reports.profit.total')" [lines]="totalLines()" />
+
+      <!-- A fiş whose profit could not be worked out is an exception, not a figure: said, with what
+           it means, only on a period that has one — beside a nought it was a box of noise. -->
+      @if (totals.uncomputedDocumentCount > 0) {
+        <p class="m-0 mt-3 flex items-start gap-1.5 text-sm">
+          <i
+            class="pi pi-exclamation-triangle text-accent-warn mt-1 text-xs"
+            aria-hidden="true"
+          ></i>
+          <span>
+            {{ t('reports.profit.uncomputedNote', { count: totals.uncomputedDocumentCount })
+            }}<app-explain key="daySummary.help.uncomputed" />
+          </span>
+        </p>
+      }
+    </p-card>
+  }
+</section>
+
+@if (rankingUnit()) {
+  <section class="flex flex-col gap-4">
+    <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
+    <div class="flex min-h-9 flex-wrap items-center justify-between gap-3">
+      <h2 class="text-color m-0 text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
+
+      <!-- Which unit the rankings are in. Only when there is a choice: a period that earned in one
+           unit has nothing to pick, and a one-button toggle is a label pretending to be a control. -->
+      @if (unitOptions().length > 1) {
+        <p-selectbutton
+          [formField]="rankingForm.unit"
+          [options]="unitOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          size="small"
+          [attr.aria-label]="t('reports.profit.rankUnit')"
+        />
+      }
+    </div>
+
+    <p-card>
+      <div class="flex flex-col gap-4">
+        <app-profit-lines [title]="t('reports.profit.bySeller')" [lines]="sellerLines()" />
+        <app-profit-lines [title]="t('reports.profit.byStore')" [lines]="storeLines()" />
+      </div>
+    </p-card>
+  </section>
+}

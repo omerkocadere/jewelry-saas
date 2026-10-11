@@ -53,14 +53,16 @@
           <app-tenant-autocomplete [formField]="filterForm.tenantId" />
         }
 
-        <!-- Created At Range Filter -->
+        <!-- Created At Range Filter. `selectOtherMonths`, here and on the range below: PrimeNG draws
+             the neighbouring month's days and leaves them dead by default — a tap on one does
+             nothing and says nothing. -->
         <p-datepicker
           [formField]="filterForm.createdAtRange"
           selectionMode="range"
-          dateFormat="dd.mm.yy"
           [placeholder]="t('productTrash.createdRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           class="w-full"
         />
 
@@ -68,10 +70,10 @@
         <p-datepicker
           [formField]="filterForm.lastModifiedAtRange"
           selectionMode="range"
-          dateFormat="dd.mm.yy"
           [placeholder]="t('productTrash.lastModifiedRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           class="w-full"
         />
 

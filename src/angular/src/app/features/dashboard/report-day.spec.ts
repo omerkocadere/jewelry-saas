@@ -1,12 +1,5 @@
 import { formatDate } from '@angular/common';
-import {
-  fromPickerDate,
-  reportDay,
-  shiftDay,
-  toPickerDate,
-  toUtcDate,
-  utcToday,
-} from './report-day';
+import { reportDay, shiftDay, toUtcDate, utcToday } from './report-day';
 
 describe('utcToday', () => {
   it('is the UTC calendar date, which is the day the server cuts its reports on', () => {
@@ -68,20 +61,5 @@ describe('shiftDay', () => {
     expect(shiftDay('2026-10-01', -1)).toBe('2026-09-30');
     expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
     expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
-  });
-});
-
-describe('the picker’s dates', () => {
-  it('hands the calendar the same calendar day, whatever zone the reader is in', () => {
-    // The picker works in the reader's own zone and the report in UTC days. What crosses between
-    // them is the calendar date and nothing else: the 3rd stays the 3rd in both directions.
-    const picked = toPickerDate('2026-10-03');
-
-    expect([picked.getFullYear(), picked.getMonth() + 1, picked.getDate()]).toEqual([2026, 10, 3]);
-    expect(fromPickerDate(picked)).toBe('2026-10-03');
-  });
-
-  it('reads a date picked late in the evening as the day on its face', () => {
-    expect(fromPickerDate(new Date(2026, 9, 3, 23, 59))).toBe('2026-10-03');
   });
 });

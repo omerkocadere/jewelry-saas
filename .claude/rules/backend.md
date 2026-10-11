@@ -45,8 +45,8 @@ current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can
 ## Application
 
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-RateLock → Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the
-key). RateLock pins a request that carries a rate lock (`IRateLocked`, on the request) to that lock's rate
+RateLock → Performance → Caching → CacheInvalidation. Caching skips a shopless SuperAdmin (no TenantId to
+prefix the key), who reaches only an `IOpenToSuperAdmin` request. RateLock pins a request that carries a rate lock (`IRateLocked`, on the request) to that lock's rate
 copy before any handler reads a rate; such a request is never `ICacheableQuery`.
 Module gating is not a behaviour — it happens per endpoint group, see **API** below.
 
@@ -58,6 +58,14 @@ MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validat
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the _request_
 > type at runtime — a handler marked instead compiles, runs, and silently skips tenant scoping.
 
+> **`ITenantScoped` is closed to anyone without a shop — the SuperAdmin included.**
+> `TenantValidationBehaviour` answers them `Tenant.Access.MissingContext` (403) before the handler runs,
+> which is what makes `TenantId!.Value`, the tenant filter and the row stamp safe behind it. A request a
+> platform admin must reach without impersonating also declares `IOpenToSuperAdmin`, and its handler then
+> owns what "no shop" means: the tenant named on the request, the tenant of the row it was handed, or a
+> read that is the whole platform's on purpose. Every such request is pinned by name in
+> `TenantValidationBehaviourTests` — the list grows only when someone decides it should.
+
 **Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
 TTL 30 min. `ITenantScoped` queries get auto-prefixed keys `t:{tenantId}:{key}`. **Always use the
 constants in `Application/Common/CacheTags.cs`** — never an inline tag string; add the constant first
@@ -66,8 +74,14 @@ for a new cacheable aggregate. Mapster does entity → DTO.
 
 **Queries must use the fluent helpers** in `Application/Common/Extensions/QueryableExtensions.cs` —
 never raw `if` blocks or inline `.Where()` for optional filters. `.WhereIf(...)` skips null/whitespace
-strings, null structs, and `false` bools. `.OrderBy("Name asc")` takes the sort string straight from
-the frontend. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapster projection, the
+strings, null structs, and `false` bools. **A list is sorted only by columns it declares**: the client's
+`OrderBy` text never reaches Dynamic LINQ as it came — a query that takes one overrides
+`QueryParamsBase.SortableBy` with its `SortColumns` (client name → path), `SortValidationBehaviour` answers
+anything else with a 400, and a column a role may not read is not offered to that role (an order ranks what
+the payload withheld). `.OrderBy(request.OrderBy ?? "created desc", Sorts)` then ends the sort with the
+row's `Id`, so a page is a page of a total order — name the unique column for a projection without one
+(`OrderBy(sort, Sorts, nameof(Dto.ProductId))`), and end a sort written in LINQ with its own
+`ThenBy(x => x.Id)`. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapster projection, the
 usual choice) or `PageByAsync(request)` after a manual `.Select()` — never a bare `.ToListAsync()`.
 Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 

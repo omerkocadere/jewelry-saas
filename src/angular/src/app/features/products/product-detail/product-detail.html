@@ -526,11 +526,26 @@
       <p class="text-sm text-muted-color uppercase tracking-widest mb-2 font-medium">
         {{ t('productDetail.priceLabel') }}
       </p>
+      <!-- No price is the server's own answer for a piece nothing prices right now — the rate its
+           card needs is out — and is said in words, at reading size: a sentence set as large as
+           the figure would shout, and a blank would read as a page that failed. Still held down
+           for the cost, which is in has and waits on no rate. A zero is a price, and is printed
+           as one. -->
+      @let price = p.price ?? null;
       <div
-        class="text-5xl leading-none tracking-wider text-accent-primary select-none"
+        class="leading-none select-none"
+        [class]="
+          price === null
+            ? 'text-muted-color text-xl'
+            : 'text-accent-primary text-5xl tracking-wider'
+        "
         [(appPressToReveal)]="peeking"
       >
-        {{ p.price | settlement: p.currencyCode }}
+        @if (price === null) {
+          {{ t('productDetail.priceUnavailable') }}
+        } @else {
+          {{ price | settlement: p.currencyCode }}
+        }
       </div>
     </div>
 
@@ -608,13 +623,14 @@
   (saved)="onProductSaved()"
 />
 
-<!-- Quick cash sale, or on to the till -->
+<!-- Quick cash sale, or on to the till. `priced` is whether the server priced the piece at all — it
+     says "no price" itself now, so nothing here reads a zero as one. -->
 @if (product(); as p) {
   <app-quick-sale-dialog
     [(visible)]="quickSaleVisible"
     [productId]="p.id"
     [storeId]="p.storeId"
-    [priced]="p.price > 0"
+    [priced]="(p.price ?? null) !== null"
     [productLabel]="p.productName || p.code"
     (saved)="onQuickSaleSaved()"
     (sellAtTill)="sellAtTill()"

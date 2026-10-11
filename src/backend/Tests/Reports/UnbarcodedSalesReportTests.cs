@@ -233,7 +233,12 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
         }
 
         await using var context = fixture.CreateContext();
-        var handler = new GetSalesReportQueryHandler(context, new FakeCurrentUser(), new FixedTimeProvider(Now));
+        var handler = new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
 
         return (await handler.Handle(query ?? new GetSalesReportQuery(), CancellationToken.None)).Value;
     }
@@ -385,7 +390,11 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
         await ReadAsync();
 
         await using var context = fixture.CreateContext();
-        var handler = new GetSoldItemsQueryHandler(context, new FixedTimeProvider(Now));
+        var handler = new GetSoldItemsQueryHandler(
+            context,
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
         var day = DateOnly.FromDateTime(SoldOn.UtcDateTime);
 
         return (

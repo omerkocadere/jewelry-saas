@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import { LookupData } from '@core/data/lookup-data';
 
 /**
@@ -11,7 +11,7 @@ import { LookupData } from '@core/data/lookup-data';
  *
  * Root-provided so it outlives a screen; it holds an id and nothing fetched.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ReportScope {
   private readonly lookup = inject(LookupData);
 

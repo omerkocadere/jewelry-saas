@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
 import type { CurrentAccountBalanceDto, StockPurchaseDebtDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { CounterpartyStanding } from '@shared/counterparties/counterparty-standing/counterparty-standing';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
+import { CounterpartyStanding } from '../counterparty-standing/counterparty-standing';
 
 /**
  * What a purchase comes to: the weight taken in, the has in it, and the amount it put on the

@@ -8,7 +8,7 @@ namespace KuyumSmart.Domain.CurrentAccounts;
 /// </summary>
 /// <remarks>
 /// <para>Opened automatically with the customer, one to one. It exists as its own aggregate rather
-/// than as columns on <see cref="Customer"/> because it owns things a contact card does not: a set
+/// than as columns on <see cref="Counterparty"/> because it owns things a contact card does not: a set
 /// of balances in different units, an immutable ledger behind them, and the shop's risk limit on
 /// this particular customer.</para>
 ///
@@ -93,8 +93,12 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     /// The same rule for a caller holding the limit as two projected columns rather than the entity —
     /// the balances list reads fifty accounts at a time and has no reason to materialise them.
     /// </summary>
-    public static bool Exceeds(decimal? creditLimit, SettlementUnit? creditLimitUnit, SettlementUnit unit, decimal balance) =>
-        creditLimit is { } limit && creditLimitUnit == unit && balance > limit;
+    public static bool Exceeds(
+        decimal? creditLimit,
+        SettlementUnit? creditLimitUnit,
+        SettlementUnit unit,
+        decimal balance
+    ) => creditLimit is { } limit && creditLimitUnit == unit && balance > limit;
 
     public void Close() => IsActive = false;
 

@@ -16,6 +16,7 @@ import {
 } from '@shared/legs/leg-rows';
 import { signToneClass, type MetalUnit } from '@shared/money';
 import { readEarning, type ShownEarning } from '@shared/ui';
+import { groupRuns } from '@shared/utils/group-runs';
 import { valuableRefOf, type ValuableRef } from '@shared/valuables/valuable';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
@@ -277,8 +278,9 @@ function linkOf(link: VaultTransactionLinkDto | null): TransactionLink | null {
       return { route: ['/sales', link.id], counterpart };
     case 'VaultTransfer':
       return { route: ['/my-vault/transfers'], queryParams: { detail: link.id }, counterpart };
+    // The card itself: its ledger tab is the ekstre, which is no longer a page of its own.
     case 'CounterpartyStatement':
-      return { route: ['/counterparties', link.id, 'statement'], counterpart };
+      return { route: ['/counterparties', link.id], counterpart };
     case 'StockPurchase':
       return { route: ['/stock-purchases', link.id], counterpart };
   }
@@ -358,18 +360,9 @@ function totalsOf(
  * way the heading's date pipe works it out.</p>
  */
 export function groupByDay(rows: readonly TransactionRow[]): TransactionDay[] {
-  const days: { key: string; occurredAt: string; rows: TransactionRow[] }[] = [];
-
-  for (const row of rows) {
-    const key = row.dayKey;
-    const open = days.at(-1);
-
-    if (open?.key === key) {
-      open.rows.push(row);
-    } else {
-      days.push({ key, occurredAt: row.occurredAt, rows: [row] });
-    }
-  }
-
-  return days;
+  return groupRuns(rows, (row) => row.dayKey).map(({ key, rows: ofDay }) => ({
+    key,
+    occurredAt: ofDay[0].occurredAt,
+    rows: ofDay,
+  }));
 }

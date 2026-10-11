@@ -74,6 +74,8 @@
           fluid
         />
 
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+             default — a tap on one does nothing and says nothing. -->
         <p-datepicker
           [formField]="filterForm.occurredRange"
           selectionMode="range"
@@ -81,45 +83,27 @@
           [placeholder]="t('vaultTransfer.dateFilter')"
           [showClear]="true"
           [showButtonBar]="true"
+          [selectOtherMonths]="true"
           fluid
         />
 
         <!-- The tenant's users load for a manager only (`LookupData`), so a seller is not handed two
-             empty boxes. -->
+             empty boxes. Always the multi-select: inside this branch the list is the one in hand. -->
         @if (session.canManageStore()) {
-          <p-select
-            [multiple]="true"
-            [formField]="filterForm.initiatedByUserIds"
-            [options]="lookup.users()"
-            optionLabel="fullName"
-            optionValue="id"
-            [ariaLabel]="t('vaultTransfer.startedBy')"
-            [placeholder]="t('vaultTransfer.startedBy')"
-            [filter]="true"
-            [showClear]="true"
-            fluid
-          >
-            <ng-template #item let-user>
-              <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-            </ng-template>
-          </p-select>
+          @let users = lookup.users();
 
-          <p-select
-            [multiple]="true"
-            [formField]="filterForm.reviewedByUserIds"
-            [options]="lookup.users()"
-            optionLabel="fullName"
-            optionValue="id"
-            [ariaLabel]="t('vaultTransfer.reviewedBy')"
+          <app-user-filter
+            [field]="filterForm.initiatedByUserIds"
+            [users]="users"
+            [showMultiSelect]="true"
+            [placeholder]="t('vaultTransfer.startedBy')"
+          />
+          <app-user-filter
+            [field]="filterForm.reviewedByUserIds"
+            [users]="users"
+            [showMultiSelect]="true"
             [placeholder]="t('vaultTransfer.reviewedBy')"
-            [filter]="true"
-            [showClear]="true"
-            fluid
-          >
-            <ng-template #item let-user>
-              <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
-            </ng-template>
-          </p-select>
+          />
         }
       </div>
     </form>
@@ -128,7 +112,7 @@
   @if (nav.isMobile()) {
     <!-- ══ Phone: one card per transfer, accumulating as the list scrolls ═══════════ -->
     <ul class="flex flex-col gap-2">
-      @for (transfer of transfers.accumulatedItems(); track transfer.id) {
+      @for (transfer of transfers.visibleItems(); track transfer.id) {
         <li>
           <!-- A link to this same page with `?detail=`: the list's own deep-link handler opens the
                dialog, so a tap, the bell and a drawer history's link all arrive by one path. -->
@@ -162,19 +146,24 @@
               }
             </ul>
 
-            <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span>{{ transfer.occurredAt | date: 'dd.MM HH:mm' }}</span>
               <span aria-hidden="true">·</span>
-              <span class="truncate">{{
-                transfer.initiatedBy.displayName || t('vaultTransfer.unknownUser')
-              }}</span>
+              <!-- Who asked, as the desk's column names them — the mark on an account since
+                   deleted included. -->
+              <app-user-name
+                class="truncate"
+                [name]="transfer.initiatedBy.displayName"
+                [deleted]="transfer.initiatedBy.isDeleted"
+                [fallback]="t('vaultTransfer.unknownUser')"
+              />
             </div>
           </a>
         </li>
       }
     </ul>
 
-    @if (transfers.status() !== 'loading' && !transfers.accumulatedItems().length) {
+    @if (transfers.isEmpty()) {
       <!-- No CTA: "create a request" is already the button above the list. -->
       <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vaultTransfer.none')" />
     }
@@ -198,12 +187,12 @@
     <p-card>
       <p-table
         [appTableState]="transfers"
-        [value]="transfers.items()"
+        [value]="transfers.visibleItems()"
         [lazy]="true"
         [paginator]="true"
         [(first)]="transfers.first"
         [(rows)]="transfers.pageSize"
-        [rowsPerPageOptions]="pageSizes"
+        [rowsPerPageOptions]="[10, 25, 50]"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('common.pageReport')"
         [totalRecords]="transfers.totalCount()"
@@ -223,11 +212,18 @@
             <th scope="col">{{ t('vaultTransfer.statusLabel') }}</th>
             <th scope="col">{{ t('vaultTransfer.startedBy') }}</th>
             <th scope="col">{{ t('vaultTransfer.reviewedBy') }}</th>
-            <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
           </tr>
         </ng-template>
         <ng-template #body let-row>
-          <tr>
+          <!-- The whole row opens the transfer, as the phone's card does — no "view" button beside
+               it, and so no actions column: looking is all a row here offers. `tabindex` + Enter
+               because a `tr` is not focusable. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openDetail(row.id)"
+            (keydown.enter)="openDetail(row.id)"
+          >
             <td>
               <div>{{ row.occurredAt | date: 'shortDate' }}</div>
               <div class="text-muted-color text-sm">{{ row.occurredAt | date: 'shortTime' }}</div>
@@ -271,27 +267,11 @@
                 [deleted]="!!row.reviewedBy?.isDeleted"
               />
             </td>
-            <td class="text-center">
-              <!-- Icon-only, so `aria-label` is the whole accessible name. -->
-              <a
-                pButton
-                iconOnly
-                size="small"
-                [text]="true"
-                [raised]="true"
-                severity="info"
-                [routerLink]="[]"
-                [queryParams]="{ detail: row.id }"
-                [attr.aria-label]="t('common.viewDetails')"
-              >
-                <i class="pi pi-eye"></i>
-              </a>
-            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="9">
+            <td colspan="8">
               <app-empty-state
                 icon="pi pi-arrow-right-arrow-left"
                 [message]="t('vaultTransfer.none')"
@@ -304,7 +284,9 @@
   }
 </div>
 
-<app-transfer-dialog [(visible)]="dialogVisible" (created)="onCreated()" />
+<!-- The new-transfer dialog picks its two ends from the drawer list this screen already holds for
+     its filters. The detail dialog needs no list: a transfer says itself what its reader may do. -->
+<app-transfer-dialog [(visible)]="dialogVisible" [vaults]="allVaults()" (created)="onCreated()" />
 
 <app-vault-transfer-detail-dialog
   [(visible)]="detailVisible"

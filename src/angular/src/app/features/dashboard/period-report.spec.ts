@@ -27,11 +27,14 @@ describe('periodReferences', () => {
     const [yesterday, sameWeekday] = periodReferences(points, 'day', STARTS);
 
     expect(yesterday.key).toBe('yesterday');
-    expect(yesterday.totals.count).toBe(4);
+    expect(yesterday.totals?.count).toBe(4);
     expect(sameWeekday.key).toBe('sameWeekday');
-    expect(sameWeekday.totals.count).toBe(7);
-    // The day the label names — "Geçen Perşembe" — travels with the figure.
-    expect(sameWeekday.from).toBe(toDayNumber('2026-08-06'));
+    expect(sameWeekday.totals?.count).toBe(7);
+    // The day the label names — "Geçen Perşembe" — travels with the figure, and a reference that is
+    // one day is that day at both ends.
+    const thursday = toDayNumber('2026-08-06');
+
+    expect(sameWeekday.range).toEqual({ from: thursday, to: thursday });
   });
 
   it('sets this week beside last week up to the same weekday, and beside all of it', () => {
@@ -41,9 +44,9 @@ describe('periodReferences', () => {
     const [toDate, whole] = periodReferences(points, 'week', STARTS);
 
     expect(toDate.key).toBe('lastWeekToDate');
-    expect(toDate.totals.count).toBe(5);
+    expect(toDate.totals?.count).toBe(5);
     expect(whole.key).toBe('lastWeek');
-    expect(whole.totals.count).toBe(10);
+    expect(whole.totals?.count).toBe(10);
   });
 
   it('sets this month beside last month up to the same day, and beside all of it', () => {
@@ -52,9 +55,9 @@ describe('periodReferences', () => {
     const [toDate, whole] = periodReferences(points, 'month', STARTS);
 
     expect(toDate.key).toBe('lastMonthToDate');
-    expect(toDate.totals.count).toBe(3);
+    expect(toDate.totals?.count).toBe(3);
     expect(whole.key).toBe('lastMonth');
-    expect(whole.totals.count).toBe(7);
+    expect(whole.totals?.count).toBe(7);
   });
 
   it('never reads past the end of a shorter month', () => {
@@ -69,8 +72,8 @@ describe('periodReferences', () => {
 
     const [toDate, whole] = periodReferences(points, 'month', march);
 
-    expect(toDate.totals.count).toBe(6);
-    expect(whole.totals.count).toBe(6);
+    expect(toDate.totals?.count).toBe(6);
+    expect(whole.totals?.count).toBe(6);
   });
 
   it('leaves the running period itself out of every reference', () => {
@@ -78,7 +81,7 @@ describe('periodReferences', () => {
 
     for (const period of ['day', 'week', 'month'] as const) {
       for (const reference of periodReferences(points, period, STARTS)) {
-        expect(reference.totals.count).toBe(0);
+        expect(reference.totals?.count).toBe(0);
       }
     }
   });
@@ -325,72 +328,52 @@ describe('rankBreakdown', () => {
     };
   }
 
-  it('ranks by the selected metric, heaviest first', () => {
-    const lines = rankBreakdown([row(1, [5, 10]), row(2, [1, 40]), row(3, [3, 25])], 'day', 'gold');
+  it('ranks by what the rows sold for, highest first, and shares out the money', () => {
+    // The watch weighs nothing and sold for the most, so it leads. Ranked by has gold it would sit
+    // last with no share at all — which is why the list never is.
+    const lines = rankBreakdown(
+      [row(1, [5, 12, 10_000]), row(2, [1, 0, 40_000]), row(3, [3, 25, 30_000])],
+      'day',
+    );
 
     expect(lines.map((l) => l.row.id)).toEqual([2, 3, 1]);
+    expect(lines.map((l) => l.share)).toEqual([50, 37.5, 12.5]);
+    expect(lines[0].totals.revenue).toBe(40_000);
   });
 
   it('reads the period it is asked for and no other', () => {
-    const rows = [row(1, [1, 5], [9, 90]), row(2, [2, 8], [3, 30])];
+    const rows = [row(1, [1, 5, 1000], [9, 90, 9000]), row(2, [2, 8, 2000], [3, 30, 3000])];
 
-    expect(rankBreakdown(rows, 'day', 'gold').map((l) => l.row.id)).toEqual([2, 1]);
-    expect(rankBreakdown(rows, 'month', 'gold').map((l) => l.row.id)).toEqual([1, 2]);
-    expect(rankBreakdown(rows, 'month', 'gold')[0].totals.count).toBe(9);
+    expect(rankBreakdown(rows, 'day').map((l) => l.row.id)).toEqual([2, 1]);
+    expect(rankBreakdown(rows, 'month').map((l) => l.row.id)).toEqual([1, 2]);
+    expect(rankBreakdown(rows, 'month')[0].totals.count).toBe(9);
   });
 
   it('drops a row that sold nothing in the period', () => {
     // Sold this month and not today: a row on the month list, and no row at all on today's.
-    const rows = [row(1, [0, 0], [4, 12]), row(2, [2, 6])];
+    const rows = [row(1, [0, 0], [4, 12, 4000]), row(2, [2, 6, 2000])];
 
-    expect(rankBreakdown(rows, 'day', 'count').map((l) => l.row.id)).toEqual([2]);
-    expect(rankBreakdown(rows, 'month', 'count').map((l) => l.row.id)).toEqual([1, 2]);
+    expect(rankBreakdown(rows, 'day').map((l) => l.row.id)).toEqual([2]);
+    expect(rankBreakdown(rows, 'month').map((l) => l.row.id)).toEqual([1, 2]);
   });
 
-  it('breaks a tie on the other reading rather than on server order', () => {
-    const lines = rankBreakdown([row(1, [4, 10]), row(2, [4, 90])], 'day', 'count');
+  it('breaks a tie on the piece count rather than on server order', () => {
+    const lines = rankBreakdown([row(1, [2, 0, 5000]), row(2, [4, 0, 5000])], 'day');
 
     expect(lines.map((l) => l.row.id)).toEqual([2, 1]);
   });
 
-  it("gives each row its share of the period's total in that metric", () => {
-    const lines = rankBreakdown([row(1, [1, 30]), row(2, [1, 10])], 'day', 'gold');
+  it('keeps a row that sold for nothing in the report currency, with no share to its name', () => {
+    // Sold, so it is on the list; in another currency, so it carries none of the money.
+    const mixed = rankBreakdown([row(1, [2, 5, 0]), row(2, [1, 1, 9000])], 'day');
 
-    expect(lines.map((l) => l.share)).toEqual([75, 25]);
-  });
+    expect(mixed.map((l) => l.row.id)).toEqual([2, 1]);
+    expect(mixed[1].share).toBe(0);
 
-  it('keeps a piece that weighs nothing on the list, with no share to its name', () => {
-    // A watch under the has-gold metric: sold, so it is on the list; weightless, so it carries none
-    // of the grams — and a period that sold only watches divides by nothing.
-    const withGold = rankBreakdown([row(1, [2, 0]), row(2, [1, 10])], 'day', 'gold');
+    // And a period sold wholly that way divides by nothing: the piece count is the whole order.
+    const elsewhere = rankBreakdown([row(1, [2, 5, 0]), row(2, [6, 1, 0])], 'day');
 
-    expect(withGold.map((l) => l.row.id)).toEqual([2, 1]);
-    expect(withGold[1].share).toBe(0);
-
-    const watchesOnly = rankBreakdown([row(1, [2, 0])], 'day', 'gold');
-
-    expect(watchesOnly).toHaveLength(1);
-    expect(watchesOnly[0].share).toBe(0);
-  });
-
-  it('ranks by what the rows sold for, and shares out the money', () => {
-    // The watch weighs nothing and sold for the most: under revenue it leads, where under has gold
-    // it was last with no share at all.
-    const lines = rankBreakdown(
-      [row(1, [1, 12, 30_000]), row(2, [1, 0, 90_000])],
-      'day',
-      'revenue',
-    );
-
-    expect(lines.map((l) => l.row.id)).toEqual([2, 1]);
-    expect(lines.map((l) => l.share)).toEqual([75, 25]);
-    expect(lines[0].totals.revenue).toBe(90_000);
-  });
-
-  it('falls back on the piece count where nothing was sold in the report currency', () => {
-    const lines = rankBreakdown([row(1, [2, 5, 0]), row(2, [6, 1, 0])], 'day', 'revenue');
-
-    expect(lines.map((l) => l.row.id)).toEqual([2, 1]);
-    expect(lines.map((l) => l.share)).toEqual([0, 0]);
+    expect(elsewhere.map((l) => l.row.id)).toEqual([2, 1]);
+    expect(elsewhere.map((l) => l.share)).toEqual([0, 0]);
   });
 });

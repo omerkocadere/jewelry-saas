@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
 public sealed record GetOrderInvoiceFileQuery(string OrderId) : IQuery<InvoiceFile>, ITenantScoped;
 
 internal sealed class GetOrderInvoiceFileQueryHandler(
-    InvoiceIssuer issuer,
+    InvoicingSettingsService invoicingSettings,
     OrderInvoiceIssuer orders,
     InvoiceFiles files,
     ICurrentUser currentUser
@@ -21,7 +21,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
     public async Task<Result<InvoiceFile>> Handle(GetOrderInvoiceFileQuery request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
+        var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
 
         var invoice = await orders.FindAsync(tenantId, request.OrderId, settings.Mode, cancellationToken);
         if (invoice is null)

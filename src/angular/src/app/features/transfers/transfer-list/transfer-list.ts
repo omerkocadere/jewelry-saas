@@ -1,8 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import { ActivatedRoute, Router } from '@angular/router';
 import type {
   GetTransferRequestsParams,
   TransferRequestStatus,
@@ -15,7 +13,8 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/money';
-import { EmptyState, FilterPanel, PageHeader, UserName } from '@shared/ui';
+import { openOnQueryParam } from '@shared/routing/open-on-query-param';
+import { EmptyState, FilterPanel, PageHeader, UserFilter, UserName } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -27,22 +26,28 @@ import { TagSeverity } from 'primeng/types/tag';
 import { TransferCreateDialog } from '../transfer-create-dialog/transfer-create-dialog';
 import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-dialog';
 
+/**
+ * What the filter panel narrows the list by. Every field is "no filter" when null — or empty, for
+ * the two people filters: `app-user-filter` holds a list of ids, and nobody picked is `[]`.
+ */
 interface TransferFilters {
   status: TransferRequestStatus | null;
   sourceStoreId: number | null;
   targetStoreId: number | null;
   createdAtRange: DateRange;
-  requestedByUserIds: number[] | null;
-  reviewedByUserIds: number[] | null;
+  requestedByUserIds: number[];
+  reviewedByUserIds: number[];
 }
 
+// A factory, not a constant: `clear` hands its result straight to the model, and the two arrays
+// must not be the ones the last clearing left there.
 const noFilters = (): TransferFilters => ({
   status: null,
   sourceStoreId: null,
   targetStoreId: null,
   createdAtRange: null,
-  requestedByUserIds: null,
-  reviewedByUserIds: null,
+  requestedByUserIds: [],
+  reviewedByUserIds: [],
 });
 
 /**
@@ -74,6 +79,7 @@ const STATUS_SEVERITY: Record<TransferRequestStatus, TagSeverity> = {
     TableStateDirective,
     TransferDetailDialog,
     TransferCreateDialog,
+    UserFilter,
     UserName,
     SIGNAL_FORM,
   ],
@@ -82,8 +88,6 @@ const STATUS_SEVERITY: Record<TransferRequestStatus, TagSeverity> = {
 })
 export class TransferList {
   private readonly client = inject(TransferRequestsService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly sessionStore = inject(SessionStore);
   protected readonly lookup = inject(LookupData);
   protected readonly table = inject(TableState<TransferRequestSummaryDto>);
@@ -138,20 +142,10 @@ export class TransferList {
     });
 
     // Deep-link from the notification bell: /transfers?detail=<id> opens that request's dialog.
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const detailId = Number(params.get('detail'));
-      if (!detailId) return;
-      this.openDetail(detailId);
-      // Strip the param so reopening the same item (or a refresh/back) behaves cleanly.
-      void this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: { detail: null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    });
+    openOnQueryParam('detail', (id) => this.openDetail(id));
   }
 
+  /** A row's tap, and where a `?detail=` link ends up. */
   protected openDetail(id: number): void {
     this.detailId.set(id);
     this.detailVisible.set(true);

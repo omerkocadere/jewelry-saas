@@ -1,7 +1,7 @@
-﻿using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Counterparties.Common;
-using KuyumSmart.Domain.CurrentAccounts;
+﻿using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetBalances;
@@ -64,11 +64,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
         // The one filter the totals above the table apply too — the card rule included.
         var query = context.CurrentAccounts.ApplyBalanceFilters(request, context.Counterparties, currentUser);
 
-        var page = await query
-            // Biggest debt in the aged register first: this screen is a call list, and a call list
-            // sorted by name buries the customer worth phoning.
-            .OrderByDescending(a => a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault())
-            .ThenBy(a => a.Counterparty!.FullName)
+        var page = await CallList(query, agedUnit)
             .AsNoTracking()
             .Select(a => new
             {
@@ -125,6 +121,19 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
             })
         );
     }
+
+    /// <summary>The accounts in the order the screen reads them: the biggest debt in the aged register first.</summary>
+    /// <remarks>
+    /// This screen is a call list, and a call list sorted by name buries the customer worth phoning. The name
+    /// orders those who owe the same, and the id ends the sort: two cards can share a name and a balance —
+    /// nought, above all — and a page boundary must not hand one of them out twice. <c>internal</c> so the
+    /// emitted ORDER BY can be read.
+    /// </remarks>
+    internal static IQueryable<CurrentAccount> CallList(IQueryable<CurrentAccount> accounts, SettlementUnit agedUnit) =>
+        accounts
+            .OrderByDescending(a => a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault())
+            .ThenBy(a => a.Counterparty!.FullName)
+            .ThenBy(a => a.Id);
 
     /// <summary>Every movement behind the page's balances, bucketed by age, one account at a time.</summary>
     private async Task<Dictionary<int, AgingBuckets>> AgeByAccountAsync(

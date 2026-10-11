@@ -3,7 +3,12 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>A PayFlex account with its password opened, on its way to one call.</summary>
-public sealed record PayFlexCredentials(PayFlexEnvironment Environment, long InstitutionId, string Username, string Password)
+public sealed record PayFlexCredentials(
+    PayFlexEnvironment Environment,
+    long InstitutionId,
+    string Username,
+    string Password
+)
 {
     /// <summary>Never the password: a record prints every member, and one of these in a log line would leak it.</summary>
     public override string ToString() =>
@@ -17,7 +22,11 @@ public static class PayFlexCodes
     /// Wrong institution, user name or password: <c>0006</c> in the vendor document; <c>1375</c> "Girdiğiniz bilgiler
     /// hatalıdır." from the live service (2026-10-01).
     /// </summary>
-    public static readonly IReadOnlySet<string> WrongCredentials = new HashSet<string>(StringComparer.Ordinal) { "0006", "1375" };
+    public static readonly IReadOnlySet<string> WrongCredentials = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "0006",
+        "1375",
+    };
 
     /// <summary>"Belge ön eki bulunamadı." — no such invoice prefix for the institution (live service, 2026-10-01).</summary>
     public const string UnknownPrefix = "1388";
@@ -26,7 +35,10 @@ public static class PayFlexCodes
     /// Every code that blames the account rather than the invoice. An order refused with one is no fault of its own: the
     /// automatic run tries it again once the account is fixed.
     /// </summary>
-    public static readonly IReadOnlySet<string> AccountFault = new HashSet<string>(WrongCredentials, StringComparer.Ordinal)
+    public static readonly IReadOnlySet<string> AccountFault = new HashSet<string>(
+        WrongCredentials,
+        StringComparer.Ordinal
+    )
     {
         UnknownPrefix,
     };
@@ -87,6 +99,24 @@ public sealed record InvoiceBuyer(
 {
     /// <summary>GİB's identity number for a person who gave none.</summary>
     public const string UnidentifiedPerson = "11111111111";
+
+    /// <summary>
+    /// The number a business is billed to, out of what was typed for it: a VKN (10 digits), or the TCKN (11) a sole
+    /// trader is taxed under. Null when what was typed could be neither.
+    /// </summary>
+    /// <remarks>
+    /// One reading for a customer's card and an order's billing address alike: a fiş and an online order made out to
+    /// the same company must be billed to the same number, and a second copy is the one that forgets the sole trader.
+    /// </remarks>
+    public static string? TaxNumberOf(string? typed) =>
+        typed.DigitsOnly() is { Length: 10 or 11 } number ? number : null;
+
+    /// <summary>
+    /// The number a person is named by: their TCKN when what was typed is one (11 digits), and
+    /// <see cref="UnidentifiedPerson"/> otherwise. Nobody is made to give one, so this never refuses.
+    /// </summary>
+    public static string PersonIdOf(string? typed) =>
+        typed.DigitsOnly() is { Length: 11 } tckn ? tckn : UnidentifiedPerson;
 
     /// <summary>Billed as a business, to a tax number: an e-Fatura if it is registered for one, else e-Arşiv.</summary>
     public bool IsCompany => Title is not null;

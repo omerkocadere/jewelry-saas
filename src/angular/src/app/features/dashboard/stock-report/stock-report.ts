@@ -5,6 +5,7 @@ import type { TenantReportDto } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
 import { formatGrams } from '@shared/money';
 import {
   CardGrid,
@@ -86,11 +87,15 @@ export class StockReport {
     stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
   });
 
-  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The
-  // error is suppressed on purpose so the page can show `hasError()` inline — an unguarded read
-  // would throw out of the cards instead, and the inline state would never be reached.
-  report = computed(() => (this.reportResource.hasValue() ? this.reportResource.value() : null));
-  hasError = computed(() => this.reportResource.error() !== undefined);
+  /**
+   * The report once there is one, and through a refresh — `reload()` keeps the last answer until
+   * the next lands, so the cards, the charts and the tables stay on screen under the spinning
+   * button. Another store is another question, and reads null until it is answered.
+   */
+  report = valueOr(this.reportResource, null);
+
+  /** Ended in a failure. The status, not `error()`, which a retry keeps until it is answered. */
+  hasError = computed(() => this.reportResource.status() === 'error');
 
   /**
    * The report is cached server-side and dropped by the mutations that change it — so this picks up

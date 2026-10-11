@@ -1,7 +1,6 @@
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
-
 using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales;
@@ -81,6 +80,30 @@ public class LedgerResidualTests
         // Three, like every other fine-gram figure. Weighing is two decimals; this is a quotient and
         // nobody put it on a scale.
         Assert.Equal(1.509m, ValuationMath.FineGramsOf(10_000m, 6_625.67m));
+    }
+
+    /// <summary>
+    /// The fiş keeps a gram debt to the milligram and the ledger to the centigram. Money that converts to less than
+    /// half a centigram would be posted as 0,00 — a debt the fiş states and the statement cannot — so the residual
+    /// says so, and the sale is refused before the fiş exists (<c>SaleErrors.ResidualTooSmallForMetal</c>).
+    /// </summary>
+    [Theory]
+    [InlineData(20, true)] // 0,003 g at 6.625,67
+    [InlineData(-20, true)]
+    [InlineData(33.12, false)] // 0,005 g: the first figure the ledger keeps, as 0,01
+    [InlineData(20_000, false)]
+    public void AConvertedDebtUnderHalfACentigram_IsNothingOnTheLedger(decimal money, bool nothing)
+    {
+        var residual = LedgerResidual.InMetal(SettlementUnit.PureGoldGram, money, 6_625.67m);
+
+        Assert.Equal(nothing, residual.IsNothingOnTheLedger);
+    }
+
+    [Fact]
+    public void ASettledResidual_IsNotADebtTheLedgerLost()
+    {
+        // Nothing owed is not a figure rounded away: there is no entry to refuse.
+        Assert.False(LedgerResidual.InMoney(SettlementUnit.TRY, 0m).IsNothingOnTheLedger);
     }
 
     [Fact]

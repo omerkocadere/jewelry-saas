@@ -8,7 +8,6 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import type { ValuableKind } from '@core/api/models';
 import { ButtonDirective } from 'primeng/button';
 import { kindIcon, kindOfShelf, kindTone, type ValuableShelf } from '../valuable';
 
@@ -26,16 +25,15 @@ export interface KindButton<T extends string> {
  * A kind of valuable as a button: the label the caller chose, over the kind's own glyph in its metal's
  * tone — {@link kindIcon} and {@link kindTone}, which are meant to be worn together. The label is the
  * caller's because the counter says "Hurda" on a 105 px button where a drawer row says "Hurda Altın".
+ *
+ * <p>Generic over what the button picks, so each grid keeps its own answer: the counter's buttons are
+ * kinds and emit a `ValuableKind`; a drawer dialog's are shelves — gold is two of them — and emit a
+ * {@link ValuableShelf}. Either way the glyph is the one of the kind the shelf is made of.</p>
  */
-export function valuableKindButton(kind: ValuableKind, label: string): KindButton<ValuableKind> {
-  return { value: kind, label, icon: `${kindIcon(kind)} ${kindTone(kind)}` };
-}
-
-/** {@link valuableKindButton} for a drawer dialog, whose buttons are shelves — gold is two of them. */
-export function valuableShelfButton(
-  shelf: ValuableShelf,
+export function valuableKindButton<S extends ValuableShelf>(
+  shelf: S,
   label: string,
-): KindButton<ValuableShelf> {
+): KindButton<S> {
   const kind = kindOfShelf(shelf);
 
   return { value: shelf, label, icon: `${kindIcon(kind)} ${kindTone(kind)}` };

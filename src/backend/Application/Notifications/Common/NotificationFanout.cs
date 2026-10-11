@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Notifications;
 
 namespace KuyumSmart.Application.Notifications.Common;
@@ -10,29 +8,22 @@ namespace KuyumSmart.Application.Notifications.Common;
 /// </summary>
 public static class NotificationFanout
 {
-    /// <summary>
-    /// The payload as the client reads it: camelCase, and an enum by its name — the API's own wire rule
-    /// (<c>JsonExtensions</c>), which the bell's keys are built on. By number, a halt's reason would look up
-    /// <c>notification.halt.1</c>.
-    /// </summary>
-    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    /// <summary>A row for each recipient, the payload serialized once for all of them.</summary>
+    /// <summary>A row for each recipient, the payload written once for all of them.</summary>
+    /// <param name="payload">
+    /// What the bell draws for it — the shape <paramref name="type"/> carries (<see cref="NotificationPayloads.ShapeOf"/>).
+    /// </param>
     /// <param name="tenantId">
     /// The shop, where no session stamps it — the automatic invoicing run. Left out, the tenant interceptor fills it.
     /// </param>
-    public static List<Notification> Rows<TPayload>(
+    public static List<Notification> Rows(
         IEnumerable<int> recipientIds,
         NotificationType type,
         int referenceId,
-        TPayload payload,
+        NotificationPayload payload,
         int? tenantId = null
     )
     {
-        var json = JsonSerializer.Serialize(payload, PayloadJson);
+        var stored = NotificationPayloads.Write(type, payload);
         return
         [
             .. recipientIds.Select(userId => new Notification
@@ -41,7 +32,7 @@ public static class NotificationFanout
                 RecipientUserId = userId,
                 Type = type,
                 ReferenceId = referenceId,
-                Payload = json,
+                Payload = stored,
             }),
         ];
     }
@@ -51,9 +42,25 @@ public static class NotificationFanout
     /// notification it cannot then load shows a ghost, and a push inside a retriable transaction rings every phone
     /// again when the execution strategy replays it.
     /// </summary>
+    /// <remarks>
+    /// The payload goes out as the row keeps it, read the way the bell's own list reads it
+    /// (<see cref="NotificationPayloads.Read"/>): a tab that hears of a notification live and one that loads it a
+    /// minute later are handed the same object.
+    /// </remarks>
     public static void Publish(INotificationEventBus bus, IEnumerable<Notification> rows)
     {
         foreach (var row in rows)
-            bus.Publish(row.RecipientUserId, new NotificationSseEvent(row.Id, row.Type, row.ReferenceId, row.Payload, row.Created));
+        {
+            bus.Publish(
+                row.RecipientUserId,
+                new NotificationSseEvent(
+                    row.Id,
+                    row.Type,
+                    row.ReferenceId,
+                    NotificationPayloads.Read(row.Type, row.Payload),
+                    row.Created
+                )
+            );
+        }
     }
 }

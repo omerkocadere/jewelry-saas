@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Cancel;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.VaultTransfers.Create;
@@ -5,7 +6,6 @@ using KuyumSmart.Application.VaultTransfers.GetDetail;
 using KuyumSmart.Application.VaultTransfers.GetList;
 using KuyumSmart.Application.VaultTransfers.GetVaults;
 using KuyumSmart.Application.VaultTransfers.Review;
-using KuyumSmart.Application.Vaults.Common;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -58,6 +58,7 @@ public sealed class VaultTransfers : IEndpointGroup
     }
 
     /// <summary>Transfers touching the drawers this user may work</summary>
+    /// <remarks>Each says what this user may do with it now: accept or refuse it (canReview), take it back (canCancel).</remarks>
     internal static async Task<IResult> GetTransfers([AsParameters] GetVaultTransfersQuery query, ISender sender)
     {
         var result = await sender.Send(query);
@@ -72,6 +73,7 @@ public sealed class VaultTransfers : IEndpointGroup
     }
 
     /// <summary>One transfer and every line on it</summary>
+    /// <remarks>Says what this user may do with it now, by the rules the review and the cancel refuse on.</remarks>
     internal static async Task<IResult> GetTransfer(int transferId, ISender sender)
     {
         var result = await sender.Send(new GetVaultTransferQuery(transferId));

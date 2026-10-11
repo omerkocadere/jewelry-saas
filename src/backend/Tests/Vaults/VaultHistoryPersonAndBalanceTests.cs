@@ -79,7 +79,14 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         // Written in this order, so the ids follow it: E4 is the last header and the last movement.
-        var entries = new (string Name, DateTimeOffset At, VaultMovementType Type, decimal Quantity, int Actor, string Who)[]
+        var entries = new (
+            string Name,
+            DateTimeOffset At,
+            VaultMovementType Type,
+            decimal Quantity,
+            int Actor,
+            string Who
+        )[]
         {
             ("E1", At(13, 10), VaultMovementType.OpeningBalance, 50_000m, Ayse, "Ayşe"),
             ("E2", At(13, 12), VaultMovementType.Deposit, 10_000m, Mehmet, "Mehmet"),
@@ -217,6 +224,25 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
     // ── What the queries become, with no server ─────────────────────────────────
 
     [Fact]
+    public void TheBalanceRead_IsOneStatement_TheShownSpanAsRows_AndEverythingSinceAsOneSum()
+    {
+        using var context = ModelOnlyContext.Create();
+
+        var sql = VaultBalancesAfter
+            .Span(context, new DrawerAsset(5, Lira), new MovementKey(At(13, 10), 1), new MovementKey(At(14, 10), 9))
+            .ToQueryString();
+
+        // The movements after the newest line shown never come back as rows: they are summed in a
+        // subquery of the one statement that reads the span — the valuable's movements are named twice
+        // and no more, and the rows are held between the oldest line shown and the newest.
+        Assert.Matches(@"SELECT COALESCE\(SUM\(\[\w+\]\.\[Quantity\]\), 0\.0\)", sql);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(sql, @"FROM \[VaultMovements\]").Count);
+        Assert.Matches(@"\[OccurredAt\] > @oldest_OccurredAt", sql);
+        Assert.Matches(@"\[OccurredAt\] < @newest_OccurredAt", sql);
+        Assert.DoesNotContain("ORDER BY", sql);
+    }
+
+    [Fact]
     public void AFilterOnAPerson_IsASemiJoinOntoTheMovements_ThroughTheirOwnIndexColumns()
     {
         using var context = ModelOnlyContext.Create();
@@ -284,14 +310,22 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
     public async Task TheBalanceOfATransaction_IsTheSameOnWhicheverPageItFallsOn()
     {
         var seeded = await SeedAsync();
-        var whole = BalancesByName(seeded, (await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, PageSize = 50 })).Items);
+        var whole = BalancesByName(
+            seeded,
+            (await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, PageSize = 50 })).Items
+        );
 
         var paged = new Dictionary<string, decimal[]>();
 
         for (var pageNumber = 1; pageNumber <= 5; pageNumber++)
         {
             var page = await ReadAsync(
-                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, PageNumber = pageNumber, PageSize = 1 }
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    PageNumber = pageNumber,
+                    PageSize = 1,
+                }
             );
 
             foreach (var (name, balance) in BalancesByName(seeded, page.Items))
@@ -308,11 +342,66 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
 
         // Only Mehmet's two entries are listed; the balance after each still counts Ayşe's.
         var page = await ReadAsync(
-            new GetVaultTransactionsQuery { VaultId = seeded.VaultId, ActorId = Mehmet, PageSize = 50 }
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.VaultId,
+                ActorId = Mehmet,
+                PageSize = 50,
+            }
         );
 
         Assert.Equal(
             new Dictionary<string, decimal[]> { ["E4"] = [51_000m], ["E2"] = [61_000m] },
+            BalancesByName(seeded, page.Items)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task TheBalance_CountsTheLinesTheFilterHides_BetweenTheOnesItShows()
+    {
+        var seeded = await SeedAsync();
+
+        // Only Ayşe's entries are listed, and Mehmet's two lie between her first and her second: the
+        // balance after her opening must not have them in it, and the one after her expense must.
+        var page = await ReadAsync(
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.VaultId,
+                ActorId = Ayse,
+                PageSize = 50,
+            }
+        );
+
+        Assert.Equal(
+            new Dictionary<string, decimal[]>
+            {
+                ["E1"] = [50_000m],
+                ["E3"] = [60_500m],
+                ["E5"] = [60_600m, 60_500m],
+            },
+            BalancesByName(seeded, page.Items)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task APageOfOldLines_IsCountedBackOverEverythingWrittenSince_WithoutShowingIt()
+    {
+        var seeded = await SeedAsync();
+
+        // Oldest first, two to a page: the first page ends at E4, and E2, E3 and E5's two lines were all
+        // written after it — none of them on the page, all of them in the sum the page is counted from.
+        var page = await ReadAsync(
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.VaultId,
+                OrderBy = GetVaultTransactionsQuery.OldestFirst,
+                PageNumber = 1,
+                PageSize = 2,
+            }
+        );
+
+        Assert.Equal(
+            new Dictionary<string, decimal[]> { ["E1"] = [50_000m], ["E4"] = [51_000m] },
             BalancesByName(seeded, page.Items)
         );
     }
@@ -323,14 +412,24 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
         var seeded = await SeedAsync();
 
         var ayse = await ReadAsync(
-            new GetVaultTransactionsQuery { VaultId = seeded.VaultId, ActorId = Ayse, PageSize = 50 }
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.VaultId,
+                ActorId = Ayse,
+                PageSize = 50,
+            }
         );
 
         Assert.Equal(3, ayse.TotalCount);
         Assert.Equal(["E5", "E3", "E1"], ayse.Items.Select(t => seeded.Ids.Single(e => e.Value == t.Id).Key));
 
         var nobody = await ReadAsync(
-            new GetVaultTransactionsQuery { VaultId = seeded.VaultId, ActorId = 999, PageSize = 50 }
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.VaultId,
+                ActorId = 999,
+                PageSize = 50,
+            }
         );
 
         Assert.Empty(nobody.Items);
@@ -351,9 +450,6 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
         Assert.True(result.IsSuccess);
         // Mehmet's latest movement by writing order is E4, "Mehmet Demir"; by date it is E2, "Mehmet".
         // The picker labels by the latest date, so a rename typed later for an earlier day does not win.
-        Assert.Equal(
-            [new VaultActorOptionDto(Ayse, "Ayşe"), new VaultActorOptionDto(Mehmet, "Mehmet")],
-            result.Value
-        );
+        Assert.Equal([new VaultActorOptionDto(Ayse, "Ayşe"), new VaultActorOptionDto(Mehmet, "Mehmet")], result.Value);
     }
 }

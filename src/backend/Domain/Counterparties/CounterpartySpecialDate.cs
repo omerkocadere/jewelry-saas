@@ -2,7 +2,7 @@ namespace KuyumSmart.Domain.Counterparties;
 
 /// <summary>A recurring date worth reminding the shop about.</summary>
 /// <remarks>
-/// <para>Not a column on <see cref="Customer"/>: a customer has more than one — their own birthday,
+/// <para>Not a column on <see cref="Counterparty"/>: a customer has more than one — their own birthday,
 /// a wedding anniversary, a child's birthday — and each is its own reason for someone to walk in and
 /// buy gold.</para>
 ///

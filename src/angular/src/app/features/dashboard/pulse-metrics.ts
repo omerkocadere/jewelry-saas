@@ -1,18 +1,16 @@
 import {
   DailyPoint,
   DayRange,
-  PeriodMetric,
   PulsePeriod,
   RankingMetric,
   scaleTotals,
   sumRange,
   Totals,
-  valueOf,
 } from './sales-calendar';
 
 /**
  * The arithmetic behind the pulse strip's badges: what a normal period looks like here, what the
- * current one should have reached by now, how fast the shop is selling, and how two rows are ranked.
+ * current one should have reached by now, and how fast the shop is selling.
  *
  * Here rather than on the component for the reason every sibling in this folder is: everything with
  * a threshold in it is pinned by a spec instead of a TestBed. These are the figures most likely to
@@ -52,7 +50,7 @@ const GRAIN_DAYS: Record<PulsePeriod, number> = { day: 1, week: 7, month: RATE_D
  * sides of a percentage.
  */
 export function rateAtGrain(current: Totals, period: PulsePeriod, metric: RankingMetric): number {
-  return valueOf(scaleTotals(current, GRAIN_DAYS[period] / RATE_DAYS), metric);
+  return scaleTotals(current, GRAIN_DAYS[period] / RATE_DAYS)[metric];
 }
 
 /**
@@ -105,22 +103,4 @@ export function sellingRate(
     // `some`, not a minimum over the series: this short-circuits and assumes no ordering.
     comparable: points.some((point) => point.day <= previousOpened),
   };
-}
-
-/**
- * How a breakdown row is ranked: the selected metric, then the other reading to break a tie.
- *
- * Ties are not hypothetical here — a day's trading is small numbers, and two categories on four
- * pieces each is an ordinary Tuesday. Left to the metric alone the winner was whichever row the
- * server happened to list first, which is an order chosen by nothing at all. The alternate reading
- * is already printed on the row, so breaking on it is both meaningful and legible: of two
- * four-piece categories, the one carrying more gold comes first.
- *
- * Revenue breaks on the piece count like the two weights do — and that is the order a period sold
- * wholly in another currency falls back to, where every row's revenue is nought.
- */
-export function rankTotals(total: Totals, metric: PeriodMetric): [value: number, tieBreak: number] {
-  return metric === 'count'
-    ? [total.count, Math.max(total.gold, total.silver)]
-    : [valueOf(total, metric), total.count];
 }

@@ -4,7 +4,7 @@ import { injectT, type TranslateFn } from '@core/i18n';
 import {
   KindButtons,
   sortedByLabel,
-  valuableShelfButton,
+  valuableKindButton,
   type KindButton,
 } from '@shared/valuables/kind-buttons/kind-buttons';
 import {
@@ -54,7 +54,7 @@ export function drawerShelfButtons(
 ): KindButton<ValuableShelf>[] {
   return sortedByLabel(
     DRAWER_SHELVES.map((shelf) => ({
-      ...valuableShelfButton(shelf, shelfLabel(t, shelf)),
+      ...valuableKindButton(shelf, shelfLabel(t, shelf)),
       disabled: held !== null && !held.has(shelf),
     })),
     locale,

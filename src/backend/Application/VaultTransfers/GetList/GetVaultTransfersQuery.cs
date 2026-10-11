@@ -26,7 +26,9 @@ namespace KuyumSmart.Application.VaultTransfers.GetList;
 /// Only the pending transfers this user may accept or refuse: they work the target drawer (or are an
 /// admin) and did not start it themselves — the same three facts <c>ReviewVaultTransferCommand</c>
 /// decides on, so the menu's badge never counts one the review would refuse. An admin may accept their
-/// own, as the review allows.
+/// own, as the review allows. The rule is <see cref="VaultTransferAccess.ReviewRefusal"/>, said here once
+/// more in SQL because a page and its count are cut by the database: every row it keeps carries
+/// <see cref="VaultTransferDto.CanReview"/>, and a test holds the two to each other.
 /// </param>
 public sealed record GetVaultTransfersQuery : QueryParamsBase, IQuery<PaginatedList<VaultTransferDto>>, ITenantScoped
 {
@@ -80,7 +82,8 @@ internal sealed class GetVaultTransfersQueryHandler(
             // `reachable` is VaultAccess's own rule, so "I work the target" is not restated here.
             .WhereIf(
                 // `is true`, not the nullable overload: that one would filter on an explicit false too.
-                request.AwaitingMyReview is true,
+                request.AwaitingMyReview
+                    is true,
                 t =>
                     t.Status == VaultTransferStatus.Pending
                     && reachable.Contains(t.TargetVaultId)
@@ -106,12 +109,15 @@ internal sealed class GetVaultTransfersQueryHandler(
                 t.ReviewedByUserId,
                 t.ReviewedAt,
                 t.ReviewNote,
+                // Answered with the row: what the reader may do with each transfer needs it, and a read
+                // per row would be the page's size in round trips.
+                reachable.Contains(t.TargetVaultId),
                 t.Items.Select(i => new VaultTransferLineRow(i.Kind, i.Currency, i.Purity, i.GoldCoinId, i.Quantity))
                     .ToList()
             ))
             .PageByAsync(request, cancellationToken);
 
-        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, valuer, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, valuer, currentUser, cancellationToken);
 
         return Result.Success(page.Map(row => mapped[row.Id]));
     }

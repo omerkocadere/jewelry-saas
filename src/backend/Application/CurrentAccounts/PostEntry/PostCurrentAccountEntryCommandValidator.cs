@@ -13,8 +13,12 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
         RuleFor(x => x.Unit).IsInEnum().WithName(localizer["PropertyName.Unit"]);
 
         // A positive magnitude only. Direction travels in the entry type, never in the sign, and a
-        // zero entry moves no balance while adding a line to every statement from here on.
-        RuleFor(x => x.Amount).GreaterThan(0).WithName(localizer["PropertyName.Amount"]);
+        // zero entry moves no balance while adding a line to every statement from here on. Zero as the
+        // ledger holds it: 0,004 is typed as something and would be stored as nothing.
+        RuleFor(x => CurrentAccountEntry.AtLedgerPrecision(x.Amount))
+            .GreaterThan(0)
+            .OverridePropertyName(nameof(PostCurrentAccountEntryCommand.Amount))
+            .WithName(localizer["PropertyName.Amount"]);
 
         // Which types may be typed in by hand is CurrentAccountEntryTypeExtensions.IsPostableByHand,
         // checked in the handler so the counter reads why rather than "EntryType is invalid".

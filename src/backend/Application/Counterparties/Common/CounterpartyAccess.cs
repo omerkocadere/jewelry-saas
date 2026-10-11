@@ -1,5 +1,5 @@
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.Counterparties.Common;
 
@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Counterparties.Common;
 /// A card that is not a <see cref="CounterpartyRole.Customer"/> is therefore read only by those who may
 /// see cost: the owner and the stock officer.</para>
 ///
-/// <para><b>Enforced in the query, never on the screen.</b> Every endpoint under <c>/api/Customers</c>
+/// <para><b>Enforced in the query, never on the screen.</b> Every endpoint under <c>/api/Counterparties</c>
 /// and <c>/api/CurrentAccounts</c> admits the counter, because serving a customer is the counter's
 /// job, and the tenant filter knows nothing of roles — so a handler that forgets this hands a seller
 /// the workshop's statement, and nothing in the response says so.</para>
@@ -34,7 +34,7 @@ internal static class CounterpartyAccess
     public static IQueryable<Counterparty> VisibleTo(this IQueryable<Counterparty> counterparties, ICurrentUser user) =>
         user.CanSeeProductCost ? counterparties : counterparties.Where(c => c.Role == CounterpartyRole.Customer);
 
-    /// <inheritdoc cref="VisibleTo(IQueryable{Customer}, ICurrentUser)" />
+    /// <inheritdoc cref="VisibleTo(IQueryable{Counterparty}, ICurrentUser)" />
     /// <remarks>The same rule from the account's side, for the reads that enter through the ledger.</remarks>
     public static IQueryable<CurrentAccount> VisibleTo(this IQueryable<CurrentAccount> accounts, ICurrentUser user) =>
         user.CanSeeProductCost ? accounts : accounts.Where(a => a.Counterparty!.Role == CounterpartyRole.Customer);
@@ -49,7 +49,10 @@ internal static class CounterpartyAccess
         int counterpartyId,
         CancellationToken cancellationToken
     ) =>
-        await context.Counterparties.AsNoTracking().VisibleTo(user).AnyAsync(c => c.Id == counterpartyId, cancellationToken)
+        await context
+            .Counterparties.AsNoTracking()
+            .VisibleTo(user)
+            .AnyAsync(c => c.Id == counterpartyId, cancellationToken)
             ? Result.Success()
             : Result.Failure(CounterpartyErrors.NotFound(counterpartyId));
 

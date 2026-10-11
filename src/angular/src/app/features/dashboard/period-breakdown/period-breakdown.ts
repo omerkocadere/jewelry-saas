@@ -15,7 +15,7 @@ import { ProgressBar } from 'primeng/progressbar';
 import { TableModule } from 'primeng/table';
 import { dimensionLabel, metricText } from '../dashboard-format';
 import { rankBreakdown } from '../period-report';
-import { PulsePeriod, Totals } from '../sales-calendar';
+import { heavierMetal, PulsePeriod, Totals } from '../sales-calendar';
 import { ShareDimension } from '../stock-shares';
 
 /** Rows a list shows before "show all" — a phone's worth, and the ones a reader came for. */
@@ -39,11 +39,6 @@ const DIMENSION_ROWS: Record<
   seller: (b) => b.bySeller,
   store: (b) => b.byStore,
 };
-
-/** The metal a row is weighed in: whichever of the two weighs more, gold on a tie. */
-function heavierMetal(totals: Totals): 'gold' | 'silver' {
-  return totals.silver > totals.gold ? 'silver' : 'gold';
-}
 
 /** One row as it is printed. */
 interface BreakdownItem {
@@ -164,22 +159,20 @@ export class PeriodBreakdown {
     const expanded = this.expanded().has(dimension);
     const showsWeight = dimension === 'purity';
 
-    const items = rankBreakdown(rows, period, 'revenue').map(
-      ({ row, totals, share }): BreakdownItem => ({
-        // The valuable is part of the identity: gram altın and a silver bar both arrive with no id
-        // and no label, and are two rows.
-        key: `${row.id ?? ''}:${row.valuable ?? ''}:${row.label}`,
-        label: dimensionLabel(this.t, this.lookup, dimension, row),
-        isDeleted: dimension === 'seller' && row.isDeleted,
-        revenue: formatMoney(totals.revenue, this.locale, this.currency()),
-        pieces: formatNumber(totals.count, this.locale, '1.0-0'),
-        fine: this.fine(totals),
-        weight: this.weight(row[period].weightGrams),
-        detail: this.detail(totals, showsWeight ? row[period].weightGrams : 0),
-        share,
-        shareText: formatPercent(share / 100, this.locale, '1.0-0'),
-      }),
-    );
+    const items = rankBreakdown(rows, period).map(({ row, totals, share }): BreakdownItem => ({
+      // The valuable is part of the identity: gram altın and a silver bar both arrive with no id
+      // and no label, and are two rows.
+      key: `${row.id ?? ''}:${row.valuable ?? ''}:${row.label}`,
+      label: dimensionLabel(this.t, this.lookup, dimension, row),
+      isDeleted: dimension === 'seller' && row.isDeleted,
+      revenue: formatMoney(totals.revenue, this.locale, this.currency()),
+      pieces: formatNumber(totals.count, this.locale, '1.0-0'),
+      fine: this.fine(totals),
+      weight: this.weight(row[period].weightGrams),
+      detail: this.detail(totals, showsWeight ? row[period].weightGrams : 0),
+      share,
+      shareText: formatPercent(share / 100, this.locale, '1.0-0'),
+    }));
 
     if (items.length === 0) return null;
 

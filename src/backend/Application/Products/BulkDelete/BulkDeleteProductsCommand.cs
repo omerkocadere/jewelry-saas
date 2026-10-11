@@ -6,6 +6,7 @@ namespace KuyumSmart.Application.Products.BulkDelete;
 public sealed record BulkDeleteProductsCommand(IReadOnlyList<int> ProductIds)
     : ICommand<BulkDeleteResultDto>,
         ITenantScoped,
+        IOpenToSuperAdmin,
         ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];

@@ -59,6 +59,11 @@ it up — and has never been the right test for money.
 **A partial redaction is no redaction.** A field is confidential if the cost can be rebuilt from it.
 `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction.
 Nulling the cost and leaving the workmanship redacts nothing.
+
+**Nor is a withheld column one the role may sort by.** An order ranks the rows by it, and a comparison in
+the sort text reads the figure out. A list offers each caller only the columns they may read
+(`QueryParamsBase.SortableBy` — the product list adds the margin for `CanSeeProductCost` alone), and
+`SortValidationBehaviour` refuses every other order.
 `ProductConfidentiality` holds that list for a piece **and for the Varlıklarım screen**
 (`CanSeeProductCost`, both in `Application/Confidentiality/`) and `EarningsConfidentiality` for
 everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's

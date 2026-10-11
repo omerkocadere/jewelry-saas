@@ -25,26 +25,19 @@ internal sealed class GetCounterpartyTagsQueryHandler(IApplicationDbContext cont
         // Counted through the cards, never the join rows: a deleted card keeps its rows, and a label
         // is carried only by the cards the reader can still open — which for a seller leaves the
         // suppliers out, as every other read of a card does (CounterpartyAccess).
-        var counts = await context
-            .Counterparties.VisibleTo(currentUser)
-            .SelectMany(c => c.TagLinks)
-            .GroupBy(l => l.CounterpartyTagId)
-            .Select(g => new { TagId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.TagId, g => g.Count, cancellationToken);
+        var visible = context.Counterparties.VisibleTo(currentUser);
 
-        var tags = await context
+        // One read: each label with the count of the cards that carry it. A card carries a label once
+        // (the link's key is the pair), so counting cards and counting their links are the same number.
+        return await context
             .CounterpartyTags.AsNoTracking()
             .OrderBy(t => t.Name)
-            .Select(t => new
-            {
+            .Select(t => new CounterpartyTagDto(
                 t.Id,
                 t.Name,
                 t.Color,
-            })
+                visible.Count(c => c.TagLinks.Any(l => l.CounterpartyTagId == t.Id))
+            ))
             .ToListAsync(cancellationToken);
-
-        return Result.Success(
-            tags.ConvertAll(t => new CounterpartyTagDto(t.Id, t.Name, t.Color, counts.GetValueOrDefault(t.Id)))
-        );
     }
 }

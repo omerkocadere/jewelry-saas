@@ -16,10 +16,11 @@ public sealed record InvoiceNotIssuedPayload(
     InvoiceStatus Status,
     string? ErrorCode,
     string? Reason
-);
+) : NotificationPayload;
 
 /// <summary>What the bell shows when the automatic run stopped for the shop.</summary>
-public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason);
+/// <param name="Reason">Why it stopped — each the owner's to fix.</param>
+public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason) : NotificationPayload;
 
 /// <summary>
 /// Tells a shop's owners — its TenantAdmins — what the automatic run could not do: a sale it left without an invoice, or
@@ -33,7 +34,11 @@ public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason);
 /// <para>A fiş is only ever invoiced by a button, so the run has one thing to say of one: PayFlex took its invoice in and
 /// refused it afterwards, when nobody was looking at the fiş.</para>
 /// </remarks>
-public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManager userManager, INotificationEventBus bus)
+public sealed class InvoicingNotifier(
+    IApplicationDbContext context,
+    IUserManager userManager,
+    INotificationEventBus bus
+)
 {
     public Task NotInvoicedAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken) =>
         NotifyAsync(
@@ -52,13 +57,19 @@ public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManage
         );
 
     public Task AutoIssueHaltedAsync(int tenantId, AutoIssueHalt reason, CancellationToken cancellationToken) =>
-        NotifyAsync(tenantId, NotificationType.AutoInvoicingHalted, (int)reason, new AutoInvoicingHaltedPayload(reason), cancellationToken);
+        NotifyAsync(
+            tenantId,
+            NotificationType.AutoInvoicingHalted,
+            (int)reason,
+            new AutoInvoicingHaltedPayload(reason),
+            cancellationToken
+        );
 
-    private async Task NotifyAsync<TPayload>(
+    private async Task NotifyAsync(
         int tenantId,
         NotificationType type,
         int referenceId,
-        TPayload payload,
+        NotificationPayload payload,
         CancellationToken cancellationToken
     )
     {

@@ -26,8 +26,7 @@
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
-      [hasGold]="hasGold()"
-      [hasSilver]="hasSilver()"
+      [metals]="metals()"
       [live]="live()"
       [periodLabel]="periodLabel()"
       [intake]="intake()"
@@ -47,8 +46,7 @@
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
-      [hasGold]="hasGold()"
-      [hasSilver]="hasSilver()"
+      [metals]="metals()"
       [live]="live()"
     />
   </div>
@@ -84,12 +82,7 @@
     />
 
     @if (!isEmptyPeriod()) {
-      <app-earnings-panel
-        [report]="profit()"
-        [stores]="stores()"
-        [failed]="profitFailed()"
-        (retry)="reloadProfit()"
-      />
+      <app-earnings-panel [report]="profit()" [failed]="profitFailed()" (retry)="reloadProfit()" />
     }
   </div>
 </div>

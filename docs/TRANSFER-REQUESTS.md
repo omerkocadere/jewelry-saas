@@ -184,7 +184,7 @@ Extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
 | `RecipientUserId` | `int`              | Recipient                                          |
 | `ReferenceId`     | `int`              | The related `TransferRequest.Id` (used for deep-linking) |
 | `Type`            | `NotificationType` | Event category                                     |
-| `Payload`         | `string`           | JSON payload (varies by type — see below)          |
+| `Payload`         | `string`           | The payload's own members as JSON; `Type` says which shape |
 | `IsRead`          | `bool`             | Read state                                         |
 | `ReadAt`          | `DateTimeOffset?`  | When marked read                                   |
 
@@ -322,10 +322,10 @@ ProductId, ProductCode, ProductName?, GrossWeight?, ThumbnailUrl?, PreviewUrl?
 ### NotificationDto
 
 ```
-Id, Type (NotificationType), ReferenceId, Payload (JSON string), IsRead, Created
+Id, Type (NotificationType), ReferenceId, Payload (NotificationPayload), IsRead, Created
 ```
 
-The frontend parses `Payload` per `Type` to render the rich line, and uses `ReferenceId` to deep-link to the transfer's detail dialog.
+`Payload` is typed on the wire: a closed set of shapes (`NotificationPayload`), each named by `kind`. The bell switches on `payload.kind` — nothing is parsed in the browser — and uses `ReferenceId` to deep-link to the transfer's detail dialog.
 
 ---
 
@@ -341,7 +341,7 @@ The frontend parses `Payload` per `Type` to render the rich line, and uses `Refe
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
 | `core/layout/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
 | `core/services/notification-manager.ts`                   | SSE `EventSource` client (singleton); `notifications`/`unreadCount` signals; `markAllRead` / `markOneRead` / `clearAll` |
-| `core/services/transfer-alerts-store.ts`                  | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
+| `core/state/transfer-alerts.store.ts`                     | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
 
 ### Route
 
@@ -374,7 +374,7 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 - Reads from the singleton `NotificationManager` (`notifications`, `unreadCount`).
 - **Placement:** rendered in the topbar under normal layout; moved to the sidebar footer (expanded state, desktop-only) when the topbar is hidden (`topbarHidden()` compact mode).
 - Bell icon shows an unread **dot** (no number); click opens a PrimeNG `Popover`.
-- Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, parsed from the notification payload.
+- Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, read from the notification's typed payload.
 - **Clicking a row** marks it read and navigates to `/transfers?detail=<referenceId>`; `TransferList` reads the query param and opens that request's detail dialog (works from any page, then strips the param).
 - **A kasa transfer's three events (`VaultTransfer*`) are a kind of their own** in `notification-bell.ts`: the same number names a *different record* on `/transfers`, so their row draws the two kasa names from the payload and a tap opens `/my-vault/transfers?detail=<referenceId>` — the kasa list's own dialog, reached the same way.
 - Header actions: ✓ "mark all read" (`POST /read-all`, clears the dot) and 🗑 "clear all" (`DELETE /api/Notifications`, empties the feed).
@@ -387,9 +387,9 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 
 ### TransferAlertsStore (Angular)
 
-- `pendingCount` signal; `refresh()` reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
-- Recounts on every `NotificationManager.notifications` change (covers cross-reviewer activity), on login, and after the user's own approve/reject/create (`transfer-list` calls `refresh()`).
-- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
+- `pendingCount` signal; `refreshProducts()` re-reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
+- Recounts on a live transfer-request notification (covers cross-reviewer activity), when the notification stream reconnects, on login, and after the user's own approve/reject/create (`transfer-list` calls `refreshProducts()`).
+- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
 
 ### Product Move Dialog (modified)
 

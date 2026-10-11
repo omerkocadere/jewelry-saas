@@ -34,7 +34,11 @@ public class OnlyGramGoldIsHandedOutTests
 
     private static Task<FluentValidation.TestHelper.TestValidationResult<CompleteSaleDocumentCommand>> ValidateAsync(
         CompleteSaleDocumentCommand command
-    ) => new CompleteSaleDocumentCommandValidator(new FakeLocalizer(), new StubExchangeRateService(null)).TestValidateAsync(command);
+    ) =>
+        new CompleteSaleDocumentCommandValidator(
+            new FakeLocalizer(),
+            new StubExchangeRateService(null)
+        ).TestValidateAsync(command);
 
     [Fact]
     public async Task GramGold_IsHandedOut()
@@ -64,5 +68,17 @@ public class OnlyGramGoldIsHandedOutTests
         var result = await ValidateAsync(Fis(ValuableKind.SilverBar, Karat.Silver999));
 
         result.ShouldNotHaveValidationErrorFor("Items[0].Purity");
+    }
+
+    /// <summary>
+    /// The other thing the counter does not hand out, refused the same way — on the field that named it, before
+    /// the line itself would (<c>SaleDocumentItem.ForValuable</c>): unbarcoded jewellery leaves by being labelled.
+    /// </summary>
+    [Fact]
+    public async Task UnbarcodedJewellery_IsRefusedOnItsKindField()
+    {
+        var result = await ValidateAsync(Fis(ValuableKind.GoldJewelry, Karat.Karat14));
+
+        result.ShouldHaveValidationErrorFor("Items[0].Kind").WithErrorMessage(ValuableErrors.NotOnTheCounter.Code);
     }
 }

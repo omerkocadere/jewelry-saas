@@ -1,4 +1,7 @@
 @if (showMultiSelect()) {
+  <!-- `ariaLabel` beside the placeholder, with the same words: left to itself the select names
+       itself after whatever it shows, so the box reads "Created by" until somebody is picked and
+       that person's name afterwards. The autocomplete below already names itself this way. -->
   <p-select
     [multiple]="true"
     [formField]="field()"
@@ -6,6 +9,7 @@
     optionLabel="fullName"
     optionValue="id"
     [placeholder]="placeholder()"
+    [ariaLabel]="placeholder()"
     [filter]="true"
     [showClear]="true"
     class="w-full"

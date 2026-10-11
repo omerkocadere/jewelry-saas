@@ -19,14 +19,16 @@
             (click)="opened.emit(item.orderId)"
           >
             <span class="font-medium tabular-nums">#{{ item.orderNumber }}</span>
-            <span class="text-muted-color tabular-nums">{{ item.at | date: 'dd.MM.yyyy HH:mm' }}</span>
+            <span class="text-muted-color tabular-nums">{{
+              item.at | date: 'dd.MM.yyyy HH:mm'
+            }}</span>
             <span class="text-accent-error col-span-2 flex min-w-0 items-start gap-1.5">
               <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
               <span class="min-w-0 wrap-break-word">{{ reason(item) }}</span>
             </span>
             @if (item.total > 0) {
               <span class="text-muted-color col-span-2 tabular-nums">
-                {{ item.total | currency: 'TRY' : 'symbol-narrow' }}
+                {{ item.total | settlement: 'TRY' }}
               </span>
             }
           </button>

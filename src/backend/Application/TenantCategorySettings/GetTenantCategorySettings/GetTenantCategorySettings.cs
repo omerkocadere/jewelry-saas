@@ -5,7 +5,8 @@ namespace KuyumSmart.Application.TenantCategorySettings.GetTenantCategorySetting
 public sealed record GetTenantCategorySettingsQuery
     : IQuery<List<TenantCategorySettingDto>>,
         ICacheableQuery,
-        ITenantScoped
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.TenantCategorySettings];
 }

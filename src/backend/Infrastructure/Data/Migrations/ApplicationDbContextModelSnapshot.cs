@@ -1160,6 +1160,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("VaultId")
+                        .HasFilter("[VaultId] IS NOT NULL");
+
                     b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
 

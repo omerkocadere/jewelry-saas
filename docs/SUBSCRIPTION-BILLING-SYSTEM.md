@@ -350,7 +350,7 @@ Request
 
 **Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
 
-**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed.
+**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed — and `/api/invoicing`, how the shop invoices.
 
 ### Response Headers
 

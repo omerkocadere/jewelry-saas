@@ -135,6 +135,7 @@ function filterParams(
 export class VaultTransfersService {
   private readonly http = inject(HttpClient);
   /**
+   * Each says what this user may do with it now: accept or refuse it (canReview), take it back (canCancel).
    * @summary Transfers touching the drawers this user may work
    */
   getTransfers<TData = PaginatedListOfVaultTransferDto>(
@@ -248,6 +249,7 @@ export class VaultTransfersService {
     });
   }
   /**
+   * Says what this user may do with it now, by the rules the review and the cancel refuse on.
    * @summary One transfer and every line on it
    */
   getTransfer<TData = VaultTransferDto>(

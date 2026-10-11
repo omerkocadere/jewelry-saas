@@ -11,10 +11,8 @@ using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data;
-using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 
 namespace KuyumSmart.Tests.Invoicing;
@@ -35,44 +33,33 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
 
     private const TenantModules Both = TenantModules.Core | TenantModules.Marketplace;
 
-    private sealed class NoChannel : IChannelInvoiceRecorder
-    {
-        public Task<Result> RecordAsync(InvoicingSettings settings, Invoice invoice, PayFlexCredentials credentials, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success());
-    }
-
-    private static InvoiceIssuer Issuer(ApplicationDbContext db, FakePayFlex payFlex, bool allowLive) =>
+    /// <summary>The settings as the app wires them, on a server that issues live invoices or does not.</summary>
+    private static InvoicingSettingsService SettingsOf(ApplicationDbContext db, bool allowLive = false) =>
         new(
             db,
-            payFlex,
-            new NoChannel(),
             Protector,
-            new SqlInvoiceLock(db),
             Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive }),
-            new FixedTimeProvider(Now),
-            NullLogger<InvoiceIssuer>.Instance
+            new FixedTimeProvider(Now)
         );
 
-    private static TenantInvoicingService Service(ApplicationDbContext db, bool allowLive = false, TenantModules modules = Both) =>
-        new(
-            db,
-            new InvoicingSettingsService(
-                db,
-                Protector,
-                Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive })
-            ),
-            new FixedSubscription(AccessLevel.Full, modules: modules)
-        );
+    private static TenantInvoicingService Service(
+        ApplicationDbContext db,
+        bool allowLive = false,
+        TenantModules modules = Both
+    ) => new(db, SettingsOf(db, allowLive), new FixedSubscription(AccessLevel.Full, modules: modules));
 
     private static SaveTenantPayFlexAccountCommandHandler Saver(
         ApplicationDbContext db,
         FakePayFlex payFlex,
         bool allowLive = false,
         TenantModules modules = Both
-    ) => new(Service(db, allowLive, modules), Issuer(db, payFlex, allowLive), payFlex, Protector, new FixedTimeProvider(Now));
+    ) =>
+        new(Service(db, allowLive, modules), SettingsOf(db, allowLive), payFlex, Protector, new FixedTimeProvider(Now));
 
-    private static SaveTenantPayFlexAccountCommand Save(int tenantId, PayFlexEnvironment environment = PayFlexEnvironment.Test) =>
-        new(tenantId, environment, 1000, "DevTest", "s3cret", "ARI", "KGA", "KGF", "defaultgb");
+    private static SaveTenantPayFlexAccountCommand Save(
+        int tenantId,
+        PayFlexEnvironment environment = PayFlexEnvironment.Test
+    ) => new(tenantId, environment, 1000, "DevTest", "s3cret", "ARI", "KGA", "KGF", "defaultgb");
 
     /// <summary>A shop with the settings its owner would have saved — the seller and the rule, in the demo.</summary>
     private static async Task<Tenant> ShopAsync(ApplicationDbContext db, string name, bool withSettings = true)
@@ -180,7 +167,8 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         var shop = await ShopAsync(db, "Goldman");
         var payFlex = new FakePayFlex();
 
-        var saved = await Saver(db, payFlex, allowLive: false).Handle(Save(shop.Id, PayFlexEnvironment.Live), CancellationToken.None);
+        var saved = await Saver(db, payFlex, allowLive: false)
+            .Handle(Save(shop.Id, PayFlexEnvironment.Live), CancellationToken.None);
 
         Assert.Equal(InvoicingErrors.LiveLocked, saved.Error);
         Assert.Empty(payFlex.Verified);
@@ -194,7 +182,8 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var shop = await ShopAsync(db, "Goldman");
 
-        var saved = await Saver(db, new FakePayFlex(), allowLive: true).Handle(Save(shop.Id, PayFlexEnvironment.Live), CancellationToken.None);
+        var saved = await Saver(db, new FakePayFlex(), allowLive: true)
+            .Handle(Save(shop.Id, PayFlexEnvironment.Live), CancellationToken.None);
 
         Assert.True(saved.IsSuccess);
         Assert.Equal(PayFlexEnvironment.Live, saved.Value.PayFlexAccount!.Environment);
@@ -210,8 +199,10 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         await Saver(db, new FakePayFlex()).Handle(Save(named.Id), CancellationToken.None);
         await Service(db).ChangeAsync(named.Id, s => s.SetAutoIssue(true, Now), CancellationToken.None);
 
-        var moved = await new ChangeTenantInvoicingModeCommandHandler(Service(db), Issuer(db, new FakePayFlex(), allowLive: false))
-            .Handle(new ChangeTenantInvoicingModeCommand(named.Id, InvoicingMode.PayFlexTest), CancellationToken.None);
+        var moved = await new ChangeTenantInvoicingModeCommandHandler(Service(db), SettingsOf(db)).Handle(
+            new ChangeTenantInvoicingModeCommand(named.Id, InvoicingMode.PayFlexTest),
+            CancellationToken.None
+        );
 
         Assert.True(moved.IsSuccess);
         Assert.Equal(InvoicingMode.PayFlexTest, moved.Value.Mode);
@@ -225,10 +216,16 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
         var shop = await ShopAsync(db, "Goldman");
-        var handler = new ChangeTenantInvoicingModeCommandHandler(Service(db), Issuer(db, new FakePayFlex(), allowLive: false));
+        var handler = new ChangeTenantInvoicingModeCommandHandler(Service(db), SettingsOf(db));
 
-        var noAccount = await handler.Handle(new ChangeTenantInvoicingModeCommand(shop.Id, InvoicingMode.PayFlexTest), CancellationToken.None);
-        var locked = await handler.Handle(new ChangeTenantInvoicingModeCommand(shop.Id, InvoicingMode.PayFlexLive), CancellationToken.None);
+        var noAccount = await handler.Handle(
+            new ChangeTenantInvoicingModeCommand(shop.Id, InvoicingMode.PayFlexTest),
+            CancellationToken.None
+        );
+        var locked = await handler.Handle(
+            new ChangeTenantInvoicingModeCommand(shop.Id, InvoicingMode.PayFlexLive),
+            CancellationToken.None
+        );
 
         Assert.Equal(InvoicingErrors.PayFlexAccountMissing, noAccount.Error);
         Assert.Equal(InvoicingErrors.LiveLocked, locked.Error);
@@ -247,8 +244,10 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         await saver.Handle(Save(other.Id), CancellationToken.None);
         await Service(db).ChangeAsync(named.Id, s => s.ChangeMode(InvoicingMode.PayFlexTest), CancellationToken.None);
 
-        var removed = await new RemoveTenantPayFlexAccountCommandHandler(Service(db))
-            .Handle(new RemoveTenantPayFlexAccountCommand(named.Id), CancellationToken.None);
+        var removed = await new RemoveTenantPayFlexAccountCommandHandler(Service(db)).Handle(
+            new RemoveTenantPayFlexAccountCommand(named.Id),
+            CancellationToken.None
+        );
 
         Assert.True(removed.IsSuccess);
         Assert.Null(removed.Value.PayFlexAccount);
@@ -264,14 +263,82 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         var shop = await ShopAsync(db, "Goldman");
 
         // On the counter's plan alone, in the demo: a fiş can be invoiced, an online order — with no site — has none to be.
-        var told = await new GetTenantInvoicingQueryHandler(Service(db, modules: TenantModules.Core))
-            .Handle(new GetTenantInvoicingQuery(shop.Id), CancellationToken.None);
+        var told = await new GetTenantInvoicingQueryHandler(Service(db, modules: TenantModules.Core)).Handle(
+            new GetTenantInvoicingQuery(shop.Id),
+            CancellationToken.None
+        );
 
         Assert.True(told.IsSuccess);
         Assert.True(told.Value.SellsAtCounter);
         Assert.False(told.Value.SellsOnline);
         Assert.True(told.Value.CanIssueCounter);
         Assert.Null(told.Value.PayFlexAccount);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheScreenIsToldWhichModesTheShopMayBeMovedTo()
+    {
+        await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var shop = await ShopAsync(db, "Goldman");
+
+        // No account: the demo, and nothing that goes through PayFlex.
+        var bare = await Service(db).DescribeAsync(shop.Id, CancellationToken.None);
+        Assert.Equal([InvoicingMode.Simulation], bare.Value.SelectableModes);
+
+        // A test account opens PayFlex's test environment, and is not a live one.
+        var withTest = await Saver(db, new FakePayFlex()).Handle(Save(shop.Id), CancellationToken.None);
+        Assert.Equal([InvoicingMode.Simulation, InvoicingMode.PayFlexTest], withTest.Value.SelectableModes);
+
+        // A live account, where the server issues live invoices: live, and no longer test.
+        var withLive = await Saver(db, new FakePayFlex(), allowLive: true)
+            .Handle(Save(shop.Id, PayFlexEnvironment.Live), CancellationToken.None);
+        Assert.Equal([InvoicingMode.Simulation, InvoicingMode.PayFlexLive], withLive.Value.SelectableModes);
+
+        // The same row on a server that issues none — a database restored from production: live is not on offer,
+        // whatever account the shop arrived with.
+        var restored = await Service(db, allowLive: false).DescribeAsync(shop.Id, CancellationToken.None);
+        Assert.Equal([InvoicingMode.Simulation], restored.Value.SelectableModes);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheModesOnOffer_AreExactlyTheOnesTheChangeTakes()
+    {
+        await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var shop = await ShopAsync(db, "Goldman");
+
+        // With no account, with a test one and with a live one; on a server that issues live invoices and on one
+        // that does not. The list is the change's own two refusals asked ahead of it, so the two cannot disagree.
+        foreach (
+            var environment in new PayFlexEnvironment?[] { null, PayFlexEnvironment.Test, PayFlexEnvironment.Live }
+        )
+        {
+            if (environment is { } saved)
+                Assert.True(
+                    (
+                        await Saver(db, new FakePayFlex(), allowLive: true)
+                            .Handle(Save(shop.Id, saved), CancellationToken.None)
+                    ).IsSuccess
+                );
+
+            foreach (var allowLive in new[] { false, true })
+            {
+                var offered = (await Service(db, allowLive).DescribeAsync(shop.Id, CancellationToken.None))
+                    .Value
+                    .SelectableModes;
+
+                foreach (var mode in Enum.GetValues<InvoicingMode>())
+                {
+                    var moved = await new ChangeTenantInvoicingModeCommandHandler(
+                        Service(db, allowLive),
+                        SettingsOf(db, allowLive)
+                    ).Handle(new ChangeTenantInvoicingModeCommand(shop.Id, mode), CancellationToken.None);
+
+                    Assert.Equal(offered.Contains(mode), moved.IsSuccess);
+                }
+            }
+        }
     }
 
     [RequiresDockerFact]
@@ -294,6 +361,8 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         var told = await Service(db).DescribeAsync(copied.Id, CancellationToken.None);
 
         Assert.True(told.Value.PayFlexAccount!.RequiresResave);
-        Assert.False((await Service(db).DescribeAsync(shop.Id, CancellationToken.None)).Value.PayFlexAccount!.RequiresResave);
+        Assert.False(
+            (await Service(db).DescribeAsync(shop.Id, CancellationToken.None)).Value.PayFlexAccount!.RequiresResave
+        );
     }
 }

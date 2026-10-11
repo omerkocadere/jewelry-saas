@@ -92,7 +92,9 @@ export class RateRenewalFlow {
   readonly #standing = computed(() => {
     const question = this.#question();
 
-    return question !== null && this.isAbout(question) ? question : null;
+    return question !== null && this.draft.isReadFor(question.readFor, question.rateLockId)
+      ? question
+      : null;
   });
 
   /** The figures on the two buttons, or null while there is no question to answer. */
@@ -181,7 +183,7 @@ export class RateRenewalFlow {
 
       // Nothing is written, so nothing has asked the basket yet: a line changed while the prices
       // were on their way makes this a question about another basket before it is ever put.
-      if (!this.isAbout(question)) {
+      if (!this.draft.isReadFor(question.readFor, question.rateLockId)) {
         this.interrupt(rateLockId);
         return;
       }
@@ -229,19 +231,6 @@ export class RateRenewalFlow {
     }
 
     this.interrupt(question.rateLockId);
-  }
-
-  /**
-   * Whether a question is still about the basket as it is: the very arrays its prices were read
-   * for — every write to the basket sets a new one — on the lock they were read on, held live.
-   * What `SaleDraft.reprice` will ask again before it writes.
-   */
-  private isAbout(question: Question): boolean {
-    return (
-      this.draft.items() === question.readFor.items &&
-      this.draft.tenders() === question.readFor.tenders &&
-      this.draft.pricedOnHeldLock(question.rateLockId)
-    );
   }
 
   /**

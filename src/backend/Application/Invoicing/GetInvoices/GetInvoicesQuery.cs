@@ -38,27 +38,13 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
 
         // Days in, instants out, at an explicit UTC anchor — the same cut the fiş list makes (SaleFilters).
         var fromUtc = request.From?.AtMidnightUtc();
-        var toExclusiveUtc = request.To?.AtMidnightUtc().AddDays(1);
+        var toExclusiveUtc = request.To?.AtMidnightUtc().EndOfDayExclusive();
 
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
-        var invoices = context.Invoices.AsNoTracking();
-
-        // A sale may bring two rows — its demo one and a real one. A real invoice is the sale's invoice in every mode, so
-        // the row that stands for the sale is the real one alone: the demo's is a drawing, and the sale already has its
-        // invoice.
-        var real = invoices.Where(i =>
-            i.Mode == InvoicingMode.PayFlexLive
-            && (i.Status == InvoiceStatus.Pending || i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued)
-        );
-
-        return await invoices
-            .StandingIn(mode)
-            .Where(i =>
-                i.Mode == InvoicingMode.PayFlexLive
-                || !real.Any(r =>
-                    r.Channel == i.Channel && r.ExternalOrderId == i.ExternalOrderId && r.SaleDocumentId == i.SaleDocumentId
-                )
-            )
+        // A sale may bring two rows — its demo one and a real one — and the row that stands for it is the real one alone.
+        return await context
+            .Invoices.AsNoTracking()
+            .OnePerSaleIn(mode)
             .WhereIf(request.Status, i => i.Status == request.Status!.Value)
             .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
             .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)

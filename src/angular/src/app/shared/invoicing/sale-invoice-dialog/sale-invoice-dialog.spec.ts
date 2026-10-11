@@ -7,6 +7,7 @@ import type {
   IssueSaleInvoiceCommand,
   PreviewSaleInvoiceParams,
   SaleInvoiceBadgeDto,
+  SaleInvoiceDto,
   SaleInvoicePreviewDto,
 } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
@@ -24,12 +25,10 @@ import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target
 
 @Component({
   imports: [SaleInvoiceDialog],
-  template: `
-    <app-sale-invoice-dialog [(visible)]="open" [fis]="fis()" (changed)="changes.push($event)" />
-  `,
+  template: ` <app-sale-invoice-dialog [(fis)]="fis" (changed)="changes.push($event)" /> `,
 })
 class HostComponent {
-  readonly open = signal(false);
+  /** The fiş the dialog is open for — null while it is shut. */
   readonly fis = signal<SaleInvoiceTarget | null>(null);
   readonly changes: SaleInvoiceChange[] = [];
 }
@@ -86,6 +85,25 @@ const invoice = (over: Partial<InvoiceStateDto> = {}): InvoiceStateDto => ({
   ...over,
 });
 
+/**
+ * What every sale-invoice endpoint answers with: the invoice, and the fiş's badge as the server builds it
+ * for the fiş's own lists. The badge names the invoice's status, mode and number; whether it may still be
+ * issued is the server's own answer, so a test says it — it is not worked out from the status.
+ */
+const answer = (over: Partial<InvoiceStateDto> = {}, canIssue = false): SaleInvoiceDto => {
+  const state = invoice(over);
+
+  return {
+    invoice: state,
+    badge: {
+      status: state.status,
+      mode: state.mode,
+      invoiceNumber: state.invoiceNumber,
+      canIssue,
+    },
+  };
+};
+
 /** The server's refusal as the client receives it: a problem body with the error's code. */
 const refusal = (status: number, code: string) =>
   throwError(() => new HttpErrorResponse({ status, error: { code, detail: code } }));
@@ -109,8 +127,8 @@ describe('SaleInvoiceDialog', () => {
   let issued: IssueSaleInvoiceCommand[];
   let reads: number;
   let previewAnswer: (moved?: PreviewSaleInvoiceParams) => Observable<SaleInvoicePreviewDto>;
-  let issueAnswer: () => Observable<InvoiceStateDto>;
-  let readAnswer: () => Observable<InvoiceStateDto>;
+  let issueAnswer: () => Observable<SaleInvoiceDto>;
+  let readAnswer: () => Observable<SaleInvoiceDto>;
   let toast: { success: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
@@ -119,8 +137,8 @@ describe('SaleInvoiceDialog', () => {
     issued = [];
     reads = 0;
     previewAnswer = (moved) => of(preview(moved));
-    issueAnswer = () => of(invoice());
-    readAnswer = () => of(invoice());
+    issueAnswer = () => of(answer());
+    readAnswer = () => of(answer());
     toast = { success: vi.fn() };
 
     TestBed.configureTestingModule({
@@ -168,7 +186,6 @@ describe('SaleInvoiceDialog', () => {
     };
     const reopen = async (as: SaleInvoiceBadgeDto) => {
       fixture.componentInstance.fis.set({ id: 7, documentNo: '2026-00007', badge: as });
-      fixture.componentInstance.open.set(true);
       fixture.detectChanges();
       await flush();
     };
@@ -272,7 +289,7 @@ describe('SaleInvoiceDialog', () => {
 
   it('tells the screen behind where the invoice has moved since its chip was drawn', async () => {
     // Sent when the list was read; delivered since, by the automatic run.
-    readAnswer = () => of(invoice({ mode: 'PayFlexTest', invoiceNumber: 'KGA2026000000007' }));
+    readAnswer = () => of(answer({ mode: 'PayFlexTest', invoiceNumber: 'KGA2026000000007' }));
     const { host, flush } = await open({
       status: 'Sent',
       mode: 'PayFlexTest',
@@ -330,7 +347,7 @@ describe('SaleInvoiceDialog', () => {
     'reads the invoice where the preview says the fiş has one its chip had not heard of (%s)',
     async (code) => {
       previewAnswer = () => refusal(409, code);
-      readAnswer = () => of(invoice({ mode: 'PayFlexLive', invoiceNumber: 'KGA2026000000001' }));
+      readAnswer = () => of(answer({ mode: 'PayFlexLive', invoiceNumber: 'KGA2026000000001' }));
       const { host, panel, flush } = await open();
       await flush(1_000);
 
@@ -348,8 +365,8 @@ describe('SaleInvoiceDialog', () => {
   );
 
   it('reads a refused invoice again where the preview says it has been issued since', async () => {
-    let answers = [invoice({ status: 'Failed', invoiceNumber: null }), invoice()];
-    readAnswer = () => of(answers.shift() ?? invoice());
+    let answers = [answer({ status: 'Failed', invoiceNumber: null }, true), answer()];
+    readAnswer = () => of(answers.shift() ?? answer());
     previewAnswer = () => refusal(409, 'Invoicing.Invoice.AlreadyIssued');
     const { panel, flush } = await open({
       status: 'Failed',
@@ -368,7 +385,7 @@ describe('SaleInvoiceDialog', () => {
   it('shows what PayFlex refused, and offers to try it again', async () => {
     issueAnswer = () => throwError(() => new Error('refused'));
     readAnswer = () =>
-      of(invoice({ status: 'Failed', invoiceNumber: null, errorMessage: 'Alıcı hatalı' }));
+      of(answer({ status: 'Failed', invoiceNumber: null, errorMessage: 'Alıcı hatalı' }, true));
     const { host, panel, flush } = await open();
 
     await panel().issue();
@@ -379,6 +396,75 @@ describe('SaleInvoiceDialog', () => {
     expect(host.changes.at(-1)?.badge).toMatchObject({ status: 'Failed', canIssue: true });
     expect(toast.success).not.toHaveBeenCalled();
     expect(panel().issueLabel()).toBe('invoicing.retryIssue');
+  });
+
+  /**
+   * What the screen behind is told is the fiş's badge as the server answers it — the one its lists are
+   * drawn from. The panel used to work one out from the invoice it had just read: status, mode and number
+   * copied across, and "may be issued" guessed as "it was refused".
+   */
+  describe('the badge it hands the screen behind', () => {
+    /**
+     * A refused invoice on a fiş that has since stopped being a plain sale — cancelled, say. The server
+     * says it is not to be tried again; the guess said it was, of every refused invoice.
+     */
+    const REFUSED_AND_CLOSED: SaleInvoiceBadgeDto = {
+      status: 'Failed',
+      mode: 'Simulation',
+      invoiceNumber: null,
+      canIssue: false,
+    };
+
+    const refusedAndClosed = (over: Partial<InvoiceStateDto> = {}): SaleInvoiceDto => ({
+      invoice: invoice({ status: 'Failed', invoiceNumber: null, ...over }),
+      badge: REFUSED_AND_CLOSED,
+    });
+
+    it('is the server’s own after a command, as it is answered — nothing of it is worked out here', async () => {
+      issueAnswer = () => throwError(() => new Error('refused'));
+      readAnswer = () => of(refusedAndClosed());
+      const { host, panel, flush } = await open();
+
+      await panel().issue();
+      await flush();
+
+      expect(host.changes).toEqual([{ saleId: 7, badge: REFUSED_AND_CLOSED }]);
+      // What the panel keeps is the invoice, and the invoice alone.
+      expect(panel().invoice()).toEqual(invoice({ status: 'Failed', invoiceNumber: null }));
+    });
+
+    it('is told where only what may be done has moved since the chip was drawn', async () => {
+      // Refused, and offered again when the list was read; the fiş has been cancelled since.
+      readAnswer = () => of(refusedAndClosed());
+      const { host, flush } = await open({ ...REFUSED_AND_CLOSED, canIssue: true });
+      await flush();
+
+      expect(host.changes).toEqual([{ saleId: 7, badge: REFUSED_AND_CLOSED }]);
+    });
+
+    it('is not told where the server’s badge is the one it shows — whatever the invoice itself says', async () => {
+      // The invoice read carries more than a badge does: what PayFlex said of it, say. That is the
+      // panel's to show, and no news to a chip.
+      readAnswer = () => of(refusedAndClosed({ errorMessage: 'Alıcı hatalı' }));
+      const { host, panel, flush } = await open(REFUSED_AND_CLOSED);
+      await flush();
+
+      expect(reads).toBe(1);
+      expect(panel().invoice()?.errorMessage).toBe('Alıcı hatalı');
+      expect(host.changes).toEqual([]);
+    });
+
+    it('does not take the fiş screen’s own "why not" for a move: no invoice endpoint ever carries one', async () => {
+      // The fiş's own screen is told why a sale gets no invoice; the badge read here never says.
+      readAnswer = () => of(refusedAndClosed());
+      const { host, flush } = await open({
+        ...REFUSED_AND_CLOSED,
+        refusal: 'Invoicing.Sale.CounterpartyRequired',
+      });
+      await flush();
+
+      expect(host.changes).toEqual([]);
+    });
   });
 
   it('previews again where a refused issue left no invoice behind — the mode moved, say', async () => {
@@ -400,7 +486,7 @@ describe('SaleInvoiceDialog', () => {
     await flush(1_000);
     const first = panel();
 
-    host.open.set(false);
+    host.fis.set(null);
     await flush();
     await reopen(NOT_INVOICED);
     await flush(1_000);

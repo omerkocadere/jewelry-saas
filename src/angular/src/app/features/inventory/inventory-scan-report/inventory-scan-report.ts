@@ -2,10 +2,10 @@ import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
+  linkedSignal,
   numberAttribute,
   signal,
 } from '@angular/core';
@@ -100,17 +100,20 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
 export class InventoryScanReport {
   private readonly api = inject(InventoryStocksService);
   private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly session = inject(SessionStore);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly lookupData = inject(LookupData);
   protected readonly t = injectT();
   readonly productsTable = inject(TableState<InventoryProductDto>);
 
-  private eventSource: EventSource | null = null;
-
-  // Live state — populated via SSE while the scan is Open (same pattern as qr-scan.ts)
-  protected readonly liveData = signal<QrScanLiveDto | null>(null);
+  // Live state — populated via SSE while the scan is Open (same pattern as qr-scan.ts).
+  //
+  // One scan's, so it is linked to the scan on screen: the router reuses this component when only
+  // the id changes, and the count of the report before would otherwise stand over the next one.
+  protected readonly liveData = linkedSignal({
+    source: () => this.scanId(),
+    computation: (): QrScanLiveDto | null => null,
+  });
 
   // Expose product-state helpers to the template (Surplus rows show live state).
   protected readonly stateLabel = getProductStateLabel;
@@ -194,17 +197,39 @@ export class InventoryScanReport {
   readonly isLoading = this.resource.isLoading;
   readonly hasError = computed(() => this.resource.error() !== undefined);
 
-  constructor() {
-    // Connect SSE once the report resolves as an Open QR scan (one-shot guard).
-    effect(() => {
-      const r = this.report();
-      if (r?.status !== 'Open' || r?.scanType !== 'QrCode' || this.eventSource) return;
-      this.connectSse(this.scanId());
-    });
+  /**
+   * The scan whose live stream this screen follows, or null: only an open QR scan has one.
+   *
+   * <p>An id rather than the report, because a re-read hands back a new object for the same scan —
+   * and that is not a reason to hang up and dial again.</p>
+   */
+  private readonly liveScanId = computed(() => {
+    const report = this.report();
 
-    this.destroyRef.onDestroy(() => {
-      this.eventSource?.close();
-      this.eventSource = null;
+    return report?.status === 'Open' && report.scanType === 'QrCode' ? this.scanId() : null;
+  });
+
+  constructor() {
+    // The stream follows the scan on screen: open while that is an open QR scan, and closed the
+    // moment it is not — the scan finished, another report took this screen's place, or the screen
+    // was left. `onCleanup` is all three, so no stream is held in a field for a second teardown to
+    // keep in step with this one. A signal driving an imperative, non-signal API is the one thing
+    // an effect is for; nothing here writes a signal while it runs.
+    effect((onCleanup) => {
+      const scanId = this.liveScanId();
+      if (scanId === null) return;
+
+      const stream = openQrScanStream(scanId, {
+        initialState: (data) => this.liveData.set(data),
+        scanItem: (item) => this.liveData.update((d) => applyQrScanItem(d, item)),
+        participantJoined: (p) => this.liveData.update((d) => applyParticipantJoined(d, p)),
+      });
+
+      // The scan finished elsewhere: re-read the now-final report. A report that is no longer open
+      // has no live scan, and that is what hangs up.
+      stream.addEventListener('status-changed', () => this.resource.reload());
+
+      onCleanup(() => stream.close());
     });
 
     this.productsTable.connectSource({
@@ -228,23 +253,6 @@ export class InventoryScanReport {
       },
       fetch: (params) => this.api.getInventoryScanProducts(this.scanId(), params),
     });
-  }
-
-  private connectSse(scanId: number): void {
-    const es = openQrScanStream(scanId, {
-      initialState: (data) => this.liveData.set(data),
-      scanItem: (item) => this.liveData.update((d) => applyQrScanItem(d, item)),
-      participantJoined: (p) => this.liveData.update((d) => applyParticipantJoined(d, p)),
-    });
-
-    // The scan finished elsewhere — drop the stream and re-read the now-final report.
-    es.addEventListener('status-changed', () => {
-      es.close();
-      this.eventSource = null;
-      this.resource.reload();
-    });
-
-    this.eventSource = es;
   }
 
   // Summary cards — clickable cards (Found/Missing/Surplus) have category set
@@ -419,7 +427,7 @@ export class InventoryScanReport {
   }
 
   onJoin(): void {
-    this.router.navigate(['/inventory/qr-scan', this.id()]);
+    void this.router.navigate(['/inventory/qr-scan', this.id()]);
   }
 
   onCancelScan(): void {

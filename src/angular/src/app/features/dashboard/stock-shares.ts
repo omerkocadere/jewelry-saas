@@ -1,6 +1,5 @@
 import type { SalesSeriesDto, TenantReportDto } from '@core/api/models';
 import type { RankingMetric, Totals } from './sales-calendar';
-import { valueOf } from './sales-calendar';
 
 /** The dimensions a ranking row can be cut by. Sellers hold no stock, so they have no share here. */
 export type ShareDimension = 'purity' | 'category' | 'store' | 'seller';
@@ -53,21 +52,20 @@ function shareRows(
     return inventory.categoryDistribution.map((c) => ({
       id: c.categoryId,
       // The distribution rows carry the same three measures under the inventory half's names, so
-      // they are read through the one metric accessor rather than a ternary chain per dimension.
-      value: valueOf(
-        { count: c.productCount, gold: c.fineCostGoldGrams, silver: c.fineCostSilverGrams },
-        metric,
-      ),
+      // they are named as the metric names them and it picks its own, rather than a ternary chain
+      // per dimension.
+      value: { count: c.productCount, gold: c.fineCostGoldGrams, silver: c.fineCostSilverGrams }[
+        metric
+      ],
     }));
   }
 
   if (dimension === 'store') {
     return inventory.storeDistribution.map((s) => ({
       id: s.storeId,
-      value: valueOf(
-        { count: s.productCount, gold: s.fineCostGoldGrams, silver: s.fineCostSilverGrams },
-        metric,
-      ),
+      value: { count: s.productCount, gold: s.fineCostGoldGrams, silver: s.fineCostSilverGrams }[
+        metric
+      ],
     }));
   }
 

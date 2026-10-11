@@ -34,7 +34,10 @@ internal static class VaultHistory
         vaults.Where(v =>
             !context.VaultMovements.Any(m => m.VaultId == v.Id)
             && !context.VaultTransactions.Any(t => t.VaultId == v.Id)
-            && !context.VaultTransfers.Any(t => t.SourceVaultId == v.Id || t.TargetVaultId == v.Id)
+            // Each end asked on its own: the transfers are indexed by the drawer they left and by the
+            // drawer they are for, and one EXISTS over "either" can be answered from neither.
+            && !context.VaultTransfers.Any(t => t.SourceVaultId == v.Id)
+            && !context.VaultTransfers.Any(t => t.TargetVaultId == v.Id)
             && !context.VaultCounts.Any(c => c.VaultId == v.Id)
             && !context.VaultBalances.Any(b => b.VaultId == v.Id)
             && !context.SaleDocuments.Any(d => d.VaultId == v.Id)

@@ -1,9 +1,4 @@
-import type {
-  InvoiceStateDto,
-  InvoiceStatus,
-  InvoicingMode,
-  SaleInvoiceBadgeDto,
-} from '@core/api/models';
+import type { InvoiceStatus, InvoicingMode } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
 
@@ -118,17 +113,4 @@ export function saleRefusalReason(
  */
 export function isNeverArrived(errorCode: string | null | undefined): boolean {
   return errorCode === 'Invoicing.PayFlex.NeverArrived';
-}
-
-/**
- * What a fiş's screens are told once its invoice has moved under the reader's hands — issued, refused, asked
- * after. Whoever just moved it is one who issues, so a refused one is theirs to try again.
- */
-export function saleBadgeOf(invoice: InvoiceStateDto): SaleInvoiceBadgeDto {
-  return {
-    status: invoice.status,
-    mode: invoice.mode,
-    invoiceNumber: invoice.invoiceNumber,
-    canIssue: isUnresolved(invoice.status),
-  };
 }

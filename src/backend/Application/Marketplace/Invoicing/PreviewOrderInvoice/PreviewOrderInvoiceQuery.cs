@@ -8,14 +8,20 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 /// <remarks>Refused with the reason an order gets no invoice: cancelled, already invoiced in ikas, settings unfinished.</remarks>
 public sealed record PreviewOrderInvoiceQuery(string OrderId) : IQuery<OrderInvoicePreviewDto>, ITenantScoped;
 
-internal sealed class PreviewOrderInvoiceQueryHandler(InvoiceIssuer issuer, OrderInvoiceIssuer orders, ICurrentUser currentUser)
-    : IQueryHandler<PreviewOrderInvoiceQuery, OrderInvoicePreviewDto>
+internal sealed class PreviewOrderInvoiceQueryHandler(
+    InvoicingSettingsService invoicingSettings,
+    OrderInvoiceIssuer orders,
+    ICurrentUser currentUser
+) : IQueryHandler<PreviewOrderInvoiceQuery, OrderInvoicePreviewDto>
 {
-    public async Task<Result<OrderInvoicePreviewDto>> Handle(PreviewOrderInvoiceQuery request, CancellationToken cancellationToken)
+    public async Task<Result<OrderInvoicePreviewDto>> Handle(
+        PreviewOrderInvoiceQuery request,
+        CancellationToken cancellationToken
+    )
     {
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
-        if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
+        var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
+        if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<OrderInvoicePreviewDto>(locked.Error);
 
         var order = await orders.ReadOrderAsync(tenantId, request.OrderId, cancellationToken);
@@ -27,6 +33,11 @@ internal sealed class PreviewOrderInvoiceQueryHandler(InvoiceIssuer issuer, Orde
             return Result.Failure<OrderInvoicePreviewDto>(prepared.Error);
 
         var draft = prepared.Value;
-        return new OrderInvoicePreviewDto(settings.Mode, draft.Buyer.IsCompany, draft.IsPaid, InvoiceFiguresDto.Of(draft.Plan));
+        return new OrderInvoicePreviewDto(
+            settings.Mode,
+            draft.Buyer.IsCompany,
+            draft.IsPaid,
+            InvoiceFiguresDto.Of(draft.Plan)
+        );
     }
 }

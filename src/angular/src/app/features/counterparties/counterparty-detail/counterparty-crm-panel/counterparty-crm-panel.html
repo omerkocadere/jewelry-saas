@@ -16,10 +16,12 @@
           [ariaLabel]="t('customer.specialDateKindLabel')"
           fluid
         />
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+             default — a tap on one does nothing and says nothing. -->
         <p-datepicker
           [(ngModel)]="row.date"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
+          [selectOtherMonths]="true"
           [ariaLabel]="t('customer.specialDateLabel')"
           [placeholder]="t('customer.specialDateLabel')"
           fluid

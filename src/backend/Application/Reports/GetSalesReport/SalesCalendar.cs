@@ -43,6 +43,33 @@ internal sealed class SalesCalendar
         HourlyStart = Today.AddDays(-(HourlyDays - 1)).AtMidnightUtc();
     }
 
+    /// <summary>
+    /// The calendar a report is read on when its caller may name a day: that day's once the day has
+    /// ended, and today's otherwise.
+    /// </summary>
+    /// <param name="asOf">The day asked for; <c>null</c> for now.</param>
+    /// <remarks>
+    /// <para><b>A day that has ended is read as of it:</b> it is this calendar's <see cref="Today"/>, the
+    /// week and the month are the ones it fell in, and <see cref="ClosedAtUtc"/> stops every source at
+    /// its last instant. <b>Today — and a day that has not come — is read live:</b> there is no "as of
+    /// tomorrow", and today is still being written.</para>
+    ///
+    /// <para>Decided here, once, because the owner's page asks the sales report and the invoice line
+    /// under it for the same day in one breath: decided in each, the two could open their three periods
+    /// on different dates.</para>
+    /// </remarks>
+    public static SalesCalendar AsOf(DateOnly? asOf, TimeProvider clock) =>
+        asOf is { } day && day < clock.GetUtcToday()
+            ? new SalesCalendar(day.AtMidnightUtc()) { ClosedAtUtc = day.AtMidnightUtc().EndOfDayExclusive() }
+            : new SalesCalendar(clock.GetUtcNow());
+
+    /// <summary>
+    /// The instant the day read as of ended — the exclusive upper bound on everything counted for it.
+    /// <c>null</c> when the report is read live, which has none.
+    /// </summary>
+    /// <remarks>Only <see cref="AsOf"/> sets it: a calendar built for an instant is read live.</remarks>
+    public DateTimeOffset? ClosedAtUtc { get; private init; }
+
     public DateOnly Today { get; }
 
     /// <summary>Monday of the current ISO week.</summary>

@@ -6,6 +6,7 @@ import type { GetSalesReportParams, SalesReportDto, TenantReportDto } from '@cor
 import { ReportsService } from '@core/api/reports/reports.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
 import { Ripple } from 'primeng/ripple';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -156,7 +157,7 @@ export class TenantDashboard {
     stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
   });
 
-  protected readonly salesResource = rxResource<
+  private readonly salesResource = rxResource<
     SalesReportDto,
     { storeId: number | undefined; asOf: string | null }
   >({
@@ -171,18 +172,22 @@ export class TenantDashboard {
       ),
   });
 
-  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The
-  // errors here are suppressed on purpose so the page can show `salesHasError()` inline — an
-  // unguarded read would throw out of the blocks instead, and the inline state would never be
-  // reached.
-  protected readonly report = computed(() =>
-    this.reportResource.hasValue() ? this.reportResource.value() : null,
-  );
+  protected readonly report = valueOr(this.reportResource, null);
 
-  protected readonly sales = computed(() =>
-    this.salesResource.hasValue() ? this.salesResource.value() : null,
-  );
-  protected readonly salesHasError = computed(() => this.salesResource.error() !== undefined);
+  /**
+   * The sales report once there is one, and through a refresh: `reload()` keeps the last answer
+   * until the next lands, so the period block stays on screen — its selector, its page of sold
+   * lines and its chart with it — instead of being torn down and rebuilt around the same figures.
+   * A change of day or of store is another question, and reads null until it is answered.
+   */
+  protected readonly sales = valueOr(this.salesResource, null);
+
+  /**
+   * The request ended in a failure. The status and not `error()`: a retry keeps the last error
+   * until it is answered, and the panel would sit there unchanged under a spinning button instead
+   * of giving way to the skeleton.
+   */
+  protected readonly salesHasError = computed(() => this.salesResource.status() === 'error');
 
   /**
    * Whether anything on the page is in flight — the header's refresh button spins and disables on

@@ -11,7 +11,11 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import type { InvoiceStateDto, PreviewSaleInvoiceParams } from '@core/api/models';
+import type {
+  PreviewSaleInvoiceParams,
+  SaleInvoiceBadgeDto,
+  SaleInvoiceDto,
+} from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -25,9 +29,9 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
-import { catchError, lastValueFrom, of, tap, throwError } from 'rxjs';
+import { catchError, lastValueFrom, map, of, tap, throwError } from 'rxjs';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
-import { isUnresolved, saleBadgeOf } from '../invoice-labels';
+import { isUnresolved } from '../invoice-labels';
 import { InvoiceState } from '../invoice-state/invoice-state';
 import { isLaborShare, laborShareBounds } from '../labor-share';
 import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
@@ -61,6 +65,20 @@ const movedOff = (typed: number | null, own: number | null): number | undefined 
   typed === null || typed === own ? undefined : typed;
 
 /**
+ * Whether two badges say the same of a fiş's invoice: where it stands, in which mode, under which number,
+ * and whether it may still be issued.
+ *
+ * <p><b>`refusal` is left out.</b> Only the fiş's own screen is told why a sale gets no invoice, and the
+ * invoice endpoints never are — so held against a badge of theirs, a fiş opened from that screen would read
+ * as moved every time it was opened.</p>
+ */
+const sameBadge = (a: SaleInvoiceBadgeDto, b: SaleInvoiceBadgeDto): boolean =>
+  a.status === b.status &&
+  a.mode === b.mode &&
+  a.invoiceNumber === b.invoiceNumber &&
+  a.canIssue === b.canIssue;
+
+/**
  * One opening of the fiş's invoice dialog: the invoice the fiş has — its state, its PDF — or, while it has
  * none, the one it would get and the button's worth of issuing it.
  *
@@ -82,7 +100,8 @@ const movedOff = (typed: number | null, own: number | null): number | undefined 
  * <p><b>The badge it is opened with is a hint, the server's answer the fact.</b> The screen behind drew its
  * chip a while ago: the fiş may have been invoiced since from another tab, its invoice may have settled, or
  * the shop may have changed mode and the invoice named be another mode's. Whichever the server says, the
- * panel follows — and tells the screen behind what it learned.</p>
+ * panel follows — and tells the screen behind what it learned, in the server's own words: every answer
+ * about a fiş's invoice comes with the fiş's badge, and that badge is what is handed on.</p>
  */
 @Component({
   selector: 'app-sale-invoice-panel',
@@ -125,7 +144,10 @@ export class SaleInvoicePanel {
     params: () => (this.invoiced() ? { id: this.fis().id } : undefined),
     stream: ({ params }) =>
       this.api.getSaleInvoice(params.id, suppressErrors()).pipe(
-        tap((invoice) => this.tellIfMoved(invoice)),
+        // The answer is two things: the invoice, which the panel keeps, and the fiş's badge as the
+        // server now gives it, which is the screen behind's.
+        tap(({ badge }) => this.tellIfMoved(badge)),
+        map(({ invoice }) => invoice),
         catchError((error: unknown) => {
           if (apiProblem(error)?.code !== NOT_INVOICED) return throwError(() => error);
 
@@ -151,26 +173,29 @@ export class SaleInvoicePanel {
     return invoice ? isUnresolved(invoice.status) : !this.invoiced();
   });
 
-  /** What every command here answers with: the invoice as it now is — shown, and told to the screen behind. */
-  private keep(invoice: InvoiceStateDto): void {
+  /**
+   * What every command here answers with: the invoice as it now is, which is shown — and the fiş's badge as
+   * the server now gives it, which is told to the screen behind.
+   *
+   * <p><b>The server's badge, never one worked out here.</b> It is built by the code the fiş lists are drawn
+   * from, so whether the invoice may still be issued is the server's answer. It used to be worked out here
+   * from the invoice's status — "refused, so it can be tried again" — a second statement of a rule the
+   * server already answers, and one that could not know what the server knows of the fiş.</p>
+   */
+  private keep({ invoice, badge }: SaleInvoiceDto): void {
     this.invoiceResource.set(invoice);
-    this.changed.emit({ saleId: this.fis().id, badge: saleBadgeOf(invoice) });
+    this.changed.emit({ saleId: this.fis().id, badge });
   }
 
   /**
-   * An invoice just read is told to the screen behind only where it is news to it — settled since its chip
-   * was drawn, or one the chip had not heard of. The same again would only make that screen redraw.
+   * The badge just read is told to the screen behind only where it is news to it — settled since its chip
+   * was drawn, one the chip had not heard of, or one that may no longer be issued. The same again would only
+   * make that screen redraw.
    */
-  private tellIfMoved(invoice: InvoiceStateDto): void {
-    const read = saleBadgeOf(invoice);
-    const shown = this.fis().badge;
-    if (
-      read.status !== shown.status ||
-      read.mode !== shown.mode ||
-      read.invoiceNumber !== shown.invoiceNumber
-    ) {
-      this.changed.emit({ saleId: this.fis().id, badge: read });
-    }
+  private tellIfMoved(read: SaleInvoiceBadgeDto): void {
+    if (sameBadge(read, this.fis().badge)) return;
+
+    this.changed.emit({ saleId: this.fis().id, badge: read });
   }
 
   /**

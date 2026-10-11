@@ -9,12 +9,10 @@
       [formRoot]="filterForm"
       class="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
-      <!-- `standalone`: inside a `<form>` an `ngModel` without a name throws in dev mode (and only there).
-           `flex-wrap`: five options take more than one row on a narrow phone, and a SelectButton that
+      <!-- `flex-wrap`: five options take more than one row on a narrow phone, and a SelectButton that
            overflows would push the page sideways rather than wrap by itself. -->
       <p-selectbutton
-        [(ngModel)]="preset"
-        [ngModelOptions]="{ standalone: true }"
+        [formField]="presetForm"
         [options]="presetOptions()"
         optionLabel="label"
         optionValue="value"
@@ -58,7 +56,6 @@
           <p-datepicker
             inputId="invoiceFrom"
             [formField]="filterForm.from"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -70,7 +67,6 @@
           <p-datepicker
             inputId="invoiceTo"
             [formField]="filterForm.to"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -96,7 +92,7 @@
           >
             <span class="truncate font-medium">{{ invoice.invoiceNumber ?? '—' }}</span>
             <span class="text-right font-medium whitespace-nowrap tabular-nums">
-              {{ invoice.total | currency: 'TRY' : 'symbol-narrow' }}
+              {{ invoice.total | settlement: 'TRY' }}
             </span>
 
             <!-- The sale on a line of its own, free to wrap: an order's number is what the owner looks
@@ -181,7 +177,7 @@
             </td>
             <td class="whitespace-nowrap">{{ t('invoicing.kind.' + invoice.kind) }}</td>
             <td class="text-right whitespace-nowrap tabular-nums">
-              {{ invoice.total | currency: 'TRY' : 'symbol-narrow' }}
+              {{ invoice.total | settlement: 'TRY' }}
             </td>
             <td class="whitespace-nowrap">
               @if (row.tag; as tag) {

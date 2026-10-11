@@ -30,27 +30,27 @@ public sealed class TenantInvoicing : IEndpointGroup
         groupBuilder
             .MapGet(GetTenantInvoicing, string.Empty)
             .Produces<TenantInvoicingDto>(StatusCodes.Status200OK)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         groupBuilder
             .MapPut(ChangeTenantInvoicingMode, "mode")
             .Produces<TenantInvoicingDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .Produces<ProblemDetails>(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         groupBuilder
             .MapPut(SaveTenantPayFlexAccount, "payflex")
             .Produces<TenantInvoicingDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .Produces<ProblemDetails>(StatusCodes.Status409Conflict)
-            .Produces<ProblemDetails>(StatusCodes.Status503ServiceUnavailable);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         groupBuilder
             .MapDelete(RemoveTenantPayFlexAccount, "payflex")
             .Produces<TenantInvoicingDto>(StatusCodes.Status200OK)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     /// <summary>Get a shop's invoicing</summary>

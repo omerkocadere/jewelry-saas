@@ -9,6 +9,11 @@ public sealed record GetTransferRequestsQuery
         IQuery<PaginatedList<TransferRequestSummaryDto>>,
         ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public TransferRequestStatus? Status { get; init; }
     public int? SourceStoreId { get; init; }
     public int? TargetStoreId { get; init; }
@@ -54,7 +59,7 @@ internal sealed class GetTransferRequestsQueryHandler(IApplicationDbContext dbCo
             .WhereIf(request.SearchTerm, x => x.Description != null && x.Description.Contains(request.SearchTerm!));
 
         var page = await query
-            .OrderBy(request.OrderBy ?? "Created desc")
+            .OrderBy(request.OrderBy ?? "created desc", GetTransferRequestsQuery.Sorts)
             // Items.Count projects to a correlated COUNT(*) subquery, not a JOIN — no cartesian
             // explosion risk. AsSingleQuery suppresses EF Core's MultipleCollectionIncludeWarning
             // without adding the extra roundtrip that AsSplitQuery would introduce.

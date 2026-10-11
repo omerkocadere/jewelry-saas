@@ -1,5 +1,5 @@
 import type { PeriodBreakdownRowDto, SalesMonthDto, SalesPeriodStartsDto } from '@core/api/models';
-import { expectedForPeriod, rankTotals, RATE_DAYS } from './pulse-metrics';
+import { expectedForPeriod, RATE_DAYS } from './pulse-metrics';
 import {
   DailyPoint,
   DayRange,
@@ -14,7 +14,6 @@ import {
   sumRange,
   toDayNumber,
   Totals,
-  valueOf,
 } from './sales-calendar';
 
 /**
@@ -30,18 +29,25 @@ import {
 export type ReferenceKey =
   'yesterday' | 'sameWeekday' | 'lastWeekToDate' | 'lastWeek' | 'lastMonthToDate' | 'lastMonth';
 
-/** One earlier stretch and what it sold. */
-export interface PeriodReference {
-  key: ReferenceKey;
-  /** First day of the stretch — what lets `sameWeekday` be printed as "Geçen Perşembe". */
-  from: number;
-  /** Its last day, inclusive — the same day as {@link from} for a reference that is one day. */
-  to: number;
-  totals: Totals;
+/** Which line of the period table a reading is — also its key under `reports.period.row`. */
+export type PeriodRowKey = 'current' | ReferenceKey | 'normal';
+
+/** One line of the period table: a stretch of days and what it sold. */
+export interface PeriodRow {
+  key: PeriodRowKey;
+  /**
+   * The days the line covers, both ends inclusive — the same day twice for a line that is one day,
+   * and its first day is what lets `sameWeekday` be printed as "Geçen Perşembe". On `normal`, the
+   * thirty days the pace was measured over — not days the line claims to total.
+   */
+  range: DayRange;
+  /** Null only on `normal`, until the shop has thirty days of trading behind the period. */
+  totals: Totals | null;
 }
 
 /**
- * The two earlier stretches the selected period is read against, nearest first.
+ * The two earlier stretches the selected period is read against, nearest first — the middle lines
+ * of {@link periodRows}, already in its shape.
  *
  * **A day is set beside whole days; a week and a month beside the same point in the one before.**
  * Today against yesterday is the comparison a jeweler makes aloud, and today against the same weekday
@@ -56,15 +62,14 @@ export function periodReferences(
   points: readonly DailyPoint[],
   period: PulsePeriod,
   starts: SalesPeriodStartsDto,
-): [PeriodReference, PeriodReference] {
+): [PeriodRow, PeriodRow] {
   const today = toDayNumber(starts.day);
 
-  const reference = (key: ReferenceKey, from: number, to: number): PeriodReference => ({
-    key,
-    from,
-    to,
-    totals: sumRange(points, { from, to }),
-  });
+  const reference = (key: ReferenceKey, from: number, to: number): PeriodRow => {
+    const range = { from, to };
+
+    return { key, range, totals: sumRange(points, range) };
+  };
 
   if (period === 'day') {
     return [
@@ -98,21 +103,6 @@ export function periodReferences(
   ];
 }
 
-/** Which line of the period table a reading is — also its key under `reports.period.row`. */
-export type PeriodRowKey = 'current' | ReferenceKey | 'normal';
-
-/** One line of the period table: a stretch of days and what it sold. */
-export interface PeriodRow {
-  key: PeriodRowKey;
-  /**
-   * The days the line covers, both ends inclusive. On `normal`, the thirty days the pace was
-   * measured over — not days the line claims to total.
-   */
-  range: DayRange;
-  /** Null only on `normal`, until the shop has thirty days of trading behind the period. */
-  totals: Totals | null;
-}
-
 /**
  * The period table, top to bottom: the period so far, the two earlier stretches a jeweler would name
  * aloud, and what this shop's own pace would have come to over the same number of days.
@@ -138,11 +128,7 @@ export function periodRows(
 
   return [
     { key: 'current', range: window, totals: sumRange(points, window) },
-    ...periodReferences(points, period, starts).map(({ key, from, to, totals }): PeriodRow => ({
-      key,
-      range: { from, to },
-      totals,
-    })),
+    ...periodReferences(points, period, starts),
     {
       key: 'normal',
       range: { from: window.from - RATE_DAYS, to: window.from - 1 },
@@ -169,7 +155,7 @@ export function changeAgainst(
 ): number | null {
   if (line.key === 'current' || line.totals === null) return null;
 
-  return percentChange(valueOf(current, metric), valueOf(line.totals, metric));
+  return percentChange(current[metric], line.totals[metric]);
 }
 
 /**
@@ -220,10 +206,7 @@ export function paceTrend(
 
   if (!points.some((point) => point.day <= before.from)) return null;
 
-  return percentChange(
-    valueOf(sumRange(points, normal.range), metric),
-    valueOf(sumRange(points, before), metric),
-  );
+  return percentChange(sumRange(points, normal.range)[metric], sumRange(points, before)[metric]);
 }
 
 /** This week and the one before it, both Monday to Sunday and index-aligned. */
@@ -276,40 +259,42 @@ export function monthPairs(monthly: readonly SalesMonthDto[], months: number): M
 export interface BreakdownLine {
   row: PeriodBreakdownRowDto;
   totals: Totals;
-  /** This row's part of the period's total in the selected metric, 0–100. */
+  /** This row's part of what the period sold for, 0–100. */
   share: number;
 }
 
 /**
- * A breakdown list for one period: the rows that sold in it, heaviest first, each with its share.
+ * A breakdown list for one period: the rows that sold in it, by what they sold for, each with its
+ * share of the money.
+ *
+ * **By revenue, and nothing else.** The rows are in two metals and none — a gold bracelet, a silver
+ * chain, a watch — and what they sold for is the one measure all of them share.
  *
  * **A row that sold nothing in the period is dropped** — the server sends every row that traded in
  * any of the three, so a category sold last week and not today would otherwise sit on today's list
- * as a line of zeros. A row that sold but weighs nothing in the selected metric stays: a watch under
- * has gold was sold today, and saying so is the point of the list.
+ * as a line of zeros. A row that sold for nothing in the report's currency stays, with no share to
+ * its name: it was sold, and saying so is the point of the list.
  *
- * The period report ranks by revenue: its rows are in two metals and none, and what they sold for
- * is the one measure all of them share.
+ * **A tie breaks on the piece count.** Ties are not hypothetical — a day's trading is small
+ * numbers — and left to revenue alone the winner was whichever row the server happened to list
+ * first, an order chosen by nothing at all. The count is already printed on the row, so of two rows
+ * that took the same money the one that sold more pieces comes first; and it is the whole order of
+ * a period sold in another currency, where every row's revenue is nought.
  */
 export function rankBreakdown(
   rows: readonly PeriodBreakdownRowDto[],
   period: PulsePeriod,
-  metric: PeriodMetric,
 ): BreakdownLine[] {
   const ranked = rows
-    .map((row) => {
-      const totals = measuresOf(row[period]);
-
-      return { row, totals, rank: rankTotals(totals, metric) };
-    })
+    .map((row) => ({ row, totals: measuresOf(row[period]) }))
     .filter((line) => line.totals.count > 0)
-    .sort((a, b) => b.rank[0] - a.rank[0] || b.rank[1] - a.rank[1]);
+    .sort((a, b) => b.totals.revenue - a.totals.revenue || b.totals.count - a.totals.count);
 
-  const whole = ranked.reduce((sum, line) => sum + line.rank[0], 0);
+  const whole = ranked.reduce((sum, line) => sum + line.totals.revenue, 0);
 
-  return ranked.map(({ row, totals, rank }) => ({
+  return ranked.map(({ row, totals }) => ({
     row,
     totals,
-    share: whole === 0 ? 0 : (rank[0] / whole) * 100,
+    share: whole === 0 ? 0 : (totals.revenue / whole) * 100,
   }));
 }

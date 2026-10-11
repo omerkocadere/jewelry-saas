@@ -13,10 +13,46 @@ namespace KuyumSmart.Application.Products.GetProducts;
 /// </summary>
 /// <remarks>
 /// Price-based sorting (<c>OrderBy = "price"</c>) evaluates the full pricing formula in SQL
-/// to keep pagination correct. All other sorts are handled by <see cref="QueryParamsBase"/>.
+/// to keep pagination correct. Every other sort is a column of <see cref="GetProductsQuery.SortableBy"/>.
 /// </remarks>
 public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<ProductSummaryDto>>, IProductFilter
 {
+    /// <summary>
+    /// What anyone may sort the list by — see <see cref="SortableBy"/>. The price is an expression, not a
+    /// column: the handler sorts it itself, alone.
+    /// </summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of(
+        "productName",
+        "code",
+        ("categoryName", "Category.Name"),
+        "purity",
+        "grossWeight",
+        "netWeight",
+        "measurementValue",
+        "state",
+        "isPublic",
+        "soldAt",
+        "soldPrice",
+        ("tenantName", "Tenant.Name"),
+        "created",
+        "lastModified",
+        new SortColumn(ByPrice, ByPrice, Computed: true)
+    );
+
+    /// <summary>
+    /// And the margin, for a caller who reads the cost (<c>ICurrentUser.CanSeeProductCost</c>). The margin, the
+    /// workmanship and the cost are one fact, and the payload withholds all three from everyone else
+    /// (<c>ProductConfidentiality</c>): an order by any of them would rank the pieces by it.
+    /// </summary>
+    internal static readonly SortColumns SortsWithCost = Sorts.And("profitMargin");
+
+    /// <summary>The price sort, each way, as <see cref="SortColumns.Translate"/> gives it back.</summary>
+    internal const string ByPrice = "price";
+
+    internal const string ByPriceDescending = ByPrice + " desc";
+
+    public override SortColumns SortableBy(ICurrentUser caller) => caller.CanSeeProductCost ? SortsWithCost : Sorts;
+
     /// <summary>Filters by product code (partial match against <c>Product.Code</c>).</summary>
     public string? ProductCode { get; init; }
 
@@ -114,18 +150,14 @@ internal sealed class GetProductsQueryHandler(
             .Products.ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal);
 
-        var orderByClause = request.OrderBy ?? "Created desc";
-        // Translate DTO-level field names that don't map directly to entity properties.
-        // Dynamic LINQ supports dot notation for navigation properties; EF Core translates them to JOINs in SQL.
-        orderByClause = orderByClause.Replace("categoryName", "Category.Name", StringComparison.OrdinalIgnoreCase);
-        orderByClause = orderByClause.Replace("tenantName", "Tenant.Name", StringComparison.OrdinalIgnoreCase);
+        // An order this caller is not offered never gets here: SortValidationBehaviour refused it.
+        var columns = request.SortableBy(currentUser);
+        var orderBy = request.OrderBy ?? "created desc";
+        var sort = columns.Translate(orderBy);
 
         IQueryable<Product> query;
-        var isPriceSort = orderByClause.ToLowerInvariant() is "price" or "price asc" or "price desc";
-        if (isPriceSort)
+        if (sort is GetProductsQuery.ByPrice or GetProductsQuery.ByPriceDescending)
         {
-            var descending = orderByClause.Equals("price desc", StringComparison.OrdinalIgnoreCase);
-
             if (!goldRate.HasValue)
                 return Result.Failure<PaginatedList<ProductSummaryDto>>(ExchangeRateErrors.GoldRateUnavailable);
 
@@ -137,11 +169,11 @@ internal sealed class GetProductsQueryHandler(
 
             var priceExpr = PriceSortExpression(goldRate.Value, silverRate.Value, tryRateVal, usdRateVal, eurRateVal);
 
-            query = descending ? filteredQuery.OrderByDescending(priceExpr) : filteredQuery.OrderBy(priceExpr);
+            query = SortedByPrice(filteredQuery, priceExpr, descending: sort is GetProductsQuery.ByPriceDescending);
         }
         else
         {
-            query = filteredQuery.OrderBy(orderByClause);
+            query = filteredQuery.OrderBy(orderBy, columns);
         }
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request, cancellationToken);
@@ -190,6 +222,21 @@ internal sealed class GetProductsQueryHandler(
 
         return Result.Success(paginatedProducts);
     }
+
+    /// <summary>The list by price, cheapest or dearest first, as a total order.</summary>
+    /// <remarks>
+    /// The price is computed, and pieces of one weight and one workmanship compute the same price: the id ends
+    /// the sort here as <c>QueryableExtensions.OrderBy</c> ends every string sort, and in the same direction, so
+    /// a page boundary cannot hand one of them out twice. <c>internal</c> so the emitted ORDER BY can be read.
+    /// </remarks>
+    internal static IQueryable<Product> SortedByPrice(
+        IQueryable<Product> products,
+        Expression<Func<Product, decimal?>> price,
+        bool descending
+    ) =>
+        descending
+            ? products.OrderByDescending(price).ThenByDescending(p => p.Id)
+            : products.OrderBy(price).ThenBy(p => p.Id);
 
     /// <summary>
     /// The SQL ORDER BY key for a price sort: the displayed price, recomputed per row so the

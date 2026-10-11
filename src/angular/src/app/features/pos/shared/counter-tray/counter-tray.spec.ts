@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
+import type { BoardLock } from '../price-board';
 import { CounterTray, type PricedEntry } from './counter-tray';
 
 const COINS: GoldCoinDto[] = [
@@ -65,13 +66,12 @@ const button = (value: TenderKind): KindButton<TenderKind> => ({
     [added]="added"
     idPrefix="test"
     [admits]="admits"
-    [rateLockId]="lockId()"
+    [lock]="lock"
     [onScreen]="onScreen()"
     (entered)="entries.push($event)"
     (dialogPicked)="dialogs.push($event)"
     (holdingChange)="holding = $event"
     (opened)="opens = opens + 1"
-    (lockRefused)="refused.push($event)"
   />`,
 })
 class HostComponent {
@@ -89,6 +89,15 @@ class HostComponent {
   readonly onScreen = signal(true);
   readonly refused: string[] = [];
   opens = 0;
+
+  /**
+   * The basket's lock as the till hands it down — `SaleDraft.rateLock`, as much of it as a board
+   * uses: the id it may be asked on, and where it says the server no longer knows one.
+   */
+  readonly lock: BoardLock = {
+    liveId: this.lockId,
+    refuse: (rateLockId) => void this.refused.push(rateLockId),
+  };
 }
 
 describe('CounterTray', () => {

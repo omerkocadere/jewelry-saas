@@ -10,7 +10,10 @@ namespace KuyumSmart.Application.Users.GetByTenant;
 /// "filter by user" pickers, which must still be able to name a leaver who created half the
 /// catalogue; false for the user-management grid, whose every row offers Edit and Reset password.
 /// </param>
-public sealed record GetUsersByTenantQuery(int TenantId, bool IncludeDeleted = false) : IQuery<List<UserProfileDto>>;
+public sealed record GetUsersByTenantQuery(int TenantId, bool IncludeDeleted = false)
+    : IQuery<List<UserProfileDto>>,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 public sealed class GetUsersByTenantQueryHandler(
     IUserManager userManager,

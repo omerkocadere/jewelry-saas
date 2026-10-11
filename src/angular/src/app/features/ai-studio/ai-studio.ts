@@ -8,7 +8,6 @@ import {
   input,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -316,9 +315,7 @@ export class AiStudio {
    * The id-keyed `source` alone does NOT provide that: Angular re-runs the computation whenever
    * ANY tracked read changes, and `source` itself reads `product()`. What protects the pick is the
    * `prev.source === id` check — while the id is unchanged the stored value is returned and the
-   * default is never recomputed. `defaultSourceImageId` reads the gallery through `untracked` only
-   * so the helper stays inert wherever it is called from ({@link startOver} included); it adds no
-   * reactive protection here.
+   * default is never recomputed.
    */
   protected readonly sourceImageId = linkedSignal<number | null, number | null>({
     source: () => this.product()?.id ?? null,
@@ -328,7 +325,7 @@ export class AiStudio {
 
   /** The gallery's own default: the sole photo when there is exactly one, else nothing. */
   private defaultSourceImageId(): number | null {
-    const images = untracked(this.product)?.images ?? [];
+    const images = this.product()?.images ?? [];
     return images.length === 1 ? images[0].id : null;
   }
 

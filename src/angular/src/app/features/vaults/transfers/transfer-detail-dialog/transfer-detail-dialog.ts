@@ -2,11 +2,11 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import type { VaultOptionDto, VaultTransferDto } from '@core/api/models';
+import type { VaultTransferDto } from '@core/api/models';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { SessionStore, TransferAlertsStore } from '@core/state';
+import { TransferAlertsStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { FinePipe } from '@shared/money';
@@ -24,10 +24,13 @@ import { transferSeverity } from '../transfer-status';
  * One kasa transfer request, and whatever this user may do about it — the product transfer's detail
  * dialog, for valuables.
  *
- * <p>The buttons are decided from the same three facts the backend decides on — pending, works the
- * target drawer (or is an admin), and is not the person who started it — so a jeweler is never
- * offered a button that 403s. That mirroring is deliberate and it is <b>not</b> the security
- * boundary: the endpoint's own checks are, and hiding a control only keeps the screen honest.</p>
+ * <p><b>The buttons are the server's to decide.</b> A transfer arrives saying whether this user may
+ * review it and whether they may cancel it, worked out by the rule its commands enforce — pending,
+ * works the receiving drawer (or is an admin), and is not the person who started it. The dialog used
+ * to put those three facts together itself, from the session and a list of drawers, and a rule kept
+ * in two places is a button that 403s the day one of them moves. Showing them is still <b>not</b> the
+ * security boundary: the endpoint's own checks are, and hiding a control only keeps the screen
+ * honest.</p>
  *
  * <p>Refusing and cancelling both send the value back the way it came, so both ask first. Approving
  * does not: it is the ordinary outcome — the value is already in transit and the receiving side is
@@ -52,7 +55,6 @@ import { transferSeverity } from '../transfer-status';
 })
 export class VaultTransferDetailDialog {
   private readonly api = inject(VaultTransfersService);
-  private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly transferAlerts = inject(TransferAlertsStore);
@@ -71,26 +73,12 @@ export class VaultTransferDetailDialog {
    * reopening the same row is a real parameter change rather than a no-op that would need `reload()`.
    *
    * Toast suppressed: the dialog shows this failure inline, and without it the same failure would hit
-   * the user twice. The drawer list below is NOT suppressed — it has no inline error state, so the
-   * toast is its only report.
+   * the user twice.
    */
   private readonly resource = rxResource({
     params: () => (this.visible() ? (this.transferId() ?? undefined) : undefined),
     stream: ({ params: id }) => this.api.getTransfer(id, suppressErrors()),
   });
-
-  /**
-   * Fetched to answer one question — does this user work the receiving drawer — which decides whether
-   * the review buttons appear at all. The transfer's own list, not the other pickers': the target may
-   * stand in another store.
-   */
-  private readonly vaultOptions = rxResource({
-    params: () => (this.visible() ? {} : undefined),
-    stream: () => this.api.getTransferVaults(),
-  });
-
-  /** Hoisted to a field: `valueOr` builds a computed, and calling it inside another rebuilds one. */
-  private readonly vaultList = valueOr<VaultOptionDto[], VaultOptionDto[]>(this.vaultOptions, []);
 
   protected readonly detail = valueOr<VaultTransferDto, null>(this.resource, null);
 
@@ -106,33 +94,14 @@ export class VaultTransferDetailDialog {
 
   protected readonly severity = transferSeverity;
 
-  /** Whether this user works the receiving drawer — the same question the review endpoint asks. */
-  private readonly mayReceive = computed(() => {
-    const transfer = this.detail();
-    if (!transfer) return false;
-    if (this.session.isAnyAdmin()) return true;
-
-    return this.vaultList().some((v) => v.id === transfer.targetVaultId && v.canWork);
-  });
-
-  private readonly isInitiator = computed(
-    () => this.detail()?.initiatedByUserId === (this.session.user()?.id ?? null),
-  );
-
-  private readonly isPending = computed(() => this.detail()?.status === 'Pending');
-
   /**
-   * Whoever started a transfer cannot be the one who accepts it — that is the entire point of asking
-   * the receiving side. Admins are exempt; they are who the rule protects.
+   * Whether this user may accept or refuse the transfer, and whether they may call it back — the
+   * server's two answers, read off the transfer itself. False until it lands, so the footer is empty
+   * under the skeleton.
    */
-  protected readonly canReview = computed(
-    () =>
-      this.isPending() && this.mayReceive() && (!this.isInitiator() || this.session.isAnyAdmin()),
-  );
+  protected readonly canReview = computed(() => this.detail()?.canReview ?? false);
 
-  protected readonly canCancel = computed(
-    () => this.isPending() && (this.isInitiator() || this.session.isAnyAdmin()),
-  );
+  protected readonly canCancel = computed(() => this.detail()?.canCancel ?? false);
 
   protected async approve(): Promise<void> {
     const detail = this.detail();
@@ -196,7 +165,7 @@ export class VaultTransferDetailDialog {
   /** A decision landed: the badge and the list behind are told, and the dialog closes. */
   private finish(): void {
     this.reviewNote.set('');
-    this.transferAlerts.refresh();
+    this.transferAlerts.refreshVaults();
     this.reviewed.emit();
     this.visible.set(false);
   }

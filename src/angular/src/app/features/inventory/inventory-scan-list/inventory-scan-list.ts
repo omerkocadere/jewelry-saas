@@ -17,7 +17,15 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
-import { EmptyState, FilterPanel, GuideDrawer, LoadError, PageHeader, UserName } from '@shared/ui';
+import {
+  EmptyState,
+  FilterPanel,
+  GuideDrawer,
+  LoadError,
+  PageHeader,
+  UserFilter,
+  UserName,
+} from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
@@ -35,6 +43,14 @@ interface ScanOutcome {
   readonly icon: string;
   /** Screen-reader name of the icon; absent when the figures beside it already say it. */
   readonly labelKey?: 'inventory.col.missing' | 'inventory.col.surplus';
+}
+
+/** One of a scan's three findings — found, missing, surplus — as its cell is drawn. */
+interface ScanCount {
+  /** The figure, or a dash while the scan is still open and has none. */
+  readonly text: number | '-';
+  /** Whole Tailwind classes for the cell — Tailwind only finds literal names. */
+  readonly tone: string;
 }
 
 // A scan with nothing to report (still open, or nothing counted) keeps a grey stripe and glyph, so
@@ -65,6 +81,7 @@ const QUIET_OUTCOME: ScanOutcome = {
     TableStateDirective,
     TagModule,
     Tooltip,
+    UserFilter,
     UserName,
   ],
   providers: [TableState],
@@ -144,6 +161,7 @@ export class InventoryScanList {
       isOpen: scan.status === 'Open',
       rowClass: this.resolveRowClass(scan),
       outcome: this.resolveOutcome(scan),
+      counts: this.resolveCounts(scan),
       matchSeverity: this.getMatchSeverity(scan.matchPercentage),
       statusLabel: this.resolveStatusLabel(scan.status),
       statusSeverity: this.getStatusSeverity(scan.status),
@@ -185,6 +203,28 @@ export class InventoryScanList {
       return { stripe: 'border-l-accent-success', icon: 'pi pi-check-circle text-accent-success' };
     }
     return QUIET_OUTCOME;
+  }
+
+  /**
+   * The found, missing and surplus cells, in the header's order, under one rule: an open scan has no
+   * figure yet and a zero is the absence of a finding, so both are muted, and only a figure that
+   * calls for a look gets its colour.
+   *
+   * Missing and surplus are set in medium as well, and found is not: they are the two a person has
+   * to go and look for.
+   */
+  private resolveCounts(scan: InventoryStockReportDto): ScanCount[] {
+    const open = scan.status === 'Open';
+    const cell = (count: number, finding: string): ScanCount =>
+      open
+        ? { text: '-', tone: 'text-muted-color' }
+        : { text: count, tone: count > 0 ? finding : 'text-muted-color' };
+
+    return [
+      cell(scan.foundCount, 'text-accent-success'),
+      cell(scan.missingCount, 'text-accent-error font-medium'),
+      cell(scan.surplusCount, 'text-accent-warn font-medium'),
+    ];
   }
 
   private getMatchSeverity(percentage: number): 'success' | 'warn' | 'danger' | 'secondary' {

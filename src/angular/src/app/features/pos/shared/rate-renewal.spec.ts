@@ -152,6 +152,136 @@ describe('readShopPrices', () => {
     await expect(reading).rejects.toBeInstanceOf(LineNotRepriced);
     await expect(reading).rejects.toMatchObject({ line: lost });
   });
+
+  describe('one question, asked once', () => {
+    /** A lot of çeyrek at an agreed figure: its own row beside the one priced per piece. */
+    const lot = (quantity: number, agreed: number): DraftItem => ({
+      ...coins(quantity, 11_250, agreed),
+      basis: 'Lot',
+    });
+
+    it('asks once for two rows of one valuable on one side, and hands both the one answer', async () => {
+      // On a lock every answer to one question is the same figure: four hurda rows were four
+      // requests for it.
+      const reader: ShopPriceReader = {
+        product: vi.fn(),
+        valuable: vi.fn(async (_ref, side) => (side === 'Sell' ? 11_300 : 5_905)),
+      };
+
+      const prices = await readShopPrices(
+        {
+          items: [coins(2, 11_250), lot(5, 55_000)],
+          tenders: [scrap(10, 5_900), scrap(4, 5_900, 5_800), scrap(1, 5_900, 5_750)],
+        },
+        'TRY',
+        'lock-2',
+        reader,
+      );
+
+      expect(prices).toEqual({ items: [11_300, 11_300], tenders: [5_905, 5_905, 5_905] });
+      expect(reader.valuable).toHaveBeenCalledTimes(2);
+      expect(reader.valuable).toHaveBeenCalledWith(ceyrek, 'Sell', 'lock-2');
+      expect(reader.valuable).toHaveBeenCalledWith(scrap22, 'Buy', 'lock-2');
+    });
+
+    it('asks what the shop sells a thing for and what it pays for it as two questions', async () => {
+      // The same çeyrek on both sides of the counter: the board has a price for each.
+      const taken: DraftTender = {
+        ...scrap(1, 11_100),
+        tenderKind: 'GoldCoin',
+        purity: null,
+        goldCoinId: ceyrek.goldCoinId,
+        label: 'Yeni Çeyrek',
+      };
+      const reader: ShopPriceReader = {
+        product: vi.fn(),
+        valuable: vi.fn(async (_ref, side) => (side === 'Sell' ? 11_300 : 11_150)),
+      };
+
+      const prices = await readShopPrices(
+        { items: [coins(2, 11_250)], tenders: [taken] },
+        'TRY',
+        'lock-2',
+        reader,
+      );
+
+      expect(prices).toEqual({ items: [11_300], tenders: [11_150] });
+      expect(reader.valuable).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for each valuable of its own, however alike the rows', async () => {
+      const scrap14: DraftTender = { ...scrap(3, 3_700), purity: '14K', label: '14K Hurda Altın' };
+      const reader: ShopPriceReader = {
+        product: vi.fn(),
+        valuable: vi.fn(async (ref: ValuableRef) => (ref.purity === '14K' ? 3_750 : 5_905)),
+      };
+
+      const prices = await readShopPrices(
+        { items: [], tenders: [scrap(10, 5_900), scrap14] },
+        'TRY',
+        'lock-2',
+        reader,
+      );
+
+      expect(prices.tenders).toEqual([5_905, 3_750]);
+      expect(reader.valuable).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks every barcoded piece for itself: one row is one piece', async () => {
+      const reader: ShopPriceReader = {
+        product: vi.fn(async (productId: number) => productId * 1_000),
+        valuable: vi.fn(),
+      };
+
+      const prices = await readShopPrices(
+        { items: [piece(7, 6_900), piece(8, 7_900)], tenders: [] },
+        'TRY',
+        'lock-2',
+        reader,
+      );
+
+      expect(prices.items).toEqual([7_000, 8_000]);
+      expect(reader.product).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives the renewal up when the one ask fails, naming the first row that wanted it', async () => {
+      const first = scrap(10, 5_900);
+      const reader: ShopPriceReader = {
+        product: vi.fn(),
+        valuable: vi.fn(async () => {
+          throw new Error('offline');
+        }),
+      };
+
+      const reading = readShopPrices(
+        { items: [], tenders: [first, scrap(4, 5_900, 5_800)] },
+        'TRY',
+        'lock-2',
+        reader,
+      );
+
+      await expect(reading).rejects.toBeInstanceOf(LineNotRepriced);
+      await expect(reading).rejects.toMatchObject({ line: first });
+      expect(reader.valuable).toHaveBeenCalledTimes(1);
+    });
+
+    it('remembers nothing for the next renewal: another lock is asked again', async () => {
+      const reader: ShopPriceReader = {
+        product: vi.fn(),
+        valuable: vi.fn(async (_ref, _side, rateLockId) =>
+          rateLockId === 'lock-2' ? 5_905 : 5_950,
+        ),
+      };
+      const basket = { items: [], tenders: [scrap(10, 5_900)] };
+
+      const second = await readShopPrices(basket, 'TRY', 'lock-2', reader);
+      const third = await readShopPrices(basket, 'TRY', 'lock-3', reader);
+
+      expect(second.tenders).toEqual([5_905]);
+      expect(third.tenders).toEqual([5_950]);
+      expect(reader.valuable).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 describe('renewalOf', () => {

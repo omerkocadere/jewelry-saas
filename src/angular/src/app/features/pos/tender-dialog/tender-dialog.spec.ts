@@ -21,7 +21,7 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, NEVER, type Observable, of } from 'rxjs';
+import { firstValueFrom, NEVER, type Observable, of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SaleDraft,
@@ -42,7 +42,6 @@ import { TenderDialog } from './tender-dialog';
       currency="TRY"
       [lock]="lock"
       (saved)="saved.push($event)"
-      (lockNeeded)="lockAsks = lockAsks + 1"
     />
   `,
 })
@@ -52,8 +51,18 @@ class HostComponent {
   readonly tenderKind = signal<TenderKind>('Cash');
   /** The basket's live lock, or null while it has none. */
   readonly rateLockId = signal<string | null>('lock-1');
-  /** The lock as the till hands it down: that id, with none on its way and none run out. */
-  readonly lock: LineLock = { id: this.rateLockId, opening: signal(false), expired: signal(false) };
+  /**
+   * The lock as the till hands it down: that id, with none on its way and none run out — and the
+   * basket's two ears, of which these count the asks. What a refusal does is `valuable-quote`'s
+   * to pin.
+   */
+  readonly lock: LineLock = {
+    id: this.rateLockId,
+    opening: signal(false),
+    expired: signal(false),
+    need: () => void this.lockAsks++,
+    refuse: () => undefined,
+  };
   readonly saved: DraftTender[] = [];
   /** How many times the dialog has asked the till for a lock. */
   lockAsks = 0;
@@ -67,8 +76,8 @@ let lockOpens = 0;
 
 /**
  * "Havale" as the till hosts it: on a basket of its own, shown the lock the basket says a line
- * dialog is shown, its quote's ask answered by the basket, and its saved line landing there. Each
- * binding and each handler is `PosScreen`'s own, less the words it says.
+ * dialog is shown — which is also where its quote's ask is heard — and its saved line landing
+ * there. Each binding and each handler is `PosScreen`'s own, less the words it says.
  */
 @Component({
   imports: [TenderDialog],
@@ -80,8 +89,6 @@ let lockOpens = 0;
       currency="TRY"
       [lock]="draft.lineLock"
       (saved)="draft.addTender($event)"
-      (lockNeeded)="onQuoteNeedsLock()"
-      (lockRefused)="draft.rateLock.refuse($event)"
     />
   `,
 })
@@ -102,19 +109,18 @@ class TillHostComponent {
     () => openLock(),
   );
 
+  /** The basket's own answer to a quote that asks for a lock — `LineLock.need` ends here. */
+  private readonly asks = vi.spyOn(this.draft, 'lockForOpenLine');
+
   /** How many times the dialog's quote has asked the till for a lock. */
-  lockAsks = 0;
+  get lockAsks(): number {
+    return this.asks.mock.calls.length;
+  }
 
   /** "Havale" pressed — `PosScreen.openTenderEdit`, for a new line nothing names. */
   pressTransfer(): void {
     void this.draft.lockForLine(tenderValuableKind('BankTransfer'), null).catch(() => undefined);
     this.open.set(true);
-  }
-
-  /** `PosScreen.onQuoteNeedsLock`. */
-  onQuoteNeedsLock(): void {
-    this.lockAsks++;
-    void this.draft.lockForOpenLine().catch(() => undefined);
   }
 }
 
@@ -151,7 +157,11 @@ const POS: BankAccountDto = {
 
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
-  tenderForm: FieldTree<{ commissionBearer: CommissionBearer | null; currency: SettlementUnit }>;
+  tenderForm: FieldTree<{
+    commissionBearer: CommissionBearer | null;
+    currency: SettlementUnit;
+    settlementVaultId: number | null;
+  }>;
   /** Whether it is on screen. Written by the dialog itself as it closes, whichever way it is left. */
   visible: { set(open: boolean): void };
 }
@@ -169,6 +179,9 @@ interface DialogSeams {
 describe('TenderDialog', () => {
   /** The shop's bank accounts, as the dialog fetches them. None, unless a test names one. */
   let accounts: BankAccountDto[];
+
+  /** How that list arrives: at once, unless a test holds it back. */
+  let accountList: () => Observable<BankAccountDto[]>;
 
   /** What each quote is answered with. Never, unless a test says. */
   let valuation: (query: ValueValuableParams) => Observable<ValuationDto>;
@@ -192,6 +205,7 @@ describe('TenderDialog', () => {
 
   beforeEach(() => {
     accounts = [];
+    accountList = () => of(accounts);
     valuation = () => NEVER;
     quoted = [];
     lockOpens = 0;
@@ -223,7 +237,7 @@ describe('TenderDialog', () => {
         { provide: GoldCoinsService, useValue: { getGoldCoins: () => of([]) } },
         // Fetched with the counter whatever the tender is; a cash line reads neither. No terminal
         // has a commission sheet here, so a card's rate is the seller's to type.
-        { provide: BankAccountsService, useValue: { getBankAccounts: () => of(accounts) } },
+        { provide: BankAccountsService, useValue: { getBankAccounts: () => accountList() } },
         { provide: CardCommissionsService, useValue: { getCardCommissions: () => of([]) } },
         // An owner: no limit to draw, and nothing here is about one.
         { provide: SellerLimits, useValue: { ceilingOver: () => null, floorUnder: () => null } },
@@ -231,8 +245,18 @@ describe('TenderDialog', () => {
     });
   });
 
-  /** The dialog, open on a new cash line — or on whatever `arrange` put in front of it. */
-  async function open(arrange: (host: HostComponent) => void = () => undefined) {
+  /**
+   * The dialog, open on a new cash line — or on whatever `arrange` put in front of it.
+   *
+   * <p>`wait` is what a settle waits on between its two draws: the app going stable, unless a test
+   * is holding a list back — a request still out keeps the app from ever being stable, and that
+   * test waits a turn instead.</p>
+   */
+  async function open(
+    arrange: (host: HostComponent) => void = () => undefined,
+    wait: (fixture: ComponentFixture<HostComponent>) => Promise<unknown> = (fixture) =>
+      fixture.whenStable(),
+  ) {
     // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
     await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
@@ -240,7 +264,7 @@ describe('TenderDialog', () => {
     arrange(fixture.componentInstance);
     const settle = async () => {
       fixture.detectChanges();
-      await fixture.whenStable();
+      await wait(fixture);
       fixture.detectChanges();
     };
     await settle();
@@ -704,6 +728,36 @@ describe('TenderDialog', () => {
       numberBox(rateInput()).type('-5');
 
       expect(rateInput().value).toBe('5.00%');
+    });
+  });
+
+  describe('the shop’s only terminal', () => {
+    it('is named on a line already begun when the list lands late, and nothing typed is lost', async () => {
+      // A cold till: "Kart" pressed in its first second, the account list still on its way.
+      const late = new Subject<BankAccountDto[]>();
+      accountList = () => late;
+      const { dialog, settle } = await open(
+        (h) => h.tenderKind.set('CreditCard'),
+        () => new Promise((turn) => setTimeout(turn)),
+      );
+
+      const amount = numberBox(quantityInput());
+      amount.type('1000');
+      amount.leave();
+      await settle();
+      // Nothing is claimed about the card while the list is out.
+      expect(rateInput()).toBeNull();
+
+      late.next([POS]);
+      late.complete();
+      await settle();
+
+      // The line was not started over for the list: the amount stands, and the terminal is in.
+      expect(quantityInput().value).toBe('₺1,000.00');
+      expect(dialog.tenderForm.settlementVaultId().value()).toBe(POS.id);
+      // Straight to its terms: there is one terminal, so there was never a question to ask.
+      expect(rateInput()).not.toBeNull();
+      expect(dialogText()).not.toContain('sale.chooseTerminalFirst');
     });
   });
 });

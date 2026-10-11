@@ -1,3 +1,18 @@
+<!-- A leg's name with what it is made of — and, when it never touched this drawer, where it is
+     instead. One spelling for the phone's list and the desk's table, each of which wraps it in its
+     own box. -->
+<ng-template #legName let-row>
+  <span>
+    {{ row.label }}
+    @if (row.sublabel) {
+      <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+    }
+  </span>
+  @if (row.place) {
+    <app-leg-place [place]="row.place" />
+  }
+</ng-template>
+
 @if (nav.isMobile()) {
   <!-- ── Phone: the two sides stacked ──────────────────────────────────────
        375 px first: the code and the name take the room they need, the money and the has stack in a
@@ -9,36 +24,21 @@
       [attr.aria-label]="side.heading"
     >
       <h3 class="text-color m-0 flex items-center gap-2 pb-3 text-base font-semibold">
-        <i class="pi {{ side.icon }} text-muted-color" aria-hidden="true"></i>
+        <i class="{{ side.icon }} text-muted-color" aria-hidden="true"></i>
         {{ side.heading }}
       </h3>
 
       <ul class="divide-surface divide-y pb-3">
         @for (row of side.rows; track row.id) {
           <li class="flex items-baseline gap-3 py-2.5 first:pt-0 last:pb-0">
-            <p-tag
-              [value]="row.codeText"
-              severity="secondary"
-              class="shrink-0 tabular-nums"
-              [attr.aria-label]="row.codeName"
-            />
+            <app-leg-code [leg]="row" />
 
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-break-word">
-                <span>
-                  {{ row.label }}
-                  @if (row.sublabel) {
-                    <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
-                  }
-                </span>
-                @if (row.place) {
-                  <p-tag
-                    [value]="row.place"
-                    icon="pi pi-map-marker"
-                    severity="secondary"
-                    [rounded]="true"
-                  />
-                }
+                <ng-container
+                  [ngTemplateOutlet]="legName"
+                  [ngTemplateOutletContext]="{ $implicit: row }"
+                />
               </p>
 
               @if (row.quantity) {
@@ -104,42 +104,29 @@
     </ng-template>
 
     <ng-template #body let-row>
+      @let side = sideOf(row);
+
       <tr>
         <!-- Which way it went, then the letters a jeweler reads the fiş by. The arrow is the only
              thing here that says Çıkan or Giren, so it names itself for a screen reader. -->
         <td class="whitespace-nowrap">
           <span class="flex items-center gap-2">
             <i
-              class="pi {{ side(row.direction).icon }} text-muted-color"
+              class="{{ side.icon }} text-muted-color"
               role="img"
-              [attr.aria-label]="side(row.direction).heading"
+              [attr.aria-label]="side.heading"
             ></i>
-            <p-tag
-              [value]="row.codeText"
-              severity="secondary"
-              class="tabular-nums"
-              [attr.aria-label]="row.codeName"
-            />
+            <app-leg-code [leg]="row" />
           </span>
         </td>
 
         <td class="wrap-break-word">
           <div class="flex flex-col gap-0.5">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-              <span>
-                {{ row.label }}
-                @if (row.sublabel) {
-                  <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
-                }
-              </span>
-              @if (row.place) {
-                <p-tag
-                  [value]="row.place"
-                  icon="pi pi-map-marker"
-                  severity="secondary"
-                  [rounded]="true"
-                />
-              }
+              <ng-container
+                [ngTemplateOutlet]="legName"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
             </span>
             <app-leg-notes [leg]="row" [showPlace]="false" />
           </div>

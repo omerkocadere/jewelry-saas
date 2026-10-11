@@ -49,12 +49,19 @@ export class DialogEscapeGuard {
   }
 
   private locked(): boolean {
-    if (!this.dialog.visible() || this.appEscapeGuard()) return false;
-
-    // Only when this dialog is the topmost overlay — the same test PrimeNG's own handler makes
-    // (:840-842). A select panel or a nested dialog opened above it carries a higher z-index, and
-    // Escape belongs to that one.
-    const container = this.dialog.container();
-    return !!container && ZIndexUtils.get(container) === Number(ZIndexUtils.getCurrent());
+    return this.dialog.visible() && !this.appEscapeGuard() && isTopmostOverlay(this.dialog);
   }
+}
+
+/**
+ * Whether this dialog is the topmost overlay on screen — the test PrimeNG's own Escape handler makes
+ * before it closes one (`Dialog.bindDocumentEscapeListener`). A select panel or a nested dialog
+ * opened above it carries a higher z-index, and a key pressed then belongs to that one.
+ *
+ * One spelling for the two directives that answer a key on the document: this guard, and
+ * `DialogSubmitShortcut` beside it.
+ */
+export function isTopmostOverlay(dialog: Dialog): boolean {
+  const container = dialog.container();
+  return !!container && ZIndexUtils.get(container) === Number(ZIndexUtils.getCurrent());
 }

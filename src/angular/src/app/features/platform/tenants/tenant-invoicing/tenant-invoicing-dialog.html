@@ -58,37 +58,14 @@
              whoever presses "Fatura kes" with a customer waiting. -->
         <div class="flex flex-col gap-1 text-sm" data-testid="tenant-invoicing-ready">
           <span class="text-muted-color">{{ t('tenantInvoicing.ready.title') }}</span>
-          @if (ways().counter) {
+          @for (row of readiness(); track row.way) {
             <div class="flex justify-between gap-3">
-              <span>{{ t('tenantInvoicing.ready.counter') }}</span>
+              <span>{{ t('tenantInvoicing.ready.' + row.way) }}</span>
               <span
-                [class]="current.canIssueCounter ? 'text-accent-success' : 'text-accent-error'"
-                data-testid="ready-counter"
+                [class]="row.ready ? 'text-accent-success' : 'text-accent-error'"
+                [attr.data-testid]="'ready-' + row.way"
               >
-                {{
-                  t(
-                    current.canIssueCounter
-                      ? 'tenantInvoicing.ready.yes'
-                      : 'tenantInvoicing.ready.no'
-                  )
-                }}
-              </span>
-            </div>
-          }
-          @if (ways().online) {
-            <div class="flex justify-between gap-3">
-              <span>{{ t('tenantInvoicing.ready.online') }}</span>
-              <span
-                [class]="current.canIssueOnline ? 'text-accent-success' : 'text-accent-error'"
-                data-testid="ready-online"
-              >
-                {{
-                  t(
-                    current.canIssueOnline
-                      ? 'tenantInvoicing.ready.yes'
-                      : 'tenantInvoicing.ready.no'
-                  )
-                }}
+                {{ t(row.ready ? 'tenantInvoicing.ready.yes' : 'tenantInvoicing.ready.no') }}
               </span>
             </div>
           }

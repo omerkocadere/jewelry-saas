@@ -23,7 +23,11 @@ namespace KuyumSmart.Application.Reports.GetTenantReport;
 /// </para>
 /// </remarks>
 /// <param name="StoreId">Optional store filter. Null = all stores.</param>
-public sealed record GetTenantReportQuery(int? StoreId = null) : IQuery<TenantReportDto>, ICacheableQuery, ITenantScoped
+public sealed record GetTenantReportQuery(int? StoreId = null)
+    : IQuery<TenantReportDto>,
+        ICacheableQuery,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     string ICacheableQuery.CacheKey =>
         StoreId.HasValue ? $"{nameof(GetTenantReportQuery)}:store:{StoreId}" : nameof(GetTenantReportQuery);

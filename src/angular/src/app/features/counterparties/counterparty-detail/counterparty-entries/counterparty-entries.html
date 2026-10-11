@@ -1,55 +1,72 @@
 <div class="flex flex-col gap-3">
-  <!-- The filters are the period and the register; the statement the customer is handed is this same
-       list as a spreadsheet, so its button sits with them. It needs one unit — a statement mixing
-       lira and grams is a column in no unit — and says so while none is picked. -->
-  <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-    <p-select
-      [(ngModel)]="unit"
-      [options]="unitOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [ariaLabel]="t('currentAccount.unitFilter')"
-      [placeholder]="t('currentAccount.allUnits')"
-      [showClear]="true"
-      class="w-full sm:w-56"
-    />
-
-    <p-datepicker
-      [(ngModel)]="from"
-      dateFormat="dd.mm.yy"
-      [showIcon]="true"
-      [showClear]="true"
-      [maxDate]="to()"
-      [placeholder]="t('sale.from')"
-      [ariaLabel]="t('sale.from')"
-      class="w-full sm:w-44"
-      fluid
-    />
-
-    <p-datepicker
-      [(ngModel)]="to"
-      dateFormat="dd.mm.yy"
-      [showIcon]="true"
-      [showClear]="true"
-      [minDate]="from()"
-      [placeholder]="t('sale.to')"
-      [ariaLabel]="t('sale.to')"
-      class="w-full sm:w-44"
-      fluid
-    />
-
-    <span class="flex items-center gap-2 sm:ml-auto">
-      @if (unit() === null) {
-        <span class="text-muted-color text-sm">{{ t('currentAccount.exportPickUnit') }}</span>
-      }
-      <app-export-button
-        variant="button"
-        [exportFn]="exportFn"
-        [fileName]="exportFileName"
-        [disabled]="unit() === null"
+  <!-- The filters are the register and the period, in the panel every list keeps its own in: the
+       count, "clear" and refresh come with it, and on a phone the period folds away instead of
+       standing between the tabs and the table. -->
+  <app-filter-panel>
+    <!-- The register stays in the bar, in reach while the panel is folded: it is the filter this list
+         is read by, and what the statement waits for. The statement the customer is handed is this
+         same list as a spreadsheet, so its button sits beside it — not in the panel's own export
+         slot, which is for a list as shown and refuses one past the server's row cap; a statement
+         has no such cap. It needs one unit — a statement mixing lira and grams is a column in no
+         unit — and says so while none is picked. Each control names itself with `ariaLabel`: a
+         placeholder is gone once a value is picked. -->
+    <div filterBar class="flex flex-wrap items-center gap-2">
+      <p-select
+        [formField]="filterForm.unit"
+        [options]="unitOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [ariaLabel]="t('currentAccount.unitFilter')"
+        [placeholder]="t('currentAccount.allUnits')"
+        [showClear]="true"
+        class="w-full sm:w-56"
       />
-    </span>
-  </div>
+
+      <!-- A line of its own under the register on a phone — inside two cards' padding, a unit's name
+           and a labelled button do not share a row — and the end of the same line from `sm`. -->
+      <span class="flex basis-full items-center gap-2 sm:ml-auto sm:basis-auto">
+        @if (noUnit()) {
+          <span class="text-muted-color min-w-0 text-sm">
+            {{ t('currentAccount.exportPickUnit') }}
+          </span>
+        }
+        <app-export-button
+          class="ml-auto shrink-0"
+          variant="button"
+          [exportFn]="exportFn"
+          [fileName]="exportFileName"
+          [disabled]="noUnit()"
+        />
+      </span>
+    </div>
+
+    <!-- The period, both ends optional: left empty the tab shows the whole history. Each end stops
+         the other from crossing it. `selectOtherMonths`: PrimeNG draws the neighbouring month's
+         days and leaves them dead by default — a tap on one does nothing and says nothing. -->
+    <form [formRoot]="filterForm" class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <p-datepicker
+        [formField]="filterForm.from"
+        [showIcon]="true"
+        [showClear]="true"
+        [selectOtherMonths]="true"
+        [maxDate]="filterForm.to().value()"
+        [placeholder]="t('sale.from')"
+        [ariaLabel]="t('sale.from')"
+        fluid
+      />
+
+      <p-datepicker
+        [formField]="filterForm.to"
+        [showIcon]="true"
+        [showClear]="true"
+        [selectOtherMonths]="true"
+        [minDate]="filterForm.from().value()"
+        [placeholder]="t('sale.to')"
+        [ariaLabel]="t('sale.to')"
+        fluid
+      />
+    </form>
+  </app-filter-panel>
 
   @if (entries.status() === 'error') {
     <app-load-error [message]="t('currentAccount.loadError')" (retry)="entries.reload()" />
@@ -163,9 +180,5 @@
   </p-table>
 
   <!-- One dialog for the whole ledger: each entry's chip only says which fiş. -->
-  <app-sale-invoice-dialog
-    [(visible)]="invoiceOpen"
-    [fis]="invoiceFis()"
-    (changed)="invoices.record($event)"
-  />
+  <app-sale-invoice-dialog [(fis)]="invoiceFis" (changed)="invoices.record($event)" />
 </div>

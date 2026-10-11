@@ -100,20 +100,22 @@ public static class SaleInvoiceDraft
     }
 
     /// <summary>
+    /// What can be said of the invoice's number before PayFlex is asked anything — the refusal, when the account has
+    /// nothing to number it from. A person's invoice is always an e-Arşiv, so an account with no counter prefix cannot
+    /// number it — and the preview says so, rather than the issue after the button was pressed. A company's may be an
+    /// e-Fatura, numbered from another prefix; only PayFlex knows which, and that is left to the issue. The demo numbers
+    /// its own.
+    /// </summary>
+    /// <remarks>Asked once the settings are known to be ready: a PayFlex mode then has its account.</remarks>
+    private static Result EnsureCanBeNumbered(InvoicingSettings settings, InvoiceBuyer buyer) =>
+        buyer.IsCompany || InvoicingSettings.EnvironmentOf(settings.Mode) is null
+            ? Result.Success()
+            : settings.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument);
+
+    /// <summary>
     /// Everything but the figures — or why the fiş gets no invoice: its own reason first, then the shop's settings, then
     /// the customer's card.
     /// </summary>
-    /// <summary>
-    /// What can be said of the invoice's number before PayFlex is asked anything. A person's invoice is always an
-    /// e-Arşiv, so an account with no counter prefix cannot number it — and the preview says so, rather than the issue
-    /// after the button was pressed. A company's may be an e-Fatura, numbered from another prefix; only PayFlex knows
-    /// which, and that is left to the issue. The demo numbers its own.
-    /// </summary>
-    private static bool CanBeNumbered(InvoicingSettings settings, InvoiceBuyer buyer) =>
-        buyer.IsCompany
-        || InvoicingSettings.EnvironmentOf(settings.Mode) is null
-        || settings.PayFlexAccount?.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument) is not null;
-
     public static Result<SaleInvoiceBasis> BasisOf(
         InvoicingSettings settings,
         SaleDocument document,
@@ -135,8 +137,8 @@ public static class SaleInvoiceDraft
         if (buyer.IsFailure)
             return Result.Failure<SaleInvoiceBasis>(buyer.Error);
 
-        if (!CanBeNumbered(settings, buyer.Value))
-            return Result.Failure<SaleInvoiceBasis>(InvoicingErrors.PayFlexCounterPrefixMissing);
+        if (EnsureCanBeNumbered(settings, buyer.Value) is { IsFailure: true } unnumbered)
+            return Result.Failure<SaleInvoiceBasis>(unnumbered.Error);
 
         var scheme = SchemeOf(document.Kind);
         var goods = document.Items.Where(item => item.Kind.ItemToGoodsKind() is not null).ToList();
@@ -187,16 +189,14 @@ public static class SaleInvoiceDraft
     /// The buyer of an invoice already issued, as their card reads now. Never refused: the invoice is there, whatever
     /// has been taken off the card since — a company left with no tax number is drawn without one.
     /// </summary>
-    public static InvoiceBuyer BuyerAsIssued(Counterparty counterparty) => Named(counterparty, IdentityOf(counterparty) ?? "-");
+    public static InvoiceBuyer BuyerAsIssued(Counterparty counterparty) =>
+        Named(counterparty, IdentityOf(counterparty) ?? "-");
 
     /// <summary>The number the card bills to; null for a company whose card has none that could be one.</summary>
-    private static string? IdentityOf(Counterparty counterparty)
-    {
-        if (counterparty.Type == CounterpartyType.Corporate)
-            return counterparty.TaxNumber.DigitsOnly() is { Length: 10 or 11 } taxNumber ? taxNumber : null;
-
-        return counterparty.NationalId.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
-    }
+    private static string? IdentityOf(Counterparty counterparty) =>
+        counterparty.Type == CounterpartyType.Corporate
+            ? InvoiceBuyer.TaxNumberOf(counterparty.TaxNumber)
+            : InvoiceBuyer.PersonIdOf(counterparty.NationalId);
 
     private static InvoiceBuyer Named(Counterparty counterparty, string identity)
     {

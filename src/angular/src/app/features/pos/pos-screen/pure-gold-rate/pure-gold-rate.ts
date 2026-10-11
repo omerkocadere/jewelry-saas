@@ -1,27 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  LOCALE_ID,
-  model,
-  output,
-  untracked,
-} from '@angular/core';
-import {
-  outputFromObservable,
-  rxResource,
-  takeUntilDestroyed,
-  toObservable,
-} from '@angular/core/rxjs-interop';
+import { Component, computed, inject, input, linkedSignal, LOCALE_ID, output } from '@angular/core';
+import { outputFromObservable, rxResource, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { injectT, LanguageManager } from '@core/i18n';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
+import { tickWhile } from '@core/utils/reload-while';
 import { heldValue } from '@core/utils/resource-value';
 import {
   DEVIATION_WARNING_PERCENT,
@@ -29,13 +14,18 @@ import {
   formatMoney,
   SettlementPipe,
 } from '@shared/money';
-import { reportingRefusal } from '@shared/pricing/rate-lock';
+import { reportingRefusal, type RateLockHolder } from '@shared/pricing/rate-lock';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
-import { EMPTY, interval } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
+
+/**
+ * The basket's rate lock as the rate read-out is shown it — as much of `RateLockHolder` as the row
+ * uses. See `PureGoldRate.lock`.
+ */
+export type ReadOutLock = Pick<RateLockHolder, 'id' | 'deadline' | 'expired' | 'refuse'>;
 
 /** One answer, with the money it was asked in and the lock it was asked on — see `PureGoldRate.quoted`. */
 interface CounterRateAnswer {
@@ -141,12 +131,19 @@ export function formatCountdown(msLeft: number): string {
  * being visible would only have <i>checked</i> that bug; a model that cannot hold the board's figure
  * makes it unrepresentable.</p>
  *
- * <p><b>Two channels, two directions, on purpose.</b> `enteredRate` is a `model` because the POS keeps
- * the typed figure in a signal of its own — the one the complete command reads — and a two-way
- * binding is what keeps that copy the control's value. `rateInForceChange` is an output because the
- * parent must never write it: which rate the fiş will be sealed at is derived from state only this
- * component holds. The parent reads it to preview a residual in grams and to know the fiş can be
- * sealed at all — never to declare it.</p>
+ * <p><b>Everything it knows goes up, and nothing is written down into it.</b> What was typed
+ * (`enteredRateChange`), the rate in force (`rateInForceChange`) and the lock that one was read on
+ * (`rateReadOnChange`) are outputs, because the parent must never write any of them: a typed figure
+ * is cleared by state only this component holds — see `enteredRate` — and which rate the fiş will be
+ * sealed at is derived from that same state. The POS keeps the typed figure in a signal of its own,
+ * the one the complete command reads, and reads the rate in force to preview a residual in grams
+ * and to know the fiş can be sealed at all — never to declare it.</p>
+ *
+ * <p><b>Outputs, and not signals the parent reads through a view query.</b> All three read
+ * {@link currency}, which is required, so read off this component they throw `NG0950` until its
+ * inputs are bound — measured: with the till's button drawn above the rate, the sale screen did
+ * not draw at all, and nothing but the order of two lines in a template stood in the way. An
+ * output arrives a flush later whatever the order, and that is why this shape stays.</p>
  */
 @Component({
   selector: 'app-pure-gold-rate',
@@ -180,6 +177,20 @@ export class PureGoldRate {
   readonly idPrefix = input('pureGoldRate');
 
   /**
+   * The basket's rate lock as this row is shown it — `SaleDraft.rateLock`, handed on as it is, and
+   * no more of it than the row uses: the lock held ({@link rateLockId}), when it stops being sent
+   * ({@link lockDeadline}), whether its time is up ({@link lockExpired}), and where to say that
+   * the server no longer knows it.
+   *
+   * <p><b>One object of signals, not three values and an output.</b> The three were bound one by
+   * one off the same holder, and the refusal left this row as an output for the screen to carry
+   * back to that holder — the row was already looking at what it had to tell. Read where the lock
+   * stands, they are also never a pass behind it: the rate is asked on a new lock as the basket
+   * takes it, not as the screen next gets round to saying so.</p>
+   */
+  readonly lock = input.required<ReadOutLock>();
+
+  /**
    * The rate lock the basket holds — live or lapsed — or null while it holds none.
    *
    * <p>With one, the rate is asked <i>on it</i>: the figure drawn is the snapshot's, the one every
@@ -197,23 +208,20 @@ export class PureGoldRate {
    *
    * <p><b>A lock opened in the feed's silence is silent too.</b> Its snapshot holds no rate, so this
    * goes on asking the counter for one, and the figure they typed stands for as long as the lock
-   * does. See the effect at the foot of the class for what does clear it.</p>
+   * does. See {@link enteredRate} for what does clear it.</p>
    *
    * <p><b>And it stays silent after the feed is back</b> — the snapshot does not change. So the
    * input carries the same caption, time left and "Kuru yenile" the read-out does: one tap takes a
    * new lock, and that one has the rate. A renewal that finds the feed still silent changes nothing
    * here, and the typed figure stands.</p>
    */
-  readonly rateLockId = input<string | null>(null);
-
-  /** The server no longer knows the lock this rate was asked on — the parent marks it lapsed. */
-  readonly lockRefused = output<string>();
+  protected readonly rateLockId = computed(() => this.lock().id());
 
   /** When the held lock stops being sent, on this device's clock; null while none is held. */
-  readonly lockDeadline = input<number | null>(null);
+  private readonly lockDeadline = computed(() => this.lock().deadline());
 
   /** The held lock is past that moment, or the server said so first. */
-  readonly lockExpired = input(false);
+  protected readonly lockExpired = computed(() => this.lock().expired());
 
   /**
    * The screen is offering the renewal itself: "Kur eskidi · Kuru yenile" stands where "Tamamla"
@@ -297,8 +305,30 @@ export class PureGoldRate {
    *
    * <p><b>The box's own value, a typed 0 included</b> — and a zero is no rate. Whoever reads this
    * for a rate reads it through {@link declaredRate}, here and at the till.</p>
+   *
+   * <p><b>A typed figure belongs to one currency and to one silence, and those two are the whole
+   * of what clears it</b> — which is why this is linked to them rather than a signal emptied from
+   * an effect: the figure is gone in the same breath its reason is, with no pass in between where
+   * the old one can still be read.</p>
+   *
+   * <p>`currency`: a rate typed for lira is not the dollar's, and the field would otherwise carry
+   * it across the switch on a control that no longer says which currency it means.</p>
+   *
+   * <p>`boardRate`, and non-null is what matters: the moment a rate is in force it is the only
+   * authority — the server ignores a declared figure outright — so a number typed during the
+   * outage is history, not this write's rate. Leaving it would also let a feed that goes quiet
+   * again a minute later re-arm the submit button on a figure nobody has looked at since.</p>
+   *
+   * <p><b>Not an input.</b> Only the box below writes it; the parent is told through
+   * {@link enteredRateChange} and has no way to put a figure in — see the class docblock.</p>
    */
-  readonly enteredRate = model<number | null>(null);
+  protected readonly enteredRate = linkedSignal({
+    source: () => ({ currency: this.currency(), boardRate: this.boardRate() }),
+    computation: (): number | null => null,
+  });
+
+  /** {@link enteredRate}, for the parent: the one figure the complete command may declare. */
+  readonly enteredRateChange = outputFromObservable(toObservable(this.enteredRate));
 
   /** The rate somebody typed, or null: the box is empty, or holds a zero — {@link declaredRate}. */
   private readonly typedRate = computed(() => declaredRate(this.enteredRate()));
@@ -314,7 +344,9 @@ export class PureGoldRate {
     }),
     stream: ({ params }) =>
       this.valuations.getCounterRate(params).pipe(
-        reportingRefusal<CounterRateDto>((id) => this.lockRefused.emit(id), params.RateLockId),
+        // The server no longer knows the lock this rate was asked on: the lock is told, and marks
+        // itself lapsed.
+        reportingRefusal<CounterRateDto>((id) => this.lock().refuse(id), params.RateLockId),
         map((dto): CounterRateAnswer => ({
           dto,
           currency: params.Currency,
@@ -499,35 +531,7 @@ export class PureGoldRate {
   constructor() {
     // The countdown's clock: once a second while a lock is counting down, and no timer at all
     // otherwise. A till sits open all day with an empty basket, and one whose lock has lapsed has
-    // nothing left to count. A subscription rather than an effect, on `reloadWhile`'s reasoning — a
-    // timer is an event, not state — and `switchMap` tears the interval down the moment the count
-    // stops.
-    toObservable(this.counting)
-      .pipe(
-        switchMap((counting) => (counting ? interval(1_000) : EMPTY)),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => this.now.set(Date.now()));
-
-    // A typed figure belongs to one currency and to one silence, and this is the whole of what
-    // clears it.
-    //
-    // `currency` tracked: a rate typed for lira is not the dollar's, and the field would otherwise
-    // carry it across the switch on a control that no longer says which currency it means.
-    //
-    // `boardRate` tracked, and non-null is what matters: the moment a rate is in force it is the
-    // only authority — the server ignores a declared figure outright — so a number typed during the
-    // outage is history, not this write's rate. Leaving it would also let a feed that goes quiet
-    // again a minute later re-arm the submit button on a figure nobody has looked at since.
-    //
-    // Everything after is `untracked`, so writing the model here never re-triggers this.
-    effect(() => {
-      this.currency();
-      this.boardRate();
-
-      untracked(() => {
-        if (this.enteredRate() !== null) this.enteredRate.set(null);
-      });
-    });
+    // nothing left to count.
+    tickWhile(this.counting, 1_000, () => this.now.set(Date.now()));
   }
 }

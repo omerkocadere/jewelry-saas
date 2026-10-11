@@ -4,6 +4,7 @@ import type { InventoryScanProductType, Karat, MetalType } from '@core/api/model
 import { injectT, LanguageManager } from '@core/i18n';
 import { GramPipe } from '@shared/money';
 import { StatAccent, StatCard, StatIcon } from '@shared/ui';
+import { groupRuns } from '@shared/utils/group-runs';
 import { getKaratNumericValue } from '@shared/utils/product-helpers';
 
 export interface InventorySummaryCardData {
@@ -79,16 +80,10 @@ export class InventorySummaryCard {
       return bNum - aNum;
     });
 
-    const groups: MetalGroup[] = [];
-    for (const entry of sorted) {
-      const last = groups.at(-1);
-      if (last?.metalType === entry.metalType) {
-        last.entries.push(entry);
-      } else {
-        groups.push({ metalType: entry.metalType, entries: [entry] });
-      }
-    }
-    return groups;
+    return groupRuns(sorted, (entry) => entry.metalType).map(({ key, rows }) => ({
+      metalType: key,
+      entries: rows,
+    }));
   });
 
   // Category rows visible in this card — non-zero (or, on the Match% card, those with a percentage),

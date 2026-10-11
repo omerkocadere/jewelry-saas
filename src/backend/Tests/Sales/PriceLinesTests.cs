@@ -51,7 +51,7 @@ public class PriceLinesTests
                     new Dictionary<DisplayCurrency, decimal?>()
                 )
             )
-            .Price;
+            .Price!.Value;
 
     [Fact]
     public void AProductIsLabelledAtItsCostPlusTheMargin_AndLosesBelowTheCost()

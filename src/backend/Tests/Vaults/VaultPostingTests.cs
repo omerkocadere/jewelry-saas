@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Sales.CancelSale;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
@@ -125,7 +126,13 @@ public class VaultPostingTests(SqlServerFixture fixture)
 
         foreach (var item in items)
         {
-            var line = VaultMovement.Create(await FisOnKasa(), item.Asset!, item.Quantity, VaultMovementType.SaleItemOut, context);
+            var line = VaultMovement.Create(
+                await FisOnKasa(),
+                item.Asset!,
+                item.Quantity,
+                VaultMovementType.SaleItemOut,
+                context
+            );
             Assert.True((await posting.ApplyAsync(line, CancellationToken.None)).IsSuccess);
         }
 
@@ -268,6 +275,51 @@ public class VaultPostingTests(SqlServerFixture fixture)
             );
         });
 
+    /// <summary>What the drawer's history says it held right after the fiş, by valuable.</summary>
+    private async Task<Dictionary<string, decimal>> HeldAfterTheFisAsync(Fis fis, int pageSize)
+    {
+        var user = new FakeCurrentUser();
+
+        await using var context = fixture.CreateContext(user);
+
+        var page = await new GetVaultTransactionsQueryHandler(context, user).Handle(
+            new GetVaultTransactionsQuery { VaultId = fis.VaultId, PageSize = pageSize },
+            CancellationToken.None
+        );
+
+        Assert.True(page.IsSuccess);
+
+        // Newest first, so the fiş leads its page whatever the page's size: the opening is a day older.
+        var block = Assert.Single(page.Value.Items, t => t.SourceKind == VaultSourceKind.SaleDocument);
+
+        return block.BalancesAfter.ToDictionary(b => b.Asset.AssetKey, b => b.Quantity);
+    }
+
+    [RequiresDockerFact]
+    public Task TheHistory_SaysWhatTheDrawerHeldRightAfterTheFis_AndStillDoesOnceItIsCancelled() =>
+        WithFisAsync(async fis =>
+        {
+            // ₺20.000 less the ₺15.000 paid out, and the two lots of hurda the fiş brought in.
+            var held = new Dictionary<string, decimal>
+            {
+                [ValuableRefDto.From(Lira).AssetKey] = 5_000m,
+                [ValuableRefDto.From(Scrap22).AssetKey] = 3.90m,
+            };
+
+            Assert.Equal(held, await HeldAfterTheFisAsync(fis, pageSize: 50));
+
+            // Cancelled two days on: the undo is three later lines of the same block. A fiş has no leg
+            // of its own to carry a balance, so the figure comes from its drawer lines — read once for
+            // the page, with every other block's — and it is the one right after the sale, before the
+            // undoing, counted back from a drawer that now holds its opening ₺20.000 and no hurda.
+            await CancelAsync(fis.DocumentId, Morning.AddDays(2));
+
+            Assert.Equal(held, await HeldAfterTheFisAsync(fis, pageSize: 50));
+
+            // And on a page it has to itself, where the opening before it is not there to count from.
+            Assert.Equal(held, await HeldAfterTheFisAsync(fis, pageSize: 1));
+        });
+
     [RequiresDockerFact]
     public Task CancellingAFisThatMovedOneValuableBothWays_IsJudgedOnItsNet() =>
         WithFisAsync(async fis =>
@@ -363,7 +415,13 @@ public class VaultPostingTests(SqlServerFixture fixture)
         var posting = new VaultPosting(db);
 
         var transaction = await posting.EnsureTransactionAsync(vaultId, kind, sourceId, at, CancellationToken.None);
-        var movement = VaultMovement.Create(transaction, asset, quantity, type, new VaultMovementContext(at, null, "Ayşe"));
+        var movement = VaultMovement.Create(
+            transaction,
+            asset,
+            quantity,
+            type,
+            new VaultMovementContext(at, null, "Ayşe")
+        );
 
         Assert.True((await posting.ApplyAsync(movement, CancellationToken.None)).IsSuccess);
     }
@@ -379,8 +437,26 @@ public class VaultPostingTests(SqlServerFixture fixture)
 
             // Both look before either saves, so both open transfer 9's transaction on Kasa. Lira on one
             // and hurda on the other: different balance rows, so the header is the only thing to collide.
-            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.VaultTransfer, 9, Lira, 100m, VaultMovementType.TransferIn, at);
-            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.VaultTransfer, 9, Scrap22, 1m, VaultMovementType.TransferIn, at);
+            await PostUnsavedAsync(
+                first,
+                fis.VaultId,
+                VaultSourceKind.VaultTransfer,
+                9,
+                Lira,
+                100m,
+                VaultMovementType.TransferIn,
+                at
+            );
+            await PostUnsavedAsync(
+                second,
+                fis.VaultId,
+                VaultSourceKind.VaultTransfer,
+                9,
+                Scrap22,
+                1m,
+                VaultMovementType.TransferIn,
+                at
+            );
 
             await first.SaveChangesAsync();
 
@@ -404,8 +480,26 @@ public class VaultPostingTests(SqlServerFixture fixture)
             await using var first = fixture.CreateContext();
             await using var second = fixture.CreateContext();
 
-            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.VaultTransfer, 10, Lira, 100m, VaultMovementType.TransferIn, at);
-            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.VaultTransfer, 10, Scrap22, 1m, VaultMovementType.TransferIn, at);
+            await PostUnsavedAsync(
+                first,
+                fis.VaultId,
+                VaultSourceKind.VaultTransfer,
+                10,
+                Lira,
+                100m,
+                VaultMovementType.TransferIn,
+                at
+            );
+            await PostUnsavedAsync(
+                second,
+                fis.VaultId,
+                VaultSourceKind.VaultTransfer,
+                10,
+                Scrap22,
+                1m,
+                VaultMovementType.TransferIn,
+                at
+            );
 
             // The German message does not quote the index name ("…eindeutigen IX_…-Index"). The connection
             // is opened here so EF keeps it — and the session's language — through the save.
@@ -432,14 +526,35 @@ public class VaultPostingTests(SqlServerFixture fixture)
 
             // Two hand-typed deposits — two transactions, nothing shared — each opening Kasa's first dollar
             // row. The balance index refuses the second, and that is not the transaction race.
-            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.Manual, null, dollar, 10m, VaultMovementType.Deposit, at);
-            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.Manual, null, dollar, 20m, VaultMovementType.Deposit, at);
+            await PostUnsavedAsync(
+                first,
+                fis.VaultId,
+                VaultSourceKind.Manual,
+                null,
+                dollar,
+                10m,
+                VaultMovementType.Deposit,
+                at
+            );
+            await PostUnsavedAsync(
+                second,
+                fis.VaultId,
+                VaultSourceKind.Manual,
+                null,
+                dollar,
+                20m,
+                VaultMovementType.Deposit,
+                at
+            );
 
             await first.SaveChangesAsync();
 
             // Exactly DbUpdateException: ThrowsAsync refuses a derived type, so a concurrency conflict fails here.
             var failure = await Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
-            Assert.Contains("IX_VaultBalances_VaultId_Kind_Currency_Purity_GoldCoinId", failure.InnerException!.Message);
+            Assert.Contains(
+                "IX_VaultBalances_VaultId_Kind_Currency_Purity_GoldCoinId",
+                failure.InnerException!.Message
+            );
         });
 
     [RequiresDockerFact]

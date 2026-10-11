@@ -1,15 +1,13 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, output } from '@angular/core';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
-import type {
-  GetUnresolvedOrderInvoicesParams,
-  UnresolvedOrderInvoiceDto,
-} from '@core/api/models';
+import type { GetUnresolvedOrderInvoicesParams, UnresolvedOrderInvoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { isNeverArrived, unissuableReason } from '@shared/invoicing/invoice-labels';
+import { SettlementPipe } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
 
 /**
@@ -25,7 +23,7 @@ import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
  */
 @Component({
   selector: 'app-unresolved-invoices',
-  imports: [CurrencyPipe, DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError],
+  imports: [DatePipe, EmptyState, InfiniteScroll, InfiniteScrollFooter, LoadError, SettlementPipe],
   providers: [TableState],
   templateUrl: './unresolved-invoices.html',
 })

@@ -43,4 +43,43 @@ internal static class LedgerPosting
         balance.Post(entry);
         context.CurrentAccountEntries.Add(entry);
     }
+
+    /// <summary>
+    /// Takes <paramref name="originals"/> back off their accounts: for each, the entry that undoes it
+    /// (<see cref="CurrentAccountEntry.Reverse"/>), posted like any other.
+    /// </summary>
+    /// <param name="originals">
+    /// The entries a cancelled document wrote, already narrowed to the ones the caller means — a fiş
+    /// leaves out the corrections it was given since. None is nothing to do.
+    /// </param>
+    /// <param name="at">When the document is taken back.</param>
+    /// <param name="description">What each statement line says: the reason given, or the document's number.</param>
+    /// <remarks>
+    /// <para>The ledger's half of a cancellation, as <c>VaultPosting.ReverseAsync</c> is the drawers':
+    /// one copy, so a fiş and a stock purchase cannot come off an account in two different ways.</para>
+    ///
+    /// <para><b>The balances are read first, tracked and in one query</b>, so the <c>Local</c> lookup in
+    /// <see cref="ApplyAsync"/> hits for every reversal. Left out, each one costs its own round trip
+    /// while the transaction holds.</para>
+    /// </remarks>
+    public static async Task ReverseAsync(
+        IApplicationDbContext context,
+        IReadOnlyCollection<CurrentAccountEntry> originals,
+        DateTimeOffset at,
+        ICurrentUser user,
+        string? description,
+        CancellationToken cancellationToken
+    )
+    {
+        if (originals.Count == 0)
+            return;
+
+        var accountIds = originals.Select(e => e.CurrentAccountId).Distinct().ToList();
+        await context
+            .CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId))
+            .LoadAsync(cancellationToken);
+
+        foreach (var original in originals)
+            await ApplyAsync(context, original.Reverse(at, user.UserId, user.FullName, description), cancellationToken);
+    }
 }

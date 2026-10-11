@@ -1,4 +1,5 @@
 import type { BillingCycle, SubscriptionDetailDto } from '@core/api/models';
+import { parseDay } from '@shared/utils/date-range';
 
 /**
  * What a subscription payment may be, and what one of a given size comes to: the bounds the payment
@@ -78,10 +79,9 @@ export function periodProjection(
 
   const months = periodCount * (terms.billingCycle === 'Monthly' ? 1 : 12);
 
-  // Parse the DateOnly string ("yyyy-MM-dd") as LOCAL midnight, matching how DatePipe renders bare
-  // date strings. `new Date("2026-07-21")` would parse as UTC and display a day early in UTC− zones.
-  const [year, month, day] = terms.nextPeriodStartDate.split('-').map(Number);
-  const startDate = new Date(year, month - 1, day);
+  // The DateOnly string as LOCAL midnight, matching how DatePipe renders bare date strings — see
+  // `parseDay` for why not `new Date(...)`.
+  const startDate = parseDay(terms.nextPeriodStartDate);
 
   const newEndDate = new Date(startDate);
   newEndDate.setMonth(newEndDate.getMonth() + months);

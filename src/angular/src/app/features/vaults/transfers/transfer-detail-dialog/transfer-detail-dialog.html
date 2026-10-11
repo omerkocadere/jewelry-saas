@@ -127,7 +127,7 @@
   }
 
   <!-- Actions only. Dismissal is the X, Escape and Back, as in every dialog. `canCancel` and
-       `canReview` both read `detail()`, so there is nothing to show until it lands. -->
+       `canReview` are the transfer's own, so there is nothing to show until it lands. -->
   <ng-template #dialogFooter>
     <div class="flex justify-end gap-2">
       @if (canCancel()) {

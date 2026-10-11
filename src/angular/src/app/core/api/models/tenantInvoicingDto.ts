@@ -10,6 +10,7 @@ import type { PayFlexAccountDto } from './payFlexAccountDto';
 
 export interface TenantInvoicingDto {
   mode: InvoicingMode;
+  selectableModes: InvoicingMode[];
   payFlexAccount: null | PayFlexAccountDto;
   liveAllowed: boolean;
   sellsAtCounter: boolean;

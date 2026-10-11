@@ -17,25 +17,36 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
     {
         // Out of reach reads as not found: an officer of another branch learns nothing about a
         // purchase by guessing its id, not even that it exists.
-        var purchase = await context
+        //
+        // The two names ride along as subqueries of the one read, as the list's do. Removed cards and
+        // closed or removed drawers included: a purchase from last year still has to say whom it was
+        // bought from and where it was put — see GetStockPurchasesQuery and VaultNames.
+        var found = await context
             .StockPurchases.AsNoTracking()
             .Accessible(currentUser)
-            .Include(p => p.Lines)
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+            .Where(p => p.Id == request.Id)
+            .Select(p => new
+            {
+                Purchase = p,
+                Lines = p.Lines.ToList(),
+                CounterpartyName = context
+                    .Counterparties.WithDeleted()
+                    .Where(c => c.Id == p.CounterpartyId)
+                    .Select(c => c.FullName)
+                    .FirstOrDefault(),
+                VaultName = context
+                    .Vaults.WithDeleted()
+                    .OfAnyKind()
+                    .Where(v => v.Id == p.VaultId)
+                    .Select(v => v.Name)
+                    .FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (purchase is null)
+        if (found is null)
             return Result.Failure<StockPurchaseDto>(StockPurchaseErrors.NotFound(request.Id));
 
-        // Removed cards included — see GetStockPurchasesQuery.
-        var counterpartyName =
-            await context
-                .Counterparties.AsNoTracking()
-                .WithDeleted()
-                .Where(c => c.Id == purchase.CounterpartyId)
-                .Select(c => c.FullName)
-                .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
-
-        var vaultNames = await context.VaultNamesAsync([purchase.VaultId], cancellationToken);
+        var purchase = found.Purchase;
 
         // Where the supplier stands today, beside the debt this purchase created — see SupplierStanding.
         var standings = await context.SupplierStandingsAsync(currentUser, [purchase.CounterpartyId], cancellationToken);
@@ -47,18 +58,18 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
                 purchase.Status,
                 purchase.OccurredAt,
                 purchase.CounterpartyId,
-                counterpartyName,
+                found.CounterpartyName ?? string.Empty,
                 purchase.StoreId,
                 purchase.VaultId,
-                vaultNames.GetValueOrDefault(purchase.VaultId) ?? string.Empty,
+                found.VaultName ?? string.Empty,
                 purchase.Notes,
                 purchase.RecordedByFullName,
                 purchase.CancelledAt,
                 purchase.CancelledByFullName,
-                purchase.Lines.Sum(line => line.Grams),
-                purchase.Lines.Sum(line => line.FineGrams),
+                found.Lines.Sum(line => line.Grams),
+                found.Lines.Sum(line => line.FineGrams),
                 [
-                    .. purchase
+                    .. found
                         .Lines.OrderBy(line => line.Id)
                         .Select(line => new StockPurchaseLineDto(
                             line.Id,
@@ -72,7 +83,7 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
                             line.Description
                         )),
                 ],
-                StockPurchaseDebtDto.ListOf(purchase.Lines),
+                StockPurchaseDebtDto.ListOf(found.Lines),
                 standings.GetValueOrDefault(purchase.CounterpartyId) ?? []
             )
         );

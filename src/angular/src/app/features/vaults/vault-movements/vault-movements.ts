@@ -33,8 +33,10 @@ import {
   PageHeader,
   ProfitAmounts,
 } from '@shared/ui';
+import { LegCode } from '@shared/legs/leg-code';
 import { LegNotes } from '@shared/legs/leg-notes';
 import { formatDay } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
@@ -48,7 +50,6 @@ import { Select } from 'primeng/select';
 import { Paginator } from 'primeng/paginator';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { Tooltip } from 'primeng/tooltip';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
 import {
   groupByDay,
@@ -165,6 +166,7 @@ function optionalNumber(value: unknown): number | undefined {
     InfiniteScrollFooter,
     InputIcon,
     InputText,
+    LegCode,
     LegNotes,
     LoadError,
     NgTemplateOutlet,
@@ -177,7 +179,6 @@ function optionalNumber(value: unknown): number | undefined {
     TableModule,
     TableStateDirective,
     Tag,
-    Tooltip,
     VaultMovementDialog,
   ],
   providers: [TableState],
@@ -327,6 +328,17 @@ export class VaultMovements {
   protected readonly showsActions = computed(
     () => this.canWrite() && this.transactions().some((row) => row.entry),
   );
+
+  /**
+   * What every merged cell of the desk table wears: its padding and its rules. PrimeNG's theme
+   * styles a body's `td` and nothing else, and five of these are row headers (`th`), so each cell
+   * carries by hand what the theme would have given it — the table's own rule colour on the left
+   * too, which `showGridlines` draws for data cells only — with a heavier rule on top where a
+   * transaction begins. One whole string, so Tailwind's scanner sees every class in it; a cell adds
+   * its own alignment and weight beside it.
+   */
+  protected readonly mergedCell =
+    'border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 align-top';
 
   /** How many columns the desk table has now — what an empty row spans. */
   protected readonly columnCount = computed(
@@ -519,7 +531,7 @@ export class VaultMovements {
   );
 
   protected readonly typeOptions = computed(() =>
-    MOVEMENT_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
+    labelledOptions(this.t, MOVEMENT_TYPES, 'vault.movementType'),
   );
 
   // ── Filters and order ────────────────────────────────────────────────

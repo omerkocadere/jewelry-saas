@@ -14,7 +14,7 @@ import { SUPPRESS_ERRORS } from '@core/interceptors';
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isAtLabel } from './sale-draft';
+import { isAtLabel, type LineLock } from './sale-draft';
 import { injectValuableQuote, valuableQuery } from './valuable-quote';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
@@ -160,11 +160,13 @@ async function open(
         goldCoinId,
         side: 'Sell',
         quoteIn: signal<DisplayCurrency>('TRY'),
-        rateLockId: lockId,
-        lockOpening,
-        lockExpired,
-        lockNeeded: () => lockAsks++,
-        lockRefused: (id) => refused.push(id),
+        lock: signal<LineLock>({
+          id: lockId,
+          opening: lockOpening,
+          expired: lockExpired,
+          need: () => void lockAsks++,
+          refuse: (id) => void refused.push(id),
+        }),
       },
       { value: price, dirty, set: (next) => price.set(next) },
     ),

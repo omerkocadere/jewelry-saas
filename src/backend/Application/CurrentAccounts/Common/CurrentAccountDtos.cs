@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Sales.Invoicing.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
@@ -46,36 +46,6 @@ public sealed record CurrentAccountEntryDto(
     int? VaultId,
     string? VaultName,
     SaleInvoiceBadgeDto? Invoice
-);
-
-/// <summary>One line of an account statement, in the columns a Turkish ledger prints.</summary>
-public sealed record StatementLineDto(
-    DateTimeOffset OccurredAt,
-    CurrentAccountEntryType EntryType,
-    string? Description,
-    string ActorFullName,
-    decimal Debit,
-    decimal Credit,
-    decimal RunningBalance
-);
-
-/// <summary>An account statement (cari ekstre) for one unit over one period.</summary>
-/// <param name="OpeningBalance">Devir — where the account stood before the first line.</param>
-/// <remarks>
-/// <c>OpeningBalance + TotalDebit − TotalCredit = ClosingBalance</c>. That line is what lets the
-/// customer check the page by hand, which is what the page is for.
-/// </remarks>
-public sealed record CurrentAccountStatementDto(
-    int CounterpartyId,
-    string CounterpartyFullName,
-    SettlementUnit Unit,
-    DateTimeOffset From,
-    DateTimeOffset To,
-    decimal OpeningBalance,
-    IReadOnlyList<StatementLineDto> Lines,
-    decimal TotalDebit,
-    decimal TotalCredit,
-    decimal ClosingBalance
 );
 
 /// <summary>Outstanding debt split by how long it has been outstanding.</summary>

@@ -1,6 +1,6 @@
 <!-- Stacked on a phone, where two number pads on one row are two targets nobody hits; side by side
      from `sm` up. Par money has no price beside it, so the amount takes the whole row. -->
-<div class="grid grid-cols-1 gap-4" [class.sm:grid-cols-2]="!pricedAtPar()">
+<div class="grid grid-cols-1 gap-4" [class.sm:grid-cols-2]="!quote().pricedAtPar()">
   <div class="flex flex-col gap-2">
     <p-floatlabel variant="on">
       <!-- `currency` mode when the quantity is banknotes, so the box says which ones. A cash line
@@ -38,7 +38,7 @@
     }
   </div>
 
-  @if (!pricedAtPar()) {
+  @if (!quote().pricedAtPar()) {
     <div class="flex flex-col gap-2">
       <!-- Which figure the seller is about to type, said before they type it. Two full-width segments
            at 375 px, at the control's own size.
@@ -105,23 +105,23 @@
            in its tone, with its icon. The way out is outside this dialog: the bar's "Kuru yenile"
            over a basket with lines in it, and on an empty one simply opening the line again, which
            takes a new lock. -->
-      @if (isLapsed()) {
+      @if (quote().isLapsed()) {
         <p class="text-accent-warn flex items-center gap-1.5 text-sm font-medium">
           <i class="pi pi-clock" aria-hidden="true"></i>
           {{ t('rate.lockExpired') }}
         </p>
-      } @else if (quoteFailed()) {
+      } @else if (quote().failed()) {
         <!-- The price could not be read — its ask failed, or the lock it would be asked on would
              not open — which is not "no rate": said as a failed load is said everywhere, with the
              retry in it. The box above is still there to type in. "Kur yok" below is left for a
              server that answered that nothing quotes this. -->
-        <app-load-error [message]="t('sale.quoteFailed')" (retry)="retryQuote.emit()" />
+        <app-load-error [message]="t('sale.quoteFailed')" (retry)="quote().retry()" />
       } @else {
         <p class="text-muted-color text-sm">
-          @if (isQuoting()) {
+          @if (quote().isQuoting()) {
             {{ t('sale.quoting') }}
-          } @else if (rate() !== null) {
-            {{ t('sale.marketRate') }}: {{ rate() | settlement: currency() }}
+          } @else if (quote().rate() !== null) {
+            {{ t('sale.marketRate') }}: {{ quote().rate() | settlement: currency() }}
           } @else {
             {{ t('sale.noQuote') }}
           }

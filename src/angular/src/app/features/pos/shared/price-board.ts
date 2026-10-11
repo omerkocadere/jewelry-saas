@@ -1,4 +1,4 @@
-import { computed, inject, linkedSignal, signal, untracked, type Signal } from '@angular/core';
+import { computed, inject, linkedSignal, untracked, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type {
   BoardPriceDto,
@@ -9,14 +9,14 @@ import type {
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
-import { reportingRefusal } from '@shared/pricing/rate-lock';
+import { reportingRefusal, type RateLockHolder } from '@shared/pricing/rate-lock';
 import {
   isPricedAtPar,
   isSameValuable,
   type ValuablePrices,
   type ValuableRef,
 } from '@shared/valuables/valuable';
-import { tap } from 'rxjs/operators';
+import { failedAsk } from './failed-ask';
 
 /**
  * Reads a board answer as prices.
@@ -112,14 +112,24 @@ export interface PriceBoardParams {
    * asked.
    */
   readonly active: Signal<boolean>;
-  /**
-   * The basket's live rate lock, or null while it has none to price on. The board is asked on it,
-   * and not asked at all without one — see {@link boardQuestion}.
-   */
-  readonly rateLockId: Signal<string | null>;
-  /** Told when the server no longer knows the lock the board was asked on. */
-  readonly lockRefused: (rateLockId: string) => void;
+  /** The basket's rate lock as the board is shown it — see {@link BoardLock}. */
+  readonly lock: Signal<BoardLock>;
 }
+
+/**
+ * The basket's rate lock as a tray's board is shown it — `SaleDraft.rateLock`, handed on as it is,
+ * and no more of it than a board uses.
+ *
+ * <p><b>`liveId` — the basket's live rate lock, or null while it has none to price on.</b> The
+ * board is asked on it, and not asked at all without one — see {@link boardQuestion}. Read off the
+ * holder where it stands, so a tap is never priced on a lock the basket left a moment ago and a
+ * pass has not yet said so.</p>
+ *
+ * <p><b>`refuse(id)` — told when the server no longer knows the lock the board was asked on.</b>
+ * Said to the lock itself: it used to leave the tray as an output for the screen to carry to the
+ * basket, once per tray.</p>
+ */
+export type BoardLock = Pick<RateLockHolder, 'liveId' | 'refuse'>;
 
 export interface PriceBoard extends ValuablePrices {
   /**
@@ -171,12 +181,11 @@ export interface PriceBoard extends ValuablePrices {
 export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const valuations = inject(ValuationsService);
 
-  // The question whose last finished ask failed, or undefined. Written as an ask finishes, off
-  // the request itself, rather than read from the resource's status. The question cannot ask the
-  // resource anything without going in a circle — the resource is built from it. And a verdict
-  // worked out from the status when somebody looks is only as old as the last look: read for the
-  // first time over another lock's first load, it carried the failure of the lock before.
-  const failedAsk = signal<GetPriceBoardParams | undefined>(undefined);
+  // Which question's last finished ask failed — `failedAsk` says why it is written as an ask
+  // finishes. Here there is one reason more: the question below is asked what came of the one
+  // before it, and it cannot ask the resource that without going in a circle — the resource is
+  // built from it.
+  const asks = failedAsk<GetPriceBoardParams>();
 
   // A signal of its own rather than the resource's inline `params`, and a linked one: what is
   // asked now depends on what was asked before. Read inline, `active` would make every tray
@@ -186,7 +195,7 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
     source: () => ({
       side: params.side(),
       quoteIn: params.quoteIn(),
-      rateLockId: params.rateLockId(),
+      rateLockId: params.lock().liveId(),
       trayOpen: params.active(),
     }),
     computation: (wanted, previous) =>
@@ -196,7 +205,7 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
           question: previous.value,
           trayOpen: previous.source.trayOpen,
           // Untracked: a failure landing is no reason to ask anything.
-          failed: previous.value !== undefined && untracked(failedAsk) === previous.value,
+          failed: untracked(() => asks.isOf(previous.value)),
         },
       ),
   });
@@ -204,12 +213,10 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const board = rxResource({
     params: question,
     stream: ({ params: query }) =>
-      valuations
-        .getPriceBoard(query, suppressErrors())
-        .pipe(
-          reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
-          tap({ next: () => failedAsk.set(undefined), error: () => failedAsk.set(query) }),
-        ),
+      valuations.getPriceBoard(query, suppressErrors()).pipe(
+        reportingRefusal<BoardPriceDto[]>((id) => params.lock().refuse(id), query.RateLockId),
+        asks.following(query),
+      ),
   });
 
   // A failed board reads as no answer — every tap opening the dialog — rather than throwing from
@@ -221,11 +228,7 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   // A verdict is about one ask. The tray's own retry asks that very question again, so it goes on
   // reading as failed until the retry lands — the notice does not blink out for the length of it.
   // Another lock's question, or the same one asked anew as a tray opens again, has not failed.
-  const failed = computed(() => {
-    const asked = question();
-
-    return asked !== undefined && failedAsk() === asked;
-  });
+  const failed = computed(() => asks.isOf(question()));
 
   return {
     priceOf: (ref: ValuableRef) => prices().priceOf(ref),

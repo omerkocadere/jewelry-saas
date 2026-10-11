@@ -8,11 +8,10 @@ import type {
   TenantReportDto,
 } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
-import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
-import { EarningsPanel } from '@features/pos/day-summary/earnings-panel/earnings-panel';
+import { EarningsPanel } from '@shared/earnings/earnings-panel/earnings-panel';
 import { metalsTraded } from '../metals-traded';
 import { PeriodBreakdown } from '../period-breakdown/period-breakdown';
 import { PeriodChart } from '../period-chart/period-chart';
@@ -21,7 +20,7 @@ import { PeriodTable } from '../period-table/period-table';
 import { toUtcDate } from '../report-day';
 import { intakePoints, PulsePeriod, pulseWindow, salesPoints, sumRange } from '../sales-calendar';
 import { SelectorField } from '../selector-field';
-import { labelledOptions } from '../selectors';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { SoldItems } from '../sold-items/sold-items';
 
 /**
@@ -87,7 +86,6 @@ export class PeriodPanel {
   readonly live = input.required<boolean>();
 
   private readonly reports = inject(ReportsService);
-  private readonly lookup = inject(LookupData);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
@@ -105,11 +103,16 @@ export class PeriodPanel {
   /** Derived once and handed to the table and the chart, which fold the same series. */
   protected readonly soldPoints = computed(() => salesPoints(this.sales().daily));
 
-  /** A metal the shop does not sell gets no column and no button — see {@link metalsTraded}. */
-  private readonly metals = computed(() => metalsTraded(this.sales(), this.inventory()));
-
-  protected readonly hasGold = computed(() => this.metals().gold);
-  protected readonly hasSilver = computed(() => this.metals().silver);
+  /**
+   * A metal the shop does not sell gets no column and no button — see {@link metalsTraded}.
+   *
+   * Equal by value: the rule answers with a new object for every report it is asked about, and a
+   * refreshed report that sells the same metals is no change to the table's columns or to the
+   * measure the chart was left on.
+   */
+  protected readonly metals = computed(() => metalsTraded(this.sales(), this.inventory()), {
+    equal: (a, b) => a.gold === b.gold && a.silver === b.silver,
+  });
 
   // ============================================================
   // The period's days
@@ -127,6 +130,12 @@ export class PeriodPanel {
 
     return { from: starts[this.period()], to: starts.day };
   });
+
+  /**
+   * The same period as day numbers — what the two folds below cut a daily series on. The dates of
+   * {@link window} are what the requests ask for; these are what the arithmetic adds over.
+   */
+  private readonly range = computed(() => pulseWindow(this.period(), this.sales().periodStarts));
 
   /**
    * What the period is called on every block of the page — one owner, so no two cards can name it two
@@ -154,9 +163,7 @@ export class PeriodPanel {
   protected readonly intake = computed(() => {
     const added = this.inventory()?.dailyAdded;
 
-    return added === undefined
-      ? null
-      : sumRange(intakePoints(added), pulseWindow(this.period(), this.sales().periodStarts));
+    return added === undefined ? null : sumRange(intakePoints(added), this.range());
   });
 
   // ============================================================
@@ -171,9 +178,7 @@ export class PeriodPanel {
    * How many pieces the figures above count for the period — handed to the table of sold lines, which
    * prints it under its title: a line of two çeyrek is one row there and two pieces here.
    */
-  protected readonly soldCount = computed(
-    () => sumRange(this.soldPoints(), pulseWindow(this.period(), this.sales().periodStarts)).count,
-  );
+  protected readonly soldCount = computed(() => sumRange(this.soldPoints(), this.range()).count);
 
   private readonly soldItems = viewChild(SoldItems);
 
@@ -183,8 +188,14 @@ export class PeriodPanel {
 
   // Toast suppressed on every request below: each failure is shown where its figures would have
   // been, and without this the same failure would reach the reader twice.
+  //
+  // Both read the period as its dates, one string at a time, and never `window()` or the report
+  // itself. This panel stays on screen through a refresh and is handed a new report cut on the same
+  // days: read as strings, nothing here has changed and the reload the header asked for is the only
+  // request. Read as an object — a new one for every report — the report landing would be a change
+  // of question: the figures on screen dropped, that reload aborted, and a second request sent.
   private readonly profitResource = rxResource({
-    params: () => ({ ...this.window(), storeId: this.storeId() }),
+    params: () => ({ from: this.from(), to: this.to(), storeId: this.storeId() }),
     stream: ({ params }) =>
       this.reports.getProfitReport(
         {
@@ -206,21 +217,17 @@ export class PeriodPanel {
    */
   protected readonly isEmptyPeriod = computed(() => this.profit()?.totals.documentCount === 0);
 
-  /** Store names for the earnings ranking, which travels as ids so a renamed branch still reads right. */
-  protected readonly stores = computed(
-    () => new Map(this.lookup.stores().map((store) => [store.id, store.name])),
-  );
-
   // ============================================================
   // What was invoiced
   // ============================================================
 
   // All three periods ride one response, so the selector issues no request here — only the day does,
-  // read by the server exactly as the sales report's is.
+  // read by the server exactly as the sales report's is. `to()` is that day: every period ends on
+  // the day the report was read as of.
   private readonly invoiceResource = rxResource({
     params: () => ({
       storeId: this.storeId(),
-      asOf: this.live() ? undefined : this.sales().periodStarts.day,
+      asOf: this.live() ? undefined : this.to(),
     }),
     stream: ({ params }) =>
       this.reports.getInvoicePulse(

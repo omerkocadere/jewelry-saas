@@ -40,6 +40,11 @@ public sealed record GetAiStudioInspirationsQuery
         IQuery<PaginatedList<AiStudioInspirationDto>>,
         ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("sortOrder", "title", "useCount", "created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     /// <summary>Narrow to one creative direction (scene). Null = every scene. Combines with the view.</summary>
     public string? CreativeDirectionKey { get; init; }
 
@@ -82,25 +87,25 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
         // A caller-supplied sort replaces the default outright rather than layering on top of it — chaining a
         // second OrderBy would leave the default's keys trailing in the SQL and quietly outrank nothing.
         IQueryable<AiStudioInspiration> ordered = !string.IsNullOrWhiteSpace(request.OrderBy)
-            ? filtered.OrderBy(request.OrderBy)
+            ? filtered.OrderBy(request.OrderBy, GetAiStudioInspirationsQuery.Sorts)
             : request.View switch
-        {
-            // Most recently starred first — "what I just saved", not "what everyone uses".
-            AiStudioInspirationView.Favorites => filtered
-                .OrderByDescending(i =>
-                    favoriteIds.Where(f => f.InspirationId == i.Id).Select(f => f.FavoritedAt).FirstOrDefault()
-                )
-                .ThenByDescending(i => i.Id),
+            {
+                // Most recently starred first — "what I just saved", not "what everyone uses".
+                AiStudioInspirationView.Favorites => filtered
+                    .OrderByDescending(i =>
+                        favoriteIds.Where(f => f.InspirationId == i.Id).Select(f => f.FavoritedAt).FirstOrDefault()
+                    )
+                    .ThenByDescending(i => i.Id),
 
-            // The curator's order, nothing above it. This is the view that keeps the gallery from ossifying:
-            // a most-used ordering feeds on itself, so a newly curated look would otherwise start at zero uses
-            // and never be seen. Promotion writes new rows at position 1, so this leads with the newest.
-            AiStudioInspirationView.Newest => filtered.OrderBy(i => i.SortOrder).ThenByDescending(i => i.Id),
+                // The curator's order, nothing above it. This is the view that keeps the gallery from ossifying:
+                // a most-used ordering feeds on itself, so a newly curated look would otherwise start at zero uses
+                // and never be seen. Promotion writes new rows at position 1, so this leads with the newest.
+                AiStudioInspirationView.Newest => filtered.OrderBy(i => i.SortOrder).ThenByDescending(i => i.Id),
 
-            // Most-used first, with the curator's order breaking the ties — which is where it does its work,
-            // since everything freshly promoted sits at zero uses together.
-            _ => filtered.OrderByDescending(i => i.UseCount).ThenBy(i => i.SortOrder).ThenByDescending(i => i.Id),
-        };
+                // Most-used first, with the curator's order breaking the ties — which is where it does its work,
+                // since everything freshly promoted sits at zero uses together.
+                _ => filtered.OrderByDescending(i => i.UseCount).ThenBy(i => i.SortOrder).ThenByDescending(i => i.Id),
+            };
 
         var paged = await ordered
             .Select(i => new AiStudioInspirationDto

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -104,5 +105,67 @@ public class SaleInvoiceRulesTests
             InvoicingErrors.SaleCounterpartyRequired,
             SaleInvoiceRules.Refusal(everythingWrong with { Status = SaleDocumentStatus.Completed })
         );
+    }
+
+    // ── The header half, as the fiş list's query runs it ──────────────────────
+
+    public static TheoryData<SaleDocumentStatus, bool, DisplayCurrency> EveryHeader()
+    {
+        var headers = new TheoryData<SaleDocumentStatus, bool, DisplayCurrency>();
+
+        foreach (var status in Enum.GetValues<SaleDocumentStatus>())
+        {
+            foreach (var currency in Enum.GetValues<DisplayCurrency>())
+            {
+                headers.Add(status, true, currency);
+                headers.Add(status, false, currency);
+            }
+        }
+
+        return headers;
+    }
+
+    /// <summary>
+    /// The list reads lines only for the fişler <see cref="SaleInvoiceRules.HeaderAllows"/> lets through, so that
+    /// predicate and the rule have to agree on every header there is. Stricter than the rule, it would take the
+    /// offer to invoice away from a fiş the issue would accept; looser, it only reads lines it did not need. Held
+    /// over the enums themselves, so a status or a currency added later is asked of both.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EveryHeader))]
+    public void WhatTheHeaderAllowsInAQuery_IsWhatTheRuleAllowsOfThatHeader(
+        SaleDocumentStatus status,
+        bool hasCounterparty,
+        DisplayCurrency currency
+    )
+    {
+        var at = new DateTimeOffset(2026, 10, 6, 9, 0, 0, TimeSpan.Zero);
+        var fis = SaleDocument.Complete(
+            "2026-00001",
+            storeId: 1,
+            vaultId: 1,
+            counterpartyId: hasCounterparty ? 5 : null,
+            currency,
+            SaleKind.Gold,
+            items: [],
+            tenders: [],
+            LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
+            new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
+            new SaleDocumentContext(at, null, "Ayşe")
+        );
+
+        if (status == SaleDocumentStatus.Cancelled)
+            fis.Cancel(at, userId: null, "Ayşe");
+
+        Assert.Equal(status, fis.Status);
+
+        // The lines of a plain sale, so nothing but the header is left to refuse it.
+        var asAPlainSale = SaleInvoiceFacts.Of(fis) with
+        {
+            ItemKinds = [Piece],
+            TenderKinds = [ValuableKind.Cash],
+        };
+
+        Assert.Equal(SaleInvoiceRules.Refusal(asAPlainSale) is null, SaleInvoiceRules.HeaderAllows.Compile()(fis));
     }
 }

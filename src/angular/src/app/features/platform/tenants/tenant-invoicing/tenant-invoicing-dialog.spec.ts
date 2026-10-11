@@ -16,6 +16,8 @@ const GOLDMAN = { id: 7, name: 'Goldman' };
 /** A tenant on the counter's and the online orders' plan, in the demo, with no account yet. */
 const FRESH: TenantInvoicingDto = {
   mode: 'Simulation',
+  // With no account, the demo is the only place its invoices may be moved to.
+  selectableModes: ['Simulation'],
   payFlexAccount: null,
   liveAllowed: false,
   sellsAtCounter: true,
@@ -29,6 +31,7 @@ const FRESH: TenantInvoicingDto = {
 const WITH_TEST_ACCOUNT: TenantInvoicingDto = {
   ...FRESH,
   mode: 'PayFlexTest',
+  selectableModes: ['Simulation', 'PayFlexTest'],
   payFlexAccount: {
     environment: 'Test',
     institutionId: 1000,
@@ -117,7 +120,7 @@ describe('TenantInvoicingDialog', () => {
     expect(el.textContent).toContain('1000');
   });
 
-  it('offers a PayFlex mode only with an account for its environment, and live only where the server allows it', async () => {
+  it('offers the modes the server says a change would be accepted to, and no other', async () => {
     const without = await render(FRESH);
     expect(without.page.modeOptions()).toEqual([
       expect.objectContaining({ value: 'Simulation', disabled: false }),
@@ -133,6 +136,47 @@ describe('TenantInvoicingDialog', () => {
       // A test account is not a live one.
       expect.objectContaining({ value: 'PayFlexLive', disabled: true }),
     ]);
+  });
+
+  it('reads the list and not the account: a mode the account alone would suggest stays shut', async () => {
+    // A live account on a server that says live may be chosen, and one that says it may not — the same
+    // account and the same `liveAllowed` either way. The dialog used to work the answer out of those two.
+    const live = { ...WITH_TEST_ACCOUNT.payFlexAccount!, environment: 'Live' as const };
+
+    const open = await render({
+      ...WITH_TEST_ACCOUNT,
+      mode: 'Simulation',
+      liveAllowed: true,
+      payFlexAccount: live,
+      selectableModes: ['Simulation', 'PayFlexLive'],
+    });
+    expect(open.page.modeOptions().map((option) => option.disabled)).toEqual([false, true, false]);
+    TestBed.resetTestingModule();
+
+    const shut = await render({
+      ...WITH_TEST_ACCOUNT,
+      mode: 'Simulation',
+      liveAllowed: true,
+      payFlexAccount: live,
+      selectableModes: ['Simulation'],
+    });
+    expect(shut.page.modeOptions().map((option) => option.disabled)).toEqual([false, true, true]);
+  });
+
+  it('keeps the tenant’s own mode shown as picked where it could not be picked afresh', async () => {
+    // A live shop on a server that issues no live invoices: it is in a mode nothing may be moved to.
+    const { page, fixture } = await render({
+      ...WITH_TEST_ACCOUNT,
+      mode: 'PayFlexLive',
+      selectableModes: ['Simulation', 'PayFlexTest'],
+    });
+
+    expect(page.modeOptions()).toEqual([
+      expect.objectContaining({ value: 'Simulation', disabled: false }),
+      expect.objectContaining({ value: 'PayFlexTest', disabled: false }),
+      expect.objectContaining({ value: 'PayFlexLive', disabled: true }),
+    ]);
+    expect((fixture.componentInstance as unknown as { mode(): string }).mode()).toBe('PayFlexLive');
   });
 
   it('moves the named tenant to the mode picked, at once while its automatic run is off', async () => {

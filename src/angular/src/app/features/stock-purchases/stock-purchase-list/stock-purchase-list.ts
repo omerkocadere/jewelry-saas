@@ -13,8 +13,6 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { CounterpartyStanding } from '@shared/counterparties/counterparty-standing/counterparty-standing';
-import { SupplierSelect } from '@shared/counterparties/supplier-select/supplier-select';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
@@ -27,13 +25,16 @@ import {
   UserName,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { CounterpartyStanding } from '../counterparty-standing/counterparty-standing';
 import { StockPurchaseDialog } from '../stock-purchase-dialog/stock-purchase-dialog';
+import { SupplierSelect } from '../supplier-select/supplier-select';
 
 interface PurchaseFilters {
   /** The supplier's card — an id, so the criteria stay flat; the picker's own entity rides beside it. */
@@ -120,10 +121,7 @@ export class StockPurchaseList {
   );
 
   protected readonly statusOptions = computed(() =>
-    (['Completed', 'Cancelled'] as const).map((value) => ({
-      value,
-      label: this.t(`stockPurchase.status.${value}`),
-    })),
+    labelledOptions(this.t, ['Completed', 'Cancelled'] as const, 'stockPurchase.status'),
   );
 
   constructor() {

@@ -136,7 +136,12 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
         }
 
         await using var context = fixture.CreateContext();
-        var handler = new GetSalesReportQueryHandler(context, new FakeCurrentUser(), new FixedTimeProvider(Now));
+        var handler = new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
 
         return (await handler.Handle(new GetSalesReportQuery(), CancellationToken.None)).Value;
     }
@@ -161,7 +166,12 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
         await ReadAsync(MidMorning, AfterLocalMidnight);
 
         await using var context = fixture.CreateContext();
-        var handler = new GetSalesReportQueryHandler(context, new FakeCurrentUser(), new FixedTimeProvider(Now));
+        var handler = new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
         var report = (
             await handler.Handle(new GetSalesReportQuery(AsOf: new DateOnly(2026, 9, 15)), CancellationToken.None)
         ).Value;

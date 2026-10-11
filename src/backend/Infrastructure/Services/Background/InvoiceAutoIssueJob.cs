@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.Storage;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
+using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -39,8 +40,12 @@ public sealed class InvoiceAutoIssueJob(
 
     public const string RecurringJobId = "marketplace-invoice-auto";
 
-    /// <summary>Every five minutes: an order paid now is invoiced within five, plus the shop's own queue of them.</summary>
-    public const string Schedule = "*/5 * * * *";
+    /// <summary>
+    /// Every turn of the run — five minutes: an order paid now is invoiced within five, plus the shop's own queue of
+    /// them. Written from <see cref="InvoicingSettings.AutoIssueEvery"/>, which is also what the settings screen's "the
+    /// run is not running" is judged by, so the schedule cannot be changed here and leave that verdict on the old one.
+    /// </summary>
+    public static readonly string Schedule = $"*/{InvoicingSettings.AutoIssueEvery.Minutes} * * * *";
 
     /// <summary>Hands each shop with work its own job. The server's <see cref="InvoicingOptions.AutoIssueEnabled"/> stops every shop.</summary>
     public async Task DispatchAsync(CancellationToken cancellationToken)

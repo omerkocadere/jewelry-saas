@@ -58,24 +58,3 @@ export function toUtcDate(day: string): Date {
 export function shiftDay(day: string, days: number): string {
   return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 }
-
-/**
- * A day as the calendar control wants it: midnight on that calendar date in the reader's own zone.
- *
- * The picker draws and returns local dates, and the report counts UTC days. What crosses between
- * them is the date on the face of the calendar and nothing else — built from its parts, so the 3rd
- * is the 3rd in Istanbul and in Lisbon. `new Date('2026-10-03')` is UTC midnight, which west of
- * Greenwich is still the 2nd.
- */
-export function toPickerDate(day: string): Date {
-  const [year, month, date] = day.split('-').map(Number);
-
-  return new Date(year, month - 1, date);
-}
-
-/** The calendar date a picked `Date` shows, read off its local parts — the inverse of {@link toPickerDate}. */
-export function fromPickerDate(picked: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-
-  return `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}`;
-}

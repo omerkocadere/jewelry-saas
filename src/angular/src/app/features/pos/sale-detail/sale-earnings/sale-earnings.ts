@@ -7,7 +7,7 @@ import {
   formattedLegTotals,
   type LegRow,
 } from '@shared/legs/leg-rows';
-import { compareEarningUnits, EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
+import { byEarningUnit, EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { Explain, type ShownEarning } from '@shared/ui';
 
 /**
@@ -78,17 +78,15 @@ export class SaleEarnings {
   protected readonly fixedCost = computed(() => {
     const sides = fixedCostTotals(this.rows()) ?? [];
 
-    return [...this.profits()]
-      .sort((a, b) => compareEarningUnits(a.unit, b.unit))
-      .map((profit) => {
-        const side = sides.find((s) => s.currency === profit.unit);
+    return byEarningUnit(this.profits()).map((profit) => {
+      const side = sides.find((s) => s.currency === profit.unit);
 
-        return {
-          unit: profit.unit,
-          cost: side?.cost ?? null,
-          sale: side?.sale ?? null,
-          profit: profit.amount,
-        };
-      });
+      return {
+        unit: profit.unit,
+        cost: side?.cost ?? null,
+        sale: side?.sale ?? null,
+        profit: profit.amount,
+      };
+    });
   });
 }

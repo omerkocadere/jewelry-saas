@@ -12,7 +12,7 @@ import { ResetOnDialogClose } from './reset-on-dialog-close';
 // `'../../../shared/forms'`: that file alone stopped erroring, the other six did not.
 export { FieldError } from './field-error';
 export { ResetOnDialogClose } from './reset-on-dialog-close';
-export { submitToApi } from './submit-to-api';
+export { submitForBody, submitToApi } from './submit-to-api';
 export { injectBoundRefusal, type NumberBounds } from './bound-refusal';
 
 export {

@@ -1,7 +1,6 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import type {
   GetInvoicesParams,
@@ -15,9 +14,10 @@ import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
+import { SettlementPipe } from '@shared/money';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
-import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-presets';
-import { formatDay } from '@shared/utils/date-range';
+import { datePresetOptions, presetWindow, type ListPreset } from '@shared/utils/date-presets';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -25,9 +25,6 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-
-/** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
-type InvoicePreset = DatePreset | 'all';
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {
@@ -48,19 +45,18 @@ interface InvoiceRow {
 @Component({
   selector: 'app-invoice-list',
   imports: [
-    CurrencyPipe,
     DatePipe,
     Card,
     DatePicker,
     EmptyState,
     FilterPanel,
     FloatLabel,
-    FormsModule,
     InfiniteScroll,
     InfiniteScrollFooter,
     PageHeader,
     Select,
     SelectButton,
+    SettlementPipe,
     TableModule,
     TableStateDirective,
     Tag,
@@ -90,7 +86,13 @@ export class InvoiceList {
   private readonly criteria = signal(InvoiceList.defaults());
 
   /** Every invoice, not today's: the list is where an owner goes to find one, and the history stays in reach. */
-  protected readonly preset = signal<InvoicePreset>('all');
+  private readonly preset = signal<ListPreset>('all');
+
+  /**
+   * The period's own Signal Form, rather than an `ngModel`: the picker sits inside the filter
+   * `<form>`, and `FormsModule` would attach its own `NgForm` to that element beside `FormRoot`.
+   */
+  protected readonly presetForm = form(this.preset);
 
   protected readonly filterForm = form(this.criteria);
 
@@ -101,11 +103,10 @@ export class InvoiceList {
   protected readonly isCustom = computed(() => this.preset() === 'custom');
 
   protected readonly statusOptions = computed(() =>
-    (['Issued', 'Sent', 'Pending', 'Failed', 'Unissuable', 'InvoicedElsewhere'] as const).map(
-      (value) => ({
-        value,
-        label: this.t(`invoicing.status.${value}`),
-      }),
+    labelledOptions(
+      this.t,
+      ['Issued', 'Sent', 'Pending', 'Failed', 'Unissuable', 'InvoicedElsewhere'] as const,
+      'invoicing.status',
     ),
   );
 
@@ -115,25 +116,8 @@ export class InvoiceList {
   );
 
   protected readonly sourceOptions = computed(() =>
-    (['SaleDocument', 'ChannelOrder'] as const).map((value) => ({
-      value,
-      label: this.t(`invoices.source.${value}`),
-    })),
+    labelledOptions(this.t, ['SaleDocument', 'ChannelOrder'] as const, 'invoices.source'),
   );
-
-  private static window(
-    preset: InvoicePreset,
-    from: Date | null | undefined,
-    to: Date | null | undefined,
-  ): { From?: string; To?: string } {
-    if (preset === 'all') return {};
-    if (preset === 'custom') return { From: formatDay(from), To: formatDay(to) };
-
-    const today = new Date();
-    const range = rangeOf(preset, today, { from: from ?? today, to: to ?? today });
-
-    return { From: formatDay(range.from), To: formatDay(range.to) };
-  }
 
   constructor() {
     // Accumulate only on the phone: the cards scroll, the desk table pages.
@@ -146,7 +130,7 @@ export class InvoiceList {
           ...page,
           Status: f.status ?? undefined,
           Source: f.source ?? undefined,
-          ...InvoiceList.window(this.preset(), f.from, f.to),
+          ...presetWindow(this.preset(), f.from, f.to),
         }),
         fetch: (params) => this.api.getInvoices(params),
       });

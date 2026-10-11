@@ -123,9 +123,10 @@ describe('QuickSaleDialog', () => {
 
   /**
    * What the piece costs on each lock, as "anlık fiyat" reads it — swapped by a test. The first lock
-   * prices it at {@link LIVE_PRICE} and every later one at {@link LIVE_PRICE_MOVED}.
+   * prices it at {@link LIVE_PRICE} and every later one at {@link LIVE_PRICE_MOVED}. Null is the
+   * server's own answer for a piece nothing prices on that lock.
    */
-  let livePriceOn: (rateLockId: string) => Observable<{ price: number }>;
+  let livePriceOn: (rateLockId: string) => Observable<{ price: number | null }>;
 
   beforeEach(() => {
     livePriceOn = (rateLockId) =>
@@ -346,7 +347,7 @@ describe('QuickSaleDialog', () => {
     });
 
     it('drops the notice that nothing prices the piece once the seller types a price', async () => {
-      livePriceOn = () => of({ price: 0 });
+      livePriceOn = () => of({ price: null });
       const { dialog, flush, box, tapLivePrice } = await open(sold);
 
       await tapLivePrice();

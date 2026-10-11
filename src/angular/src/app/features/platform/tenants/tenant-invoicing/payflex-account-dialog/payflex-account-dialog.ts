@@ -17,7 +17,7 @@ import type {
 import { TenantInvoicingService } from '@core/api/tenant-invoicing/tenant-invoicing.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitForBody } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -25,7 +25,6 @@ import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
-import { tap } from 'rxjs';
 import { sellingWays } from '../selling-ways';
 
 interface AccountDraft {
@@ -82,9 +81,8 @@ export class PayFlexAccountDialog {
   /** The tenant's invoicing as the server now has it, with the account saved. */
   readonly saved = output<TenantInvoicingDto>();
 
-  private readonly ways = computed(() => sellingWays(this.invoicing()));
-  protected readonly counter = computed(() => this.ways().counter);
-  protected readonly online = computed(() => this.ways().online);
+  /** The ways the tenant sells: a prefix box for each, and the one a one-way tenant has to fill. */
+  protected readonly ways = computed(() => sellingWays(this.invoicing()));
 
   /** Seeded on every open from the saved account — the password never: it is typed again or not at all. */
   private readonly draft = linkedSignal<boolean, AccountDraft>({
@@ -117,15 +115,25 @@ export class PayFlexAccountDialog {
   protected readonly accountForm = form(
     this.draft,
     (path) => {
-      // Mirrors `SaveTenantPayFlexAccountCommandValidator`, which wants one e-Arşiv prefix at least and leaves
-      // which to the admin. Here the plan says which: a tenant that sells one way must give that way's, and
-      // one that sells both ways may leave either out — the server then says if neither was given. The
-      // prefixes' shape and the characters are the server's to police.
+      // What `SaveTenantPayFlexAccountCommandValidator` asks, off the same reading of the plan: a tenant that
+      // sells one way must give that way's e-Arşiv prefix, and one that sells both ways — or whose plan names
+      // neither — may leave either out, but not both. The server refuses each under the box it names
+      // (`counterEArchivePrefix` / `onlineEArchivePrefix`; "neither" is said on the counter's), and every one
+      // of those boxes is drawn for the tenant it can be said to — see `sellingWays`. The prefixes' shape and
+      // the characters are the server's to police.
       requiredWhenTouched(path.institutionId);
       requiredWhenTouched(path.username);
       requiredWhenTouched(path.password);
-      requiredWhen(path.counterEArchivePrefix, () => this.counter() && !this.online(), 'required');
-      requiredWhen(path.onlineEArchivePrefix, () => this.online() && !this.counter(), 'required');
+      requiredWhen(
+        path.counterEArchivePrefix,
+        () => this.ways().counter && !this.ways().online,
+        'required',
+      );
+      requiredWhen(
+        path.onlineEArchivePrefix,
+        () => this.ways().online && !this.ways().counter,
+        'required',
+      );
       requiredWhenTouched(path.eInvoicePrefix);
       maxLength(path.counterEArchivePrefix, 3);
       maxLength(path.onlineEArchivePrefix, 3);
@@ -147,13 +155,12 @@ export class PayFlexAccountDialog {
             senderAlias: draft.senderAlias.trim(),
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.api
-              .saveTenantPayFlexAccount(this.tenantId(), command, o)
-              .pipe(tap((invoicing) => this.saved.emit(invoicing))),
+          const sent = await submitForBody(field, (o) =>
+            this.api.saveTenantPayFlexAccount(this.tenantId(), command, o),
           );
-          if (failure) return failure;
+          if (sent.failure) return sent.failure;
 
+          this.saved.emit(sent.body);
           this.toast.success(this.t('tenantInvoicing.payflex.saved'));
           this.visible.set(false);
           return undefined;

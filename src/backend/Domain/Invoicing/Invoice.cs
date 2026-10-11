@@ -47,6 +47,22 @@ public enum InvoiceStatus
     InvoicedElsewhere = 6,
 }
 
+/// <summary>What an invoice's status says of the sale it is for.</summary>
+public static class InvoiceStatuses
+{
+    /// <summary>
+    /// Refused or unissuable: the sale still has no invoice, another attempt may be made, and the owner has something
+    /// to do.
+    /// </summary>
+    /// <remarks>
+    /// Asked of the status, not only of an invoice, because a screen that lists sales reads the status alone and never
+    /// the row. Said once: answered in two places, a status added tomorrow would be offered a second invoice by the one
+    /// that was not told.
+    /// </remarks>
+    public static bool IsUnresolved(this InvoiceStatus status) =>
+        status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
+}
+
 /// <summary>One attempt at invoicing a sale: what goes out, and through which PayFlex account.</summary>
 /// <param name="BuyerIsCompany">Billed to a tax number.</param>
 /// <param name="Carrier">Who carries an online order's goods; empty for a sale handed over at the counter.</param>
@@ -115,7 +131,8 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public string SourceNumber { get; private set; } = string.Empty;
 
     /// <summary>Where the sale was made — read off which of the two sources the row names.</summary>
-    public InvoiceSourceKind SourceKind => SaleDocumentId is null ? InvoiceSourceKind.ChannelOrder : InvoiceSourceKind.SaleDocument;
+    public InvoiceSourceKind SourceKind =>
+        SaleDocumentId is null ? InvoiceSourceKind.ChannelOrder : InvoiceSourceKind.SaleDocument;
 
     public InvoicingMode Mode { get; private set; }
 
@@ -266,7 +283,9 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public void Retry(InvoiceAttempt attempt)
     {
         if (!IsUnresolved)
-            throw new InvalidOperationException($"Only a refused or unissuable invoice is attempted again; this one is {Status}.");
+            throw new InvalidOperationException(
+                $"Only a refused or unissuable invoice is attempted again; this one is {Status}."
+            );
 
         Begin(attempt);
     }
@@ -344,7 +363,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>Refused or unissuable: the order still has no invoice, and the owner has something to do.</summary>
-    public bool IsUnresolved => Status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
+    public bool IsUnresolved => Status.IsUnresolved();
 
     /// <summary>The invoice was recorded on the order in the channel.</summary>
     /// <exception cref="InvalidOperationException">The invoice is for a fiş: there is no channel to record it in.</exception>

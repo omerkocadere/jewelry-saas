@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application.Products.Export;
 
-public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IProductFilter
+public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IOpenToSuperAdmin, IProductFilter
 {
     public string? ProductCode { get; init; }
     public string? ProductName { get; init; }
@@ -91,7 +91,8 @@ internal sealed class GetProductsExportQueryHandler(
         dbContext
             .Products.ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal)
-            .OrderBy("Created desc")
+            .OrderByDescending(p => p.Created)
+            .ThenByDescending(p => p.Id)
             .Take(ExportLimit)
             .AsNoTracking()
             .ProjectToType<ProductExportRow>();

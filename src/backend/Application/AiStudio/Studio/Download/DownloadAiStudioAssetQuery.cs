@@ -23,7 +23,10 @@ namespace KuyumSmart.Application.AiStudio.Studio.Download;
 /// and "their own assets" therefore means any tenant's — which is the intent. See the analytics guard below for
 /// the one thing that has to change because of it.</para>
 /// </summary>
-public sealed record DownloadAiStudioAssetQuery(int AssetId) : IQuery<AiStudioFileDownload>, ITenantScoped;
+public sealed record DownloadAiStudioAssetQuery(int AssetId)
+    : IQuery<AiStudioFileDownload>,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class DownloadAiStudioAssetQueryHandler(
     IApplicationDbContext dbContext,

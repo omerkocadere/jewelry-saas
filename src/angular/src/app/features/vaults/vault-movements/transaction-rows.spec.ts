@@ -423,7 +423,7 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({
       kindLabel: 'vaultMovements.kind.CurrentAccountEntry',
-      link: { route: ['/counterparties', 5, 'statement'], counterpart: 'Ahmet Yılmaz' },
+      link: { route: ['/counterparties', 5], counterpart: 'Ahmet Yılmaz' },
     });
   });
 

@@ -15,7 +15,7 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | ----------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------ |
 | Tenant-scoped command invalidating a **global** entry | The prefix makes it miss                    | `ICacheService.RemoveByTagAsync(tag)` in the handler    |
 | `CacheTags.All` in tenant-scoped `InvalidationTags`   | Prefixed to `t:42:all` — matches nothing    | `ICacheService.RemoveByTagAsync(CacheTags.All)` directly |
-| `ITenantScoped` + `TenantId == null` (SuperAdmin)     | Both behaviours skip entirely               | The manual pattern below                                |
+| `ITenantScoped` + `IOpenToSuperAdmin`, `TenantId == null` (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
 
 `All` is attached to every entry **without** a prefix, which is why it can't go through the pipeline.
 

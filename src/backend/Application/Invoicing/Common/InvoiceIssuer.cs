@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
-using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -24,12 +23,14 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// after it hold the invoice, so a button and the automatic run never answer for it at once.</para>
 /// <para><b>Live invoicing is checked here as well</b> as where the shop picks its mode: the test database is restored
 /// from production, and a shop's live mode — or a live invoice — arrives with it.</para>
+/// <para><b>The settings are not its own.</b> The shop's row is read by whoever calls, and what this server allows and
+/// the account's password are asked of <see cref="InvoicingSettingsService"/>, where every other reader asks them.</para>
 /// </remarks>
 public sealed class InvoiceIssuer(
     IApplicationDbContext context,
+    InvoicingSettingsService invoicingSettings,
     IPayFlexClient payFlex,
     IChannelInvoiceRecorder channel,
-    ISecretProtector protector,
     IInvoiceLock invoiceLock,
     IOptions<InvoicingOptions> options,
     TimeProvider timeProvider,
@@ -54,71 +55,30 @@ public sealed class InvoiceIssuer(
     /// </summary>
     public TimeSpan ArrivalGrace => options.Value.PayFlexTimeout + FilingTime;
 
-    /// <summary>The shop's settings, or null when it has never saved any.</summary>
-    public Task<InvoicingSettings?> SettingsAsync(int tenantId, CancellationToken cancellationToken) =>
-        context
-            .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
-
-    /// <summary>The shop's settings — the defaults, the demo with nothing set, when it never saved any.</summary>
-    public async Task<InvoicingSettings> SettingsOrDefaultAsync(int tenantId, CancellationToken cancellationToken) =>
-        await SettingsAsync(tenantId, cancellationToken) ?? new InvoicingSettings();
-
-    /// <summary>The order's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — or null.</summary>
+    /// <summary>
+    /// The order's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — for whoever
+    /// goes on to change it — or null.
+    /// </summary>
     public Task<Invoice?> FindForOrderAsync(
         int tenantId,
         MarketplaceChannel channel,
         string orderId,
         InvoicingMode mode,
         CancellationToken cancellationToken
-    ) =>
-        Of(tenantId, mode).FirstOrDefaultAsync(i => i.Channel == channel && i.ExternalOrderId == orderId, cancellationToken);
-
-    /// <summary>The fiş's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — or null.</summary>
-    public Task<Invoice?> FindForSaleAsync(int tenantId, int saleDocumentId, InvoicingMode mode, CancellationToken cancellationToken) =>
-        Of(tenantId, mode).FirstOrDefaultAsync(i => i.SaleDocumentId == saleDocumentId, cancellationToken);
+    ) => context.Invoices.OfShop(tenantId, mode).OfOrder(channel, orderId).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Refuses a sale that has its invoice, or one on its way — what <see cref="IssueAsync"/> would answer, for whoever
     /// asks before anything is figured.
     /// </summary>
-    public async Task<Result> EnsureNotInvoicedAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
+    public async Task<Result> EnsureNotInvoicedAsync(
+        InvoiceSource source,
+        InvoicingMode mode,
+        CancellationToken cancellationToken
+    ) =>
         await FindAsync(source, mode, cancellationToken) is { IsUnresolved: false } settled
             ? Result.Failure(Settled(settled))
             : Result.Success();
-
-    /// <summary>Refuses a live mode on a server that does not issue live invoices.</summary>
-    public Result EnsureAllowed(InvoicingMode mode) =>
-        mode == InvoicingMode.PayFlexLive && !options.Value.AllowLive
-            ? Result.Failure(InvoicingErrors.LiveLocked)
-            : Result.Success();
-
-    /// <summary>The shop's PayFlex account for <paramref name="mode"/>, its password opened.</summary>
-    public Result<PayFlexCredentials> OpenPayFlex(int tenantId, InvoicingSettings settings, InvoicingMode mode)
-    {
-        if (settings.PayFlexAccount is not { } account || account.Environment != InvoicingSettings.EnvironmentOf(mode))
-            return Result.Failure<PayFlexCredentials>(InvoicingErrors.PayFlexAccountMissing);
-
-        return protector.TryUnprotect(settings.PayFlexProtectedPassword!, InvoicingSettings.SecretPurpose(tenantId), out var password)
-            ? new PayFlexCredentials(account.Environment, account.InstitutionId, account.Username, password)
-            : Result.Failure<PayFlexCredentials>(InvoicingErrors.PayFlexCredentialsUnreadable);
-    }
-
-    /// <summary>
-    /// The PayFlex account <paramref name="invoice"/> went out through, its password opened — the only one whose answer
-    /// about it means anything. Another institution saved since has never heard of it, and saying so is not "never arrived".
-    /// </summary>
-    public Result<PayFlexCredentials> OpenPayFlex(int tenantId, InvoicingSettings settings, Invoice invoice)
-    {
-        var credentials = OpenPayFlex(tenantId, settings, invoice.Mode);
-        if (credentials.IsFailure)
-            return credentials;
-
-        return credentials.Value.InstitutionId == invoice.PayFlexInstitutionId
-            ? credentials
-            : Result.Failure<PayFlexCredentials>(InvoicingErrors.PayFlexAccountChanged);
-    }
 
     /// <summary>
     /// Invoices <paramref name="source"/> in the shop's mode. A refusal comes back as an error and is kept on the row. No
@@ -138,7 +98,7 @@ public sealed class InvoiceIssuer(
         CancellationToken cancellationToken
     )
     {
-        if (EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
+        if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<Invoice>(locked.Error);
 
         // Left unresolved, the row found is this mode's own: another mode's is found only while it stands.
@@ -153,7 +113,10 @@ public sealed class InvoiceIssuer(
         // The buyer as PayFlex will hear of them, from the first question on — whether they take e-Fatura — to the
         // invoice: in its test environment, nobody a TCKN names.
         var draft = InvoicingSettings.EnvironmentOf(settings.Mode) is { } environment
-            ? figured.Value with { Buyer = PayFlexInvoiceComposer.BuyerFor(figured.Value.Buyer, environment) }
+            ? figured.Value with
+            {
+                Buyer = PayFlexInvoiceComposer.BuyerFor(figured.Value.Buyer, environment),
+            }
             : figured.Value;
 
         var route = await RouteAsync(settings, source, draft.Buyer, cancellationToken);
@@ -172,7 +135,9 @@ public sealed class InvoiceIssuer(
             draft.Plan,
             settings.Seller,
             // Nothing is shipped from the counter: only an order's invoice names who carried it.
-            source.Kind == InvoiceSourceKind.ChannelOrder ? settings.Carrier : new ShippingCarrier(),
+            source.Kind == InvoiceSourceKind.ChannelOrder
+                ? settings.Carrier
+                : new ShippingCarrier(),
             credentials?.InstitutionId,
             claimedAt
         );
@@ -212,7 +177,10 @@ public sealed class InvoiceIssuer(
         if (hold is null)
         {
             // Nobody else knows the row yet; a pending claim left unsent is taken as never arrived once asked about.
-            logger.LogWarning("Invoice {InvoiceId} was held by another look the moment it was claimed; not sent", invoice.Id);
+            logger.LogWarning(
+                "Invoice {InvoiceId} was held by another look the moment it was claimed; not sent",
+                invoice.Id
+            );
             return Result.Failure<Invoice>(InvoicingErrors.InProgress);
         }
 
@@ -293,9 +261,9 @@ public sealed class InvoiceIssuer(
         if (hold is null)
             return Result.Failure<Refreshed>(InvoicingErrors.InProgress);
 
-        // Read once held: another look may have moved it while this one waited, so a copy this context read before is
-        // let go rather than trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the
-        // invoice then never saves.
+        // Read once held: another look may have moved it while this one waited, so a copy this context already holds —
+        // the order's finder tracks one, and so does an issue earlier in the same unit of work — is let go rather than
+        // trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the invoice then never saves.
         if (context.ChangeTracker.Entries<Invoice>().FirstOrDefault(e => e.Entity.Id == invoiceId) is { } seen)
             seen.State = EntityState.Detached;
         var invoice = await context
@@ -317,15 +285,9 @@ public sealed class InvoiceIssuer(
         return new Refreshed(invoice, recorded.IsFailure ? recorded.Error : null);
     }
 
-    /// <summary>The shop's invoices that count in <paramref name="mode"/>, tracked — a sale's real one ahead of its other.</summary>
-    private IQueryable<Invoice> Of(int tenantId, InvoicingMode mode) =>
-        context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId).StandingIn(mode).RealFirst();
-
     /// <summary>The invoice of <paramref name="source"/> for a shop in <paramref name="mode"/>, tracked — or null.</summary>
     private Task<Invoice?> FindAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
-        source.SaleDocumentId is { } saleDocumentId
-            ? FindForSaleAsync(source.TenantId, saleDocumentId, mode, cancellationToken)
-            : FindForOrderAsync(source.TenantId, source.Channel!.Value, source.ExternalOrderId!, mode, cancellationToken);
+        context.Invoices.OfShop(source.TenantId, mode).OfSource(source).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>What PayFlex says of the invoice now, applied to it — with the account it was asked on, none for the demo.</summary>
     private async Task<Result<PayFlexCredentials?>> LookAsync(
@@ -345,10 +307,10 @@ public sealed class InvoiceIssuer(
             return Result.Success<PayFlexCredentials?>(null);
         }
 
-        if (EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
+        if (invoicingSettings.EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
             return Result.Failure<PayFlexCredentials?>(locked.Error);
 
-        var credentials = OpenPayFlex(tenantId, settings, invoice);
+        var credentials = invoicingSettings.OpenPayFlex(tenantId, settings, invoice);
         if (credentials.IsFailure)
             return Result.Failure<PayFlexCredentials?>(credentials.Error);
 
@@ -379,7 +341,7 @@ public sealed class InvoiceIssuer(
         if (settings.Mode == InvoicingMode.Simulation)
             return (buyer.IsCompany ? InvoiceKind.EInvoice : InvoiceKind.EArchive, null, null);
 
-        var credentials = OpenPayFlex(source.TenantId, settings, settings.Mode);
+        var credentials = invoicingSettings.OpenPayFlex(source.TenantId, settings, settings.Mode);
         if (credentials.IsFailure)
             return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(credentials.Error);
 
@@ -387,7 +349,11 @@ public sealed class InvoiceIssuer(
         string? mailbox = null;
         if (buyer.IsCompany)
         {
-            var found = await payFlex.FindEInvoiceMailboxAsync(credentials.Value, buyer.IdentityNumber, cancellationToken);
+            var found = await payFlex.FindEInvoiceMailboxAsync(
+                credentials.Value,
+                buyer.IdentityNumber,
+                cancellationToken
+            );
             if (found.IsFailure)
                 return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(found.Error);
 
@@ -395,14 +361,8 @@ public sealed class InvoiceIssuer(
         }
 
         var kind = mailbox is null ? InvoiceKind.EArchive : InvoiceKind.EInvoice;
-        if (settings.PayFlexAccount!.PrefixFor(kind, source.Kind) is null)
-        {
-            return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(
-                source.Kind == InvoiceSourceKind.SaleDocument
-                    ? InvoicingErrors.PayFlexCounterPrefixMissing
-                    : InvoicingErrors.PayFlexOnlinePrefixMissing
-            );
-        }
+        if (settings.PayFlexAccount!.RequirePrefix(kind, source.Kind) is { IsFailure: true } unnumbered)
+            return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(unnumbered.Error);
 
         return (kind, credentials.Value, mailbox);
     }
@@ -440,7 +400,8 @@ public sealed class InvoiceIssuer(
             // "Never heard of it" means never arrived only of an attempt PayFlex never took in, and only once it has had
             // time to file it. Of one it accepted the inquiry is not believed: the invoice stands there, numbered, and
             // taking it for lost would issue the sale a second one.
-            case PayFlexOutcome.NotFound when invoice.Status == InvoiceStatus.Pending && now - invoice.AttemptedAt >= ArrivalGrace:
+            case PayFlexOutcome.NotFound
+                when invoice.Status == InvoiceStatus.Pending && now - invoice.AttemptedAt >= ArrivalGrace:
                 invoice.MarkNeverArrived();
                 break;
             case PayFlexOutcome.NotFound when invoice.Status == InvoiceStatus.Sent:
@@ -467,7 +428,9 @@ public sealed class InvoiceIssuer(
         invoice.ErrorCode switch
         {
             { } code when PayFlexCodes.WrongCredentials.Contains(code) => InvoicingErrors.PayFlexCredentialsRejected,
-            PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"),
+            PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(
+                account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"
+            ),
             _ => InvoicingErrors.PayFlexRejected(invoice.ErrorMessage ?? invoice.ErrorCode ?? "-"),
         };
 }

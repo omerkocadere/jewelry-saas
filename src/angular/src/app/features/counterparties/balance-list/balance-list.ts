@@ -38,6 +38,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { balanceStateOptions, cardRoleOptions } from '../card-kind';
 
 interface BalanceFilters {
   /** `null` — what the select's clear button writes — is every account. */
@@ -129,24 +130,14 @@ export class BalanceList {
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   /** Three narrowings; clearing the select (its placeholder) is the fourth choice — all of them. */
-  protected readonly stateOptions = computed(() =>
-    (['Debtor', 'Creditor', 'Settled'] as CounterpartyBalanceFilter[]).map((value) => ({
-      value,
-      label: this.t(`counterparty.balanceState.${value}`),
-    })),
-  );
+  protected readonly stateOptions = computed(() => balanceStateOptions(this.t));
 
   /**
    * Customers, wholesalers or workshops — "atölyelere borcum" is this list narrowed to workshops.
    * Offered only to those the server shows a supplier's card to at all: for a seller every row is a
    * customer, and a filter with one answer is noise.
    */
-  protected readonly roleOptions = computed(() =>
-    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
-      value,
-      label: this.t(`counterparty.role.${value}`),
-    })),
-  );
+  protected readonly roleOptions = computed(() => cardRoleOptions(this.t));
 
   constructor() {
     this.table

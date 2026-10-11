@@ -21,7 +21,8 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 public sealed record GetSalesReportQuery(int? StoreId = null, DateOnly? AsOf = null)
     : IQuery<SalesReportDto>,
         ICacheableQuery,
-        ITenantScoped
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     // Written by hand on purpose: the interface default is GetType().Name, which would serve the
     // all-stores figures to every caller that filtered down to one store — and today's to a caller
@@ -38,6 +39,7 @@ public sealed record GetSalesReportQuery(int? StoreId = null, DateOnly? AsOf = n
 internal sealed class GetSalesReportQueryHandler(
     IApplicationDbContext dbContext,
     ICurrentUser currentUser,
+    IGoldCoinCatalog coinCatalog,
     TimeProvider timeProvider
 ) : IQueryHandler<GetSalesReportQuery, SalesReportDto>
 {
@@ -362,13 +364,12 @@ internal sealed class GetSalesReportQueryHandler(
     public async Task<Result<SalesReportDto>> Handle(GetSalesReportQuery request, CancellationToken cancellationToken)
     {
         // A day that has ended is read as of it: the calendar and the window are that day's, and the
-        // source stops at its last instant. Today — and a day that has not come — is read live: there
-        // is no "as of tomorrow", and today is still being written.
-        var closedDay = request.AsOf is { } day && day < timeProvider.GetUtcToday() ? day : (DateOnly?)null;
+        // source stops at its last instant. Today — and a day that has not come — is read live
+        // (SalesCalendar.AsOf, which the invoice line beside this report reads the same day through).
+        var calendar = SalesCalendar.AsOf(request.AsOf, timeProvider);
 
-        var now = closedDay?.AtMidnightUtc() ?? timeProvider.GetUtcNow();
-        var window = new SalesWindow(now);
-        var calendar = new SalesCalendar(now);
+        // Cut by UTC month, so the calendar's own day names the window's last bucket.
+        var window = new SalesWindow(calendar.DayStartUtc);
 
         // Captured into locals so they reach SQL as parameters rather than as member accesses on the
         // calendar that EF would have to evaluate on its own.
@@ -382,22 +383,19 @@ internal sealed class GetSalesReportQueryHandler(
         // (UpdateTenantCurrencyCommand) rather than outliving it for a quarter of an hour.
         var currency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
-        var completed = SoldLines.Completed(dbContext, request.StoreId);
-
-        if (closedDay is { } closed)
-        {
-            // One upper bound on the source every aggregation below composes on, so none of them can
-            // forget it — the headline, the daily series, the records and the lists alike know nothing
-            // of what sold after that day.
-            var closedAt = closed.AddDays(1).AtMidnightUtc();
-            completed = completed.Where(d => d.OccurredAt < closedAt);
-        }
+        // One upper bound on the source every aggregation below composes on, so none of them can forget
+        // it — the headline, the daily series, the records and the lists alike know nothing of what
+        // sold after a day read as of.
+        var closedAt = calendar.ClosedAtUtc;
+        var completed = SoldLines
+            .Completed(dbContext, request.StoreId)
+            .WhereIf(closedAt, d => d.OccurredAt < closedAt!.Value);
 
         var cards = SoldLines.Cards(dbContext);
 
         var sales = Measure(completed.Where(d => d.OccurredAt >= window.Start), cards, currency);
 
-        var catalogs = await SoldCatalogs.LoadAsync(dbContext, cancellationToken);
+        var catalogs = await SoldCatalogs.LoadAsync(dbContext, coinCatalog, cancellationToken);
         var categoryCodes = catalogs.CategoryCodes;
         var coins = catalogs.Coins;
 

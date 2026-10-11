@@ -15,7 +15,8 @@ namespace KuyumSmart.Application.Reports.GetInvoicePulse;
 ///
 /// <para><b>One invoice a sale.</b> A shop reads the invoices of the mode it is in, and any real one that may stand
 /// (<see cref="InvoiceQueries.StandingIn"/>) — so a sale invoiced in the demo and then for real brings two rows, and
-/// the real one is its invoice. The other is left out here, as every screen that shows the sale leaves it out.</para>
+/// the real one is its invoice. The other is left out here (<see cref="InvoiceQueries.OnePerSaleIn"/>), as every
+/// screen that shows the sale leaves it out.</para>
 /// </remarks>
 /// <param name="StoreId">
 /// Optional store filter. Null = the whole shop, its online orders with it. A store's invoices are those of its
@@ -39,49 +40,31 @@ internal sealed class GetInvoicePulseQueryHandler(
     {
         // The sales report's own rule for a chosen day, so the invoice line and the figures above it
         // never open their periods on two different dates.
-        var closedDay = request.AsOf is { } day && day < timeProvider.GetUtcToday() ? day : (DateOnly?)null;
-        var calendar = new SalesCalendar(closedDay?.AtMidnightUtc() ?? timeProvider.GetUtcNow());
+        var calendar = SalesCalendar.AsOf(request.AsOf, timeProvider);
 
-        // Locals, so they reach SQL as parameters — as the sales report captures the same four.
+        // Locals, so they reach SQL as parameters — as the sales report captures its own.
         var dayStart = calendar.DayStartUtc;
         var weekStart = calendar.WeekStartUtc;
         var monthStart = calendar.MonthStartUtc;
         var pulseStart = calendar.PulseStartUtc;
+        var closedAt = calendar.ClosedAtUtc;
+        var storeId = request.StoreId;
 
+        // The shop's mode, and so a shop to ask it of. The endpoint admits a platform admin with the reports
+        // beside it, but unlike them this query is not IOpenToSuperAdmin: a caller who stands in no shop
+        // stands in no invoicing mode either, and TenantValidationBehaviour has refused them by now.
         var mode = await dbContext.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
-        var invoices = dbContext.Invoices.AsNoTracking();
-
-        var real = invoices.Where(i =>
-            i.Mode == InvoicingMode.PayFlexLive
-            && (i.Status == InvoiceStatus.Pending || i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued)
-        );
-
         // Seeks IX_Invoices_TenantId_IssuedAt, which carries every column read below.
-        var issued = invoices
-            .StandingIn(mode)
+        var issued = dbContext
+            .Invoices.AsNoTracking()
+            .OnePerSaleIn(mode)
             .Where(i => i.Status == InvoiceStatus.Issued && i.IssuedAt >= pulseStart)
-            .Where(i =>
-                i.Mode == InvoicingMode.PayFlexLive
-                || !real.Any(r =>
-                    r.SaleDocumentId == i.SaleDocumentId
-                    && r.Channel == i.Channel
-                    && r.ExternalOrderId == i.ExternalOrderId
-                )
+            .WhereIf(closedAt, i => i.IssuedAt < closedAt!.Value)
+            .WhereIf(
+                storeId,
+                i => dbContext.SaleDocuments.Any(d => d.Id == i.SaleDocumentId && d.StoreId == storeId!.Value)
             );
-
-        if (closedDay is { } closed)
-        {
-            var closedAt = closed.AddDays(1).AtMidnightUtc();
-            issued = issued.Where(i => i.IssuedAt < closedAt);
-        }
-
-        if (request.StoreId is { } storeId)
-        {
-            issued = issued.Where(i =>
-                dbContext.SaleDocuments.Any(d => d.Id == i.SaleDocumentId && d.StoreId == storeId)
-            );
-        }
 
         // The three periods as conditional sums over one set of rows, which is why the set opens at the
         // earliest of them — the arrangement, and the reason, of the sales report's own period query.

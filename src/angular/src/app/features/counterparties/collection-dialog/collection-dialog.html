@@ -110,11 +110,13 @@
 
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
+        <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
+             default — a tap on one does nothing and says nothing. -->
         <p-datepicker
           inputId="entryOccurredAt"
           [formField]="entryForm.occurredAt"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
+          [selectOtherMonths]="true"
           fluid
         />
         <label for="entryOccurredAt">{{ t('currentAccount.occurredAt') }}</label>

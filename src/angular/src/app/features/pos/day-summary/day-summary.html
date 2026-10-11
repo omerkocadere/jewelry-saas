@@ -50,7 +50,6 @@
           <p-datepicker
             inputId="summaryFrom"
             [formField]="filterForm.from"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -62,7 +61,6 @@
           <p-datepicker
             inputId="summaryTo"
             [formField]="filterForm.to"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -119,12 +117,7 @@
     <!-- The panel's two sections are this grid's items: side by side from `lg`, like the money and
          goods panels above it. -->
     <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      <app-earnings-panel
-        [report]="profit()"
-        [stores]="stores()"
-        [failed]="profitError()"
-        (retry)="reload()"
-      />
+      <app-earnings-panel [report]="profit()" [failed]="profitError()" (retry)="reload()" />
     </div>
   }
 </div>

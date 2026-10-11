@@ -11,6 +11,18 @@ public sealed record GetInventoryScanProductsQuery
         IQuery<PaginatedList<InventoryProductDto>>,
         ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of(
+        "code",
+        "categoryName",
+        "storeName",
+        "grossWeight",
+        "netWeight",
+        "state"
+    );
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public int InventoryStockId { get; init; }
     public InventoryScanProductType ProductType { get; init; }
     public string? CategoryName { get; init; }
@@ -75,6 +87,8 @@ internal sealed class GetInventoryScanProductsQueryHandler(
             .InventoryStockDetails.AsNoTracking()
             .Where(d => d.InventoryStockId == r.InventoryStockId);
 
+        // One row a product — the snapshot's key and the detail's are both (scan, product) — and the row
+        // carries no id of its own, so the product's is what ends the sort.
         return (
             from s in filtered
                 .WhereIf(r.CategoryName, s => s.CategoryName.Contains(r.CategoryName!))
@@ -105,7 +119,7 @@ internal sealed class GetInventoryScanProductsQueryHandler(
                 // report template does not offer it as a sort column.
                 ScannedByUserId = d.CreatedBy,
             }
-        ).OrderBy(r.OrderBy ?? "Code");
+        ).OrderBy(r.OrderBy ?? "code", GetInventoryScanProductsQuery.Sorts, nameof(InventoryProductDto.ProductId));
     }
 
     private IQueryable<InventoryStockProductSnapshot> FilterFoundOrMissing(

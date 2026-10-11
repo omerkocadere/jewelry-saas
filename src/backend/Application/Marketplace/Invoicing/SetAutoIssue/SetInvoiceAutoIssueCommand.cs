@@ -12,12 +12,14 @@ public sealed record SetInvoiceAutoIssueCommand(bool Enabled) : ICommand<Invoici
 
 internal sealed class SetInvoiceAutoIssueCommandHandler(
     InvoicingSettingsService settings,
-    InvoiceIssuer issuer,
     ICurrentUser currentUser,
     TimeProvider timeProvider
 ) : ICommandHandler<SetInvoiceAutoIssueCommand, InvoicingSettingsDto>
 {
-    public async Task<Result<InvoicingSettingsDto>> Handle(SetInvoiceAutoIssueCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoicingSettingsDto>> Handle(
+        SetInvoiceAutoIssueCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var tenantId = currentUser.TenantId!.Value;
         var changed = await settings.ChangeAsync(
@@ -32,11 +34,13 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
     /// <summary>Only where an invoice could be issued now: in a mode this server allows, with an account whose password opens.</summary>
     private Result SwitchOn(int tenantId, InvoicingSettings s)
     {
-        if (issuer.EnsureAllowed(s.Mode) is { IsFailure: true } locked)
+        if (settings.EnsureAllowed(s.Mode) is { IsFailure: true } locked)
             return locked;
 
-        if (InvoicingSettings.EnvironmentOf(s.Mode) is not null
-            && issuer.OpenPayFlex(tenantId, s, s.Mode) is { IsFailure: true } closed)
+        if (
+            InvoicingSettings.EnvironmentOf(s.Mode) is not null
+            && settings.OpenPayFlex(tenantId, s, s.Mode) is { IsFailure: true } closed
+        )
             return Result.Failure(closed.Error);
 
         return s.SetAutoIssue(true, timeProvider.GetUtcNow());

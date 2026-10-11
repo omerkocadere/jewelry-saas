@@ -25,10 +25,8 @@
               [class]="column.width"
             >
               {{ column.label }}
-              <!-- What the column is, for the two a reader takes for one figure. -->
-              @if (column.help; as help) {
-                <app-explain [key]="help" />
-              }
+              <!-- What the column is. Every heading carries one — see `COLUMN_HELP`. -->
+              <app-explain [key]="column.help" />
             </th>
           }
         </tr>

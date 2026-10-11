@@ -22,6 +22,7 @@ export interface InvoicingSettingsDto {
   autoIssueSince: string | null;
   /** @nullable */
   autoIssueCheckedUntil: string | null;
+  autoIssueStalled: boolean;
   autoIssueHalt: null | AutoIssueHalt;
   /** @nullable */
   autoIssueHaltedAt: string | null;

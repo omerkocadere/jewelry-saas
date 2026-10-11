@@ -34,7 +34,7 @@ public sealed record GetProfitReportQuery(
     DateOnly? To = null,
     int? VaultId = null,
     int? StoreId = null
-) : IQuery<ProfitReportDto>, ICacheableQuery, ITenantScoped, ISaleFilter
+) : IQuery<ProfitReportDto>, ICacheableQuery, ITenantScoped, IOpenToSuperAdmin, ISaleFilter
 {
     /// <summary>
     /// Written by hand, and every filter is in it. The interface default is <c>GetType().Name</c>,

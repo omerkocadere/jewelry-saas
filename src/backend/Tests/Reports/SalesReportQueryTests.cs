@@ -285,7 +285,12 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         await using var context = fixture.CreateContext();
 
-        var handler = new GetSalesReportQueryHandler(context, new FakeCurrentUser(), new FixedTimeProvider(Now));
+        var handler = new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
         var result = await handler.Handle(query ?? new GetSalesReportQuery(), CancellationToken.None);
 
         return new Sold(result.Value, pieces);
@@ -457,7 +462,12 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         await using var context = fixture.CreateContext();
         var storeId = Assert.Single(report.PeriodBreakdown.ByStore).Id;
 
-        var handler = new GetSalesReportQueryHandler(context, new FakeCurrentUser(), new FixedTimeProvider(Now));
+        var handler = new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            new FixedTimeProvider(Now)
+        );
         var narrowed = await handler.Handle(new GetSalesReportQuery(storeId), CancellationToken.None);
 
         Assert.Empty(narrowed.Value.PeriodBreakdown.ByStore);

@@ -6,6 +6,7 @@ import { valueKindOf } from '../dashboard-format';
 import { RATE_DAYS, rateAtGrain, sellingRate } from '../pulse-metrics';
 import {
   DailyPoint,
+  heavierMetal,
   percentChange,
   pulseWindow,
   PulsePeriod,
@@ -14,10 +15,9 @@ import {
   sumTotals,
   toDayNumber,
   Totals,
-  valueOf,
 } from '../sales-calendar';
 import { SelectorField } from '../selector-field';
-import { labelledOptions } from '../selectors';
+import { labelledOptions } from '@shared/utils/labelled-options';
 
 /**
  * The metric's slot in the `reports.added{Gold,Silver,Count}` labels.
@@ -165,7 +165,7 @@ export class RateStrip {
         title: this.t(ADDED_LABEL[metric]),
         period: this.t(`reports.pulse.${this.period()}`),
       }),
-      value: valueOf(sumRange(points, range), metric),
+      value: sumRange(points, range)[metric],
       valueKind: valueKindOf(metric),
       icon: 'pi-plus-circle',
     };
@@ -187,7 +187,7 @@ export class RateStrip {
   private rateCard(of: RankingMetric): SummaryCardData {
     const { current, previous, comparable } = this.rate();
     const period = this.period();
-    const change = comparable ? percentChange(valueOf(current, of), valueOf(previous, of)) : null;
+    const change = comparable ? percentChange(current[of], previous[of]) : null;
 
     return {
       title: this.t(`reports.pulse.rate.${period}`, { metric: this.t(`reports.metric.${of}`) }),
@@ -214,8 +214,6 @@ export class RateStrip {
   private weightMetric(totals: Totals): RankingMetric {
     const metric = this.metric();
 
-    if (metric !== 'count') return metric;
-
-    return totals.silver > totals.gold ? 'silver' : 'gold';
+    return metric === 'count' ? heavierMetal(totals) : metric;
   }
 }

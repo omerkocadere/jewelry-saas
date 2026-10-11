@@ -60,7 +60,7 @@ internal static class SaleFilters
 
         // Exclusive upper bound over a full day: the caller names the last day, and a fiş at 14:00 on
         // it belongs in the range.
-        var toExclusiveUtc = filter.To?.AtMidnightUtc().AddDays(1);
+        var toExclusiveUtc = filter.To?.AtMidnightUtc().EndOfDayExclusive();
 
         // Trimmed once: a term arriving with a trailing space from a phone keyboard would otherwise
         // match nothing and look like a fiş that is not there.

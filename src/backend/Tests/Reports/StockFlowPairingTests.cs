@@ -129,10 +129,12 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
             new GetTenantReportQuery(),
             CancellationToken.None
         );
-        var sales = await new GetSalesReportQueryHandler(context, new FakeCurrentUser(), clock).Handle(
-            new GetSalesReportQuery(),
-            CancellationToken.None
-        );
+        var sales = await new GetSalesReportQueryHandler(
+            context,
+            new FakeCurrentUser(),
+            SeededGoldCoinCatalog.Over(context),
+            clock
+        ).Handle(new GetSalesReportQuery(), CancellationToken.None);
 
         return new Both(stock.Value, sales.Value);
     }

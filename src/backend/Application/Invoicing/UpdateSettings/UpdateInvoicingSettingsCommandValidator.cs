@@ -16,11 +16,7 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
 {
     public UpdateInvoicingSettingsCommandValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.LaborSharePercent)
-            .ExclusiveBetween(0m, 100m)
-            .PrecisionScale(5, 2, ignoreTrailingZeros: true)
-            .When(x => x.LaborSharePercent is not null)
-            .WithName(localizer["PropertyName.LaborSharePercent"]);
+        RuleFor(x => x.LaborSharePercent).LaborShare(localizer);
 
         // May be empty — a shop with no online orders names nothing — but never longer than an invoice line holds.
         RuleFor(x => x.OnlineItemName).NotNull().MaximumLength(100).WithName(localizer["PropertyName.OnlineItemName"]);
@@ -47,7 +43,10 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
                 carrier => !string.IsNullOrWhiteSpace(carrier.Title) || !string.IsNullOrWhiteSpace(carrier.TaxNumber),
                 () =>
                 {
-                    RuleFor(x => x.Title).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.CarrierTitle"]);
+                    RuleFor(x => x.Title)
+                        .NotEmpty()
+                        .MaximumLength(200)
+                        .WithName(localizer["PropertyName.CarrierTitle"]);
 
                     TaxNumber(RuleFor(x => x.TaxNumber), localizer, "PropertyName.CarrierTaxNumber");
                 }

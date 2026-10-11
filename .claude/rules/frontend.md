@@ -238,6 +238,16 @@ go on the request as it is built:
 const failure = await submitToApi(field, (o) => this.stores.createStore(command, o));
 ```
 
+When the action needs what the server answered — the new row's id to navigate to, the saved settings
+to show — use `submitForBody`, which hands back `{ failure } | { body }`; never a `tap` writing the
+body to a `let` on its way past:
+
+```ts
+const sent = await submitForBody(field, (o) => this.scans.startQrScan(command, o));
+if (sent.failure) return sent.failure;
+await this.router.navigate(['/inventory/qr-scan', sent.body]);
+```
+
 - **`<app-field-error>` on an input always takes `[label]`** — the message names the field, which is
   what tells the user which of three red boxes to fix. Leave it off only on the form root.
 - **Every form ends with a root `<app-field-error [field]="form" />`.** A message matching no field
@@ -268,3 +278,10 @@ A bare `sig.set($event)` is not a handler.
 In the split form, apply the change first and revert on failure: writing the old value back leaves the
 control showing the state the server refused, because `ngModel` only reacts to a value that changed
 (see `ai-studio-directions.ts`).
+
+**Inside a `<form [formRoot]>` there is no `ngModel`.** `FormsModule` puts its own `NgForm` on that same
+element, and the two then answer one submit (`ngNoForm` and `[ngModelOptions]="{ standalone: true }"`
+only quiet it). A control that sits in the form but is not saved — a list's period tab, a sheet's "add a
+row" picker — is a Signal Form field like the rest: its own `form(signal)`, or a member of the model
+that the submit leaves out (`sale-list`, `card-commissions`). Its disabled state is the schema's
+(`disabled(path, { when })`), since `[formField]` binds the attribute itself.

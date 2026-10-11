@@ -1,5 +1,5 @@
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.Counterparties.Common;
 
@@ -43,10 +43,13 @@ public static class CounterpartyQueryExtensions
     /// the clause a second copy drops.</para>
     ///
     /// <para>Two overloads because the two screens enter from different roots — the customer list from
-    /// <see cref="Customer"/>, the balance list from <see cref="CurrentAccount"/> — and EF needs a
+    /// <see cref="Counterparty"/>, the balance list from <see cref="CurrentAccount"/> — and EF needs a
     /// literal expression tree per root. The rule itself is stated once, here.</para>
     /// </remarks>
-    public static IQueryable<Counterparty> WhereBalanceState(this IQueryable<Counterparty> query, CounterpartyBalanceFilter? state) =>
+    public static IQueryable<Counterparty> WhereBalanceState(
+        this IQueryable<Counterparty> query,
+        CounterpartyBalanceFilter? state
+    ) =>
         query
             .WhereIf(state == CounterpartyBalanceFilter.Debtor, c => c.CurrentAccount!.Balances.Any(b => b.Balance > 0))
             .WhereIf(
@@ -55,9 +58,12 @@ public static class CounterpartyQueryExtensions
                     c.CurrentAccount!.Balances.Any(b => b.Balance < 0)
                     && !c.CurrentAccount.Balances.Any(b => b.Balance > 0)
             )
-            .WhereIf(state == CounterpartyBalanceFilter.Settled, c => !c.CurrentAccount!.Balances.Any(b => b.Balance != 0));
+            .WhereIf(
+                state == CounterpartyBalanceFilter.Settled,
+                c => !c.CurrentAccount!.Balances.Any(b => b.Balance != 0)
+            );
 
-    /// <inheritdoc cref="WhereBalanceState(IQueryable{Customer}, CounterpartyBalanceFilter?)" />
+    /// <inheritdoc cref="WhereBalanceState(IQueryable{Counterparty}, CounterpartyBalanceFilter?)" />
     public static IQueryable<CurrentAccount> WhereBalanceState(
         this IQueryable<CurrentAccount> query,
         CounterpartyBalanceFilter? state

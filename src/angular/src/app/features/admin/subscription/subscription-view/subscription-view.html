@@ -377,7 +377,7 @@
                 </div>
 
                 <!-- Payment Preview -->
-                @if (paymentPreview()) {
+                @if (paymentPreview(); as preview) {
                   <div
                     class="bg-accent-primary-surface border border-accent-primary-surface-edge rounded-lg p-4"
                   >
@@ -389,7 +389,7 @@
                         </p>
 
                         <!-- Supplementary Payment Info -->
-                        @if (paymentPreview()!.isSupplementary) {
+                        @if (preview.isSupplementary) {
                           <div
                             class="bg-accent-info-surface border border-accent-info-surface-edge rounded p-2 mb-3"
                           >
@@ -403,7 +403,7 @@
                         }
 
                         <!-- Fresh Start Warning (Forgiveness) -->
-                        @if (paymentPreview()!.isFreshStart) {
+                        @if (preview.isFreshStart) {
                           <div
                             class="bg-accent-success-surface border border-accent-success-surface-edge rounded p-2 mb-3"
                           >
@@ -420,29 +420,29 @@
                           <div class="flex justify-between">
                             <span>{{ t('subscriptionView.previewPeriodCount') }}:</span>
                             <span class="font-medium">
-                              @if (paymentPreview()!.isSupplementary) {
+                              @if (preview.isSupplementary) {
                                 {{ t('subscriptionView.supplementaryLabel') }}
                               } @else {
-                                {{ paymentPreview()!.periodCount }}
+                                {{ preview.periodCount }}
                               }
                             </span>
                           </div>
-                          @if (!paymentPreview()!.isSupplementary) {
+                          @if (!preview.isSupplementary) {
                             <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewStartDate') }}:</span>
                               <span class="font-medium">{{
-                                paymentPreview()!.startDate | date: 'longDate'
+                                preview.startDate | date: 'longDate'
                               }}</span>
                             </div>
                             <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewEndDate') }}:</span>
                               <span class="font-medium">{{
-                                paymentPreview()!.newEndDate | date: 'longDate'
+                                preview.newEndDate | date: 'longDate'
                               }}</span>
                             </div>
                             <!-- How long is known as soon as the count is; what it comes to a month waits
                                  for the amount, which arrives empty. -->
-                            @if (paymentPreview()!.perMonth !== null) {
+                            @if (preview.perMonth !== null) {
                               <div
                                 class="flex justify-between border-t border-accent-primary-surface-edge pt-2 mt-2"
                               >
@@ -450,7 +450,7 @@
                                   >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
                                 >
                                 <span class="font-semibold text-lg"
-                                  >{{ paymentPreview()!.perMonth | settlement: 'USD'
+                                  >{{ preview.perMonth | settlement: 'USD'
                                   }}{{ t('subscriptionView.previewPerMonth') }}</span
                                 >
                               </div>

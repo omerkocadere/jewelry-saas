@@ -19,7 +19,7 @@ namespace KuyumSmart.Application.Products.RestoreProduct;
 /// - Images remain in S3 (already preserved)
 /// </para>
 /// </remarks>
-public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped;
+public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped, IOpenToSuperAdmin;
 
 internal sealed class RestoreProductCommandHandler(
     IApplicationDbContext context,

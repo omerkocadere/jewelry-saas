@@ -22,20 +22,33 @@ public sealed record StandardPlan(decimal Total, decimal VatPercent, decimal Vat
     /// <param name="vatPercent">The rate every line carries — one of <see cref="TaxSchemes.AllowedVatPercents"/>.</param>
     /// <param name="items">What was sold, each with what was paid for it (<see cref="InvoicedItem.Total"/>).</param>
     /// <exception cref="ArgumentException">An item carries no price, or is not one piece: there is no line to make of it.</exception>
-    public static Result<StandardPlan> Create(string currencyCode, decimal vatPercent, IReadOnlyList<InvoicedItem> items)
+    public static Result<StandardPlan> Create(
+        string currencyCode,
+        decimal vatPercent,
+        IReadOnlyList<InvoicedItem> items
+    )
     {
         TaxSchemes.EnsureAllowed(vatPercent);
 
         if (items.Any(item => item.Total is null))
-            throw new ArgumentException("Every item of a standard invoice carries what was paid for it.", nameof(items));
+            throw new ArgumentException(
+                "Every item of a standard invoice carries what was paid for it.",
+                nameof(items)
+            );
 
         if (items.Any(item => item.Quantity != 1m))
-            throw new ArgumentException("Every item of a standard invoice is one piece, and a line of its own.", nameof(items));
+            throw new ArgumentException(
+                "Every item of a standard invoice is one piece, and a line of its own.",
+                nameof(items)
+            );
 
         if (EnsureLira(currencyCode) is { IsFailure: true } notLira)
             return Result.Failure<StandardPlan>(notLira.Error);
 
-        IReadOnlyList<InvoicedItem> priced = [.. items.Select(item => item with { Total = ValuationMath.RoundMoney(item.Total!.Value) })];
+        IReadOnlyList<InvoicedItem> priced =
+        [
+            .. items.Select(item => item with { Total = ValuationMath.RoundMoney(item.Total!.Value) }),
+        ];
         if (priced.Sum(item => item.Total!.Value) <= 0m)
             return Result.Failure<StandardPlan>(InvoicingErrors.NothingToInvoice);
 
@@ -52,7 +65,7 @@ public sealed record StandardPlan(decimal Total, decimal VatPercent, decimal Vat
             .Select(item =>
             {
                 var gross = item.Total ?? 0m;
-                var net = ValuationMath.RoundMoney(gross / (1m + vatPercent / 100m));
+                var net = NetOf(gross, vatPercent);
                 return new InvoiceLine(InvoiceLineKind.Goods, item.Name, net, vatPercent, gross - net);
             })
             .Where(line => line.Amount > 0m);

@@ -9,6 +9,12 @@ type SoldInYear = Pick<
 /** The case, as far as this rule reads it. */
 type HeldInStock = Pick<TenantReportDto, 'totalFineCostGoldGrams' | 'totalFineCostSilverGrams'>;
 
+/** Whether a shop's sales reports speak of each metal — what {@link metalsTraded} answers. */
+export interface MetalsTraded {
+  gold: boolean;
+  silver: boolean;
+}
+
 /**
  * Which metals a shop's sales reports speak of: the ones it sells.
  *
@@ -28,10 +34,7 @@ type HeldInStock = Pick<TenantReportDto, 'totalFineCostGoldGrams' | 'totalFineCo
  * @param inventory Null while the inventory report is still in flight: read as holding nothing, so a
  * column arrives late rather than appearing and then being taken away.
  */
-export function metalsTraded(
-  sales: SoldInYear,
-  inventory: HeldInStock | null,
-): { gold: boolean; silver: boolean } {
+export function metalsTraded(sales: SoldInYear, inventory: HeldInStock | null): MetalsTraded {
   const unsold = sales.totalSaleCount === 0;
 
   return {

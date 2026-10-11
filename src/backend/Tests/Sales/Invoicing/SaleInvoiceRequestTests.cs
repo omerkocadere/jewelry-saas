@@ -13,8 +13,8 @@ using KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.RefreshSaleInvoice;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Products;
@@ -180,19 +180,49 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return fis.Id;
     }
 
-    private static InvoiceIssuer Issuer(ApplicationDbContext db, IPayFlexClient? payFlex = null, bool allowLive = false) =>
+    private static Microsoft.Extensions.Options.IOptions<InvoicingOptions> Server(bool allowLive) =>
+        Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive });
+
+    /// <summary>The shop's settings as the app wires them: read, checked against the server's switch, their password opened.</summary>
+    private static InvoicingSettingsService SettingsOf(ApplicationDbContext db, bool allowLive = false) =>
+        new(db, Protector, Server(allowLive), new FixedTimeProvider(Now));
+
+    private static SaleInvoiceReader Reader(ApplicationDbContext db, FakeCurrentUser user) =>
+        new(db, user, SettingsOf(db), SeededGoldCoinCatalog.Over(db));
+
+    private static InvoiceIssuer Issuer(
+        ApplicationDbContext db,
+        IPayFlexClient? payFlex = null,
+        bool allowLive = false
+    ) =>
         new(
             db,
+            SettingsOf(db, allowLive),
             payFlex ?? new FakePayFlex(),
             new NoChannel(),
-            Protector,
             new SqlInvoiceLock(db),
-            Microsoft.Extensions.Options.Options.Create(new InvoicingOptions { AllowLive = allowLive }),
+            Server(allowLive),
             new FixedTimeProvider(Now),
             NullLogger<InvoiceIssuer>.Instance
         );
 
+    /// <summary>The invoice the "Fatura kes" button issued — what most tests here are about.</summary>
     private async Task<Result<InvoiceStateDto>> IssueAsync(
+        Shop shop,
+        int fisId,
+        FakeCurrentUser? asUser = null,
+        IPayFlexClient? payFlex = null,
+        decimal? share = null,
+        decimal? vat = null,
+        InvoicingMode? confirmed = null,
+        bool allowLive = false
+    ) =>
+        (await IssuedAsync(shop, fisId, asUser, payFlex, share, vat, confirmed, allowLive)).Map(answer =>
+            answer.Invoice
+        );
+
+    /// <summary>All the button is answered with: the invoice, and the badge the fiş's lists now read for it.</summary>
+    private async Task<Result<SaleInvoiceDto>> IssuedAsync(
         Shop shop,
         int fisId,
         FakeCurrentUser? asUser = null,
@@ -208,10 +238,33 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var mode = confirmed ?? (await db.InvoicingSettings.AsNoTracking().SingleAsync()).Mode;
         return await new IssueSaleInvoiceCommandHandler(
             Issuer(db, payFlex, allowLive),
-            new SaleInvoiceReader(db, user),
+            SettingsOf(db, allowLive),
+            Reader(db, user),
+            new SaleInvoiceBadges(db, user),
             user
         ).Handle(new IssueSaleInvoiceCommand(fisId, mode, share, vat), CancellationToken.None);
     }
+
+    /// <summary>The fiş's invoice as its dialog reads it, with the badge beside it.</summary>
+    private static Task<Result<SaleInvoiceDto>> ShownAsync(ApplicationDbContext db, FakeCurrentUser user, int fisId) =>
+        new GetSaleInvoiceQueryHandler(Reader(db, user), new SaleInvoiceBadges(db, user)).Handle(
+            new GetSaleInvoiceQuery(fisId),
+            CancellationToken.None
+        );
+
+    /// <summary>PayFlex asked what became of the fiş's invoice, by whoever is looking at it.</summary>
+    private static Task<Result<SaleInvoiceDto>> RefreshedAsync(
+        ApplicationDbContext db,
+        FakeCurrentUser user,
+        int fisId,
+        IPayFlexClient? payFlex = null
+    ) =>
+        new RefreshSaleInvoiceCommandHandler(
+            Issuer(db, payFlex),
+            Reader(db, user),
+            new SaleInvoiceBadges(db, user),
+            user
+        ).Handle(new RefreshSaleInvoiceCommand(fisId), CancellationToken.None);
 
     private async Task<Result<SaleInvoicePreviewDto>> PreviewAsync(
         Shop shop,
@@ -223,7 +276,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var user = asUser ?? shop.Owner;
         await using var db = fixture.CreateContext(user);
-        return await new PreviewSaleInvoiceQueryHandler(Issuer(db), new SaleInvoiceReader(db, user), user).Handle(
+        return await new PreviewSaleInvoiceQueryHandler(Issuer(db), SettingsOf(db), Reader(db, user), user).Handle(
             new PreviewSaleInvoiceQuery(fisId, share, vat),
             CancellationToken.None
         );
@@ -303,7 +356,10 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest);
         var fisId = await SoldAsync(shop);
-        var refusing = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı") };
+        var refusing = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
         Assert.True((await IssueAsync(shop, fisId, payFlex: refusing)).IsFailure);
 
         // The row is there already, so no unique index stands between the taps: its row version does.
@@ -371,7 +427,9 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task WhileTheShopHasNoShare_ThePreviewHasNoFiguresYet_AndTheIssueAsksForOne()
     {
-        var shop = await ShopAsync(also: s => s.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier()));
+        var shop = await ShopAsync(also: s =>
+            s.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier())
+        );
         var fisId = await SoldAsync(shop);
 
         var preview = (await PreviewAsync(shop, fisId)).Value;
@@ -505,35 +563,18 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(VaultErrors.NotAssigned, (await PreviewAsync(shop, anothers, officer)).Error);
         Assert.Equal(VaultErrors.NotAssigned, (await IssueAsync(shop, anothers, officer)).Error);
         await using var db = fixture.CreateContext(officer);
-        Assert.Equal(
-            VaultErrors.NotAssigned,
-            (
-                await new GetSaleInvoiceQueryHandler(Issuer(db), new SaleInvoiceReader(db, officer), officer).Handle(
-                    new GetSaleInvoiceQuery(anothers),
-                    CancellationToken.None
-                )
-            ).Error
-        );
+        Assert.Equal(VaultErrors.NotAssigned, (await ShownAsync(db, officer, anothers)).Error);
         Assert.Equal(
             VaultErrors.NotAssigned,
             (
                 await new GetSaleInvoiceFileQueryHandler(
-                    Issuer(db),
                     Files(db, new RecordingRenderer()),
-                    new SaleInvoiceReader(db, officer),
+                    Reader(db, officer),
                     officer
                 ).Handle(new GetSaleInvoiceFileQuery(anothers), CancellationToken.None)
             ).Error
         );
-        Assert.Equal(
-            VaultErrors.NotAssigned,
-            (
-                await new RefreshSaleInvoiceCommandHandler(Issuer(db), new SaleInvoiceReader(db, officer), officer).Handle(
-                    new RefreshSaleInvoiceCommand(anothers),
-                    CancellationToken.None
-                )
-            ).Error
-        );
+        Assert.Equal(VaultErrors.NotAssigned, (await RefreshedAsync(db, officer, anothers)).Error);
     }
 
     private static InvoiceFiles Files(
@@ -543,7 +584,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     )
     {
         var client = payFlex ?? new FakePayFlex();
-        return new InvoiceFiles(Issuer(db, client), client, renderer);
+        return new InvoiceFiles(SettingsOf(db), client, renderer);
     }
 
     [RequiresDockerFact]
@@ -556,12 +597,10 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await using var db = fixture.CreateContext(shop.Owner);
         var file = (
-            await new GetSaleInvoiceFileQueryHandler(
-                Issuer(db),
-                Files(db, renderer),
-                new SaleInvoiceReader(db, shop.Owner),
-                shop.Owner
-            ).Handle(new GetSaleInvoiceFileQuery(fisId), CancellationToken.None)
+            await new GetSaleInvoiceFileQueryHandler(Files(db, renderer), Reader(db, shop.Owner), shop.Owner).Handle(
+                new GetSaleInvoiceFileQuery(fisId),
+                CancellationToken.None
+            )
         ).Value;
 
         Assert.Equal($"{issued.InvoiceNumber}.pdf", file.FileName);
@@ -600,9 +639,8 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var renderer = new RecordingRenderer();
         await using var read = fixture.CreateContext(shop.Owner);
         var file = await new GetSaleInvoiceFileQueryHandler(
-            Issuer(read),
             Files(read, renderer),
-            new SaleInvoiceReader(read, shop.Owner),
+            Reader(read, shop.Owner),
             shop.Owner
         ).Handle(new GetSaleInvoiceFileQuery(fisId), CancellationToken.None);
 
@@ -617,26 +655,16 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var fisId = await SoldAsync(shop);
 
         await using var db = fixture.CreateContext(shop.Owner);
-        var reader = new SaleInvoiceReader(db, shop.Owner);
+        var reader = Reader(db, shop.Owner);
 
+        Assert.Equal(InvoicingErrors.NotInvoiced, (await ShownAsync(db, shop.Owner, fisId)).Error);
         Assert.Equal(
             InvoicingErrors.NotInvoiced,
             (
-                await new GetSaleInvoiceQueryHandler(Issuer(db), reader, shop.Owner).Handle(
-                    new GetSaleInvoiceQuery(fisId),
+                await new GetSaleInvoiceFileQueryHandler(Files(db, new RecordingRenderer()), reader, shop.Owner).Handle(
+                    new GetSaleInvoiceFileQuery(fisId),
                     CancellationToken.None
                 )
-            ).Error
-        );
-        Assert.Equal(
-            InvoicingErrors.NotInvoiced,
-            (
-                await new GetSaleInvoiceFileQueryHandler(
-                    Issuer(db),
-                    Files(db, new RecordingRenderer()),
-                    reader,
-                    shop.Owner
-                ).Handle(new GetSaleInvoiceFileQuery(fisId), CancellationToken.None)
             ).Error
         );
     }
@@ -656,19 +684,11 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(InvoiceBuyer.UnidentifiedPerson, sent.Buyer.IdentityNumber);
 
         await using var db = fixture.CreateContext(shop.Owner);
-        var refreshed = await new RefreshSaleInvoiceCommandHandler(
-            Issuer(db, payFlex),
-            new SaleInvoiceReader(db, shop.Owner),
-            shop.Owner
-        ).Handle(new RefreshSaleInvoiceCommand(fisId), CancellationToken.None);
-        Assert.Equal(InvoiceStatus.Issued, refreshed.Value.Status);
+        var refreshed = await RefreshedAsync(db, shop.Owner, fisId, payFlex);
+        Assert.Equal(InvoiceStatus.Issued, refreshed.Value.Invoice.Status);
 
-        var shown = await new GetSaleInvoiceQueryHandler(
-            Issuer(db, payFlex),
-            new SaleInvoiceReader(db, shop.Owner),
-            shop.Owner
-        ).Handle(new GetSaleInvoiceQuery(fisId), CancellationToken.None);
-        Assert.Equal((InvoiceStatus.Issued, "KGA2026000000001"), (shown.Value.Status, shown.Value.InvoiceNumber));
+        var shown = (await ShownAsync(db, shop.Owner, fisId)).Value.Invoice;
+        Assert.Equal((InvoiceStatus.Issued, "KGA2026000000001"), (shown.Status, shown.InvoiceNumber));
     }
 
     // ── What every screen that shows a sale is told ───────────────────────────────────────────────────────────────
@@ -824,14 +844,25 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexLive);
         var fisId = await SoldAsync(shop);
-        var delivered = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", 42, "https://view/1") };
-        Assert.Equal(InvoiceStatus.Issued, (await IssueAsync(shop, fisId, payFlex: delivered, allowLive: true)).Value.Status);
+        var delivered = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", 42, "https://view/1"),
+        };
+        Assert.Equal(
+            InvoiceStatus.Issued,
+            (await IssueAsync(shop, fisId, payFlex: delivered, allowLive: true)).Value.Status
+        );
 
         // The owner leaves live — the account replaced, the demo tried out. What went to GİB is no less the fiş's invoice.
         await MoveToAsync(shop, InvoicingMode.Simulation);
 
         // Every screen still says so, and says it is a real one — not the demo the shop is in now.
-        var real = new SaleInvoiceBadgeDto(InvoiceStatus.Issued, InvoicingMode.PayFlexLive, "KGA2026000000001", CanIssue: false);
+        var real = new SaleInvoiceBadgeDto(
+            InvoiceStatus.Issued,
+            InvoicingMode.PayFlexLive,
+            "KGA2026000000001",
+            CanIssue: false
+        );
         Assert.Equal(real, await ListBadgeAsync(shop, fisId));
         Assert.Equal(real, await DetailBadgeAsync(shop, fisId));
 
@@ -840,11 +871,13 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(InvoicingErrors.AlreadyInvoiced, (await PreviewAsync(shop, fisId)).Error);
 
         await using var db = fixture.CreateContext(shop.Owner);
-        var shown = await new GetSaleInvoiceQueryHandler(Issuer(db), new SaleInvoiceReader(db, shop.Owner), shop.Owner).Handle(
-            new GetSaleInvoiceQuery(fisId),
-            CancellationToken.None
+        var shown = (await ShownAsync(db, shop.Owner, fisId)).Value;
+        Assert.Equal(
+            (InvoicingMode.PayFlexLive, "KGA2026000000001"),
+            (shown.Invoice.Mode, shown.Invoice.InvoiceNumber)
         );
-        Assert.Equal((InvoicingMode.PayFlexLive, "KGA2026000000001"), (shown.Value.Mode, shown.Value.InvoiceNumber));
+        // The badge beside it is the one the lists just read: the dialog and the row behind it cannot say two things.
+        Assert.Equal(real, shown.Badge);
         Assert.Equal(1, await db.Invoices.CountAsync());
     }
 
@@ -859,22 +892,31 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
 
         // The demo never stood in the way of a real invoice.
         await MoveToAsync(shop, InvoicingMode.PayFlexLive);
-        var delivered = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000002", 43, "https://view/2") };
-        Assert.Equal(InvoiceStatus.Issued, (await IssueAsync(shop, fisId, payFlex: delivered, allowLive: true)).Value.Status);
+        var delivered = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000002", 43, "https://view/2"),
+        };
+        Assert.Equal(
+            InvoiceStatus.Issued,
+            (await IssueAsync(shop, fisId, payFlex: delivered, allowLive: true)).Value.Status
+        );
 
         // Back in the demo the fiş has two rows, and one invoice: the real one.
         await MoveToAsync(shop, InvoicingMode.Simulation);
 
-        var real = new SaleInvoiceBadgeDto(InvoiceStatus.Issued, InvoicingMode.PayFlexLive, "KGA2026000000002", CanIssue: false);
+        var real = new SaleInvoiceBadgeDto(
+            InvoiceStatus.Issued,
+            InvoicingMode.PayFlexLive,
+            "KGA2026000000002",
+            CanIssue: false
+        );
         Assert.Equal(real, await ListBadgeAsync(shop, fisId));
         Assert.Equal(real, await DetailBadgeAsync(shop, fisId));
 
         await using var db = fixture.CreateContext(shop.Owner);
-        var shown = await new GetSaleInvoiceQueryHandler(Issuer(db), new SaleInvoiceReader(db, shop.Owner), shop.Owner).Handle(
-            new GetSaleInvoiceQuery(fisId),
-            CancellationToken.None
-        );
-        Assert.Equal("KGA2026000000002", shown.Value.InvoiceNumber);
+        var shown = (await ShownAsync(db, shop.Owner, fisId)).Value;
+        Assert.Equal("KGA2026000000002", shown.Invoice.InvoiceNumber);
+        Assert.Equal(real, shown.Badge);
         Assert.Equal(2, await db.Invoices.CountAsync());
     }
 
@@ -883,13 +925,19 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexLive);
         var fisId = await SoldAsync(shop);
-        var refusing = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı") };
+        var refusing = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
         Assert.True((await IssueAsync(shop, fisId, payFlex: refusing, allowLive: true)).IsFailure);
 
         await MoveToAsync(shop, InvoicingMode.Simulation);
 
         // Nothing of it stands at PayFlex: in the demo the fiş is simply not invoiced yet.
-        Assert.Equal(new SaleInvoiceBadgeDto(null, InvoicingMode.Simulation, null, CanIssue: true), await ListBadgeAsync(shop, fisId));
+        Assert.Equal(
+            new SaleInvoiceBadgeDto(null, InvoicingMode.Simulation, null, CanIssue: true),
+            await ListBadgeAsync(shop, fisId)
+        );
         Assert.StartsWith("DEMO-", (await IssueAsync(shop, fisId)).Value.InvoiceNumber);
     }
 
@@ -913,7 +961,119 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(2, (await TheInvoiceAsync(shop)).Attempt);
     }
 
-    /// <summary>Writes movements onto the shop's customer's account, opening it on the first call.</summary>
+    // ── What the invoice dialog is answered with ───────────────────────────────────────────────────────────────────
+    //
+    // The dialog sits over a list and tells it what became of the fiş's invoice. It used to make that badge itself,
+    // out of the invoice's status; the three endpoints it calls now hand the list's own badge back with the invoice.
+
+    [RequiresDockerFact]
+    public async Task IssuingAskingAfterAndReadingAnInvoice_EachAnswerWithTheBadgeTheListNowReads()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex();
+
+        // Issued: sent, and PayFlex has not said yet.
+        var issued = (await IssuedAsync(shop, fisId, payFlex: payFlex)).Value;
+        Assert.Equal(
+            new SaleInvoiceBadgeDto(
+                InvoiceStatus.Sent,
+                InvoicingMode.PayFlexTest,
+                issued.Invoice.InvoiceNumber,
+                CanIssue: false
+            ),
+            issued.Badge
+        );
+        Assert.Equal(await ListBadgeAsync(shop, fisId), issued.Badge);
+
+        // Asked after: delivered.
+        await using var db = fixture.CreateContext(shop.Owner);
+        var refreshed = (await RefreshedAsync(db, shop.Owner, fisId, payFlex)).Value;
+        Assert.Equal(
+            new SaleInvoiceBadgeDto(
+                InvoiceStatus.Issued,
+                InvoicingMode.PayFlexTest,
+                "KGA2026000000001",
+                CanIssue: false
+            ),
+            refreshed.Badge
+        );
+        Assert.Equal(await ListBadgeAsync(shop, fisId), refreshed.Badge);
+
+        // Read again, by the dialog's next opening.
+        var shown = (await ShownAsync(db, shop.Owner, fisId)).Value;
+        Assert.Equal(refreshed.Badge, shown.Badge);
+        Assert.Equal(
+            (shown.Invoice.Status, shown.Invoice.Mode, shown.Invoice.InvoiceNumber),
+            (shown.Badge.Status, shown.Badge.Mode, shown.Badge.InvoiceNumber)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task ARefusedInvoice_IsOfferedAgainOnlyWhereTheFisCanStillBeInvoiced()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+        var fisId = await SoldAsync(shop);
+        var refusing = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
+        Assert.True((await IssueAsync(shop, fisId, payFlex: refusing)).IsFailure);
+
+        // Refused, and the fiş is still a plain sale to a customer: whoever issues may try again.
+        await using (var db = fixture.CreateContext(shop.Owner))
+        {
+            var shown = (await ShownAsync(db, shop.Owner, fisId)).Value;
+            Assert.Equal(
+                new SaleInvoiceBadgeDto(InvoiceStatus.Failed, InvoicingMode.PayFlexTest, null, CanIssue: true),
+                shown.Badge
+            );
+            Assert.Equal(await ListBadgeAsync(shop, fisId), shown.Badge);
+        }
+
+        // The customer is taken off the fiş meanwhile. The invoice is as refused as it was — and no longer anyone's to
+        // issue: the answer the status alone could not give, and the one the list gives.
+        await using (var db = fixture.CreateContext(shop.Owner))
+        {
+            await db
+                .SaleDocuments.Where(d => d.Id == fisId)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.CounterpartyId, (int?)null));
+
+            var shown = (await ShownAsync(db, shop.Owner, fisId)).Value;
+            Assert.Equal(InvoiceStatus.Failed, shown.Invoice.Status);
+            Assert.Equal(
+                new SaleInvoiceBadgeDto(InvoiceStatus.Failed, InvoicingMode.PayFlexTest, null, CanIssue: false),
+                shown.Badge
+            );
+            Assert.Equal(await ListBadgeAsync(shop, fisId), shown.Badge);
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AStockOfficer_IsAnsweredAsTheirOwnListWouldBe()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+        var officer = await StockOfficerAsync(shop, assignedTo: shop.DrawerId);
+        var fisId = await SoldAsync(shop);
+        var refusing = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
+        Assert.True((await IssueAsync(shop, fisId, officer, refusing)).IsFailure);
+
+        await using var db = fixture.CreateContext(officer);
+        var shown = (await ShownAsync(db, officer, fisId)).Value;
+
+        // They work the fiş's drawer and they issue: the refused invoice is theirs to try again, as their list says.
+        Assert.True(shown.Badge.CanIssue);
+        Assert.Equal(await ListBadgeAsync(shop, fisId, officer), shown.Badge);
+    }
+
+    /// <summary>
+    /// Writes movements onto the shop's customer's account, opening it on the first call — through the ledger's one
+    /// writer, as every real movement is: the entry and the balance it moves are one fact, and the ledger's
+    /// "bakiye" is counted back from that balance.
+    /// </summary>
     private async Task OnTheLedgerAsync(
         Shop shop,
         params (CurrentAccountEntryType Type, CurrentAccountSourceKind Source, int? SourceId)[] movements
@@ -940,7 +1100,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 LedgerDirection.Debit
             );
             entry.TenantId = shop.Owner.TenantId!.Value;
-            db.CurrentAccountEntries.Add(entry);
+            await LedgerPosting.ApplyAsync(db, entry, CancellationToken.None);
         }
 
         await db.SaveChangesAsync();

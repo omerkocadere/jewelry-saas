@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
@@ -65,4 +66,17 @@ public static class SaleInvoiceRules
 
         return fis.SoldGoods ? null : InvoicingErrors.SaleNothingSold;
     }
+
+    /// <summary>
+    /// The half of <see cref="Refusal"/> a fiş's header answers by itself — it stands, it names a customer, it is in
+    /// lira — written so that a query can run it.
+    /// </summary>
+    /// <remarks>
+    /// For a page of fişler: one its header refuses is refused whatever its lines hold, so its lines are not read. A
+    /// mirror of the three checks <see cref="Refusal"/> opens with and never a second rule — <see cref="Refusal"/> is
+    /// still asked of every fiş this lets through — and <c>SaleInvoiceRulesTests</c> holds the two to each other over
+    /// every status and every currency.
+    /// </remarks>
+    public static readonly Expression<Func<SaleDocument, bool>> HeaderAllows = fis =>
+        fis.Status == SaleDocumentStatus.Completed && fis.CounterpartyId != null && fis.Currency == DisplayCurrency.TRY;
 }

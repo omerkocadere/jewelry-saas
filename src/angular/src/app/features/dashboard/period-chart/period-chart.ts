@@ -3,6 +3,7 @@ import { Component, computed, inject, input, linkedSignal, LOCALE_ID } from '@an
 import type { SalesReportDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ChartCard, MultiSeriesConfig } from '@shared/ui';
+import type { MetalsTraded } from '../metals-traded';
 import { monthPairs, weekPair } from '../period-report';
 import {
   DailyPoint,
@@ -12,11 +13,10 @@ import {
   toDate,
   toDayNumber,
   Totals,
-  valueOf,
   weeklyBuckets,
 } from '../sales-calendar';
 import { SelectorField } from '../selector-field';
-import { labelledOptions } from '../selectors';
+import { labelledOptions } from '@shared/utils/labelled-options';
 
 /** Weeks the week chart draws — two months of them, the running one last. */
 const SUMMARY_WEEKS = 8;
@@ -60,8 +60,7 @@ export class PeriodChart {
   readonly period = input.required<PulsePeriod>();
 
   /** Whether the shop deals in each metal — a measure it holds nothing under is not offered. */
-  readonly hasGold = input.required<boolean>();
-  readonly hasSilver = input.required<boolean>();
+  readonly metals = input.required<MetalsTraded>();
 
   /** The report is read as it stands now — which is when its last bucket is "Bugün" rather than a date. */
   readonly live = input.required<boolean>();
@@ -73,8 +72,8 @@ export class PeriodChart {
    * `linkedSignal`, so a choice survives a change in what the shop holds and falls back where it
    * cannot — the store filter can narrow a gold-and-silver shop to a branch that sells one of them.
    */
-  protected readonly metric = linkedSignal<{ gold: boolean; silver: boolean }, PeriodMetric>({
-    source: () => ({ gold: this.hasGold(), silver: this.hasSilver() }),
+  protected readonly metric = linkedSignal<MetalsTraded, PeriodMetric>({
+    source: this.metals,
     computation: ({ gold, silver }, previous) => {
       const held = gold ? 'gold' : silver ? 'silver' : 'revenue';
       const chosen = previous?.value;
@@ -87,15 +86,17 @@ export class PeriodChart {
   });
 
   /** The table's own column order, so the selector and the columns above it read the same way. */
-  protected readonly metricOptions = computed(() =>
-    labelledOptions(
+  protected readonly metricOptions = computed(() => {
+    const { gold, silver } = this.metals();
+
+    return labelledOptions(
       this.t,
       (['revenue', 'gold', 'silver', 'count'] as const).filter(
-        (value) => (value !== 'gold' || this.hasGold()) && (value !== 'silver' || this.hasSilver()),
+        (value) => (value !== 'gold' || gold) && (value !== 'silver' || silver),
       ),
       'reports.metric',
-    ),
-  );
+    );
+  });
 
   protected readonly chartConfig = computed<MultiSeriesConfig>(() => {
     const metric = this.metric();
@@ -105,7 +106,7 @@ export class PeriodChart {
     // the table describes can be found without counting. Read as of a day that has ended, the day is
     // one of its own week's, and takes the label its neighbours take.
     const running = this.live() ? this.t(`reports.pulse.${period}`) : null;
-    const values = (buckets: readonly Totals[]) => buckets.map((bucket) => valueOf(bucket, metric));
+    const values = (buckets: readonly Totals[]) => buckets.map((bucket) => bucket[metric]);
 
     // "Bu haftanın günleri" is true of a day read live and false of one last month: read as of a day
     // that has ended, the chart and its series are named for that day's week, not this one.

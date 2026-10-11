@@ -2,7 +2,6 @@ using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
@@ -40,7 +39,8 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// two shops have configured the same one. <see cref="TenantRateSheet"/> states the rule in full for
 /// the read side and is the documented exception to "never hand-write <c>WHERE TenantId = X</c>"; it
 /// reads with no tracking, so the sheet a command edits is loaded here with the same predicate rather
-/// than through it. A request with no shop is refused outright: there is no sheet to edit, and the
+/// than through it. A request with no shop is refused before it gets here — the command is
+/// <see cref="ITenantScoped"/> and opens itself to nobody else: there is no sheet to edit, and the
 /// TenantAdmin policy on the route is not where that belongs.</para>
 ///
 /// <para><b>The has line is one row, so "left out" is <c>null</c></b> — the same rule as a list left
@@ -66,12 +66,16 @@ internal sealed class SaveValuationSettingsCommandHandler(
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
-        if (currentUser.TenantId is not { } tenantId)
-            return Result.Failure(TenantErrors.MissingContext);
+        var tenantId = currentUser.TenantId!.Value;
 
         await ApplyFinenessRatesAsync(context.TenantGoldRates, request.GoldRates, tenantId, cancellationToken);
         await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
-        await ApplyFinenessRatesAsync(context.TenantSilverBarRates, request.SilverBarRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(
+            context.TenantSilverBarRates,
+            request.SilverBarRates,
+            tenantId,
+            cancellationToken
+        );
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
         await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
         await ApplyPureGoldAsync(request.PureGoldRate, tenantId, cancellationToken);
@@ -180,7 +184,10 @@ internal sealed class SaveValuationSettingsCommandHandler(
         if (rate is null)
             return;
 
-        var row = await context.TenantPureGoldRates.SingleOrDefaultAsync(r => r.TenantId == tenantId, cancellationToken);
+        var row = await context.TenantPureGoldRates.SingleOrDefaultAsync(
+            r => r.TenantId == tenantId,
+            cancellationToken
+        );
         var isDefault =
             rate.BuyFineness == ValuationRates.PureFineness && rate.SellFineness == ValuationRates.PureFineness;
 

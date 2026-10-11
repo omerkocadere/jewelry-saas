@@ -9,6 +9,11 @@ public sealed record GetInventoryStocksQuery
         IQuery<PaginatedList<InventoryStockReportDto>>,
         ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("created");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public int? StoreId { get; init; }
     public DateOnly? DateOn { get; init; }
 
@@ -52,7 +57,7 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                 request.ScannedByUserIds?.Length > 0,
                 s => s.Participants.Any(p => request.ScannedByUserIds!.Contains(p.UserId))
             )
-            .OrderBy(request.OrderBy ?? "Created desc")
+            .OrderBy(request.OrderBy ?? "created desc", GetInventoryStocksQuery.Sorts)
             .ProjectToPagedAsync<InventoryStockReportDto>(request, cancellationToken);
 
         // One query for the whole page's participants, however many each scan has. Resolved here

@@ -34,7 +34,14 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { CARD_WORDING, SUPPLIER_ROLES, type CardKind } from '../card-kind';
+import {
+  balanceStateOptions,
+  CARD_WORDING,
+  cardRoleOptions,
+  cardTypeOptions,
+  SUPPLIER_ROLES,
+  type CardKind,
+} from '../card-kind';
 import { CounterpartyFormDialog } from '../counterparty-form-dialog/counterparty-form-dialog';
 import { tagSeverity } from '../tag-severity';
 
@@ -141,24 +148,12 @@ export class CounterpartyList {
 
   protected readonly tags = valueOr(this.tagsResource, []);
 
-  protected readonly typeOptions = computed(() =>
-    (['Individual', 'Corporate'] as const).map((value) => ({
-      value,
-      label: this.t(`counterparty.type.${value}`),
-    })),
-  );
+  protected readonly typeOptions = computed(() => cardTypeOptions(this.t));
 
-  protected readonly balanceOptions = computed(() =>
-    (['Debtor', 'Creditor', 'Settled'] as const).map((value) => ({
-      value,
-      label: this.t(`counterparty.balanceState.${value}`),
-    })),
-  );
+  protected readonly balanceOptions = computed(() => balanceStateOptions(this.t));
 
   /** Wholesalers or workshops — the one question the suppliers' list has that the customers' has not. */
-  protected readonly roleOptions = computed(() =>
-    SUPPLIER_ROLES.map((value) => ({ value, label: this.t(`counterparty.role.${value}`) })),
-  );
+  protected readonly roleOptions = computed(() => cardRoleOptions(this.t, SUPPLIER_ROLES));
 
   // ── Dialog state ─────────────────────────────────────────────────
   protected readonly formVisible = signal(false);

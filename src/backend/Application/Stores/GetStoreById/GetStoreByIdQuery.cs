@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Stores.GetStoreById;
 /// <summary>
 /// Query to get a store by its ID.
 /// </summary>
-public sealed record GetStoreByIdQuery(int Id) : IQuery<StoreDto>, ITenantScoped;
+public sealed record GetStoreByIdQuery(int Id) : IQuery<StoreDto>, ITenantScoped, IOpenToSuperAdmin;
 
 internal sealed class GetStoreByIdQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetStoreByIdQuery, StoreDto>

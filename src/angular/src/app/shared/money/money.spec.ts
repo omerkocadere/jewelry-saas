@@ -2,6 +2,9 @@ import type { SettlementUnit } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { describe, expect, it } from 'vitest';
 import {
+  balanceDirection,
+  balanceToneClass,
+  byEarningUnit,
   compareEarningUnits,
   fineMetalUnit,
   formatEarning,
@@ -64,6 +67,30 @@ describe('compareEarningUnits', () => {
   });
 });
 
+describe('byEarningUnit', () => {
+  it('draws one line per unit, the two metals first, and leaves each line as it was', () => {
+    const profits = [
+      { unit: 'TRY', amount: 300, documentCount: 1 },
+      { unit: 'EUR', amount: 100, documentCount: 1 },
+      { unit: 'PureSilverGram', amount: 5, documentCount: 1 },
+      { unit: 'PureGoldGram', amount: 0.073, documentCount: 2 },
+    ] as const;
+
+    const lines = byEarningUnit(profits);
+
+    expect(lines.map((line) => line.unit)).toEqual([
+      'PureGoldGram',
+      'PureSilverGram',
+      'EUR',
+      'TRY',
+    ]);
+    // Each line still counts the fişler that earned in its own unit.
+    expect(lines.map((line) => line.documentCount)).toEqual([2, 1, 1, 1]);
+    // And the caller's own list is not re-ordered under it.
+    expect(profits[0].unit).toBe('TRY');
+  });
+});
+
 describe('roundAwayFromZero', () => {
   it('rounds a half away from zero on both sides, as the backend does', () => {
     expect(roundAwayFromZero(2.345, 2)).toBe(2.35);
@@ -74,5 +101,18 @@ describe('roundAwayFromZero', () => {
 
   it('removes the binary residue a sum of has figures leaves behind', () => {
     expect(roundAwayFromZero(1.482 + 0.286, 3)).toBe(1.768);
+  });
+});
+
+/** One sign, read twice: the words a balance is given and the colour it is drawn in must not part. */
+describe('balanceDirection', () => {
+  it('reads a positive balance as the other side’s debt to the shop — the red one', () => {
+    expect(balanceDirection(300)).toBe('owedToUs');
+    expect(balanceToneClass(300)).toBe('text-accent-error');
+  });
+
+  it('reads a negative balance as what the shop owes — the green one', () => {
+    expect(balanceDirection(-0.01)).toBe('owedByUs');
+    expect(balanceToneClass(-0.01)).toBe('text-accent-success');
   });
 });

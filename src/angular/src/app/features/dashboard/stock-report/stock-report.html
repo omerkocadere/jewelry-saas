@@ -9,30 +9,12 @@
     </ng-template>
   </app-page-header>
 
-  <!-- Loading State -->
-  @if (reportResource.isLoading()) {
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-      <p-skeleton height="400px" />
-      <p-skeleton height="400px" />
-    </div>
-  }
-
-  <!-- Error State -->
-  @else if (hasError()) {
-    <app-load-error
-      [message]="t('reports.errorTitle') + ' ' + t('reports.errorDetail')"
-      (retry)="refresh()"
-    />
-  }
+  <!-- The report first, and only then whether a request is out: a refresh keeps the report it is
+       replacing, so the page stays as it is under the spinning button rather than falling back to
+       skeletons and being built again. -->
 
   <!-- Empty State -->
-  @else if (report() && report()!.totalProducts === 0) {
+  @if (report()?.totalProducts === 0) {
     <app-empty-state
       icon="pi pi-chart-bar"
       [title]="t('reports.noData')"
@@ -41,7 +23,7 @@
   }
 
   <!-- Report Content -->
-  @else if (report()) {
+  @else if (report(); as r) {
     <!-- Summary Cards Row -->
     <div class="flex flex-col gap-2 mb-6">
       <!-- Keeps the heading levels contiguous under the page `h1`: the tiles' own titles are
@@ -75,9 +57,9 @@
 
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <app-stock-age-panel
-          [buckets]="report()!.stockAgeBuckets"
-          [oldest]="report()!.oldestProducts"
-          [totalProducts]="report()!.totalProducts"
+          [buckets]="r.stockAgeBuckets"
+          [oldest]="r.oldestProducts"
+          [totalProducts]="r.totalProducts"
         />
 
         <app-supply-table [rows]="coverageRows()" />
@@ -120,8 +102,8 @@
           [rows]="goldPurityTableData()"
           [fineCostColumnLabel]="t('reports.columnPureGold')"
           [totalProducts]="goldPurityTotalProducts()"
-          [totalGrossGrams]="report()!.totalGrossGoldGrams"
-          [totalFineCostGrams]="report()!.totalFineCostGoldGrams"
+          [totalGrossGrams]="r.totalGrossGoldGrams"
+          [totalFineCostGrams]="r.totalFineCostGoldGrams"
         />
 
         <!-- Silver Purity Table (only shown when silver products exist) -->
@@ -131,8 +113,8 @@
             [rows]="silverPurityTableData()"
             [fineCostColumnLabel]="t('reports.columnPureSilver')"
             [totalProducts]="silverPurityTotalProducts()"
-            [totalGrossGrams]="report()!.totalGrossSilverGrams"
-            [totalFineCostGrams]="report()!.totalFineCostSilverGrams"
+            [totalGrossGrams]="r.totalGrossSilverGrams"
+            [totalFineCostGrams]="r.totalFineCostSilverGrams"
           />
         }
 
@@ -143,11 +125,11 @@
           [firstColumnLabel]="t('reports.columnCategory')"
           firstColumnField="categoryName"
           [hasSilver]="hasSilver()"
-          [totalProducts]="report()!.totalProducts"
-          [totalGrossGold]="report()!.totalGrossGoldGrams"
-          [totalGrossSilver]="report()!.totalGrossSilverGrams"
-          [totalFineCostGold]="report()!.totalFineCostGoldGrams"
-          [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
+          [totalProducts]="r.totalProducts"
+          [totalGrossGold]="r.totalGrossGoldGrams"
+          [totalGrossSilver]="r.totalGrossSilverGrams"
+          [totalFineCostGold]="r.totalFineCostGoldGrams"
+          [totalFineCostSilver]="r.totalFineCostSilverGrams"
         />
 
         <!-- Store Table (Only visible when viewing all stores) -->
@@ -158,14 +140,36 @@
             [firstColumnLabel]="t('reports.columnStore')"
             firstColumnField="storeName"
             [hasSilver]="hasSilver()"
-            [totalProducts]="report()!.totalProducts"
-            [totalGrossGold]="report()!.totalGrossGoldGrams"
-            [totalGrossSilver]="report()!.totalGrossSilverGrams"
-            [totalFineCostGold]="report()!.totalFineCostGoldGrams"
-            [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
+            [totalProducts]="r.totalProducts"
+            [totalGrossGold]="r.totalGrossGoldGrams"
+            [totalGrossSilver]="r.totalGrossSilverGrams"
+            [totalFineCostGold]="r.totalFineCostGoldGrams"
+            [totalFineCostSilver]="r.totalFineCostSilverGrams"
           />
         }
       </div>
+    </div>
+  }
+
+  <!-- Error State -->
+  @else if (hasError()) {
+    <app-load-error
+      [message]="t('reports.errorTitle') + ' ' + t('reports.errorDetail')"
+      (retry)="refresh()"
+    />
+  }
+
+  <!-- Loading State -->
+  @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <p-skeleton height="400px" />
+      <p-skeleton height="400px" />
     </div>
   }
 </div>

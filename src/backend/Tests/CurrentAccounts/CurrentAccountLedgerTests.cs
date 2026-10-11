@@ -1,5 +1,8 @@
+using FluentValidation.TestHelper;
+using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.CurrentAccounts;
 
@@ -126,6 +129,54 @@ public class CurrentAccountLedgerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Entry(CurrentAccountEntryType.Sale, amount));
     }
 
+    /// <summary>
+    /// Zero as the ledger holds it. Four milligrams of has is a figure on a fiş and 0,00 on the ledger: stored,
+    /// it was a statement line that moved nothing, and the fiş that wrote it could never be cancelled — the
+    /// entry undoing it is an entry of nothing too. Half a centigram is the first figure the ledger keeps.
+    /// </summary>
+    [Theory]
+    [InlineData(0.001)]
+    [InlineData(0.004)]
+    public void Create_RejectsAFigureTheLedgerHoldsAsNothing(decimal amount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Entry(CurrentAccountEntryType.Sale, amount, unit: SettlementUnit.PureGoldGram)
+        );
+    }
+
+    [Fact]
+    public void Create_KeepsHalfACentigram_AsOne()
+    {
+        Assert.Equal(0.01m, Entry(CurrentAccountEntryType.Sale, 0.005m, unit: SettlementUnit.PureGoldGram).Amount);
+    }
+
+    /// <summary>The same rule where a figure is typed by hand: refused on its field, before the factory is reached.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0.004, false)]
+    [InlineData(0.005, true)]
+    [InlineData(0.01, true)]
+    public void AHandTypedEntry_IsAFigureTheLedgerKeeps(decimal amount, bool accepted)
+    {
+        var typed = new PostCurrentAccountEntryCommand(
+            CounterpartyId: 7,
+            SettlementUnit.PureGoldGram,
+            amount,
+            CurrentAccountEntryType.Adjustment,
+            LedgerDirection.Debit,
+            OccurredAt: null,
+            VaultId: null,
+            Description: null
+        );
+
+        var result = new PostCurrentAccountEntryCommandValidator(new FakeLocalizer()).TestValidate(typed);
+
+        if (accepted)
+            result.ShouldNotHaveValidationErrorFor(nameof(PostCurrentAccountEntryCommand.Amount));
+        else
+            result.ShouldHaveValidationErrorFor(nameof(PostCurrentAccountEntryCommand.Amount));
+    }
+
     [Theory]
     [InlineData(CurrentAccountEntryType.Adjustment, LedgerDirection.Debit, 500)]
     [InlineData(CurrentAccountEntryType.Adjustment, LedgerDirection.Credit, -500)]
@@ -157,11 +208,87 @@ public class CurrentAccountLedgerTests
         Assert.Equal(1000m, Entry(CurrentAccountEntryType.Sale, 1000m, LedgerDirection.Credit).Amount);
     }
 
+    /// <summary>
+    /// The ledger keeps two decimals, for lira and for grams alike, and the entry is rounded to them here —
+    /// away from zero, on the magnitude — rather than by the column as it is stored. The balance is moved by
+    /// this figure (<c>CurrentAccountBalance.Post</c>), so anything finer left on it is a balance that stops
+    /// agreeing with its own statement: has comes off a fiş with its milligram.
+    /// </summary>
+    [Theory]
+    [InlineData(CurrentAccountEntryType.Sale, 1.234, 1.23)]
+    [InlineData(CurrentAccountEntryType.Sale, 1.235, 1.24)]
+    [InlineData(CurrentAccountEntryType.Collection, 0.125, -0.13)]
+    [InlineData(CurrentAccountEntryType.Collection, 4000, -4000)]
+    public void Create_HoldsTheAmountAtTheLedgersPrecision(CurrentAccountEntryType type, decimal amount, decimal held)
+    {
+        var entry = Entry(type, amount, unit: SettlementUnit.PureGoldGram);
+
+        Assert.Equal(held, entry.Amount);
+
+        var balance = CurrentAccountBalance.Open(AccountId, SettlementUnit.PureGoldGram);
+        balance.Post(entry);
+        Assert.Equal(held, balance.Balance);
+    }
+
     [Fact]
     public void Create_SnapshotsWhoPostedIt()
     {
         // The statement has to keep reading correctly after the seller leaves and their user row goes.
         Assert.Equal("Test Seller", Entry(CurrentAccountEntryType.Sale, 1m).ActorFullName);
+    }
+
+    // ── Taking an entry back ──────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(CurrentAccountEntryType.Sale, 1500, -1500)]
+    [InlineData(CurrentAccountEntryType.Payment, 250, -250)]
+    [InlineData(CurrentAccountEntryType.Purchase, 625, 625)]
+    [InlineData(CurrentAccountEntryType.Collection, 400, 400)]
+    public void Reverse_IsTheSameAmountTheOtherWay_AsACorrection(
+        CurrentAccountEntryType type,
+        decimal amount,
+        decimal expected
+    )
+    {
+        // A cancelled fiş takes its debt back off the customer; a cancelled purchase takes the shop's
+        // back off the supplier. Flipped, either would double what it meant to cancel.
+        var reversal = Entry(type, amount).Reverse(DateTimeOffset.UnixEpoch, actorId: 2, "Owner", "İade");
+
+        Assert.Equal(expected, reversal.Amount);
+        Assert.Equal(CurrentAccountEntryType.Adjustment, reversal.EntryType);
+    }
+
+    [Fact]
+    public void Reverse_IsFiledUnderTheOriginalsSourceAndDrawer_WithItsOwnStamps()
+    {
+        var original = CurrentAccountEntry.Create(
+            AccountId,
+            SettlementUnit.PureGoldGram,
+            12.5m,
+            CurrentAccountEntryType.Purchase,
+            Context with
+            {
+                SourceKind = CurrentAccountSourceKind.StockPurchase,
+                SourceId = 7,
+                VaultId = 3,
+            }
+        );
+        var takenBackAt = DateTimeOffset.UnixEpoch.AddDays(2);
+
+        var reversal = original.Reverse(takenBackAt, actorId: 2, "Owner", "SA-000007");
+
+        // The statement shows the correction beside the purchase it corrects, in the same unit...
+        Assert.Equal(AccountId, reversal.CurrentAccountId);
+        Assert.Equal(SettlementUnit.PureGoldGram, reversal.Unit);
+        Assert.Equal(CurrentAccountSourceKind.StockPurchase, reversal.SourceKind);
+        Assert.Equal(7, reversal.SourceId);
+        Assert.Equal(3, reversal.VaultId);
+
+        // ...and says when it was taken back, by whom and why — not when it was bought.
+        Assert.Equal(takenBackAt, reversal.OccurredAt);
+        Assert.Equal(2, reversal.ActorId);
+        Assert.Equal("Owner", reversal.ActorFullName);
+        Assert.Equal("SA-000007", reversal.Description);
     }
 
     // ── Posting to a balance ──────────────────────────────────────────────────

@@ -14,3 +14,28 @@ import type { VaultOptionDto } from '@core/api/models';
 export function vaultOptionLabel(vault: VaultOptionDto): string {
   return vault.code ? `${vault.name} (${vault.code})` : vault.name;
 }
+
+/** As much of a drawer as naming it among its fellows takes. */
+interface StoredVault {
+  readonly name: string;
+  readonly storeId: number | null;
+  readonly storeName: string | null;
+}
+
+/**
+ * How each of `vaults` is named in a picker that may span branches: by its own name, with the
+ * store beside it — `Ön Kasa · Merkez` — once the drawers on offer belong to more than one.
+ *
+ * <p>An admin looking across two branches has to see which one a sale will be rung up in, or which
+ * one goods will land in, before it is; a shop with one branch has nothing to tell apart and is
+ * shown bare names. The till and the purchase dialog each decided that for themselves.</p>
+ *
+ * <p>Returns the namer rather than the names, because the two pickers build different options
+ * around the same label.</p>
+ */
+export function storeQualifiedName(vaults: readonly StoredVault[]): (vault: StoredVault) => string {
+  const acrossStores = new Set(vaults.map((vault) => vault.storeId)).size > 1;
+
+  return (vault) =>
+    acrossStores && vault.storeName ? `${vault.name} · ${vault.storeName}` : vault.name;
+}

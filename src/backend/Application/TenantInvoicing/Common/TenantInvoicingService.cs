@@ -5,6 +5,11 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.TenantInvoicing.Common;
 
+/// <summary>The ways a shop sells: over the counter, online, both — or, on a plan that names neither, none.</summary>
+/// <param name="AtCounter">Its plan has the counter: its fişler are numbered from a normal-sale e-Arşiv prefix.</param>
+/// <param name="Online">Its plan has the online orders: their invoices are numbered from an internet-sale e-Arşiv prefix.</param>
+public readonly record struct SellingWays(bool AtCounter, bool Online);
+
 /// <summary>Reads and changes another shop's invoicing, for the platform admin who manages it.</summary>
 /// <remarks>
 /// The session names no shop, so the shop is the caller's to name — and it is checked to exist, so a wrong id is a
@@ -50,25 +55,32 @@ public sealed class TenantInvoicingService(
         int tenantId,
         Action<InvoicingSettings> change,
         CancellationToken cancellationToken
-    ) =>
-        ChangeAsync(
-            tenantId,
-            s =>
-            {
-                change(s);
-                return Result.Success();
-            },
-            cancellationToken
-        );
+    ) => ChangeAsync(tenantId, InvoicingSettingsService.Always(change), cancellationToken);
 
-    private async Task<TenantInvoicingDto> DescribeAsync(int tenantId, InvoicingSettings? saved, CancellationToken cancellationToken)
+    /// <summary>The ways the shop sells, as its plan has them — which is which e-Arşiv prefix its account has to have.</summary>
+    /// <remarks>
+    /// Read here for the dialog, which draws a prefix box for each, and for the account's validator, which holds a shop
+    /// that sells one way to that way's prefix: one reading, so the form cannot ask for what the save does not.
+    /// </remarks>
+    public async Task<SellingWays> SellingWaysAsync(int tenantId, CancellationToken cancellationToken)
+    {
+        var modules = (await subscriptions.GetStatusAsync(tenantId, cancellationToken)).EffectiveModules();
+        return new SellingWays(modules.Contains(TenantModules.Core), modules.Contains(TenantModules.Marketplace));
+    }
+
+    private async Task<TenantInvoicingDto> DescribeAsync(
+        int tenantId,
+        InvoicingSettings? saved,
+        CancellationToken cancellationToken
+    )
     {
         var row = saved ?? new InvoicingSettings();
         var passwordOpens = settings.PasswordOpens(tenantId, row);
-        var modules = (await subscriptions.GetStatusAsync(tenantId, cancellationToken)).EffectiveModules();
+        var ways = await SellingWaysAsync(tenantId, cancellationToken);
 
         return new TenantInvoicingDto(
             row.Mode,
+            settings.SelectableModes(row),
             row.PayFlexAccount is { } account
                 ? new PayFlexAccountDto(
                     account.Environment,
@@ -83,8 +95,8 @@ public sealed class TenantInvoicingService(
                 )
                 : null,
             settings.LiveAllowed,
-            SellsAtCounter: modules.Contains(TenantModules.Core),
-            SellsOnline: modules.Contains(TenantModules.Marketplace),
+            SellsAtCounter: ways.AtCounter,
+            SellsOnline: ways.Online,
             CanIssueCounter: row.CanIssueNow(InvoiceSourceKind.SaleDocument, settings.LiveAllowed, passwordOpens),
             CanIssueOnline: row.CanIssueNow(InvoiceSourceKind.ChannelOrder, settings.LiveAllowed, passwordOpens),
             row.AutoIssueEnabled

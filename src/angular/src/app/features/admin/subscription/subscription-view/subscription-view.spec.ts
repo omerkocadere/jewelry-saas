@@ -1,11 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
-import type {
-  RecordPaymentCommand,
-  SubscriptionDetailDto,
-  UserProfileDto,
-} from '@core/api/models';
+import type { RecordPaymentCommand, SubscriptionDetailDto, UserProfileDto } from '@core/api/models';
 import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
 import { SubscriptionsService } from '@core/api/subscriptions/subscriptions.service';
 import { TenantsService } from '@core/api/tenants/tenants.service';
@@ -139,6 +135,7 @@ async function render() {
   const page = fixture.componentInstance as unknown as {
     paymentForm: PaymentForm;
     planOptions(): { label: string; description: string }[];
+    reloadSubscription(): void;
   };
   const el = fixture.nativeElement as HTMLElement;
   const save = async (): Promise<void> => {
@@ -230,6 +227,22 @@ describe('SubscriptionView — recording a payment', () => {
 
     expect(page.paymentForm.amount().value()).toBeNull();
     expect(page.paymentForm.notes().value()).toBe('');
+  });
+
+  /**
+   * A reload of the same shop is not a new opening. Every refetch hands back a fresh subscription, and
+   * a form seeded from it would go blank under the admin each time something else on the screen saved.
+   */
+  it('keeps what was typed through a reload of the same shop', async () => {
+    const { page, settle } = await render();
+
+    page.paymentForm.amount().value.set(3_000);
+    page.paymentForm.notes().value.set('yıllık anlaşma');
+    page.reloadSubscription();
+    await settle();
+
+    expect(page.paymentForm.amount().value()).toBe(3_000);
+    expect(page.paymentForm.notes().value()).toBe('yıllık anlaşma');
   });
 
   it('draws nothing figured from seats: no seat arithmetic, no monthly total, no discount', async () => {

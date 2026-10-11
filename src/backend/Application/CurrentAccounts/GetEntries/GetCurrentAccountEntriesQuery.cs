@@ -1,11 +1,11 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.StockPurchases;
-using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetEntries;
 
@@ -78,15 +78,21 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
             .PageByAsync(request, cancellationToken);
 
         // A fiş is numbered by the number printed on it, which lives on the document, not the entry.
-        var fisIds = page.Items.Where(e => e.SourceKind == CurrentAccountSourceKind.SaleDocument && e.SourceId is not null)
+        var fisIds = page
+            .Items.Where(e => e.SourceKind == CurrentAccountSourceKind.SaleDocument && e.SourceId is not null)
             .Select(e => e.SourceId!.Value)
             .Distinct()
             .ToList();
-        var documentNos = await context
-            .SaleDocuments.AsNoTracking()
-            .Where(d => fisIds.Contains(d.Id))
-            .Select(d => new { d.Id, d.DocumentNo })
-            .ToDictionaryAsync(d => d.Id, d => d.DocumentNo, cancellationToken);
+
+        // A page with no fiş on it — a supplier's ledger is every page of it — asks nothing.
+        var documentNos =
+            fisIds.Count == 0
+                ? []
+                : await context
+                    .SaleDocuments.AsNoTracking()
+                    .Where(d => fisIds.Contains(d.Id))
+                    .Select(d => new { d.Id, d.DocumentNo })
+                    .ToDictionaryAsync(d => d.Id, d => d.DocumentNo, cancellationToken);
 
         var balances = await BalancesAfterAsync(accountId.Value, page.Items, cancellationToken);
 
@@ -115,10 +121,10 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
     }
 
     /// <summary>
-    /// The balance after each movement of the page — see <see cref="RunningBalances"/>. One sum per unit on
-    /// the page: everything up to that unit's newest movement here, in the order the ledger is listed
-    /// (when it happened, then its id). The period filter does not narrow it: a balance is where the
-    /// account stood, not where the shown period leaves it.
+    /// The balance after each movement of the page — see <see cref="RunningBalances"/>. One read per unit on
+    /// the page, for where the account stood after that unit's newest movement here
+    /// (<see cref="BalanceAfter"/>); the rows under it follow by subtraction. The period filter does not
+    /// narrow it: a balance is where the account stood, not where the shown period leaves it.
     /// </summary>
     private async Task<Dictionary<int, decimal>> BalancesAfterAsync(
         int accountId,
@@ -130,19 +136,50 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
 
         foreach (var newest in items.GroupBy(e => e.Unit).Select(g => g.First()))
         {
-            seeds[newest.Unit] = await context
-                .CurrentAccountEntries.AsNoTracking()
-                .Where(e => e.CurrentAccountId == accountId && e.Unit == newest.Unit)
-                .Where(e =>
-                    e.OccurredAt < newest.OccurredAt
-                    || (e.OccurredAt == newest.OccurredAt && e.Id <= newest.Id)
-                )
-                .SumAsync(e => e.Amount, cancellationToken);
+            // Single: an entry's first posting opened its register's balance row (LedgerPosting), and the
+            // row is one per account and unit.
+            seeds[newest.Unit] = await BalanceAfter(context, accountId, newest.Unit, newest.OccurredAt, newest.Id)
+                .SingleAsync(cancellationToken);
         }
 
         var after = RunningBalances.After([.. items.Select(e => (e.Unit, e.Amount))], seeds);
 
         return items.Select((e, i) => (e.Id, Balance: after[i])).ToDictionary(x => x.Id, x => x.Balance);
+    }
+
+    /// <summary>
+    /// Where one register of the account stood right after a movement: what it holds now, less everything
+    /// written after that movement.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Counted back from the balance, never forward from the first entry</b> — the drawer history's
+    /// rule (<c>VaultBalancesAfter</c>), for its reason. <c>CurrentAccountBalance</c> already holds what the
+    /// entries sum to, entry by entry at the ledger's own precision, so the first page of a customer of ten
+    /// years reads that row and no entry at all; summed forward it read every one of them, each time the
+    /// tab was opened.</para>
+    ///
+    /// <para><b>In the order the ledger is read</b>: when it happened, then the order it was written in. An
+    /// entry typed today for last week is "after" only the movements dated before it.</para>
+    ///
+    /// <para>Composed, not awaited, so its SQL can be read without a server.</para>
+    /// </remarks>
+    internal static IQueryable<decimal> BalanceAfter(
+        IApplicationDbContext context,
+        int accountId,
+        SettlementUnit unit,
+        DateTimeOffset occurredAt,
+        int entryId
+    )
+    {
+        var writtenSince = context
+            .CurrentAccountEntries.AsNoTracking()
+            .Where(e => e.CurrentAccountId == accountId && e.Unit == unit)
+            .Where(e => e.OccurredAt > occurredAt || (e.OccurredAt == occurredAt && e.Id > entryId));
+
+        return context
+            .CurrentAccountBalances.AsNoTracking()
+            .Where(b => b.CurrentAccountId == accountId && b.Unit == unit)
+            .Select(b => b.Balance - writtenSince.Sum(later => later.Amount));
     }
 
     /// <summary>The number the drawer screen prints for this movement — see <see cref="CurrentAccountEntryDto.Number"/>.</summary>

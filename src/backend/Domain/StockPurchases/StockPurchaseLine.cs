@@ -98,7 +98,7 @@ public sealed class StockPurchaseLine : BaseEntity<int>
             PieceCount = pieceCount,
             LabourRate = labourRate,
             LabourUnit = labourUnit,
-            FineGrams = ValuationMath.RoundFineGrams(grams * purity.GetFineness()),
+            FineGrams = ValuationMath.RoundFineGrams(PureMetal.Grams(purity, grams)),
             // Rounded on the product, in the labour's own precision: has to the milligram, money to
             // the kuruş.
             LabourAmount = labourUnit.IsMetal()

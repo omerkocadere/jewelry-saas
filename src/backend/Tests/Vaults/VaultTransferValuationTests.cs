@@ -55,15 +55,18 @@ public class VaultTransferValuationTests
                 ReviewedByUserId: null,
                 ReviewedAt: null,
                 ReviewNote: null,
+                MayReceive: false,
                 lines
             ),
             board,
-            UserNameLookup.Empty
+            UserNameLookup.Empty,
+            new FakeCurrentUser()
         );
 
     private static VaultTransferLineRow Coins(decimal count) => new(ValuableKind.GoldCoin, null, null, CeyrekId, count);
 
-    private static VaultTransferLineRow Scrap14(decimal grams) => new(ValuableKind.Gold, null, Karat.Karat14, null, grams);
+    private static VaultTransferLineRow Scrap14(decimal grams) =>
+        new(ValuableKind.Gold, null, Karat.Karat14, null, grams);
 
     [Fact]
     public void GoldValuables_AreValuedAtTheShopsOwnHasFigures_AsTheKasaValuesThem()

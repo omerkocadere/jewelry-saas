@@ -19,8 +19,13 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// whose password opens and that has a counter prefix.
 /// </param>
 /// <param name="AutoIssueCheckedUntil">
-/// How far the automatic run has looked — the moment it last got through every paid order. Long behind while automatic
-/// invoicing is on and not halted, the run is not running.
+/// How far the automatic run has looked — the moment it last got through every paid order. What the screen prints as
+/// "checked until"; whether that is too long ago is <paramref name="AutoIssueStalled"/>'s to say.
+/// </param>
+/// <param name="AutoIssueStalled">
+/// The automatic run is on and not halted, and has not got through a turn for three turns' time: it is not running.
+/// Judged here, when the settings are read, by the server's clock and the run's own schedule
+/// (<see cref="InvoicingSettings.AutoIssueStalled"/>).
 /// </param>
 /// <param name="AutoIssueHalt">Why the automatic run stopped for the shop, while it has.</param>
 /// <param name="OnlineItemName">What an online order's invoice calls what was sold. Empty for a shop with no online orders.</param>
@@ -36,6 +41,7 @@ public sealed record InvoicingSettingsDto(
     bool AutoIssueEnabled,
     DateTimeOffset? AutoIssueSince,
     DateTimeOffset? AutoIssueCheckedUntil,
+    bool AutoIssueStalled,
     AutoIssueHalt? AutoIssueHalt,
     DateTimeOffset? AutoIssueHaltedAt,
     bool CanIssueOnline,
@@ -45,7 +51,13 @@ public sealed record InvoicingSettingsDto(
     decimal VatPercent
 )
 {
-    public static InvoicingSettingsDto From(InvoicingSettings? settings, bool liveAllowed, bool passwordOpens)
+    /// <param name="now">The moment the settings are read at — what "the run is not running" is judged against.</param>
+    public static InvoicingSettingsDto From(
+        InvoicingSettings? settings,
+        bool liveAllowed,
+        bool passwordOpens,
+        DateTimeOffset now
+    )
     {
         settings ??= new InvoicingSettings();
         return new InvoicingSettingsDto(
@@ -57,6 +69,7 @@ public sealed record InvoicingSettingsDto(
             settings.AutoIssueEnabled,
             settings.AutoIssueSince,
             settings.AutoIssueCheckedUntil,
+            settings.AutoIssueStalled(now),
             settings.AutoIssueHalt,
             settings.AutoIssueHaltedAt,
             settings.CanIssueNow(InvoiceSourceKind.ChannelOrder, liveAllowed, passwordOpens),
@@ -137,7 +150,8 @@ public sealed record InvoiceSellerDto(
 /// <param name="TaxNumber">The carrier's VKN (10 digits), or a person's TCKN (11).</param>
 public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 {
-    public ShippingCarrier ToCarrier() => new() { Title = Title?.Trim() ?? string.Empty, TaxNumber = TaxNumber?.Trim() ?? string.Empty };
+    public ShippingCarrier ToCarrier() =>
+        new() { Title = Title?.Trim() ?? string.Empty, TaxNumber = TaxNumber?.Trim() ?? string.Empty };
 }
 
 /// <summary>An order's invoice from KuyumSmart, in the shop's current mode.</summary>
@@ -235,7 +249,8 @@ public sealed record InvoiceFiguresDto(
 /// <param name="Amount">The line without its VAT.</param>
 public sealed record InvoiceLineDto(InvoiceLineKind Kind, string Name, decimal Amount, decimal VatPercent, decimal Vat)
 {
-    public static InvoiceLineDto From(InvoiceLine line) => new(line.Kind, line.Name, line.Amount, line.VatPercent, line.Vat);
+    public static InvoiceLineDto From(InvoiceLine line) =>
+        new(line.Kind, line.Name, line.Amount, line.VatPercent, line.Vat);
 }
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>

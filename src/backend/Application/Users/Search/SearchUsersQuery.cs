@@ -27,7 +27,7 @@ public record UserSearchDto(int Id, string FullName, bool IsDeleted);
 /// autocomplete that already limits results to <see cref="MaxResults"/> via a fast DB query.
 /// </para>
 /// </remarks>
-public record SearchUsersQuery(string? Term = null) : IQuery<List<UserSearchDto>>, ITenantScoped;
+public record SearchUsersQuery(string? Term = null) : IQuery<List<UserSearchDto>>, ITenantScoped, IOpenToSuperAdmin;
 
 internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<SearchUsersQuery, List<UserSearchDto>>

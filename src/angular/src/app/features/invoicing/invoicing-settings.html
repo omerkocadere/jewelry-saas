@@ -12,16 +12,7 @@
 
   @if (loadFailed()) {
     <app-load-error [message]="t('invoicing.settings.loadFailed')" (retry)="reload()" />
-  } @else if (!settings()) {
-    @if (loading()) {
-      <div class="flex flex-col gap-3">
-        @for (row of [1, 2, 3]; track row) {
-          <p-skeleton height="8rem" />
-        }
-      </div>
-    }
-  } @else {
-    @let current = settings()!;
+  } @else if (settings(); as current) {
     <!-- The server's own word on whether a fiş can be invoiced as things stand — the seller unfinished, or the
          account the platform set up missing or without a counter prefix. Said to the owner here, rather than to
          whoever presses "Fatura kes" with a customer waiting. -->
@@ -208,7 +199,10 @@
                   <p-message severity="error">
                     {{ t('invoicing.auto.halted.' + halt) }}
                   </p-message>
-                } @else if (autoStale()) {
+                } @else if (current.autoIssueStalled) {
+                  <!-- The server's verdict, by its own clock and the run's own schedule: it is on,
+                       not halted, and has not got through a turn for three turns' time. Judged as
+                       the settings are read — a page left open is reloaded by its owner. -->
                   <p-message severity="warn">
                     {{
                       t('invoicing.auto.stale', {
@@ -293,5 +287,11 @@
         }
       </div>
     </ng-template>
+  } @else if (loading()) {
+    <div class="flex flex-col gap-3">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="8rem" />
+      }
+    </div>
   }
 </div>

@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import type {
   GetTransfersParams,
   VaultOptionDto,
@@ -22,9 +22,12 @@ import {
   GuideDrawer,
   InfiniteScrollFooter,
   PageHeader,
+  UserFilter,
   UserName,
 } from '@shared/ui';
+import { openOnQueryParam } from '@shared/routing/open-on-query-param';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { ButtonDirective } from 'primeng/button';
@@ -37,26 +40,28 @@ import { VaultTransferDetailDialog } from '../transfer-detail-dialog/transfer-de
 import { TransferDialog } from '../transfer-dialog/transfer-dialog';
 import { transferSeverity } from '../transfer-status';
 
-/** Rows per page on a desk; what a phone accumulates is whatever the scroll has reached. */
-const PAGE_SIZES = [10, 25, 50] as const;
-
-/** What the filter panel narrows the list by. Every field is "no filter" when null. */
+/**
+ * What the filter panel narrows the list by. Every field is "no filter" when null — or empty, for
+ * the two people filters: `app-user-filter` holds a list of ids, and nobody picked is `[]`.
+ */
 interface TransferFilters {
   status: VaultTransferStatus | null;
   sourceVaultId: number | null;
   targetVaultId: number | null;
   occurredRange: DateRange;
-  initiatedByUserIds: number[] | null;
-  reviewedByUserIds: number[] | null;
+  initiatedByUserIds: number[];
+  reviewedByUserIds: number[];
 }
 
+// A factory, not a constant: `clear` hands its result straight to the model, and the two arrays
+// must not be the ones the last clearing left there.
 const noFilters = (): TransferFilters => ({
   status: null,
   sourceVaultId: null,
   targetVaultId: null,
   occurredRange: null,
-  initiatedByUserIds: null,
-  reviewedByUserIds: null,
+  initiatedByUserIds: [],
+  reviewedByUserIds: [],
 });
 
 /**
@@ -100,6 +105,7 @@ const noFilters = (): TransferFilters => ({
     Tag,
     VaultTransferDetailDialog,
     TransferDialog,
+    UserFilter,
     UserName,
   ],
   providers: [TableState],
@@ -107,8 +113,6 @@ const noFilters = (): TransferFilters => ({
 })
 export class TransferList {
   private readonly api = inject(VaultTransfersService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly alerts = inject(TransferAlertsStore);
   protected readonly transfers = inject(TableState<VaultTransferDto>);
   protected readonly lookup = inject(LookupData);
@@ -116,8 +120,6 @@ export class TransferList {
   protected readonly nav = inject(NavigationStore);
   protected readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
-
-  protected readonly pageSizes = [...PAGE_SIZES];
 
   private readonly filters = signal<TransferFilters>(noFilters());
 
@@ -135,22 +137,29 @@ export class TransferList {
   });
 
   protected readonly statusOptions = computed(() =>
-    (['Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((value) => ({
-      value,
-      label: this.t(`vaultTransfer.status.${value}`),
-    })),
+    labelledOptions(
+      this.t,
+      ['Pending', 'Approved', 'Rejected', 'Cancelled'] as const,
+      'vaultTransfer.status',
+    ),
   );
 
   /**
    * The transfer's own picker: every kasa and account this user may name, as either end. Both end
    * filters read it, so a seller can filter by the other store's kasa a transfer went to.
+   *
+   * <p><b>Read once, here, for the whole screen.</b> The new-transfer dialog is handed the same list
+   * for its two ends rather than asking again every time it opens. Not suppressed: nothing on the
+   * screen draws its failure, so the toast is its only report.</p>
    */
   private readonly vaultsResource = rxResource({
-    params: () => ({}),
     stream: () => this.api.getTransferVaults(),
   });
 
-  private readonly allVaults = valueOr<VaultOptionDto[], VaultOptionDto[]>(this.vaultsResource, []);
+  protected readonly allVaults = valueOr<VaultOptionDto[], VaultOptionDto[]>(
+    this.vaultsResource,
+    [],
+  );
 
   protected readonly vaultOptions = computed(() =>
     this.allVaults().map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
@@ -181,31 +190,19 @@ export class TransferList {
             TargetVaultId: f.targetVaultId ?? undefined,
             From: range?.after,
             To: range?.before,
-            InitiatedByUserIds: f.initiatedByUserIds ?? undefined,
-            ReviewedByUserIds: f.reviewedByUserIds ?? undefined,
+            InitiatedByUserIds: f.initiatedByUserIds,
+            ReviewedByUserIds: f.reviewedByUserIds,
           };
         },
         fetch: (params) => this.api.getTransfers(params),
       });
 
     // Deep link — the bell's tap, a drawer history's link: /my-vault/transfers?detail=<id>.
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const detailId = Number(params.get('detail'));
-      if (!detailId) return;
-
-      this.openDetail(detailId);
-
-      // Strip the param so reopening the same item (or a refresh/back) behaves cleanly.
-      void this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: { detail: null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    });
+    openOnQueryParam('detail', (id) => this.openDetail(id));
   }
 
-  private openDetail(id: number): void {
+  /** A desk row's tap, and where a `?detail=` link — the phone card's own included — ends up. */
+  protected openDetail(id: number): void {
     this.detailId.set(id);
     this.detailVisible.set(true);
   }
@@ -218,6 +215,6 @@ export class TransferList {
   protected onCreated(): void {
     this.transfers.reload();
     // An admin may accept what they started, so their own badge can move on their own request.
-    this.alerts.refresh();
+    this.alerts.refreshVaults();
   }
 }

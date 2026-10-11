@@ -1,5 +1,5 @@
-using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.Cancel;
@@ -8,7 +8,8 @@ namespace KuyumSmart.Application.VaultTransfers.Cancel;
 /// The sending side takes a pending transfer back: the value returns to the source drawer.
 /// </summary>
 /// <remarks>
-/// Only the person who started it, or an admin. A receiving-side refusal is a rejection — a different
+/// Only the person who started it, or an admin — <see cref="VaultTransferAccess.CancelRefusal"/>, the
+/// rule a transfer's reads answer with too. A receiving-side refusal is a rejection — a different
 /// word for the shop and a different row in the history, because "I changed my mind" and "I would not
 /// accept this" are not the same thing to look back on.
 /// </remarks>
@@ -32,11 +33,9 @@ internal sealed class CancelVaultTransferCommandHandler(
         if (header is null)
             return Result.Failure(VaultTransferErrors.NotFound(request.TransferId));
 
-        if (header.Status != VaultTransferStatus.Pending)
-            return Result.Failure(VaultTransferErrors.NotPending);
-
-        if (header.CreatedBy != currentUser.UserId && !currentUser.IsAnyAdmin)
-            return Result.Failure(VaultTransferErrors.NotInitiator);
+        // The rule the transfer's own reads answered ahead of this tap (VaultTransferDto.CanCancel).
+        if (VaultTransferAccess.CancelRefusal(header.Status, header.CreatedBy, currentUser) is { } refusal)
+            return Result.Failure(refusal);
 
         return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
     }

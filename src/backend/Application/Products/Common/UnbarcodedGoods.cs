@@ -108,25 +108,19 @@ internal static class UnbarcodedGoods
         CancellationToken cancellationToken
     )
     {
-        var transactions = await context
-            .VaultTransactions.Include(t => t.Movements)
-            .Where(t => t.SourceKind == VaultSourceKind.Product && t.SourceId == productId)
-            .ToListAsync(cancellationToken);
-
-        // Materialised before posting: each reversal joins its transaction's Movements as it is added.
-        var originals = transactions.SelectMany(t => t.Movements).ToList();
+        var originals = await vaultPosting.MovementsOfAsync(VaultSourceKind.Product, productId, cancellationToken);
 
         // Nothing was labelled out — or it has been put back already, by an attempt the execution
         // strategy is replaying. Asked rather than assumed: a second undo would take the grams out again.
         if (originals.Count == 0 || originals.Any(m => m.MovementType == VaultMovementType.Reversal))
             return;
 
-        var movementContext = new VaultMovementContext(at, user.UserId, user.FullName);
-
-        await vaultPosting.LoadBalancesAsync([.. originals.Select(m => m.VaultId).Distinct()], cancellationToken);
-
         // Arrivals only, so nothing can refuse them: a drawer always takes back what left it.
-        await vaultPosting.ApplyAllAsync(originals.Select(original => original.Reverse(movementContext)), cancellationToken);
+        await vaultPosting.ReverseAsync(
+            originals,
+            new VaultMovementContext(at, user.UserId, user.FullName),
+            cancellationToken
+        );
 
         await context.SaveChangesAsync(cancellationToken);
     }

@@ -1,13 +1,4 @@
-import {
-  Component,
-  computed,
-  input,
-  linkedSignal,
-  model,
-  output,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, linkedSignal, model, output, viewChild } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { AppDialog } from '@shared/ui';
 import { SaleInvoicePanel } from './sale-invoice-panel';
@@ -22,14 +13,14 @@ interface Opening {
  * A fiş's invoice: read where it has one, issued where it has none. The supervisor's — an owner or a stock
  * officer; the chip that opens it is a button for nobody else, and the endpoints refuse everyone else.
  *
- * <p><b>One per screen, not one per row.</b> A list of fişler keeps a single instance and tells it which
- * fiş with {@link fis} before opening it; each {@link SaleInvoiceChip} only says "open".</p>
+ * <p><b>One per screen, not one per row.</b> A list of fişler keeps a single instance and opens it by
+ * naming the fiş ({@link fis}); each {@link SaleInvoiceChip} only says "open".</p>
  *
  * <p>The shell only: the heading, the four exits and the button. What is read, typed and issued lives in
  * {@link SaleInvoicePanel}, made anew for every opening.</p>
  *
  * ```html
- * <app-sale-invoice-dialog [(visible)]="invoiceOpen" [fis]="invoiceFis()" (changed)="onInvoice($event)" />
+ * <app-sale-invoice-dialog [(fis)]="invoiceFis" (changed)="onInvoice($event)" />
  * ```
  */
 @Component({
@@ -40,26 +31,32 @@ interface Opening {
 export class SaleInvoiceDialog {
   protected readonly t = injectT();
 
-  readonly visible = model.required<boolean>();
-
-  /** The fiş to open for — set before {@link visible} turns true, and read at that moment only. */
-  readonly fis = input<SaleInvoiceTarget | null>(null);
+  /**
+   * The fiş the dialog is open for, and null while it is shut — the one piece of state there is.
+   *
+   * <p>A screen opens the dialog by naming a fiş and the dialog shuts by forgetting it. There used to
+   * be an "open" beside this, which every screen kept in a signal of its own and had to set second:
+   * two things to say one, and an order nothing enforced.</p>
+   */
+  readonly fis = model<SaleInvoiceTarget | null>(null);
 
   /** The fiş's invoice moved — issued, refused, settled. The screen behind redraws its chip from it. */
   readonly changed = output<SaleInvoiceChange>();
 
+  protected readonly visible = computed(() => this.fis() !== null);
+
   /**
    * The fiş as it was when the dialog opened, kept while it closes so the panel does not empty on its way
-   * out. Read once per opening: the screen behind redraws the fiş as its invoice moves, and that must not
-   * start the panel over under the reader.
+   * out. Read once per opening — as a fiş is named over a dialog that was shut: the screen behind
+   * redraws the fiş as its invoice moves, and that must not start the panel over under the reader.
    */
-  private readonly opening = linkedSignal<boolean, Opening | null>({
-    source: this.visible,
-    computation: (visible, previous) => {
-      if (!visible) return previous?.value ?? null;
+  private readonly opening = linkedSignal<SaleInvoiceTarget | null, Opening | null>({
+    source: this.fis,
+    computation: (fis, previous) => {
+      if (fis === null) return previous?.value ?? null;
 
-      const fis = untracked(this.fis);
-      return fis ? { fis } : null;
+      // Still open, so still the same opening — whatever the screen behind now says of the fiş.
+      return previous?.source && previous.value ? previous.value : { fis };
     },
   });
 
@@ -84,5 +81,10 @@ export class SaleInvoiceDialog {
 
   protected issue(): void {
     void this.panel()?.issue();
+  }
+
+  /** Every way out of the dialog ends here: shut is "no fiş". */
+  protected onVisibleChange(open: boolean): void {
+    if (!open) this.fis.set(null);
   }
 }

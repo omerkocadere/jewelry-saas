@@ -8,10 +8,13 @@ import type {
 /**
  * The three quantities the whole sales section switches between.
  *
- * Declared here, in the pure layer, rather than on the table that renders it: `valueOf` below,
+ * Declared here, in the pure layer, rather than on the table that renders it: this file,
  * `pulse-metrics.ts` and `stock-shares.ts` all speak in this vocabulary, and all three were reaching
  * up into a *component* file for the type. That import runs the wrong way and is one re-export away
  * from a cycle — the first time `ranking-table.ts` needs anything from here, it closes.
+ *
+ * **A metric is named for the member of {@link Totals} it reads**, so reading one is `totals[metric]`
+ * — no accessor, and no branching at any use.
  */
 export type RankingMetric = 'count' | 'gold' | 'silver';
 
@@ -224,14 +227,14 @@ export function intakePoints(days: readonly InventoryDayDto[]): DailyPoint[] {
 }
 
 /**
- * Reads one metric off a point, so callers switch measure without branching at every use.
+ * The metal a reading is weighed in: whichever of the two weighs more, gold on a tie.
  *
- * A metric is named for the member it reads, so the point only has to carry the members the caller
- * can ask for: the stock side, which has a count and two weights and never a revenue, reads through
- * here with a {@link RankingMetric} and is not made to invent a fourth figure.
+ * For a figure that has to be in one metal though nobody chose which — a breakdown row's has
+ * column, the rate tile of a reader counting pieces — so a silver-only jeweler is never shown a
+ * column of zero grams of gold.
  */
-export function valueOf<M extends PeriodMetric>(point: Pick<Totals, M>, metric: M): number {
-  return point[metric];
+export function heavierMetal(totals: Pick<Totals, 'gold' | 'silver'>): 'gold' | 'silver' {
+  return totals.silver > totals.gold ? 'silver' : 'gold';
 }
 
 export function sumRange(points: readonly DailyPoint[], range: DayRange): Totals {

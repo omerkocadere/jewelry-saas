@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectT } from '@core/i18n';
+import { hasEarlierScreen } from '@core/utils/earlier-screen';
 import { ButtonDirective } from 'primeng/button';
 
 /** Where a back arrow points — anything `routerLink` accepts. */
@@ -110,26 +111,13 @@ export class PageHeader {
 
   protected readonly actionsClass = computed(() => ACTIONS_CLASS[this.stackUntil()]);
 
+  /** History when the app has an earlier screen to step to, the parent link when it has none. */
   protected goBack(fallback: BackTarget): void {
-    if (this.hasEarlierScreen()) {
+    if (hasEarlierScreen(this.location)) {
       this.location.back();
       return;
     }
 
     void this.router.navigate(Array.isArray(fallback) ? [...fallback] : [fallback]);
-  }
-
-  /**
-   * Whether this page load has an earlier screen of the app to step back to.
-   *
-   * <p>The router stamps every entry it creates with a `navigationId` that counts from 1 on each page
-   * load, so an id above 1 means the user has moved inside the app. `history.length` cannot say that:
-   * it counts entries from before the app too — a new tab's blank page, the site a link was followed
-   * from — and stepping back onto one of those leaves the app. A reload starts the count over, which
-   * lands on the parent link: the safe side of the same question.</p>
-   */
-  private hasEarlierScreen(): boolean {
-    const state = this.location.getState() as { navigationId?: number } | null;
-    return (state?.navigationId ?? 0) > 1;
   }
 }

@@ -51,7 +51,8 @@ export interface ProductSummaryDto {
   categoryName: string;
   state: ProductState;
   isPublic: boolean;
-  price: number;
+  /** @nullable */
+  price?: number | null;
   currencyCode: DisplayCurrency;
   fineCost?: null | ProductFineCostDto;
   /** @nullable */

@@ -14,12 +14,17 @@ namespace KuyumSmart.Application.TenantInvoicing.ChangeMode;
 public sealed record ChangeTenantInvoicingModeCommand([property: JsonIgnore] int TenantId, InvoicingMode Mode)
     : ICommand<TenantInvoicingDto>;
 
-internal sealed class ChangeTenantInvoicingModeCommandHandler(TenantInvoicingService tenants, InvoiceIssuer issuer)
-    : ICommandHandler<ChangeTenantInvoicingModeCommand, TenantInvoicingDto>
+internal sealed class ChangeTenantInvoicingModeCommandHandler(
+    TenantInvoicingService tenants,
+    InvoicingSettingsService settings
+) : ICommandHandler<ChangeTenantInvoicingModeCommand, TenantInvoicingDto>
 {
-    public Task<Result<TenantInvoicingDto>> Handle(ChangeTenantInvoicingModeCommand request, CancellationToken cancellationToken)
+    public Task<Result<TenantInvoicingDto>> Handle(
+        ChangeTenantInvoicingModeCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        if (issuer.EnsureAllowed(request.Mode) is { IsFailure: true } locked)
+        if (settings.EnsureAllowed(request.Mode) is { IsFailure: true } locked)
             return Task.FromResult(Result.Failure<TenantInvoicingDto>(locked.Error));
 
         return tenants.ChangeAsync(request.TenantId, s => s.ChangeMode(request.Mode), cancellationToken);

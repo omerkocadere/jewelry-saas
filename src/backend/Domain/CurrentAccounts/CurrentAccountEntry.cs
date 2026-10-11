@@ -71,15 +71,22 @@ public sealed class CurrentAccountEntry : BaseAuditableEntity<int>, ITenantEntit
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(currentAccountId);
 
-        // A zero entry moves no balance and only adds noise to a statement; a negative one means the
-        // caller is smuggling direction in the sign, which is exactly what this signature prevents.
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        // At the ledger's precision before anything reads it. A has figure arrives with its milligram;
+        // left to the column, the entry was rounded as it was stored while the balance it had moved
+        // took the unrounded figure — and the account stood a centigram off its own statement.
+        var held = AtLedgerPrecision(amount);
+
+        // A zero entry moves no balance and only adds noise to a statement — zero as the ledger holds
+        // it, so 0,004 is refused with 0: stored, it was a line of 0,00 nothing could take back, the
+        // entry undoing it being an entry of nothing too. A negative one means the caller is smuggling
+        // direction in the sign, which is exactly what this signature prevents.
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(held, nameof(amount));
 
         return new CurrentAccountEntry
         {
             CurrentAccountId = currentAccountId,
             Unit = unit,
-            Amount = SignOf(entryType, direction) * amount,
+            Amount = SignOf(entryType, direction) * held,
             EntryType = entryType,
             SourceKind = context.SourceKind,
             SourceId = context.SourceId,
@@ -90,6 +97,52 @@ public sealed class CurrentAccountEntry : BaseAuditableEntity<int>, ITenantEntit
             ActorFullName = context.ActorFullName,
         };
     }
+
+    /// <summary>
+    /// A figure as the ledger holds it: two decimals, away from zero — the kuruş for money, the centigram
+    /// for metal, which is what a jeweler's scale reads.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>One precision for both registers, and it is the ledger's to state</b>: an entry and the
+    /// balance it moves are stored at it (<c>CurrentAccountBalanceConfiguration</c>), so the figure an
+    /// account is debited with has to be the figure that is stored, not one the column rounds on its own.
+    /// <see cref="Create"/> applies it to every entry; a document that has to quote the debt before it is
+    /// posted — a purchase's, folded from its lines — asks the same rule.</para>
+    ///
+    /// <para>The same arithmetic as <c>ValuationMath.RoundMoney</c> and not the same rule: that one is
+    /// money's minor unit, and this one is also what a has debt of 12,345 g is carried at.</para>
+    /// </remarks>
+    public static decimal AtLedgerPrecision(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// The entry that undoes this one: the same account, unit and amount, the other way — an
+    /// <see cref="CurrentAccountEntryType.Adjustment"/> naming the same source and drawer.
+    /// </summary>
+    /// <param name="at">When it is taken back — the original's own stamps describe the original.</param>
+    /// <param name="description">What the statement line says: the reason given, or the document's number.</param>
+    /// <remarks>
+    /// <para><b>An adjustment, not the original's type with the sign turned.</b> On a statement this reads
+    /// as a correction, which is what it is, and the source beside it says which fiş or purchase. A sale
+    /// of the opposite sign could not be written anyway: <see cref="Create"/> signs a type by what it
+    /// is.</para>
+    ///
+    /// <para><b>The source and the drawer are the original's</b>, never the caller's to name again: an
+    /// undo filed under another document would leave the first one's debt standing on the statement with
+    /// nothing beside it to say it was taken back.</para>
+    ///
+    /// <para>Spelled here rather than at each caller for the reason <c>VaultMovement.Reverse</c> is: a
+    /// flipped direction does not fail — it doubles the debt instead of cancelling it, and the balance it
+    /// leaves is a perfectly valid number.</para>
+    /// </remarks>
+    public CurrentAccountEntry Reverse(DateTimeOffset at, int? actorId, string actorFullName, string? description) =>
+        Create(
+            CurrentAccountId,
+            Unit,
+            Math.Abs(Amount),
+            CurrentAccountEntryType.Adjustment,
+            new CurrentAccountEntryContext(at, actorId, actorFullName, SourceKind, SourceId, VaultId, description),
+            Amount > 0 ? LedgerDirection.Credit : LedgerDirection.Debit
+        );
 
     /// <summary>
     /// The type's own direction, falling back to <paramref name="direction"/> for the two types that

@@ -134,9 +134,10 @@ internal static class PayFlexContractMapper
             DocumentCurrencyCode = Currency,
             Notes = NotesOf(invoice),
             // An order is referred to as one. A fiş is not an order: it is named in the note.
-            OrderReference = invoice.Source == InvoiceSourceKind.ChannelOrder
-                ? new OrderReference { ID = invoice.SourceNumber, IssueDate = invoice.SoldAt.AtShop().DateTime }
-                : null,
+            OrderReference =
+                invoice.Source == InvoiceSourceKind.ChannelOrder
+                    ? new OrderReference { ID = invoice.SourceNumber, IssueDate = invoice.SoldAt.AtShop().DateTime }
+                    : null,
             AccountingSupplierParty = new SupplierParty { Party = Seller(invoice.Seller) },
             AccountingCustomerParty = new CustomerParty { Party = Buyer(invoice.Buyer) },
             InvoiceLine = [.. invoice.Plan.Lines.Select(line => Line(line, invoice.Plan.Scheme))],
@@ -174,10 +175,10 @@ internal static class PayFlexContractMapper
 
     /// <summary>The invoice type its plan makes it: a special-base one for gold and silver, an exemption for an online order's gold, a sale for anything else.</summary>
     private static int TypeOf(InvoicePlan plan) =>
-        plan.Scheme switch
+        plan.Scheme.InvoiceTypeOf() switch
         {
-            TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase => SpecialBaseInvoiceType,
-            TaxScheme.GoldExempt => ExemptionInvoiceType,
+            InvoiceType.SpecialBase => SpecialBaseInvoiceType,
+            InvoiceType.Exemption => ExemptionInvoiceType,
             _ => SalesInvoiceType,
         };
 
@@ -207,7 +208,16 @@ internal static class PayFlexContractMapper
             TaxTotal = new TaxTotal
             {
                 TaxAmount = Money(line.Vat),
-                TaxSubtotal = [Subtotal(line.TaxableAmount, line.Vat, line.VatPercent, scheme, coded: scheme.CarriesReason(line.Kind))],
+                TaxSubtotal =
+                [
+                    Subtotal(
+                        line.TaxableAmount,
+                        line.Vat,
+                        line.VatPercent,
+                        scheme,
+                        coded: scheme.CarriesReason(line.Kind)
+                    ),
+                ],
             },
         };
 

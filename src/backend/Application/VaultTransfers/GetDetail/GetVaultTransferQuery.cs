@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.GetDetail;
 
-/// <summary>One transfer and every line on it.</summary>
+/// <summary>One transfer, every line on it, and what this reader may do with it.</summary>
 public sealed record GetVaultTransferQuery(int TransferId) : IQuery<VaultTransferDto>, ITenantScoped;
 
 internal sealed class GetVaultTransferQueryHandler(
@@ -40,6 +40,7 @@ internal sealed class GetVaultTransferQueryHandler(
                     t.ReviewedByUserId,
                     t.ReviewedAt,
                     t.ReviewNote,
+                    reachable.Contains(t.TargetVaultId),
                     t.Items.Select(i => new VaultTransferLineRow(
                             i.Kind,
                             i.Currency,
@@ -62,7 +63,7 @@ internal sealed class GetVaultTransferQueryHandler(
         if (!row.MayRead)
             return Result.Failure<VaultTransferDto>(VaultErrors.NotAssigned);
 
-        var mapped = await VaultTransferMapper.MapAsync([row.Row], context, valuer, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync([row.Row], context, valuer, currentUser, cancellationToken);
 
         return Result.Success(mapped[row.Row.Id]);
     }

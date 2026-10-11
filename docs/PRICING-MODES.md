@@ -306,7 +306,7 @@ END
 - If the **silver** rate is unavailable, it degrades to `0m` (silver products sort to bottom). The query succeeds.
 - This asymmetry exists because gold is the primary metal. Non-price sorts are unaffected.
 
-Non-price sorts use dynamic LINQ (`OrderBy(string)`) and are unaffected by pricing mode.
+Non-price sorts are the columns the list declares (`GetProductsQuery.SortableBy`) and are unaffected by pricing mode.
 
 ---
 

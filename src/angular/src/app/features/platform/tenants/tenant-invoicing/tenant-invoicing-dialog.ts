@@ -18,6 +18,7 @@ import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { AppDialog, LoadError } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
@@ -25,6 +26,9 @@ import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom, tap, type Observable } from 'rxjs';
 import { PayFlexAccountDialog } from './payflex-account-dialog/payflex-account-dialog';
 import { sellingWays } from './selling-ways';
+
+/** Where a tenant's invoices can go, in the order the control offers them: least real first. */
+const MODES: readonly InvoicingMode[] = ['Simulation', 'PayFlexTest', 'PayFlexLive'];
 
 /**
  * A tenant's invoicing, set by the platform: where its invoices go (the demo, PayFlex's test environment,
@@ -82,10 +86,20 @@ export class TenantInvoicingDialog {
   /** What every command answers with: the tenant's invoicing as the server now has it. */
   protected readonly keep = (invoicing: TenantInvoicingDto) => this.resource.set(invoicing);
 
-  /** The ways the tenant sells, for the rows that are only about a way it sells. */
-  protected readonly ways = computed(() => {
+  /**
+   * Whether an invoice can go out as things stand, one row for each way the tenant sells — a way it
+   * does not sell by has no row, since its readiness is no concern of this tenant's. The answer is the
+   * server's own (`canIssueCounter` / `canIssueOnline`); nothing here works it out.
+   */
+  protected readonly readiness = computed(() => {
     const invoicing = this.invoicing();
-    return invoicing ? sellingWays(invoicing) : { counter: false, online: false };
+    if (!invoicing) return [];
+
+    const ways = sellingWays(invoicing);
+    return [
+      ...(ways.counter ? [{ way: 'counter' as const, ready: invoicing.canIssueCounter }] : []),
+      ...(ways.online ? [{ way: 'online' as const, ready: invoicing.canIssueOnline }] : []),
+    ];
   });
 
   /**
@@ -107,25 +121,21 @@ export class TenantInvoicingDialog {
   // ── where invoices go ────────────────────────────────────────────────────
 
   /**
-   * The three modes. A PayFlex one is open only with an account for its environment — the server would
-   * refuse it otherwise — and live only where this server issues real invoices.
+   * The three modes, each open while a change to it would be accepted — `selectableModes`, the answer
+   * the server gives ahead of the tap: the demo always, a PayFlex mode with an account for its
+   * environment, live only where this server issues real invoices. Which of those hold is not worked
+   * out here again from the account and the server's switch.
+   *
+   * <p>The mode the tenant is in may itself be closed — a live shop on a server that issues no live
+   * invoices. It stays the one shown as picked; it only cannot be picked afresh.</p>
    */
   protected readonly modeOptions = computed(() => {
-    const invoicing = this.invoicing();
-    const environment = invoicing?.payFlexAccount?.environment;
-    return [
-      { value: 'Simulation', label: this.t('tenantInvoicing.mode.Simulation'), disabled: false },
-      {
-        value: 'PayFlexTest',
-        label: this.t('tenantInvoicing.mode.PayFlexTest'),
-        disabled: environment !== 'Test',
-      },
-      {
-        value: 'PayFlexLive',
-        label: this.t('tenantInvoicing.mode.PayFlexLive'),
-        disabled: !invoicing?.liveAllowed || environment !== 'Live',
-      },
-    ];
+    const selectable = this.invoicing()?.selectableModes ?? [];
+
+    return labelledOptions(this.t, MODES, 'tenantInvoicing.mode').map((option) => ({
+      ...option,
+      disabled: !selectable.includes(option.value),
+    }));
   });
 
   /** The control's value: moved at once, put back if the admin thinks again or the server refuses. */

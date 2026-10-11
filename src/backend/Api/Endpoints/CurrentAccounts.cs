@@ -4,7 +4,6 @@ using KuyumSmart.Application.CurrentAccounts.GetBalances;
 using KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
 using KuyumSmart.Application.CurrentAccounts.GetCreditStanding;
 using KuyumSmart.Application.CurrentAccounts.GetEntries;
-using KuyumSmart.Application.CurrentAccounts.GetStatement;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.CurrentAccounts.SetCreditLimit;
 
@@ -41,19 +40,14 @@ public sealed class CurrentAccounts : IEndpointGroup
             .Produces<PaginatedList<CurrentAccountEntryDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        reads
-            .MapGet(GetStatement, "{counterpartyId:int}/statement")
-            .Produces<CurrentAccountStatementDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
         // No 404 on this one: a customer with no account owes nothing, which is an answer the
         // counter can use. See GetCounterpartyCreditStandingQueryHandler.
         reads
             .MapGet(GetCreditStanding, "{counterpartyId:int}/credit-standing")
             .Produces<CounterpartyCreditStandingDto>(StatusCodes.Status200OK);
 
-        // The same page the screen shows, as a file. A read, so the same policy: the customer asking
-        // for their ekstre is standing at the counter, not waiting for an admin.
+        // The ledger tab's period and register, as the file the customer is handed. A read, so the same
+        // policy: the customer asking for their ekstre is standing at the counter, not waiting for an admin.
         reads
             .MapGet(ExportStatement, "{counterpartyId:int}/statement/export")
             // Xlsx, not OctetStream: this endpoint has no Format param, so the concrete type is the
@@ -108,28 +102,29 @@ public sealed class CurrentAccounts : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Account statement (cari ekstre) for one settlement unit</summary>
-    internal static async Task<IResult> GetStatement(
-        [AsParameters] GetCurrentAccountStatementQuery query,
-        ISender sender
-    )
-    {
-        var result = await sender.Send(query);
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    /// <summary>Account statement as a spreadsheet, devir and closing balance included</summary>
+    /// <summary>Account statement (cari ekstre) for one settlement unit, as a spreadsheet</summary>
+    /// <remarks>
+    /// Either end of the period may be left out: the sheet then starts at the account's first movement, or runs to its
+    /// last. It closes with the closing balance, and opens with the balance carried in (devir) when it has a start.
+    /// </remarks>
     internal static async Task<IResult> ExportStatement(
         [AsParameters] GetCurrentAccountStatementExportQuery query,
         ISender sender
     )
     {
         var result = await sender.Send(query);
-        var from = DateOnly.FromDateTime(query.From.Date);
-        var to = DateOnly.FromDateTime(query.To.Date);
+
+        // Named for the period that was asked for: an open end has no day to print.
+        string[] days =
+        [
+            .. new[] { query.From, query.To }
+                .OfType<DateTimeOffset>()
+                .Select(day => DateOnly.FromDateTime(day.Date).ToString()),
+        ];
+        var period = days.Length == 0 ? string.Empty : $"-{string.Join('_', days)}";
 
         return result.Match(
-            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"statement-{query.CounterpartyId}-{from}_{to}.xlsx"),
+            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"statement-{query.CounterpartyId}{period}.xlsx"),
             CustomResults.Problem
         );
     }
@@ -150,7 +145,11 @@ public sealed class CurrentAccounts : IEndpointGroup
     }
 
     /// <summary>Set or clear a customer's risk limit</summary>
-    internal static async Task<IResult> SetCreditLimit(int counterpartyId, SetCreditLimitCommand command, ISender sender)
+    internal static async Task<IResult> SetCreditLimit(
+        int counterpartyId,
+        SetCreditLimitCommand command,
+        ISender sender
+    )
     {
         var result = await sender.Send(command with { CounterpartyId = counterpartyId });
         return result.Match(Results.NoContent, CustomResults.Problem);

@@ -12,7 +12,6 @@ namespace KuyumSmart.Application.Sales.Invoicing.GetSaleInvoiceFile;
 public sealed record GetSaleInvoiceFileQuery(int Id) : IQuery<InvoiceFile>, ITenantScoped;
 
 internal sealed class GetSaleInvoiceFileQueryHandler(
-    InvoiceIssuer issuer,
     InvoiceFiles files,
     SaleInvoiceReader sales,
     ICurrentUser currentUser
@@ -20,19 +19,13 @@ internal sealed class GetSaleInvoiceFileQueryHandler(
 {
     public async Task<Result<InvoiceFile>> Handle(GetSaleInvoiceFileQuery request, CancellationToken cancellationToken)
     {
-        var found = await sales.FindAsync(request.Id, cancellationToken);
+        var found = await sales.FindInvoiceAsync(request.Id, cancellationToken);
         if (found.IsFailure)
             return Result.Failure<InvoiceFile>(found.Error);
 
-        var fis = found.Value;
-        var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
+        var (fis, settings, invoice) = found.Value;
 
-        var invoice = await issuer.FindForSaleAsync(tenantId, fis.Id, settings.Mode, cancellationToken);
-        if (invoice is null)
-            return Result.Failure<InvoiceFile>(InvoicingErrors.NotInvoiced);
-
-        return await files.ReadAsync(tenantId, settings, invoice, ReadPartyAsync, cancellationToken);
+        return await files.ReadAsync(currentUser.TenantId!.Value, settings, invoice, ReadPartyAsync, cancellationToken);
 
         // The buyer as their card is now: the invoice's row keeps nobody's identity to draw them from. Not asked whether
         // the card could be invoiced today — this invoice was.

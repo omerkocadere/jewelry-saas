@@ -30,6 +30,19 @@ public sealed record SaleInvoicePreviewDto(
 );
 
 /// <summary>
+/// A fiş's invoice as it stands, and what the screens that list the fiş now say of it — the answer to every question
+/// and command about one fiş's invoice: read, issued, asked after.
+/// </summary>
+/// <param name="Invoice">The invoice itself: where it stands, its number, its figures.</param>
+/// <param name="Badge">
+/// The fiş's badge as its lists would read it this moment — the same status, mode and number, and whether this reader
+/// may issue it again. The screen behind the invoice dialog redraws the fiş's chip from this, and does not work a badge
+/// out of <paramref name="Invoice"/> for itself. Never carries a refusal: that is the fiş's own screen's to say, and it
+/// reads the fiş again.
+/// </param>
+public sealed record SaleInvoiceDto(InvoiceStateDto Invoice, SaleInvoiceBadgeDto Badge);
+
+/// <summary>
 /// What a screen that shows a sale is told about its invoice: whether it has one, whether this reader may issue it, and
 /// — on the fiş's own screen — why a sale gets none. Absent altogether when there is nothing of the three to say.
 /// </summary>

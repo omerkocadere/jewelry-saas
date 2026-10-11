@@ -46,7 +46,12 @@ internal sealed class CancelStockPurchaseCommandHandler(
 
         // The same rule that governed writing it: only someone who may write to that drawer may take
         // its contents back out.
-        var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, purchase.VaultId, cancellationToken);
+        var vaultResult = await VaultAccess.FindWritableAsync(
+            context,
+            currentUser,
+            purchase.VaultId,
+            cancellationToken
+        );
         if (vaultResult.IsFailure)
             return Result.Failure(vaultResult.Error);
 
@@ -95,25 +100,15 @@ internal sealed class CancelStockPurchaseCommandHandler(
         CancellationToken ct
     )
     {
-        // Loaded with their transaction, so each reversal lands in the block it undoes.
-        var transactions = await context
-            .VaultTransactions.Include(t => t.Movements)
-            .Where(t => t.SourceKind == VaultSourceKind.StockPurchase && t.SourceId == purchase.Id)
-            .ToListAsync(ct);
-
-        // Materialised before posting: each reversal joins its transaction's Movements as it is added.
-        var originals = transactions.SelectMany(t => t.Movements).ToList();
-
-        if (originals.Count == 0)
-            return Result.Success();
+        var originals = await vaultPosting.MovementsOfAsync(VaultSourceKind.StockPurchase, purchase.Id, ct);
 
         // The reason when one was given, and otherwise nothing: the reversals are read in the block
         // the purchase's number already heads.
-        var movementContext = new VaultMovementContext(at, currentUser.UserId, currentUser.FullName, reason);
-
-        await vaultPosting.LoadBalancesAsync([.. originals.Select(m => m.VaultId).Distinct()], ct);
-
-        var posted = await vaultPosting.ApplyAllAsync(originals.Select(original => original.Reverse(movementContext)), ct);
+        var posted = await vaultPosting.ReverseAsync(
+            originals,
+            new VaultMovementContext(at, currentUser.UserId, currentUser.FullName, reason),
+            ct
+        );
 
         // The one refusal a reversal of arrivals can meet is a drawer that has already let the goods
         // go. Said as what it means for the purchase, not as the drawer's bare "not enough".
@@ -135,38 +130,7 @@ internal sealed class CancelStockPurchaseCommandHandler(
             )
             .ToListAsync(ct);
 
-        if (originals.Count == 0)
-            return;
-
-        var accountIds = originals.Select(e => e.CurrentAccountId).Distinct().ToList();
-
-        // Loaded tracked and in one query, so the Local lookup inside LedgerPosting hits for every
-        // reversal below.
-        await context.CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId)).LoadAsync(ct);
-
-        foreach (var original in originals)
-        {
-            // An Adjustment rather than a Purchase of the opposite sign: on the supplier's statement
-            // this reads as a correction, which is what it is, and the source beside it says which
-            // purchase.
-            var reversal = CurrentAccountEntry.Create(
-                original.CurrentAccountId,
-                original.Unit,
-                Math.Abs(original.Amount),
-                CurrentAccountEntryType.Adjustment,
-                new CurrentAccountEntryContext(
-                    at,
-                    currentUser.UserId,
-                    currentUser.FullName,
-                    CurrentAccountSourceKind.StockPurchase,
-                    purchase.Id,
-                    original.VaultId,
-                    reason ?? purchase.Number
-                ),
-                original.Amount > 0 ? LedgerDirection.Credit : LedgerDirection.Debit
-            );
-
-            await LedgerPosting.ApplyAsync(context, reversal, ct);
-        }
+        // Each comes off the supplier's statement as a correction, with the purchase beside it.
+        await LedgerPosting.ReverseAsync(context, originals, at, currentUser, reason ?? purchase.Number, ct);
     }
 }

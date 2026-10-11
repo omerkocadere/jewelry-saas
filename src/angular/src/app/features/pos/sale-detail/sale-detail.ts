@@ -109,7 +109,8 @@ export class SaleDetail {
   });
 
   /**
-   * Every leg of the fiş, drawn once and split into the two sides.
+   * Every leg of the fiş, drawn once — read whole by the earnings beside it, and side by side by
+   * the legs under it.
    *
    * <p>Measured against the fiş's own drawer: a piece off the shelf, a card that landed at a bank and
    * a debt left on the account each carry the place they are in instead.</p>
@@ -126,12 +127,6 @@ export class SaleDetail {
       t: this.t,
     });
   });
-
-  protected readonly outgoing = computed(() =>
-    this.legs().filter((leg) => leg.direction === 'out'),
-  );
-
-  protected readonly incoming = computed(() => this.legs().filter((leg) => leg.direction === 'in'));
 
   /**
    * Whether the server let this reader see the fiş's earnings figures at all — the profit and every
@@ -214,9 +209,10 @@ export class SaleDetail {
 
   // ── the fiş's invoice ────────────────────────────────────────────────────
 
-  protected readonly invoiceOpen = signal(false);
-
-  /** The fiş as the dialog is opened for it — handed over at the tap, and the dialog's own from there. */
+  /**
+   * The fiş as the dialog is open for it — named at the tap, the dialog's own from there, and null
+   * while the dialog is shut.
+   */
   protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
 
   /** Why this sale gets no invoice from here — the words that stand where the button would. */
@@ -246,7 +242,6 @@ export class SaleDetail {
     if (!sale?.invoice) return;
 
     this.invoiceFis.set({ id: sale.id, documentNo: sale.documentNo, badge: sale.invoice });
-    this.invoiceOpen.set(true);
   }
 
   /**

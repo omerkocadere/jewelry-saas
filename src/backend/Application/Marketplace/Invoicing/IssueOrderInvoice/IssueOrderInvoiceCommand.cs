@@ -12,15 +12,23 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 /// <para>Refused when the shop's mode is no longer the one confirmed — moved by another tab or another admin while the
 /// order was open — or the owner, told it was a demo, would issue a real invoice.</para>
 /// </remarks>
-public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode) : ICommand<InvoiceStateDto>, ITenantScoped;
+public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode)
+    : ICommand<InvoiceStateDto>,
+        ITenantScoped;
 
-internal sealed class IssueOrderInvoiceCommandHandler(InvoiceIssuer issuer, OrderInvoiceIssuer orders, ICurrentUser currentUser)
-    : ICommandHandler<IssueOrderInvoiceCommand, InvoiceStateDto>
+internal sealed class IssueOrderInvoiceCommandHandler(
+    InvoicingSettingsService invoicingSettings,
+    OrderInvoiceIssuer orders,
+    ICurrentUser currentUser
+) : ICommandHandler<IssueOrderInvoiceCommand, InvoiceStateDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(IssueOrderInvoiceCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoiceStateDto>> Handle(
+        IssueOrderInvoiceCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsAsync(tenantId, cancellationToken);
+        var settings = await invoicingSettings.FindAsync(tenantId, cancellationToken);
         if (settings is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.SettingsIncomplete);
         if (settings.Mode != request.Mode)
@@ -31,8 +39,6 @@ internal sealed class IssueOrderInvoiceCommandHandler(InvoiceIssuer issuer, Orde
             return Result.Failure<InvoiceStateDto>(order.Error);
 
         var issued = await orders.IssueAsync(tenantId, settings, order.Value, InvoiceOrigin.Manual, cancellationToken);
-        return issued.IsFailure
-            ? Result.Failure<InvoiceStateDto>(issued.Error)
-            : InvoiceStateDto.From(issued.Value);
+        return issued.IsFailure ? Result.Failure<InvoiceStateDto>(issued.Error) : InvoiceStateDto.From(issued.Value);
     }
 }

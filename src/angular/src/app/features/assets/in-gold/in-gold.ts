@@ -1,6 +1,6 @@
-import { Component, inject, input, LOCALE_ID } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { FinePipe, formatGrams } from '@shared/money';
+import { FinePipe, GramPipe } from '@shared/money';
 
 /**
  * One line of money's has at today's rate, under its amount — or "kur yok" where nothing could say.
@@ -11,7 +11,7 @@ import { FinePipe, formatGrams } from '@shared/money';
  */
 @Component({
   selector: 'app-in-gold',
-  imports: [FinePipe],
+  imports: [FinePipe, GramPipe],
   host: { class: 'text-muted-color flex items-baseline gap-1.5 text-sm tabular-nums' },
   template: `
     @if (fine() !== null) {
@@ -19,7 +19,7 @@ import { FinePipe, formatGrams } from '@shared/money';
       <span class="sr-only">{{ t('vault.floatsWithRate') }}</span>
       ≈
       @if (bare()) {
-        {{ bareText() }}
+        {{ fine() | gram }}
       } @else {
         {{ fine() | fine: 'PureGoldGram' }}
       }
@@ -39,10 +39,4 @@ export class InGold {
    * kasa lists print has this way, so a column reads as numbers down it.
    */
   readonly bare = input(false);
-
-  private readonly locale = inject(LOCALE_ID);
-
-  protected bareText(): string {
-    return formatGrams(this.fine() ?? 0, this.locale);
-  }
 }

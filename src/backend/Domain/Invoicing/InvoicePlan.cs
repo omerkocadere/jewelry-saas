@@ -1,4 +1,5 @@
 using System.Globalization;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Invoicing;
 
@@ -21,7 +22,9 @@ public sealed record InvoicedItem
 
     /// <summary>The products as the invoice's note lists them — "Yüzük × 2, Kolye × 1". Null when there are none.</summary>
     public static string? Describe(IReadOnlyCollection<InvoicedItem> items) =>
-        items.Count == 0 ? null : string.Join(", ", items.Select(i => $"{i.Name} × {i.Quantity.ToString("0.##", Turkish)}"));
+        items.Count == 0
+            ? null
+            : string.Join(", ", items.Select(i => $"{i.Name} × {i.Quantity.ToString("0.##", Turkish)}"));
 }
 
 /// <summary>What a line of an invoice is.</summary>
@@ -62,7 +65,13 @@ public sealed record InvoiceLine(InvoiceLineKind Kind, string Name, decimal Amou
 /// <param name="Total">What the customer paid, VAT included.</param>
 /// <param name="VatPercent">The rate the taxed part carries — one of <see cref="TaxSchemes.AllowedVatPercents"/>.</param>
 /// <param name="Items">What was sold: named in the note of a special-base invoice, the lines of a standard one.</param>
-public abstract record InvoicePlan(TaxScheme Scheme, decimal Total, decimal VatPercent, decimal Vat, IReadOnlyList<InvoicedItem> Items)
+public abstract record InvoicePlan(
+    TaxScheme Scheme,
+    decimal Total,
+    decimal VatPercent,
+    decimal Vat,
+    IReadOnlyList<InvoicedItem> Items
+)
 {
     /// <summary>The invoice without its VAT.</summary>
     public decimal TaxExclusive => Total - Vat;
@@ -75,4 +84,16 @@ public abstract record InvoicePlan(TaxScheme Scheme, decimal Total, decimal VatP
         string.Equals(currencyCode, "TRY", StringComparison.OrdinalIgnoreCase)
             ? Result.Success()
             : Result.Failure(InvoicingErrors.UnsupportedCurrency(currencyCode));
+
+    /// <summary>
+    /// What <paramref name="gross"/> comes to without the VAT in it, to the kuruş: a price the customer paid, taken
+    /// apart from the top down.
+    /// </summary>
+    /// <remarks>
+    /// One copy for both shapes. The VAT of each is what is left over — the gross less this — which is what makes every
+    /// sum close; figured in two places, a special-base invoice and a standard one at the same rate could take the
+    /// same price apart a kuruş differently.
+    /// </remarks>
+    private protected static decimal NetOf(decimal gross, decimal vatPercent) =>
+        ValuationMath.RoundMoney(gross / (1m + vatPercent / 100m));
 }

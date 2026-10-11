@@ -6,8 +6,8 @@ using KuyumSmart.Application.StockPurchases.GetStockPurchases;
 using KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
@@ -97,7 +97,12 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             Type = CounterpartyType.Corporate,
             Role = CounterpartyRole.Workshop,
         };
-        var counterparty = new Counterparty { TenantId = Tenant, FullName = "Mehmet Demir", Type = CounterpartyType.Individual };
+        var counterparty = new Counterparty
+        {
+            TenantId = Tenant,
+            FullName = "Mehmet Demir",
+            Type = CounterpartyType.Individual,
+        };
         db.Counterparties.AddRange(workshop, counterparty);
         await db.SaveChangesAsync();
 
@@ -182,7 +187,12 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await SeedAsync();
 
-        var recorded = await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_200m, 0.040m, SettlementUnit.PureGoldGram));
+        var recorded = await RecordAsync(
+            shop,
+            Owner,
+            shop.WorkshopId,
+            Line(1_200m, 0.040m, SettlementUnit.PureGoldGram)
+        );
 
         Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
         Assert.Equal(1_200.00m, await InDrawerAsync(shop.KasaId));
@@ -252,6 +262,59 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Equal(2, card.Value.Lines.Count);
         Assert.Equal(row.Debts, card.Value.Debts);
+        Assert.Equal(1_200.00m, card.Value.Grams);
+        Assert.Equal(702.000m, card.Value.FineGrams);
+        Assert.Equal("Ahmet Atölye", card.Value.CounterpartyName);
+        Assert.Equal("Kuyumcukent Kasası", card.Value.VaultName);
+    }
+
+    /// <summary>
+    /// A card is removed once its account is settled and a drawer once it is emptied, and a purchase
+    /// from last year still has to say whom it was bought from and where the goods were put. The card
+    /// reads both names in the one query that reads the purchase, past the soft-delete filter.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ThePurchasesCard_StillNamesASupplierAndADrawerThatWereRemoved()
+    {
+        var shop = await SeedAsync();
+        var id = (
+            await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram))
+        ).Value;
+
+        await SetRemovedAsync(shop, removed: true);
+
+        try
+        {
+            await using var db = fixture.CreateContext(Owner);
+
+            var card = await new GetStockPurchaseByIdQueryHandler(db, Owner).Handle(
+                new GetStockPurchaseByIdQuery(id),
+                CancellationToken.None
+            );
+
+            Assert.Equal("Ahmet Atölye", card.Value.CounterpartyName);
+            Assert.Equal("Kuyumcukent Kasası", card.Value.VaultName);
+            Assert.Single(card.Value.Lines);
+        }
+        finally
+        {
+            // Put back, so the class's own clearing — which reads through the filter — still finds them.
+            await SetRemovedAsync(shop, removed: false);
+        }
+    }
+
+    private async Task SetRemovedAsync(Shop shop, bool removed)
+    {
+        await using var db = fixture.CreateContext(Owner);
+
+        await db
+            .Counterparties.IgnoreQueryFilters()
+            .Where(c => c.Id == shop.WorkshopId)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.IsDeleted, removed));
+        await db
+            .Vaults.IgnoreQueryFilters()
+            .Where(v => v.Id == shop.KasaId)
+            .ExecuteUpdateAsync(set => set.SetProperty(v => v.IsDeleted, removed));
     }
 
     /// <summary>
@@ -262,12 +325,20 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task APaymentLeavesWhatThePurchaseCameTo_AndMovesWhereTheSupplierStands()
     {
         var shop = await SeedAsync();
-        var recorded = await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram));
+        var recorded = await RecordAsync(
+            shop,
+            Owner,
+            shop.WorkshopId,
+            Line(1_000m, 0.040m, SettlementUnit.PureGoldGram)
+        );
         Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
 
         // 585 of metal and 40 of milyem labour, in has.
         await using var before = fixture.CreateContext(Owner);
-        var listed = await new GetStockPurchasesQueryHandler(before, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+        var listed = await new GetStockPurchasesQueryHandler(before, Owner).Handle(
+            new GetStockPurchasesQuery(),
+            CancellationToken.None
+        );
         var recordedRow = Assert.Single(listed.Value.Items);
         Assert.Equal(625.00m, Assert.Single(recordedRow.Debts).Amount);
         Assert.Equal(-625.00m, Assert.Single(recordedRow.CounterpartyBalances).Balance);
@@ -275,7 +346,10 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 1_000m);
 
         await using var db = fixture.CreateContext(Owner);
-        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(
+            new GetStockPurchasesQuery(),
+            CancellationToken.None
+        );
         var row = Assert.Single(page.Value.Items);
 
         // Still what the purchase created ...
@@ -304,13 +378,22 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         var shop = await SeedAsync();
         var second = await AddWorkshopAsync("Veysel Toptan");
 
-        Assert.True((await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram))).IsSuccess);
-        Assert.True((await RecordAsync(shop, Owner, second, Line(200m, 0.040m, SettlementUnit.PureGoldGram))).IsSuccess);
+        Assert.True(
+            (
+                await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram))
+            ).IsSuccess
+        );
+        Assert.True(
+            (await RecordAsync(shop, Owner, second, Line(200m, 0.040m, SettlementUnit.PureGoldGram))).IsSuccess
+        );
 
         await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 625m);
 
         await using var db = fixture.CreateContext(Owner);
-        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(
+            new GetStockPurchasesQuery(),
+            CancellationToken.None
+        );
 
         var settled = page.Value.Items.Single(r => r.CounterpartyId == shop.WorkshopId);
         var owing = page.Value.Items.Single(r => r.CounterpartyId == second);
@@ -405,7 +488,9 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task APurchase_CannotBeCancelled_OnceItsGoodsHaveLeftTheDrawer()
     {
         var shop = await SeedAsync();
-        var id = (await RecordAsync(shop, Owner, shop.WorkshopId, Line(100m, 0.040m, SettlementUnit.PureGoldGram))).Value;
+        var id = (
+            await RecordAsync(shop, Owner, shop.WorkshopId, Line(100m, 0.040m, SettlementUnit.PureGoldGram))
+        ).Value;
         var productId = await SeedPieceAsync(shop.StoreId, netWeight: 12.50m);
 
         var labelled = await LabelOutAsync(productId, shop.KasaId);
@@ -486,7 +571,12 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await SeedAsync();
 
-        var recorded = await RecordAsync(shop, Owner, shop.CounterpartyId, Line(100m, 0.040m, SettlementUnit.PureGoldGram));
+        var recorded = await RecordAsync(
+            shop,
+            Owner,
+            shop.CounterpartyId,
+            Line(100m, 0.040m, SettlementUnit.PureGoldGram)
+        );
 
         Assert.Equal(StockPurchaseErrors.NotASupplier.Code, recorded.Error.Code);
         Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
@@ -501,8 +591,18 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task AnOfficer_ReachesTheirOwnStoresPurchases_AndNoOtherStores()
     {
         var shop = await SeedAsync();
-        var here = new FakeCurrentUser { Role = AppRoles.StockOfficer, StoreId = shop.StoreId, UserId = 7 };
-        var elsewhere = new FakeCurrentUser { Role = AppRoles.StockOfficer, StoreId = shop.OtherStoreId, UserId = 8 };
+        var here = new FakeCurrentUser
+        {
+            Role = AppRoles.StockOfficer,
+            StoreId = shop.StoreId,
+            UserId = 7,
+        };
+        var elsewhere = new FakeCurrentUser
+        {
+            Role = AppRoles.StockOfficer,
+            StoreId = shop.OtherStoreId,
+            UserId = 8,
+        };
 
         var recorded = await RecordAsync(shop, here, shop.WorkshopId, Line(100m, 0.040m, SettlementUnit.PureGoldGram));
         Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
@@ -524,7 +624,10 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Empty(list.Value.Items);
         Assert.Equal(StockPurchaseErrors.NotFound(recorded.Value).Code, card.Error.Code);
-        Assert.Equal(StockPurchaseErrors.NotFound(recorded.Value).Code, (await CancelAsync(recorded.Value, elsewhere)).Error.Code);
+        Assert.Equal(
+            StockPurchaseErrors.NotFound(recorded.Value).Code,
+            (await CancelAsync(recorded.Value, elsewhere)).Error.Code
+        );
         Assert.Equal(100.00m, await InDrawerAsync(shop.KasaId));
     }
 

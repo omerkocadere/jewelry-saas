@@ -34,7 +34,6 @@ import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/c
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
-import { labelOfPiece } from '@shared/pricing/label-of-piece';
 import { holdsSuggestion, lossAnswer, reaskOutcome } from './live-price';
 import { RateLockHolder, recordLapse } from '@shared/pricing/rate-lock';
 import { AppDialog } from '@shared/ui';
@@ -318,9 +317,10 @@ export class QuickSaleDialog {
    * the price is read on it — and the fiş is then sealed on that same lock, so the piece sells at the
    * rate this figure was worked out from.</p>
    *
-   * <p><b>A price of nothing is no price.</b> When the lock holds no rate the piece needs, the server
-   * answers 0 — see `labelOfPiece`. The seller is told, rather than offered a live price of zero; a
-   * box that still held the previous suggestion is emptied, one the seller typed is left alone.</p>
+   * <p><b>No price is said, never filled in.</b> When the lock holds no rate the piece needs, the
+   * server answers no price at all. The seller is told, rather than offered a live price of
+   * nothing; a box that still held the previous suggestion is emptied, one the seller typed is
+   * left alone.</p>
    *
    * <p>An answer for an opening that is over is dropped — see {@link isOver}.</p>
    *
@@ -365,7 +365,7 @@ export class QuickSaleDialog {
       this.products.getProductById(stamp.productId, { rateLockId }),
     );
 
-    return labelOfPiece(product.price);
+    return product.price ?? null;
   }
 
   /**

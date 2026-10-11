@@ -1,11 +1,9 @@
-import type { InvoiceStateDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
   invoiceTag,
   invoicingModeTag,
   isNeverArrived,
   isUnresolved,
-  saleBadgeOf,
   saleRefusalReason,
   unissuableReason,
 } from './invoice-labels';
@@ -82,23 +80,5 @@ describe('invoice labels', () => {
     expect(isUnresolved('Pending')).toBe(false);
     expect(isUnresolved(null)).toBe(false);
     expect(isUnresolved(undefined)).toBe(false);
-  });
-
-  describe('the badge a fiş wears once its invoice moved', () => {
-    const invoice = (status: InvoiceStateDto['status'], invoiceNumber: string | null) =>
-      ({ status, mode: 'Simulation', invoiceNumber }) as InvoiceStateDto;
-
-    it('carries the number of an issued invoice, and offers no second one', () => {
-      expect(saleBadgeOf(invoice('Issued', 'DEMO-2026-000001'))).toEqual({
-        status: 'Issued',
-        mode: 'Simulation',
-        invoiceNumber: 'DEMO-2026-000001',
-        canIssue: false,
-      });
-    });
-
-    it('leaves a refused one to be tried again', () => {
-      expect(saleBadgeOf(invoice('Failed', null)).canIssue).toBe(true);
-    });
   });
 });

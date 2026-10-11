@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Sales.Invoicing.Common;
@@ -13,6 +15,12 @@ public sealed record SaleToInvoice(
     IReadOnlyDictionary<int, string> CoinCodes
 );
 
+/// <summary>A fiş that has an invoice, with it: what a question about that invoice starts from.</summary>
+/// <param name="Fis">The fiş itself, without its lines.</param>
+/// <param name="Settings">The shop's settings as they are now — the defaults when it never saved any.</param>
+/// <param name="Invoice">The fiş's invoice for a shop in that mode (<see cref="InvoiceQueries"/>), as it stands. Read, not tracked.</param>
+public sealed record SaleInvoiceInHand(SaleDocument Fis, InvoicingSettings Settings, Invoice Invoice);
+
 /// <summary>
 /// Reads a fiş for whoever is asking about its invoice — and refuses a fiş they may not read.
 /// </summary>
@@ -22,11 +30,50 @@ public sealed record SaleToInvoice(
 /// itself, and invoices no other. Reading is the rule, not writing: a fiş rung on a drawer since closed is still a sale,
 /// and still invoiced.
 /// </remarks>
-public sealed class SaleInvoiceReader(IApplicationDbContext context, ICurrentUser currentUser)
+public sealed class SaleInvoiceReader(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    InvoicingSettingsService invoicingSettings,
+    IGoldCoinCatalog coinCatalog
+)
 {
-    /// <summary>The fiş itself, without its lines — for a question about an invoice it already has.</summary>
-    public Task<Result<SaleDocument>> FindAsync(int saleDocumentId, CancellationToken cancellationToken) =>
-        LoadAsync(context.SaleDocuments.AsNoTracking(), saleDocumentId, cancellationToken);
+    /// <summary>
+    /// The fiş's invoice in the shop's mode, with the fiş and the shop's settings — for whoever shows it, draws its PDF
+    /// or asks after it.
+    /// </summary>
+    /// <returns>
+    /// The reader's own refusal of a fiş they may not read; <see cref="InvoicingErrors.NotInvoiced"/> for one that has
+    /// no invoice.
+    /// </returns>
+    /// <remarks>
+    /// <para><b>The fiş first.</b> One this user may not read tells them nothing else — not the shop's mode, not
+    /// whether it was ever invoiced. Every question about a fiş's invoice opens this way, so the order is written once
+    /// rather than kept in step across three handlers.</para>
+    /// <para><b>Read, not tracked.</b> Nothing here changes the invoice: whoever asks PayFlex after it reads it again
+    /// once it is held (<c>InvoiceIssuer.RefreshAsync</c>), and a copy this context kept would be the stale one.</para>
+    /// </remarks>
+    public async Task<Result<SaleInvoiceInHand>> FindInvoiceAsync(
+        int saleDocumentId,
+        CancellationToken cancellationToken
+    )
+    {
+        var fis = await LoadAsync(context.SaleDocuments.AsNoTracking(), saleDocumentId, cancellationToken);
+        if (fis.IsFailure)
+            return Result.Failure<SaleInvoiceInHand>(fis.Error);
+
+        var tenantId = currentUser.TenantId!.Value;
+        var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
+
+        var invoice = await context
+            .Invoices.AsNoTracking()
+            .OfShop(tenantId, settings.Mode)
+            .OfSale(fis.Value.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return invoice is null
+            ? Result.Failure<SaleInvoiceInHand>(InvoicingErrors.NotInvoiced)
+            : new SaleInvoiceInHand(fis.Value, settings, invoice);
+    }
 
     /// <summary>The fiş with everything its invoice is figured from.</summary>
     public async Task<Result<SaleToInvoice>> ReadAsync(int saleDocumentId, CancellationToken cancellationToken)
@@ -46,13 +93,19 @@ public sealed class SaleInvoiceReader(IApplicationDbContext context, ICurrentUse
             .Select(item => item.GoldCoinId!.Value)
             .Distinct()
             .ToList();
-        var coinCodes =
-            coinIds.Count == 0
-                ? []
-                : await context
-                    .GoldCoins.AsNoTracking()
-                    .Where(coin => coinIds.Contains(coin.Id))
-                    .ToDictionaryAsync(coin => coin.Id, coin => coin.Code, cancellationToken);
+
+        // Named off the sarrafiye catalog the counter already holds rather than read again for one fiş. A fiş with no
+        // coin on it does not ask even that.
+        var coinCodes = new Dictionary<int, string>();
+        if (coinIds.Count > 0)
+        {
+            var catalog = await coinCatalog.AllAsync(cancellationToken);
+            foreach (var id in coinIds)
+            {
+                if (catalog.TryGetValue(id, out var coin))
+                    coinCodes[id] = coin.Code;
+            }
+        }
 
         return new SaleToInvoice(document, await CounterpartyOfAsync(document, cancellationToken), coinCodes);
     }

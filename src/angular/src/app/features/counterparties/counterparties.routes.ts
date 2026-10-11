@@ -32,7 +32,4 @@ export const counterpartiesRoutes: Routes = [
       import('./counterparty-detail/counterparty-detail').then((m) => m.CounterpartyDetail),
     title: 'counterpartyDetail',
   },
-  // The ekstre is no longer a page of its own: it is the card's ledger tab with a period and a download.
-  // The drawer screen still sends a cari entry's number here.
-  { path: ':id/statement', pathMatch: 'full', redirectTo: ':id' },
 ];

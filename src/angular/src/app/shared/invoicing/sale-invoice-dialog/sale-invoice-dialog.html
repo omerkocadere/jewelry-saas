@@ -1,7 +1,8 @@
 <!-- No form id: the two boxes re-figure the invoice as they change, and Enter in one must not issue it. The
      button is the dialog's own, in reach under a long invoice on a phone. -->
 <app-dialog
-  [(visible)]="visible"
+  [visible]="visible()"
+  (visibleChange)="onVisibleChange($event)"
   [title]="t('invoicing.sale.title')"
   [subtitle]="documentNo()"
   icon="pi-file"

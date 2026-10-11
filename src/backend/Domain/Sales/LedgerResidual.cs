@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Sales;
@@ -39,4 +40,16 @@ public readonly record struct LedgerResidual(SettlementUnit Unit, decimal Amount
 
     /// <summary>Whether the debt was carried as metal rather than money.</summary>
     public bool IsMetal => Unit.IsMetal();
+
+    /// <summary>
+    /// Whether the ledger would hold this debt as nothing: a figure here, zero at the ledger's own
+    /// precision (<see cref="CurrentAccountEntry.AtLedgerPrecision"/>).
+    /// </summary>
+    /// <remarks>
+    /// Only a converted debt can be. Twenty lira at 6.600 a gram is 0,003 g: the fiş keeps the milligram,
+    /// the ledger the centigram. Posted, it was a statement line of 0,00 that moved no balance, under a
+    /// fiş that went on saying something was owed. So it is asked before the fiş exists, and the seller
+    /// leaves the debt in money, where it is a figure.
+    /// </remarks>
+    public bool IsNothingOnTheLedger => Amount != 0m && CurrentAccountEntry.AtLedgerPrecision(Amount) == 0m;
 }

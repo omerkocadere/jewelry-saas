@@ -20,6 +20,23 @@ public enum TaxScheme
     GoldExempt = 4,
 }
 
+/// <summary>The type an e-invoice declares (<i>fatura tipi</i>) — GİB's own, of which a shop's sales fall under three.</summary>
+/// <remarks>
+/// Decided by the <see cref="TaxScheme"/> (<see cref="TaxSchemes.InvoiceTypeOf"/>). Whoever writes an invoice out — the
+/// PayFlex request, the demo's PDF — turns it into its own code or wording, and none of them decides it again.
+/// </remarks>
+public enum InvoiceType
+{
+    /// <summary><c>SATIS</c>: a sale taxed on all of it.</summary>
+    Sale = 1,
+
+    /// <summary><c>ISTISNA</c>: part of it exempt, under an exemption code.</summary>
+    Exemption = 2,
+
+    /// <summary><c>OZELMATRAH</c>: taxed on a special base, under a special-base code.</summary>
+    SpecialBase = 3,
+}
+
 /// <summary>What the law fixes about each <see cref="TaxScheme"/>, and the rates a shop may pick between.</summary>
 /// <remarks>
 /// <para>KDV Kanunu md. 23: on gold and silver jewelry and coins the VAT base is the price less the bullion in it — a
@@ -55,10 +72,23 @@ public static class TaxSchemes
     public static IReadOnlyList<decimal> AllowedVatPercents { get; } = [1m, 10m, 20m];
 
     /// <summary>The price is split into its metal and its workmanship, and the metal carries no VAT — under a special base or exempt.</summary>
-    public static bool SplitsMetal(this TaxScheme scheme) => scheme is TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase or TaxScheme.GoldExempt;
+    public static bool SplitsMetal(this TaxScheme scheme) =>
+        scheme is TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase or TaxScheme.GoldExempt;
+
+    /// <summary>
+    /// The type of invoice the scheme makes: a special-base one for gold and silver, an exemption for an online order's
+    /// gold, a sale for anything else.
+    /// </summary>
+    public static InvoiceType InvoiceTypeOf(this TaxScheme scheme) =>
+        scheme switch
+        {
+            TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase => InvoiceType.SpecialBase,
+            TaxScheme.GoldExempt => InvoiceType.Exemption,
+            _ => InvoiceType.Sale,
+        };
 
     /// <summary>An <c>OZELMATRAH</c> invoice: the metal is outside a special base, rather than exempt.</summary>
-    public static bool IsSpecialBase(this TaxScheme scheme) => scheme is TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase;
+    public static bool IsSpecialBase(this TaxScheme scheme) => scheme.InvoiceTypeOf() == InvoiceType.SpecialBase;
 
     /// <summary>GİB's code for the scheme — a special-base code (805, 808) or an exemption code (230); none for a standard sale.</summary>
     public static string? ReasonCode(this TaxScheme scheme) =>
@@ -74,7 +104,8 @@ public static class TaxSchemes
     public static string? ReasonText(this TaxScheme scheme) =>
         scheme switch
         {
-            TaxScheme.GoldSpecialBase => "Altından Mamül veya Altın İçeren Ziynet Eşyaları İle Sikke Altınların Teslimi",
+            TaxScheme.GoldSpecialBase =>
+                "Altından Mamül veya Altın İçeren Ziynet Eşyaları İle Sikke Altınların Teslimi",
             TaxScheme.SilverSpecialBase => "Külçe Gümüş ve Gümüşten Mamül Eşya Teslimleri",
             TaxScheme.GoldExempt => "17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi",
             _ => null,
@@ -111,7 +142,11 @@ public static class TaxSchemes
         {
             TaxScheme.GoldSpecialBase or TaxScheme.GoldExempt => InvoiceLineKind.Gold,
             TaxScheme.SilverSpecialBase => InvoiceLineKind.Silver,
-            _ => throw new ArgumentOutOfRangeException(nameof(scheme), scheme, "Only a split invoice has a metal line."),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(scheme),
+                scheme,
+                "Only a split invoice has a metal line."
+            ),
         };
 
     /// <summary>
@@ -128,7 +163,11 @@ public static class TaxSchemes
             {
                 TaxScheme.GoldSpecialBase => ("Altın", LaborLineName),
                 TaxScheme.SilverSpecialBase => ("Gümüş", LaborLineName),
-                _ => throw new ArgumentOutOfRangeException(nameof(scheme), scheme, "Only a split invoice has a metal line."),
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(scheme),
+                    scheme,
+                    "Only a split invoice has a metal line."
+                ),
             };
         }
 

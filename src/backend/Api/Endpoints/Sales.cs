@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Common.Helpers;
-using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.CancelSale;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
@@ -83,9 +82,12 @@ public sealed class Sales : IEndpointGroup
         // number and address, and the preview is the first step of issuing. A seller is told whether a fiş was
         // invoiced by the fiş itself (SaleDocumentDto.Invoice). Which fişler a stock officer may ask about is the
         // drawer's question, answered in the handlers.
+        //
+        // The three that hand an invoice back hand the fiş's badge back with it (SaleInvoiceDto): the dialog that asks
+        // sits over a list, and the list redraws its chip from the server's word rather than one of its own making.
         supervisor
             .MapGet(GetSaleInvoice, "{id:int}/invoice")
-            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<SaleInvoiceDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -99,7 +101,7 @@ public sealed class Sales : IEndpointGroup
 
         supervisor
             .MapPost(IssueSaleInvoice, "{id:int}/invoice")
-            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<SaleInvoiceDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -108,7 +110,7 @@ public sealed class Sales : IEndpointGroup
 
         supervisor
             .MapPost(RefreshSaleInvoice, "{id:int}/invoice/refresh")
-            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<SaleInvoiceDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -185,6 +187,7 @@ public sealed class Sales : IEndpointGroup
     }
 
     /// <summary>The invoice a fiş has, in the shop's invoicing mode</summary>
+    /// <remarks>With the badge the fiş's lists now read for it. Not found when the fiş has no invoice in that mode.</remarks>
     internal static async Task<IResult> GetSaleInvoice(int id, ISender sender)
     {
         var result = await sender.Send(new GetSaleInvoiceQuery(id));
@@ -210,7 +213,8 @@ public sealed class Sales : IEndpointGroup
     /// <summary>Issue the invoice of a sale fiş</summary>
     /// <remarks>
     /// To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
-    /// A fiş gets one invoice per mode; a second request is refused.
+    /// A fiş gets one invoice per mode; a second request is refused. Answers with the invoice and the badge the fiş's
+    /// lists now read for it.
     /// </remarks>
     internal static async Task<IResult> IssueSaleInvoice(int id, IssueSaleInvoiceCommand command, ISender sender)
     {
@@ -219,6 +223,7 @@ public sealed class Sales : IEndpointGroup
     }
 
     /// <summary>Ask PayFlex what became of a fiş's invoice</summary>
+    /// <remarks>Answers with the invoice as it now stands and the badge the fiş's lists now read for it.</remarks>
     internal static async Task<IResult> RefreshSaleInvoice(int id, ISender sender)
     {
         var result = await sender.Send(new RefreshSaleInvoiceCommand(id));

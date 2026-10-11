@@ -30,13 +30,16 @@ public sealed record SaveTenantPayFlexAccountCommand(
 
 internal sealed class SaveTenantPayFlexAccountCommandHandler(
     TenantInvoicingService tenants,
-    InvoiceIssuer issuer,
+    InvoicingSettingsService settings,
     IPayFlexClient payFlex,
     ISecretProtector protector,
     TimeProvider timeProvider
 ) : ICommandHandler<SaveTenantPayFlexAccountCommand, TenantInvoicingDto>
 {
-    public async Task<Result<TenantInvoicingDto>> Handle(SaveTenantPayFlexAccountCommand request, CancellationToken cancellationToken)
+    public async Task<Result<TenantInvoicingDto>> Handle(
+        SaveTenantPayFlexAccountCommand request,
+        CancellationToken cancellationToken
+    )
     {
         // Before anything is asked of PayFlex: a wrong shop is no reason to send it a password.
         if (await tenants.EnsureExistsAsync(request.TenantId, cancellationToken) is { IsFailure: true } missing)
@@ -44,8 +47,10 @@ internal sealed class SaveTenantPayFlexAccountCommandHandler(
 
         // A live account is not even checked on a server that does not issue live invoices: checking is a call to the
         // shop's real PayFlex account.
-        if (request.Environment == PayFlexEnvironment.Live
-            && issuer.EnsureAllowed(InvoicingMode.PayFlexLive) is { IsFailure: true } locked)
+        if (
+            request.Environment == PayFlexEnvironment.Live
+            && settings.EnsureAllowed(InvoicingMode.PayFlexLive) is { IsFailure: true } locked
+        )
             return Result.Failure<TenantInvoicingDto>(locked.Error);
 
         // Trimmed: a pasted value carries the line break or space the copy put around it.
@@ -68,7 +73,10 @@ internal sealed class SaveTenantPayFlexAccountCommandHandler(
             return Result.Failure<TenantInvoicingDto>(verified.Error);
 
         // Sealed for the shop it will be opened for: the same ciphertext copied into another shop's row will not open there.
-        var protectedPassword = protector.Protect(credentials.Password, InvoicingSettings.SecretPurpose(request.TenantId));
+        var protectedPassword = protector.Protect(
+            credentials.Password,
+            InvoicingSettings.SecretPurpose(request.TenantId)
+        );
         var account = new PayFlexAccount(
             request.Environment,
             request.InstitutionId,

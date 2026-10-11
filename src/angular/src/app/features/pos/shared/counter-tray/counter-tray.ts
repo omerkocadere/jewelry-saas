@@ -11,7 +11,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
-import { injectPriceBoard } from '../price-board';
+import { injectPriceBoard, type BoardLock } from '../price-board';
 import { trayKindOf } from '../sale-draft';
 
 /** A palette entry and the board's price for one unit of it — null when nothing quotes it. */
@@ -74,10 +74,11 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   readonly admits = input.required<(kind: ValuableKind) => boolean>();
 
   /**
-   * The basket's live rate lock, or null while it has none. The tiles are priced on it — see
-   * `injectPriceBoard`.
+   * The basket's rate lock — `SaleDraft.rateLock`, as much of it as a board uses. The tiles are
+   * priced on its live id, and it is told when the server no longer knows the lock they were
+   * priced on — see `BoardLock`.
    */
-  readonly rateLockId = input.required<string | null>();
+  readonly lock = input.required<BoardLock>();
 
   /**
    * Whether this basket's tray is on screen at all. False while a phone shows the other basket in
@@ -104,9 +105,6 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
    * kind, so the move shows no price that was not already here.</p>
    */
   readonly opened = output<void>();
-
-  /** The server no longer knows the lock the tiles were priced on. */
-  readonly lockRefused = output<string>();
 
   /**
    * The open button — closed when that button leaves the grid, as the metals do the moment a watch
@@ -154,8 +152,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
     side: this.side,
     quoteIn: this.currency,
     active: computed(() => this.onScreen() && this.openKind() !== null),
-    rateLockId: this.rateLockId,
-    lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
+    lock: this.lock,
   });
 
   protected pick(kind: T): void {

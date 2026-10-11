@@ -38,12 +38,11 @@ import {
   toDate,
   toDayNumber,
   Totals,
-  valueOf,
   weekdayBuckets,
   weeklyBuckets,
 } from '../sales-calendar';
 import { SelectorField } from '../selector-field';
-import { labelledOptions } from '../selectors';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { MIN_SALES } from '../stock-action';
 import { offShelfCount, rankedSales, ShareDimension, stockShares } from '../stock-shares';
 
@@ -445,7 +444,7 @@ export class SalesPanel {
         type: 'area',
         labelSeries: [],
         categories: weeks.map((w) => this.weekLabel(w.start)),
-        series: [{ name: metricLabel, data: weeks.map((w) => valueOf(w, this.metric())) }],
+        series: [{ name: metricLabel, data: weeks.map((w) => w[this.metric()]) }],
       };
     }
 
@@ -547,7 +546,7 @@ export class SalesPanel {
       series: rows
         .map((row) => ({
           name: row.name,
-          data: row.cells.map(({ cell, x, label }) => ({ x, y: valueOf(cell, metric), label })),
+          data: row.cells.map(({ cell, x, label }) => ({ x, y: cell[metric], label })),
         }))
         .reverse(),
       xLabel: (x) => monthTicks.get(x) ?? '',
@@ -630,8 +629,8 @@ export class SalesPanel {
       labelSeries: [],
       categories: sold.map((w) => this.weekLabel(w.start)),
       series: [
-        { name: this.t('reports.flow.added'), data: added.map((w) => valueOf(w, metric)) },
-        { name: this.t('reports.flow.sold'), data: sold.map((w) => valueOf(w, metric)) },
+        { name: this.t('reports.flow.added'), data: added.map((w) => w[metric]) },
+        { name: this.t('reports.flow.sold'), data: sold.map((w) => w[metric]) },
       ],
     };
   });
@@ -678,7 +677,7 @@ export class SalesPanel {
         : buckets.map((_, weekday) =>
             formatDate(toDate(REFERENCE_MONDAY + weekday), 'EEE', this.locale, 'UTC'),
           ),
-      series: [{ name: metricLabel, data: buckets.map((bucket) => valueOf(bucket, metric)) }],
+      series: [{ name: metricLabel, data: buckets.map((bucket) => bucket[metric]) }],
     };
   });
 
@@ -727,13 +726,18 @@ export class SalesPanel {
    * The ranking table reads {@link dimensionRows} directly and shows every row; only this chart
    * needs fewer, so the fold lives in a pure function this component just labels and calls.
    */
-  private readonly chartRows = computed<ChartSeriesRow[]>(() =>
-    foldForChart(
-      this.dimensionRows().map((row) => ({ ...row, label: this.seriesLabel(row) })),
-      this.dimension() === 'purity',
+  private readonly chartRows = computed<ChartSeriesRow[]>(() => {
+    const dimension = this.dimension();
+
+    return foldForChart(
+      this.dimensionRows().map((row) => ({
+        ...row,
+        label: dimensionLabel(this.t, this.lookup, dimension, row),
+      })),
+      dimension === 'purity',
       this.t('reports.other'),
-    ),
-  );
+    );
+  });
 
   // ============================================================
   // Ranking
@@ -759,20 +763,20 @@ export class SalesPanel {
     const rows = this.dimensionRows()
       .map((row) => ({ row, sold: rankedSales(row, dimension) }))
       .filter(({ sold }) => sold.count > 0);
-    const soldTotal = rows.reduce((sum, { sold }) => sum + valueOf(sold, metric), 0);
+    const soldTotal = rows.reduce((sum, { sold }) => sum + sold[metric], 0);
     const stock = this.stockShares();
 
     const share = (part: number, whole: number) => (whole === 0 ? 0 : (part / whole) * 100);
 
     return rows.map(({ row, sold }) => ({
-      label: this.seriesLabel(row),
+      label: dimensionLabel(this.t, this.lookup, dimension, row),
       // Gated on the dimension: the server only ever sets this on the seller series, but the flag
       // rides the same DTO the other three dimensions use, and a category cannot resign.
       isDeleted: dimension === 'seller' && row.isDeleted,
       saleCount: sold.count,
       fineValueGoldGrams: sold.gold,
       fineValueSilverGrams: sold.silver,
-      salesSharePercent: share(valueOf(sold, metric), soldTotal),
+      salesSharePercent: share(sold[metric], soldTotal),
       // Zero, not null, for a row the inventory side knows nothing about: a category that sold out
       // holds none of the case, which is a fact worth printing. Null is reserved for "this dimension
       // has no stock behind it at all".
@@ -819,10 +823,5 @@ export class SalesPanel {
     }
 
     return '';
-  }
-
-  /** @see dimensionLabel — the one place a row of any dimension is named. */
-  private seriesLabel(row: SalesSeriesDto): string {
-    return dimensionLabel(this.t, this.lookup, this.dimension(), row);
   }
 }

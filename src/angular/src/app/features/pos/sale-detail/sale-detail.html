@@ -207,8 +207,7 @@
              phone. -->
         <div class="border-surface order-4 border-t pt-4 lg:col-span-full print:col-span-full">
           <app-sale-legs
-            [outgoing]="outgoing()"
-            [incoming]="incoming()"
+            [legs]="legs()"
             [outgoingTotal]="s.itemsTotal"
             [incomingTotal]="s.tendersTotal"
             [currency]="s.currency"
@@ -239,5 +238,7 @@
     }
   }
 
-  <app-sale-invoice-dialog [(visible)]="invoiceOpen" [fis]="invoiceFis()" (changed)="reload()" />
+  <!-- The fiş is read again rather than its chip redrawn from the badge handed over: why a sale gets no
+       invoice is said on this screen alone, comes with the fiş, and no invoice answer carries it. -->
+  <app-sale-invoice-dialog [(fis)]="invoiceFis" (changed)="reload()" />
 </div>

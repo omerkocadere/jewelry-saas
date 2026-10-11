@@ -153,7 +153,18 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     }
 
     /// <summary>An unbarcoded valuable out of the drawer — coins, bullion, or cash given as change.</summary>
-    /// <exception cref="ArgumentException"><paramref name="asset"/> does not describe a valuable.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="asset"/> does not describe a valuable, or describes one the counter does not hand out:
+    /// unbarcoded jewellery (<see cref="ValuableKindExtensions.IsOnTheCounter"/>), or gold at any karat but gram
+    /// altın's (<see cref="KaratFineness.GramGoldKarat"/>).
+    /// </exception>
+    /// <remarks>
+    /// <b>What may leave on a line is the line's own rule.</b> The request is refused for both long before this,
+    /// against the field that broke it (<c>CompleteSaleDocumentCommandValidator</c>); these are the invariants
+    /// behind that message, for a caller that never passed a validator. A throw and not a <c>Result</c>, as the
+    /// reference check beside them is: reaching here with either is a programming error, not something a seller
+    /// did.
+    /// </remarks>
     /// <param name="pricing">
     /// What the line came to and which half of it the counter agreed. Carrying the resolved triple
     /// rather than a quantity and a price is what lets "bu partiye 10.000" reach the fiş as 10.000.
@@ -169,6 +180,22 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     {
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
+
+        if (!asset.Kind.IsOnTheCounter())
+        {
+            throw new ArgumentException(
+                $"'{asset.AssetKey}' is unbarcoded jewellery, which is not sold on a fiş.",
+                nameof(asset)
+            );
+        }
+
+        if (asset.Kind == ValuableKind.Gold && asset.Purity != KaratFineness.GramGoldKarat)
+        {
+            throw new ArgumentException(
+                $"'{asset.AssetKey}' is not gram altın: gold is handed out at {KaratFineness.GramGoldKarat} only.",
+                nameof(asset)
+            );
+        }
 
         return new SaleDocumentItem
         {

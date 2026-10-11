@@ -1,6 +1,6 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.CounterpartyTags.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.Counterparties.GetCounterparties;
@@ -11,8 +11,16 @@ namespace KuyumSmart.Application.Counterparties.GetCounterparties;
 /// collection taken at the counter; a cached list is a list that tells a seller a settled customer
 /// still owes money.
 /// </remarks>
-public sealed record GetCounterpartiesQuery : QueryParamsBase, IQuery<PaginatedList<CounterpartyListItemDto>>, ITenantScoped
+public sealed record GetCounterpartiesQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<CounterpartyListItemDto>>,
+        ITenantScoped
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("fullName");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public CounterpartyType? Type { get; init; }
 
     /// <summary>Customers, wholesalers or workshops. Unset, every card the caller may see.</summary>
@@ -55,7 +63,7 @@ internal sealed class GetCounterpartiesQueryHandler(IApplicationDbContext contex
         // `countedOn: query` — the COUNT runs on the entity query, before the per-row subqueries are
         // projected: one that drags the balance and tag lookups along with it pays for data nobody reads.
         var page = await query
-            .OrderBy(request.OrderBy ?? nameof(Counterparty.FullName))
+            .OrderBy(request.OrderBy ?? "fullName", GetCounterpartiesQuery.Sorts)
             .Select(c => new CounterpartyListItemDto(
                 c.Id,
                 c.FullName,

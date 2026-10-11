@@ -1,10 +1,4 @@
-import {
-  expectedForPeriod,
-  RATE_DAYS,
-  rankTotals,
-  rateAtGrain,
-  sellingRate,
-} from './pulse-metrics';
+import { expectedForPeriod, RATE_DAYS, rateAtGrain, sellingRate } from './pulse-metrics';
 import { toDayNumber } from './sales-calendar';
 
 /** 2026-08-13, a Thursday — the same anchor `sales-calendar.spec.ts` uses. */
@@ -132,26 +126,5 @@ describe('rateAtGrain', () => {
 
       expect(ratio).toBeCloseTo(3700 / 4000, 10);
     }
-  });
-});
-
-describe('rankTotals', () => {
-  it('ranks on the selected metric and breaks ties on the other reading', () => {
-    // Two categories on four pieces each is an ordinary Tuesday; left to the count alone the winner
-    // was whichever row the server listed first.
-    const [value, tie] = rankTotals({ count: 4, gold: 30, silver: 2, revenue: 0 }, 'count');
-
-    expect(value).toBe(4);
-    expect(tie).toBe(30);
-  });
-
-  it('breaks a weight tie on the piece count', () => {
-    expect(rankTotals({ count: 6, gold: 30, silver: 0, revenue: 0 }, 'gold')).toEqual([30, 6]);
-  });
-
-  it('ranks on what the row sold for, and breaks that tie on the piece count too', () => {
-    expect(rankTotals({ count: 3, gold: 0, silver: 0, revenue: 90_000 }, 'revenue')).toEqual([
-      90_000, 3,
-    ]);
   });
 });

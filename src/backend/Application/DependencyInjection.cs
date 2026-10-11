@@ -23,6 +23,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(LoggingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(TenantValidationBehaviour<,>));
+            cfg.AddOpenBehavior(typeof(SortValidationBehaviour<,>));
             // After the two refusals that need no rates, and before anything that could read one: the
             // pin has to land ahead of the first read of the rate copy, or it throws.
             cfg.AddOpenBehavior(typeof(RateLockBehaviour<,>));

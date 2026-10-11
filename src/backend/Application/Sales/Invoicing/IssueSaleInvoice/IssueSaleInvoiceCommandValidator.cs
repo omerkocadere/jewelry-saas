@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 
 namespace KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;

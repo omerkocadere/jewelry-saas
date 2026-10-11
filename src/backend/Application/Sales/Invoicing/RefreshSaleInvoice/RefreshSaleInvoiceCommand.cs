@@ -1,38 +1,39 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
-using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Sales.Invoicing.RefreshSaleInvoice;
 
 /// <summary>Asks PayFlex what became of the fiş's invoice, and records the answer.</summary>
-/// <remarks>The automatic run asks the same every few minutes; this is the issuer not waiting for it.</remarks>
-public sealed record RefreshSaleInvoiceCommand(int Id) : ICommand<InvoiceStateDto>, ITenantScoped;
+/// <remarks>
+/// The automatic run asks the same every few minutes; this is the issuer not waiting for it. Answers with the invoice
+/// as it now stands and the badge the fiş's lists would read for it.
+/// </remarks>
+public sealed record RefreshSaleInvoiceCommand(int Id) : ICommand<SaleInvoiceDto>, ITenantScoped;
 
 internal sealed class RefreshSaleInvoiceCommandHandler(
     InvoiceIssuer issuer,
     SaleInvoiceReader sales,
+    SaleInvoiceBadges badges,
     ICurrentUser currentUser
-) : ICommandHandler<RefreshSaleInvoiceCommand, InvoiceStateDto>
+) : ICommandHandler<RefreshSaleInvoiceCommand, SaleInvoiceDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(
+    public async Task<Result<SaleInvoiceDto>> Handle(
         RefreshSaleInvoiceCommand request,
         CancellationToken cancellationToken
     )
     {
-        var fis = await sales.FindAsync(request.Id, cancellationToken);
-        if (fis.IsFailure)
-            return Result.Failure<InvoiceStateDto>(fis.Error);
+        var found = await sales.FindInvoiceAsync(request.Id, cancellationToken);
+        if (found.IsFailure)
+            return Result.Failure<SaleInvoiceDto>(found.Error);
 
-        var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
-
-        var invoice = await issuer.FindForSaleAsync(tenantId, fis.Value.Id, settings.Mode, cancellationToken);
-        if (invoice is null)
-            return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
-
-        var refreshed = await issuer.RefreshAsync(tenantId, settings, invoice.Id, cancellationToken);
+        var refreshed = await issuer.RefreshAsync(
+            currentUser.TenantId!.Value,
+            found.Value.Settings,
+            found.Value.Invoice.Id,
+            cancellationToken
+        );
         return refreshed.IsFailure
-            ? Result.Failure<InvoiceStateDto>(refreshed.Error)
-            : InvoiceStateDto.From(refreshed.Value.Invoice);
+            ? Result.Failure<SaleInvoiceDto>(refreshed.Error)
+            : await badges.WithBadgeAsync(refreshed.Value.Invoice, cancellationToken);
     }
 }

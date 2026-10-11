@@ -1,7 +1,7 @@
 import { booleanAttribute, Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
-import { Tag } from 'primeng/tag';
+import { LegPlace } from './leg-place';
 import type { LegRow } from './leg-rows';
 
 /**
@@ -27,7 +27,7 @@ import type { LegRow } from './leg-rows';
  */
 @Component({
   selector: 'app-leg-notes',
-  imports: [EarningPipe, SettlementPipe, Tag],
+  imports: [EarningPipe, LegPlace, SettlementPipe],
   host: { class: 'contents' },
   template: `
     @let row = leg();
@@ -56,13 +56,7 @@ import type { LegRow } from './leg-rows';
     <!-- A leg that never touched this drawer says where it is instead: the shelf, the bank account a
          card landed in, the customer's account. -->
     @if (row.place && showPlace()) {
-      <p-tag
-        [value]="row.place"
-        icon="pi pi-map-marker"
-        severity="secondary"
-        [rounded]="true"
-        class="mt-1 self-start"
-      />
+      <app-leg-place [place]="row.place" class="mt-1 self-start" />
     }
   `,
 })
@@ -74,7 +68,8 @@ export class LegNotes {
 
   /**
    * Whether the place tag is drawn here, under the lines. A host that wants it beside the leg's name
-   * draws it itself and turns this off — the tag is the one note that is a pill, not a line.
+   * places {@link LegPlace} there itself and turns this off — the tag is the one note that is a
+   * pill, not a line.
    */
   readonly showPlace = input(true, { transform: booleanAttribute });
 }

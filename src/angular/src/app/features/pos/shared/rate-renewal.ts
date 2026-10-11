@@ -1,5 +1,5 @@
 import type { DisplayCurrency, ValuationSide } from '@core/api/models';
-import { isPricedAtPar, type ValuableRef } from '@shared/valuables/valuable';
+import { isPricedAtPar, isSameValuable, type ValuableRef } from '@shared/valuables/valuable';
 import {
   isAtLabel,
   itemAsset,
@@ -21,8 +21,8 @@ import {
 export interface ShopPriceReader {
   /**
    * A barcoded piece's label — null when nothing can price the piece on that lock: the lock holds
-   * no rate for what it is made of. Never a label of zero, which a renewal would offer as a price;
-   * see `labelOfPiece` in `@shared/pricing/label-of-piece`.
+   * no rate for what it is made of. The server says that as no price, and it is handed on as said:
+   * a zero is a price, which a renewal would offer as one.
    */
   product(productId: number, rateLockId: string): Promise<number | null>;
   /** One unit of a valuable on the side of the counter it moves — null when nothing quotes it. */
@@ -56,6 +56,12 @@ export class LineNotRepriced extends Error {
  * <p><b>All of them, or none.</b> One line that cannot be read rejects the lot, naming the line.
  * Carrying on with the rest would seal that line at its old price on the new rate — "eski fiyat
  * kalsın", chosen for the seller, on a line they were never asked about.</p>
+ *
+ * <p><b>One question is asked once.</b> Two lines of one valuable on one side of the counter — a
+ * çeyrek per piece beside a lot of them, hurda at two agreed prices — are the same question on
+ * the same lock, and on a lock every answer to it is the same figure. Both read the one answer,
+ * so a basket of four hurda rows is one request and not four. What the shop sells a thing for and
+ * what it pays for it are two questions, and a barcoded piece is its own: one row is one piece.</p>
  */
 export async function readShopPrices(
   basket: Baskets,
@@ -63,6 +69,8 @@ export async function readShopPrices(
   rateLockId: string,
   reader: ShopPriceReader,
 ): Promise<ShopPrices> {
+  const valuable = onceEach(reader, rateLockId);
+
   const [items, tenders] = await Promise.all([
     Promise.all(
       basket.items.map((line) =>
@@ -71,9 +79,7 @@ export async function readShopPrices(
 
           const asset = itemAsset(line);
 
-          return asset === null || atPar(asset, currency)
-            ? null
-            : reader.valuable(asset, 'Sell', rateLockId);
+          return asset === null || atPar(asset, currency) ? null : valuable(asset, 'Sell');
         }),
       ),
     ),
@@ -82,13 +88,39 @@ export async function readShopPrices(
         named(line, () => {
           const asset = tenderAsset(line);
 
-          return atPar(asset, currency) ? null : reader.valuable(asset, 'Buy', rateLockId);
+          return atPar(asset, currency) ? null : valuable(asset, 'Buy');
         }),
       ),
     ),
   ]);
 
   return { items, tenders };
+}
+
+/**
+ * `reader.valuable` on one lock, asking each question once: the first line that wants a valuable
+ * on a side sends the request, and every later one is handed the same answer — or the same
+ * failure, which each line then puts its own name on.
+ *
+ * <p>For one renewal and no longer: the answers are a lock's, and the next renewal reads on
+ * another. Told apart by {@link isSameValuable} and not by a key spelled here, for the reason that
+ * function gives.</p>
+ */
+function onceEach(
+  reader: ShopPriceReader,
+  rateLockId: string,
+): (ref: ValuableRef, side: ValuationSide) => Promise<number | null> {
+  const asked: { ref: ValuableRef; side: ValuationSide; answer: Promise<number | null> }[] = [];
+
+  return (ref, side) => {
+    const before = asked.find((ask) => ask.side === side && isSameValuable(ask.ref, ref));
+    if (before) return before.answer;
+
+    const answer = reader.valuable(ref, side, rateLockId);
+    asked.push({ ref, side, answer });
+
+    return answer;
+  };
 }
 
 /** Asks one line's price, and puts the line's name on the failure if there is one. */

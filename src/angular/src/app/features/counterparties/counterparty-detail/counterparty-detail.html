@@ -94,7 +94,7 @@
                     {{ balance.balance | settlement: balance.unit }}
                   </dd>
                   <dd class="text-muted-color text-sm whitespace-nowrap">
-                    {{ balance.balance > 0 ? t('counterparty.owesUs') : t('counterparty.weOwe') }}
+                    {{ verdict(balance.balance) }}
                   </dd>
                 </div>
               } @empty {

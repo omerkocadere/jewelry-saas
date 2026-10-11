@@ -11,8 +11,12 @@ public static class ProductEnrichment
     /// Calculates the display price based on pricing mode.
     /// Metal rates and conversion factors in <paramref name="ctx"/> are already denominated in the
     /// tenant's display currency — no intermediate TRY conversion is needed.
-    /// Returns (0, ctx.DisplayCurrency) when required rates are unavailable.
     /// </summary>
+    /// <returns>
+    /// The label, or <c>null</c> for a piece nothing prices right now — the rate its mode needs is unavailable, or the
+    /// row is missing a field (<see cref="CostOf(ProductBaseDto, PriceCalculationContext)"/>). Never zero in its place:
+    /// zero is a price, and a till handed one had to guess that it was not.
+    /// </returns>
     /// <param name="profitMargin">Passed separately: nullable in <see cref="ProductDto"/> (nulled for non-owners), non-nullable in <see cref="ProductSummaryDto"/>.</param>
     /// <remarks>
     /// <b>Price is cost plus the margin, and cost is the whole formula.</b> The two pricing modes used
@@ -28,14 +32,11 @@ public static class ProductEnrichment
     /// figure the till asks a zero-margin piece to be sold at, which the sale policy then compares with the
     /// cost.</para>
     /// </remarks>
-    public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
+    public static (decimal? Price, DisplayCurrency Currency) CalculatePrice(
         ProductBaseDto product,
         decimal profitMargin,
         PriceCalculationContext ctx
-    ) =>
-        CostOf(product, ctx) is { } cost
-            ? (ProductCost.LabelOf(cost, profitMargin), ctx.DisplayCurrency)
-            : (0m, ctx.DisplayCurrency);
+    ) => (CostOf(product, ctx) is { } cost ? ProductCost.LabelOf(cost, profitMargin) : null, ctx.DisplayCurrency);
 
     /// <summary>
     /// What the piece cost, in the display currency — the price before any margin.

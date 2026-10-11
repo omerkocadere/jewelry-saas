@@ -27,7 +27,6 @@ import { ItemDialog } from './item-dialog';
       [stock]="stock"
       [lock]="lock"
       (saved)="saved.push($event)"
-      (lockNeeded)="lockAsks = lockAsks + 1"
     />
   `,
 })
@@ -40,8 +39,18 @@ class HostComponent {
    * could not be read, and the seller may still type the price.
    */
   readonly rateLockId = signal<string | null>('lock-1');
-  /** The lock as the till hands it down: that id, with none on its way and none run out. */
-  readonly lock: LineLock = { id: this.rateLockId, opening: signal(false), expired: signal(false) };
+  /**
+   * The lock as the till hands it down: that id, with none on its way and none run out — and the
+   * basket's two ears, of which these count the asks. What a refusal does is `valuable-quote`'s
+   * to pin.
+   */
+  readonly lock: LineLock = {
+    id: this.rateLockId,
+    opening: signal(false),
+    expired: signal(false),
+    need: () => void this.lockAsks++,
+    refuse: () => undefined,
+  };
   /** A drawer with plenty in it: nothing here is about the cap. */
   readonly stock: ValuableStock = { quantityOf: () => 1_000_000 };
   readonly saved: DraftItem[] = [];

@@ -22,7 +22,14 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { CARD_ROLES, CARD_WORDING, SUPPLIER_ROLES, type CardKind } from '../card-kind';
+import {
+  CARD_ROLES,
+  CARD_WORDING,
+  cardRoleOptions,
+  cardTypeOptions,
+  SUPPLIER_ROLES,
+  type CardKind,
+} from '../card-kind';
 
 /** TC Kimlik No is exactly eleven digits — the same rule the backend validator applies. */
 const NATIONAL_ID = /^[0-9]{11}$/;
@@ -124,22 +131,14 @@ export class CounterpartyFormDialog {
 
   protected readonly tags = valueOr(this.tagsResource, []);
 
-  protected readonly typeOptions = computed(() =>
-    (['Individual', 'Corporate'] as const).map((value) => ({
-      value,
-      label: this.t(`counterparty.type.${value}`),
-    })),
-  );
+  protected readonly typeOptions = computed(() => cardTypeOptions(this.t));
 
   /**
    * A new supplier is a wholesaler or a workshop — "customer" is not one of its answers. An existing
    * card is offered all three: that is where one filed under the wrong kind is put right.
    */
   protected readonly roleOptions = computed(() =>
-    (this.isEditMode() ? CARD_ROLES : SUPPLIER_ROLES).map((value) => ({
-      value,
-      label: this.t(`counterparty.role.${value}`),
-    })),
+    cardRoleOptions(this.t, this.isEditMode() ? CARD_ROLES : SUPPLIER_ROLES),
   );
 
   /**

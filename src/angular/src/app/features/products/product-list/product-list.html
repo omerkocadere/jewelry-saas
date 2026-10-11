@@ -232,13 +232,16 @@
           />
         }
 
+        <!-- `selectOtherMonths`, on this and the two ranges below: PrimeNG draws the neighbouring
+             month's days and leaves them dead by default — a tap on one does nothing and says
+             nothing. -->
         <p-datepicker
           [formField]="filterForm.soldAtRange"
           selectionMode="range"
-          dateFormat="dd.mm.yy"
           [placeholder]="t('productList.soldAtRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           class="w-full"
         />
 
@@ -277,10 +280,10 @@
         <p-datepicker
           [formField]="filterForm.createdAtRange"
           selectionMode="range"
-          dateFormat="dd.mm.yy"
           [placeholder]="t('productList.createdRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           class="w-full"
         />
 
@@ -288,10 +291,10 @@
         <p-datepicker
           [formField]="filterForm.lastModifiedAtRange"
           selectionMode="range"
-          dateFormat="dd.mm.yy"
           [placeholder]="t('productList.lastModifiedRangeFilter')"
           [showButtonBar]="true"
           [showClear]="true"
+          [selectOtherMonths]="true"
           class="w-full"
         />
 
@@ -707,12 +710,16 @@
               <td class="text-right">{{ product.profitMargin }}%</td>
             }
             @if (isColVisible('price')) {
+              <!-- No price is the server's own answer for a piece nothing prices right now — the
+                   rate its card needs is out — and is said in words. A zero is a price, and is
+                   printed as one. -->
               <td class="text-right">
-                @if (product.price === 0) {
+                @let price = product.price ?? null;
+                @if (price === null) {
                   <span>{{ t('productList.priceError') }}</span>
                 } @else {
                   <span class="whitespace-nowrap">{{
-                    product.price | settlement: product.currencyCode
+                    price | settlement: product.currencyCode
                   }}</span>
                 }
               </td>
@@ -910,7 +917,7 @@
                     class="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-color"
                   >
                     <i class="pi pi-image text-4xl opacity-50"></i>
-                    <span class="text-xs font-medium">{{ t('productList.columnImage') }}</span>
+                    <span class="text-sm font-medium">{{ t('productList.columnImage') }}</span>
                   </div>
                 }
 
@@ -1006,7 +1013,7 @@
                       {{ product.code }}
                     </h3>
                   </div>
-                  <div class="flex items-center gap-2 text-xs text-muted-color">
+                  <div class="flex items-center gap-2 text-sm text-muted-color">
                     <span class="min-w-0 truncate font-medium">{{
                       product.categoryName || '-'
                     }}</span>
@@ -1026,14 +1033,16 @@
 
                 <div class="flex items-end justify-between mt-auto">
                   <div class="font-bold text-accent-primary">
-                    @if (product.price === 0) {
+                    <!-- As in the table: no price is said in words, a zero is printed as a price. -->
+                    @let price = product.price ?? null;
+                    @if (price === null) {
                       <span
-                        class="text-accent-error text-xs font-medium bg-accent-error-surface border border-accent-error-surface-edge px-2 py-1 rounded"
+                        class="text-accent-error text-sm font-medium bg-accent-error-surface border border-accent-error-surface-edge px-2 py-1 rounded"
                         >{{ t('productList.priceError') }}</span
                       >
                     } @else {
                       <span class="text-base tracking-tight"
-                        >{{ product.price | settlement: product.currencyCode }}
+                        >{{ price | settlement: product.currencyCode }}
                       </span>
                     }
                   </div>

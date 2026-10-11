@@ -10,6 +10,10 @@
           @let badge = badgeOf(item);
 
           @if (item.children?.length) {
+            <!-- What the group's children are waiting with, read once for the row: its dot and the
+                 words a screen reader gets in the dot's place. Null while no child has a count. -->
+            @let waiting = childBadgeLabel(item);
+
             @if (collapsed()) {
               <!--
                 A section on the 3rem rail. Not `collapsible`: PrimeNG hides `.p-sidebar-menu-sub`
@@ -29,7 +33,7 @@
                     <i [class]="item.icon" aria-hidden="true"></i>
                     <!-- A child is waiting with a count and the rail hides every child: the dot is
                          how the group says so. -->
-                    @if (childBadgesOf(item).length) {
+                    @if (waiting !== null) {
                       <span
                         aria-hidden="true"
                         class="alert-dot bg-accent-error absolute -top-1 -right-1"
@@ -38,8 +42,8 @@
                   </span>
                   <span>
                     {{ item.label }}
-                    @if (childBadgesOf(item).length) {
-                      <span class="sr-only">, {{ childBadgeLabel(item) }}</span>
+                    @if (waiting !== null) {
+                      <span class="sr-only">, {{ waiting }}</span>
                     }
                   </span>
                 </button>
@@ -62,12 +66,12 @@
                   <i [class]="item.icon" aria-hidden="true"></i>
                   <span class="min-w-0 flex-1 truncate">
                     {{ item.label }}
-                    @if (childBadgesOf(item).length) {
-                      <span class="sr-only">, {{ childBadgeLabel(item) }}</span>
+                    @if (waiting !== null) {
+                      <span class="sr-only">, {{ waiting }}</span>
                     }
                   </span>
                   <!-- Only while the group is shut: open, the child shows its own count. -->
-                  @if (childBadgesOf(item).length && !isOpen(item)) {
+                  @if (waiting !== null && !isOpen(item)) {
                     <span aria-hidden="true" class="alert-dot bg-accent-error shrink-0"></span>
                   }
                   <i
@@ -97,6 +101,8 @@
                           <i [class]="unavailableIcon[child.unavailable] + ' shrink-0 text-xs'"></i>
                         </button>
                       } @else {
+                        @let childBadge = badgeOf(child);
+
                         <a
                           pSidebarMenuSubButton
                           [routerLink]="child.routerLink"
@@ -105,13 +111,13 @@
                         >
                           <span>
                             {{ child.label }}
-                            @if (badgeOf(child); as childBadge) {
+                            @if (childBadge) {
                               <span class="sr-only">, {{ childBadge.ariaLabel }}</span>
                             }
                           </span>
                         </a>
                         <!-- A sibling of the link, as the top-level row's badge is. -->
-                        @if (badgeOf(child); as childBadge) {
+                        @if (childBadge) {
                           <p-sidebar-menu-badge>{{ childBadge.count }}</p-sidebar-menu-badge>
                         }
                       }

@@ -123,6 +123,28 @@ public sealed record PayFlexAccount(
             (_, InvoiceSourceKind.ChannelOrder) => OnlineEArchivePrefix,
             _ => CounterEArchivePrefix,
         };
+
+    /// <summary>
+    /// The prefix an invoice of <paramref name="kind"/> is numbered from, for a sale made at <paramref name="source"/> —
+    /// or the refusal that says which one the account is missing.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PrefixFor"/> for whoever must refuse the invoice when there is none: the preview, before the button is
+    /// pressed, and the issue, before anything is claimed. Which refusal goes with which missing prefix is said here,
+    /// beside the rule that picks the prefix, so the two cannot name different ones. Only an e-Arşiv prefix can be
+    /// missing — an account always has its e-Fatura one — so the refusal is by where the sale was made.
+    /// </remarks>
+    public Result<string> RequirePrefix(InvoiceKind kind, InvoiceSourceKind source)
+    {
+        if (PrefixFor(kind, source) is { } prefix)
+            return prefix;
+
+        return Result.Failure<string>(
+            source == InvoiceSourceKind.SaleDocument
+                ? InvoicingErrors.PayFlexCounterPrefixMissing
+                : InvoicingErrors.PayFlexOnlinePrefixMissing
+        );
+    }
 }
 
 /// <summary>A shop's invoicing: the rule, the seller, where the invoices go, and whether the system issues its online orders' by itself.</summary>
@@ -187,6 +209,31 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? AutoIssueHaltedAt { get; private set; }
 
     /// <summary>
+    /// How often the automatic run takes a turn. The one figure the job's schedule, the run's own pacing and
+    /// <see cref="AutoIssueStalled"/> are written from — a screen that kept a copy of it judged the run by a schedule the
+    /// server had since changed, on a clock that was not the server's.
+    /// </summary>
+    public static readonly TimeSpan AutoIssueEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>Three turns with nothing got through, and the run is not running.</summary>
+    private static readonly TimeSpan AutoIssueStalledAfter = 3 * AutoIssueEvery;
+
+    /// <summary>
+    /// The automatic run is on, nothing has halted it, and it has still not got through a turn for three turns' time:
+    /// it is not running, and not for anything the owner was told of.
+    /// </summary>
+    /// <remarks>
+    /// A halt is not a stall — the owner was told what stopped the run and what to fix. This is what is left: the
+    /// server's own switch off, a subscription that no longer lets the shop act, PayFlex or ikas not answering turn
+    /// after turn. None of them is written on the shop's row, so the row's checkpoint standing still is how it shows.
+    /// </remarks>
+    public bool AutoIssueStalled(DateTimeOffset now) =>
+        AutoIssueEnabled
+        && AutoIssueHalt is null
+        && AutoIssueCheckedUntil is { } checkedUntil
+        && now - checkedUntil > AutoIssueStalledAfter;
+
+    /// <summary>
     /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now, in their mode.
     /// </summary>
     /// <remarks>
@@ -202,7 +249,12 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
         if (
             source == InvoiceSourceKind.ChannelOrder
-            && (LaborSharePercent is null || string.IsNullOrWhiteSpace(OnlineItemName) || !Seller.HasWebAddress || !Carrier.IsComplete)
+            && (
+                LaborSharePercent is null
+                || string.IsNullOrWhiteSpace(OnlineItemName)
+                || !Seller.HasWebAddress
+                || !Carrier.IsComplete
+            )
         )
             return Result.Failure(InvoicingErrors.SettingsIncomplete);
 
@@ -214,7 +266,12 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// <param name="laborSharePercent">Null for a shop that has not set one — it sells nothing by the share, or types it per invoice.</param>
     /// <param name="onlineItemName">Empty for a shop that sells nothing online.</param>
     /// <param name="carrier">Empty for a shop that ships nothing.</param>
-    public void UpdateRule(decimal? laborSharePercent, string onlineItemName, SellerIdentity seller, ShippingCarrier carrier)
+    public void UpdateRule(
+        decimal? laborSharePercent,
+        string onlineItemName,
+        SellerIdentity seller,
+        ShippingCarrier carrier
+    )
     {
         LiftAutoIssueHalt();
         LaborSharePercent = laborSharePercent;
@@ -223,12 +280,25 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         Carrier = carrier;
     }
 
-    /// <summary>Moves the shop's invoices to <paramref name="mode"/>. A PayFlex mode needs an account for its environment.</summary>
-    /// <remarks>Whether the server allows live invoicing at all is the caller's to ask — the server's switch is not the shop's.</remarks>
+    /// <summary>
+    /// The shop's invoices could be moved to <paramref name="mode"/>: a PayFlex mode needs an account for its
+    /// environment, and the demo needs nothing.
+    /// </summary>
+    /// <remarks>
+    /// Asked by <see cref="ChangeMode"/>, and ahead of it by whoever lists the modes a shop may be offered — the same
+    /// answer, so nothing is offered that the change would refuse. Whether the server allows live invoicing at all is
+    /// the caller's to ask — the server's switch is not the shop's.
+    /// </remarks>
+    public Result CanChangeModeTo(InvoicingMode mode) =>
+        EnvironmentOf(mode) is { } environment && PayFlexAccount?.Environment != environment
+            ? Result.Failure(InvoicingErrors.PayFlexAccountMissing)
+            : Result.Success();
+
+    /// <summary>Moves the shop's invoices to <paramref name="mode"/>, where <see cref="CanChangeModeTo"/> lets it.</summary>
     public Result ChangeMode(InvoicingMode mode)
     {
-        if (EnvironmentOf(mode) is { } environment && PayFlexAccount?.Environment != environment)
-            return Result.Failure(InvoicingErrors.PayFlexAccountMissing);
+        if (CanChangeModeTo(mode) is { IsFailure: true } refused)
+            return refused;
 
         SwitchMode(mode);
         return Result.Success();

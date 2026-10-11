@@ -15,21 +15,24 @@ namespace KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
 /// the buyer is the fiş's customer.</para>
 /// <para>Refused when the shop's mode is no longer the one confirmed — moved by another tab or another admin while the
 /// dialog was open — or the issuer, told it was a demo, would issue a real invoice.</para>
+/// <para>Answers with the invoice as issued and the badge the fiş's lists would now read for it.</para>
 /// </remarks>
 public sealed record IssueSaleInvoiceCommand(
     int Id,
     InvoicingMode Mode,
     decimal? LaborSharePercent,
     decimal? VatPercent
-) : ICommand<InvoiceStateDto>, ITenantScoped;
+) : ICommand<SaleInvoiceDto>, ITenantScoped;
 
 internal sealed class IssueSaleInvoiceCommandHandler(
     InvoiceIssuer issuer,
+    InvoicingSettingsService invoicingSettings,
     SaleInvoiceReader sales,
+    SaleInvoiceBadges badges,
     ICurrentUser currentUser
-) : ICommandHandler<IssueSaleInvoiceCommand, InvoiceStateDto>
+) : ICommandHandler<IssueSaleInvoiceCommand, SaleInvoiceDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(
+    public async Task<Result<SaleInvoiceDto>> Handle(
         IssueSaleInvoiceCommand request,
         CancellationToken cancellationToken
     )
@@ -37,12 +40,12 @@ internal sealed class IssueSaleInvoiceCommandHandler(
         // The fiş first: one this user may not read tells them nothing else — not the shop's mode, not its settings.
         var sale = await sales.ReadAsync(request.Id, cancellationToken);
         if (sale.IsFailure)
-            return Result.Failure<InvoiceStateDto>(sale.Error);
+            return Result.Failure<SaleInvoiceDto>(sale.Error);
 
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
+        var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
         if (settings.Mode != request.Mode)
-            return Result.Failure<InvoiceStateDto>(InvoicingErrors.ModeChanged);
+            return Result.Failure<SaleInvoiceDto>(InvoicingErrors.ModeChanged);
 
         var (document, counterparty, coinCodes) = sale.Value;
         var terms = new SaleInvoiceTerms(request.LaborSharePercent, request.VatPercent);
@@ -55,6 +58,8 @@ internal sealed class IssueSaleInvoiceCommandHandler(
             cancellationToken
         );
 
-        return issued.IsFailure ? Result.Failure<InvoiceStateDto>(issued.Error) : InvoiceStateDto.From(issued.Value);
+        return issued.IsFailure
+            ? Result.Failure<SaleInvoiceDto>(issued.Error)
+            : await badges.WithBadgeAsync(issued.Value, cancellationToken);
     }
 }

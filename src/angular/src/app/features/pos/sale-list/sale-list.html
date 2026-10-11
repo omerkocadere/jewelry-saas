@@ -38,12 +38,10 @@
       [formRoot]="filterForm"
       class="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
-      <!-- `standalone`: inside a `<form>` an `ngModel` without a name throws in dev mode (and only there).
-           `flex-wrap`: five options, and at 375 px they take more than one row on a narrow phone. A
+      <!-- `flex-wrap`: five options, and at 375 px they take more than one row on a narrow phone. A
            SelectButton that overflows would push the page sideways rather than wrap by itself. -->
       <p-selectbutton
-        [(ngModel)]="preset"
-        [ngModelOptions]="{ standalone: true }"
+        [formField]="presetForm"
         [options]="presetOptions()"
         optionLabel="label"
         optionValue="value"
@@ -73,7 +71,6 @@
           <p-datepicker
             inputId="saleFrom"
             [formField]="filterForm.from"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -85,7 +82,6 @@
           <p-datepicker
             inputId="saleTo"
             [formField]="filterForm.to"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
             [selectOtherMonths]="true"
             fluid
@@ -153,16 +149,17 @@
                     </span>
 
                     <!-- The direction keeps its tint — a category, never a verdict (the stripe carries
-                         that) — at the row's one size, on a line that holds nothing else to truncate. -->
+                         that) — at the row's one size, on a line that holds nothing else to truncate.
+                         A tag, told only what the row's rule asks of it: the row's size and weight
+                         in place of a tag's own bold 14 px, no height of its own so the line stays
+                         as tall as the ones around it, and the glyph at the size of its line. -->
                     <span class="flex min-w-0 items-center">
-                      <span
-                        class="rounded-border inline-flex shrink-0 items-center gap-1 border px-2 {{
-                          row.style.chip
-                        }}"
-                      >
-                        <i class="pi {{ row.style.icon }}" aria-hidden="true"></i>
-                        {{ row.badgeLabel }}
-                      </span>
+                      <p-tag
+                        class="shrink-0 border py-0 text-base font-normal {{ row.style.chip }}"
+                        [value]="row.badgeLabel"
+                        [icon]="row.style.icon"
+                        [pt]="{ icon: { class: 'size-4 text-base', 'aria-hidden': 'true' } }"
+                      />
                     </span>
                     <span class="text-muted-color text-right whitespace-nowrap">
                       @if (row.profit; as profit) {
@@ -239,6 +236,7 @@
         [totalRecords]="sales.totalCount()"
         [loading]="sales.status() === 'loading'"
         [rowHover]="true"
+        [rowTrackBy]="trackSale"
         size="small"
         showGridlines
         stripedRows
@@ -277,14 +275,14 @@
               {{ sale.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
             </td>
             <td>
-              <span
-                class="rounded-border inline-flex items-center gap-1 border px-2 py-0.5 text-sm font-medium whitespace-nowrap {{
-                  row.style.chip
-                }}"
-              >
-                <i class="pi {{ row.style.icon }} text-xs" aria-hidden="true"></i>
-                {{ row.badgeLabel }}
-              </span>
+              <!-- The same tag as the phone's, at a table's own size: a hairline of height and a
+                   weight under a tag's bold, so the column does not shout over the figures. -->
+              <p-tag
+                class="border py-0.5 text-sm font-medium whitespace-nowrap {{ row.style.chip }}"
+                [value]="row.badgeLabel"
+                [icon]="row.style.icon"
+                [pt]="{ icon: { 'aria-hidden': 'true' } }"
+              />
             </td>
             <td>
               <span class="flex items-center gap-2">
@@ -342,9 +340,5 @@
   }
 
   <!-- One dialog for the whole list: each card's chip only says which fiş. -->
-  <app-sale-invoice-dialog
-    [(visible)]="invoiceOpen"
-    [fis]="invoiceFis()"
-    (changed)="invoices.record($event)"
-  />
+  <app-sale-invoice-dialog [(fis)]="invoiceFis" (changed)="invoices.record($event)" />
 </div>

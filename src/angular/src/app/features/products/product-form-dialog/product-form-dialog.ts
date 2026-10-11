@@ -62,6 +62,7 @@ import {
   KARAT_OPTIONS,
   toMilyem,
 } from '@shared/utils/product-helpers';
+import { holdingsOf, valuableRefOf } from '@shared/valuables/valuable';
 import { Checkbox } from 'primeng/checkbox';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -328,18 +329,18 @@ export class ProductFormDialog {
     if (this.isEditMode() || pricingMode !== 'GramBased' || metalType !== 'Gold' || purity === null)
       return [];
 
+    const unbarcoded = valuableRefOf('GoldJewelry', { purity });
+
     return this.drawers().flatMap((vault) => {
       if (vault.kind !== 'Drawer' || vault.storeId !== storeId) return [];
 
-      const held = vault.holdings.find(
-        ({ asset }) => asset.kind === 'GoldJewelry' && asset.purity === purity,
-      );
+      const grams = holdingsOf(vault).quantityOf(unbarcoded);
 
-      return held && held.quantity > 0
+      return grams > 0
         ? [
             {
               value: vault.id,
-              label: `${vault.name} · ${formatGrams(held.quantity, this.locale)} ${this.t('valuable.grams')}`,
+              label: `${vault.name} · ${formatGrams(grams, this.locale)} ${this.t('valuable.grams')}`,
             },
           ]
         : [];

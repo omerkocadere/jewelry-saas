@@ -6,6 +6,7 @@ import { currencySymbol, formatGrams } from '@shared/money';
 import { DeltaBadge, deltaReading, DeltaReading, Explain } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { metricText } from '../dashboard-format';
+import type { MetalsTraded } from '../metals-traded';
 import {
   changeAgainst,
   comparedWhileRunning,
@@ -14,10 +15,10 @@ import {
   periodRows,
 } from '../period-report';
 import { RATE_DAYS } from '../pulse-metrics';
-import { DailyPoint, PeriodMetric, PulsePeriod, toDate, Totals, valueOf } from '../sales-calendar';
+import { DailyPoint, PeriodMetric, PulsePeriod, toDate, Totals } from '../sales-calendar';
 
 /**
- * The explanation behind a column heading's "?", where a heading needs one.
+ * The explanation behind each column heading's "?".
  *
  * Revenue and has are the two a reader takes for one figure — they move together most days — so each
  * says what it is and when the two part. The piece count says how it counts: a coin by the piece,
@@ -119,8 +120,7 @@ export class PeriodTable {
   readonly period = input.required<PulsePeriod>();
 
   /** Whether the shop deals in each metal — a column of noughts is dropped rather than drawn. */
-  readonly hasGold = input.required<boolean>();
-  readonly hasSilver = input.required<boolean>();
+  readonly metals = input.required<MetalsTraded>();
 
   /**
    * The report is read as it stands now, not as of a day that has ended — which decides what the
@@ -143,8 +143,8 @@ export class PeriodTable {
   /** Revenue and the piece count always; a has column for each metal the shop sells. */
   private readonly metrics = computed<PeriodMetric[]>(() => [
     'revenue',
-    ...(this.hasGold() ? (['gold'] as const) : []),
-    ...(this.hasSilver() ? (['silver'] as const) : []),
+    ...(this.metals().gold ? (['gold'] as const) : []),
+    ...(this.metals().silver ? (['silver'] as const) : []),
     'count',
   ]);
 
@@ -165,9 +165,11 @@ export class PeriodTable {
    * and what the pieces sold for where it sells neither.
    */
   private readonly trendMetric = computed<PeriodMetric>(() => {
-    if (this.hasGold()) return 'gold';
+    const { gold, silver } = this.metals();
 
-    return this.hasSilver() ? 'silver' : 'revenue';
+    if (gold) return 'gold';
+
+    return silver ? 'silver' : 'revenue';
   });
 
   protected readonly rows = computed<TableRow[]>(() => {
@@ -204,7 +206,9 @@ export class PeriodTable {
     const rule = this.t('reports.period.deltaNote', { period });
     const [current, ...others] = this.rows();
     // The revenue column is always the first: `metrics` opens with it.
-    const line = others.find((row) => row.cells[0].delta && row.cells[0].text !== current.cells[0].text);
+    const line = others.find(
+      (row) => row.cells[0].delta && row.cells[0].text !== current.cells[0].text,
+    );
     const delta = line?.cells[0].delta;
 
     if (line === undefined || delta === null || delta === undefined) return rule;
@@ -239,8 +243,8 @@ export class PeriodTable {
       label: this.t('reports.period.intake.label', { period: this.periodLabel() }),
       value: [
         metricText(this.t, this.locale, intake, 'count'),
-        ...(this.hasGold() ? [weight('gold')] : []),
-        ...(this.hasSilver() ? [weight('silver')] : []),
+        ...(this.metals().gold ? [weight('gold')] : []),
+        ...(this.metals().silver ? [weight('silver')] : []),
       ].join(' · '),
     };
   });
@@ -344,7 +348,7 @@ export class PeriodTable {
   private figure(line: PeriodRow, metric: PeriodMetric): string {
     if (line.totals === null) return '—';
 
-    const value = valueOf(line.totals, metric);
+    const value = line.totals[metric];
 
     if (metric === 'revenue') return formatNumber(value, this.locale, '1.2-2');
     if (metric !== 'count') return formatGrams(value, this.locale);

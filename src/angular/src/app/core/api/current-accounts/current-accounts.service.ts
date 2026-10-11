@@ -15,12 +15,10 @@ import type { Observable } from 'rxjs';
 import type {
   CounterpartyCreditStandingDto,
   CurrentAccountBalanceTotalDto,
-  CurrentAccountStatementDto,
   ExportStatementParams,
   GetBalanceTotalsParams,
   GetBalancesParams,
   GetEntriesParams,
-  GetStatementParams,
   PaginatedListOfCounterpartyBalanceRowDto,
   PaginatedListOfCurrentAccountEntryDto,
   PostCurrentAccountEntryCommand,
@@ -328,53 +326,6 @@ export class CurrentAccountsService {
     );
   }
   /**
-   * @summary Account statement (cari ekstre) for one settlement unit
-   */
-  getStatement<TData = CurrentAccountStatementDto>(
-    counterpartyId: number,
-    params: GetStatementParams,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    counterpartyId: number,
-    params: GetStatementParams,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    counterpartyId: number,
-    params: GetStatementParams,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  getStatement<TData = CurrentAccountStatementDto>(
-    counterpartyId: number,
-    params: GetStatementParams,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/statement`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/statement`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,
-      });
-    }
-
-    return this.http.get<TData>(`/api/CurrentAccounts/${counterpartyId}/statement`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-      params: filteredParams,
-    });
-  }
-  /**
    * @summary One customer's risk position: credit limit and open balances
    */
   getCreditStanding<TData = CounterpartyCreditStandingDto>(
@@ -413,7 +364,9 @@ export class CurrentAccountsService {
     });
   }
   /**
-   * @summary Account statement as a spreadsheet, devir and closing balance included
+   * Either end of the period may be left out: the sheet then starts at the account's first movement, or runs to its
+   * last. It closes with the closing balance, and opens with the balance carried in (devir) when it has a start.
+   * @summary Account statement (cari ekstre) for one settlement unit, as a spreadsheet
    */
   exportStatement<TData = Stream>(
     counterpartyId: number,

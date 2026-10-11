@@ -4,8 +4,7 @@ namespace KuyumSmart.Domain.Sales;
 
 public static class SaleErrors
 {
-    public static Error NotFound(int id) =>
-        Error.NotFound("Sale.Get.NotFound", "Sale document {0} was not found.", id);
+    public static Error NotFound(int id) => Error.NotFound("Sale.Get.NotFound", "Sale document {0} was not found.", id);
 
     /// <summary>
     /// The document does not settle and names no customer.
@@ -116,6 +115,19 @@ public static class SaleErrors
     public static readonly Error ResidualCurrencyMismatch = Error.Validation(
         "Sale.ResidualCurrencyMismatch",
         "A residual can only be carried in the document's own currency or in fine grams."
+    );
+
+    /// <summary>
+    /// The residual, turned into fine grams, is less than the ledger can hold
+    /// (<see cref="LedgerResidual.IsNothingOnTheLedger"/>).
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than posted as nothing or quietly dropped: the money is still owed, and in the
+    /// document's own currency the ledger can say so.
+    /// </remarks>
+    public static readonly Error ResidualTooSmallForMetal = Error.Validation(
+        "Sale.ResidualTooSmallForMetal",
+        "The residual is too small to be carried in fine grams. Leave it in the document's own currency."
     );
 
     /// <summary>The account still has transfers pointing at it, so it is closed rather than removed.</summary>

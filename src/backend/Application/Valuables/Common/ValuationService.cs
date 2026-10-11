@@ -45,9 +45,16 @@ internal sealed class ValuationService(
         {
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
-            ValuableKind.Gold => await ValueMetalAsync(asset, quantity, side, currency, cancellationToken),
-            ValuableKind.SilverBar => await ValueMetalAsync(asset, quantity, side, currency, cancellationToken),
-            _ => throw new UnreachableException($"No valuation for {asset.Kind} — ValuableRef.IsValid should have rejected it"),
+            ValuableKind.Gold or ValuableKind.SilverBar => await ValueMetalAsync(
+                asset,
+                quantity,
+                side,
+                currency,
+                cancellationToken
+            ),
+            _ => throw new UnreachableException(
+                $"No valuation for {asset.Kind} — ValuableRef.IsValid should have rejected it"
+            ),
         };
     }
 

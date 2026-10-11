@@ -4,6 +4,7 @@ import type { SalesReportDto, TenantReportDto } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
 import { CardGrid, LoadError, PageHeader } from '@shared/ui';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ReportScope } from '../report-scope';
@@ -35,7 +36,7 @@ export class SalesAnalysis {
   // Toast suppressed: a failure of the sales half is shown inline, and without this it would reach
   // the reader twice. The inventory half is suppressed too, because this screen has an honest
   // reading without it — its absence is the stock columns arriving empty, not an error to announce.
-  protected readonly salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
+  private readonly salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.scope.storeId() }),
     stream: ({ params }) => this.api.getSalesReport({ StoreId: params.storeId }, suppressErrors()),
   });
@@ -48,15 +49,17 @@ export class SalesAnalysis {
     },
   );
 
-  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError).
-  protected readonly sales = computed(() =>
-    this.salesResource.hasValue() ? this.salesResource.value() : null,
-  );
-  protected readonly salesHasError = computed(() => this.salesResource.error() !== undefined);
+  /**
+   * The analysis once there is one, and through a refresh — `reload()` keeps the last answer until
+   * the next lands, so the panel and what the reader chose on it (the measure, the dimension, the
+   * grain) stay put. Another store is another question, and reads null until it is answered.
+   */
+  protected readonly sales = valueOr(this.salesResource, null);
 
-  protected readonly inventory = computed(() =>
-    this.inventoryResource.hasValue() ? this.inventoryResource.value() : null,
-  );
+  /** Ended in a failure. The status, not `error()`, which a retry keeps until it is answered. */
+  protected readonly salesHasError = computed(() => this.salesResource.status() === 'error');
+
+  protected readonly inventory = valueOr(this.inventoryResource, null);
 
   /** One flag for two requests: the button reloads both, so it stays busy until the slower lands. */
   protected readonly isRefreshing = computed(

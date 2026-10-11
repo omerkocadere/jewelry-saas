@@ -754,9 +754,10 @@ export class SaleDraft {
    * on the basket's lock.
    *
    * <p><b>{@link enterItem}'s rule, for a piece.</b> With no label — nothing prices the piece on
-   * this lock, which is a feed outage; see `labelOfPiece` — nothing is added at zero. A piece used
-   * to go in at ₺0,00 there: a line that could be completed, with no floor on the server to stop
-   * it. The answer is `needsPrice`, and the screen asks the seller for one ({@link pricedByHand}).</p>
+   * this lock, which is a feed outage, and the server answers no price for it — nothing is added
+   * at zero. A piece used to go in at ₺0,00 there: a line that could be completed, with no floor
+   * on the server to stop it. The answer is `needsPrice`, and the screen asks the seller for one
+   * ({@link pricedByHand}).</p>
    *
    * <p>The fiş kind is asked first, as it is for a valuable: a silver bracelet on a gold fiş is
    * refused before anyone is asked to price it.</p>
@@ -877,11 +878,19 @@ export class SaleDraft {
    * quote asks for its lock from an effect, and what it is shown has to be true for the pass that
    * draws next. Values bound in a template are a pass behind; read through this object, the
    * answer to the ask is seen the moment it is given. See `ItemDialog.lock`.</p>
+   *
+   * <p><b>And what the dialog's quote has to tell the basket, it tells this same object</b>: that
+   * it wants a price and has no lock to ask it on ({@link LineLock.need}), and that the server no
+   * longer knows the lock it asked on ({@link LineLock.refuse}). Each used to leave the dialog as
+   * an output for the screen to carry here, word for word, once per dialog — two relays for two
+   * sentences the basket was always the one to hear.</p>
    */
   readonly lineLock: LineLock = {
     id: computed(() => (this.lineSeesLock() ? this.rateLock.liveId() : null)),
     opening: computed(() => this.lineSeesLock() && this.rateLock.opening()),
     expired: computed(() => this.lineSeesLock() && (this.rateLock.expired() || this.rateStale())),
+    need: () => void this.lockForOpenLine().catch(() => undefined),
+    refuse: (rateLockId) => this.rateLock.refuse(rateLockId),
   };
 
   /**
@@ -1008,6 +1017,30 @@ export class SaleDraft {
   }
 
   /**
+   * Whether prices read for a basket, on a lock, are still an answer about this one: the lock is
+   * still held live, and nothing has been written to the baskets since the read.
+   *
+   * <p><b>The basket owns this rule, so no caller can forget it</b> — and so the screen that draws
+   * a renewal's two buttons and {@link reprice}, which installs the one that is tapped, ask the
+   * same question in the same words. A renewal is read across an await, and the basket moves
+   * meanwhile. Two things make it an answer about something else: the basket left the lock the
+   * prices were read on ({@link pricedOnHeldLock} — reset, renewed, or a new lock opening), or a
+   * line was added, dropped or corrected since the read.</p>
+   *
+   * <p><b>Identity is the right comparison.</b> Every write to the baskets — {@link addItem},
+   * {@link removeItem}, {@link updateItem}, the tender twins, a plan applied, {@link reset} — sets a
+   * new array and none edits one in place, so "the same array" is exactly "nothing was written".
+   * No field-by-field comparison could be as cheap, or as sure to notice a correction.</p>
+   */
+  isReadFor(readFor: Baskets, rateLockId: string): boolean {
+    return (
+      this.pricedOnHeldLock(rateLockId) &&
+      this.items() === readFor.items &&
+      this.tenders() === readFor.tenders
+    );
+  }
+
+  /**
    * Installs a rate renewal's outcome, but only into the basket it was worked out for.
    *
    * <p>`outcome` is what to install — a renewal's `kept` or `moved`. `readFor` is the basket the shop
@@ -1015,30 +1048,16 @@ export class SaleDraft {
    * `rateLockId` is the lock those prices were read on. Returns whether it was installed; a refusal
    * leaves the basket exactly as it was.</p>
    *
-   * <p><b>The basket owns this rule, so no caller can forget it.</b> A renewal is read across an
-   * await, and the basket moves meanwhile. Two things make it an answer about something else: the
-   * basket left the lock the prices were read on ({@link pricedOnHeldLock} — reset, renewed, or a new
-   * lock opening), or a line was added, dropped or corrected since the read. In the second case the
-   * renewal pairs its prices to lines by index, so installing it would put back what was dropped and
-   * drop what was added.</p>
-   *
-   * <p><b>Identity is the right comparison.</b> Every write to the baskets — {@link addItem},
-   * {@link removeItem}, {@link updateItem}, the tender twins, a plan applied, {@link reset} — sets a
-   * new array and none edits one in place, so "the same array" is exactly "nothing was written".
-   * No field-by-field comparison could be as cheap, or as sure to notice a correction.</p>
+   * <p><b>Only while {@link isReadFor} holds.</b> The renewal pairs its prices to lines by index, so
+   * installed into a basket that has moved it would put back what was dropped and drop what was
+   * added.</p>
    *
    * <p>Lines only. The customer, the drawer and how the residual is carried are not the rate's to
    * touch. Folded like every other write to the baskets, so the rule that no two rows differ only in
    * quantity holds here too.</p>
    */
   reprice(outcome: Baskets, readFor: Baskets, rateLockId: string): boolean {
-    if (
-      !this.pricedOnHeldLock(rateLockId) ||
-      this.items() !== readFor.items ||
-      this.tenders() !== readFor.tenders
-    ) {
-      return false;
-    }
+    if (!this.isReadFor(readFor, rateLockId)) return false;
 
     this.items.set(coalesce(outcome.items));
     this.tenders.set(coalesce(outcome.tenders, foldableTender));
@@ -1063,7 +1082,10 @@ export class SaleDraft {
   }
 }
 
-/** The basket's rate lock as an open line dialog is shown it — see {@link SaleDraft.lineLock}. */
+/**
+ * The basket's rate lock as an open line dialog is shown it, and the two things that dialog's quote
+ * tells the basket about it — see {@link SaleDraft.lineLock}.
+ */
 export interface LineLock {
   /** The lock the dialog's quote may be asked on right now, or null. */
   readonly id: Signal<string | null>;
@@ -1071,6 +1093,27 @@ export interface LineLock {
   readonly opening: Signal<boolean>;
   /** The rate has to be renewed before anything more is priced. */
   readonly expired: Signal<boolean>;
+
+  /**
+   * The dialog's quote wants a price and has been shown no lock to ask it on, with none on its
+   * way: a line opened on the fiş's own money and turned to something that has a rate — or its
+   * lock would not open, and the seller has pressed the retry beside its price. A pricing action
+   * like any other, a moment after the opening ({@link SaleDraft.lockForOpenLine}).
+   *
+   * <p><b>Nothing is said from here, and nothing comes back.</b> Which lock, and whether one may
+   * be taken at all, is the basket's rule. A lock that would not open has been reported by the
+   * interceptor; one that has lapsed under lines is said by the dialog itself, where its price
+   * would be — "Kur eskidi" — and a toast over an open dialog would say it twice. Whatever comes
+   * of the ask is read off {@link id}, {@link opening} and {@link expired}.</p>
+   */
+  need(): void;
+
+  /**
+   * The server no longer knows the lock a quote was asked on. By id, for the reason
+   * `RateLockHolder.refuse` gives: an answer can arrive late, and a refusal of a lock the basket
+   * has already left must not end the one it has taken since.
+   */
+  refuse(rateLockId: string): void;
 }
 
 /** Both baskets, as one value — what a rate renewal reads and what it hands back. */
@@ -1438,8 +1481,8 @@ export function seededQuantity(
  * opens in the fiş's own money. Metal names no currency and is never money.</p>
  *
  * <p><b>The opening only.</b> A dialog opened on lira can be turned to dollars; its quote then asks
- * for the lock itself — `ValuableQuoteParams.lockNeeded`. And a line saved from a dialog that took
- * none begins its basket on a lock of its own: {@link SaleDraft.addTender}.</p>
+ * for the lock itself — {@link LineLock.need}. And a line saved from a dialog that took none begins
+ * its basket on a lock of its own: {@link SaleDraft.addTender}.</p>
  */
 export function opensOnAQuote(
   kind: ValuableKind,

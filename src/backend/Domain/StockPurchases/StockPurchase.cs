@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.StockPurchases;
@@ -151,8 +152,8 @@ public sealed record StockPurchaseDebt(SettlementUnit Unit, decimal Amount)
     /// them apart would be listing one debt twice over.</para>
     ///
     /// <para><b>Rounded to the ledger's own precision,</b> two decimals for money and grams alike
-    /// (<c>CurrentAccountBalanceConfiguration</c>) — the lines keep the milligram, and the figure an
-    /// account is debited with is the figure that is stored, not one the column rounds on its own.</para>
+    /// (<see cref="CurrentAccountEntry.AtLedgerPrecision"/>) — the lines keep the milligram, and the figure
+    /// the list quotes as owed is the figure the account was debited with.</para>
     /// </remarks>
     public static IReadOnlyList<StockPurchaseDebt> Of(IEnumerable<StockPurchaseLine> lines)
     {
@@ -171,10 +172,8 @@ public sealed record StockPurchaseDebt(SettlementUnit Unit, decimal Amount)
         [
             .. new[] { new StockPurchaseDebt(SettlementUnit.PureGoldGram, fineGold) }
                 .Concat(money)
-                .Select(debt => debt with { Amount = ToLedgerPrecision(debt.Amount) })
+                .Select(debt => debt with { Amount = CurrentAccountEntry.AtLedgerPrecision(debt.Amount) })
                 .Where(debt => debt.Amount > 0m),
         ];
     }
-
-    private static decimal ToLedgerPrecision(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 }

@@ -8,7 +8,13 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { balanceToneClass, FinePipe, SettlementPipe } from '@shared/money';
+import {
+  balanceDirection,
+  balanceToneClass,
+  FinePipe,
+  SettlementPipe,
+  type BalanceDirection,
+} from '@shared/money';
 import { PhonePipe } from '@shared/phone';
 import { LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -24,6 +30,12 @@ import { CounterpartyEntries } from './counterparty-entries/counterparty-entries
 import { CounterpartyNotes } from './counterparty-notes/counterparty-notes';
 
 type DetailTab = 'notes' | 'entries' | 'crm';
+
+/** Each direction of a balance as this card captions it, after the figure. */
+const VERDICT: Record<BalanceDirection, string> = {
+  owedToUs: 'counterparty.owesUs',
+  owedByUs: 'counterparty.weOwe',
+};
 
 /**
  * The customer card — 360 above, the relationship underneath.
@@ -109,6 +121,11 @@ export class CounterpartyDetail {
 
   protected readonly balanceTone = balanceToneClass;
 
+  /** Who owes whom on one balance, as the caption after its figure says it. */
+  protected verdict(balance: number): string {
+    return this.t(VERDICT[balanceDirection(balance)]);
+  }
+
   /** A phone number is a WhatsApp conversation in this trade, so the card offers it directly. */
   protected readonly whatsappHref = computed(() => {
     const phone = this.card()?.phoneNumber;
@@ -133,10 +150,14 @@ export class CounterpartyDetail {
     this.cardResource.reload();
   }
 
-  /** A collection moves the balances, which live on both reads. */
+  /**
+   * A collection moves the balances, and those are the summary's alone: nothing on the card itself —
+   * who it is, its tags, its dates and sizes, its limit — is touched by a ledger entry. Re-reading the
+   * card here would also hand {@link CounterpartyCrmPanel} a new card to re-seed from, and throw away
+   * whatever was typed there and not yet saved.
+   */
   protected onPosted(): void {
     this.summaryResource.reload();
-    this.cardResource.reload();
   }
 
   protected deleteCounterparty(): void {

@@ -19,7 +19,7 @@ public sealed class IkasInvoiceRecorder(
     IPayFlexClient payFlex,
     IIkasClient ikas,
     IkasCredentialsReader ikasCredentials,
-    IOptions<InvoicingOptions> options,
+    InvoicingSettingsService invoicingSettings,
     TimeProvider timeProvider,
     ILogger<IkasInvoiceRecorder> logger
 ) : IChannelInvoiceRecorder
@@ -32,7 +32,7 @@ public sealed class IkasInvoiceRecorder(
     )
     {
         if (
-            !options.Value.AllowLive
+            !invoicingSettings.LiveAllowed
             || invoice.Mode != InvoicingMode.PayFlexLive
             || invoice.Status != InvoiceStatus.Issued
             || invoice.ChannelRecordedAt is not null
@@ -53,7 +53,11 @@ public sealed class IkasInvoiceRecorder(
         var current = await ikas.GetOrderAsync(ikasAccount.Value, invoice.ExternalOrderId!, cancellationToken);
         if (current.IsFailure)
             return current;
-        if (current.Value.Invoices.Any(i => string.Equals(i.InvoiceNumber, invoice.InvoiceNumber, StringComparison.Ordinal)))
+        if (
+            current.Value.Invoices.Any(i =>
+                string.Equals(i.InvoiceNumber, invoice.InvoiceNumber, StringComparison.Ordinal)
+            )
+        )
         {
             invoice.MarkRecordedInChannel(timeProvider.GetUtcNow());
             await context.SaveChangesAsync(cancellationToken);

@@ -131,11 +131,18 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | -------------------- | --------------------------------------------------- |
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
-| `ITenantScoped`      | Tenant validation + automatic cache-key prefixing   |
+| `ITenantScoped`      | Refused for any caller without a `TenantId`, the SuperAdmin included + automatic cache-key prefixing |
+| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no shop; the handler owns what "no shop" means |
 | `IRateLocked`        | Pins the request to its rate lock's rate copy before the handler runs; never with `ICacheableQuery` |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
 > so a marked handler compiles, runs, and silently skips tenant scoping.
+
+> **`TenantId!.Value` is safe behind `ITenantScoped`, and only there.** `TenantValidationBehaviour` refuses the
+> request with `Tenant.Access.MissingContext` (403) for every caller without a tenant — a SuperAdmin too, unless the
+> request also declares `IOpenToSuperAdmin`. Those requests are pinned by name in `TenantValidationBehaviourTests`;
+> their handlers read the tenant id only on the branch a SuperAdmin does not take, and say for themselves how they
+> stay inside one shop.
 
 ### Multi-step atomic writes
 

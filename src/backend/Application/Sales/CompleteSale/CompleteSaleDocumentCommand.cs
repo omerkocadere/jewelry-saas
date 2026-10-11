@@ -1,11 +1,11 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -492,6 +492,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para><b>The metal needs no check against the fiş's own.</b> A debt carried in grams names its
     /// metal, and <see cref="Classify"/> has already refused a document whose residual disagrees with
     /// the rest of it.</para>
+    ///
+    /// <para><b>Money too little to be a centigram is refused</b>, not posted as an entry of nothing —
+    /// <see cref="LedgerResidual.IsNothingOnTheLedger"/>.</para>
     /// </remarks>
     private static Result<LedgerResidual> ResolveResidual(
         CompleteSaleDocumentCommand request,
@@ -525,7 +528,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             );
         }
 
-        return Result.Success(LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, rate.Price));
+        var inMetal = LedgerResidual.InMetal(unit, totals.CurrentAccountAmount, rate.Price);
+
+        return inMetal.IsNothingOnTheLedger
+            ? Result.Failure<LedgerResidual>(SaleErrors.ResidualTooSmallForMetal)
+            : Result.Success(inMetal);
     }
 
     /// <summary>Posts what the document did not settle onto the customer's current account.</summary>

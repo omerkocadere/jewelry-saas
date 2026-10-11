@@ -1,6 +1,6 @@
 import { DestroyRef, DOCUMENT, Directive, inject, input } from '@angular/core';
 import { Dialog } from 'primeng/dialog';
-import { ZIndexUtils } from 'primeng/utils';
+import { isTopmostOverlay } from './dialog-escape-guard.directive';
 
 /**
  * Ctrl+Enter (⌘+Enter on a Mac) confirms the dialog, as if its submit button were pressed.
@@ -30,18 +30,17 @@ export class DialogSubmitShortcut {
       if (event.defaultPrevented || event.repeat || event.isComposing) return;
 
       const run = this.appSubmitShortcut();
-      if (!run || !this.dialog.visible() || !this.isTopmost()) return;
+      if (!run || !this.dialog.visible() || !isTopmostOverlay(this.dialog)) return;
 
       event.preventDefault();
       run();
     };
 
+    // `addEventListener`, not a `host` listener, though this one bubbles and `host` could bind it.
+    // Angular marks the view dirty for every event a `host` listener receives, whatever its handler
+    // goes on to do — and this directive sits on every dialog a page has mounted, open or not. Each
+    // keystroke anywhere on the page would re-check all of them, for a chord pressed once a save.
     document.addEventListener('keydown', onKeydown);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKeydown));
-  }
-
-  private isTopmost(): boolean {
-    const container = this.dialog.container();
-    return !!container && ZIndexUtils.get(container) === Number(ZIndexUtils.getCurrent());
   }
 }

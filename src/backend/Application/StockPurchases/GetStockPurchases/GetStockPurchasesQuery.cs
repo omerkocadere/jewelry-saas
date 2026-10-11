@@ -40,7 +40,7 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
         // Days in, instants out, at an explicit UTC anchor — the conversion SaleFilters makes, for the
         // same reason: a browser's local midnight is the day before in UTC.
         var fromUtc = request.From?.AtMidnightUtc();
-        var toExclusiveUtc = request.To?.AtMidnightUtc().AddDays(1);
+        var toExclusiveUtc = request.To?.AtMidnightUtc().EndOfDayExclusive();
 
         var purchases = context
             .StockPurchases.AsNoTracking()
@@ -62,7 +62,11 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
                 p.CounterpartyId,
                 // Removed cards included: a card is soft-deleted once its account is settled, and a
                 // purchase from last year still has to say whom it was bought from.
-                context.Counterparties.WithDeleted().Where(c => c.Id == p.CounterpartyId).Select(c => c.FullName).FirstOrDefault()
+                context
+                    .Counterparties.WithDeleted()
+                    .Where(c => c.Id == p.CounterpartyId)
+                    .Select(c => c.FullName)
+                    .FirstOrDefault()
                     ?? string.Empty,
                 p.VaultId,
                 context.Vaults.Where(v => v.Id == p.VaultId).Select(v => v.Name).FirstOrDefault() ?? string.Empty,

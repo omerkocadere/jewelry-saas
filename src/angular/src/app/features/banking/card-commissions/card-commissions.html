@@ -1,7 +1,11 @@
-<!-- `pb-24 sm:pb-0` clears the phone's own browser chrome under the last sheet; the save pair lives
+<!-- One form over the whole page: every terminal's sheet saves at once, and its "Kaydet" lives in the
+     page header. Every control on it is a field of that form — the "add a run" pickers too — so no
+     second forms machinery sits on this element beside it.
+
+     `pb-24 sm:pb-0` clears the phone's own browser chrome under the last sheet; the save pair lives
      in the header rather than a sticky bar because this screen is opened deliberately, edited once
      and left — unlike the counter, where the primary action has to be under the thumb all day. -->
-<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
+<form [formRoot]="commissionForm" class="max-w-9xl mx-auto flex flex-col gap-4 pb-24 sm:pb-0">
   <app-page-header
     [title]="t('cardCommission.title')"
     [subtitle]="t('cardCommission.subtitle')"
@@ -9,23 +13,32 @@
     stackUntil="lg"
   >
     <ng-template #actions>
+      @let saving = commissionForm().submitting();
+
       <button
         pButton
         type="button"
         severity="secondary"
         [text]="true"
-        [disabled]="saving()"
+        [disabled]="saving"
         (click)="reload()"
       >
         <i class="pi pi-undo" aria-hidden="true"></i>
         <span>{{ t('common.cancel') }}</span>
       </button>
-      <button pButton type="button" [disabled]="saving()" (click)="save()">
-        <i [class]="saving() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      <button pButton type="submit" [disabled]="saving">
+        <i [class]="saving ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
         <span>{{ t('common.save') }}</span>
       </button>
     </ng-template>
   </app-page-header>
+
+  <!-- What the server refuses of the sheet as a whole — the same terminal twice belongs to the list of
+       sheets, and a message that matches no field lands on the form itself and is otherwise
+       invisible. Under the header rather than at the foot of the page: that is where the "Kaydet"
+       that asked is, and the last sheet can be screens away from it. -->
+  <app-field-error class="empty:hidden" [field]="commissionForm.sheets" />
+  <app-field-error class="empty:hidden" [field]="commissionForm" />
 
   <!-- Says out loud what an empty sheet costs, the way the valuation screen does: no rows is not a
        neutral state, it is the seller typing a percentage from memory on every card sale. -->
@@ -41,53 +54,59 @@
     </div>
   } @else if (!hasAccounts()) {
     <!-- A rate belongs to a terminal, so there is nothing to configure until one exists. The empty
-         state points at the screen that fixes it rather than leaving the shop to find it. -->
+         state points at the screen that fixes it rather than leaving the shop to find it. Its button
+         says it is a plain one: inside the form, a button left untyped is a second "Kaydet". -->
     <app-empty-state
       framed
       icon="pi pi-building-columns"
       [title]="t('cardCommission.noAccountsTitle')"
       [message]="t('cardCommission.noAccountsMessage')"
     >
-      <button pButton routerLink="/admin/bank-accounts">
+      <button pButton type="button" routerLink="/admin/bank-accounts">
         <i class="pi pi-plus" aria-hidden="true"></i>
         {{ t('cardCommission.noAccountsAction') }}
       </button>
     </app-empty-state>
   } @else {
-    @for (sheet of sheets(); track sheet.vaultId) {
+    <!-- Sheets and rows are tracked by their field, as the form itself follows them: a run added
+         between two others is a new row between two that stay as they are. -->
+    @for (sheet of commissionForm.sheets; track sheet; let sheetIndex = $index) {
+      @let vaultId = sheet.vaultId().value();
+      @let offered = availableRuns()[sheetIndex];
+
       <p-card>
         <div class="flex flex-col gap-3">
           <header class="flex items-center gap-2">
             <i class="pi pi-credit-card text-tender-card shrink-0" aria-hidden="true"></i>
-            <h2 class="min-w-0 truncate text-lg font-semibold">{{ sheet.bankAccountName }}</h2>
+            <h2 class="min-w-0 truncate text-lg font-semibold">
+              {{ sheet.bankAccountName().value() }}
+            </h2>
           </header>
 
-          @for (row of sheet.rows; track row.instalments) {
+          @for (row of sheet.rows; track row) {
             <!-- One run per line at every width. A (bank × run) matrix would need horizontal scroll at
                  375 px, and the shop reads down a bank's card rather than across banks. -->
-            @let refusal = rateRefusal(row);
+            @let instalments = row.instalments().value();
+            @let run = runName(instalments);
+            @let rateId = 'rate-' + vaultId + '-' + instalments;
 
             <div class="border-surface flex flex-col gap-1 border-t pt-3 first-of-type:border-t-0">
               <div class="flex items-center gap-3">
-                <label
-                  [for]="'rate-' + sheet.vaultId + '-' + row.instalments"
-                  class="min-w-0 flex-1 truncate text-sm font-medium"
-                >
-                  {{ instalmentLabel(row.instalments) }}
+                <label [for]="rateId" class="min-w-0 flex-1 truncate text-sm font-medium">
+                  {{ run }}
                 </label>
 
                 <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound.
-                     Told the ceiling as `[max]` it moved a typed 150 to 99,99 as focus left it, and
-                     that was the rate saved. The ceiling is refused under the row instead. -->
+                     The ceiling is the form's (`atMost`): told it as `[max]`, the box moved a typed
+                     150 to 99,99 as focus left it, and that was the rate saved. -->
                 <p-inputnumber
-                  [inputId]="'rate-' + sheet.vaultId + '-' + row.instalments"
-                  [(ngModel)]="row.rate"
+                  [inputId]="rateId"
+                  [formField]="row.rate"
                   [locale]="locale"
                   mode="decimal"
                   [minFractionDigits]="2"
                   [maxFractionDigits]="2"
                   [min]="0"
-                  [invalid]="refusal !== null"
                   suffix="%"
                   class="w-28 shrink-0"
                   fluid
@@ -103,32 +122,38 @@
                   [text]="true"
                   class="shrink-0"
                   [attr.aria-label]="t('cardCommission.removeRow')"
-                  (click)="removeRow(sheet.vaultId, row.instalments)"
+                  (click)="removeRow(vaultId, instalments)"
                 >
                   <i class="pi pi-times"></i>
                 </button>
               </div>
 
-              @if (refusal !== null) {
-                <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
-              }
+              <!-- Under the row rather than under the 7rem box: the sentence names the run and its
+                   bound, and has the row's whole width to say it in. The second line is for the one
+                   refusal only the server can make of a row — a run it does not sell. -->
+              <app-field-error class="empty:hidden" [field]="row.rate" [label]="run" />
+              <app-field-error class="empty:hidden" [field]="row.instalments" />
             </div>
           } @empty {
             <p class="text-muted-color py-2 text-sm">{{ t('cardCommission.noRows') }}</p>
           }
 
+          <!-- Refusals about the terminal's sheet as a whole — the same run twice, an account that is
+               not one — belong to no single box. Only the server makes them. -->
+          <app-field-error class="empty:hidden" [field]="sheet.rows" />
+          <app-field-error class="empty:hidden" [field]="sheet.vaultId" />
+
           <!-- Stacked on a phone, side by side from `sm`: a select and a button on one 375 px row
-               leave the select too narrow to read the run it is offering. -->
+               leave the select too narrow to read the run it is offering. The picker is shut by the
+               form's own rule once the sheet holds every run. -->
           <div class="border-surface flex flex-col gap-2 border-t pt-3 sm:flex-row">
             <p-select
-              [options]="sheet.availableRuns"
+              [options]="offered"
               optionLabel="label"
               optionValue="value"
-              [ngModel]="pendingFor(sheet.vaultId)"
-              (ngModelChange)="setPending(sheet.vaultId, $event)"
+              [formField]="sheet.pendingRun"
               [placeholder]="t('cardCommission.addRowPlaceholder')"
               [ariaLabel]="t('cardCommission.addRowPlaceholder')"
-              [disabled]="!sheet.availableRuns.length"
               fluid
               class="sm:max-w-56"
             />
@@ -137,8 +162,8 @@
               type="button"
               severity="secondary"
               [outlined]="true"
-              [disabled]="pendingFor(sheet.vaultId) === null"
-              (click)="addRow(sheet.vaultId)"
+              [disabled]="sheet.pendingRun().value() === null"
+              (click)="addRow(vaultId)"
             >
               <i class="pi pi-plus" aria-hidden="true"></i>
               <span>{{ t('cardCommission.addRow') }}</span>
@@ -148,4 +173,4 @@
       </p-card>
     }
   }
-</div>
+</form>

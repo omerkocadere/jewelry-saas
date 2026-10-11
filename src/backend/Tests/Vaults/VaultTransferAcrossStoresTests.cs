@@ -1,8 +1,10 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Cancel;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.VaultTransfers.Create;
+using KuyumSmart.Application.VaultTransfers.GetDetail;
 using KuyumSmart.Application.VaultTransfers.GetList;
 using KuyumSmart.Application.VaultTransfers.GetVaults;
 using KuyumSmart.Application.VaultTransfers.Review;
@@ -11,6 +13,7 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -107,8 +110,18 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             kadikoyKasa.Id,
             kadikoyVitrin.Id,
             bank.Id,
-            new FakeCurrentUser { Role = seller.Role, UserId = seller.UserId, StoreId = avcilar.Id },
-            new FakeCurrentUser { Role = seller.Role, UserId = seller.UserId, StoreId = kadikoy.Id }
+            new FakeCurrentUser
+            {
+                Role = seller.Role,
+                UserId = seller.UserId,
+                StoreId = avcilar.Id,
+            },
+            new FakeCurrentUser
+            {
+                Role = seller.Role,
+                UserId = seller.UserId,
+                StoreId = kadikoy.Id,
+            }
         );
     }
 
@@ -177,7 +190,9 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         return await db
-            .VaultBalances.Where(b => b.VaultId == vaultId && b.Kind == ValuableKind.Cash && b.Currency == SettlementUnit.TRY)
+            .VaultBalances.Where(b =>
+                b.VaultId == vaultId && b.Kind == ValuableKind.Cash && b.Currency == SettlementUnit.TRY
+            )
             .Select(b => b.Quantity)
             .SingleOrDefaultAsync();
     }
@@ -189,21 +204,61 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         return await db.VaultTransfers.Where(t => t.Id == transferId).Select(t => t.Status).SingleAsync();
     }
 
-    /// <summary>The transfers the list returns this user for a query, newest first.</summary>
-    private async Task<IReadOnlyCollection<VaultTransferDto>> ListAsync(ICurrentUser user, GetVaultTransfersQuery query)
-    {
-        await using var db = fixture.CreateContext(user);
-
-        var valuer = new Valuer(
+    private static Valuer ValuerOver(ApplicationDbContext db, ICurrentUser user) =>
+        new(
             RateSheets.Fresh(db, user),
             StubGoldCoinCatalog.Empty,
             new FineGramRates(new StubExchangeRateService(7_000m))
         );
 
-        var page = await new GetVaultTransfersQueryHandler(db, user, valuer).Handle(query, CancellationToken.None);
+    /// <summary>The transfers the list returns this user for a query, newest first.</summary>
+    private async Task<IReadOnlyCollection<VaultTransferDto>> ListAsync(ICurrentUser user, GetVaultTransfersQuery query)
+    {
+        await using var db = fixture.CreateContext(user);
+
+        var page = await new GetVaultTransfersQueryHandler(db, user, ValuerOver(db, user)).Handle(
+            query,
+            CancellationToken.None
+        );
 
         Assert.True(page.IsSuccess, page.IsFailure ? page.Error.Code : null);
         return page.Value.Items;
+    }
+
+    /// <summary>One transfer as its dialog reads it for this user.</summary>
+    private async Task<Result<VaultTransferDto>> DetailAsync(ICurrentUser user, int transferId)
+    {
+        await using var db = fixture.CreateContext(user);
+
+        return await new GetVaultTransferQueryHandler(db, user, ValuerOver(db, user)).Handle(
+            new GetVaultTransferQuery(transferId),
+            CancellationToken.None
+        );
+    }
+
+    private async Task<Result> CancelAsync(ICurrentUser user, int transferId)
+    {
+        await using var db = fixture.CreateContext(user);
+
+        return await new CancelVaultTransferCommandHandler(
+            db,
+            new VaultPosting(db),
+            user,
+            new FixedTimeProvider(Morning)
+        ).Handle(new CancelVaultTransferCommand(transferId, Note: null), CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Says who started a transfer. The fixture's context stamps no audit columns, so a test about the
+    /// person who sent it has to name them.
+    /// </summary>
+    private async Task StartedByAsync(int transferId, int userId)
+    {
+        await using var db = fixture.CreateContext();
+
+        await db
+            .VaultTransfers.Where(t => t.Id == transferId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedBy, (int?)userId));
     }
 
     /// <summary>How many pending transfers the list says are waiting on this user's decision.</summary>
@@ -418,7 +473,10 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             Assert.Equal(both, await Ids(new GetVaultTransfersQuery()));
             Assert.Equal(both, await Ids(new GetVaultTransfersQuery { SourceVaultId = shop.AvcilarKasaId }));
             Assert.Equal([first.Value], await Ids(new GetVaultTransfersQuery { TargetVaultId = shop.KadikoyKasaId }));
-            Assert.Equal([second.Value], await Ids(new GetVaultTransfersQuery { TargetVaultId = shop.AvcilarVitrinId }));
+            Assert.Equal(
+                [second.Value],
+                await Ids(new GetVaultTransfersQuery { TargetVaultId = shop.AvcilarVitrinId })
+            );
             Assert.Empty(await Ids(new GetVaultTransfersQuery { SourceVaultId = shop.KadikoyKasaId }));
 
             Assert.Equal([second.Value], await Ids(new GetVaultTransfersQuery { InitiatedByUserIds = [102] }));
@@ -429,7 +487,10 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             Assert.Empty(await Ids(new GetVaultTransfersQuery { ReviewedByUserIds = [999_999] }));
 
             // An empty selection is no filter, never "nobody".
-            Assert.Equal(both, await Ids(new GetVaultTransfersQuery { InitiatedByUserIds = [], ReviewedByUserIds = [] }));
+            Assert.Equal(
+                both,
+                await Ids(new GetVaultTransfersQuery { InitiatedByUserIds = [], ReviewedByUserIds = [] })
+            );
         }
         finally
         {
@@ -486,10 +547,253 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             ).Value;
 
             Assert.Equal(
-                new[] { shop.AvcilarKasaId, shop.AvcilarVitrinId, shop.KadikoyKasaId, shop.KadikoyVitrinId, shop.BankId }.Order(),
+                new[]
+                {
+                    shop.AvcilarKasaId,
+                    shop.AvcilarVitrinId,
+                    shop.KadikoyKasaId,
+                    shop.KadikoyVitrinId,
+                    shop.BankId,
+                }.Order(),
                 options.Select(o => o.Id).Order()
             );
             Assert.All(options, o => Assert.True(o.CanWork));
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    // ── What each reader may do with a transfer ──────────────────────────────────────────────────────────────────
+    //
+    // The row and the dialog say it (CanReview, CanCancel), so the screen composes nothing. What they say is what
+    // the two commands would answer: every case below is asked of the read first and of the command after.
+
+    /// <summary>Whoever sent the transfer in these tests — an id of its own, since the two sellers share one account.</summary>
+    private const int SenderId = 501;
+
+    /// <summary>The seller <paramref name="userId"/>, standing where <paramref name="colleague"/> stands.</summary>
+    private static FakeCurrentUser Beside(FakeCurrentUser colleague, int userId) =>
+        new()
+        {
+            Role = colleague.Role,
+            UserId = userId,
+            StoreId = colleague.StoreId,
+        };
+
+    /// <summary>What the transfer's row and its dialog tell this user they may do — and the two must say the same.</summary>
+    private async Task<(bool CanReview, bool CanCancel)> MayAsync(ICurrentUser user, int transferId)
+    {
+        var detail = await DetailAsync(user, transferId);
+        Assert.True(detail.IsSuccess, detail.IsFailure ? detail.Error.Code : null);
+
+        var listed = Assert.Single(await ListAsync(user, new GetVaultTransfersQuery()), t => t.Id == transferId);
+        Assert.Equal((detail.Value.CanReview, detail.Value.CanCancel), (listed.CanReview, listed.CanCancel));
+
+        return (detail.Value.CanReview, detail.Value.CanCancel);
+    }
+
+    [RequiresDockerFact]
+    public async Task APendingTransfer_TellsEachReaderWhatTheyMayDo_AndTheCommandsAnswerTheSame()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
+            var id = started.Value;
+            await StartedByAsync(id, SenderId);
+
+            var sender = Beside(shop.AvcilarSeller, SenderId);
+            var sendersColleague = shop.AvcilarSeller;
+            var receiver = shop.KadikoySeller;
+            var senderStandingAtTheTarget = Beside(shop.KadikoySeller, SenderId);
+            var owner = new FakeCurrentUser();
+
+            // Whoever sent it may take it back, and may not be the one who accepts it — not from the
+            // source's side, where it is not theirs to receive, nor from the target's, where it would be.
+            Assert.Equal((false, true), await MayAsync(sender, id));
+            Assert.Equal((false, true), await MayAsync(senderStandingAtTheTarget, id));
+
+            // Whoever works the receiving drawer decides it; it is not theirs to take back.
+            Assert.Equal((true, false), await MayAsync(receiver, id));
+
+            // A seller at the source who did not send it sees it, and has nothing to do with it.
+            Assert.Equal((false, false), await MayAsync(sendersColleague, id));
+
+            // An owner reaches every drawer and may overrule either side.
+            Assert.Equal((true, true), await MayAsync(owner, id));
+
+            // Someone who works neither drawer is not shown the transfer at all.
+            var stranger = new FakeCurrentUser
+            {
+                Role = sender.Role,
+                UserId = 777,
+                StoreId = null,
+            };
+            Assert.Equal(VaultErrors.NotAssigned.Code, (await DetailAsync(stranger, id)).Error.Code);
+            Assert.Empty(await ListAsync(stranger, new GetVaultTransfersQuery()));
+
+            // What was not offered is refused, each by the refusal the rule names...
+            var approve = VaultTransferDecision.Approve;
+            Assert.Equal(VaultErrors.NotAssigned.Code, (await ReviewAsync(sender, id, approve)).Error.Code);
+            Assert.Equal(
+                VaultTransferErrors.SelfReview.Code,
+                (await ReviewAsync(senderStandingAtTheTarget, id, approve)).Error.Code
+            );
+            Assert.Equal(VaultErrors.NotAssigned.Code, (await ReviewAsync(sendersColleague, id, approve)).Error.Code);
+            Assert.Equal(VaultTransferErrors.NotInitiator.Code, (await CancelAsync(receiver, id)).Error.Code);
+            Assert.Equal(VaultTransferErrors.NotInitiator.Code, (await CancelAsync(sendersColleague, id)).Error.Code);
+            Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(id));
+
+            // ...and what was offered is done.
+            var accepted = await ReviewAsync(receiver, id, approve);
+            Assert.True(accepted.IsSuccess, accepted.IsFailure ? accepted.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task TheSender_TakesBackWhatTheyWereToldTheyMay()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            await StartedByAsync(started.Value, SenderId);
+            var sender = Beside(shop.AvcilarSeller, SenderId);
+
+            Assert.True((await MayAsync(sender, started.Value)).CanCancel);
+
+            var takenBack = await CancelAsync(sender, started.Value);
+
+            Assert.True(takenBack.IsSuccess, takenBack.IsFailure ? takenBack.Error.Code : null);
+            Assert.Equal(VaultTransferStatus.Cancelled, await StatusOfAsync(started.Value));
+            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOwnerWhoSentItThemselves_MayStillAcceptIt()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            // A shop with one person in it has to be able to accept its own.
+            var owner = new FakeCurrentUser();
+            var started = await StartAsync(owner, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            await StartedByAsync(started.Value, owner.UserId!.Value);
+
+            Assert.Equal((true, true), await MayAsync(owner, started.Value));
+            Assert.True((await ReviewAsync(owner, started.Value, VaultTransferDecision.Approve)).IsSuccess);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task ADecidedTransfer_OffersNobodyAnything_WhicheverWayItWasDecided()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var sender = Beside(shop.AvcilarSeller, SenderId);
+            var receiver = shop.KadikoySeller;
+            var owner = new FakeCurrentUser();
+
+            async Task<int> PendingAsync()
+            {
+                var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 10m);
+                Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
+                await StartedByAsync(started.Value, SenderId);
+                return started.Value;
+            }
+
+            var approved = await PendingAsync();
+            var rejected = await PendingAsync();
+            var cancelled = await PendingAsync();
+
+            Assert.True((await ReviewAsync(receiver, approved, VaultTransferDecision.Approve)).IsSuccess);
+            Assert.True((await ReviewAsync(receiver, rejected, VaultTransferDecision.Reject)).IsSuccess);
+            Assert.True((await CancelAsync(sender, cancelled)).IsSuccess);
+
+            Assert.Equal(VaultTransferStatus.Approved, await StatusOfAsync(approved));
+            Assert.Equal(VaultTransferStatus.Rejected, await StatusOfAsync(rejected));
+            Assert.Equal(VaultTransferStatus.Cancelled, await StatusOfAsync(cancelled));
+
+            foreach (var id in new[] { approved, rejected, cancelled })
+            {
+                foreach (var reader in new ICurrentUser[] { sender, receiver, owner })
+                    Assert.Equal((false, false), await MayAsync(reader, id));
+
+                // And the commands say the same of it, to the one who could have decided it a moment ago.
+                Assert.Equal(
+                    VaultTransferErrors.NotPending.Code,
+                    (await ReviewAsync(owner, id, VaultTransferDecision.Approve)).Error.Code
+                );
+                Assert.Equal(VaultTransferErrors.NotPending.Code, (await CancelAsync(owner, id)).Error.Code);
+            }
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task TheMenuBadge_CountsExactlyTheTransfersWhoseRowSaysTheReaderMayDecide()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            // One the sender cannot accept, one inside the store that nobody but an owner can, one already decided.
+            var across = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 10m);
+            var inside = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.AvcilarVitrinId, 20m);
+            var decided = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 30m);
+            foreach (var started in new[] { across, inside, decided })
+                await StartedByAsync(started.Value, SenderId);
+            await ReviewAsync(shop.KadikoySeller, decided.Value, VaultTransferDecision.Reject);
+
+            var readers = new ICurrentUser[]
+            {
+                Beside(shop.AvcilarSeller, SenderId),
+                Beside(shop.KadikoySeller, SenderId),
+                shop.AvcilarSeller,
+                shop.KadikoySeller,
+                new FakeCurrentUser(),
+            };
+
+            // The filter is the rule said once more, in SQL: it must keep the rows the rule says yes to, and no other.
+            foreach (var reader in readers)
+            {
+                var offered = (await ListAsync(reader, new GetVaultTransfersQuery()))
+                    .Where(t => t.CanReview)
+                    .Select(t => t.Id);
+                var counted = (await ListAsync(reader, new GetVaultTransfersQuery { AwaitingMyReview = true })).Select(
+                    t => t.Id
+                );
+
+                Assert.Equal(offered.Order(), counted.Order());
+            }
+
+            // Not an empty agreement: the receiver is offered the one across, the owner both that are still open.
+            Assert.Equal(1, await AwaitingAsync(shop.KadikoySeller));
+            Assert.Equal(2, await AwaitingAsync(new FakeCurrentUser()));
         }
         finally
         {

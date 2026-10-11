@@ -32,13 +32,7 @@
       [currency]="currency()"
       [quantityUnit]="assetCurrency()"
       [onHand]="availableLabel()"
-      [pricedAtPar]="quote.pricedAtPar()"
-      [rate]="quote.rate()"
-      [isQuoting]="quote.isQuoting()"
-      [isLapsed]="quote.isLapsed()"
-      [quoteFailed]="quote.failed()"
-      (retryQuote)="quote.retry()"
-      [standardUnitPrice]="quote.standardUnitPrice()"
+      [quote]="quote"
       [buying]="false"
     />
 

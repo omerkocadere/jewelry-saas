@@ -54,7 +54,8 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
     private static void Header(IContainer container, DemoInvoice invoice) =>
         container.Column(column =>
         {
-            column.Item()
+            column
+                .Item()
                 .Background(Colors.Red.Lighten4)
                 .Padding(6)
                 .AlignCenter()
@@ -62,35 +63,48 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 .Bold()
                 .FontColor(Colors.Red.Darken3);
 
-            column.Item().PaddingTop(10).Row(row =>
-            {
-                row.RelativeItem().Element(c => Seller(c, invoice.Seller));
-
-                row.ConstantItem(200).Column(info =>
+            column
+                .Item()
+                .PaddingTop(10)
+                .Row(row =>
                 {
-                    info.Item()
-                        .Text(invoice.Kind == InvoiceKind.EInvoice ? "e-FATURA" : "e-ARŞİV FATURA")
-                        .FontSize(16)
-                        .Bold();
-                    info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
-                    info.Item().Element(c => Fact(c, "Fatura Tarihi", invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)));
-                    info.Item().Element(c => Fact(c, "Fatura Tipi", TypeName(invoice.Plan.Scheme)));
-                    // What it was cut for, in the shop's own words: an online order, or a fiş rung up at the counter.
-                    var (number, date) = invoice.Source == InvoiceSourceKind.ChannelOrder
-                        ? ("Sipariş No", "Sipariş Tarihi")
-                        : ("Fiş No", "Satış Tarihi");
-                    info.Item().Element(c => Fact(c, number, invoice.SourceNumber));
-                    info.Item().Element(c => Fact(c, date, invoice.SoldAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
+                    row.RelativeItem().Element(c => Seller(c, invoice.Seller));
+
+                    row.ConstantItem(200)
+                        .Column(info =>
+                        {
+                            info.Item()
+                                .Text(invoice.Kind == InvoiceKind.EInvoice ? "e-FATURA" : "e-ARŞİV FATURA")
+                                .FontSize(16)
+                                .Bold();
+                            info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
+                            info.Item()
+                                .Element(c =>
+                                    Fact(
+                                        c,
+                                        "Fatura Tarihi",
+                                        invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)
+                                    )
+                                );
+                            info.Item().Element(c => Fact(c, "Fatura Tipi", TypeName(invoice.Plan.Scheme)));
+                            // What it was cut for, in the shop's own words: an online order, or a fiş rung up at the counter.
+                            var (number, date) =
+                                invoice.Source == InvoiceSourceKind.ChannelOrder
+                                    ? ("Sipariş No", "Sipariş Tarihi")
+                                    : ("Fiş No", "Satış Tarihi");
+                            info.Item().Element(c => Fact(c, number, invoice.SourceNumber));
+                            info.Item()
+                                .Element(c => Fact(c, date, invoice.SoldAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
+                        });
                 });
-            });
         });
 
     /// <summary>The invoice type the demo prints, as PayFlex names it.</summary>
     private static string TypeName(TaxScheme scheme) =>
-        scheme switch
+        scheme.InvoiceTypeOf() switch
         {
-            TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase => "ÖZEL MATRAH",
-            TaxScheme.GoldExempt => "İSTİSNA",
+            InvoiceType.SpecialBase => "ÖZEL MATRAH",
+            InvoiceType.Exemption => "İSTİSNA",
             _ => "SATIŞ",
         };
 
@@ -123,16 +137,20 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
         });
 
     private static void Buyer(IContainer container, InvoiceBuyer buyer) =>
-        container.Border(0.5f).BorderColor(Colors.Grey.Medium).Padding(8).Column(column =>
-        {
-            column.Item().Text("SAYIN").Bold();
-            column.Item().Text(buyer.DisplayName);
-            column.Item().Text(buyer.AddressLine);
-            column.Item().Text($"{buyer.District} / {buyer.City} / {buyer.Country}");
-            if (buyer.TaxOffice is { } office)
-                column.Item().Text($"Vergi Dairesi: {office}");
-            column.Item().Text($"{InvoiceParty.SchemeOf(buyer.IdentityNumber)}: {buyer.IdentityNumber}");
-        });
+        container
+            .Border(0.5f)
+            .BorderColor(Colors.Grey.Medium)
+            .Padding(8)
+            .Column(column =>
+            {
+                column.Item().Text("SAYIN").Bold();
+                column.Item().Text(buyer.DisplayName);
+                column.Item().Text(buyer.AddressLine);
+                column.Item().Text($"{buyer.District} / {buyer.City} / {buyer.Country}");
+                if (buyer.TaxOffice is { } office)
+                    column.Item().Text($"Vergi Dairesi: {office}");
+                column.Item().Text($"{InvoiceParty.SchemeOf(buyer.IdentityNumber)}: {buyer.IdentityNumber}");
+            });
 
     /// <summary>
     /// The line table's columns: its heading, and how wide it is — a fixed width where a bold heading would
@@ -209,39 +227,54 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
     private static void Totals(IContainer container, DemoInvoice invoice) =>
         container.Column(column =>
         {
-            column.Item().Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Plan.TaxExclusive, bold: false));
+            column
+                .Item()
+                .Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Plan.TaxExclusive, bold: false));
             // One row per rate, as an invoice prints its VAT: every line at a rate adds to it.
             foreach (var rate in invoice.Plan.Lines.GroupBy(line => line.VatPercent))
-                column.Item().Element(c => Sum(c, $"Hesaplanan KDV ({Percent(rate.Key)})", rate.Sum(line => line.Vat), bold: false));
+                column
+                    .Item()
+                    .Element(c =>
+                        Sum(c, $"Hesaplanan KDV ({Percent(rate.Key)})", rate.Sum(line => line.Vat), bold: false)
+                    );
             column.Item().Element(c => Sum(c, "Vergiler Dahil Toplam", invoice.Plan.Total, bold: false));
             column.Item().Element(c => Sum(c, "Ödenecek Tutar", invoice.Plan.Total, bold: true));
         });
 
     private static void Notes(IContainer container, DemoInvoice invoice) =>
-        container.Background(Colors.Grey.Lighten4).Padding(8).Column(column =>
-        {
-            if (invoice.Plan.Scheme.ReasonCode() is { } code)
+        container
+            .Background(Colors.Grey.Lighten4)
+            .Padding(8)
+            .Column(column =>
             {
-                var label = invoice.Plan.Scheme.IsSpecialBase() ? "Özel matrah nedeni" : "Vergi istisna muafiyet sebebi";
-                column.Item().Text($"{label}: {code} — {invoice.Plan.Scheme.ReasonText()}");
-            }
-            // The pieces of a standard invoice are its lines; only a special-base one has them to name here.
-            if (invoice.Plan.Scheme.IsSpecialBase() && InvoicedItem.Describe(invoice.Plan.Items) is { } products)
-                column.Item().Text($"Ürünler: {products}");
-            // Nothing was shipped from the counter.
-            if (invoice.Carrier.IsComplete)
-            {
-                column.Item().Text(
-                    $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
-                );
-            }
-            if (invoice.Plan is SpecialBasePlan special)
-            {
-                column.Item().Text(
-                    $"İşçilik payı %{special.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(special.LaborGross)}"
-                );
-            }
-        });
+                if (invoice.Plan.Scheme.ReasonCode() is { } code)
+                {
+                    var label = invoice.Plan.Scheme.IsSpecialBase()
+                        ? "Özel matrah nedeni"
+                        : "Vergi istisna muafiyet sebebi";
+                    column.Item().Text($"{label}: {code} — {invoice.Plan.Scheme.ReasonText()}");
+                }
+                // The pieces of a standard invoice are its lines; only a special-base one has them to name here.
+                if (invoice.Plan.Scheme.IsSpecialBase() && InvoicedItem.Describe(invoice.Plan.Items) is { } products)
+                    column.Item().Text($"Ürünler: {products}");
+                // Nothing was shipped from the counter.
+                if (invoice.Carrier.IsComplete)
+                {
+                    column
+                        .Item()
+                        .Text(
+                            $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
+                        );
+                }
+                if (invoice.Plan is SpecialBasePlan special)
+                {
+                    column
+                        .Item()
+                        .Text(
+                            $"İşçilik payı %{special.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(special.LaborGross)}"
+                        );
+                }
+            });
 
     private static void Footer(IContainer container) =>
         container.Row(row =>
@@ -250,13 +283,15 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 .Text("Bu belge KuyumSmart demo modunda üretilmiştir; fatura değildir ve hiçbir yere iletilmemiştir.")
                 .FontSize(7)
                 .FontColor(Colors.Grey.Darken1);
-            row.ConstantItem(60).AlignRight().Text(text =>
-            {
-                text.DefaultTextStyle(style => style.FontSize(7).FontColor(Colors.Grey.Darken1));
-                text.CurrentPageNumber();
-                text.Span(" / ");
-                text.TotalPages();
-            });
+            row.ConstantItem(60)
+                .AlignRight()
+                .Text(text =>
+                {
+                    text.DefaultTextStyle(style => style.FontSize(7).FontColor(Colors.Grey.Darken1));
+                    text.CurrentPageNumber();
+                    text.Span(" / ");
+                    text.TotalPages();
+                });
         });
 
     private static void Fact(IContainer container, string label, string value) =>
@@ -267,16 +302,20 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
         });
 
     private static void Sum(IContainer container, string label, decimal amount, bool bold) =>
-        container.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(3).Row(row =>
-        {
-            var text = row.RelativeItem().Text(label);
-            var figure = row.ConstantItem(90).AlignRight().Text(Money(amount));
-            if (bold)
+        container
+            .BorderBottom(0.5f)
+            .BorderColor(Colors.Grey.Lighten1)
+            .PaddingVertical(3)
+            .Row(row =>
             {
-                text.Bold();
-                figure.Bold();
-            }
-        });
+                var text = row.RelativeItem().Text(label);
+                var figure = row.ConstantItem(90).AlignRight().Text(Money(amount));
+                if (bold)
+                {
+                    text.Bold();
+                    figure.Bold();
+                }
+            });
 
     private static string Money(decimal amount) => $"{amount.ToString("N2", Turkish)} TL";
 

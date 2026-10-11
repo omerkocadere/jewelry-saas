@@ -11,7 +11,10 @@ public record ProductSearchDto(int Id, string Code, string? ProductName, int Ima
 /// as SearchUsersQuery: results are capped via a fast DB query, and product image counts
 /// change on every upload, making cache invalidation not worth the complexity.
 /// </remarks>
-public record SearchProductsQuery(string? Term = null) : IQuery<List<ProductSearchDto>>, ITenantScoped;
+public record SearchProductsQuery(string? Term = null)
+    : IQuery<List<ProductSearchDto>>,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class SearchProductsQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<SearchProductsQuery, List<ProductSearchDto>>

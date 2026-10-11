@@ -1,15 +1,12 @@
 import {
-  afterRenderEffect,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
   linkedSignal,
   model,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { ProductDto, ProductSummaryDto } from '@core/api/models';
@@ -152,34 +149,16 @@ export class TransferCreateDialog {
    *
    * <p>Opening over the product list still quietly takes the reader from it and closing hands it
    * back: the hub gives it to the last enabled target.</p>
+   *
+   * <p><b>Nothing is focused when the dialog opens</b> (`[autofocus]="false"` on the shell), so a
+   * reader pointed at it lands on the hub rather than in a box. An effect here used to hand the
+   * code box the focus instead and never did: it ran before PrimeNG moved the panel under
+   * `<body>`, and a node that is moved drops its focus.</p>
    */
   protected readonly scanner = injectScanner({
     enabled: this.visible,
     handle: (code) => this.addProduct(code),
   });
-
-  /**
-   * The code box, which the dialog focuses on open.
-   *
-   * It resolves, despite an earlier note here insisting it could not because `p-dialog` portals the
-   * panel to a `div` under `<body>`. Projection moves where a node *renders*, not which view
-   * *declares* it, and a view query follows the declaring view — measured: the query is non-null
-   * from the moment the dialog opens. That is also why it cannot be the trigger: it never changes.
-   */
-  private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scanInput');
-
-  constructor() {
-    // Focus is a non-reactive API, which is the one thing an after-render effect is for.
-    //
-    // On open now, rather than on a tab change: the box is the only control here that takes a
-    // keyboard, and a user who came to type a code should not have to click it first. It is still
-    // `afterRenderEffect` and not `effect` — the dialog's content is written during render, and
-    // `.focus()` on an element that is not there yet is a silent no-op.
-    afterRenderEffect(() => {
-      if (!this.visible()) return;
-      this.scanInput()?.nativeElement.focus();
-    });
-  }
 
   /**
    * Code tab — the user typed a code and pressed Enter. Same queue as a scan.
@@ -268,7 +247,7 @@ export class TransferCreateDialog {
     }
 
     this.toast.success(this.t('transferRequest.createSuccess'));
-    this.transferAlerts.refresh();
+    this.transferAlerts.refreshProducts();
     this.visible.set(false);
     this.created.emit();
   }

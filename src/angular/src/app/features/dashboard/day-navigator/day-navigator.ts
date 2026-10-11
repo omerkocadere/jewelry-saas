@@ -6,7 +6,8 @@ import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Popover } from 'primeng/popover';
 import { Tooltip } from 'primeng/tooltip';
-import { fromPickerDate, shiftDay, toPickerDate, toUtcDate, utcToday } from '../report-day';
+import { formatDay, parseDay } from '@shared/utils/date-range';
+import { shiftDay, toUtcDate, utcToday } from '../report-day';
 
 /**
  * Which day the owner's panel is reading: one step back, one step forward, or any day off a calendar.
@@ -70,31 +71,37 @@ import { fromPickerDate, shiftDay, toPickerDate, toUtcDate, utcToday } from '../
     </button>
 
     <p-popover #calendar>
-      <!-- selectOtherMonths: PrimeNG draws the neighbouring month's days and, by default, leaves them
-           dead. Opened on the first of a month, the first cell is yesterday — pressed, nothing
-           happens, and nothing says why. maxDate: a day that has not come has no report. -->
-      <p-datepicker
-        [inline]="true"
-        [ngModel]="picked()"
-        [maxDate]="latest()"
-        [selectOtherMonths]="true"
-        (ngModelChange)="choose($event); calendar.hide()"
-      />
+      <!-- The popover's own content template, not plain content between its tags: projected content
+           is built with the page and kept while the popover is shut, so the landing page carried a
+           whole calendar nobody had opened. A template is built when the popover opens and dropped
+           when it closes — and so always opens on the month of the day on screen. -->
+      <ng-template #content>
+        <!-- selectOtherMonths: PrimeNG draws the neighbouring month's days and, by default, leaves
+             them dead. Opened on the first of a month, the first cell is yesterday — pressed,
+             nothing happens, and nothing says why. maxDate: a day that has not come has no report. -->
+        <p-datepicker
+          [inline]="true"
+          [ngModel]="picked()"
+          [maxDate]="latest()"
+          [selectOtherMonths]="true"
+          (ngModelChange)="choose($event); calendar.hide()"
+        />
 
-      @if (day() !== null) {
-        <div class="flex justify-end pt-2">
-          <button
-            pButton
-            type="button"
-            size="small"
-            severity="secondary"
-            [text]="true"
-            (click)="dayChange.emit(null); calendar.hide()"
-          >
-            {{ t('reports.day.backToToday') }}
-          </button>
-        </div>
-      }
+        @if (day() !== null) {
+          <div class="flex justify-end pt-2">
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [text]="true"
+              (click)="dayChange.emit(null); calendar.hide()"
+            >
+              {{ t('reports.day.backToToday') }}
+            </button>
+          </div>
+        }
+      </ng-template>
     </p-popover>
   `,
 })
@@ -121,8 +128,14 @@ export class DayNavigator {
     return formatDate(toUtcDate(day), sameYear ? 'd MMM' : 'd MMM yyyy', this.locale, 'UTC');
   });
 
-  /** The day on screen, as the calendar wants it. */
-  protected readonly picked = computed(() => toPickerDate(this.day() ?? utcToday()));
+  /**
+   * The day on screen, as the calendar wants it.
+   *
+   * The picker draws and returns dates in the reader's own zone, and the report counts UTC days.
+   * What crosses between them is the date on the face of the calendar and nothing else
+   * (`parseDay` / `formatDay`), so the 3rd is the 3rd in Istanbul and in Lisbon.
+   */
+  protected readonly picked = computed(() => parseDay(this.day() ?? utcToday()));
 
   /** The last day the calendar offers: today, as the server counts it. */
   protected readonly latest = computed(() => {
@@ -130,7 +143,7 @@ export class DayNavigator {
     // to notice that today has moved.
     this.day();
 
-    return toPickerDate(utcToday());
+    return parseDay(utcToday());
   });
 
   protected step(days: number): void {
@@ -138,7 +151,9 @@ export class DayNavigator {
   }
 
   protected choose(picked: Date | null): void {
-    if (picked) this.emit(fromPickerDate(picked));
+    const day = formatDay(picked);
+
+    if (day) this.emit(day);
   }
 
   /** Today, and anything past it, leaves as `null`: the page's word for "live". */

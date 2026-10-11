@@ -138,8 +138,15 @@ public abstract class ProductBaseDto : ISellerUserName
     /// Not persisted — computed at query time by query handlers using
     /// current exchange rates via <see cref="ProductEnrichment.CalculatePrice"/>.
     /// Formula: <c>(Workmanship + Fineness) × NetWeight × MetalRate × (1 + ProfitMargin/100)</c>.
+    /// <c>null</c> when nothing prices the piece right now: the rate its pricing mode needs is unavailable.
     /// </summary>
-    public decimal Price { get; set; }
+    /// <remarks>
+    /// <b>No price is said as no price.</b> It used to travel as <c>0</c>, which is a price: the till had to know that
+    /// a zero from this field meant "the feed is out" and decode it before it could refuse to add the piece at nothing,
+    /// and a list that forgot printed ₺0,00 on a ring. A reader that does not handle <c>null</c> now fails to compile
+    /// instead.
+    /// </remarks>
+    public decimal? Price { get; set; }
 
     /// <summary>
     /// ISO 4217 currency code for <see cref="Price"/> (TRY, USD, or EUR).

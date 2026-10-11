@@ -18,6 +18,11 @@ public sealed record GetDeletedProductsQuery
         IQuery<PaginatedList<DeletedProductDto>>,
         IProductAuditFilter
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of("code", "created", "lastModified", "trashedAt");
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public string? ProductCode { get; init; }
     public int? StoreId { get; init; }
     public int? TenantId { get; init; }
@@ -48,15 +53,15 @@ internal sealed class GetDeletedProductsQueryHandler(
         // Query products in Deleted state within retention period (30 days)
         // Products older than 30 days should be permanently deleted by background job
         var paginatedResult = await context
-            .Products.OrderByDescending(p => p.TrashedAt) // Most recent first
-            .Include(p => p.Category)
+            .Products.Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)
             .OnlyTrashed()
             .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
             .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
             .ApplyAuditFilters(request)
-            .OrderBy(request.OrderBy ?? "Created desc")
+            // The piece deleted last leads: what someone opens the bin for is what was just thrown away.
+            .OrderBy(request.OrderBy ?? "trashedAt desc", GetDeletedProductsQuery.Sorts)
             .Select(p => new DeletedProductDto
             {
                 Id = p.Id,

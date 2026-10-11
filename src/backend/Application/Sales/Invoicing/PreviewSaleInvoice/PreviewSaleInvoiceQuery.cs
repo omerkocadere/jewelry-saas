@@ -18,6 +18,7 @@ public sealed record PreviewSaleInvoiceQuery(int Id, decimal? LaborSharePercent,
 
 internal sealed class PreviewSaleInvoiceQueryHandler(
     InvoiceIssuer issuer,
+    InvoicingSettingsService invoicingSettings,
     SaleInvoiceReader sales,
     ICurrentUser currentUser
 ) : IQueryHandler<PreviewSaleInvoiceQuery, SaleInvoicePreviewDto>
@@ -32,8 +33,8 @@ internal sealed class PreviewSaleInvoiceQueryHandler(
             return Result.Failure<SaleInvoicePreviewDto>(sale.Error);
 
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
-        if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
+        var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
+        if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<SaleInvoicePreviewDto>(locked.Error);
 
         var (document, counterparty, coinCodes) = sale.Value;
@@ -41,7 +42,10 @@ internal sealed class PreviewSaleInvoiceQueryHandler(
         // What the issue itself would answer first: a screen that has not heard of the fiş's invoice yet learns of it
         // here, not after its figures were read and its button pressed.
         var source = InvoiceSource.Sale(tenantId, document.Id, document.DocumentNo);
-        if (await issuer.EnsureNotInvoicedAsync(source, settings.Mode, cancellationToken) is { IsFailure: true } invoiced)
+        if (
+            await issuer.EnsureNotInvoicedAsync(source, settings.Mode, cancellationToken) is
+            { IsFailure: true } invoiced
+        )
             return Result.Failure<SaleInvoicePreviewDto>(invoiced.Error);
         var figured = SaleInvoiceDraft.BasisOf(settings, document, counterparty, coinCodes);
         if (figured.IsFailure)

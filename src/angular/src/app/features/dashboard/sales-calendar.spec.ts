@@ -2,6 +2,7 @@ import type { SalesDayDto, SalesHourDto, SalesPeriodStartsDto } from '@core/api/
 import {
   calendarGrid,
   densify,
+  heavierMetal,
   localHours,
   percentChange,
   pulseWindow,
@@ -131,6 +132,18 @@ describe('shelfPoints', () => {
     ]);
     // The same day read as sales is all six.
     expect(salesPoints([sold])[0].count).toBe(6);
+  });
+});
+
+describe('heavierMetal', () => {
+  it('is the metal that weighs more', () => {
+    expect(heavierMetal({ gold: 2, silver: 40 })).toBe('silver');
+    expect(heavierMetal({ gold: 40, silver: 2 })).toBe('gold');
+  });
+
+  it('is gold on a tie, and where nothing was weighed at all', () => {
+    expect(heavierMetal({ gold: 5, silver: 5 })).toBe('gold');
+    expect(heavierMetal({ gold: 0, silver: 0 })).toBe('gold');
   });
 });
 

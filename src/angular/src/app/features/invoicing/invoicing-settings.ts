@@ -10,7 +10,7 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitForBody } from '@shared/forms';
 import { laborShareBounds } from '@shared/invoicing/labor-share';
 import { LoadError, PageHeader } from '@shared/ui';
 import { AccordionModule } from 'primeng/accordion';
@@ -22,9 +22,6 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom, tap } from 'rxjs';
-
-/** Three missed turns of the five-minute run, and the owner is told it is not running. */
-const AUTO_STALE_AFTER_MS = 15 * 60_000;
 
 /** The seller as its text boxes hold it: what may be left out is empty rather than null. */
 interface SellerDraft {
@@ -227,11 +224,12 @@ export class InvoicingSettings {
             carrier: { title: orNull(carrier.title), taxNumber: orNull(carrier.taxNumber) },
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.api.updateInvoicingSettings(command, o).pipe(tap(this.keep)),
+          const sent = await submitForBody(field, (o) =>
+            this.api.updateInvoicingSettings(command, o),
           );
-          if (failure) return failure;
+          if (sent.failure) return sent.failure;
 
+          this.keep(sent.body);
           this.toast.success(this.t('invoicing.rule.saved'));
           return undefined;
         },
@@ -325,18 +323,6 @@ export class InvoicingSettings {
 
   /** What the "?" beside the card's title explains, one line each. */
   protected readonly autoHelpPoints = ['when', 'which', 'late', 'refused', 'halt', 'safe'] as const;
-
-  /**
-   * The run has not got past a moment for longer than three of its turns take — while it is on and not
-   * halted, something keeps it from running. Judged when the settings load: a page left open is
-   * reloaded by its owner, not on a timer.
-   */
-  protected readonly autoStale = computed(() => {
-    const settings = this.settings();
-    if (!settings?.autoIssueEnabled || settings.autoIssueHalt || !settings.autoIssueCheckedUntil)
-      return false;
-    return Date.now() - new Date(settings.autoIssueCheckedUntil).getTime() > AUTO_STALE_AFTER_MS;
-  });
 
   /**
    * Switched on behind a confirm that names what starts — every paid order placed from now on is invoiced

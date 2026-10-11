@@ -15,8 +15,24 @@ namespace KuyumSmart.Application.Reports.GetSoldItems;
 /// <para>Not cacheable: it is the one part of the owner's page read live, so a sale rung up a minute ago
 /// is on it at once.</para>
 /// </remarks>
-public sealed record GetSoldItemsQuery : QueryParamsBase, IQuery<PaginatedList<SoldItemDto>>, ITenantScoped
+public sealed record GetSoldItemsQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<SoldItemDto>>,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
+    /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of(
+        "soldAt",
+        "productName",
+        "purity",
+        "weight",
+        "lineTotal",
+        "sellerName"
+    );
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     /// <summary>First day of the period, a UTC calendar date. Falls back to today, as does <see cref="To"/>.</summary>
     public DateOnly? From { get; init; }
 
@@ -27,8 +43,11 @@ public sealed record GetSoldItemsQuery : QueryParamsBase, IQuery<PaginatedList<S
     public int? StoreId { get; init; }
 }
 
-internal sealed class GetSoldItemsQueryHandler(IApplicationDbContext dbContext, TimeProvider timeProvider)
-    : IQueryHandler<GetSoldItemsQuery, PaginatedList<SoldItemDto>>
+internal sealed class GetSoldItemsQueryHandler(
+    IApplicationDbContext dbContext,
+    IGoldCoinCatalog coinCatalog,
+    TimeProvider timeProvider
+) : IQueryHandler<GetSoldItemsQuery, PaginatedList<SoldItemDto>>
 {
     /// <summary>The order the list opens in: the sale just made is the first row.</summary>
     private const string NewestFirst = "SoldAt desc";
@@ -42,7 +61,7 @@ internal sealed class GetSoldItemsQueryHandler(IApplicationDbContext dbContext, 
         // ever wrote is not what anyone asking meant. UTC days, cut where the sales report cuts its own.
         var today = timeProvider.GetUtcToday();
         var from = (request.From ?? today).AtMidnightUtc();
-        var until = (request.To ?? today).AddDays(1).AtMidnightUtc();
+        var until = (request.To ?? today).AtMidnightUtc().EndOfDayExclusive();
 
         var lines = SoldLines.Of(
             SoldLines.Completed(dbContext, request.StoreId).Where(d => d.OccurredAt >= from && d.OccurredAt < until),
@@ -72,13 +91,14 @@ internal sealed class GetSoldItemsQueryHandler(IApplicationDbContext dbContext, 
                 SellerName = x.Fis.SellerFullName,
                 StoreId = x.Fis.StoreId,
             })
-            // The line's id breaks every tie, so a page boundary cannot hand the same row out twice.
-            .OrderBy($"{request.OrderBy ?? NewestFirst}, {nameof(SoldItemDto.Id)} desc")
+            // The line's id ends the sort (QueryableExtensions.OrderBy), so a page boundary cannot hand the
+            // same row out twice.
+            .OrderBy(request.OrderBy ?? NewestFirst, GetSoldItemsQuery.Sorts)
             .PageByAsync(request, lines, cancellationToken);
 
         // Names for the page in hand, off the catalogs rather than joined into the query: a category's
         // code, a coin's code and hallmark, a store's name — and which of the sellers have since left.
-        var catalogs = await SoldCatalogs.LoadAsync(dbContext, cancellationToken);
+        var catalogs = await SoldCatalogs.LoadAsync(dbContext, coinCatalog, cancellationToken);
         var deletedSellerIds = await dbContext.Users.DeletedIdsAsync(
             page.Items.Select(i => i.SellerId),
             cancellationToken

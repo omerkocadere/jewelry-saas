@@ -40,6 +40,7 @@ const SAVED: InvoicingSettingsDto = {
   autoIssueEnabled: true,
   autoIssueSince: '2026-10-01T09:00:00Z',
   autoIssueCheckedUntil: '2026-10-01T09:00:00Z',
+  autoIssueStalled: false,
   autoIssueHalt: null,
   autoIssueHaltedAt: null,
   canIssueOnline: true,
@@ -166,6 +167,28 @@ describe('InvoicingSettings', () => {
     expect(el.querySelector('#sellerWeb')).not.toBeNull();
     expect(el.querySelector('#carrierTitle')).not.toBeNull();
     expect(el.querySelector('#invoicing-auto')).not.toBeNull();
+  });
+
+  /**
+   * Whether the run has stopped running is the server's to say — by its own clock and the run's own
+   * schedule. The page used to judge it from the device's clock against a copy of that schedule.
+   */
+  it('says the automatic run is not running when the server says it has stalled', async () => {
+    const { el } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueStalled: true });
+
+    const card = el.querySelector('#invoicing-auto')?.closest('p-card')?.textContent ?? '';
+    expect(card).toContain('invoicing.auto.stale');
+    expect(card).not.toContain('invoicing.auto.since');
+  });
+
+  it('takes the run as running on the server’s word, however long ago it last looked', async () => {
+    // Checked ten days before this suite runs, and not stalled: the device's clock has no say.
+    const { el } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueStalled: false });
+
+    const card = el.querySelector('#invoicing-auto')?.closest('p-card')?.textContent ?? '';
+    expect(card).toContain('invoicing.auto.since');
+    expect(card).toContain('invoicing.auto.checkedUntil');
+    expect(card).not.toContain('invoicing.auto.stale');
   });
 
   it('keeps the ikas panel folded while the product name and the carrier are both saved', async () => {

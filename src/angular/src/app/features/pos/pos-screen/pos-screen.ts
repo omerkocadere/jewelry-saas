@@ -32,8 +32,6 @@ import type {
   CompleteSaleDocumentCommand,
   GetCounterRateParams,
   SettlementUnit,
-  ProductDto,
-  ProductState,
   SaleItemInput,
   SaleKind,
   SaleTenderInput,
@@ -63,18 +61,18 @@ import {
   type ValuableRef,
 } from '@shared/valuables/valuable';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
+import { storeQualifiedName } from '@shared/valuables/vault-option';
 import {
   BelowCostDialog,
   belowCostLosses,
   type BelowCostLine,
   type BelowCostLoss,
 } from '@shared/pricing';
-import { labelOfPiece } from '@shared/pricing/label-of-piece';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { declaredRate, isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
-import { BASKET_TONE, type Basket } from './basket-tone';
+import { BASKET_TONE, type Basket } from '../shared/basket-tone';
 import { whenFalse } from './when-false';
 import { whileOnScreen } from './while-on-screen';
 import { FormsModule } from '@angular/forms';
@@ -112,8 +110,6 @@ import {
   fineGramsOf,
   kindOfItem,
   kindOfTender,
-  type PieceArrival,
-  type ScannedPiece,
   tenderIcon,
   tenderOfSubstance,
   tenderTone,
@@ -122,46 +118,40 @@ import {
   settlesAtABank,
   TENDER_ORDER,
 } from '../shared/sale-draft';
+import {
+  PieceScanFlow,
+  type PieceReader,
+  type PieceRefusal,
+  type UnpricedArrival,
+} from '../shared/piece-scan-flow';
 import { type ShopPriceReader } from '../shared/rate-renewal';
 import { RateRenewalFlow } from '../shared/rate-renewal-flow';
-import { kindOfProduct, kindOfValuable } from '../shared/sale-kind';
+import { kindOfValuable } from '../shared/sale-kind';
 import { valuableQuery } from '../shared/valuable-quote';
 
 /**
- * One sentence per state a piece can be refused in, keyed by the state itself.
+ * One sentence per reason a scanned piece is refused, keyed by the reason itself — the state it
+ * cannot be sold in, or one of the three refusals that are not about its state (`PieceRefusal`).
  *
- * <p><b>A total `Record`, not a switch with a default.</b> The four refusals used to collapse into
+ * <p><b>A total `Record`, not a switch with a default.</b> The four states used to collapse into
  * one message meaning "not Active", which told the seller nothing they could act on: a draft is
  * published, an archived piece reactivated, a binned one restored, a sold one freed by cancelling
  * its fiş — four different next steps behind one sentence that named none of them.</p>
  *
- * <p>Written as a record over {@link ProductState} so a member added to the enum fails this build
- * rather than falling into a bucket that says nothing — the same reason `PRODUCT_STATE_KEY` in
- * `product-helpers` is a record. `Active` is excluded by the type: it is the one state that sells,
- * so a key for it could only ever be unreachable.</p>
+ * <p>Written as a record over the refusals, which name every `ProductState` but one, so a member
+ * added to the enum fails this build rather than falling into a bucket that says nothing — the
+ * same reason `PRODUCT_STATE_KEY` in `product-helpers` is a record. `Active` is excluded by the
+ * type: it is the one state that sells, so a key for it could only ever be unreachable.</p>
  */
-const UNSELLABLE_KEY: Record<Exclude<ProductState, 'Active'>, string> = {
+const SCAN_REFUSAL_KEY: Record<PieceRefusal, string> = {
+  duplicate: 'sale.scanError.duplicate',
   Draft: 'sale.scanError.draft',
   Archived: 'sale.scanError.archived',
   Deleted: 'sale.scanError.binned',
   Sold: 'sale.scanError.alreadySold',
+  noDrawer: 'sale.scanError.pickVault',
+  wrongStore: 'sale.scanError.wrongStore',
 };
-
-/**
- * A scanned piece nothing could price, held while the seller is asked for its price: the piece, and
- * what its scan had already settled for the moment it goes in.
- */
-interface UnpricedArrival extends PieceLanding {
-  readonly piece: ScannedPiece;
-}
-
-/** What a scanned piece settles besides its line, once it is in the basket. */
-interface PieceLanding {
-  /** The drawer the piece is sold through — see `SaleDraft.drawerFor`. */
-  readonly drawerId: number;
-  /** Typed rather than swept: its code is still in the box, to be cleared once it is answered. */
-  readonly typed: boolean;
-}
 
 /**
  * Which sell-side dialog is open, on what, and why.
@@ -312,7 +302,7 @@ export class PosScreen {
   private readonly locale = inject(LOCALE_ID);
   // What a scan waiting for the dialogs to close is tied to, so the wait ends with the screen.
   private readonly injector = inject(Injector);
-  // What says the till has been left: a scan's own requests are awaited against it — `addProduct`.
+  // What says the till has been left: a scan's own requests are awaited against it — `pieceScan`.
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
@@ -353,6 +343,20 @@ export class PosScreen {
 
   /** Which tray the phone is showing. On a desk both are on screen and this is not read. */
   protected readonly basket = signal<Basket>('items');
+
+  /**
+   * Which basket's card is on screen: both on a desk, and on a phone the one whose turn it is.
+   *
+   * <p>One reading, for the card and for the tray inside it — a tray nobody can see asks for no
+   * price. The two each used to say it their own way, the card in CSS and the tray in the template,
+   * with nothing but care keeping them on the same breakpoint.</p>
+   */
+  protected readonly onScreen = computed<Readonly<Record<Basket, boolean>>>(() => {
+    const desk = this.isDesk();
+    const turn = this.basket();
+
+    return { items: desk || turn === 'items', tenders: desk || turn === 'tenders' };
+  });
 
   protected readonly tone = BASKET_TONE;
   /**
@@ -464,12 +468,9 @@ export class PosScreen {
    */
   protected readonly vaultOptions = computed(() => {
     const vaults = this.vaults();
-    const acrossStores = new Set(vaults.map((v) => v.storeId)).size > 1;
+    const nameOf = storeQualifiedName(vaults);
 
-    return vaults.map((v) => ({
-      id: v.id,
-      label: acrossStores && v.storeName ? `${v.name} · ${v.storeName}` : v.name,
-    }));
+    return vaults.map((vault) => ({ id: vault.id, label: nameOf(vault) }));
   });
 
   /** A drawer picked by hand: this fiş moves through it, and this counter starts on it next time. */
@@ -667,7 +668,8 @@ export class PosScreen {
    * arrive — the same failure `product-detail` records at length. Silenced while a fiş is on its
    * way, too: a basket that is being sealed takes no piece. Both are one rule,
    * {@link takesNoPiece}. That gate is asked as a code is accepted and no later: a code already
-   * queued or in flight is held back by {@link addProduct} itself, which waits on the same rule.</p>
+   * queued or in flight is held back by the scan itself ({@link pieceScan}), which waits on the
+   * same rule.</p>
    *
    * <p><b>And silenced until the drawer list has landed.</b> Every piece is judged against the drawers
    * this seller can sell through — {@link SaleDraft.drawerFor} — and before the list arrives there
@@ -676,19 +678,19 @@ export class PosScreen {
    */
   protected readonly scanner = injectScanner({
     enabled: computed(() => this.gate() === 'ready' && !this.takesNoPiece()),
-    handle: (code, source) => this.addProduct(code, source),
+    handle: (code, source) => this.pieceScan.add(code, source),
   });
 
   /**
    * A code handed over by another screen — product detail's "satış ekranında devam et" — bound from
-   * `?scan=` by `withComponentInputBinding()`. It goes through {@link addProduct} like a swept
+   * `?scan=` by `withComponentInputBinding()`. It goes through {@link pieceScan} like a swept
    * barcode, so every refusal a reader gets (sold, already basketed) applies; the one difference is
    * that it may move an empty till to the piece's store, see {@link SaleDraft.drawerFor}.
    */
   readonly scan = input<string>();
 
   /**
-   * Hands {@link scan} to {@link addProduct} once the till can answer it, then drops it from the URL.
+   * Hands {@link scan} to {@link pieceScan} once the till can answer it, then drops it from the URL.
    *
    * <p><b>Waits for the drawer list</b>, for the reason {@link scanner} is silenced until then.</p>
    *
@@ -705,7 +707,7 @@ export class PosScreen {
     if (!code || this.gate() !== 'ready') return;
 
     untracked(() => {
-      void this.addProduct(code, 'handedOver');
+      void this.pieceScan.add(code, 'handedOver');
       void this.router.navigate([], {
         queryParams: { scan: null },
         queryParamsHandling: 'merge',
@@ -721,7 +723,7 @@ export class PosScreen {
    * the code — before the lookup had said anything — so "bu barkod satılmış" left the seller with an
    * empty field and a code to type again from the tray, when a single wrong digit was all that was
    * between them and the right piece. Clearing is now the lookup's answer to give, and only when the
-   * piece actually lands in the basket: see {@link addProduct}.</p>
+   * piece actually lands in the basket: see `PieceScanFlow.landed`.</p>
    *
    * <p>Nothing is cleared on a refusal either — the box simply keeps what is in it. The one thing
    * that had to change alongside was the box itself: it is `readonly` while the queue works rather
@@ -743,11 +745,7 @@ export class PosScreen {
   }
 
   /**
-   * Looks a code up and drops the piece straight in the basket, or says why it cannot.
-   *
-   * <p>No confirmation dialog: a jeweler scans, and a step between the reader and the basket is two
-   * taps per piece with a customer waiting. The price arrives from the product's own pricing and is
-   * corrected on the line — see {@link editItem}.</p>
+   * Reads the piece a code names, on a rate lock — what a scan looks its code up with.
    *
    * <p><b>The scan endpoint, not the product list.</b> This screen used to call
    * `getProducts({ ProductCode })`, which is `LIKE '%code%'` ordered newest-first and taken one row
@@ -761,173 +759,17 @@ export class PosScreen {
    * mattering once the reach is fixed " a ShortCode, a CustomBarcode and a product Code all resolve,
    * typed or swept, as long as the piece is ours.</p>
    *
-   * <p>Awaited by the scanner, so a second piece swept a moment later queues behind this one rather
-   * than being dropped. Imperative rather than an `rxResource` for the same reason the transfer
-   * dialog gives: there is no current value of X here — the result is folded into the basket or
-   * turned into a toast and forgotten, and a resource cannot be awaited.</p>
+   * <p>Imperative rather than an `rxResource` for the same reason the transfer dialog gives: there
+   * is no current value of X here — the result is folded into the basket or turned into a toast
+   * and forgotten, and a resource cannot be awaited.</p>
    *
-   * <p><b>The piece can name the drawer.</b> A till with none chosen takes the piece's own store's,
-   * and a handed-over piece may move an empty till there — written only once the piece is in, so a
-   * refused one leaves the drawer as it was. The rule is {@link SaleDraft.drawerFor}'s.</p>
-   *
-   * <p><b>The lock comes first.</b> The price that comes back is read on the basket's rate lock, so a
-   * piece is priced on the same snapshot as everything already in the basket and as the fiş that
-   * will seal it. On an empty basket that is a new lock; see {@link SaleDraft.lockForPricing}.</p>
-   *
-   * <p><b>A piece nothing can price is asked for, never added at zero.</b> With the feed silent the
-   * lock holds no rate and the server answers a price of 0, which is no price — `labelOfPiece`.
-   * Every refusal above still comes first; then the basket says what the piece needs
-   * ({@link SaleDraft.enterPiece}), and for one with no price the piece's own dialog opens on an
-   * empty box. Saved, it goes in at the figure typed ({@link onProductLineSaved}); closed, nothing
-   * was added and nothing is said.</p>
-   *
-   * <p><b>One dialog at a time, and no line behind one.</b> The reader is silenced while a dialog is
-   * up, but only as a code is accepted: one already on its way — queued behind another, or in
-   * flight when the seller opened a dialog — arrives all the same. So a piece is judged only once
-   * no dialog is open, against the basket as it is by then, exactly as if it had just been scanned.
-   * And the scan that asks a price does not settle until its question has closed, saved or not:
-   * the scanner's queue holds whatever was swept after it. Settling as the dialog opened let the
-   * next piece in the queue take the question's place — the first piece gone with nothing said —
-   * or land in the basket behind it.</p>
-   *
-   * <p><b>And no line into a basket that is being sealed.</b> A piece whose answer arrives while a
-   * fiş is on its way waits the same way ({@link takesNoPiece}), and is judged against the basket
-   * there is once {@link complete} has let go of it. Every piece comes through here — the reader's,
-   * the typed box's, and the one handed over by another screen, which never sees the scanner's
-   * gate — so the wait is here rather than at any one of their doors.</p>
-   *
-   * <p><b>And nothing at all once the till has been left.</b> The basket and its lock go with the
-   * screen. A scan whose answer landed afterwards found the lock released, took that for a basket
-   * that had moved on, opened a lock from a screen that was gone and read the piece again on it —
-   * and could toast a refusal over whatever screen was open by then. So each of its own requests,
-   * the lock and the lookup, is awaited through {@link whileOnScreen}: an answer that lands after
-   * the till was left never resumes this — the re-read, which comes back through here, included —
-   * exactly as its waits on {@link whenFalse} never do. And the lock is ended there, not released
-   * (`RateLockHolder.end`): a re-read whose turn comes in the very moment the till is left still
-   * asks for its lock — the ask is made before {@link whileOnScreen} looks — and is asked of a
-   * holder that opens nothing and never answers.</p>
+   * <p>Suppressed: every failure is the scan's own to report, once (`ScanReports`). Without it a
+   * 404 on an unknown code hits the seller twice — the interceptor's toast, then the scan's.</p>
    */
-  private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
-    const rateLockId = await whileOnScreen(this.pricingLock(), this.destroyRef);
-    if (rateLockId === null) return;
-
-    try {
-      // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
-      // the seller twice — the interceptor's toast, then this one.
-      const product = await whileOnScreen(
-        lastValueFrom(this.productsApi.scanProduct(code, { rateLockId }, suppressErrors())),
-        this.destroyRef,
-      );
-
-      // Read again after every wait, and nothing awaited from here to the line going in or the
-      // question going up: two pieces can be let through by the same closing dialog, and the
-      // second has to find the first one's question open.
-      while (this.takesNoPiece()) await whenFalse(this.takesNoPiece, this.injector);
-
-      // The basket left this lock while the price was in flight — see `SaleDraft.pricedOnHeldLock`.
-      // Read once more, on the lock it holds now; a second miss is a failed scan, and the seller
-      // sweeps again.
-      if (!this.draft.pricedOnHeldLock(rateLockId)) {
-        if (!reread) return await this.addProduct(code, source, true);
-
-        this.toast.warn(this.t('sale.scanFailed', { code }));
-        return;
-      }
-
-      const drawer = this.draft.drawerFor(product.storeId, source);
-      const rejection = this.rejectionKey(product, drawer);
-      if (rejection !== null) {
-        // Named, not a bare refusal: with a reader in hand you are looking at the tray, not the
-        // screen, and a line rewritten in place says nothing about which piece bounced. The branch
-        // is named too, because "not this store" leaves the seller with a question and "Avcılar"
-        // leaves them with a phone call or a transfer request.
-        this.toast.warn(this.t(rejection, { code: product.code, store: product.storeName }));
-        return;
-      }
-
-      const piece = pieceOf(product);
-      // Non-null: `rejectionKey` refuses a piece no drawer can take.
-      const landing: PieceLanding = { drawerId: drawer!.id, typed: source === 'typed' };
-
-      switch (this.draft.enterPiece(piece, labelOfPiece(product.price))) {
-        case 'entered':
-          this.pieceLanded(landing);
-          break;
-        // A watch on a gold fiş, a silver bracelet on a gold one: refused at the tray, with the code
-        // left in the box, rather than by the server once the customer has been told the total.
-        case 'wrongKind':
-          this.warnMixedKind(piece.productKind);
-          break;
-        // Nothing prices the piece on this lock. The seller is asked; the piece is not in yet —
-        // and this scan is not over until they have answered, so the queue behind it waits.
-        case 'needsPrice':
-          this.openItemEdit({ dialog: 'product', index: null, unpriced: { piece, ...landing } });
-          await whenFalse(this.anyDialogOpen, this.injector);
-          break;
-      }
-    } catch (error) {
-      // The server no longer knows the basket's lock — it restarted, or its ten minutes ran out
-      // before ours did. Not a failed scan: the code stays in the box and the rate is what needs
-      // doing.
-      if (recordLapse(this.draft.rateLock, rateLockId, error)) {
-        this.toast.warn(this.t('rate.renewFirst'));
-        return;
-      }
-
-      // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
-      // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
-      const missing = error instanceof HttpErrorResponse && error.status === 404;
-
-      this.toast.warn(this.t(missing ? 'sale.productNotFound' : 'sale.scanFailed', { code }));
-    }
-  }
-
-  /**
-   * What a scanned piece settles once it is in the basket, whichever way it was priced.
-   *
-   * <p>On an ordinary scan the drawer written back is the one already chosen; it changes only when
-   * the piece named one. Not remembered — the memory is for a drawer picked by hand.</p>
-   *
-   * <p>The typed box is cleared here and nowhere else: the piece is in the basket, so the code has
-   * been answered.</p>
-   */
-  private pieceLanded({ drawerId, typed }: PieceLanding): void {
-    this.draft.vaultId.set(drawerId);
-
-    if (typed) this.typedCode.set('');
-  }
-
-  /**
-   * Why this piece cannot go on the fiş, or null — as the message key that says so.
-   *
-   * <p>The same refusals `CompleteSaleDocumentCommand.LoadProductsAsync` gives, asked here so they
-   * land on the piece being scanned rather than on the whole basket ten lines later. The backend
-   * stays the authority — another seller can sell the ring between the scan and the tap — but the
-   * seller who never had a chance is stopped at the tray.</p>
-   *
-   * <p><b>Every refusal names itself.</b> Draft, archived and binned used to share one bucket
-   * defined by what it was not — "neither Active nor Sold" — and a bucket defined by exclusion can
-   * never say what it is. The seller was told "satışa uygun değil" and left holding a piece with
-   * nothing to act on, while each of those states has a different one-step answer. The state was
-   * known right here and thrown away; {@link UNSELLABLE_KEY} is where it goes instead.</p>
-   *
-   * <p><b>"Wrong store" only when there is a store to be wrong about.</b> It used to compare the
-   * piece against `activeVault()?.storeId`, which is `undefined` on a till with no drawer chosen — an
-   * admin's till across two branches opens that way — so every piece was "bu kasanın mağazasında
-   * değil", naming the very store it belonged to. No drawer the piece can name is its own refusal,
-   * and it says what to do.</p>
-   */
-  private rejectionKey(product: ProductDto, drawer: VaultSummaryDto | null): string | null {
-    // By product id, not by code: the same piece is reachable through three different codes.
-    if (this.draft.hasProduct(product.id)) return 'sale.scanError.duplicate';
-    if (product.state !== 'Active') return UNSELLABLE_KEY[product.state];
-    if (drawer === null) return 'sale.scanError.pickVault';
-    // The tenant filter does not narrow to a store, so a seller could otherwise basket stock from
-    // a branch they have never set foot in.
-    if (product.storeId !== drawer.storeId) return 'sale.scanError.wrongStore';
-
-    return null;
-  }
+  private readonly pieces: PieceReader = {
+    scan: (code, rateLockId) =>
+      lastValueFrom(this.productsApi.scanProduct(code, { rateLockId }, suppressErrors())),
+  };
 
   // ── Customer ─────────────────────────────────────────────────────────
 
@@ -1164,7 +1006,7 @@ export class PosScreen {
   /**
    * True while any of this screen's dialogs is up: the three line dialogs, and the owner's loss
    * question. Half of {@link takesNoPiece}, and what the scan that asked a price waits on for its
-   * own question to close — see {@link addProduct}.
+   * own question to close — see `PieceScanFlow`.
    *
    * <p>The loss question counts. It was asked about the basket as it stood, so a piece that went in
    * behind it would be agreed to unseen; and a price question opening over it would be one dialog
@@ -1177,7 +1019,7 @@ export class PosScreen {
   /**
    * True while the basket takes no scanned piece: a dialog of this screen is up, or a fiş is on its
    * way. What silences the reader ({@link scanner}), and what a piece already on its way waits on
-   * ({@link addProduct}) — one rule read in both places, so the two can never disagree about when
+   * ({@link pieceScan}) — one rule read in both places, so the two can never disagree about when
    * a piece may go in.
    *
    * <p><b>A basket that is being sealed takes no piece.</b> {@link complete} builds its command
@@ -1201,6 +1043,46 @@ export class PosScreen {
    * </ul>
    */
   private readonly takesNoPiece = computed(() => this.anyDialogOpen() || this.isCompleting());
+
+  /**
+   * A code swept, typed or handed over, from the lock it is priced on to the line it becomes. The
+   * whole of the rule is `PieceScanFlow`'s — the order of lock, lookup and basket, what a piece
+   * waits for, and each refusal; this screen hands it the basket, a way to read a piece
+   * ({@link pieces}), what it is doing meanwhile, and says the scan's reports in words.
+   *
+   * <p>Declared after the two signals it is handed, and not with the scanner it serves: a field is
+   * read as it is declared.</p>
+   *
+   * <p><b>The two waits are this screen's own.</b> A scan's requests are awaited for as long as
+   * the till is on screen (`whileOnScreen`, on its `DestroyRef`), and its waits on a dialog or a
+   * fiş end with the screen too (`whenFalse`, on its injector) — bound here, so the flow knows
+   * nothing of either.</p>
+   */
+  private readonly pieceScan = new PieceScanFlow(
+    this.draft,
+    this.pieces,
+    {
+      pricingLock: () => this.pricingLock(),
+      takesNoPiece: this.takesNoPiece,
+      anyDialogOpen: this.anyDialogOpen,
+      askPrice: (unpriced) => this.openItemEdit({ dialog: 'product', index: null, unpriced }),
+      codeAnswered: () => this.typedCode.set(''),
+    },
+    {
+      whileOnScreen: (answer) => whileOnScreen(answer, this.destroyRef),
+      whenFalse: (condition) => whenFalse(condition, this.injector),
+    },
+    {
+      renewFirst: () => this.toast.warn(this.t('rate.renewFirst')),
+      notFound: (code) => this.toast.warn(this.t('sale.productNotFound', { code })),
+      failed: (code) => this.toast.warn(this.t('sale.scanFailed', { code })),
+      refused: (why, piece) =>
+        this.toast.warn(
+          this.t(SCAN_REFUSAL_KEY[why], { code: piece.code, store: piece.storeName }),
+        ),
+      wrongKind: (kind) => this.warnMixedKind(kind),
+    },
+  );
 
   private readonly editingItemIndex = computed(() => this.itemEdit()?.index ?? null);
   private readonly editingTenderIndex = computed(() => this.tenderEdit()?.index ?? null);
@@ -1281,7 +1163,7 @@ export class PosScreen {
   /**
    * A tray opened — see `CounterTray.opened`: a pricing action whose prices arrive later.
    *
-   * <p>Not awaited. The tray's board waits for the lock itself (`rateLockId` is null until it is
+   * <p>Not awaited. The tray's board waits for the lock itself (its `liveId` is null until it is
    * here), so the tray opens at once and its prices follow. It opens either way: over a basket
    * whose rate has to be renewed no lock is asked for, its tiles carry no price, and the seller
    * is told why.</p>
@@ -1310,21 +1192,6 @@ export class PosScreen {
 
     void this.lockOrSaid(this.draft.lockForLine(kind, named));
     return true;
-  }
-
-  /**
-   * A dialog's quote wants a price and has been shown no lock to ask it on: a line opened on the
-   * fiş's own money, and the seller has turned it to something that has a rate — or its lock would
-   * not open, and the seller has pressed the retry beside its price. A pricing action like any
-   * other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
-   *
-   * <p><b>Nothing is said from here.</b> Which lock, and whether one may be taken at all, is the
-   * basket's rule (`SaleDraft.lockForOpenLine`). A lock that would not open has been reported by
-   * the interceptor; one that has lapsed under lines is said by the dialog itself, where its price
-   * would be — "Kur eskidi" — and a toast over an open dialog would say it twice.</p>
-   */
-  protected onQuoteNeedsLock(): void {
-    void this.draft.lockForOpenLine().catch(() => undefined);
   }
 
   /**
@@ -1490,9 +1357,9 @@ export class PosScreen {
    * the one the seller typed.
    *
    * <p>The second is the scan finishing, a dialog later: the piece goes in now, and settles what a
-   * priced scan settles the moment it lands ({@link pieceLanded}). The basket is asked about the fiş
-   * kind once more as it goes in — it was asked before the dialog opened, and it is the basket's
-   * rule to hold, not this screen's to remember.</p>
+   * priced scan settles the moment it lands (`PieceScanFlow.landed`). The basket is asked about the
+   * fiş kind once more as it goes in — it was asked before the dialog opened, and it is the
+   * basket's rule to hold, not this screen's to remember.</p>
    */
   protected onProductLineSaved(item: DraftItem): void {
     const edit = this.itemEdit();
@@ -1502,7 +1369,7 @@ export class PosScreen {
       return;
     }
 
-    if (this.draft.addItem(item)) this.pieceLanded(edit.unpriced);
+    if (this.draft.addItem(item)) this.pieceScan.landed(edit.unpriced);
     else this.warnMixedKind(kindOfItem(item));
 
     this.itemEdit.set(null);
@@ -1590,15 +1457,13 @@ export class PosScreen {
    * request.
    */
   private readonly shopPrices: ShopPriceReader = {
-    // A server price that is not one — see `labelOfPiece` — is "nothing prices this piece".
+    // No price from the server is "nothing prices this piece on that lock", and is read as said.
     product: async (productId, rateLockId) =>
-      labelOfPiece(
-        (
-          await lastValueFrom(
-            this.productsApi.getProductById(productId, { rateLockId }, suppressErrors()),
-          )
-        ).price,
-      ),
+      (
+        await lastValueFrom(
+          this.productsApi.getProductById(productId, { rateLockId }, suppressErrors()),
+        )
+      ).price ?? null,
     valuable: async (ref, side, rateLockId) =>
       (
         await lastValueFrom(
@@ -1638,9 +1503,10 @@ export class PosScreen {
    * The has-gram rate somebody at this counter typed, and nothing else — `null` for every fiş rung up
    * while the feed could speak, which is nearly all of them.
    *
-   * <p>Written by `PureGoldRate`, which never puts the feed's own figure in here. That is what keeps
-   * the fiş from declaring a rate nobody chose: the server reads this only in the feed's silence and
-   * stamps whatever it finds `Entered`.</p>
+   * <p>Only ever what `PureGoldRate` reports was typed (`enteredRateChange`): it never reports the
+   * feed's own figure, and nothing here writes one back. That is what keeps the fiş from declaring
+   * a rate nobody chose: the server reads this only in the feed's silence and stamps whatever it
+   * finds `Entered`.</p>
    *
    * <p>The rate box's own value, so a typed 0 lands here too — and a zero is no rate. The command
    * declares what `declaredRate` makes of this, never the signal itself.</p>
@@ -1863,26 +1729,6 @@ export class PosScreen {
 /** The document's own error code, when the failure carried one. */
 function codeOf(error: unknown): string | undefined {
   return (error as HttpErrorResponse | undefined)?.error?.code;
-}
-
-/**
- * A scanned product as the basket line it becomes, before the fiş has a price for it — the price is
- * the basket's to decide, see `SaleDraft.enterPiece`.
- */
-function pieceOf(product: ProductDto): ScannedPiece {
-  return {
-    productId: product.id,
-    kind: null,
-    currency: null,
-    purity: null,
-    goldCoinId: null,
-    quantity: 1,
-    // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
-    basis: 'PerUnit',
-    productKind: kindOfProduct(product.pricingMode, product.metalType),
-    description: null,
-    label: product.productName ? `${product.code} · ${product.productName}` : product.code,
-  };
 }
 
 /**

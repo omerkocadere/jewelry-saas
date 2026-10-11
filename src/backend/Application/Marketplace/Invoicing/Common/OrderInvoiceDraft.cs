@@ -81,11 +81,12 @@ public sealed record OrderInvoiceDraft(
     {
         var address = order.BillingAddress ?? order.ShippingAddress;
         var person = PersonName(address, order.Customer);
-        var line = string.Join(' ', new[] { address?.AddressLine1, address?.AddressLine2 }.Select(l => l.TrimToNull()).OfType<string>());
-        var taxNumber = address?.TaxNumber.DigitsOnly() is { Length: 10 or 11 } number ? number : null;
-        var identity =
-            taxNumber
-            ?? (address?.IdentityNumber.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson);
+        var line = string.Join(
+            ' ',
+            new[] { address?.AddressLine1, address?.AddressLine2 }.Select(l => l.TrimToNull()).OfType<string>()
+        );
+        var taxNumber = InvoiceBuyer.TaxNumberOf(address?.TaxNumber);
+        var identity = taxNumber ?? InvoiceBuyer.PersonIdOf(address?.IdentityNumber);
 
         return new InvoiceBuyer(
             identity,
@@ -118,11 +119,19 @@ public sealed record OrderInvoiceDraft(
             _ => "DIGER",
         };
 
-        return new OnlinePayment(type, order.OrderedAt, payment?.GatewayName, type == "DIGER" ? payment?.Type ?? "Diğer" : null);
+        return new OnlinePayment(
+            type,
+            order.OrderedAt,
+            payment?.GatewayName,
+            type == "DIGER" ? payment?.Type ?? "Diğer" : null
+        );
     }
 
     /// <summary>The person on the bill, else the account's name split at its last space.</summary>
-    private static (string First, string Family, string Joined) PersonName(IkasAddressDto? address, IkasCustomerDto? customer)
+    private static (string First, string Family, string Joined) PersonName(
+        IkasAddressDto? address,
+        IkasCustomerDto? customer
+    )
     {
         if (address?.FirstName is { } first && address.LastName is { } last)
             return (first, last, $"{first} {last}");

@@ -167,7 +167,7 @@
         <div class="@container min-w-0">
           <div class="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2">
             <!-- ══ What the customer is taking away ══ -->
-            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="basket() !== 'items'">
+            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="!onScreen().items">
               <!-- An inner band, not a border: the card's own edge is a ring on its shadow, and a
                    border would fight it — see DESIGN-SYSTEM.md. -->
               <div
@@ -189,9 +189,9 @@
                      drawer can still give is on every tile, so the refusal lands before the tap rather
                      than after the fiş.
 
-                     `onScreen` is this card's own visibility said again, here and on the taking
-                     tray: below `lg` the two cards take turns (`[class.hidden]` above), and a tray
-                     nobody can see asks for no price. -->
+                     `onScreen` is the reading this card is hidden by, here and on the taking tray:
+                     below `lg` the two cards take turns, and a tray nobody can see asks for no
+                     price. -->
                 <app-counter-tray
                   side="Sell"
                   [buttons]="itemButtons()"
@@ -200,13 +200,12 @@
                   [added]="draft.itemTally()"
                   [replaces]="draft.itemEntryLines()"
                   [suggestedAmount]="itemSuggestion()"
-                  [rateLockId]="draft.rateLock.liveId()"
-                  [onScreen]="isDesk() || basket() === 'items'"
+                  [lock]="draft.rateLock"
+                  [onScreen]="onScreen().items"
                   idPrefix="posItems"
                   [admits]="admitsSubstance"
                   (entered)="enterItem($event)"
                   (opened)="onTrayOpened()"
-                  (lockRefused)="draft.rateLock.refuse($event)"
                   (holdingChange)="itemsHolding.set($event)"
                 />
                 <!-- Why a button is grey, said once for the grid rather than on each button, whose
@@ -319,10 +318,7 @@
             </p-card>
 
             <!-- ══ What the customer is handing over ══ -->
-            <p-card
-              class="relative overflow-hidden lg:flex"
-              [class.hidden]="basket() !== 'tenders'"
-            >
+            <p-card class="relative overflow-hidden lg:flex" [class.hidden]="!onScreen().tenders">
               <div
                 [class]="'absolute inset-x-0 top-0 h-1 ' + tone.tenders.band"
                 aria-hidden="true"
@@ -345,14 +341,13 @@
                   [added]="draft.tenderTally()"
                   [replaces]="draft.tenderEntryLines()"
                   [suggestedAmount]="tenderSuggestion()"
-                  [rateLockId]="draft.rateLock.liveId()"
-                  [onScreen]="isDesk() || basket() === 'tenders'"
+                  [lock]="draft.rateLock"
+                  [onScreen]="onScreen().tenders"
                   idPrefix="posTenders"
                   [admits]="admitsSubstance"
                   (entered)="enterTender($event)"
                   (dialogPicked)="openRail($event)"
                   (opened)="onTrayOpened()"
-                  (lockRefused)="draft.rateLock.refuse($event)"
                   (holdingChange)="tendersHolding.set($event)"
                 />
 
@@ -680,16 +675,13 @@
 <ng-template #rate>
   <app-pure-gold-rate
     [currency]="draft.currency()"
-    [(enteredRate)]="enteredPureGoldRate"
-    [rateLockId]="draft.rateLock.id()"
-    [lockDeadline]="draft.rateLock.deadline()"
-    [lockExpired]="draft.rateLock.expired()"
+    [lock]="draft.rateLock"
     [screenOffersRenewal]="renewal.mustRenew()"
     [renewing]="renewal.renewing()"
     [renewBlocked]="isCompleting()"
+    (enteredRateChange)="enteredPureGoldRate.set($event)"
     (rateInForceChange)="goldRateInForce.set($event)"
     (rateReadOnChange)="goldRateReadOn.set($event)"
-    (lockRefused)="draft.rateLock.refuse($event)"
     (renewRequested)="renewRate()"
     idPrefix="posSaleRate"
   />
@@ -857,8 +849,6 @@
   [suggestedQuantity]="itemSuggestion()"
   [lock]="draft.lineLock"
   (saved)="onItemSaved($event)"
-  (lockNeeded)="onQuoteNeedsLock()"
-  (lockRefused)="draft.rateLock.refuse($event)"
 />
 
 <app-tender-dialog
@@ -871,8 +861,6 @@
   [suggestedQuantity]="tenderSuggestion()"
   [lock]="draft.lineLock"
   (saved)="onTenderSaved($event)"
-  (lockNeeded)="onQuoteNeedsLock()"
-  (lockRefused)="draft.rateLock.refuse($event)"
 />
 
 <!-- Only ever opened for an owner: the server reaches this refusal under `isOwner` alone, and staff

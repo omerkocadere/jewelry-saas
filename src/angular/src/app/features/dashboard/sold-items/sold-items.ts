@@ -9,11 +9,12 @@ import { suppressErrors } from '@core/interceptors';
 import { TableState, TableStateDirective } from '@core/ui';
 import { formatGrams, formatMoney } from '@shared/money';
 import { CardHeader, EmptyState, LoadError, UserName } from '@shared/ui';
+import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 import { kindIcon, kindLabelKey, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { categoryLabel, valuableLabel } from '../dashboard-format';
-import { metalOfPurity, purityLabel } from '../purity-label';
+import { purityLabel } from '../purity-label';
 import { PulsePeriod } from '../sales-calendar';
 
 /** The order the list opens in: the sale just made is the first row. */
@@ -137,9 +138,13 @@ export class SoldItems {
   /** Whether the list is asking — the page's refresh button waits on it with its own requests. */
   readonly loading = computed(() => this.table.status() === 'loading');
 
-  /** Asks again, from the header's refresh. */
+  /**
+   * Asks again, from the header's refresh — for the page the reader is on. The table stays on
+   * screen through a refresh, and being sent back to its first page to see the same rows again
+   * helps nobody.
+   */
   reload(): void {
-    this.table.reload();
+    this.table.refresh();
   }
 
   /**
@@ -204,10 +209,16 @@ export class SoldItems {
     });
   });
 
+  /**
+   * "22 Ayar" or "925", from the piece's own karat. Its number and its metal are both read off the
+   * one table that knows them (`KARAT_OPTIONS`) rather than parsed out of the wire name: a line
+   * here carries the karat itself, which says which metal it is more surely than any threshold.
+   */
   private purity(item: SoldItemDto): string {
-    // The enum reads "14K" or "925"; the number in front is the karat or the millesimal mark.
-    const value = item.purity ? Number.parseInt(item.purity, 10) : Number.NaN;
+    const karat = KARAT_OPTIONS.find((option) => option.value === item.purity);
 
-    return Number.isNaN(value) ? '' : purityLabel(this.t, value, metalOfPurity(value));
+    return karat
+      ? purityLabel(this.t, karat.numericValue, karat.metalType === 'Gold' ? 'gold' : 'silver')
+      : '';
   }
 }

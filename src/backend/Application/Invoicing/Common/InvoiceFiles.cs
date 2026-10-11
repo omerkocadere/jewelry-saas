@@ -11,7 +11,11 @@ public sealed record SaleParty(InvoiceBuyer Buyer, DateTimeOffset SoldAt);
 /// A PayFlex invoice is fetched from PayFlex, which renders its own. A demo invoice is drawn here, from what was issued
 /// and the buyer as they are read just now — the row keeps no one's identity to draw them from.
 /// </remarks>
-public sealed class InvoiceFiles(InvoiceIssuer issuer, IPayFlexClient payFlex, IDemoInvoiceRenderer renderer)
+public sealed class InvoiceFiles(
+    InvoicingSettingsService invoicingSettings,
+    IPayFlexClient payFlex,
+    IDemoInvoiceRenderer renderer
+)
 {
     /// <param name="readParty">
     /// Reads the buyer and the day of the sale from where the sale was made. Asked only for a demo invoice: for any
@@ -25,9 +29,10 @@ public sealed class InvoiceFiles(InvoiceIssuer issuer, IPayFlexClient payFlex, I
         CancellationToken cancellationToken
     )
     {
-        var content = invoice.Mode == InvoicingMode.Simulation
-            ? await DrawDemoAsync(invoice, readParty, cancellationToken)
-            : await FetchAsync(tenantId, settings, invoice, cancellationToken);
+        var content =
+            invoice.Mode == InvoicingMode.Simulation
+                ? await DrawDemoAsync(invoice, readParty, cancellationToken)
+                : await FetchAsync(tenantId, settings, invoice, cancellationToken);
 
         return content.IsFailure
             ? Result.Failure<InvoiceFile>(content.Error)
@@ -73,10 +78,10 @@ public sealed class InvoiceFiles(InvoiceIssuer issuer, IPayFlexClient payFlex, I
         if (invoice.Status is not (InvoiceStatus.Sent or InvoiceStatus.Issued))
             return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
 
-        if (issuer.EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
+        if (invoicingSettings.EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
             return Result.Failure<byte[]>(locked.Error);
 
-        var credentials = issuer.OpenPayFlex(tenantId, settings, invoice);
+        var credentials = invoicingSettings.OpenPayFlex(tenantId, settings, invoice);
         return credentials.IsFailure
             ? Result.Failure<byte[]>(credentials.Error)
             : await payFlex.DownloadPdfAsync(credentials.Value, invoice.TrackNumber, cancellationToken);

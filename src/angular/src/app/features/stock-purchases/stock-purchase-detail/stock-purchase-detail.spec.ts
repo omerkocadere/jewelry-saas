@@ -132,11 +132,11 @@ describe('StockPurchaseDetail', () => {
     expect(el.textContent).toContain('Cuma teslimatı');
   });
 
-  it('links the supplier to their statement', async () => {
+  it('links the supplier to their card, whose ledger is the statement', async () => {
     const { el } = await render();
     const link = [...el.querySelectorAll('a')].find((a) => a.textContent?.includes('Usta Atölye'));
 
-    expect(link?.getAttribute('href')).toBe('/counterparties/42/statement');
+    expect(link?.getAttribute('href')).toBe('/counterparties/42');
   });
 
   it('prints a line’s labour the way it was quoted: whole milyem, or money a gram at its four decimals', async () => {

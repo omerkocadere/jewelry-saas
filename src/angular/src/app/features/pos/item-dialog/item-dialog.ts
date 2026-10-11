@@ -110,27 +110,21 @@ export class ItemDialog {
    * first, which the price line then says in place of asking for a price typed by hand.
    *
    * <p><b>One object of signals, not three values.</b> The quote asks for a lock from an effect
-   * ({@link lockNeeded}), and the basket's answer has to be true for the pass that draws next.
+   * (`LineLock.need`), and the basket's answer has to be true for the pass that draws next.
    * Three values handed down were a pass behind: for that pass there was a price wanted and no
    * lock coming, which is exactly how a lock that would not open reads, so the failure's notice
    * was drawn and withdrawn — and it fades as it leaves — each time a line was turned to dollars.
    * Read through this, the answer is seen the moment the basket gives it.</p>
+   *
+   * <p><b>And what the quote has to say about its lock, it says to this.</b> That it wants a price
+   * and has none to ask it on, and that the server no longer knows the one it asked on, are the
+   * basket's to hear (`LineLock.need`, `LineLock.refuse`) — so this dialog has no output for
+   * either, and the till relays nothing.</p>
    */
   readonly lock = input.required<LineLock>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
-
-  /**
-   * The quote wants a price and has been shown no lock to ask it on: the line opened on the fiş's
-   * own money, which takes none, and the seller has turned it to something that has a rate — or
-   * the lock it asked for would not open, and the seller has pressed the retry. The till takes the
-   * lock — see `ValuableQuoteParams.lockNeeded`.
-   */
-  readonly lockNeeded = output<void>();
-
-  /** The server no longer knows the lock the quote was asked on. */
-  readonly lockRefused = output<string>();
 
   /** The header wears the icon and the wording of the button that opened it. */
   protected readonly icon = kindIcon;
@@ -254,11 +248,7 @@ export class ItemDialog {
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Sell',
       quoteIn: this.currency,
-      rateLockId: computed(() => this.lock().id()),
-      lockOpening: computed(() => this.lock().opening()),
-      lockExpired: computed(() => this.lock().expired()),
-      lockNeeded: () => this.lockNeeded.emit(),
-      lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
+      lock: this.lock,
     },
     {
       value: computed(() => this.draft().price),

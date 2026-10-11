@@ -291,7 +291,7 @@ tapped again grows the first per-unit line of that valuable and **keeps the pric
 card or wire line. Prices are argued on the row — its pencil reopens the dialog.
 
 **Nor does a scan.** A barcoded piece the basket's lock cannot price (the feed is silent, so the server
-answers a price of 0 — `labelOfPiece` reads that as no label) is not put in at ₺0,00, a line that could
+answers no price at all — `null`, never a 0 standing in for one) is not put in at ₺0,00, a line that could
 be completed with no floor on the server under it. Every refusal of the scan path still comes first
 (duplicate, state, store, fiş kind, the held lock); then `SaleDraft.enterPiece` answers `needsPrice` and
 `ProductLineDialog` opens on an empty box, with no label and no suggestion. Saved, the piece goes in at
@@ -303,7 +303,7 @@ code is accepted; one already queued or in flight arrives all the same. So a sca
 once no dialog of the till is open — a line dialog or the owner's loss question — against the basket as
 it is by then, as if it had just been scanned; and the scan that asks a price does not settle until its
 dialog has closed, saved or not, so the scanner's queue holds whatever was swept after it
-(`PosScreen.addProduct`, `whenFalse`). A second piece swept behind an unpriced one used to take the
+(`PieceScanFlow`, `whenFalse`). A second piece swept behind an unpriced one used to take the
 question's place — the first gone with nothing said — or land in the basket behind it. A basket that is
 being sealed takes no piece either: while a fiş is on its way the reader is silent and a piece already on
 its way waits exactly as it waits behind a dialog (`PosScreen.takesNoPiece`), to be judged against the

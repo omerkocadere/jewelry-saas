@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
@@ -177,9 +178,11 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     /// </summary>
     /// <remarks>
     /// The write side cannot read through the sheet — it needs tracked rows — so it writes the same
-    /// predicate out and refuses a request with no tenant to write for. Left to the global filter the
-    /// load returned both shops' rows and threw on the duplicate key; a single other shop configured
-    /// and it would not have thrown at all, it would have overwritten that shop's sheet.
+    /// predicate out, for the shop the request stands in; a request with no tenant to write for never
+    /// reaches it (<c>TenantValidationBehaviour</c>: the command is tenant-scoped and opens itself to
+    /// nobody else). Left to the global filter the load returned both shops' rows and threw on the
+    /// duplicate key; a single other shop configured and it would not have thrown at all, it would
+    /// have overwritten that shop's sheet.
     /// </remarks>
     [RequiresDockerFact]
     public async Task ASaveBelongingToNoShop_IsRefused_AndMovesNobodysFigures()
@@ -233,36 +236,52 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         return settings.Value;
     }
 
+    /// <summary>
+    /// A save as a request makes it: past the tenant gate, then the handler. The command is tenant-scoped, and
+    /// "a request with no shop is refused" is the gate's to say — the handler behind it opens on the shop's id.
+    /// </summary>
+    private static Task<Result> SaveAsync(
+        IApplicationDbContext db,
+        ICurrentUser user,
+        SaveValuationSettingsCommand command
+    ) =>
+        new TenantValidationBehaviour<SaveValuationSettingsCommand, Result>(user).Handle(
+            command,
+            token =>
+                new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+                    command,
+                    token
+                ),
+            CancellationToken.None
+        );
+
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
-        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+        SaveAsync(
+            db,
+            user,
             new SaveValuationSettingsCommand(
                 [new FinenessRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
                 [],
                 [],
                 [],
                 []
-            ),
-            CancellationToken.None
+            )
         );
 
     private async Task<Result> SaveCoinAsync(IApplicationDbContext db, ICurrentUser user, decimal pureGoldGrams)
     {
         var coinId = await CoinIdAsync();
 
-        return await new SaveValuationSettingsCommandHandler(
+        return await SaveAsync(
             db,
             user,
-            TimeProvider.System,
-            new TenantRatesVersion()
-        ).Handle(
             new SaveValuationSettingsCommand(
                 [],
                 [new CoinRateInput(coinId, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
                 [],
                 [],
                 []
-            ),
-            CancellationToken.None
+            )
         );
     }
 
@@ -280,9 +299,8 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var feed = new StubExchangeRateService(HasAltinTry);
         var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
 
-        return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(
-                ValuableRef.Gold(Purity)
-            ) ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
+        return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(ValuableRef.Gold(Purity))
+            ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
     }
 
     private async Task<decimal?> QuotedGramPriceAsync(ICurrentUser user)

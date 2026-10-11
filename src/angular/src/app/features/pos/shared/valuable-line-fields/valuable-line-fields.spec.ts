@@ -9,6 +9,7 @@ import { SellerLimits } from '../seller-limits';
 import {
   standardAgainst,
   ValuableLineFields,
+  type LineQuote,
   type StandardAgainstInput,
 } from './valuable-line-fields';
 
@@ -92,10 +93,7 @@ describe('standardAgainst — the offer is the box own figure, so a tap makes th
     [price]="line.price"
     [kind]="kind"
     [currency]="currency"
-    [isQuoting]="isQuoting()"
-    [isLapsed]="isLapsed()"
-    [quoteFailed]="quoteFailed()"
-    (retryQuote)="retries = retries + 1"
+    [quote]="quote"
   />`,
 })
 class HostComponent {
@@ -114,6 +112,22 @@ class HostComponent {
   readonly isLapsed = signal(false);
   readonly quoteFailed = signal(false);
   retries = 0;
+
+  /**
+   * The line's quote as the fields are handed it: a çeyrek nothing has answered for, with the three
+   * readings a test sets and a retry it counts.
+   */
+  readonly quote: LineQuote = {
+    pricedAtPar: signal(false),
+    rate: signal(null),
+    isQuoting: this.isQuoting,
+    isLapsed: this.isLapsed,
+    failed: this.quoteFailed,
+    standardUnitPrice: signal(null),
+    retry: () => {
+      this.retries++;
+    },
+  };
 }
 
 /**

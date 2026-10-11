@@ -18,11 +18,11 @@ import type {
   ExportSalesParams,
   GetSalesParams,
   GetSummaryParams,
-  InvoiceStateDto,
   IssueSaleInvoiceCommand,
   PaginatedListOfSaleDocumentListItemDto,
   PreviewSaleInvoiceParams,
   SaleDocumentDto,
+  SaleInvoiceDto,
   SaleInvoicePreviewDto,
   SalesSummaryDto,
   VaultRailTakingsDto,
@@ -425,21 +425,22 @@ export class SalesService {
     });
   }
   /**
+   * With the badge the fiş's lists now read for it. Not found when the fiş has no invoice in that mode.
    * @summary The invoice a fiş has, in the shop's invoicing mode
    */
-  getSaleInvoice<TData = InvoiceStateDto>(
+  getSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getSaleInvoice<TData = InvoiceStateDto>(
+  getSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getSaleInvoice<TData = InvoiceStateDto>(
+  getSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getSaleInvoice<TData = InvoiceStateDto>(
+  getSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
@@ -464,25 +465,26 @@ export class SalesService {
   }
   /**
    * To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
-   * A fiş gets one invoice per mode; a second request is refused.
+   * A fiş gets one invoice per mode; a second request is refused. Answers with the invoice and the badge the fiş's
+   * lists now read for it.
    * @summary Issue the invoice of a sale fiş
    */
-  issueSaleInvoice<TData = InvoiceStateDto>(
+  issueSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  issueSaleInvoice<TData = InvoiceStateDto>(
+  issueSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  issueSaleInvoice<TData = InvoiceStateDto>(
+  issueSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  issueSaleInvoice<TData = InvoiceStateDto>(
+  issueSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
     options?: HttpClientObserveOptions,
@@ -556,21 +558,22 @@ export class SalesService {
     });
   }
   /**
+   * Answers with the invoice as it now stands and the badge the fiş's lists now read for it.
    * @summary Ask PayFlex what became of a fiş's invoice
    */
-  refreshSaleInvoice<TData = InvoiceStateDto>(
+  refreshSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  refreshSaleInvoice<TData = InvoiceStateDto>(
+  refreshSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  refreshSaleInvoice<TData = InvoiceStateDto>(
+  refreshSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  refreshSaleInvoice<TData = InvoiceStateDto>(
+  refreshSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {

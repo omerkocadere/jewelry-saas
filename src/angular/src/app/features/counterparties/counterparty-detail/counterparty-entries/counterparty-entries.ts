@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
@@ -10,14 +10,16 @@ import type {
   SettlementUnit,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
+import { SIGNAL_FORM } from '@shared/forms';
 import { SaleInvoiceChip } from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
 import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
 import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
 import { saleInvoiceMoves } from '@shared/invoicing/sale-invoice-moves';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
-import { EmptyState, ExportButton, LoadError } from '@shared/ui';
+import { EmptyState, ExportButton, FilterPanel, LoadError } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
@@ -35,6 +37,22 @@ interface EntryRow {
   readonly route: readonly unknown[] | null;
   /** The fiş's invoice: what the ledger read, or what the dialog has since done to it. */
   readonly invoice: SaleInvoiceBadgeDto | null;
+}
+
+/** What the ledger is narrowed by. Every field is "no filter" when null. */
+interface LedgerFilters {
+  unit: SettlementUnit | null;
+  /** The period, both ends optional: left empty the tab shows the whole history. */
+  from: Date | null;
+  to: Date | null;
+}
+
+const noFilters = (): LedgerFilters => ({ unit: null, from: null, to: null });
+
+/** One page of one card's ledger: whose it is, and the question asked of it. */
+interface LedgerRequest {
+  readonly counterpartyId: number;
+  readonly query: GetEntriesParams;
 }
 
 /** The fiş a movement was written by, or null for one typed by hand or left by a collection. */
@@ -55,10 +73,14 @@ const routeOf = (entry: CurrentAccountEntryDto): readonly unknown[] | null => {
  *
  * A running list with one signed amount column, not the two-column borç/alacak of a statement: a
  * statement is a document handed to the customer and closes with an arithmetic check, this is the
- * shop looking at what happened. The statement is its own screen, linked from here.
+ * shop looking at what happened. The statement is this same list as a spreadsheet, downloaded from here.
  *
  * The unit filter defaults to "all", because a card is normally read as one history rather than one
  * register at a time — and mixing units is safe here precisely because each row prints its own.
+ *
+ * <p><b>The filters sit in the filter panel, like every list's</b> — the count, "clear" and refresh
+ * come with it. The register stays in its bar, in reach while the panel is folded, because it is also
+ * what the statement waits for; the period folds away with the panel.</p>
  *
  * <p><b>A movement a fiş left opens that fiş, and carries its invoice.</b> Only a fiş that left a debt
  * is on this list at all — one paid in full has no movement here, and is invoiced from the fiş list.</p>
@@ -68,10 +90,10 @@ const routeOf = (entry: CurrentAccountEntryDto): readonly unknown[] | null => {
   imports: [
     EmptyState,
     DatePipe,
-    FormsModule,
     RouterLink,
     DatePicker,
     ExportButton,
+    FilterPanel,
     Select,
     LoadError,
     TableModule,
@@ -79,6 +101,7 @@ const routeOf = (entry: CurrentAccountEntryDto): readonly unknown[] | null => {
     SaleInvoiceChip,
     SaleInvoiceDialog,
     SettlementPipe,
+    SIGNAL_FORM,
   ],
   providers: [TableState],
   templateUrl: './counterparty-entries.html',
@@ -91,29 +114,36 @@ export class CounterpartyEntries {
 
   readonly counterpartyId = input.required<number>();
 
-  protected readonly unit = signal<SettlementUnit | null>(null);
+  private readonly filters = signal<LedgerFilters>(noFilters());
 
-  /** The period, both ends optional: left empty the tab shows the whole history. */
-  protected readonly from = signal<Date | null>(null);
-  protected readonly to = signal<Date | null>(null);
+  /** A filter form has no validators — the model *is* the criteria. */
+  protected readonly filterForm = form(this.filters);
 
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
+  /** No register is picked: the list shows them all, and the statement has nothing to be a statement of. */
+  protected readonly noUnit = computed(() => this.filters().unit === null);
+
   constructor() {
     this.entries.connectSource({
-      criteria: computed(() => ({
+      criteria: this.filters,
+      clear: () => this.filters.set(noFilters()),
+      // Whose ledger it is travels in the request, beside the query: another card's id is another
+      // question, asked at once and from page one, and it could not be told from this one's if it
+      // were only read on the way out in `fetch`.
+      params: (f, page): LedgerRequest => ({
         counterpartyId: this.counterpartyId(),
-        unit: this.unit(),
-        from: this.from(),
-        to: this.to(),
-      })),
-      params: (c, page): GetEntriesParams => ({
-        ...page,
-        Unit: c.unit,
-        From: formatDay(c.from),
-        To: formatDay(c.to),
+        query: {
+          ...page,
+          Unit: f.unit,
+          From: formatDay(f.from),
+          To: formatDay(f.to),
+        },
       }),
-      fetch: (params) => this.api.getEntries(this.counterpartyId(), params),
+      // Suppressed because the template renders the failure inline — otherwise one failed page
+      // reaches the user twice.
+      fetch: ({ counterpartyId, query }) =>
+        this.api.getEntries(counterpartyId, query, suppressErrors()),
     });
   }
 
@@ -142,16 +172,16 @@ export class CounterpartyEntries {
     entry.invoice ? saleIdOf(entry) : null,
   );
 
-  protected readonly invoiceOpen = signal(false);
-
-  /** The fiş the one dialog is opened for — handed over at the tap. The ledger does not know its number. */
+  /**
+   * The fiş the one dialog is open for — named at the tap, and null while the dialog is shut. The
+   * ledger does not know its number.
+   */
   protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
 
   protected openInvoice({ saleId, invoice }: EntryRow): void {
     if (saleId === null || !invoice) return;
 
     this.invoiceFis.set({ id: saleId, documentNo: null, badge: invoice });
-    this.invoiceOpen.set(true);
   }
 
   protected readonly balanceTone = balanceToneClass;
@@ -159,18 +189,31 @@ export class CounterpartyEntries {
   /**
    * The cari ekstre, as the spreadsheet the customer is handed: one register and one period, devir and
    * kapanış included. A statement is one unit — mixing lira and grams is a column in no unit at all — so
-   * it waits for the unit filter; an open period starts at the beginning of the books.
+   * it waits for the unit filter.
+   *
+   * <p><b>Only the days that were picked are sent.</b> An end left open is the server's to resolve:
+   * with no start the sheet begins at the account's first movement and prints no devir row — there is
+   * nothing before it to carry in — and with no finish it runs to the last one. A day made up here to
+   * fill the gap would be printed on the customer's paper.</p>
+   *
+   * <p>Asked with what the boxes hold at the press, not with what the list was last asked with: the
+   * button is pressed for the unit just picked, and must not hand over the one before it.</p>
    */
-  protected readonly exportFn = () =>
-    this.api.exportStatement(this.counterpartyId(), {
-      Unit: this.unit()!,
-      From: formatDay(this.from()) ?? '2000-01-01',
-      To: formatDay(this.to()) ?? formatDay(new Date())!,
-    });
+  protected readonly exportFn = () => {
+    const { unit, from, to } = this.filters();
 
+    return this.api.exportStatement(this.counterpartyId(), {
+      Unit: unit!,
+      From: formatDay(from),
+      To: formatDay(to),
+    });
+  };
+
+  /** The file's name: the period when it has a start, and the day it was downloaded for an open end. */
   protected readonly exportFileName = (): string => {
-    const to = formatDay(this.to() ?? new Date())!;
-    const from = formatDay(this.from());
+    const { from: start, to: end } = this.filters();
+    const to = formatDay(end ?? new Date())!;
+    const from = formatDay(start);
 
     return `${this.t('export.filePrefix.statement')}-${from ? `${from}_${to}` : to}.xlsx`;
   };

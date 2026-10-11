@@ -25,10 +25,24 @@ public record QueryParamsBase
     }
 
     /// <summary>
-    /// OrderBy string in System.Linq.Dynamic.Core format
-    /// Examples: "Name", "Name desc", "Age, Name desc"
+    /// The order the client asks for: a column the list offers, <c>asc</c> or <c>desc</c> after it, more of the
+    /// same after a comma — <c>"created desc"</c>, <c>"fullName"</c>. What a list offers is
+    /// <see cref="SortableBy"/>; anything else is refused.
     /// </summary>
     public string? OrderBy { get; init; }
+
+    /// <summary>
+    /// The columns this list may be sorted by, for <paramref name="caller"/>. None unless the list says
+    /// otherwise — see <see cref="SortColumns"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Asked by <c>SortValidationBehaviour</c> before the handler runs, and by the handler for what each
+    /// name sorts on, so the two cannot offer different columns.</para>
+    ///
+    /// <para><b>A column the caller may not read is not one they may sort by.</b> A list that withholds a
+    /// figure from some roles offers it only to the others — an order ranks what the payload left out.</para>
+    /// </remarks>
+    public virtual SortColumns SortableBy(ICurrentUser caller) => SortColumns.None;
 
     /// <summary>
     /// Search term for filtering across relevant text fields

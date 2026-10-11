@@ -89,7 +89,9 @@
     >
       <!-- Which drawers, on the history of all of them. Each is offered only while it has something to
            choose, and changing either starts the valuable and the person over — their pickers are read
-           for the scope. `onClear` too: clearing is not a change event on a select. -->
+           for the scope. Clearing is a change like any other: the select's own `clear()` emits
+           `onChange` before `onClear`, so the one handler covers both and a second on `onClear` would
+           only run it twice. -->
       @if (showsStoreFilter()) {
         <p-floatlabel variant="on">
           <p-select
@@ -101,7 +103,6 @@
             [showClear]="true"
             fluid
             (onChange)="onStoreChange()"
-            (onClear)="onStoreChange()"
           />
           <label for="movementStore">{{ t('vaultMovements.filter.store') }}</label>
         </p-floatlabel>
@@ -118,7 +119,6 @@
             [showClear]="true"
             fluid
             (onChange)="onVaultChange()"
-            (onClear)="onVaultChange()"
           />
           <label for="movementVault">{{ t('vaultMovements.filter.vault') }}</label>
         </p-floatlabel>
@@ -172,7 +172,6 @@
         <p-datepicker
           inputId="movementFrom"
           [formField]="filterForm.from"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
           [selectOtherMonths]="true"
           fluid
@@ -184,7 +183,6 @@
         <p-datepicker
           inputId="movementTo"
           [formField]="filterForm.to"
-          dateFormat="dd.mm.yy"
           [showIcon]="true"
           [selectOtherMonths]="true"
           fluid
@@ -228,8 +226,9 @@
   }
 
   <!-- What every block says in its head, the same on a card and in the merged cell: which
-       transaction, what kind, when and by whom, what was typed against it, and its two has sides. Each
-       layout arranges them; the words are these. -->
+       transaction, what kind, what was typed against it, and its two has sides. Each layout arranges
+       them; the words are these. When and by whom is each layout's own: a card says the time under
+       its day's heading, the table gives the date and the person a cell apiece. -->
   <ng-template #numberOf let-row>
     @if (row.link; as link) {
       <a
@@ -247,14 +246,6 @@
     <p-tag [value]="row.kindLabel" severity="secondary" />
     @if (row.isCancelled) {
       <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
-    }
-  </ng-template>
-
-  <!-- The time at the grain its layout reads it — a card sits under its day's heading. -->
-  <ng-template #whenOf let-row let-format="format">
-    <time [attr.datetime]="row.occurredAt">{{ row.occurredAt | date: format }}</time>
-    @if (row.actor) {
-      · {{ row.actor }}
     }
   </ng-template>
 
@@ -372,10 +363,14 @@
 
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
+                      <!-- Only the time: the card sits under its day's heading. -->
                       <span class="text-muted-color text-sm tabular-nums">
-                        <ng-container
-                          *ngTemplateOutlet="whenOf; context: { $implicit: row, format: 'HH:mm' }"
-                        />
+                        <time [attr.datetime]="row.occurredAt">{{
+                          row.occurredAt | date: 'HH:mm'
+                        }}</time>
+                        @if (row.actor) {
+                          · {{ row.actor }}
+                        }
                       </span>
                     </div>
 
@@ -389,17 +384,7 @@
                       >
                         <!-- The letters a jeweler reads a fiş by; they already say which way the leg
                              went. A screen reader hears the name behind them instead. -->
-                        <span class="shrink-0">
-                          <p-tag
-                            [value]="leg.codeText"
-                            severity="secondary"
-                            class="tabular-nums"
-                            [pTooltip]="leg.codeName"
-                            tooltipPosition="top"
-                            aria-hidden="true"
-                          />
-                          <span class="sr-only">{{ leg.codeName }}</span>
-                        </span>
+                        <app-leg-code [leg]="leg" />
 
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                           <!-- A leg that never touched this drawer is drawn quieter and says where
@@ -511,7 +496,8 @@
          transaction they belong to; `row` scope, not `rowgroup`, which would reach every later
          transaction in PrimeNG's single body. PrimeNG styles only data cells, so they carry their
          padding and rule by hand — and, with `showGridlines` on, the left rule too, in the table's own
-         colour, which PrimeNG draws for data cells only. -->
+         colour, which PrimeNG draws for data cells only. One set of classes for all of them:
+         `mergedCell`. -->
     <p-card>
       <p-table
         [appTableState]="movements"
@@ -574,7 +560,8 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal whitespace-nowrap tabular-nums"
+                class="text-left font-normal whitespace-nowrap tabular-nums"
+                [class]="mergedCell"
               >
                 <time [attr.datetime]="row.occurredAt">
                   <span class="block font-semibold">{{ row.occurredAt | date: 'dd.MM.yy' }}</span>
@@ -588,7 +575,8 @@
                 <th
                   scope="row"
                   [attr.rowspan]="rowspan"
-                  class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
+                  class="text-left font-normal"
+                  [class]="mergedCell"
                 >
                   <a
                     [routerLink]="['/my-vault', row.vaultId]"
@@ -601,7 +589,8 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
+                class="text-left font-normal"
+                [class]="mergedCell"
               >
                 <span class="whitespace-nowrap">{{ row.actor }}</span>
               </th>
@@ -609,7 +598,8 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-semibold whitespace-nowrap tabular-nums"
+                class="text-left font-semibold whitespace-nowrap tabular-nums"
+                [class]="mergedCell"
               >
                 <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
                 @if (row.link?.counterpart; as counterpart) {
@@ -620,7 +610,8 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
+                class="text-left font-normal"
+                [class]="mergedCell"
               >
                 <span class="flex flex-wrap items-center gap-1">
                   <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
@@ -628,10 +619,7 @@
               </th>
 
               @if (showsNote()) {
-                <td
-                  [attr.rowspan]="rowspan"
-                  class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 align-top"
-                >
+                <td [attr.rowspan]="rowspan" [class]="mergedCell">
                   <div class="flex flex-col gap-1">
                     <ng-container *ngTemplateOutlet="noteOf; context: { $implicit: row }" />
                     <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
@@ -653,17 +641,7 @@
                      On every line, a hand-typed entry's too: the guide spells them out, and a table
                      where some lines carry one and some do not reads as a lost cell. A fixed width, so
                      the item names start on one x whatever the letters are. -->
-                <span class="shrink-0">
-                  <p-tag
-                    [value]="leg.codeText"
-                    severity="secondary"
-                    class="inline-flex w-10 justify-center tabular-nums"
-                    [pTooltip]="leg.codeName"
-                    tooltipPosition="top"
-                    aria-hidden="true"
-                  />
-                  <span class="sr-only">{{ leg.codeName }}</span>
-                </span>
+                <app-leg-code [leg]="leg" fixedWidth />
                 <span class="flex min-w-0 flex-col gap-0.5">
                   <span class="wrap-break-word" [class.text-muted-color]="leg.place !== null">
                     {{ leg.label }}
@@ -719,10 +697,7 @@
             }
 
             @if (showsActions() && rowgroup) {
-              <td
-                [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 align-top"
-              >
+              <td [attr.rowspan]="rowspan" [class]="mergedCell">
                 @if (row.entry) {
                   <ng-container *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }" />
                 }

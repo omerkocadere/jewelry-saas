@@ -1254,10 +1254,10 @@ describe('SaleDraft kinds', () => {
 });
 
 /**
- * A barcoded piece the scanner read. The server prices it on the basket's lock and answers 0 when
- * that lock holds no rate for what the piece is made of — a feed outage — which `labelOfPiece` reads
- * as no label at all. Such a piece used to go into the basket at ₺0,00: a line that could be
- * completed, with no floor on the server to stop it.
+ * A barcoded piece the scanner read. The server prices it on the basket's lock and answers no price
+ * when that lock holds no rate for what the piece is made of — a feed outage — so it reaches the
+ * basket with no label at all. Such a piece used to go into the basket at ₺0,00: a line that could
+ * be completed, with no floor on the server to stop it.
  */
 describe('SaleDraft scanned pieces', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
@@ -2410,6 +2410,84 @@ describe('SaleDraft rate lock', () => {
       expect(basket.rateLock.liveId()).toBe('lock-2');
       expect(basket.rateStale()).toBe(false);
       expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    /**
+     * What a dialog's quote tells the basket, said to the lock it was handed. Each used to leave
+     * the dialog as an output the screen carried here; what is pinned is that the lock's own two
+     * ears do what those relays did.
+     */
+    describe('what the dialog’s quote tells it', () => {
+      it('takes the lock a quote says it needs, as the ask of an open line does, and shows it', async () => {
+        const open = server();
+        const basket = draftOn(open);
+        await basket.lockForPricing();
+        await basket.lockForLine('Cash', null);
+
+        basket.lineLock.need();
+
+        // On its way in the very breath of the ask: the quote reads its wait off this.
+        expect(shown(basket)).toEqual({ id: null, opening: true, expired: false });
+
+        await settle();
+        expect(shown(basket)).toEqual({ id: 'lock-2', opening: false, expired: false });
+        expect(open).toHaveBeenCalledTimes(2);
+      });
+
+      it('says nothing back when that lock will not open: the failure is read off the lock, and nothing is thrown', async () => {
+        // The interceptor has reported the open. A rejection left for nobody would fail this run.
+        const open = answering('offline');
+        const basket = draftOn(open);
+        await basket.lockForLine('Cash', null);
+
+        expect(() => basket.lineLock.need()).not.toThrow();
+        await settle();
+
+        // No lock, none on its way and none run out: what the quote calls a lock that failed.
+        expect(shown(basket)).toEqual(NOTHING);
+        expect(basket.rateLock.id()).toBeNull();
+        expect(open).toHaveBeenCalledTimes(1);
+      });
+
+      it('nor when the rate has to be renewed first: the dialog says "Kur eskidi" itself, and no lock is taken', async () => {
+        const open = server();
+        const basket = draftOn(open);
+        await basket.lockForPricing();
+        basket.addItem(ring);
+        vi.advanceTimersByTime(HELD_FOR_MS);
+
+        expect(() => basket.lineLock.need()).not.toThrow();
+        await settle();
+
+        expect(shown(basket)).toEqual({ id: null, opening: false, expired: true });
+        expect(open).toHaveBeenCalledTimes(1);
+      });
+
+      it('marks the basket’s lock lapsed when the server no longer knows it', async () => {
+        const basket = draftOn(server());
+        await basket.lockForPricing();
+        basket.addItem(ring);
+
+        basket.lineLock.refuse('lock-1');
+
+        expect(basket.rateLock.expired()).toBe(true);
+        expect(basket.rateStale()).toBe(true);
+        expect(shown(basket)).toEqual({ id: null, opening: false, expired: true });
+      });
+
+      it('leaves the lock alone when the refusal names one the basket has left', async () => {
+        // An answer that arrives late: the basket is on another lock by then.
+        const basket = draftOn(server());
+        await basket.lockForLine('Cash', dollars);
+        basket.lineClosed();
+        await basket.lockForLine('Cash', dollars);
+        expect(shown(basket).id).toBe('lock-2');
+
+        basket.lineLock.refuse('lock-1');
+
+        expect(basket.rateLock.expired()).toBe(false);
+        expect(shown(basket)).toEqual({ id: 'lock-2', opening: false, expired: false });
+      });
     });
   });
 });

@@ -12,9 +12,13 @@ internal readonly record struct SoldCoin(string Code, Karat? Purity);
 /// store's name.
 /// </summary>
 /// <remarks>
-/// Read whole, once a request, rather than joined into every grouping: the first two are global
+/// <para>Read whole, once a request, rather than joined into every grouping: the first two are global
 /// catalogs of a few dozen rows and the third is a handful. Names of deleted stores too — their fişler
-/// are still sales.
+/// are still sales.</para>
+///
+/// <para><b>The coins are not read here at all.</b> They come off <see cref="IGoldCoinCatalog"/>, which
+/// the counter, the drawers and the count sheets already share: the table is written by the seeder
+/// alone, and a report that read it again for itself was the query that catalog exists to stop.</para>
 /// </remarks>
 internal sealed record SoldCatalogs(
     IReadOnlyDictionary<int, string> CategoryCodes,
@@ -25,31 +29,28 @@ internal sealed record SoldCatalogs(
     // Awaited one after another: IApplicationDbContext is scoped and not thread-safe.
     public static async Task<SoldCatalogs> LoadAsync(
         IApplicationDbContext dbContext,
+        IGoldCoinCatalog coinCatalog,
         CancellationToken cancellationToken
     )
     {
+        // Two columns of each, selected before they are keyed: left to the dictionary's own selectors, the
+        // whole row would be fetched to read a code off it.
         var categoryCodes = await dbContext
             .Categories.AsNoTracking()
+            .Select(c => new { c.Id, c.Code })
             .ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
-
-        var coins = await dbContext
-            .GoldCoins.AsNoTracking()
-            .Select(c => new
-            {
-                c.Id,
-                c.Code,
-                c.Fineness,
-            })
-            .ToListAsync(cancellationToken);
 
         var storeNames = await dbContext
             .Stores.AsNoTracking()
             .WithDeleted()
+            .Select(s => new { s.Id, s.Name })
             .ToDictionaryAsync(s => s.Id, s => s.Name ?? string.Empty, cancellationToken);
+
+        var coins = await coinCatalog.AllAsync(cancellationToken);
 
         return new SoldCatalogs(
             categoryCodes,
-            coins.ToDictionary(c => c.Id, c => new SoldCoin(c.Code, SoldGoods.KaratOf(c.Fineness))),
+            coins.ToDictionary(c => c.Key, c => new SoldCoin(c.Value.Code, SoldGoods.KaratOf(c.Value.Fineness))),
             storeNames
         );
     }

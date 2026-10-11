@@ -6,7 +6,8 @@ namespace KuyumSmart.Application.Products.EmptyTrash;
 
 public sealed record EmptyTrashCommand(int? StoreId = null, int? TenantId = null)
     : ICommand<BulkDeleteResultDto>,
-        ITenantScoped;
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class EmptyTrashCommandHandler(
     IApplicationDbContext context,

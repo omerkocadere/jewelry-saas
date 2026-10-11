@@ -4,7 +4,10 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Subscriptions.GetByTenant;
 
-public sealed record GetSubscriptionByTenantQuery(int TenantId) : IQuery<SubscriptionDetailDto?>;
+public sealed record GetSubscriptionByTenantQuery(int TenantId)
+    : IQuery<SubscriptionDetailDto?>,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 public sealed class GetSubscriptionByTenantQueryHandler(
     IApplicationDbContext dbContext,

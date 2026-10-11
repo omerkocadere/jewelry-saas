@@ -38,7 +38,7 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
 
         // Only a fiş with no invoice, or one left refused, can still be issued — and only by one who issues.
         var open = saleDocumentIds
-            .Where(id => !invoices.TryGetValue(id, out var invoice) || IsUnresolved(invoice.Status))
+            .Where(id => !invoices.TryGetValue(id, out var invoice) || invoice.Status.IsUnresolved())
             .ToList();
         var issuable = currentUser.CanManageStore && open.Count > 0 ? await IssuableAsync(open, cancellationToken) : [];
 
@@ -55,7 +55,7 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
         var (mode, invoices) = await InvoicesOfAsync([document.Id], cancellationToken);
         var invoice = invoices.GetValueOrDefault(document.Id);
 
-        if (!currentUser.CanManageStore || invoice is { } settled && !IsUnresolved(settled.Status))
+        if (!currentUser.CanManageStore || invoice is { } settled && !settled.Status.IsUnresolved())
             return BadgeOf(mode, invoice, mayIssue: false);
 
         var facts = SaleInvoiceFacts.Of(document);
@@ -63,10 +63,38 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
         return BadgeOf(mode, invoice, mayIssue: refusal is null, refusal: facts.IsASale ? refusal?.Code : null);
     }
 
-    private sealed record InvoiceRow(int SaleDocumentId, InvoicingMode Mode, InvoiceStatus Status, string? InvoiceNumber);
+    /// <summary>
+    /// A fiş's invoice in hand — just read, just issued, just asked after — with the badge the fiş's lists would read
+    /// for it this moment: what every question and command about one fiş's invoice answers with.
+    /// </summary>
+    /// <remarks>
+    /// <para>The dialog that asks is opened over a list, and that list redraws the fiş's chip from the answer. Left to
+    /// make the badge itself, it could only guess "may be issued again" from the status — and be wrong for a refused
+    /// invoice on a fiş that has since stopped being a plain sale.</para>
+    /// <para>The invoice is the caller's: it is the row a list would pick too (<see cref="InvoiceQueries"/>), so it is
+    /// not read a second time. Only "may this reader issue it again" is asked, and only of a refused one — by
+    /// <see cref="IssuableAsync"/>, the rule the lists ask of a page.</para>
+    /// </remarks>
+    public async Task<SaleInvoiceDto> WithBadgeAsync(Invoice invoice, CancellationToken cancellationToken)
+    {
+        var saleDocumentId = invoice.SaleDocumentId!.Value;
+        var mayIssue =
+            currentUser.CanManageStore
+            && invoice.Status.IsUnresolved()
+            && (await IssuableAsync([saleDocumentId], cancellationToken)).Contains(saleDocumentId);
 
-    private static bool IsUnresolved(InvoiceStatus status) =>
-        status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
+        return new SaleInvoiceDto(
+            InvoiceStateDto.From(invoice),
+            new SaleInvoiceBadgeDto(invoice.Status, invoice.Mode, invoice.InvoiceNumber, mayIssue)
+        );
+    }
+
+    private sealed record InvoiceRow(
+        int SaleDocumentId,
+        InvoicingMode Mode,
+        InvoiceStatus Status,
+        string? InvoiceNumber
+    );
 
     private static SaleInvoiceBadgeDto? BadgeOf(
         InvoicingMode mode,
@@ -76,7 +104,13 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
     ) =>
         invoice is null && !mayIssue && refusal is null
             ? null
-            : new SaleInvoiceBadgeDto(invoice?.Status, invoice?.Mode ?? mode, invoice?.InvoiceNumber, mayIssue, refusal);
+            : new SaleInvoiceBadgeDto(
+                invoice?.Status,
+                invoice?.Mode ?? mode,
+                invoice?.InvoiceNumber,
+                mayIssue,
+                refusal
+            );
 
     /// <summary>The shop's mode, and the invoice each of these fişler has for a shop in it.</summary>
     private async Task<(InvoicingMode Mode, Dictionary<int, InvoiceRow> Invoices)> InvoicesOfAsync(
@@ -115,6 +149,9 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
     {
         var facts = await Readable()
             .Where(d => saleDocumentIds.Contains(d.Id))
+            // A cancelled fiş, one with no customer, one not in lira is refused whatever it holds: its lines are
+            // not read for the page. The rule below still has the last word on every fiş that is left.
+            .Where(SaleInvoiceRules.HeaderAllows)
             .Select(d => new
             {
                 d.Id,

@@ -70,7 +70,11 @@ public sealed record SpecialBasePlan(
 
         // The share is a figure its validator keeps inside (0, 100): outside it is a bug, not a sale to refuse.
         if (laborSharePercent is <= 0m or >= 100m)
-            throw new ArgumentOutOfRangeException(nameof(laborSharePercent), laborSharePercent, "Must be above 0 and below 100.");
+            throw new ArgumentOutOfRangeException(
+                nameof(laborSharePercent),
+                laborSharePercent,
+                "Must be above 0 and below 100."
+            );
 
         TaxSchemes.EnsureAllowed(vatPercent);
 
@@ -82,8 +86,16 @@ public sealed record SpecialBasePlan(
             return Result.Failure<SpecialBasePlan>(InvoicingErrors.NothingToInvoice);
 
         var laborGross = ValuationMath.RoundMoney(total * laborSharePercent / 100m);
-        var specialBase = ValuationMath.RoundMoney(laborGross / (1m + vatPercent / 100m));
+        var specialBase = NetOf(laborGross, vatPercent);
 
-        return new SpecialBasePlan(scheme, total, laborSharePercent, vatPercent, specialBase, laborGross - specialBase, items);
+        return new SpecialBasePlan(
+            scheme,
+            total,
+            laborSharePercent,
+            vatPercent,
+            specialBase,
+            laborGross - specialBase,
+            items
+        );
     }
 }

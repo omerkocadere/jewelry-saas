@@ -2,6 +2,7 @@ import { formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/core';
 import type { InvoicePulseDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { invoicingModeTag } from '@shared/invoicing/invoice-labels';
 import { formatMoney } from '@shared/money';
 import { LoadError } from '@shared/ui';
 import { Card } from 'primeng/card';
@@ -50,8 +51,8 @@ import { PulsePeriod } from '../sales-calendar';
             <span class="text-lg font-semibold tabular-nums text-color whitespace-nowrap">
               · {{ issued.total }}
             </span>
-            @if (modeLabel(); as mode) {
-              <p-tag severity="secondary" [value]="mode" />
+            @if (modeTag(); as mode) {
+              <p-tag [severity]="mode.severity" [value]="mode.label" />
             }
           </p>
           <p class="m-0 mt-1 text-sm text-muted-color">{{ t('reports.period.invoices.basis') }}</p>
@@ -97,10 +98,10 @@ export class PeriodInvoices {
       : null;
   });
 
-  /** Named only outside live invoicing, where the figure would otherwise be read as real invoices. */
-  protected readonly modeLabel = computed(() => {
-    const mode = this.pulse()?.mode;
-
-    return mode && mode !== 'PayFlexLive' ? this.t(`reports.period.invoices.mode.${mode}`) : null;
-  });
+  /**
+   * Named only outside live invoicing, where the figure would otherwise be read as real invoices —
+   * in the words and the colour every invoice screen marks a demo or a test with
+   * ({@link invoicingModeTag}), so the same shop is not "Demo" in amber on a fiş and in grey here.
+   */
+  protected readonly modeTag = computed(() => invoicingModeTag(this.pulse()?.mode, this.t));
 }

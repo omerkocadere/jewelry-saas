@@ -186,6 +186,19 @@ export function compareEarningUnits(a: SettlementUnit, b: SettlementUnit): numbe
 }
 
 /**
+ * Rows that each earn in a unit, in the order {@link EARNING_UNITS} reads them — a new array, the
+ * caller's own left as it was.
+ *
+ * <p>Three screens each sorted their profit lines by hand with {@link compareEarningUnits}, and the
+ * one that forgets is the one where "Altın kârı" comes second.</p>
+ */
+export function byEarningUnit<T extends { readonly unit: SettlementUnit }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort((a, b) => compareEarningUnits(a.unit, b.unit));
+}
+
+/**
  * The unit a has figure in this register is written in.
  *
  * <p>The client half of `FineMetalExtensions.ToSettlementUnit`. The server says which register a
@@ -396,6 +409,25 @@ export function balanceToneClass(balance: number): string {
   if (balance > 0) return 'text-accent-error';
   if (balance < 0) return 'text-accent-success';
   return 'text-muted-color';
+}
+
+/** Which way an open balance runs: the other side's debt to the shop, or the shop's to them. */
+export type BalanceDirection = 'owedToUs' | 'owedByUs';
+
+/**
+ * Who owes whom on an open balance — the words' half of {@link balanceToneClass}, and the one place
+ * the sign is read for them: positive is what the other side owes the shop.
+ *
+ * <p>The direction and not a sentence, because the screens word it differently on purpose: a caption
+ * after the figure on the card's own page ("Owes us"), the start of a line in a supplier's standing
+ * ("They owe us 300,00 $"). Each maps this to its own keys, and a `Record` over it is what keeps a
+ * screen from wording one direction and forgetting the other.</p>
+ *
+ * <p>Asked of an open balance only: a settled register is not in the list at all, and every caller
+ * says "settled" for the empty list rather than for a nought.</p>
+ */
+export function balanceDirection(balance: number): BalanceDirection {
+  return balance > 0 ? 'owedToUs' : 'owedByUs';
 }
 
 /**

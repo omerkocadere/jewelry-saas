@@ -22,9 +22,11 @@ public class ProductPriceRoundingTests
     /// A 14K piece of 1,00 g with 0,415 of işçilik — exactly 1,000 has — at a has rate of
     /// <paramref name="gramRate"/>, so its cost is that rate to the last decimal.
     /// </summary>
-    private static decimal PriceAt(decimal gramRate, decimal profitMargin = 0m)
-    {
-        var piece = new ProductSummaryDto
+    private static decimal? PriceAt(decimal? gramRate, decimal profitMargin = 0m) =>
+        ProductEnrichment.CalculatePrice(GoldPiece(), profitMargin, Rates(gold: gramRate)).Price;
+
+    private static ProductSummaryDto GoldPiece() =>
+        new()
         {
             PricingMode = PricingMode.GramBased,
             MetalType = MetalType.Gold,
@@ -32,14 +34,17 @@ public class ProductPriceRoundingTests
             NetWeight = 1.00m,
             Workmanship = 0.415m,
         };
-        var ctx = new PriceCalculationContext(
-            new MetalRatesResult(new MetalRate(gramRate, Provider.Harem, AsOf), null),
-            DisplayCurrency.TRY,
-            new Dictionary<DisplayCurrency, decimal?>()
-        );
 
-        return ProductEnrichment.CalculatePrice(piece, profitMargin, ctx).Price;
-    }
+    /// <summary>The day's rates: a has rate for gold, or none — a feed that is out.</summary>
+    private static PriceCalculationContext Rates(
+        decimal? gold,
+        Dictionary<DisplayCurrency, decimal?>? conversions = null
+    ) =>
+        new(
+            new MetalRatesResult(gold is { } rate ? new MetalRate(rate, Provider.Harem, AsOf) : null, null),
+            DisplayCurrency.TRY,
+            conversions ?? new Dictionary<DisplayCurrency, decimal?>()
+        );
 
     [Fact]
     public void AHalfKurus_RoundsUp_NotToEven()
@@ -56,4 +61,69 @@ public class ProductPriceRoundingTests
         Assert.Equal(16_301.36m, PriceAt(16_301.3624m));
         Assert.Equal(17_931.50m, PriceAt(16_301.3624m, profitMargin: 10m));
     }
+
+    // ── A piece nothing prices ───────────────────────────────────────────────────────────────────────────────────
+    //
+    // It used to be answered as a price of 0, and the till had to know that this zero was not one.
+
+    [Fact]
+    public void AGoldPiece_WithNoHasRateInForce_HasNoPrice_NotAPriceOfZero()
+    {
+        // The feed is out. Whatever the margin: there is no cost to put it on.
+        Assert.Null(PriceAt(gramRate: null));
+        Assert.Null(PriceAt(gramRate: null, profitMargin: 25m));
+    }
+
+    [Fact]
+    public void ASilverPiece_IsNotPricedOffTheGoldRate()
+    {
+        var silver = GoldPiece();
+        silver.MetalType = MetalType.Silver;
+        silver.Purity = Karat.Silver925;
+
+        // Gold is quoted, silver is not: the piece has no price, rather than gold's.
+        Assert.Null(ProductEnrichment.CalculatePrice(silver, 0m, Rates(gold: 7_000m)).Price);
+    }
+
+    [Fact]
+    public void AFixedCostPiece_IsPricedWhereItsCurrencyConverts_AndHasNoPriceWhereItDoesNot()
+    {
+        var watch = new ProductSummaryDto
+        {
+            PricingMode = PricingMode.FixedCost,
+            FixedCost = 1_000m,
+            FixedCostCurrency = DisplayCurrency.USD,
+        };
+
+        // $1.000 at 40 lira to the dollar, with 10% on it.
+        var quoted = Rates(gold: null, new Dictionary<DisplayCurrency, decimal?> { [DisplayCurrency.USD] = 40m });
+        Assert.Equal(44_000m, ProductEnrichment.CalculatePrice(watch, 10m, quoted).Price);
+
+        // No dollar rate today — and a rate that is there but empty, which is the same thing.
+        Assert.Null(ProductEnrichment.CalculatePrice(watch, 10m, Rates(gold: 7_000m)).Price);
+        var unquoted = Rates(gold: 7_000m, new Dictionary<DisplayCurrency, decimal?> { [DisplayCurrency.USD] = null });
+        Assert.Null(ProductEnrichment.CalculatePrice(watch, 10m, unquoted).Price);
+    }
+
+    [Fact]
+    public void APieceThatCostsNothing_IsPricedAtZero_WhichIsNotTheSameAsUnpriced()
+    {
+        // Zero is a price — the one the old answer could not tell from "no price".
+        var gift = new ProductSummaryDto
+        {
+            PricingMode = PricingMode.FixedCost,
+            FixedCost = 0m,
+            FixedCostCurrency = DisplayCurrency.TRY,
+        };
+        var lira = Rates(gold: null, new Dictionary<DisplayCurrency, decimal?> { [DisplayCurrency.TRY] = 1m });
+
+        Assert.Equal(0m, ProductEnrichment.CalculatePrice(gift, 10m, lira).Price);
+    }
+
+    [Fact]
+    public void TheCurrencyIsSaid_WhetherOrNotThereIsAPrice() =>
+        Assert.Equal(
+            DisplayCurrency.TRY,
+            ProductEnrichment.CalculatePrice(GoldPiece(), 0m, Rates(gold: null)).Currency
+        );
 }
