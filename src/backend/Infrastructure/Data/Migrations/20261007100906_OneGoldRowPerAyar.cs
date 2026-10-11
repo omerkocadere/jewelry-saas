@@ -10,7 +10,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// <remarks>
     /// <para><b>What moves.</b> The scrap table is the gold table (renamed, its figures kept). The bar table is
     /// the silver bar's alone — a gold bar row is deleted, because gram altın is now the 24K row of the gold
-    /// table. Every stored line that said <c>ValuableKind.GoldBar</c> (4) now says <c>Gold</c> (3), and a fiş
+    /// table, but the 24K bar row's satış is carried onto that row first: it is the price the shop set for gram
+    /// altın, and dropping it would sell gram altın at the hurda figure from the next sale on. Every stored line that said <c>ValuableKind.GoldBar</c> (4) now says <c>Gold</c> (3), and a fiş
     /// tender that said <c>TenderKind.GoldBar</c> (6) says <c>Gold</c> (4); the two numbers stay reserved in the
     /// enums so nothing stores them again.</para>
     ///
@@ -37,8 +38,34 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 newName: "IX_TenantGoldRates_TenantId_Purity"
             );
 
-            // Gram altın is the 24K row of the gold table; the 14K, 22K and 24K bar rows have nothing to key.
-            migrationBuilder.Sql("DELETE FROM TenantBarRates WHERE Purity <> 999;");
+            // Gram altın is the 24K row of the gold table, so the figures a shop set for it on the 24K bar row
+            // move there before the bar rows go. The satış is gram altın's — the only 24K figure the counter
+            // charges — and is carried as it was, premium and all. A shop that already has a 24K gold row keeps
+            // its alış and çarpan; one that had only the bar row gets the bar's, held to the 995 hallmark and in
+            // alış ≤ çarpan ≤ satış order, the two rules the gold sheet now enforces. The 14K and 22K bar rows
+            // have nothing to key.
+            migrationBuilder.Sql(
+                """
+                UPDATE g
+                SET g.SellFineness = CASE WHEN b.SellFineness > g.PureFineness THEN b.SellFineness ELSE g.PureFineness END
+                FROM TenantGoldRates g
+                JOIN TenantBarRates b ON b.TenantId = g.TenantId AND b.Purity = 24
+                WHERE g.Purity = 24;
+
+                INSERT INTO TenantGoldRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created, CreatedBy)
+                SELECT b.TenantId, 24,
+                       CASE WHEN b.BuyFineness < p.Pure THEN b.BuyFineness ELSE p.Pure END,
+                       CASE WHEN b.SellFineness > p.Pure THEN b.SellFineness ELSE p.Pure END,
+                       p.Pure,
+                       b.Created, b.CreatedBy
+                FROM TenantBarRates b
+                CROSS APPLY (SELECT CASE WHEN b.PureFineness < 0.995 THEN b.PureFineness ELSE 0.995 END AS Pure) p
+                WHERE b.Purity = 24
+                  AND NOT EXISTS (SELECT 1 FROM TenantGoldRates g WHERE g.TenantId = b.TenantId AND g.Purity = 24);
+
+                DELETE FROM TenantBarRates WHERE Purity <> 999;
+                """
+            );
 
             migrationBuilder.DropPrimaryKey(name: "PK_TenantBarRates", table: "TenantBarRates");
             migrationBuilder.RenameTable(name: "TenantBarRates", newName: "TenantSilverBarRates");
@@ -65,9 +92,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 UPDATE VaultBalances SET Kind = 3 WHERE Kind = 4;
 
                 -- A count's line, one per valuable: both the figure counted and the figure expected add up.
-                UPDATE s SET s.CountedQuantity = s.CountedQuantity + b.CountedQuantity,
+                -- Counted and Difference are null for a line not counted yet, and NULL + 50 is NULL: a line
+                -- counted on one side keeps its figure, and only two uncounted lines stay uncounted.
+                UPDATE s SET s.CountedQuantity = CASE WHEN s.CountedQuantity IS NULL AND b.CountedQuantity IS NULL THEN NULL
+                                                      ELSE ISNULL(s.CountedQuantity, 0) + ISNULL(b.CountedQuantity, 0) END,
                              s.ExpectedQuantity = s.ExpectedQuantity + b.ExpectedQuantity,
-                             s.Difference = s.Difference + b.Difference
+                             s.Difference = CASE WHEN s.Difference IS NULL AND b.Difference IS NULL THEN NULL
+                                                 ELSE ISNULL(s.Difference, 0) + ISNULL(b.Difference, 0) END
                 FROM VaultCountLines s
                 JOIN VaultCountLines b ON b.VaultCountId = s.VaultCountId AND b.Purity = s.Purity AND b.Kind = 4
                 WHERE s.Kind = 3;
@@ -101,14 +132,20 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             );
 
             // ── A screen's saved lines ────────────────────────────────────────────────────────────────
+            // A key is removed wherever it stands: after a comma, first with others behind it, or alone. The
+            // 22K and 14K bars go entirely; gram altın goes where the screen also shows 24K hurda, because both
+            // become GOLD:24 and the line would otherwise be listed twice.
             migrationBuilder.Sql(
                 """
                 UPDATE PriceScreens
-                SET VisibleAssets = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+                SET VisibleAssets = REPLACE(REPLACE(REPLACE(VisibleAssets, ',"BAR:24"', ''), '"BAR:24",', ''), '["BAR:24"]', '[]')
+                WHERE VisibleAssets LIKE '%"BAR:24"%' AND VisibleAssets LIKE '%"SCRAP:24"%';
+
+                UPDATE PriceScreens
+                SET VisibleAssets = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
                         VisibleAssets,
-                        ',"BAR:22"', ''),
-                        ',"BAR:14"', ''),
-                        '"BAR:24"', '"GOLD:24"'),
+                        ',"BAR:22"', ''), '"BAR:22",', ''), '["BAR:22"]', '[]'),
+                        ',"BAR:14"', ''), '"BAR:14",', ''), '["BAR:14"]', '[]'),
                         '"BAR:', '"GOLD:'),
                         '"SCRAP:', '"GOLD:')
                 WHERE VisibleAssets LIKE '%"BAR:%' OR VisibleAssets LIKE '%"SCRAP:%';
