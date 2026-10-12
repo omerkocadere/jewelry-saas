@@ -73,34 +73,44 @@
        Who owes the shop and whom the shop owes, per register, under the filters above — so
        "atölyelere toplam borcum" is the workshops filter and this line, not a card opened at a time.
        Two lines and never their difference, and never across units: who to call and whom to pay are
-       separate errands, and grams and lira share no scale. The same tones as the rows below. -->
+       separate errands, and grams and lira share no scale. The same tones as the rows below.
+
+       The same dress as the table under it — a `p-card` around a small gridlined `p-table` — and as
+       wide as its figures (`w-fit`): a one-line summary stretched over the page left its label a
+       screen away from its number. A column per register, not a flowing row: with right-aligned
+       chips a lira "Borç" sat under a gram "Alacak". -->
   @if (hasTotals()) {
-    <dl
-      class="bg-content border-surface rounded-border grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 border p-3 text-sm"
+    <p-card
+      class="block w-fit max-w-full"
+      role="group"
       [attr.aria-label]="t('counterparty.totals.label')"
     >
-      <dt class="text-muted-color">{{ t('counterparty.totals.receivable') }}</dt>
-      <dd class="flex flex-wrap justify-end gap-x-3">
-        @for (total of receivables(); track total.unit) {
-          <span class="font-semibold tabular-nums" [class]="balanceTone(total.amount)">
-            {{ total.amount | settlement: total.unit }}
-          </span>
-        } @empty {
-          <span class="text-muted-color">{{ t('counterparty.settled') }}</span>
-        }
-      </dd>
-
-      <dt class="text-muted-color">{{ t('counterparty.totals.payable') }}</dt>
-      <dd class="flex flex-wrap justify-end gap-x-3">
-        @for (total of payables(); track total.unit) {
-          <span class="font-semibold tabular-nums" [class]="balanceTone(-total.amount)">
-            {{ total.amount | settlement: total.unit }}
-          </span>
-        } @empty {
-          <span class="text-muted-color">{{ t('counterparty.settled') }}</span>
-        }
-      </dd>
-    </dl>
+      <p-table [value]="totalSides()" size="small" showGridlines>
+        <ng-template #body let-side>
+          <tr>
+            <td class="text-muted-color">{{ side.label }}</td>
+            @if (side.isSettled) {
+              <td class="text-muted-color text-right" [attr.colspan]="side.cells.length">
+                {{ t('counterparty.settled') }}
+              </td>
+            } @else {
+              @for (cell of side.cells; track cell.unit) {
+                <td
+                  class="text-right font-semibold tabular-nums"
+                  [class]="balanceTone(side.direction * cell.amount)"
+                >
+                  @if (cell.amount > 0) {
+                    {{ cell.amount | settlement: cell.unit }}
+                  } @else {
+                    —
+                  }
+                </td>
+              }
+            }
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
 
   @if (nav.isMobile()) {
