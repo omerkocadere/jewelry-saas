@@ -69,6 +69,7 @@ import {
   type BelowCostLine,
   type BelowCostLoss,
 } from '@shared/pricing';
+import { isApprovalRequired } from '@shared/compliance/approval';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -1523,6 +1524,16 @@ export class PosScreen {
   protected readonly isCompleting = signal(false);
 
   /**
+   * The customer whose fiş the owner must approve, after the server held one. Tied to the customer, so
+   * picking another clears it without an effect; a successful fiş clears it with the draft.
+   */
+  private readonly approvalHeldFor = signal<number | null>(null);
+
+  protected readonly approvalHeld = computed(
+    () => this.approvalHeldFor() !== null && this.approvalHeldFor() === this.draft.customer()?.id,
+  );
+
+  /**
    * The has-gram rate somebody at this counter typed, and nothing else — `null` for every fiş rung up
    * while the feed could speak, which is nearly all of them.
    *
@@ -1657,6 +1668,7 @@ export class PosScreen {
 
     if (!this.canComplete() || this.isCompleting()) return;
 
+    this.approvalHeldFor.set(null);
     this.isCompleting.set(true);
 
     // Outside the `try`: the `catch` has to know which lock the server refused.
@@ -1719,6 +1731,13 @@ export class PosScreen {
       // the owner was being asked about goes with the rate it was worked out at.
       if (recordLapse(this.draft.rateLock, rateLockId, error)) {
         this.belowCost.set(null);
+        return;
+      }
+
+      // The owner has to approve this customer first. No fiş was written and the basket is as it was; the toast
+      // says it once, and this keeps saying it where the seller is looking while the customer waits.
+      if (isApprovalRequired(error)) {
+        this.approvalHeldFor.set(this.draft.customer()?.id ?? null);
         return;
       }
 

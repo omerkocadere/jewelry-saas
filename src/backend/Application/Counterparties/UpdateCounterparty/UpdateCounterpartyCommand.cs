@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.Counterparties;
 
@@ -33,8 +34,12 @@ public sealed record UpdateCounterpartyCommand(
     IReadOnlyList<int>? TagIds
 ) : ICommand, ITenantScoped, ICounterpartyCardFields;
 
-internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : ICommandHandler<UpdateCounterpartyCommand>
+internal sealed class UpdateCounterpartyCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IComplianceScreening screening,
+    ILogger<UpdateCounterpartyCommandHandler> logger
+) : ICommandHandler<UpdateCounterpartyCommand>
 {
     public async Task<Result> Handle(UpdateCounterpartyCommand request, CancellationToken cancellationToken)
     {
@@ -56,11 +61,21 @@ internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext con
         if (
             phoneNumber is not null
             && phoneNumber != counterparty.PhoneNumber
-            && await context.Counterparties.AnyAsync(c => c.Id != request.Id && c.PhoneNumber == phoneNumber, cancellationToken)
+            && await context.Counterparties.AnyAsync(
+                c => c.Id != request.Id && c.PhoneNumber == phoneNumber,
+                cancellationToken
+            )
         )
         {
             return Result.Failure(CounterpartyErrors.PhoneAlreadyExists(phoneNumber));
         }
+
+        // Who the card is — its name and its numbers — is what the screening reads; nothing else on the form changes it.
+        // A box nobody typed in is "" on the form and null on a card that never had one: not a change of who it is.
+        var identityChanged =
+            counterparty.FullName != request.FullName.Trim()
+            || NumberOf(counterparty.NationalId) != NumberOf(request.NationalId)
+            || NumberOf(counterparty.TaxNumber) != NumberOf(request.TaxNumber);
 
         counterparty.FullName = request.FullName.Trim();
         counterparty.Type = request.Type;
@@ -74,14 +89,30 @@ internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext con
         counterparty.City = request.City?.Trim();
         counterparty.Notes = request.Notes?.Trim();
 
-        var tagsApplied = await CounterpartyTagAssignment.ApplyAsync(context, counterparty, request.TagIds, cancellationToken);
+        var tagsApplied = await CounterpartyTagAssignment.ApplyAsync(
+            context,
+            counterparty,
+            request.TagIds,
+            cancellationToken
+        );
         if (tagsApplied.IsFailure)
             return tagsApplied;
 
         await context.SaveChangesAsync(cancellationToken);
 
+        if (identityChanged)
+            await CardScreening.ScreenQuietlyAsync(
+                screening,
+                logger,
+                currentUser.TenantId!.Value,
+                counterparty.Id,
+                cancellationToken
+            );
+
         return Result.Success();
     }
+
+    private static string? NumberOf(string? raw) => string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
 
     /// <summary>Whether this user may move the card to <paramref name="role"/>. An unchanged role always passes.</summary>
     /// <remarks>

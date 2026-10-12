@@ -9,6 +9,7 @@ using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
+using KuyumSmart.Infrastructure.Services.Compliance;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Marketplace;
@@ -84,6 +85,7 @@ public static class DependencyInjection
         services.AddAiStudioInfrastructure(configuration);
         services.AddMarketplaceInfrastructure();
         services.AddInvoicingInfrastructure();
+        services.AddComplianceInfrastructure();
 
         return services;
     }

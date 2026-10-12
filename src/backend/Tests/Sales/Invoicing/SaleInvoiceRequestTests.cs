@@ -13,6 +13,7 @@ using KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.RefreshSaleInvoice;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
@@ -230,7 +231,8 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         decimal? share = null,
         decimal? vat = null,
         InvoicingMode? confirmed = null,
-        bool allowLive = false
+        bool allowLive = false,
+        FakeScreening? screening = null
     )
     {
         var user = asUser ?? shop.Owner;
@@ -241,7 +243,8 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             SettingsOf(db, allowLive),
             Reader(db, user),
             new SaleInvoiceBadges(db, user),
-            user
+            user,
+            screening ?? FakeScreening.Passing()
         ).Handle(new IssueSaleInvoiceCommand(fisId, mode, share, vat), CancellationToken.None);
     }
 
@@ -286,6 +289,26 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await using var db = fixture.CreateContext(shop.Owner);
         return await db.Invoices.AsNoTracking().SingleAsync();
+    }
+
+    [RequiresDockerFact]
+    public async Task AnInvoiceForAHeldCustomer_GetsApprovalRequired_AndNothingIsSent()
+    {
+        var shop = await ShopAsync();
+        var fis = await SoldAsync(shop);
+        var payFlex = new FakePayFlex();
+        var screening = FakeScreening.Holding();
+
+        var issued = await IssuedAsync(shop, fis, payFlex: payFlex, screening: screening);
+
+        Assert.Equal(ComplianceErrors.ApprovalRequired, issued.Error);
+        Assert.Equal(
+            [(shop.Owner.TenantId!.Value, shop.CounterpartyId, ScreeningTrigger.InvoiceIssue)],
+            screening.Calls
+        );
+        Assert.Empty(payFlex.Sent);
+        await using var db = fixture.CreateContext(shop.Owner);
+        Assert.False(await db.Invoices.AnyAsync());
     }
 
     [RequiresDockerFact]

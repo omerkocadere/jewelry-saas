@@ -25,4 +25,10 @@ public enum NotificationType
 
     /// <summary>The sending side took a pending transfer back; the value is in the source drawer again.</summary>
     VaultTransferCancelled,
+
+    /// <summary>A card matched the freeze list and waits for the owner. Owners only; the text names no list.</summary>
+    ComplianceReviewRequested,
+
+    /// <summary>MASAK could not be reached; sales went on against the last list held.</summary>
+    ComplianceListUnavailable,
 }

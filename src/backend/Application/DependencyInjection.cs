@@ -70,6 +70,13 @@ public static class DependencyInjection
         services.AddScoped<PriceScreens.Common.PriceScreenSheet>();
         services.AddScoped<PriceScreens.Common.PriceScreenQuotes>();
 
+        services.AddSingleton<Compliance.FreezeList.FreezeListIndexCache>();
+        services.AddScoped<Compliance.FreezeList.FreezeListRefresher>();
+        services.AddScoped<Compliance.FreezeList.OpenRelationshipRescan>();
+        services.AddScoped<Notifications.Common.TenantOwnerNotifier>();
+        services.AddScoped<Compliance.Common.ComplianceNotifier>();
+        services.AddScoped<Compliance.Common.IComplianceScreening, Compliance.FreezeList.FreezeListScreener>();
+
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

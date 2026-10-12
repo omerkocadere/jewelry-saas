@@ -6,8 +6,8 @@ using KuyumSmart.Application.Stores.DeleteStore;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
@@ -54,6 +54,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         public string this[Error error] => error.DeveloperMessage;
         public string this[string key, string fallback] => this[key];
         public string this[string key] => key == StoreKasa.NameKey ? "{0} Kasası" : key;
+
         public string Format(string key, params ReadOnlySpan<object?> args) => key;
     }
 
@@ -89,7 +90,12 @@ public class StoreKasaTests(SqlServerFixture fixture)
         bank.TenantId = Tenant;
         db.Vaults.AddRange(avcilarKasa, kadikoyKasa, bank);
 
-        var counterparty = new Counterparty { TenantId = Tenant, FullName = "Mehmet Demir", Type = CounterpartyType.Individual };
+        var counterparty = new Counterparty
+        {
+            TenantId = Tenant,
+            FullName = "Mehmet Demir",
+            Type = CounterpartyType.Individual,
+        };
         db.Counterparties.Add(counterparty);
         await db.SaveChangesAsync();
 
@@ -105,7 +111,12 @@ public class StoreKasaTests(SqlServerFixture fixture)
             kadikoyKasa.Id,
             bank.Id,
             counterparty.Id,
-            new FakeCurrentUser { Role = seller.Role, UserId = seller.UserId, StoreId = avcilar.Id }
+            new FakeCurrentUser
+            {
+                Role = seller.Role,
+                UserId = seller.UserId,
+                StoreId = avcilar.Id,
+            }
         );
     }
 
@@ -131,7 +142,10 @@ public class StoreKasaTests(SqlServerFixture fixture)
         new(
             new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(fixture.ConnectionString)
-                .AddInterceptors(new TenantEntityInterceptor(user), new SoftDeleteInterceptor(TimeProvider.System, user))
+                .AddInterceptors(
+                    new TenantEntityInterceptor(user),
+                    new SoftDeleteInterceptor(TimeProvider.System, user)
+                )
                 .Options,
             user
         );
@@ -144,7 +158,8 @@ public class StoreKasaTests(SqlServerFixture fixture)
             context,
             user,
             new VaultPosting(context),
-            new FixedTimeProvider(Morning)
+            new FixedTimeProvider(Morning),
+            FakeScreening.Passing()
         );
 
         return await handler.Handle(
@@ -167,7 +182,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         return await db
-            .VaultBalances.Where(b => b.VaultId == vaultId && b.Kind == ValuableKind.Cash && b.Currency == SettlementUnit.TRY)
+            .VaultBalances.Where(b =>
+                b.VaultId == vaultId && b.Kind == ValuableKind.Cash && b.Currency == SettlementUnit.TRY
+            )
             .Select(b => b.Quantity)
             .SingleOrDefaultAsync();
     }
@@ -242,7 +259,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
         {
             await using (var db = fixture.CreateContext())
             {
-                await db.Vaults.Where(v => v.Id == shop.BankId).ExecuteUpdateAsync(s => s.SetProperty(v => v.IsActive, false));
+                await db
+                    .Vaults.Where(v => v.Id == shop.BankId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.IsActive, false));
             }
 
             var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.BankId, 40_000m);
@@ -271,7 +290,8 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 context,
                 user,
                 new VaultPosting(context),
-                new FixedTimeProvider(Morning)
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing()
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.CounterpartyId,
@@ -319,7 +339,8 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 context,
                 user,
                 new VaultPosting(context),
-                new FixedTimeProvider(Morning)
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing()
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.CounterpartyId,
@@ -459,7 +480,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            Assert.True((await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 5_000m)).IsSuccess);
+            Assert.True(
+                (await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 5_000m)).IsSuccess
+            );
 
             var admin = new FakeCurrentUser();
             await using var context = SoftDeletingContext(admin);

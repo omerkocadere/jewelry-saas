@@ -1,8 +1,10 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -71,13 +73,11 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IComplianceScreening screening
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
-    public async Task<Result<int>> Handle(
-        PostCurrentAccountEntryCommand request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<int>> Handle(PostCurrentAccountEntryCommand request, CancellationToken cancellationToken)
     {
         if (!request.EntryType.IsPostableByHand())
             return Result.Failure<int>(CurrentAccountErrors.EntryTypeNotPostable(request.EntryType));
@@ -111,9 +111,29 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         // A supplier's account is posted to by those who may read it — see CounterpartyAccess. To a
         // seller the card is not there, which is also the answer for one that does not exist.
-        var visible = await CounterpartyAccess.EnsureVisibleAsync(context, currentUser, request.CounterpartyId, cancellationToken);
+        var visible = await CounterpartyAccess.EnsureVisibleAsync(
+            context,
+            currentUser,
+            request.CounterpartyId,
+            cancellationToken
+        );
         if (visible.IsFailure)
             return Result.Failure<int>(visible.Error);
+
+        // Money taken from or paid to a listed person is what 6415 md. 13/1 and 13/5 forbid, so it is held for the owner
+        // like a fiş. A correction and an opening balance move none and are the owner's own bookkeeping. Out here, not in
+        // WriteAsync: the screening may ask MASAK, and the transaction below is replayed on a transient fault.
+        if (request.EntryType is CurrentAccountEntryType.Collection or CurrentAccountEntryType.Payment)
+        {
+            var verdict = await screening.ScreenAsync(
+                currentUser.TenantId!.Value,
+                request.CounterpartyId,
+                ScreeningTrigger.CurrentAccountEntry,
+                cancellationToken
+            );
+            if (verdict.Held)
+                return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
+        }
 
         return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
     }

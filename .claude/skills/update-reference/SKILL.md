@@ -86,6 +86,7 @@ are not references — propose deleting them.
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
 | `exchange-rates/EXCHANGE-RATE-CONTRACT.md` | `ExchangeRates` writer contract: source/symbol mapping, kg→gram exception |
 | `price-screens/PRICE-SCREENS.md` | TV price screens: pairing, the screen's own identity, board composition, currency consent |
+| `compliance/MASAK-KVKK.md` | MASAK and KVKK duties for a jeweller, what the platform does about them (the freeze-list screening is built), and what it deliberately does not |
 
 ## After a change
 

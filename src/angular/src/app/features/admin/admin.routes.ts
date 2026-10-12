@@ -72,6 +72,12 @@ export const adminRoutes: Routes = [
           import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),
         title: 'tenantSettings',
       },
+      // Cards that matched MASAK's freeze list, for the owner to decide. A counter's concern, so Core.
+      {
+        path: 'compliance',
+        loadChildren: () =>
+          import('@features/compliance/compliance.routes').then((m) => m.complianceRoutes),
+      },
     ],
   },
 ];

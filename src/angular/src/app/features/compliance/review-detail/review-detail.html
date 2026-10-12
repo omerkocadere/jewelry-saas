@@ -1,0 +1,175 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('compliance.reviewTitle')" backTo="/admin/compliance" />
+
+  @if (matchResource.status() === 'error') {
+    <app-load-error [message]="loadError()" (retry)="retry()" />
+  } @else if (matchResource.isLoading() && !match()) {
+    <!-- Loading is its own state: neither the page nor an empty one while the review is on its way. -->
+    <div class="flex flex-col gap-3">
+      <p-skeleton height="2rem" width="60%" />
+      <p-skeleton height="10rem" />
+      <p-skeleton height="14rem" />
+    </div>
+  } @else if (match(); as m) {
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p-tag [value]="t(statusLabel[m.status])" [severity]="statusSeverity[m.status]" />
+      <span class="text-sm">{{ t(kindLabel[m.kind]) }}</span>
+      <span class="text-muted-color text-sm">{{ m.firstSeenAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+    </div>
+
+    @if (m.status === 'Superseded') {
+      <p-message severity="info" class="block w-full">{{
+        t('compliance.supersededNote')
+      }}</p-message>
+    }
+
+    <!-- One under the other on a phone, side by side from `lg`: the owner compares them line by line. -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <p-card [header]="t('compliance.card')">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt class="text-muted-color">{{ t('compliance.field.name') }}</dt>
+          <dd class="break-words">{{ m.card.fullName }}</dd>
+          @if (m.card.nationalId) {
+            <dt class="text-muted-color">{{ t('counterparty.nationalId') }}</dt>
+            <dd>{{ m.card.nationalId }}</dd>
+          }
+          @if (m.card.taxNumber) {
+            <dt class="text-muted-color">{{ t('counterparty.taxNumber') }}</dt>
+            <dd>{{ m.card.taxNumber }}</dd>
+          }
+          @if (m.card.city) {
+            <dt class="text-muted-color">{{ t('compliance.field.city') }}</dt>
+            <dd>{{ m.card.city }}</dd>
+          }
+        </dl>
+      </p-card>
+
+      <p-card [header]="t('compliance.entry')">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt class="text-muted-color">{{ t('compliance.field.section') }}</dt>
+          <dd>{{ t(sectionLabel[m.entry.section]) }}</dd>
+          <dt class="text-muted-color">{{ t('compliance.field.name') }}</dt>
+          <dd class="break-words">{{ m.entry.fullName }}</dd>
+          @if (m.entry.otherNames) {
+            <dt class="text-muted-color">{{ t('compliance.field.otherNames') }}</dt>
+            <dd class="break-words">{{ m.entry.otherNames }}</dd>
+          }
+          @if (m.entry.identityText) {
+            <dt class="text-muted-color">{{ t('compliance.field.identity') }}</dt>
+            <dd class="break-words">{{ m.entry.identityText }}</dd>
+          }
+          @if (m.entry.birthDate) {
+            <dt class="text-muted-color">{{ t('compliance.field.birthDate') }}</dt>
+            <dd>{{ m.entry.birthDate }}</dd>
+          }
+          @if (m.entry.birthPlace) {
+            <dt class="text-muted-color">{{ t('compliance.field.birthPlace') }}</dt>
+            <dd>{{ m.entry.birthPlace }}</dd>
+          }
+          @if (m.entry.nationality) {
+            <dt class="text-muted-color">{{ t('compliance.field.nationality') }}</dt>
+            <dd>{{ m.entry.nationality }}</dd>
+          }
+          @if (m.entry.motherName) {
+            <dt class="text-muted-color">{{ t('compliance.field.motherName') }}</dt>
+            <dd>{{ m.entry.motherName }}</dd>
+          }
+          @if (m.entry.fatherName) {
+            <dt class="text-muted-color">{{ t('compliance.field.fatherName') }}</dt>
+            <dd>{{ m.entry.fatherName }}</dd>
+          }
+          @if (m.entry.organization) {
+            <dt class="text-muted-color">{{ t('compliance.field.organization') }}</dt>
+            <dd class="break-words">{{ m.entry.organization }}</dd>
+          }
+          @if (m.entry.decision) {
+            <dt class="text-muted-color">{{ t('compliance.field.decision') }}</dt>
+            <dd class="break-words">{{ m.entry.decision }}</dd>
+          }
+        </dl>
+      </p-card>
+    </div>
+
+    @if (m.status === 'Pending') {
+      <p-card [header]="t('compliance.decide.title')">
+        <form id="decisionForm" [formRoot]="decisionForm" class="flex flex-col gap-3">
+          <p class="text-sm">{{ t('compliance.decide.help') }}</p>
+
+          <span id="decisionLabel" class="sr-only">{{ t('compliance.decide.title') }}</span>
+          <p-selectbutton
+            [options]="decisionOptions()"
+            optionLabel="label"
+            optionValue="value"
+            ariaLabelledBy="decisionLabel"
+            [formField]="decisionForm.decision"
+          />
+          <app-field-error [field]="decisionForm.decision" [label]="t('compliance.decide.title')" />
+
+          <label for="reason" class="text-sm">{{ t('compliance.decide.reason') }}</label>
+          <textarea
+            pTextarea
+            id="reason"
+            rows="3"
+            fluid
+            [formField]="decisionForm.reason"
+          ></textarea>
+          <app-field-error [field]="decisionForm.reason" [label]="t('compliance.decide.reason')" />
+
+          <app-field-error [field]="decisionForm" />
+
+          <!-- Stuck to the bottom of the screen on a phone: the form is long and the button is the point of it. -->
+          <div class="bg-content sticky bottom-0 -mx-1 px-1 py-2 sm:static sm:mx-0 sm:px-0">
+            <button
+              pButton
+              type="submit"
+              class="w-full sm:w-auto"
+              [disabled]="decisionForm().submitting()"
+            >
+              <i
+                [class]="decisionForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+                aria-hidden="true"
+              ></i>
+              <span>{{ t('compliance.decide.submit') }}</span>
+            </button>
+          </div>
+        </form>
+      </p-card>
+    } @else {
+      @if (m.decision; as d) {
+        <p class="text-sm">
+          {{
+            t('compliance.decidedBy', {
+              name: d.decidedByFullName,
+              at: (d.decidedAt | date: 'dd.MM.yyyy HH:mm'),
+            })
+          }}
+          @if (d.reason) {
+            — {{ d.reason }}
+          }
+        </p>
+      }
+
+      @if (m.duties; as duty) {
+        <p-message severity="error" class="block w-full">
+          <ul class="flex list-disc flex-col gap-1 ps-4">
+            <li>{{ t('compliance.duty.noTransaction') }}</li>
+            @if (duty.reportImmediately) {
+              <li>{{ t('compliance.duty.reportImmediately') }}</li>
+            } @else if (duty.reportBy) {
+              <li>
+                {{ t('compliance.duty.reportBy', { date: (duty.reportBy | date: 'dd.MM.yyyy') }) }}
+              </li>
+            }
+            @if (duty.reportClaimsWithin30Days) {
+              <li>{{ t('compliance.duty.claims30Days') }}</li>
+            }
+            @if (duty.cashPaymentsForbidden) {
+              <li>{{ t('compliance.duty.noCash') }}</li>
+            }
+            <li>{{ t('compliance.duty.confidential') }}</li>
+          </ul>
+        </p-message>
+      }
+    }
+  }
+</div>

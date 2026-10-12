@@ -34,14 +34,10 @@ public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason) : Notifica
 /// <para>A fiş is only ever invoiced by a button, so the run has one thing to say of one: PayFlex took its invoice in and
 /// refused it afterwards, when nobody was looking at the fiş.</para>
 /// </remarks>
-public sealed class InvoicingNotifier(
-    IApplicationDbContext context,
-    IUserManager userManager,
-    INotificationEventBus bus
-)
+public sealed class InvoicingNotifier(TenantOwnerNotifier owners)
 {
     public Task NotInvoicedAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken) =>
-        NotifyAsync(
+        owners.NotifyAsync(
             tenantId,
             NotificationType.OrderNotInvoiced,
             invoice.Id,
@@ -57,35 +53,11 @@ public sealed class InvoicingNotifier(
         );
 
     public Task AutoIssueHaltedAsync(int tenantId, AutoIssueHalt reason, CancellationToken cancellationToken) =>
-        NotifyAsync(
+        owners.NotifyAsync(
             tenantId,
             NotificationType.AutoInvoicingHalted,
             (int)reason,
             new AutoInvoicingHaltedPayload(reason),
             cancellationToken
         );
-
-    private async Task NotifyAsync(
-        int tenantId,
-        NotificationType type,
-        int referenceId,
-        NotificationPayload payload,
-        CancellationToken cancellationToken
-    )
-    {
-        var admins = userManager.GetUserIdsByRoleQueryable(Roles.TenantAdmin);
-        var recipients = await context
-            .Users.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(u => u.TenantId == tenantId && admins.Contains(u.Id))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
-        if (recipients.Count == 0)
-            return;
-
-        var rows = NotificationFanout.Rows(recipients, type, referenceId, payload, tenantId);
-        context.Notifications.AddRange(rows);
-        await context.SaveChangesAsync(cancellationToken);
-
-        NotificationFanout.Publish(bus, rows);
-    }
 }

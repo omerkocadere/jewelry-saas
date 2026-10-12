@@ -1,0 +1,467 @@
+using System.Threading.Channels;
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Compliance.Common;
+using KuyumSmart.Application.Compliance.FreezeList;
+using KuyumSmart.Application.Notifications.Common;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Compliance;
+using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using static KuyumSmart.Tests.TestSupport.FakeFreezeListSource;
+
+namespace KuyumSmart.Tests.Compliance;
+
+[Collection(SqlServerCollection.Name)]
+public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
+{
+    private const string ListedNationalId = "12345678901";
+    private const string ListedTaxNumber = "0471903308";
+
+    private static readonly DateTimeOffset Start = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
+
+    private readonly FakeFreezeListSource _source = new();
+    private readonly ManualTimeProvider _clock = new(Start);
+    private readonly FreezeListIndexCache _cache = new();
+    private int _shop;
+    private int _owner;
+
+    private sealed class SilentBus : INotificationEventBus
+    {
+        public ChannelReader<NotificationSseEvent> Subscribe(int userId) => throw new NotSupportedException();
+
+        public void Unsubscribe(int userId, ChannelReader<NotificationSseEvent> reader) =>
+            throw new NotSupportedException();
+
+        public void Publish(int userId, NotificationSseEvent evt) { }
+    }
+
+    private static IReadOnlyList<FreezeListRecord> TheList() =>
+        [
+            Row(1, "AHMET ÖRNEK", $"{ListedNationalId}/{ListedTaxNumber}"),
+            Row(2, "ORNEK KURUM"),
+            .. Enumerable.Range(3, 8).Select(i => Row(i, $"KISI {i} SOYAD")),
+        ];
+
+    public async Task InitializeAsync()
+    {
+        await FreezeListRefresherTests.ResetAsync(fixture);
+        _source.Answer = TheList();
+        await using (var db = fixture.CreateContext())
+            await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
+
+        _shop = await ShopSeed.ShopAsync(fixture);
+        _owner = await ShopSeed.UserAsync(fixture, _shop, Roles.TenantAdmin);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private FreezeListRefresher Refresher(ApplicationDbContext db) =>
+        new(db, _source, _clock, Options.Create(new FreezeListOptions()), NullLogger<FreezeListRefresher>.Instance);
+
+    private FreezeListScreener Screener(ApplicationDbContext db) =>
+        new(
+            db,
+            Refresher(db),
+            _cache,
+            new ComplianceNotifier(db, new TenantOwnerNotifier(db, new RoleQueries(db), new SilentBus())),
+            _clock,
+            Options.Create(new FreezeListOptions())
+        );
+
+    private async Task<ScreeningVerdict> ScreenAsync(
+        int counterpartyId,
+        ScreeningTrigger trigger = ScreeningTrigger.SaleCompletion,
+        int? tenantId = null
+    )
+    {
+        await using var db = fixture.CreateContext();
+        return await Screener(db).ScreenAsync(tenantId ?? _shop, counterpartyId, trigger, CancellationToken.None);
+    }
+
+    private async Task<int> CardAsync(string name, string? nationalId, int? tenantId = null)
+    {
+        await using var db = fixture.CreateContext();
+        var card = new Counterparty
+        {
+            TenantId = tenantId ?? _shop,
+            FullName = name,
+            Type = CounterpartyType.Individual,
+            NationalId = nationalId,
+        };
+        db.Counterparties.Add(card);
+        await db.SaveChangesAsync();
+        return card.Id;
+    }
+
+    private async Task<List<FreezeListMatch>> MatchesAsync(int? tenantId = null)
+    {
+        await using var db = fixture.CreateContext();
+        var tenant = tenantId ?? _shop;
+        return await db
+            .FreezeListMatches.IgnoreQueryFilters()
+            .Where(m => m.TenantId == tenant)
+            .OrderBy(m => m.Id)
+            .ToListAsync();
+    }
+
+    private async Task<List<FreezeListScreening>> ScreeningsAsync(int? tenantId = null)
+    {
+        await using var db = fixture.CreateContext();
+        var tenant = tenantId ?? _shop;
+        return await db
+            .FreezeListScreenings.IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenant)
+            .OrderBy(s => s.Id)
+            .ToListAsync();
+    }
+
+    private async Task<List<Notification>> OwnersNotificationsAsync()
+    {
+        await using var db = fixture.CreateContext();
+        return await db
+            .Notifications.IgnoreQueryFilters()
+            .Where(n => n.RecipientUserId == _owner)
+            .OrderBy(n => n.Id)
+            .ToListAsync();
+    }
+
+    private async Task DecideAsync(int matchId, FreezeListMatchDecision decision, string? reason = null)
+    {
+        await using var db = fixture.CreateContext();
+        var match = await db.FreezeListMatches.IgnoreQueryFilters().SingleAsync(m => m.Id == matchId);
+        var decided = match.Decide(decision, reason, 11, "Ayşe Sahip", _clock.GetUtcNow());
+        Assert.True(decided.IsSuccess);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        await using var db = fixture.CreateContext();
+        await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
+    }
+
+    [RequiresDockerFact]
+    public async Task AClearCard_IsNotHeld_AndTheScreeningIsRecorded()
+    {
+        var veli = await CardAsync("Veli Toprak", "99999999999");
+
+        var verdict = await ScreenAsync(veli);
+
+        Assert.False(verdict.Held);
+        var screening = Assert.Single(await ScreeningsAsync());
+        Assert.Equal(_shop, screening.TenantId);
+        Assert.Equal(ScreeningTrigger.SaleCompletion, screening.Trigger);
+        Assert.False(screening.Held);
+        await using var db = fixture.CreateContext();
+        Assert.Equal(await db.FreezeListVersions.MaxAsync(v => v.Id), screening.VersionId);
+        Assert.Empty(await MatchesAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task ANumberHit_OpensAPendingReview_HoldsTheSale_AndTellsTheOwner()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var match = Assert.Single(await MatchesAsync());
+        Assert.Equal(FreezeListMatchStatus.Pending, match.Status);
+        Assert.Equal(FreezeListMatchKind.Number, match.Kind);
+        Assert.Equal(1, match.EntrySourceNumber);
+        Assert.Equal("AHMET ÖRNEK", match.EntryFullName);
+        var told = Assert.Single(await OwnersNotificationsAsync());
+        Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
+        Assert.Equal(match.Id, told.ReferenceId);
+    }
+
+    [RequiresDockerFact]
+    public async Task ScreeningAgain_DoesNotOpenASecondReview_NorTellTheOwnerAgain()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+
+        await ScreenAsync(ahmet);
+        var second = await ScreenAsync(ahmet);
+
+        Assert.True(second.Held);
+        Assert.Single(await MatchesAsync());
+        Assert.Single(await OwnersNotificationsAsync());
+        var screenings = await ScreeningsAsync();
+        Assert.Equal(2, screenings.Count);
+        Assert.All(screenings, s => Assert.True(s.Held));
+    }
+
+    [RequiresDockerFact]
+    public async Task TwoScreeningsAtOnce_OpenOneReview()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+
+        var verdicts = await Task.WhenAll(ScreenAsync(ahmet), ScreenAsync(ahmet));
+
+        Assert.All(verdicts, v => Assert.True(v.Held));
+        Assert.Single(await MatchesAsync());
+        Assert.Single(await OwnersNotificationsAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AFalseMatch_IsRemembered_AndNoLongerHolds()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.False(verdict.Held);
+        Assert.Single(await MatchesAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task ARememberedFalseMatch_IsAskedAgain_WhenTheCardsNameChanges()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        await using (var db = fixture.CreateContext())
+            await db
+                .Counterparties.IgnoreQueryFilters()
+                .Where(c => c.Id == ahmet)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.FullName, "Ahmet Örnekoğlu"));
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal(2, matches.Count);
+        Assert.NotEqual(matches[0].CardFingerprint, matches[1].CardFingerprint);
+        Assert.Equal(FreezeListMatchStatus.Pending, matches[1].Status);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARememberedFalseMatch_IsAskedAgain_WhenTheCardsNumberChanges()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        // The card gains a second number, which the entry lists too: still a hit, but not the card the owner looked at.
+        await using (var db = fixture.CreateContext())
+            await db
+                .Counterparties.IgnoreQueryFilters()
+                .Where(c => c.Id == ahmet)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.TaxNumber, ListedTaxNumber));
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal(2, matches.Count);
+        Assert.NotEqual(matches[0].CardFingerprint, matches[1].CardFingerprint);
+        Assert.Equal(FreezeListMatchStatus.Pending, matches[1].Status);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARememberedFalseMatch_IsAskedAgain_WhenTheListEntryChanges()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        _source.Answer = [TheList()[0] with { BirthDate = "1966" }, .. TheList().Skip(1)];
+        await RefreshAsync();
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal(2, matches.Count);
+        Assert.NotEqual(matches[0].EntryFingerprint, matches[1].EntryFingerprint);
+        Assert.Equal(FreezeListMatchStatus.Pending, matches[1].Status);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARememberedFalseMatch_SurvivesTheListBeingRenumbered()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        // A name is added at the top of MASAK's alphabetical list: every row after it moves down one number.
+        _source.Answer =
+        [
+            Row(1, "AAA YENI KISI"),
+            .. TheList().Select(record => record with { SourceNumber = record.SourceNumber + 1 }),
+        ];
+        await RefreshAsync();
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.False(verdict.Held);
+        Assert.Single(await MatchesAsync());
+    }
+
+    private async Task ChangeCardAsync(int cardId, string? name = null, string? nationalId = null)
+    {
+        await using var db = fixture.CreateContext();
+        await db
+            .Counterparties.IgnoreQueryFilters()
+            .Where(c => c.Id == cardId)
+            .ExecuteUpdateAsync(s =>
+                s.SetProperty(c => c.FullName, c => name ?? c.FullName)
+                    .SetProperty(c => c.NationalId, c => nationalId ?? c.NationalId)
+            );
+    }
+
+    [RequiresDockerFact]
+    public async Task AConfirmedCard_StaysHeld_WhenItsNumberIsChanged_AndTheOwnerIsAskedAgain()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.Confirmed);
+
+        await ChangeCardAsync(ahmet, nationalId: "99999999990");
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal([FreezeListMatchStatus.Confirmed, FreezeListMatchStatus.Pending], matches.Select(m => m.Status));
+        Assert.Equal(2, (await OwnersNotificationsAsync()).Count);
+    }
+
+    [RequiresDockerFact]
+    public async Task AConfirmedCard_IsReleased_WhenItsEntryHasLeftTheList_EvenIfTheCardChanged()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.Confirmed);
+        await ChangeCardAsync(ahmet, nationalId: "99999999990");
+
+        _source.Answer = [.. TheList().Skip(1)];
+        await RefreshAsync();
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.False(verdict.Held);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOldPendingReview_IsSuperseded_WhenTheCardChanges_AndTheNewOneHolds()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+
+        await ChangeCardAsync(ahmet, name: "Ahmet Örnekoğlu");
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal([FreezeListMatchStatus.Superseded, FreezeListMatchStatus.Pending], matches.Select(m => m.Status));
+    }
+
+    [RequiresDockerFact]
+    public async Task APendingReview_IsSuperseded_WhenTheCardNoLongerMatchesAnything()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+
+        await ChangeCardAsync(ahmet, nationalId: "99999999990");
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.False(verdict.Held);
+        Assert.Equal(FreezeListMatchStatus.Superseded, Assert.Single(await MatchesAsync()).Status);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASupersededReview_ComesBack_WhenTheCardIsChangedBack()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await ChangeCardAsync(ahmet, name: "Ahmet Örnekoğlu");
+        await ScreenAsync(ahmet);
+
+        await ChangeCardAsync(ahmet, name: "Ahmet Örnek");
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.True(verdict.Held);
+        var matches = await MatchesAsync();
+        Assert.Equal([FreezeListMatchStatus.Pending, FreezeListMatchStatus.Superseded], matches.Select(m => m.Status));
+    }
+
+    [RequiresDockerFact]
+    public async Task AConfirmedMatch_KeepsHolding_UntilTheEntryLeavesTheList()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.Confirmed);
+        Assert.True((await ScreenAsync(ahmet)).Held);
+
+        // Nine rows of ten stay: above the share below which a list is refused as broken.
+        _source.Answer = [.. TheList().Skip(1)];
+        await RefreshAsync();
+        var verdict = await ScreenAsync(ahmet);
+
+        Assert.False(verdict.Held);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnotherShopsCardWithTheSameNumber_IsItsOwnReview()
+    {
+        var otherShop = await ShopSeed.ShopAsync(fixture);
+        var mine = await CardAsync("Ahmet Örnek", ListedNationalId);
+        var theirs = await CardAsync("Ahmet Örnek", ListedNationalId, otherShop);
+        await ScreenAsync(mine);
+        await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
+
+        var verdict = await ScreenAsync(theirs, tenantId: otherShop);
+
+        Assert.True(verdict.Held);
+        var theirMatch = Assert.Single(await MatchesAsync(otherShop));
+        Assert.Equal(FreezeListMatchStatus.Pending, theirMatch.Status);
+        Assert.Equal(FreezeListMatchStatus.FalsePositive, Assert.Single(await MatchesAsync()).Status);
+    }
+
+    [RequiresDockerFact]
+    public async Task AStaleList_TellsTheOwnerOnce_AndStillLetsTheSaleThrough()
+    {
+        var veli = await CardAsync("Veli Toprak", "99999999999");
+        _source.Fail = new HttpRequestException("down");
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        var first = await ScreenAsync(veli);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        var second = await ScreenAsync(veli);
+
+        Assert.False(first.Held);
+        Assert.False(second.Held);
+        var screenings = await ScreeningsAsync();
+        Assert.Equal(2, screenings.Count);
+        Assert.All(screenings, s => Assert.True(s.ListWasStale));
+        var told = Assert.Single(await OwnersNotificationsAsync());
+        Assert.Equal(NotificationType.ComplianceListUnavailable, told.Type);
+    }
+
+    [RequiresDockerFact]
+    public async Task AListChangedScreening_DoesNotAskMasak()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        var asked = _source.Calls;
+        _clock.Advance(TimeSpan.FromMinutes(2));
+
+        var verdict = await ScreenAsync(ahmet, ScreeningTrigger.ListChanged);
+
+        Assert.True(verdict.Held);
+        Assert.Equal(asked, _source.Calls);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnUnknownOrDeletedCard_IsClear_AndRecordsNothing()
+    {
+        var verdict = await ScreenAsync(999_999);
+
+        Assert.False(verdict.Held);
+        Assert.Empty(await ScreeningsAsync());
+        Assert.Empty(await MatchesAsync());
+    }
+}

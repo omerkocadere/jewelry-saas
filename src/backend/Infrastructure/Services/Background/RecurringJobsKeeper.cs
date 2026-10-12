@@ -27,6 +27,9 @@ internal sealed class RecurringJobsKeeper(
         // The daily sweep's one immediate run catches credit lots that lapsed while the app was down.
         jobs.Enqueue<CreditExpirySweeper>(sweeper => sweeper.SweepAsync(CancellationToken.None));
 
+        // The freeze list arrives at startup without waiting for the half hour, and the first run screens every open account.
+        jobs.Enqueue<FreezeListRefreshJob>(job => job.RunAsync(CancellationToken.None));
+
         using var timer = new PeriodicTimer(Every);
         do
         {
@@ -56,6 +59,13 @@ internal sealed class RecurringJobsKeeper(
             InvoiceAutoIssueJob.Queue,
             job => job.DispatchAsync(CancellationToken.None),
             InvoiceAutoIssueJob.Schedule
+        );
+
+        // MASAK's freeze list, and the open accounts screened against each new version of it.
+        recurringJobs.AddOrUpdate<FreezeListRefreshJob>(
+            FreezeListRefreshJob.RecurringJobId,
+            job => job.RunAsync(CancellationToken.None),
+            FreezeListRefreshJob.Schedule
         );
     }
 }

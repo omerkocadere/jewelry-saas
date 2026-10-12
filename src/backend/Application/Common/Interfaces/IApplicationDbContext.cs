@@ -4,8 +4,9 @@ using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -56,6 +57,11 @@ public interface IApplicationDbContext
 
     // Customers and their running accounts (cari)
     DbSet<Counterparty> Counterparties { get; }
+    DbSet<FreezeListEntry> FreezeListEntries { get; }
+    DbSet<FreezeListVersion> FreezeListVersions { get; }
+    DbSet<FreezeListStatus> FreezeListStatuses { get; }
+    DbSet<FreezeListScreening> FreezeListScreenings { get; }
+    DbSet<FreezeListMatch> FreezeListMatches { get; }
     DbSet<CounterpartySpecialDate> CounterpartySpecialDates { get; }
     DbSet<CounterpartyMeasurement> CounterpartyMeasurements { get; }
     DbSet<CounterpartyNote> CounterpartyNotes { get; }

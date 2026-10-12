@@ -1,0 +1,159 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('platformFreezeList.title')">
+    <ng-template #actions>
+      <button pButton type="button" [disabled]="refreshing()" (click)="refresh()">
+        <i
+          [class]="refreshing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+          aria-hidden="true"
+        ></i>
+        {{ t('platformFreezeList.refresh') }}
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  @if (overviewResource.status() === 'error') {
+    <app-load-error
+      [message]="t('platformFreezeList.loadError')"
+      (retry)="overviewResource.reload()"
+    />
+  } @else if (overviewResource.isLoading() && !overview()) {
+    <div class="flex flex-col gap-3">
+      <p-skeleton height="9rem" />
+      <p-skeleton height="7rem" />
+    </div>
+  } @else if (overview(); as o) {
+    @if (o.consecutiveFailures > 0) {
+      <p-message severity="warn" icon="pi pi-exclamation-triangle" class="block w-full">
+        {{ t('platformFreezeList.failing', { count: o.consecutiveFailures }) }}
+      </p-message>
+    }
+
+    <!-- Status: one card, a label and its figure per line — phone-first, it is a short list. -->
+    <p-card [header]="t('platformFreezeList.status')">
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt class="text-muted-color">{{ t('platformFreezeList.lastAttempt') }}</dt>
+        <dd>{{ o.lastAttemptAt ? (o.lastAttemptAt | date: 'dd.MM.yyyy HH:mm:ss') : '—' }}</dd>
+        <dt class="text-muted-color">{{ t('platformFreezeList.lastConfirmed') }}</dt>
+        <dd>{{ o.lastConfirmedAt ? (o.lastConfirmedAt | date: 'dd.MM.yyyy HH:mm:ss') : '—' }}</dd>
+        <dt class="text-muted-color">{{ t('platformFreezeList.failures') }}</dt>
+        <dd class="tabular-nums">{{ o.consecutiveFailures }}</dd>
+        @if (o.lastError) {
+          <dt class="text-muted-color">{{ t('platformFreezeList.lastError') }}</dt>
+          <dd class="break-words">{{ o.lastError }}</dd>
+        }
+        <dt class="text-muted-color">{{ t('platformFreezeList.rescanned') }}</dt>
+        <dd class="tabular-nums">{{ o.lastRescannedVersionId ?? '—' }}</dd>
+      </dl>
+    </p-card>
+
+    @if (current(); as c) {
+      <!-- What the list holds now, by the four sections of MASAK's list. -->
+      <p-card [header]="t('platformFreezeList.entries', { count: (c.entryCount | number) })">
+        <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div class="flex flex-col">
+            <dt class="text-muted-color">{{ t(sectionLabel.UnSecurityCouncil) }}</dt>
+            <dd class="text-lg font-semibold tabular-nums">
+              {{ c.unSecurityCouncilCount | number }}
+            </dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="text-muted-color">{{ t(sectionLabel.ForeignRequest) }}</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ c.foreignRequestCount | number }}</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="text-muted-color">{{ t(sectionLabel.Domestic) }}</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ c.domesticCount | number }}</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="text-muted-color">{{ t(sectionLabel.WeaponsOfMassDestruction) }}</dt>
+            <dd class="text-lg font-semibold tabular-nums">
+              {{ c.weaponsOfMassDestructionCount | number }}
+            </dd>
+          </div>
+        </dl>
+      </p-card>
+    }
+
+    <p-card [header]="t('platformFreezeList.versions')">
+      <!-- One bordered box, a row a version: when, how many, and which one (the hash's first characters). -->
+      <ul
+        class="divide-surface border-surface rounded-border flex flex-col divide-y border text-sm"
+      >
+        @for (v of o.versions; track v.id) {
+          <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-3">
+            <span class="tabular-nums">{{ v.fetchedAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+            <span class="tabular-nums">{{ v.entryCount | number }}</span>
+            <code class="text-muted-color">{{ shortHash(v.contentHash) }}</code>
+          </li>
+        } @empty {
+          <li class="p-3">
+            <app-empty-state [message]="t('platformFreezeList.noVersions')" />
+          </li>
+        }
+      </ul>
+    </p-card>
+  }
+
+  <p-card [header]="t('platformFreezeList.search')">
+    <form [formRoot]="searchForm" class="flex flex-col gap-3">
+      <input
+        pInputText
+        type="search"
+        fluid
+        [formField]="searchForm.term"
+        [attr.aria-label]="t('platformFreezeList.search')"
+        [placeholder]="t('platformFreezeList.search')"
+      />
+      <p class="text-muted-color text-sm">{{ t('platformFreezeList.searchHint') }}</p>
+    </form>
+
+    @if (results.status() === 'error') {
+      <app-load-error [message]="t('platformFreezeList.loadError')" (retry)="results.reload()" />
+    } @else if (searched()) {
+      @if (found().length === 0) {
+        <app-empty-state icon="pi pi-search" [message]="t('platformFreezeList.noResults')" />
+      } @else if (nav.isMobile()) {
+        <ul class="mt-3 flex flex-col gap-3">
+          @for (entry of found(); track entry.sourceNumber) {
+            <li
+              class="bg-content border-surface rounded-border flex flex-col gap-1 border p-3 text-sm"
+            >
+              <span class="font-semibold">{{ entry.fullName }}</span>
+              <span class="text-muted-color">{{ sectionText(entry.section) }}</span>
+              @if (entry.identityText) {
+                <span class="break-words">{{ entry.identityText }}</span>
+              }
+              @if (entry.otherNames) {
+                <span class="text-muted-color break-words">{{ entry.otherNames }}</span>
+              }
+              @if (entry.birthDate) {
+                <span class="text-muted-color">{{ entry.birthDate }}</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p-table [value]="found()" size="small" showGridlines stripedRows class="mt-3">
+          <ng-template #header>
+            <tr>
+              <th scope="col">{{ t('compliance.field.name') }}</th>
+              <th scope="col">{{ t('compliance.field.section') }}</th>
+              <th scope="col">{{ t('compliance.field.identity') }}</th>
+              <th scope="col">{{ t('compliance.field.otherNames') }}</th>
+              <th scope="col">{{ t('compliance.field.birthDate') }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-entry>
+            <tr>
+              <td class="font-medium">{{ entry.fullName }}</td>
+              <td>{{ sectionText(entry.section) }}</td>
+              <td class="break-words">{{ entry.identityText }}</td>
+              <td class="break-words">{{ entry.otherNames }}</td>
+              <td>{{ entry.birthDate }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+    }
+  </p-card>
+</div>

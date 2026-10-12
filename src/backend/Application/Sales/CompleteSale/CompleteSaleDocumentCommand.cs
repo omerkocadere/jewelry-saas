@@ -1,9 +1,11 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
@@ -130,6 +132,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     FineGramRates rates,
     Valuer valuer,
     TimeProvider timeProvider,
+    IComplianceScreening screening,
     ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
 {
@@ -137,6 +140,22 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     {
         if (request.Items.Count == 0 && request.Tenders.Count == 0)
             return Result.Failure<int>(SaleErrors.Empty);
+
+        // A fiş that names a customer is screened before anything is written: a match holds the sale for the owner
+        // (6415 md. 13/1 — no transaction with a listed person). Out here, not in WriteDrawerAsync: the screening may
+        // ask MASAK, and the transaction below is replayed on a transient fault. A fiş already written under this lock
+        // is the same request sent again and is answered with that fiş, unscreened — it went through when it was sent.
+        if (request.CounterpartyId is { } counterpartyId && await WrittenUnderLockAsync(cancellationToken) is null)
+        {
+            var verdict = await screening.ScreenAsync(
+                currentUser.TenantId!.Value,
+                counterpartyId,
+                ScreeningTrigger.SaleCompletion,
+                cancellationToken
+            );
+            if (verdict.Held)
+                return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
+        }
 
         // The seal: one has gram rate for the whole fiş, asked once. Every profit figure on the
         // document and on each of its lines is computed against this number, so that the item side and
@@ -224,7 +243,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         }
 
         Task<int?> WrittenUnderLockAsync(CancellationToken ct) =>
-            context.SaleDocuments.Where(d => d.RateLockId == request.RateLockId).Select(d => (int?)d.Id).FirstOrDefaultAsync(ct);
+            context
+                .SaleDocuments.Where(d => d.RateLockId == request.RateLockId)
+                .Select(d => (int?)d.Id)
+                .FirstOrDefaultAsync(ct);
     }
 
     /// <summary>

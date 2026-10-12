@@ -85,6 +85,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             rates,
             new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
+            FakeScreening.Passing(),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 

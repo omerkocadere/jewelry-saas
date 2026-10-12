@@ -1,6 +1,7 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.Counterparties.CreateCounterparty;
 
@@ -34,19 +35,21 @@ public sealed record CreateCounterpartyCommand(
 internal sealed class CreateCounterpartyCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IComplianceScreening screening,
+    ILogger<CreateCounterpartyCommandHandler> logger
 ) : ICommandHandler<CreateCounterpartyCommand, int>
 {
-    public Task<Result<int>> Handle(CreateCounterpartyCommand request, CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(CreateCounterpartyCommand request, CancellationToken cancellationToken)
     {
         // The endpoint admits the counter, which adds the customer in front of it. A supplier's card
         // is not the counter's to make — see CounterpartyAccess.
         if (!CounterpartyAccess.MayAssign(currentUser, request.Role))
-            return Task.FromResult(Result.Failure<int>(CounterpartyErrors.RoleIsSupervised));
+            return Result.Failure<int>(CounterpartyErrors.RoleIsSupervised);
 
         // Two saves: the account needs the customer's IDENTITY id, and a customer without an account
         // is a card the POS cannot check a limit against.
-        return context.ExecuteInTransactionAsync(
+        var created = await context.ExecuteInTransactionAsync(
             async ct =>
             {
                 if (!CounterpartyPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
@@ -86,6 +89,17 @@ internal sealed class CreateCounterpartyCommandHandler(
             },
             cancellationToken
         );
+
+        if (created.IsSuccess)
+            await CardScreening.ScreenQuietlyAsync(
+                screening,
+                logger,
+                currentUser.TenantId!.Value,
+                created.Value,
+                cancellationToken
+            );
+
+        return created;
     }
 
     /// <summary>

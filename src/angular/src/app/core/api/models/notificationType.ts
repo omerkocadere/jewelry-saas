@@ -18,4 +18,6 @@ export const NotificationType = {
   OrderNotInvoiced: 'OrderNotInvoiced',
   AutoInvoicingHalted: 'AutoInvoicingHalted',
   VaultTransferCancelled: 'VaultTransferCancelled',
+  ComplianceReviewRequested: 'ComplianceReviewRequested',
+  ComplianceListUnavailable: 'ComplianceListUnavailable',
 } as const;

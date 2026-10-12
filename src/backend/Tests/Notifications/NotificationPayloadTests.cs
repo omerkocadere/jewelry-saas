@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Notifications.GetList;
@@ -37,6 +38,8 @@ public class NotificationPayloadTests
         "Refused"
     );
     private static readonly AutoInvoicingHaltedPayload Halted = new(AutoIssueHalt.IkasConnection);
+    private static readonly ComplianceReviewPayload Review = new(7);
+    private static readonly ComplianceListUnavailablePayload ListDown = new(DateTimeOffset.UnixEpoch);
 
     /// <summary>One notification of every type, each with the payload a sender would give it.</summary>
     public static TheoryData<NotificationType, NotificationPayload> OfEveryType =>
@@ -51,6 +54,8 @@ public class NotificationPayloadTests
             { NotificationType.VaultTransferCancelled, KasaTransfer },
             { NotificationType.OrderNotInvoiced, RefusedOrder },
             { NotificationType.AutoInvoicingHalted, Halted },
+            { NotificationType.ComplianceReviewRequested, Review },
+            { NotificationType.ComplianceListUnavailable, ListDown },
         };
 
     /// <summary>The serializer every response goes out through, as the app configures it.</summary>
@@ -172,6 +177,11 @@ public class NotificationPayloadTests
         Assert.Equal(
             """{"kind":"AutoInvoicingHalted","reason":"IkasConnection"}""",
             Sent(NotificationType.AutoInvoicingHalted, Halted)
+        );
+        // A review names the one to open and nothing else — no name, no number, no word for why.
+        Assert.Equal(
+            """{"kind":"ComplianceReview","matchId":7}""",
+            Sent(NotificationType.ComplianceReviewRequested, Review)
         );
 
         foreach (

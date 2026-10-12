@@ -31,7 +31,9 @@ public class ModuleGateEndpointFilterTests
     {
         var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser { TenantId = tenantId })
-            .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules, isVip: isVip))
+            .AddSingleton<ISubscriptionStatusService>(
+                new FixedSubscription(AccessLevel.Full, modules: planModules, isVip: isVip)
+            )
             .BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(endpointMetadata), "under test"));
@@ -121,6 +123,8 @@ public class ModuleGateEndpointFilterTests
                 // How the shop invoices — its counter's sales as much as its online orders, so no one module's.
                 "Invoicing",
                 "Notifications",
+                // The platform's copy of MASAK's freeze list: no shop, no plan.
+                "PlatformFreezeList",
                 "ShortCodes",
                 "Stores",
                 "SubscriptionPlans",

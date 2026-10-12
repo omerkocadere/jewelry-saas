@@ -399,6 +399,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
             rates,
             new Valuer(sheet, catalog, rates),
             new FixedTimeProvider(RungAt),
+            FakeScreening.Passing(),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 

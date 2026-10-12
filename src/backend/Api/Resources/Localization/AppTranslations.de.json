@@ -736,5 +736,11 @@
   "Sale.Price.AboveSellerCeiling": "Für diese Position dürfen Sie höchstens {0:N2} {1} zahlen.",
   "Sale.Price.UnlabelledPieceAtZero": "{0} hat keinen Etikettpreis und kann nicht für nichts auf den Beleg. Geben Sie den vereinbarten Preis ein.",
   "Sale.Price.BelowCostNeedsConfirmation": "{0} Position(en) liegen unter dem Wert der Ware für das Geschäft. Zum Fortfahren bestätigen.",
-  "PropertyName.SellerLatitude": "Verhandlungsspielraum"
+  "PropertyName.SellerLatitude": "Verhandlungsspielraum",
+  "Approval.Required": "Für diesen Vorgang ist die Freigabe der Geschäftsleitung erforderlich.",
+  "Compliance.Match.NotFound": "Prüfung {0} wurde nicht gefunden.",
+  "Compliance.Match.AlreadyDecided": "Über diese Prüfung wurde bereits entschieden.",
+  "Compliance.Review.Impersonating": "Diese Ansicht kann in einer übernommenen Sitzung nicht geöffnet werden.",
+  "PropertyName.DecisionReason": "Begründung",
+  "Compliance.Match.Superseded": "Diese Prüfung gilt nicht mehr: Die Karte oder der Listeneintrag hat sich inzwischen geändert."
 }

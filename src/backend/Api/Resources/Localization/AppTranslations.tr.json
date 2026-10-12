@@ -736,5 +736,11 @@
   "Sale.Price.AboveSellerCeiling": "Bu satırda en fazla {0:N2} {1} verebilirsin.",
   "Sale.Price.UnlabelledPieceAtZero": "{0} için etiket fiyatı yok; fişe sıfır fiyatla giremez. Anlaşılan fiyatı yaz.",
   "Sale.Price.BelowCostNeedsConfirmation": "Mağazanın zararına giden {0} satır var. Devam etmek için onayla.",
-  "PropertyName.SellerLatitude": "Pazarlık payı"
+  "PropertyName.SellerLatitude": "Pazarlık payı",
+  "Approval.Required": "Bu işlem için yönetici onayı gerekiyor.",
+  "Compliance.Match.NotFound": "{0} numaralı inceleme bulunamadı.",
+  "Compliance.Match.AlreadyDecided": "Bu inceleme için karar zaten verildi.",
+  "Compliance.Review.Impersonating": "Bu ekran başka bir kullanıcının oturumundayken açılamaz.",
+  "PropertyName.DecisionReason": "Gerekçe",
+  "Compliance.Match.Superseded": "Bu inceleme artık geçerli değil: kart ya da liste kaydı sonradan değişti."
 }

@@ -187,7 +187,17 @@ public class OpenApiContractTests
         var shapes = discriminator["mapping"]!
             .AsObject()
             .ToDictionary(kind => kind.Key, kind => kind.Value!.GetValue<string>());
-        Assert.Equal(["AutoInvoicingHalted", "InvoiceNotIssued", "Transfer", "VaultTransfer"], shapes.Keys.Order());
+        Assert.Equal(
+            [
+                "AutoInvoicingHalted",
+                "ComplianceListUnavailable",
+                "ComplianceReview",
+                "InvoiceNotIssued",
+                "Transfer",
+                "VaultTransfer",
+            ],
+            shapes.Keys.Order()
+        );
         Assert.Equal(
             shapes.Values.Order(),
             union["anyOf"]!.AsArray().Select(shape => shape!["$ref"]!.GetValue<string>()).Order()
@@ -227,5 +237,9 @@ public class OpenApiContractTests
             "null",
             notInvoiced["properties"]!["saleDocumentId"]!["type"]!.AsArray().Select(type => type!.GetValue<string>())
         );
+
+        // A review names the one to open and nothing else: no name, no number, no word for why.
+        var review = await SchemaAsync("NotificationPayloadComplianceReviewPayload");
+        Assert.Equal(["matchId"], Required(review));
     }
 }

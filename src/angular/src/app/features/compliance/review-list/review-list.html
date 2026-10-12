@@ -1,0 +1,153 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('compliance.title')"
+    [subtitle]="t('compliance.subtitle')"
+    tagline
+    stackUntil="never"
+  >
+    <ng-template #actions>
+      <!-- Icon-only: a refresh is a corner icon beside the title, not the one thing this screen is for. -->
+      <button
+        pButton
+        type="button"
+        iconOnly
+        severity="secondary"
+        [text]="true"
+        [disabled]="refreshing()"
+        [attr.aria-label]="t('compliance.refreshList')"
+        (click)="refresh()"
+      >
+        <i [class]="refreshing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"></i>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  @if (state(); as s) {
+    @if (s.unavailable) {
+      <p-message severity="warn" icon="pi pi-exclamation-triangle" class="block w-full">
+        {{
+          t('compliance.listUnavailable', {
+            at: s.lastConfirmedAt ? (s.lastConfirmedAt | date: 'dd.MM.yyyy HH:mm') : '—',
+          })
+        }}
+      </p-message>
+    } @else if (s.lastConfirmedAt) {
+      <p class="text-muted-color text-sm">
+        {{
+          t('compliance.listConfirmedAt', { at: (s.lastConfirmedAt | date: 'dd.MM.yyyy HH:mm') })
+        }}
+      </p>
+    }
+  }
+
+  <span id="reviewViewLabel" class="sr-only">{{ t('compliance.title') }}</span>
+  <p-selectbutton
+    [options]="viewOptions()"
+    optionLabel="label"
+    optionValue="value"
+    size="small"
+    [allowEmpty]="false"
+    ariaLabelledBy="reviewViewLabel"
+    [(ngModel)]="view"
+  />
+
+  <!-- Three states, never two: a list that failed to load is not an empty one, so the error stands where the
+       list would, and "no reviews waiting" is never said under it. -->
+  @if (table.status() === 'error') {
+    <app-load-error [message]="loadError()" (retry)="table.reload()" />
+  } @else if (nav.isMobile()) {
+    <!-- ── Phone: a card per review — who, what kind of match, and when ──────────────────── -->
+    <div class="flex flex-col gap-3">
+      @for (row of rows(); track row.id) {
+        <a
+          [routerLink]="['/admin/compliance', row.id]"
+          class="bg-content border-surface hover:bg-emphasis rounded-border flex w-full flex-col gap-2 border p-3 text-left transition-colors"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <span class="truncate font-semibold">{{ row.counterpartyName }}</span>
+            <i class="pi pi-chevron-right text-muted-color mt-1 shrink-0" aria-hidden="true"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <p-tag [value]="statusText(row.status)" [severity]="statusSeverity(row.status)" />
+            <span>{{ kindText(row.kind) }}</span>
+            <span class="text-muted-color">{{ row.firstSeenAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+          </div>
+        </a>
+      }
+    </div>
+
+    @if (isEmpty()) {
+      <app-empty-state icon="pi pi-check-circle" [message]="t('compliance.empty')" />
+    }
+
+    @if (table.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="table.status() === 'loading'"
+        (scrolled)="table.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer [state]="table" [endOfResultsLabel]="t('compliance.allShown')" />
+  } @else {
+    <!-- ── Desk: the same reviews in columns ─────────────────────────────────────────────── -->
+    <p-card>
+      <p-table
+        [appTableState]="table"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="table.pageSize"
+        [(first)]="table.first"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="table.totalCount()"
+        [loading]="table.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('compliance.col.customer') }}</th>
+            <th scope="col">{{ t('compliance.col.kind') }}</th>
+            <th scope="col">{{ t('compliance.col.section') }}</th>
+            <th scope="col">{{ t('compliance.col.status') }}</th>
+            <th scope="col">{{ t('compliance.col.seen') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          <!-- The row opens for a pointer; the name is the real link for a keyboard and a screen reader, and
+               stops its own click so the row does not navigate twice. -->
+          <tr class="cursor-pointer" (click)="open(row.id)">
+            <td class="font-medium">
+              <a
+                class="text-color hover:underline"
+                [routerLink]="['/admin/compliance', row.id]"
+                (click)="$event.stopPropagation()"
+                >{{ row.counterpartyName }}</a
+              >
+            </td>
+            <td>{{ kindText(row.kind) }}</td>
+            <td>{{ sectionText(row.entrySection) }}</td>
+            <td>
+              <p-tag [value]="statusText(row.status)" [severity]="statusSeverity(row.status)" />
+            </td>
+            <td>{{ row.firstSeenAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="5">
+              <app-empty-state icon="pi pi-check-circle" [message]="t('compliance.empty')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>

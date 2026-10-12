@@ -5,8 +5,9 @@ using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -77,6 +78,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     // Customers and their running accounts (cari)
     public DbSet<Counterparty> Counterparties => Set<Counterparty>();
+    public DbSet<FreezeListEntry> FreezeListEntries => Set<FreezeListEntry>();
+    public DbSet<FreezeListVersion> FreezeListVersions => Set<FreezeListVersion>();
+    public DbSet<FreezeListStatus> FreezeListStatuses => Set<FreezeListStatus>();
+    public DbSet<FreezeListScreening> FreezeListScreenings => Set<FreezeListScreening>();
+    public DbSet<FreezeListMatch> FreezeListMatches => Set<FreezeListMatch>();
     public DbSet<CounterpartySpecialDate> CounterpartySpecialDates => Set<CounterpartySpecialDate>();
     public DbSet<CounterpartyMeasurement> CounterpartyMeasurements => Set<CounterpartyMeasurement>();
     public DbSet<CounterpartyNote> CounterpartyNotes => Set<CounterpartyNote>();

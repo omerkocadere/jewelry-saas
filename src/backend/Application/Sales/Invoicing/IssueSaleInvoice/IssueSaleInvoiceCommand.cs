@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
@@ -29,7 +31,8 @@ internal sealed class IssueSaleInvoiceCommandHandler(
     InvoicingSettingsService invoicingSettings,
     SaleInvoiceReader sales,
     SaleInvoiceBadges badges,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    IComplianceScreening screening
 ) : ICommandHandler<IssueSaleInvoiceCommand, SaleInvoiceDto>
 {
     public async Task<Result<SaleInvoiceDto>> Handle(
@@ -48,6 +51,20 @@ internal sealed class IssueSaleInvoiceCommandHandler(
             return Result.Failure<SaleInvoiceDto>(InvoicingErrors.ModeChanged);
 
         var (document, counterparty, coinCodes) = sale.Value;
+
+        // An invoice is a transaction with the buyer too: screened before it is sent, held like a sale.
+        if (counterparty is not null)
+        {
+            var verdict = await screening.ScreenAsync(
+                tenantId,
+                counterparty.Id,
+                ScreeningTrigger.InvoiceIssue,
+                cancellationToken
+            );
+            if (verdict.Held)
+                return Result.Failure<SaleInvoiceDto>(ComplianceErrors.ApprovalRequired);
+        }
+
         var terms = new SaleInvoiceTerms(request.LaborSharePercent, request.VatPercent);
 
         var issued = await issuer.IssueAsync(
