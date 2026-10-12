@@ -715,7 +715,7 @@ feed's live has altın **alış (bid)** — `ValuationService`, never the satı�
 and never the shop's has fiyatı: trading at the live Harem rate is the product. **A fiş's has count** —
 its has equivalent, its profit, its loss check — is measured at that same feed rate, on the basket's
 rate lock (`Valuer.DocumentBoardAsync`). **The has value of what the shop holds** — the drawer's, and
-Varlıklarım's — is `Valuer.HoldingsBoardAsync`, measured at the shop's own günün has fiyatı when it has
+Mağaza Mevcudu's — is `Valuer.HoldingsBoardAsync`, measured at the shop's own günün has fiyatı when it has
 one. The sarrafiye price preview reads the feed for the first reason.
 
 ---
@@ -731,7 +731,7 @@ currency — "bugün has 7.000". Three rules, all the owner's (2026-09; the seco
   rate, the market's: its label, its loss check, the has its money counts for, and a debt carried in
   grams. Sealed at the shop's figure instead, a fiş's profit was the margin plus the gap between two
   rates, and the label the till printed could sit under the floor the server enforced.
-- **It counts what the shop holds.** The drawer's has value (Kasa), Varlıklarım and a transfer's has are
+- **It counts what the shop holds.** The drawer's has value (Kasa), Mağaza Mevcudu and a transfer's has are
   measured at it (`Valuer.HoldingsBoardAsync`): 100.000 ₺ in the drawer is one has figure, not a patchwork
   of whatever rate each fiş happened to be rung at.
 

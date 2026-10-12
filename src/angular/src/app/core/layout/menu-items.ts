@@ -273,10 +273,10 @@ export function getMenuItems(
     ...(session.isTenantAdmin()
       ? [
           {
-            id: 'my-assets',
-            label: t('nav.myAssets'),
+            id: 'holdings',
+            label: t('nav.holdings'),
             icon: 'pi pi-wallet',
-            description: t('nav.desc.myAssets'),
+            description: t('nav.desc.holdings'),
             routerLink: '/assets',
           },
         ]

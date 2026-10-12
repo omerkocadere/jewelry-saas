@@ -226,7 +226,7 @@ export const routes: Routes = [
             path: 'assets',
             canMatch: [adminGuard],
             loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
-            title: 'myAssets',
+            title: 'holdings',
           },
           {
             // The owner's long views — the sales analysis and the stock report. They were the lower

@@ -327,7 +327,7 @@ silver bars exactly right; one flag warned over both and was wrong about one of 
 to every role: a drawer holds no shelf stock, so nothing here can be subtracted from anything to reach
 a workmanship, and no figure on this screen can rebuild a fiş's profit on its own.
 
-**`GET /api/Assets` (Varlıklarım) answers a different question** — what the shop holds across drawers
+**`GET /api/Assets` (Mağaza Mevcudu) answers a different question** — what the shop holds across drawers
 *and* shelves together, in the has a fiş would count it at. It is the one place a drawer's metal is folded
 into a shelf total, and it may be because both sides answer that same question: the drawers go through
 the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldings.Of` →
@@ -572,7 +572,7 @@ What matters after that migration has run:
 | Kasa Hareketleri: paging, blocks, "Hareket No", "bakiye", the pickers, the history of all drawers | `Application/Vaults/GetVaultTransactions/` (`VaultBalancesAfter.cs`), `Application/Vaults/GetVaultActors/`, `Application/Vaults/GetVaultAssets/`, `Application/Vaults/Common/` (`VaultScope.cs`, `TransactionNumber.cs`), `features/vaults/vault-movements/` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
 | Count handlers | `Application/VaultCounts/` |
-| Physical stock across drawers and shelves (Varlıklarım) | `Application/Assets/` |
+| Physical stock across drawers and shelves (Mağaza Mevcudu) | `Application/Assets/` |
 | Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs`, `Assets.cs` |
 | Screens | `angular/src/app/features/vaults/` |
 | A drawer's contents, rendered the same on "Kasa" and at the counter | `shared/valuables/vault-contents/` |

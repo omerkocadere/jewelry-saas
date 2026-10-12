@@ -64,7 +64,7 @@ Nulling the cost and leaving the workmanship redacts nothing.
 the sort text reads the figure out. A list offers each caller only the columns they may read
 (`QueryParamsBase.SortableBy` — the product list adds the margin for `CanSeeProductCost` alone), and
 `SortValidationBehaviour` refuses every other order.
-`ProductConfidentiality` holds that list for a piece **and for the Varlıklarım screen**
+`ProductConfidentiality` holds that list for a piece **and for the Mağaza Mevcudu screen**
 (`CanSeeProductCost`, both in `Application/Confidentiality/`) and `EarningsConfidentiality` for
 everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's
 has value, wherever that fiş is shown whole: its own detail, the fiş list, and a drawer's Kasa
@@ -103,7 +103,7 @@ the seller's name that the owner reads. The rule is kept because the alternative
 cost, is the loss the red line exists to stop; a shop that wants `Workmanship` sealed against even this
 keeps its latitude under its thinnest margin.
 
-**A withheld total gives back the half you hid.** Varlıklarım prints "Has Altın" as the drawers plus the
+**A withheld total gives back the half you hid.** Mağaza Mevcudu prints "Has Altın" as the drawers plus the
 shelves, and only the shelf half is a cost — a shelf piece's has spends its işçilik, a drawer's hurda and
 sarrafiye carry none. Withholding the shelf figure and leaving the total is one subtraction from
 withholding nothing, so `ProductConfidentiality.Redact(AssetsDto, …)` takes the total with it: the shelf's
