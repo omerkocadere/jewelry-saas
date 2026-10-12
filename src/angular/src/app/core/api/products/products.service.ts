@@ -889,7 +889,7 @@ export class ProductsService {
   }
   /**
    * Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is
-   * not found.
+   * not found, and if any of them is sold: a sold product stays in the store it was sold from.
    * @summary Bulk move products to a different store
    */
   bulkMoveProductsToStore<TData = BulkMoveResultDto>(

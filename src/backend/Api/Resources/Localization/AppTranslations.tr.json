@@ -610,6 +610,7 @@
   "TransferRequest.NoProducts": "En az bir ürün seçilmelidir.",
   "TransferRequest.Create.ProductsNotFromAssignedStore": "Yalnızca kendi mağazanızdaki ürünleri transfer edebilirsiniz.",
   "TransferRequest.Create.ProductsAlreadyPending": "{0} ürünleri zaten bekleyen bir transfer talebinde bulunuyor.",
+  "TransferRequest.Conflict.ProductsSold": "{0} ürünleri satılmış; satılmış ürün başka mağazaya taşınamaz.",
   "TransferRequest.Conflict.StatusChanged": "Transfer talebi durumu başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
 
   "Valuable.InvalidReference": "'{0}' geçerli bir kıymet tanımı değil.",

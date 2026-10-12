@@ -610,6 +610,7 @@
   "TransferRequest.NoProducts": "At least one product must be selected.",
   "TransferRequest.Create.ProductsNotFromAssignedStore": "You can only transfer products from your assigned store.",
   "TransferRequest.Create.ProductsAlreadyPending": "Products {0} already have a pending transfer request.",
+  "TransferRequest.Conflict.ProductsSold": "Products {0} are sold; a sold product cannot be moved to another store.",
   "TransferRequest.Conflict.StatusChanged": "The transfer request status was changed by another operation. Please reload and try again.",
 
   "Valuable.InvalidReference": "'{0}' is not a valid valuable reference.",

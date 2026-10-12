@@ -67,7 +67,8 @@ public sealed class TransferRequests : IEndpointGroup
     /// <summary>Create a new transfer request</summary>
     /// <remarks>
     /// Creates a transfer request to move products from a source store to a target store. StockOfficers can only
-    /// request transfers from their assigned store.
+    /// request transfers from their assigned store. A sold product cannot be put on a request: it stays in the store
+    /// it was sold from.
     /// </remarks>
     internal static async Task<IResult> CreateTransferRequest(ISender sender, CreateTransferRequestCommand command)
     {
@@ -78,7 +79,8 @@ public sealed class TransferRequests : IEndpointGroup
     /// <summary>Approve a pending transfer request</summary>
     /// <remarks>
     /// Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve
-    /// transfers targeting their assigned store.
+    /// transfers targeting their assigned store. Refused while a product on the request is sold: nothing moves, and the
+    /// answer names the sold products.
     /// </remarks>
     internal static async Task<IResult> ApproveTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
     {

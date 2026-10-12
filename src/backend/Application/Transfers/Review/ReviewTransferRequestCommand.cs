@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Transfers;
 
 namespace KuyumSmart.Application.Transfers.Review;
@@ -17,10 +18,9 @@ public sealed record ReviewTransferRequestCommand(int TransferRequestId, ReviewD
         ITenantScoped,
         ICacheInvalidating
 {
-    // An approved transfer rewrites Product.StoreId without filtering on state, so a sold product
-    // can change store and with it the by-store sales breakdown.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    // An approved transfer rewrites Product.StoreId, which the inventory report groups by. The sales
+    // reports have nothing to drop: a sold piece never moves, and they read the store off the fiş.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
 internal sealed class ReviewTransferRequestCommandHandler(
@@ -67,7 +67,22 @@ internal sealed class ReviewTransferRequestCommandHandler(
 
         if (request.Decision == ReviewDecision.Approve)
         {
-            productCount = await MoveProductsAsync(row.ProductIds, transferRequest.TargetStoreId, cancellationToken);
+            var products = await dbContext
+                .Products.Where(p => row.ProductIds.Contains(p.Id))
+                .ToListAsync(cancellationToken);
+
+            // A piece sold while the request waited stays where it was sold. The request is refused
+            // whole rather than approved for the rest: it says how many pieces went, and one that
+            // moved fewer would not be the request that was approved. Reject it and ask again.
+            var soldCodes = products.Where(p => p.State == ProductState.Sold).Select(p => p.Code).ToList();
+
+            if (soldCodes.Count > 0)
+                return Result.Failure(TransferRequestErrors.ProductsSold(soldCodes));
+
+            foreach (var product in products)
+                product.StoreId = transferRequest.TargetStoreId;
+
+            productCount = products.Count;
             transferRequest.Status = TransferRequestStatus.Approved;
         }
         else
@@ -137,20 +152,5 @@ internal sealed class ReviewTransferRequestCommandHandler(
         NotificationFanout.Publish(notificationEventBus, notifications);
 
         return Result.Success();
-    }
-
-    // Moves every listed product to the target store and returns how many were updated.
-    private async Task<int> MoveProductsAsync(
-        IReadOnlyList<int> productIds,
-        int targetStoreId,
-        CancellationToken cancellationToken
-    )
-    {
-        var products = await dbContext.Products.Where(p => productIds.Contains(p.Id)).ToListAsync(cancellationToken);
-
-        foreach (var product in products)
-            product.StoreId = targetStoreId;
-
-        return products.Count;
     }
 }

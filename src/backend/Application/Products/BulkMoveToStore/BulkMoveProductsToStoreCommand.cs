@@ -9,9 +9,9 @@ public sealed record BulkMoveProductsToStoreCommand(IReadOnlyList<int> ProductId
         ITenantScoped,
         ICacheInvalidating
 {
-    // Sold products move too — only trashed ones are excluded below — so the by-store sales
-    // breakdown shifts with them.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
+    // The inventory report groups by the card's store. The sales reports have nothing to drop: a sold
+    // piece never moves, and they read the store off the fiş.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
 internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -55,6 +55,11 @@ internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContex
         // StockOfficer may only move products belonging to their assigned store.
         if (currentUser.IsStockOfficer && products.Any(p => p.StoreId != currentUser.StoreId!.Value))
             return Result.Failure<BulkMoveResultDto>(ProductErrors.StoreForbidden);
+
+        // A sold piece does not move: the store it was sold from is sealed with its sale. What the
+        // product form refuses for one piece is refused here for the batch that names it.
+        if (products.Any(p => p.State == ProductState.Sold && p.StoreId != request.TargetStoreId))
+            return Result.Failure<BulkMoveResultDto>(ProductErrors.SealedStore);
 
         // Count only products that will actually change store — EF change tracker silently
         // omits unchanged entities (same StoreId → no UPDATE), but products.Count would

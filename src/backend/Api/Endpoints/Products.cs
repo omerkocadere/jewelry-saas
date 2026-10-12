@@ -135,7 +135,8 @@ public class Products : IEndpointGroup
         canManageStore
             .MapPost(BulkMoveProductsToStore, "bulk/move-to-store")
             .Produces<BulkMoveResultDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // ── TenantAdmin or SuperAdmin (entire trash lifecycle: trash, restore, permanent delete) ──
         var tenantAdminOrSuperAdmin = groupBuilder
@@ -370,7 +371,7 @@ public class Products : IEndpointGroup
     /// <summary>Bulk move products to a different store</summary>
     /// <remarks>
     /// Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is
-    /// not found.
+    /// not found, and if any of them is sold: a sold product stays in the store it was sold from.
     /// </remarks>
     internal static async Task<IResult> BulkMoveProductsToStore(ISender sender, BulkMoveProductsToStoreCommand command)
     {

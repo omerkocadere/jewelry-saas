@@ -66,4 +66,16 @@ public static class TransferRequestErrors
             "Products {0} already have a pending transfer request.",
             string.Join(", ", codes)
         );
+
+    /// <summary>
+    /// Raised when a transfer names a sold piece: the store it was sold from is sealed with its sale
+    /// (<c>ProductErrors.SealedStore</c>), so no door moves it — not the request, and not its approval
+    /// when the piece was sold while the request waited. Names the codes so the caller sees which.
+    /// </summary>
+    public static Error ProductsSold(IEnumerable<string> codes) =>
+        Error.Conflict(
+            "TransferRequest.Conflict.ProductsSold",
+            "Products {0} are sold; a sold product cannot be moved to another store.",
+            string.Join(", ", codes)
+        );
 }

@@ -497,8 +497,10 @@ report reads `Product.MetalType` live to decide whether a sale counts as has alt
 silver register, and switching it to `FixedCost` took the figure out of both registers while
 `UnvaluedSaleCount` still counted the sale as valued — the one loss these reports promise to report. A
 register typed wrong is corrected by putting the piece back in stock, which drops the stamp, the seal and
-the register together, and selling it again. The store is sealed the same way: the sales report groups
-by the card's `StoreId`, so a sold piece cannot be moved to another store (`Product.SaleCustody.SealedStore`).
+the register together, and selling it again. The store is sealed the same way: the inventory report's
+sales rate and the product screens read the card's `StoreId`, so a sold piece cannot be moved to another
+store through any door — the form and the bulk move answer `Product.SaleCustody.SealedStore`, a transfer
+request and its approval `TransferRequest.Conflict.ProductsSold`.
 
 **Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which

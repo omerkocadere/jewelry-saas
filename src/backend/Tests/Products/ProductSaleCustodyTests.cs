@@ -1,13 +1,18 @@
+using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.MarkAsAvailable;
 using KuyumSmart.Application.Products.UpdateProduct;
+using KuyumSmart.Application.Transfers.Create;
+using KuyumSmart.Application.Transfers.Review;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Transfers;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -58,6 +63,12 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
 
     /// <summary>The edit form asked to sell or un-sell a piece.</summary>
     private const string SaleStateNotEditable = "Product.Form.SaleStateNotEditable";
+
+    /// <summary>A transfer request, or its approval, named a sold piece.</summary>
+    private const string SoldOnATransfer = "TransferRequest.Conflict.ProductsSold";
+
+    /// <summary>The seeded ring's code — what a refusal that names the piece names it by.</summary>
+    private const string Code = "YZK-0001";
 
     [RequiresDockerFact]
     public async Task APieceHeldByACompletedFis_IsNotHandedBackFromTheProductScreen()
@@ -195,33 +206,127 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         Assert.Equal(5.543m, await SealOfAsync(productId));
     }
 
+    // ── The store a piece was sold from: three doors, one answer ──
+
     /// <summary>
-    /// Moving a sold piece to another store would move its sale into that store's history.
+    /// Moving a sold piece to another store would move its sale into that store's figures.
     /// </summary>
     /// <remarks>
-    /// The sales report groups by the card's store, read live; the piece left from Avcılar, on
-    /// Avcılar's fiş, and that is where the sale stays.
+    /// The inventory report's sales rate and the product screens read the card's store live; the piece
+    /// left from Avcılar, on Avcılar's fiş, and that is where the sale stays.
     /// </remarks>
     [RequiresDockerFact]
     public async Task MovingASoldPieceToAnotherStore_IsRefused()
     {
         var productId = await SeedAsync(onNoFis: true);
         var soldFrom = await StoreOfAsync(productId);
-
-        int otherStore;
-        await using (var db = fixture.CreateContext())
-        {
-            var store = new Store { TenantId = Tenant, Name = "Beylikdüzü" };
-            db.Stores.Add(store);
-            await db.SaveChangesAsync();
-            otherStore = store.Id;
-        }
+        var otherStore = await AnotherStoreAsync();
 
         var result = await SaveAsAsync(productId, ProductState.Sold, store: otherStore);
 
         Assert.True(result.IsFailure);
         Assert.Equal(ProductErrors.SealedStore.Code, result.Error.Code);
         Assert.Equal(soldFrom, await StoreOfAsync(productId));
+    }
+
+    /// <summary>What the form refuses for one piece, the bulk move refuses for the batch that names it.</summary>
+    [RequiresDockerFact]
+    public async Task MovingASoldPieceToAnotherStoreInBulk_IsRefused()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        var soldFrom = await StoreOfAsync(productId);
+        var otherStore = await AnotherStoreAsync();
+
+        await using var db = fixture.CreateContext();
+        var handler = new BulkMoveProductsToStoreCommandHandler(db, new FakeCurrentUser());
+
+        var result = await handler.Handle(
+            new BulkMoveProductsToStoreCommand([productId], otherStore),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.SealedStore.Code, result.Error.Code);
+        Assert.Equal(soldFrom, await StoreOfAsync(productId));
+    }
+
+    /// <summary>Nor does a transfer request take it: the request is refused, and names the piece.</summary>
+    [RequiresDockerFact]
+    public async Task ASoldPiece_IsNotPutOnATransferRequest()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        var otherStore = await AnotherStoreAsync();
+
+        await using var db = fixture.CreateContext();
+        var handler = new CreateTransferRequestCommandHandler(
+            db,
+            new FakeCurrentUser(),
+            new RoleQueries(db),
+            new NoListeners()
+        );
+
+        var result = await handler.Handle(
+            new CreateTransferRequestCommand(otherStore, [productId], Description: null),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(SoldOnATransfer, result.Error.Code);
+        Assert.NotNull(result.Error.MessageArgs);
+        Assert.Equal(Code, Assert.Single(result.Error.MessageArgs));
+        Assert.False(await db.TransferRequests.AnyAsync());
+    }
+
+    /// <summary>
+    /// A piece sold while its request waited stays where it was sold: the approval is refused whole.
+    /// </summary>
+    /// <remarks>
+    /// The request is written as a row, the way it stood before the sale — the handler that makes one
+    /// refuses a sold piece, which is the test above.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task ApprovingARequest_DoesNotMoveAPieceSoldWhileItWaited()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        var soldFrom = await StoreOfAsync(productId);
+        var otherStore = await AnotherStoreAsync();
+
+        await using var db = fixture.CreateContext();
+        var waiting = new TransferRequest
+        {
+            TenantId = Tenant,
+            SourceStoreId = soldFrom,
+            TargetStoreId = otherStore,
+            Items = [new TransferRequestItem { ProductId = productId, ProductCode = Code }],
+        };
+        db.TransferRequests.Add(waiting);
+        await db.SaveChangesAsync();
+
+        try
+        {
+            var handler = new ReviewTransferRequestCommandHandler(
+                db,
+                new FakeCurrentUser(),
+                new RoleQueries(db),
+                new NoListeners()
+            );
+
+            var result = await handler.Handle(
+                new ReviewTransferRequestCommand(waiting.Id, ReviewDecision.Approve, ReviewNote: null),
+                CancellationToken.None
+            );
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(SoldOnATransfer, result.Error.Code);
+            Assert.Equal(soldFrom, await StoreOfAsync(productId));
+            Assert.Equal(TransferRequestStatus.Pending, await StatusOfAsync(waiting.Id));
+        }
+        finally
+        {
+            // The request points at the piece and at both stores: left behind, it would stop the next
+            // class in the collection from clearing its tables.
+            await db.TransferRequests.Where(r => r.Id == waiting.Id).ExecuteDeleteAsync();
+        }
     }
 
     /// <summary>The refusal names the fiş, because "no" without a next step leaves the seller stuck.</summary>
@@ -357,6 +462,36 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         return await db.Products.Where(p => p.Id == productId).Select(p => p.StoreId).SingleAsync();
+    }
+
+    /// <summary>A second store of the shop, for a sold piece to be asked to move to.</summary>
+    private async Task<int> AnotherStoreAsync()
+    {
+        await using var db = fixture.CreateContext();
+
+        var store = new Store { TenantId = Tenant, Name = "Beylikdüzü" };
+        db.Stores.Add(store);
+        await db.SaveChangesAsync();
+
+        return store.Id;
+    }
+
+    private async Task<TransferRequestStatus> StatusOfAsync(int transferRequestId)
+    {
+        await using var db = fixture.CreateContext();
+
+        return await db.TransferRequests.Where(r => r.Id == transferRequestId).Select(r => r.Status).SingleAsync();
+    }
+
+    /// <summary>Every transfer in this file is refused before anyone is told, so no member is reachable.</summary>
+    private sealed class NoListeners : INotificationEventBus
+    {
+        public ChannelReader<NotificationSseEvent> Subscribe(int userId) => throw new NotSupportedException();
+
+        public void Unsubscribe(int userId, ChannelReader<NotificationSseEvent> reader) =>
+            throw new NotSupportedException();
+
+        public void Publish(int userId, NotificationSseEvent evt) => throw new NotSupportedException();
     }
 
     private async Task<Result> HandBackAsync(int productId, ICurrentUser? asUser = null)
@@ -545,7 +680,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             TenantId = Tenant,
             StoreId = store.Id,
             CategoryId = category.Id,
-            Code = "YZK-0001",
+            Code = Code,
             MetalType = MetalType.Gold,
             Purity = Karat.Karat22,
             GrossWeight = 5.20m,

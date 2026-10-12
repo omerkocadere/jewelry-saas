@@ -610,6 +610,7 @@
   "TransferRequest.NoProducts": "Es muss mindestens ein Produkt ausgewählt werden.",
   "TransferRequest.Create.ProductsNotFromAssignedStore": "Sie können nur Produkte aus Ihrem zugewiesenen Geschäft transferieren.",
   "TransferRequest.Create.ProductsAlreadyPending": "Produkte {0} haben bereits eine ausstehende Transferanfrage.",
+  "TransferRequest.Conflict.ProductsSold": "Die Produkte {0} sind verkauft; ein verkauftes Produkt kann nicht in ein anderes Geschäft verschoben werden.",
   "TransferRequest.Conflict.StatusChanged": "Der Status der Transferanfrage wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
 
   "Valuable.InvalidReference": "'{0}' ist keine gültige Wertangabe.",

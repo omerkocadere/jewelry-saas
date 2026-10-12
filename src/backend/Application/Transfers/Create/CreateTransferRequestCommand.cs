@@ -42,6 +42,7 @@ internal sealed class CreateTransferRequestCommandHandler(
                 p.Id,
                 p.Code,
                 p.StoreId,
+                p.State,
                 p.GrossWeight,
                 p.NetWeight,
                 SourceStoreName = p.Store!.Name,
@@ -54,26 +55,30 @@ internal sealed class CreateTransferRequestCommandHandler(
         if (productRows.Count != productIds.Count)
             return Result.Failure<int>(TransferRequestErrors.ProductsNotFound(productIds.Count - productRows.Count));
 
-        // 3. Determine source store
-        int sourceStoreId;
-        if (currentUser.IsStockOfficer)
-        {
-            sourceStoreId = currentUser.StoreId!.Value;
-            if (productRows.Any(p => p.StoreId != sourceStoreId))
-                return Result.Failure<int>(TransferRequestErrors.ProductsNotFromAssignedStore);
-        }
-        else
-        {
-            var storeIds = productRows.Select(p => p.StoreId).Distinct().ToList();
-            if (storeIds.Count == 0)
-                return Result.Failure<int>(TransferRequestErrors.NoProducts);
-            if (storeIds.Count > 1)
-                return Result.Failure<int>(TransferRequestErrors.MixedSourceStores);
-            sourceStoreId = storeIds[0];
-        }
+        // 3. Determine source store: a request's pieces all leave from one store, and a stock officer
+        // asks only for pieces of their own.
+        var storeIds = productRows.Select(p => p.StoreId).Distinct().ToList();
+
+        if (storeIds.Count == 0)
+            return Result.Failure<int>(TransferRequestErrors.NoProducts);
+
+        if (currentUser.IsStockOfficer && storeIds.Any(id => id != currentUser.StoreId!.Value))
+            return Result.Failure<int>(TransferRequestErrors.ProductsNotFromAssignedStore);
+
+        if (storeIds.Count > 1)
+            return Result.Failure<int>(TransferRequestErrors.MixedSourceStores);
+
+        var sourceStoreId = storeIds[0];
 
         if (sourceStoreId == request.TargetStoreId)
             return Result.Failure<int>(TransferRequestErrors.SameStore);
+
+        // A sold piece does not move: the store it was sold from is sealed with its sale, here as on
+        // the product form (ProductErrors.SealedStore) and in the bulk move.
+        var soldCodes = productRows.Where(p => p.State == ProductState.Sold).Select(p => p.Code).ToList();
+
+        if (soldCodes.Count > 0)
+            return Result.Failure<int>(TransferRequestErrors.ProductsSold(soldCodes));
 
         // Guard against double-pending: if any of these products are already in a Pending
         // transfer, approving both would silently overwrite Product.StoreId — data corruption.

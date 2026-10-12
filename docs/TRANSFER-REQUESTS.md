@@ -30,6 +30,7 @@ Key design decisions:
 - **Real-time feedback**: SSE pushes notifications to recipients on create, and to the requester on approve/reject.
 - **StockOfficer scoping**: StockOfficers can only see and act on transfers involving their assigned store.
 - **Source store validation**: All products in a single request must come from the same source store.
+- **A sold piece does not move**: the store it was sold from is sealed with its sale. A request that names a sold product is refused, and so is the approval of a request holding a piece sold while it waited — nothing moves, reject it and ask again. Both answer `TransferRequest.Conflict.ProductsSold` (409), naming the codes. The product form and the legacy bulk move refuse the same piece with `Product.SaleCustody.SealedStore`.
 
 > **Not the kasa transfer.** Valuables moving between kasas are a separate flow (`VaultTransfer`) — see `pos/VAULT-CASH-SYSTEM.md` → *Moving value between drawers*. The two screens share their words and their colours on purpose (Talep Eden, İnceleyen, Beklemede, a refused or cancelled request in red), so a status must wear one colour on both: `STATUS_SEVERITY` here (`features/transfers/transfer-status.ts`) and `transferSeverity` there are one table kept in two files, and the kasa side's `transfer-status.spec.ts` reads this one's table for every status, so a colour changed here fails it until the other follows.
 
@@ -274,8 +275,8 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
-| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names; **snapshots each product's gross/net weight onto the item** |
-| `ReviewTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport`, `SalesReport` | One command for both decisions. Approve updates `Product.StoreId` for each item; reject moves nothing. Either way notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
+| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names; **snapshots each product's gross/net weight onto the item**; refuses a sold product |
+| `ReviewTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | One command for both decisions. Approve updates `Product.StoreId` for each item, and is refused whole while one of them is sold; reject moves nothing. Either way notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
 | `MarkNotificationsReadCommand` | `ICommand`                                        | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
 | `MarkNotificationReadCommand`  | `ICommand`                                        | —              | Single notification mark-read (bell row open)     |
@@ -407,7 +408,7 @@ Commands that still invalidate the cache:
 
 | Command                        | Tags invalidated |
 | ------------------------------ | ---------------- |
-| `ReviewTransferRequestCommand` | `TenantReport`, `SalesReport` |
+| `ReviewTransferRequestCommand` | `TenantReport`   |
 | `CancelTransferRequestCommand` | `TenantReport`   |
 
 `TenantReport` is invalidated on approve (product `StoreId` changes affect store distribution counts in the tenant report) and, for consistency, on reject/cancel as the request leaves the Pending set.
