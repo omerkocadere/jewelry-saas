@@ -61,13 +61,7 @@ public sealed record MatchDecisionDto(string DecidedByFullName, DateTimeOffset D
 /// weekends skipped, public holidays not — so never later than the law's.</param>
 /// <param name="ReportClaimsWithin30Days">The card has an open balance: a claim or debt to report within 30 days of the
 /// Gazette (6415 md. 12/3).</param>
-/// <param name="CashPaymentsForbidden">Any payment to them only to their own bank account (6415 md. 13/5).</param>
-public sealed record MatchDutiesDto(
-    bool ReportImmediately,
-    DateOnly? ReportBy,
-    bool ReportClaimsWithin30Days,
-    bool CashPaymentsForbidden
-);
+public sealed record MatchDutiesDto(bool ReportImmediately, DateOnly? ReportBy, bool ReportClaimsWithin30Days);
 
 /// <summary>How the shop's copy of the list stands — for the owner's page; no list content.</summary>
 public sealed record FreezeListStateDto(DateTimeOffset? LastConfirmedAt, bool Unavailable);

@@ -11,5 +11,4 @@ export interface MatchDutiesDto {
   /** @nullable */
   reportBy: string | null;
   reportClaimsWithin30Days: boolean;
-  cashPaymentsForbidden: boolean;
 }

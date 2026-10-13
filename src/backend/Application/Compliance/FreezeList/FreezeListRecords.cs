@@ -21,7 +21,8 @@ public static class FreezeListRecords
                     $"Row {record.SourceNumber} has a sanction type this code does not know."
                 );
             var name =
-                Clean(record.Name) ?? throw new FreezeListFormatException($"Row {record.SourceNumber} has no name.");
+                record.Name.TrimToNull()
+                ?? throw new FreezeListFormatException($"Row {record.SourceNumber} has no name.");
 
             entries.Add(
                 new FreezeListEntry
@@ -29,16 +30,16 @@ public static class FreezeListRecords
                     SourceNumber = record.SourceNumber,
                     Section = section,
                     FullName = name,
-                    OtherNames = Clean(record.OtherNames),
-                    IdentityText = Clean(record.IdentityText),
-                    Nationality = Clean(record.Nationality),
-                    OtherNationality = Clean(record.OtherNationality),
-                    BirthDate = Clean(record.BirthDate),
-                    BirthPlace = Clean(record.BirthPlace),
-                    MotherName = Clean(record.MotherName),
-                    FatherName = Clean(record.FatherName),
-                    Organization = Clean(record.Organization),
-                    Decision = Clean(record.Decision),
+                    OtherNames = record.OtherNames.TrimToNull(),
+                    IdentityText = record.IdentityText.TrimToNull(),
+                    Nationality = record.Nationality.TrimToNull(),
+                    OtherNationality = record.OtherNationality.TrimToNull(),
+                    BirthDate = record.BirthDate.TrimToNull(),
+                    BirthPlace = record.BirthPlace.TrimToNull(),
+                    MotherName = record.MotherName.TrimToNull(),
+                    FatherName = record.FatherName.TrimToNull(),
+                    Organization = record.Organization.TrimToNull(),
+                    Decision = record.Decision.TrimToNull(),
                 }
             );
         }
@@ -66,6 +67,4 @@ public static class FreezeListRecords
             return FreezeListSection.WeaponsOfMassDestruction;
         return null;
     }
-
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

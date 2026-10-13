@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
@@ -24,18 +22,9 @@ public static partial class NameKeys
     }
 
     /// <summary>Upper-case ASCII where Turkish has a letter of its own: İ/ı → I, Ş → S, Ğ → G, Ü → U, Ö → O, Ç → C.</summary>
-    public static string Fold(string text)
-    {
-        var builder = new StringBuilder(text.Length);
-        foreach (var c in text.Normalize(NormalizationForm.FormD))
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
-                continue;
-            builder.Append(c == 'ı' ? 'i' : c);
-        }
-
-        return builder.ToString().ToUpperInvariant();
-    }
+    /// <remarks>The fold itself is <see cref="StringExtensions.FoldDiacritics"/> — one reading of Turkish letters for
+    /// the search boxes and for this, so a letter taught to one is taught to both.</remarks>
+    public static string Fold(string text) => text.FoldDiacritics().ToUpperInvariant();
 
     [GeneratedRegex(@"[^\p{L}\p{N}]+")]
     private static partial Regex NotALetterOrDigit();

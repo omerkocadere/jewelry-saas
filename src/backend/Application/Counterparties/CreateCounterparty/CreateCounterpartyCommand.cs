@@ -52,18 +52,17 @@ internal sealed class CreateCounterpartyCommandHandler(
         var created = await context.ExecuteInTransactionAsync(
             async ct =>
             {
-                if (!CounterpartyPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
-                    return Result.Failure<int>(CounterpartyErrors.PhoneInvalid);
-
-                if (phoneNumber is not null && await PhoneTakenAsync(phoneNumber, ct))
-                    return Result.Failure<int>(CounterpartyErrors.PhoneAlreadyExists(phoneNumber));
+                // No card yet: id 0 is nobody's, and there is no number it already holds.
+                var phone = await CounterpartyPhone.CheckAsync(context, 0, null, request.PhoneNumber, ct);
+                if (phone.IsFailure)
+                    return Result.Failure<int>(phone.Error);
 
                 var counterparty = new Counterparty
                 {
                     FullName = request.FullName.Trim(),
                     Type = request.Type,
                     Role = request.Role,
-                    PhoneNumber = phoneNumber,
+                    PhoneNumber = phone.Value,
                     Email = request.Email?.Trim(),
                     NationalId = request.NationalId?.Trim(),
                     TaxNumber = request.TaxNumber?.Trim(),
@@ -101,11 +100,4 @@ internal sealed class CreateCounterpartyCommandHandler(
 
         return created;
     }
-
-    /// <summary>
-    /// Deleted cards keep their number, so the filtered unique index ignores them — and so must this,
-    /// or a shop could never re-add a customer it once removed.
-    /// </summary>
-    private Task<bool> PhoneTakenAsync(string phoneNumber, CancellationToken ct) =>
-        context.Counterparties.AnyAsync(c => c.PhoneNumber == phoneNumber, ct);
 }

@@ -53,8 +53,6 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
 
     public int? CurrentAccountEntryId { get; init; }
 
-    public bool IsUsed => SaleDocumentId is not null || CurrentAccountEntryId is not null;
-
     public static IdentityVerification Record(
         int tenantId,
         int counterpartyId,

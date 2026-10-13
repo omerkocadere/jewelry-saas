@@ -12,7 +12,10 @@ public sealed class Compliance : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+        var owner = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy)
+            .AddEndpointFilter<NotWhileImpersonatingEndpointFilter>();
 
         owner
             .MapGet(GetFreezeListMatches, "matches")

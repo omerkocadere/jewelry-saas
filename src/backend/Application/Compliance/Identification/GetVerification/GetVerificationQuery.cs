@@ -8,14 +8,11 @@ namespace KuyumSmart.Application.Compliance.Identification.GetVerification;
 /// signature and the ID document's photos are <c>GetVerificationFileQuery</c>.</remarks>
 public sealed record GetVerificationQuery(int Id) : IQuery<VerificationDto>, ITenantScoped;
 
-internal sealed class GetVerificationQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetVerificationQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetVerificationQuery, VerificationDto>
 {
     public async Task<Result<VerificationDto>> Handle(GetVerificationQuery request, CancellationToken cancellationToken)
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<VerificationDto>(refusal);
-
         // Every column but the files: a photo can be megabytes and is its own request.
         var row = await context
             .IdentityVerifications.AsNoTracking()
@@ -56,7 +53,7 @@ internal sealed class GetVerificationQueryHandler(IApplicationDbContext context,
             row.EvidenceContentType,
             row.DocumentFrontContentType,
             row.DocumentBackContentType,
-            IdentityMapping.ToDto(row.CounterpartyId, IdentitySnapshot.Read(row.Snapshot), row.VerifiedAt)
+            IdentityMapping.ToDto(row.CounterpartyId, IdentitySnapshot.Read(row.Snapshot))
         );
     }
 }

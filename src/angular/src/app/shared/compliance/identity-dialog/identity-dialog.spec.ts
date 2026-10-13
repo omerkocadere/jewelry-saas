@@ -16,7 +16,8 @@ import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import type { IdentificationDemand } from '../identification';
-import { IdentityDialog, type IdentityBoxes } from './identity-dialog';
+import type { IdentityBoxes } from './identity-boxes';
+import { IdentityDialog } from './identity-dialog';
 
 const EMPTY_DETAILS = {
   birthDate: null,
@@ -42,7 +43,6 @@ const PERSON: CounterpartyIdentityDto = {
   activitySubject: null,
   details: EMPTY_DETAILS,
   representative: { fullName: null, nationalId: null, address: null, details: EMPTY_DETAILS },
-  lastVerifiedAt: null,
 };
 
 const COMPANY: CounterpartyIdentityDto = { ...PERSON, type: 'Corporate', fullName: 'Örnek Ltd.' };
@@ -76,9 +76,6 @@ class HostComponent {
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   identityForm: FieldTree<IdentityBoxes>;
-  setEvidence(evidence: { data: string; contentType: string } | null): void;
-  setDocumentFront(evidence: { data: string; contentType: string } | null): void;
-  setDocumentBack(evidence: { data: string; contentType: string } | null): void;
   onMethodChange(): void;
 }
 
@@ -156,7 +153,7 @@ describe('IdentityDialog', () => {
     const { dialog, host, recordIdentityVerification, settle } = await render();
 
     typePerson(dialog.identityForm);
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();
@@ -203,9 +200,11 @@ describe('IdentityDialog', () => {
     const { dialog, recordIdentityVerification, settle } = await render();
 
     typePerson(dialog.identityForm);
-    dialog.setEvidence(PHOTO);
-    dialog.setDocumentFront({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
-    dialog.setDocumentBack({ data: 'QkFDSw==', contentType: 'application/pdf' });
+    dialog.identityForm.evidence().value.set(PHOTO);
+    dialog.identityForm.documentFront().value.set({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
+    dialog.identityForm
+      .documentBack()
+      .value.set({ data: 'QkFDSw==', contentType: 'application/pdf' });
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();
@@ -222,11 +221,11 @@ describe('IdentityDialog', () => {
   it('records with the front alone, and does not drop the photos when the method changes', async () => {
     const { dialog, recordIdentityVerification, settle } = await render();
 
-    dialog.setDocumentFront({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
+    dialog.identityForm.documentFront().value.set({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
     dialog.identityForm.method().value.set('HandwrittenForm');
     dialog.onMethodChange();
     dialog.identityForm.nationalId().value.set('12345678950');
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();
@@ -299,7 +298,7 @@ describe('IdentityDialog', () => {
 
     dialog.identityForm.method().value.set('HandwrittenForm');
     dialog.identityForm.nationalId().value.set('12345678950');
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();
@@ -317,7 +316,7 @@ describe('IdentityDialog', () => {
 
     dialog.identityForm.method().value.set('HandwrittenForm');
     dialog.identityForm.details.isForeignNational().value.set(true);
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();
@@ -350,7 +349,7 @@ describe('IdentityDialog', () => {
 
   it('drops what was taken for the other method when the method changes', async () => {
     const { dialog } = await render();
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
 
     dialog.onMethodChange();
 
@@ -398,7 +397,7 @@ describe('IdentityDialog', () => {
     const { dialog, settle } = await render({ record: () => throwError(() => refusal) });
 
     typePerson(dialog.identityForm);
-    dialog.setEvidence(PHOTO);
+    dialog.identityForm.evidence().value.set(PHOTO);
     dialog.identityForm.originalDocumentSeen().value.set(true);
     await submit(dialog.identityForm);
     await settle();

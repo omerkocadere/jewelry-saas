@@ -51,14 +51,15 @@ internal static class Evidence
     public static bool TryDecode(string? evidence, out byte[] bytes)
     {
         bytes = [];
-        if (!TryTextOf(evidence, out var text))
+        if (!TryTextOf(evidence, out var text) || !Base64.IsValid(text, out var size))
             return false;
 
-        var buffer = new byte[(text.Length * 3 / 4) + 3];
-        if (!Convert.TryFromBase64Chars(text, buffer, out var written))
+        // The text says how long it decodes to, so the megabytes are allocated once and not copied.
+        var buffer = new byte[size];
+        if (!Convert.TryFromBase64Chars(text, buffer, out var written) || written != size)
             return false;
 
-        bytes = buffer[..written];
+        bytes = buffer;
         return true;
     }
 

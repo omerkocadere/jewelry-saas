@@ -7,17 +7,12 @@ namespace KuyumSmart.Application.Compliance.Common;
 /// <c>FakeScreening</c>, and a handler calls it outside any retried transaction.</remarks>
 public interface IComplianceScreening
 {
-    Task<ScreeningVerdict> ScreenAsync(
+    /// <returns>Whether the card is held: the transaction must not go through until the owner decides, and the caller
+    /// answers <c>ComplianceErrors.ApprovalRequired</c>.</returns>
+    Task<bool> ScreenAsync(
         int tenantId,
         int counterpartyId,
         ScreeningTrigger trigger,
         CancellationToken cancellationToken
     );
-}
-
-/// <param name="Held">The transaction must not go through until the owner decides — the caller answers
-/// <c>ComplianceErrors.ApprovalRequired</c>.</param>
-public sealed record ScreeningVerdict(bool Held)
-{
-    public static readonly ScreeningVerdict Clear = new(false);
 }

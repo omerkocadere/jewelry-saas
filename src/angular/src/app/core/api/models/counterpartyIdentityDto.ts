@@ -31,6 +31,4 @@ export interface CounterpartyIdentityDto {
   activitySubject: string | null;
   details: IdentityDetailsDto;
   representative: RepresentativeDto;
-  /** @nullable */
-  lastVerifiedAt: string | null;
 }

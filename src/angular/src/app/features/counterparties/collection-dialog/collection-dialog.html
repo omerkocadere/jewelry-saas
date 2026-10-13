@@ -151,22 +151,9 @@
 
 <!-- The customer's identity, asked when the entry reaches the threshold. A sibling of the dialog above, not inside it:
      it opens over it and is answered before it. -->
-@if (identification.ask(); as ask) {
-  @if (ask.kind === 'linked') {
-    <app-linked-question-dialog
-      [visible]="true"
-      (visibleChange)="!$event && identification.dismiss()"
-      [demand]="ask.demand"
-      [busy]="entryForm().submitting()"
-      (answered)="onLinkedAnswer($event)"
-    />
-  } @else {
-    <app-identity-dialog
-      [visible]="true"
-      (visibleChange)="!$event && identification.dismiss()"
-      [counterpartyId]="counterpartyId()"
-      [demand]="ask.demand"
-      (recorded)="onIdentified($event)"
-    />
-  }
-}
+<app-identification-prompt
+  [flow]="identification"
+  [counterpartyId]="counterpartyId()"
+  [busy]="entryForm().submitting()"
+  (answered)="resend()"
+/>

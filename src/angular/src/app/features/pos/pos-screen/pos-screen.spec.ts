@@ -15,6 +15,7 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
 import type { IdentificationDemand } from '@shared/compliance/identification';
 import type { IdentificationFlow } from '@shared/compliance/identification-flow';
@@ -73,7 +74,7 @@ describe("PosScreen — the customer's identity at the counter", () => {
         { provide: SessionStore, useValue: new Proxy({}, { get: () => signal(false) }) },
       ],
     });
-    TestBed.overrideComponent(PosScreen, {
+    TestBed.overrideComponent(IdentificationPrompt, {
       remove: { imports: [IdentityDialog, LinkedQuestionDialog] },
       add: { imports: [IdentityStub, LinkedStub], schemas: [NO_ERRORS_SCHEMA] },
     });

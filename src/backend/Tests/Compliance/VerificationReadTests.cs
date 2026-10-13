@@ -130,7 +130,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
-        var listed = await new GetCounterpartyVerificationsQueryHandler(db, user).Handle(
+        var listed = await new GetCounterpartyVerificationsQueryHandler(db).Handle(
             new GetCounterpartyVerificationsQuery(card),
             CancellationToken.None
         );
@@ -168,7 +168,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
-        var read = await new GetVerificationQueryHandler(db, user).Handle(
+        var read = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(id),
             CancellationToken.None
         );
@@ -182,7 +182,6 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(IdentificationMethod.PrefilledFormSigned, record.Method);
         Assert.Equal("Ayşe Satıcı", record.VerifiedByFullName);
         Assert.Equal(Now.AddMinutes(-5), record.VerifiedAt);
-        Assert.Equal(record.VerifiedAt, record.Identity.LastVerifiedAt);
         Assert.Equal(PrivacyNotice.Version, record.DisclosureVersion);
         Assert.Equal("image/jpeg", record.EvidenceContentType);
         // No document photo was taken: the screen reads that from the nulls and draws no section.
@@ -198,7 +197,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
-        var read = await new GetVerificationQueryHandler(db, user).Handle(
+        var read = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(id),
             CancellationToken.None
         );
@@ -235,14 +234,14 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
 
-        var detail = await new GetVerificationQueryHandler(db, user).Handle(
+        var detail = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(withImages),
             CancellationToken.None
         );
         Assert.Equal("image/jpeg", detail.Value.DocumentFrontContentType);
         Assert.Equal("application/pdf", detail.Value.DocumentBackContentType);
 
-        var handler = new GetVerificationFileQueryHandler(db, user);
+        var handler = new GetVerificationFileQueryHandler(db);
         var first = await handler.Handle(
             new GetVerificationFileQuery(withImages, VerificationFile.DocumentFront),
             CancellationToken.None
@@ -260,7 +259,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal($"kimlik-{withImages}-arka-yuz.pdf", second.Value.FileName);
 
         // The record that took none: no front, no back — not found, as a record that is not there.
-        var noDetail = await new GetVerificationQueryHandler(db, user).Handle(
+        var noDetail = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(without),
             CancellationToken.None
         );
@@ -311,7 +310,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
-        var handler = new GetVerificationFileQueryHandler(db, user);
+        var handler = new GetVerificationFileQueryHandler(db);
 
         var first = await handler.Handle(
             new GetVerificationFileQuery(jpeg, VerificationFile.Evidence),
@@ -368,7 +367,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var user = FakeCurrentUser.OnTenant(shop);
         await using var db = fixture.CreateContext(user);
-        var listed = await new GetCounterpartyVerificationsQueryHandler(db, user).Handle(
+        var listed = await new GetCounterpartyVerificationsQueryHandler(db).Handle(
             new GetCounterpartyVerificationsQuery(card),
             CancellationToken.None
         );
@@ -376,33 +375,6 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         // The oldest is still there: a record an auditor asks for is never cut off the end of a list.
         Assert.Equal(105, listed.Value.Count);
         Assert.Equal(Now.AddMinutes(-104), listed.Value[^1].VerifiedAt);
-    }
-
-    [RequiresDockerFact]
-    public async Task AnImpersonatedSession_ReadsNothing_AsTheOwnersAccountInSomeoneElsesHands()
-    {
-        var (shop, card) = await ShopWithACardAsync();
-        var id = await VerificationAsync(shop, card, IdentificationMethod.PrefilledFormSigned, TimeSpan.FromMinutes(1));
-
-        var impersonated = new FakeCurrentUser { TenantId = shop, ImpersonatorId = 99 };
-        await using var db = fixture.CreateContext(impersonated);
-
-        var listed = await new GetCounterpartyVerificationsQueryHandler(db, impersonated).Handle(
-            new GetCounterpartyVerificationsQuery(card),
-            CancellationToken.None
-        );
-        var detail = await new GetVerificationQueryHandler(db, impersonated).Handle(
-            new GetVerificationQuery(id),
-            CancellationToken.None
-        );
-        var file = await new GetVerificationFileQueryHandler(db, impersonated).Handle(
-            new GetVerificationFileQuery(id, VerificationFile.Evidence),
-            CancellationToken.None
-        );
-
-        Assert.Equal(ComplianceErrors.NotWhileImpersonating, listed.Error);
-        Assert.Equal(ComplianceErrors.NotWhileImpersonating, detail.Error);
-        Assert.Equal(ComplianceErrors.NotWhileImpersonating, file.Error);
     }
 
     [RequiresDockerFact]
@@ -421,19 +393,19 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         var user = FakeCurrentUser.OnTenant(shopB);
         await using var db = fixture.CreateContext(user);
 
-        var detail = await new GetVerificationQueryHandler(db, user).Handle(
+        var detail = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(recordOfA),
             CancellationToken.None
         );
         Assert.Equal("Identification.Verification.NotFound", detail.Error.Code);
 
-        var evidence = await new GetVerificationFileQueryHandler(db, user).Handle(
+        var evidence = await new GetVerificationFileQueryHandler(db).Handle(
             new GetVerificationFileQuery(recordOfA, VerificationFile.Evidence),
             CancellationToken.None
         );
         Assert.Equal("Identification.Verification.NotFound", evidence.Error.Code);
 
-        var listed = await new GetCounterpartyVerificationsQueryHandler(db, user).Handle(
+        var listed = await new GetCounterpartyVerificationsQueryHandler(db).Handle(
             new GetCounterpartyVerificationsQuery(cardA),
             CancellationToken.None
         );

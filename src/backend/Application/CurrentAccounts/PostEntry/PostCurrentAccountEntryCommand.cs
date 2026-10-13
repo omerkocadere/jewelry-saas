@@ -136,13 +136,13 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         decimal? amountTry = null;
         if (request.EntryType is CurrentAccountEntryType.Collection or CurrentAccountEntryType.Payment)
         {
-            var verdict = await screening.ScreenAsync(
+            var held = await screening.ScreenAsync(
                 currentUser.TenantId!.Value,
                 request.CounterpartyId,
                 ScreeningTrigger.CurrentAccountEntry,
                 cancellationToken
             );
-            if (verdict.Held)
+            if (held)
                 return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
 
             // Its value in lira, for the identification threshold. Read here, outside the transaction, like the rate of a
@@ -189,7 +189,6 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         {
             var passed = await identification.CheckAsync(
                 new IdentificationRequest(
-                    currentUser.TenantId!.Value,
                     request.CounterpartyId,
                     IdentifiedSource.CurrentAccountEntry,
                     request.EntryType == CurrentAccountEntryType.Collection

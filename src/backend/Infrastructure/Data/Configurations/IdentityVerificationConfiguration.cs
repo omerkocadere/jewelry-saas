@@ -15,7 +15,6 @@ public sealed class IdentityVerificationConfiguration : IEntityTypeConfiguration
         builder.Property(v => v.DocumentBackContentType).HasMaxLength(50).IsUnicode(false);
         builder.Property(v => v.DisclosureVersion).HasMaxLength(20).IsUnicode(false).IsRequired();
         builder.Property(v => v.VerifiedByFullName).HasMaxLength(200).IsRequired();
-        builder.Ignore(v => v.IsUsed);
 
         // Restrict: a card with identifications is soft-deleted, and a hard delete must not take eight years of evidence along.
         builder

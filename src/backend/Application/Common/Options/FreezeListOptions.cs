@@ -17,8 +17,11 @@ public sealed class FreezeListOptions
 
     /// <summary>A sale asks MASAK only if nobody has in this long — also what keeps a busy counter from hammering it
     /// (back-to-back requests were seen to drop the connection).</summary>
-    [Range(typeof(TimeSpan), "00:00:00", "00:10:00")]
-    public TimeSpan FreshFor { get; init; } = TimeSpan.FromMinutes(1);
+    /// <remarks>Ten minutes (owner's decision, 14.10.2026; it was one): the list changes once or twice a month, and the
+    /// ask is made inside the sale that finds the copy old — at one minute a busy platform asked up to 1.440 times a day,
+    /// each time with a customer waiting.</remarks>
+    [Range(typeof(TimeSpan), "00:00:00", "01:00:00")]
+    public TimeSpan FreshFor { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>Failed asks in a row after which the platform's alert is logged at Error.</summary>
     [Range(1, 100)]

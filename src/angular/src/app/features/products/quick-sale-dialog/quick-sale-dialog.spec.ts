@@ -22,6 +22,7 @@ import { ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import type { IdentificationDemand } from '@shared/compliance/identification';
 import type { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { BELOW_COST, type BelowCostLine } from '@shared/pricing';
 import { RATE_LOCK_EXPIRED } from '@shared/pricing/rate-lock';
@@ -137,6 +138,10 @@ interface DialogSeams {
   identification: IdentificationFlow;
   customer: { set(customer: CounterpartyOptionDto | null): void };
   approvalHeld(): boolean;
+}
+
+/** The identification prompt the dialog draws, answered the way its two dialogs answer it. */
+interface PromptSeams {
   onIdentified(verificationId: number): void;
   onLinkedAnswer(answer: LinkedAnswer): void;
 }
@@ -225,10 +230,13 @@ describe('QuickSaleDialog', () => {
 
     const dialog = fixture.debugElement.query(By.directive(QuickSaleDialog))
       .componentInstance as unknown as DialogSeams;
+    const prompt = fixture.debugElement.query(By.directive(IdentificationPrompt))
+      .componentInstance as unknown as PromptSeams;
 
     return {
       host: fixture.componentInstance,
       dialog,
+      prompt,
       flush,
       /** The page the dialog sits on is left: the dialog goes with it. */
       leave: () => fixture.destroy(),
@@ -352,7 +360,7 @@ describe('QuickSaleDialog', () => {
     });
 
     it('is asked for their identity, and the same fiş goes again with the verification', async () => {
-      const { dialog, flush, sell, commands } = await open(identificationRequired, sold);
+      const { dialog, prompt, flush, sell, commands } = await open(identificationRequired, sold);
       dialog.customer.set(CUSTOMER);
 
       await sell();
@@ -363,7 +371,7 @@ describe('QuickSaleDialog', () => {
         { identityVerificationId: null, linkedAnswer: null },
       ]);
 
-      dialog.onIdentified(77);
+      prompt.onIdentified(77);
       await flush();
 
       expect(commands().map(identified)).toEqual([
@@ -374,13 +382,13 @@ describe('QuickSaleDialog', () => {
     });
 
     it('resends "not linked" without a verification', async () => {
-      const { dialog, flush, sell, commands } = await open(linkedQuestion, sold);
+      const { dialog, prompt, flush, sell, commands } = await open(linkedQuestion, sold);
       dialog.customer.set(CUSTOMER);
 
       await sell();
       expect(dialog.identification.ask()?.kind).toBe('linked');
 
-      dialog.onLinkedAnswer('NotLinked');
+      prompt.onLinkedAnswer('NotLinked');
       await flush();
 
       expect(commands().map(identified)).toEqual([
@@ -390,17 +398,17 @@ describe('QuickSaleDialog', () => {
     });
 
     it('goes on to the identity when the seller says "linked", and sends nothing yet', async () => {
-      const { dialog, flush, sell, commands } = await open(linkedQuestion, sold);
+      const { dialog, prompt, flush, sell, commands } = await open(linkedQuestion, sold);
       dialog.customer.set(CUSTOMER);
 
       await sell();
-      dialog.onLinkedAnswer('Linked');
+      prompt.onLinkedAnswer('Linked');
       await flush();
 
       expect(commands()).toHaveLength(1);
       expect(dialog.identification.ask()?.kind).toBe('identify');
 
-      dialog.onIdentified(77);
+      prompt.onIdentified(77);
       await flush();
 
       expect(commands().map(identified)[1]).toEqual({
@@ -410,11 +418,15 @@ describe('QuickSaleDialog', () => {
     });
 
     it('is not asked again for the loss question that follows — the verification is kept', async () => {
-      const { dialog, flush, sell, commands } = await open(identificationRequired, belowCost, sold);
+      const { dialog, prompt, flush, sell, commands } = await open(
+        identificationRequired,
+        belowCost,
+        sold,
+      );
       dialog.customer.set(CUSTOMER);
 
       await sell();
-      dialog.onIdentified(77);
+      prompt.onIdentified(77);
       await flush();
       expect(dialog.belowCost()).toHaveLength(1);
 
@@ -427,11 +439,15 @@ describe('QuickSaleDialog', () => {
     });
 
     it('forgets "not linked" when the price changes — it answered a question about another sum', async () => {
-      const { dialog, flush, sell, press, commands } = await open(linkedQuestion, belowCost, sold);
+      const { dialog, prompt, flush, sell, press, commands } = await open(
+        linkedQuestion,
+        belowCost,
+        sold,
+      );
       dialog.customer.set(CUSTOMER);
 
       await sell();
-      dialog.onLinkedAnswer('NotLinked');
+      prompt.onLinkedAnswer('NotLinked');
       await flush();
       expect(commands().at(-1)!.linkedAnswer).toBe('NotLinked');
 
@@ -444,7 +460,7 @@ describe('QuickSaleDialog', () => {
 
     it('drops the verification when another customer is picked', async () => {
       // Identified, then refused for another reason: the dialog is still open when the customer changes.
-      const { dialog, flush, sell, press, commands } = await open(
+      const { dialog, prompt, flush, sell, press, commands } = await open(
         identificationRequired,
         belowCost,
         sold,
@@ -452,7 +468,7 @@ describe('QuickSaleDialog', () => {
       dialog.customer.set(CUSTOMER);
 
       await sell();
-      dialog.onIdentified(77);
+      prompt.onIdentified(77);
       await flush();
 
       dialog.customer.set({ ...CUSTOMER, id: 6 });

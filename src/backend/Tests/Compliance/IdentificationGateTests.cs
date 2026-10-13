@@ -77,13 +77,12 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     private ApplicationDbContext Db(int shop) => fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
 
     private static IdentificationRequest Fis(
-        int shop,
         int? card,
         decimal amount,
         TransactionSide side = TransactionSide.Gave,
         int? verificationId = null,
         LinkedAnswer? answer = null
-    ) => new(shop, card, IdentifiedSource.Fis, side, amount, Now, verificationId, answer);
+    ) => new(card, IdentifiedSource.Fis, side, amount, Now, verificationId, answer);
 
     private async Task<int> VerificationAsync(int shop, int card, TimeSpan age)
     {
@@ -179,7 +178,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         var (shop, card) = await ShopWithACardAsync();
         await using var db = Db(shop);
 
-        var passed = await Gate(db).CheckAsync(Fis(shop, card, 100_000m), CancellationToken.None);
+        var passed = await Gate(db).CheckAsync(Fis(card, 100_000m), CancellationToken.None);
 
         Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
         Assert.Equal(new IdentificationStamp(100_000m, TransactionSide.Gave, 370_000m, null, null), passed.Value.Stamp);
@@ -191,7 +190,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         var (shop, card) = await ShopWithACardAsync();
         await using var db = Db(shop);
 
-        var refused = await Gate(db).CheckAsync(Fis(shop, card, 370_000m), CancellationToken.None);
+        var refused = await Gate(db).CheckAsync(Fis(card, 370_000m), CancellationToken.None);
 
         Assert.Equal("Identification.Required", refused.Error.Code);
         var demand = DemandOf(refused.Error);
@@ -208,7 +207,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         var (shop, _) = await ShopWithACardAsync();
         await using var db = Db(shop);
 
-        var refused = await Gate(db).CheckAsync(Fis(shop, null, 400_000m), CancellationToken.None);
+        var refused = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
 
         Assert.Equal("Identification.CustomerRequired", refused.Error.Code);
     }
@@ -221,7 +220,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var passed = await Gate(db)
-            .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+            .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
 
         Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
         Assert.Equal(verificationId, passed.Value.Stamp.VerificationId);
@@ -236,7 +235,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var refused = await Gate(db)
-            .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+            .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
 
         Assert.Equal("Identification.VerificationUnusable", refused.Error.Code);
         Assert.Equal(400_000m, DemandOf(refused.Error).AmountTry);
@@ -264,7 +263,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var refused = await Gate(db)
-            .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+            .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
 
         Assert.Equal("Identification.VerificationUnusable", refused.Error.Code);
     }
@@ -277,7 +276,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using (var use = Db(shop))
         {
             var first = await Gate(use)
-                .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+                .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
             var spent = await Gate(use).SpendAsync(first.Value, card, IdentifiedSource.Fis, 42, CancellationToken.None);
             Assert.True(spent.IsSuccess);
         }
@@ -285,7 +284,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var refused = await Gate(db)
-            .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+            .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
 
         Assert.Equal("Identification.VerificationUnusable", refused.Error.Code);
         await using var read = Db(shop);
@@ -303,7 +302,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var b = Db(shop);
         await using var transactionA = await a.Database.BeginTransactionAsync();
         await using var transactionB = await b.Database.BeginTransactionAsync();
-        var request = Fis(shop, card, 400_000m, verificationId: verificationId);
+        var request = Fis(card, 400_000m, verificationId: verificationId);
         var passA = await Gate(a).CheckAsync(request, CancellationToken.None);
         var passB = await Gate(b).CheckAsync(request, CancellationToken.None);
         Assert.True(passA.IsSuccess && passB.IsSuccess);
@@ -333,7 +332,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(29));
         await using var db = Db(shop);
         var pass = await Gate(db)
-            .CheckAsync(Fis(shop, card, 400_000m, verificationId: verificationId), CancellationToken.None);
+            .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
         Assert.True(pass.IsSuccess);
 
         var elsewhere = await Gate(db)
@@ -364,7 +363,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         // The seller says the first two are linked to this one; the third row stands for this transaction, written.
         var pass = await Gate(db)
             .CheckAsync(
-                Fis(shop, card, 40_000m, verificationId: verificationId, answer: LinkedAnswer.Linked) with
+                Fis(card, 40_000m, verificationId: verificationId, answer: LinkedAnswer.Linked) with
                 {
                     OccurredAt = Now.AddMinutes(-30),
                 },
@@ -386,7 +385,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         // Another 40.000 the same day: the three are covered, so nothing is added up and nobody is asked.
-        var later = await Gate(next).CheckAsync(Fis(shop, card, 40_000m), CancellationToken.None);
+        var later = await Gate(next).CheckAsync(Fis(card, 40_000m), CancellationToken.None);
         Assert.True(later.IsSuccess, later.IsFailure ? later.Error.Code : null);
         Assert.Null(later.Value.Stamp.LinkedAnswer);
     }
@@ -399,7 +398,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
 
         // Nothing earlier: no question could have been asked, so there is no answer to write down.
         var passed = await Gate(db)
-            .CheckAsync(Fis(shop, card, 100_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
+            .CheckAsync(Fis(card, 100_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
 
         Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
         Assert.Null(passed.Value.Stamp.LinkedAnswer);
@@ -414,7 +413,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var passed = await Gate(db)
             .CheckAsync(
-                Fis(shop, card, 400_000m, verificationId: verificationId, answer: LinkedAnswer.NotLinked),
+                Fis(card, 400_000m, verificationId: verificationId, answer: LinkedAnswer.NotLinked),
                 CancellationToken.None
             );
 
@@ -430,7 +429,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await SeedFisAsync(shop, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
         await using var db = Db(shop);
 
-        var asked = await Gate(db).CheckAsync(Fis(shop, card, 110_000m), CancellationToken.None);
+        var asked = await Gate(db).CheckAsync(Fis(card, 110_000m), CancellationToken.None);
 
         Assert.Equal("Identification.LinkedQuestion", asked.Error.Code);
         var demand = DemandOf(asked.Error);
@@ -451,7 +450,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var passed = await Gate(db)
-            .CheckAsync(Fis(shop, card, 110_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
+            .CheckAsync(Fis(card, 110_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
 
         Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
         Assert.Equal(LinkedAnswer.NotLinked, passed.Value.Stamp.LinkedAnswer);
@@ -467,14 +466,14 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var demanded = await Gate(db)
-            .CheckAsync(Fis(shop, card, 110_000m, answer: LinkedAnswer.Linked), CancellationToken.None);
+            .CheckAsync(Fis(card, 110_000m, answer: LinkedAnswer.Linked), CancellationToken.None);
         Assert.Equal("Identification.Required", demanded.Error.Code);
         Assert.Equal(IdentificationReason.Linked, DemandOf(demanded.Error).Reason);
 
         var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(2));
         var passed = await Gate(db)
             .CheckAsync(
-                Fis(shop, card, 110_000m, verificationId: verificationId, answer: LinkedAnswer.Linked),
+                Fis(card, 110_000m, verificationId: verificationId, answer: LinkedAnswer.Linked),
                 CancellationToken.None
             );
 
@@ -503,7 +502,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await SeedFisAsync(shop, card, 300_000m, TransactionSide.Gave, TimeSpan.FromDays(2), cancelled: true);
         await using var db = Db(shop);
 
-        var passed = await Gate(db).CheckAsync(Fis(shop, card, 100_000m), CancellationToken.None);
+        var passed = await Gate(db).CheckAsync(Fis(card, 100_000m), CancellationToken.None);
 
         Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
         Assert.Null(passed.Value.Stamp.LinkedAnswer);
@@ -518,7 +517,6 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = Db(shop);
 
         var collection = new IdentificationRequest(
-            shop,
             card,
             IdentifiedSource.CurrentAccountEntry,
             TransactionSide.Received,
@@ -562,7 +560,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
             var (shop, card) = await ShopWithACardAsync(role);
             await using var db = Db(shop);
 
-            var passed = await Gate(db).CheckAsync(Fis(shop, card, 900_000m), CancellationToken.None);
+            var passed = await Gate(db).CheckAsync(Fis(card, 900_000m), CancellationToken.None);
 
             Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
             Assert.Null(passed.Value.Stamp.VerificationId);

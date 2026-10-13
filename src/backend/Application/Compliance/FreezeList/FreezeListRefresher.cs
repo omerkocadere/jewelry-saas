@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// daily job all come through here, and a second caller finds the first one's answer instead of asking again —
 /// MASAK drops connections asked back to back. One process serves the platform (IIS, in-process).</para>
 /// <para><b>Asked at most once per <c>freshFor</c>, answered or not.</b> The window counts from the last <i>ask</i>, so
-/// during an outage a sale waits for MASAK's timeout at most once a minute, not on every fiş.</para>
+/// during an outage a sale waits for MASAK's timeout at most once per window, not on every fiş.</para>
 /// <para><b>Never half a list.</b> An answer that is empty, malformed or much shorter than the last one is a failure, and
 /// the list held stays. A changed list replaces every row in one transaction, with its version.</para>
 /// </remarks>
@@ -35,12 +35,14 @@ public sealed partial class FreezeListRefresher(
             if (freshFor > TimeSpan.Zero && status.LastAttemptAt is { } asked && now - asked < freshFor)
                 return new(current?.Id, false, status.ConsecutiveFailures > 0, status.LastConfirmedAt);
 
+            IReadOnlyList<FreezeListRecord> records;
             IReadOnlyList<FreezeListEntry> entries;
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(options.Value.Timeout);
-                entries = FreezeListRecords.ToEntries(await source.FetchAsync(timeout.Token));
+                records = await source.FetchAsync(timeout.Token);
+                entries = FreezeListRecords.ToEntries(records);
 
                 if (current is not null && entries.Count < current.EntryCount * options.Value.MinimumKeptShare)
                     throw new FreezeListFormatException(
@@ -62,16 +64,13 @@ public sealed partial class FreezeListRefresher(
             var hash = FreezeListContent.Hash(entries);
             if (current?.ContentHash == hash)
             {
-                status.LastAttemptAt = now;
-                status.LastConfirmedAt = now;
-                status.ConsecutiveFailures = 0;
-                status.LastError = null;
+                status.Confirm(now);
                 await context.SaveChangesAsync(cancellationToken);
                 return new(current.Id, false, false, now);
             }
 
             var stored = await context.ExecuteInTransactionAsync(
-                ct => ReplaceAsync(entries, hash, now, ct),
+                ct => ReplaceAsync(records, hash, now, ct),
                 cancellationToken
             );
             LogListChanged(logger, stored.Value, entries.Count);
@@ -84,25 +83,24 @@ public sealed partial class FreezeListRefresher(
     }
 
     // Inside the transaction, and everything it touches read again: ExecuteInTransactionAsync clears the change
-    // tracker before each attempt, so the status row read above would be detached here.
+    // tracker before each attempt, so the status row read above would be detached here. The entries are built again
+    // from the records for the same reason: a retried attempt adds the rows again, and fresh instances keep a failed
+    // attempt's ids off them.
     private async Task<Result<int>> ReplaceAsync(
-        IReadOnlyList<FreezeListEntry> entries,
+        IReadOnlyList<FreezeListRecord> records,
         string hash,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
         await context.FreezeListEntries.ExecuteDeleteAsync(cancellationToken);
-        var fresh = entries.Select(Copy).ToList();
+        var fresh = FreezeListRecords.ToEntries(records);
         context.FreezeListEntries.AddRange(fresh);
         var version = FreezeListVersion.Of(fresh, hash, now);
         context.FreezeListVersions.Add(version);
 
         var status = await StatusAsync(cancellationToken);
-        status.LastAttemptAt = now;
-        status.LastConfirmedAt = now;
-        status.ConsecutiveFailures = 0;
-        status.LastError = null;
+        status.Confirm(now);
 
         await context.SaveChangesAsync(cancellationToken);
         return version.Id;
@@ -116,10 +114,7 @@ public sealed partial class FreezeListRefresher(
         CancellationToken cancellationToken
     )
     {
-        status.LastAttemptAt = now;
-        status.ConsecutiveFailures++;
-        status.LastError =
-            exception.GetType().Name + ": " + exception.Message[..Math.Min(exception.Message.Length, 900)];
+        status.Fail(now, exception.GetType().Name + ": " + exception.Message.Truncate(900));
         await context.SaveChangesAsync(cancellationToken);
 
         if (status.ConsecutiveFailures >= options.Value.FailuresBeforeAlert)
@@ -135,25 +130,6 @@ public sealed partial class FreezeListRefresher(
 
     private Task<FreezeListVersion?> CurrentVersionAsync(CancellationToken cancellationToken) =>
         context.FreezeListVersions.AsNoTracking().OrderByDescending(v => v.Id).FirstOrDefaultAsync(cancellationToken);
-
-    // A retried transaction adds the rows again; fresh instances keep a failed attempt's ids off them.
-    private static FreezeListEntry Copy(FreezeListEntry e) =>
-        new()
-        {
-            SourceNumber = e.SourceNumber,
-            Section = e.Section,
-            FullName = e.FullName,
-            OtherNames = e.OtherNames,
-            IdentityText = e.IdentityText,
-            Nationality = e.Nationality,
-            OtherNationality = e.OtherNationality,
-            BirthDate = e.BirthDate,
-            BirthPlace = e.BirthPlace,
-            MotherName = e.MotherName,
-            FatherName = e.FatherName,
-            Organization = e.Organization,
-            Decision = e.Decision,
-        };
 
     [LoggerMessage(LogLevel.Information, "Freeze list changed: version {VersionId}, {EntryCount} entries")]
     private static partial void LogListChanged(ILogger logger, int versionId, int entryCount);

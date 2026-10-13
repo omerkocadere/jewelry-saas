@@ -39,13 +39,6 @@ public class IdentityVerificationTests
     public void AnOldVerification_IsNotUsable() => Assert.False(Usable(Verification(), 7, TimeSpan.FromMinutes(31)));
 
     [Fact]
-    public void ANewVerification_IsNotYetSpent()
-    {
-        // "Spent" is the database's to say — a conditional UPDATE (IdentificationGate.SpendAsync, tested against a real server).
-        Assert.False(Verification().IsUsed);
-    }
-
-    [Fact]
     public void TheEvidence_IsKeptWithItsType()
     {
         byte[] png = [0x89, 0x50, 0x4E, 0x47];

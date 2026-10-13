@@ -41,7 +41,7 @@ public static partial class IdentityNumbers
         var numbers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var raw in new[] { nationalId, taxNumber })
         {
-            var digits = new string((raw ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+            var digits = raw.DigitsOnly();
             if (digits.Length is 10 or 11)
                 numbers.Add(digits);
         }

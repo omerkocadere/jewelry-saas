@@ -7,8 +7,10 @@ import {
   model,
   viewChild,
 } from '@angular/core';
+import type { FormValueControl } from '@angular/forms/signals';
 import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
+import type { Evidence } from '../evidence-photo/evidence-photo';
 
 /** A point of a stroke, as fractions (0 to 1) of the pad's width and height. */
 interface Point {
@@ -17,8 +19,8 @@ interface Point {
 }
 
 /**
- * A signature drawn with a finger (Tedbirler Yön. md. 6/1 "imza örneği"). The value is the drawing as a PNG data URL, or
- * null while nothing is drawn.
+ * A signature drawn with a finger (Tedbirler Yön. md. 6/1 "imza örneği"). The value is the drawing as a PNG, or null
+ * while nothing is drawn. A form control: bound with `[formField]`.
  *
  * <p>Sized to its box. `touch-none` keeps the page from scrolling under the finger on a phone, and the canvas is white
  * whatever the theme: a signature is a document, and ink on a dark canvas is not what anyone signed.</p>
@@ -48,10 +50,10 @@ interface Point {
     </div>
   `,
 })
-export class SignaturePad {
+export class SignaturePad implements FormValueControl<Evidence | null> {
   protected readonly t = injectT();
 
-  readonly value = model<string | null>(null);
+  readonly value = model<Evidence | null>(null);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly destroyRef = inject(DestroyRef);
@@ -99,9 +101,13 @@ export class SignaturePad {
 
     this.fit();
     this.redraw();
-    if (this.strokes.some((stroke) => stroke.length > 1)) {
-      this.value.set(this.canvas().nativeElement.toDataURL('image/png'));
-    }
+    if (this.strokes.some((stroke) => stroke.length > 1)) this.value.set(this.drawn());
+  }
+
+  /** The canvas as the server takes it: the base64 of a PNG, without the data URL's prefix. */
+  private drawn(): Evidence {
+    const dataUrl = this.canvas().nativeElement.toDataURL('image/png');
+    return { data: dataUrl.split(',')[1] ?? '', contentType: 'image/png' };
   }
 
   private redraw(): void {
@@ -126,21 +132,27 @@ export class SignaturePad {
   }
 
   protected start(event: PointerEvent): void {
-    const context = this.context;
-    if (!context) return;
+    if (!this.context) return;
 
     this.canvas().nativeElement.setPointerCapture?.(event.pointerId);
     this.drawing = true;
     this.strokes.push([this.pointOf(event)]);
-    context.beginPath();
-    context.moveTo(event.offsetX, event.offsetY);
   }
 
+  /**
+   * Each move is a segment of its own, from the last point to this one. One path kept open for the whole stroke is
+   * painted again from its start on every move, so a long signature would slow down under the finger.
+   */
   protected draw(event: PointerEvent): void {
     const context = this.context;
-    if (!this.drawing || !context) return;
+    const stroke = this.strokes.at(-1);
+    const from = stroke?.at(-1);
+    if (!this.drawing || !context || !stroke || !from) return;
 
-    this.strokes.at(-1)?.push(this.pointOf(event));
+    const { width, height } = this.fitted;
+    stroke.push(this.pointOf(event));
+    context.beginPath();
+    context.moveTo(from.x * width, from.y * height);
     context.lineTo(event.offsetX, event.offsetY);
     context.stroke();
   }
@@ -150,7 +162,7 @@ export class SignaturePad {
 
     this.drawing = false;
     if (this.strokes.at(-1)?.length === 1) this.strokes.pop();
-    else this.value.set(this.canvas().nativeElement.toDataURL('image/png'));
+    else this.value.set(this.drawn());
   }
 
   protected clear(): void {

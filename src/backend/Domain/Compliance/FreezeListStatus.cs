@@ -20,4 +20,21 @@ public class FreezeListStatus : BaseEntity<int>
 
     /// <summary>The version whose open-relationship rescan has run — see <c>OpenRelationshipRescan</c>.</summary>
     public int? LastRescannedVersionId { get; set; }
+
+    /// <summary>MASAK answered with a list we accepted, changed or not.</summary>
+    public void Confirm(DateTimeOffset at)
+    {
+        LastAttemptAt = at;
+        LastConfirmedAt = at;
+        ConsecutiveFailures = 0;
+        LastError = null;
+    }
+
+    /// <summary>MASAK could not be had, or answered with something refused.</summary>
+    public void Fail(DateTimeOffset at, string error)
+    {
+        LastAttemptAt = at;
+        ConsecutiveFailures++;
+        LastError = error;
+    }
 }

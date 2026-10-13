@@ -17,7 +17,6 @@ import { CurrentAccountsService } from '@core/api/current-accounts/current-accou
 import type {
   CurrentAccountEntryType,
   LedgerDirection,
-  LinkedAnswer,
   PostCurrentAccountEntryCommand,
   SettlementUnit,
 } from '@core/api/models';
@@ -28,8 +27,7 @@ import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { isApprovalRequired } from '@shared/compliance/approval';
 import { IdentificationFlow } from '@shared/compliance/identification-flow';
-import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
-import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import {
   atLeast,
   requiredWhen,
@@ -124,9 +122,8 @@ const freshDraft = (vaultId: number | null, entryType: CurrentAccountEntryType):
     AppDialog,
     DatePicker,
     FloatLabel,
-    IdentityDialog,
+    IdentificationPrompt,
     InputNumber,
-    LinkedQuestionDialog,
     Message,
     Select,
     Textarea,
@@ -180,13 +177,8 @@ export class CollectionDialog {
     });
   }
 
-  protected onLinkedAnswer(answer: LinkedAnswer): void {
-    if (this.identification.answerLinked(answer, this.counterpartyId()))
-      void submit(this.entryForm);
-  }
-
-  protected onIdentified(verificationId: number): void {
-    this.identification.identified(verificationId, this.counterpartyId());
+  /** The counter answered the identification: the same entry is posted again. */
+  protected resend(): void {
     void submit(this.entryForm);
   }
 

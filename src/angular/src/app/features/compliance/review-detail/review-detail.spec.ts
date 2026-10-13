@@ -50,7 +50,6 @@ const CONFIRMED: FreezeListMatchDto = {
     reportImmediately: false,
     reportBy: '2026-10-26',
     reportClaimsWithin30Days: true,
-    cashPaymentsForbidden: true,
   },
 };
 

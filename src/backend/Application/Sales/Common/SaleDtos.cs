@@ -139,10 +139,6 @@ public sealed record SaleDocumentListItemDto(
 /// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
 /// invoice to show nor one to issue.
 /// </param>
-/// <param name="IdentificationAmountTry">
-/// The fiş's value in lira as judged against the identification threshold: the larger of what the shop gave and took. Zero
-/// on a fiş of a supplier's card, which is never judged.
-/// </param>
 /// <param name="IdentityVerified">
 /// Whether the customer was identified for this fiş (kimlik tespiti). Only that — never what was recorded: the identity
 /// itself is the next phase's record, with a log of who read it.
@@ -181,7 +177,6 @@ public sealed record SaleDocumentDto(
     string? CancelledByFullName,
     IReadOnlyList<LegDto> Legs,
     SaleInvoiceBadgeDto? Invoice,
-    decimal IdentificationAmountTry,
     bool IdentityVerified,
     LinkedAnswer? LinkedAnswer
 );

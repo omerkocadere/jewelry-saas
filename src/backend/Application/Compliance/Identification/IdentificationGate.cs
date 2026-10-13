@@ -6,7 +6,6 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Application.Compliance.Identification;
 
 public sealed record IdentificationRequest(
-    int TenantId,
     int? CounterpartyId,
     IdentifiedSource Source,
     TransactionSide Side,

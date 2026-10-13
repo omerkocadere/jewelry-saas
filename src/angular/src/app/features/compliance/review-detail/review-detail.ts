@@ -3,13 +3,15 @@ import { Component, computed, inject, input, linkedSignal, numberAttribute } fro
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { ComplianceService } from '@core/api/compliance/compliance.service';
-import type { FreezeListMatchDecision, FreezeListMatchDto } from '@core/api/models';
+import type { FreezeListMatchDecision } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { LoadError, PageHeader } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -68,19 +70,20 @@ export class ReviewDetail {
     stream: ({ params }) => this.api.getFreezeListMatch(params, suppressErrors()),
   });
 
-  protected readonly match = computed<FreezeListMatchDto | null>(() =>
-    this.matchResource.hasValue() ? this.matchResource.value() : null,
-  );
+  protected readonly match = valueOr(this.matchResource, null);
 
   /** The server's own sentence when it has one — an impersonated session is told why it may not read this. */
   protected readonly loadError = computed(() =>
     problemMessage(this.matchResource.error(), this.t('compliance.loadError')),
   );
 
-  protected readonly decisionOptions = computed(() => [
-    { label: this.t('compliance.decide.FalsePositive'), value: 'FalsePositive' },
-    { label: this.t('compliance.decide.Confirmed'), value: 'Confirmed' },
-  ]);
+  protected readonly decisionOptions = computed(() =>
+    labelledOptions<FreezeListMatchDecision>(
+      this.t,
+      ['FalsePositive', 'Confirmed'],
+      'compliance.decide',
+    ),
+  );
 
   /** A new review starts from a blank decision — the component is reused when the route's id changes. */
   private readonly draft = linkedSignal<number, DecisionModel>({

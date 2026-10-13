@@ -44,7 +44,7 @@ public sealed record RecordIdentityVerificationCommand(
     string? DocumentFrontContentType = null,
     string? DocumentBack = null,
     string? DocumentBackContentType = null
-) : ICommand<int>, ITenantScoped;
+) : ICommand<int>, ITenantScoped, ICounterpartyIdentityFields;
 
 internal sealed class RecordIdentityVerificationCommandHandler(
     IApplicationDbContext context,

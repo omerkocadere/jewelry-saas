@@ -45,7 +45,7 @@ public sealed class LiraValuation(IExchangeRateService exchangeRates)
         var goodsDecide = fineGoldIn != fineGoldOut;
         var gaveMore = goodsDecide ? fineGoldOut > fineGoldIn : itemsTotal >= received;
         var side = gaveMore ? TransactionSide.Gave : TransactionSide.Received;
-        return (Math.Round(Math.Max(itemsTotal, received) * factor, 2, MidpointRounding.AwayFromZero), side);
+        return (ValuationMath.RoundMoney(Math.Max(itemsTotal, received) * factor), side);
     }
 
     public async Task<decimal?> OfEntryAsync(SettlementUnit unit, decimal amount, CancellationToken cancellationToken)
@@ -53,13 +53,13 @@ public sealed class LiraValuation(IExchangeRateService exchangeRates)
         if (unit.IsMetal())
         {
             var gram = await exchangeRates.GetMetalGramRateAsync(unit, DisplayCurrency.TRY, cancellationToken);
-            return gram is null ? null : Math.Round(amount * gram.Price, 2, MidpointRounding.AwayFromZero);
+            return gram is null ? null : ValuationMath.RoundMoney(amount * gram.Price);
         }
 
         if (unit.ToDisplayCurrency() is not { } currency)
             return null;
 
         var factor = await FactorAsync(currency, cancellationToken);
-        return factor is null ? null : Math.Round(amount * factor.Value, 2, MidpointRounding.AwayFromZero);
+        return factor is null ? null : ValuationMath.RoundMoney(amount * factor.Value);
     }
 }

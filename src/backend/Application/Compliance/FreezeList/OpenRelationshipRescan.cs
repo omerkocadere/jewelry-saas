@@ -16,14 +16,12 @@ public sealed class OpenRelationshipRescan(IApplicationDbContext context, ICompl
 {
     public async Task<int> CatchUpAsync(CancellationToken cancellationToken)
     {
-        var currentVersionId = await context
-            .FreezeListVersions.OrderByDescending(v => v.Id)
-            .Select(v => (int?)v.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        var status = await context
-            .FreezeListStatuses.AsNoTracking()
-            .SingleAsync(s => s.Id == FreezeListStatus.SingletonId, cancellationToken);
-        if (currentVersionId is null || status.LastRescannedVersionId == currentVersionId)
+        var currentVersionId = await FreezeListIndexCache.CurrentVersionIdAsync(context, cancellationToken);
+        var rescannedVersionId = await context
+            .FreezeListStatuses.Where(s => s.Id == FreezeListStatus.SingletonId)
+            .Select(s => s.LastRescannedVersionId)
+            .SingleAsync(cancellationToken);
+        if (currentVersionId is null || rescannedVersionId == currentVersionId)
             return 0;
 
         var cards = await context

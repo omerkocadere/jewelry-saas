@@ -10,10 +10,11 @@ public static class FreezeListContent
     /// <summary>The whole list's: row numbers included, so a list that only moved its names is still a changed list.</summary>
     public static string Hash(IEnumerable<FreezeListEntry> entries)
     {
-        var builder = new StringBuilder();
+        // Row by row: the whole list as one string is megabytes, and this runs each time MASAK is asked.
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var entry in entries.OrderBy(e => e.SourceNumber))
-            builder.Append(entry.SourceNumber).Append('\u001F').Append(Line(entry)).Append('\u001E');
-        return Sha256Hex(builder.ToString());
+            hash.AppendData(Encoding.UTF8.GetBytes($"{entry.SourceNumber}\u001F{Line(entry)}\u001E"));
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     /// <summary>

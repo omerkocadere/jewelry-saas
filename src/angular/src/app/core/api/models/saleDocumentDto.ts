@@ -55,7 +55,6 @@ export interface SaleDocumentDto {
   cancelledByFullName: string | null;
   legs: LegDto[];
   invoice: null | SaleInvoiceBadgeDto;
-  identificationAmountTry: number;
   identityVerified: boolean;
   linkedAnswer: null | LinkedAnswer;
 }

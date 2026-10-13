@@ -403,6 +403,5 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
             (read.Value.CounterpartyId, read.Value.FullName, read.Value.NationalId)
         );
         Assert.Equal("Esnaf", read.Value.Details.Occupation);
-        Assert.Equal(Now, read.Value.LastVerifiedAt);
     }
 }

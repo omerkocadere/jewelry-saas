@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.Identification.RecordIdentityVerification;
@@ -12,10 +13,7 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
         TimeProvider timeProvider
     )
     {
-        var details = new IdentityDetailsValidator(
-            localizer,
-            DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)
-        );
+        var details = new IdentityDetailsValidator(localizer, timeProvider.GetUtcToday());
 
         RuleFor(x => x.CounterpartyId).GreaterThan(0).WithName(localizer["PropertyName.CounterpartyId"]);
         RuleFor(x => x.Type)
@@ -23,16 +21,9 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
             .WithMessage(localizer["Identification.Validation.ValueInvalid"])
             .WithName(localizer["PropertyName.Type"]);
 
-        // The lengths are the card's own columns (CounterpartyConfiguration).
-        RuleFor(x => x.FullName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.FullName"]);
-        RuleFor(x => x.NationalId)
-            .Matches("^[0-9]{11}$")
-            .When(x => !string.IsNullOrWhiteSpace(x.NationalId))
-            .WithName(localizer["PropertyName.NationalId"]);
-        RuleFor(x => x.TaxNumber).MaximumLength(20).WithName(localizer["PropertyName.TaxNumber"]);
-        RuleFor(x => x.TaxOffice).MaximumLength(100).WithName(localizer["PropertyName.TaxOffice"]);
-        RuleFor(x => x.Address).MaximumLength(500).WithName(localizer["PropertyName.Address"]);
-        RuleFor(x => x.City).MaximumLength(100).WithName(localizer["PropertyName.City"]);
+        // The card's own rules for the fields it shares with the card's commands; the rest are this command's alone, at
+        // the lengths of the card's columns (CounterpartyConfiguration).
+        this.ApplyCounterpartyIdentityRules(localizer);
         RuleFor(x => x.PhoneNumber).MaximumLength(30).WithName(localizer["PropertyName.PhoneNumber"]);
         RuleFor(x => x.TradeRegistryNumber).MaximumLength(50).WithName(localizer["PropertyName.TradeRegistryNumber"]);
         RuleFor(x => x.ActivitySubject).MaximumLength(200).WithName(localizer["PropertyName.ActivitySubject"]);

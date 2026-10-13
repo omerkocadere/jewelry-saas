@@ -15,9 +15,6 @@ internal sealed class DecideFreezeListMatchCommandHandler(
 {
     public async Task<Result> Handle(DecideFreezeListMatchCommand request, CancellationToken cancellationToken)
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure(refusal);
-
         var match = await context.FreezeListMatches.FirstOrDefaultAsync(m => m.Id == request.Id, cancellationToken);
         if (match is null)
             return Result.Failure(ComplianceErrors.MatchNotFound(request.Id));

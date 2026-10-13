@@ -163,9 +163,7 @@
             @if (duty.reportClaimsWithin30Days) {
               <li>{{ t('compliance.duty.claims30Days') }}</li>
             }
-            @if (duty.cashPaymentsForbidden) {
-              <li>{{ t('compliance.duty.noCash') }}</li>
-            }
+            <li>{{ t('compliance.duty.noCash') }}</li>
             <li>{{ t('compliance.duty.confidential') }}</li>
           </ul>
         </p-message>

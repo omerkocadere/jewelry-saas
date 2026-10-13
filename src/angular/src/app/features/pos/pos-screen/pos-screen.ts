@@ -31,7 +31,6 @@ import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
   GetCounterRateParams,
-  LinkedAnswer,
   SettlementUnit,
   SaleItemInput,
   SaleKind,
@@ -72,8 +71,7 @@ import {
 } from '@shared/pricing';
 import { isApprovalRequired } from '@shared/compliance/approval';
 import { IdentificationFlow } from '@shared/compliance/identification-flow';
-import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
-import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -234,11 +232,10 @@ interface Blocker {
     FloatLabel,
     FormsModule,
     GuideDrawer,
-    IdentityDialog,
+    IdentificationPrompt,
     InputText,
     CounterTray,
     ItemDialog,
-    LinkedQuestionDialog,
     LoadError,
     Message,
     NgTemplateOutlet,
@@ -1659,16 +1656,6 @@ export class PosScreen {
   /** Closing the dialog any of its four ways is a refusal to sell at a loss. Nothing else to undo. */
   protected onBelowCostVisible(visible: boolean): void {
     if (!visible) this.belowCost.set(null);
-  }
-
-  protected onLinkedAnswer(answer: LinkedAnswer): void {
-    if (this.identification.answerLinked(answer, this.draft.customer()?.id ?? null))
-      void this.complete();
-  }
-
-  protected onIdentified(verificationId: number): void {
-    this.identification.identified(verificationId, this.draft.customer()?.id ?? null);
-    void this.complete();
   }
 
   private namedLosses(losses: readonly BelowCostLoss[]): BelowCostLine[] {

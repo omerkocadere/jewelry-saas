@@ -27,6 +27,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private readonly FakeFreezeListSource _source = new();
     private readonly ManualTimeProvider _clock = new(Start);
+
+    /// <summary>Long enough that the next screening asks MASAK again.</summary>
+    private static readonly TimeSpan PastTheFreshWindow = new FreezeListOptions().FreshFor + TimeSpan.FromMinutes(1);
     private readonly FreezeListIndexCache _cache = new();
     private int _shop;
     private int _owner;
@@ -74,7 +77,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             Options.Create(new FreezeListOptions())
         );
 
-    private async Task<ScreeningVerdict> ScreenAsync(
+    private async Task<bool> ScreenAsync(
         int counterpartyId,
         ScreeningTrigger trigger = ScreeningTrigger.SaleCompletion,
         int? tenantId = null
@@ -151,9 +154,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var veli = await CardAsync("Veli Toprak", "99999999999");
 
-        var verdict = await ScreenAsync(veli);
+        var held = await ScreenAsync(veli);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
         var screening = Assert.Single(await ScreeningsAsync());
         Assert.Equal(_shop, screening.TenantId);
         Assert.Equal(ScreeningTrigger.SaleCompletion, screening.Trigger);
@@ -168,9 +171,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
 
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var match = Assert.Single(await MatchesAsync());
         Assert.Equal(FreezeListMatchStatus.Pending, match.Status);
         Assert.Equal(FreezeListMatchKind.Number, match.Kind);
@@ -189,7 +192,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(ahmet);
         var second = await ScreenAsync(ahmet);
 
-        Assert.True(second.Held);
+        Assert.True(second);
         Assert.Single(await MatchesAsync());
         Assert.Single(await OwnersNotificationsAsync());
         var screenings = await ScreeningsAsync();
@@ -204,7 +207,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var verdicts = await Task.WhenAll(ScreenAsync(ahmet), ScreenAsync(ahmet));
 
-        Assert.All(verdicts, v => Assert.True(v.Held));
+        Assert.All(verdicts, Assert.True);
         Assert.Single(await MatchesAsync());
         Assert.Single(await OwnersNotificationsAsync());
     }
@@ -216,9 +219,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(ahmet);
         await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
 
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
         Assert.Single(await MatchesAsync());
     }
 
@@ -234,9 +237,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
                 .Counterparties.IgnoreQueryFilters()
                 .Where(c => c.Id == ahmet)
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.FullName, "Ahmet Örnekoğlu"));
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal(2, matches.Count);
         Assert.NotEqual(matches[0].CardFingerprint, matches[1].CardFingerprint);
@@ -256,9 +259,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
                 .Counterparties.IgnoreQueryFilters()
                 .Where(c => c.Id == ahmet)
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.TaxNumber, ListedTaxNumber));
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal(2, matches.Count);
         Assert.NotEqual(matches[0].CardFingerprint, matches[1].CardFingerprint);
@@ -274,9 +277,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
 
         _source.Answer = [TheList()[0] with { BirthDate = "1966" }, .. TheList().Skip(1)];
         await RefreshAsync();
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal(2, matches.Count);
         Assert.NotEqual(matches[0].EntryFingerprint, matches[1].EntryFingerprint);
@@ -297,9 +300,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             .. TheList().Select(record => record with { SourceNumber = record.SourceNumber + 1 }),
         ];
         await RefreshAsync();
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
         Assert.Single(await MatchesAsync());
     }
 
@@ -323,9 +326,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.Confirmed);
 
         await ChangeCardAsync(ahmet, nationalId: "99999999990");
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal([FreezeListMatchStatus.Confirmed, FreezeListMatchStatus.Pending], matches.Select(m => m.Status));
         Assert.Equal(2, (await OwnersNotificationsAsync()).Count);
@@ -341,9 +344,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
 
         _source.Answer = [.. TheList().Skip(1)];
         await RefreshAsync();
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
     }
 
     [RequiresDockerFact]
@@ -353,9 +356,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(ahmet);
 
         await ChangeCardAsync(ahmet, name: "Ahmet Örnekoğlu");
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal([FreezeListMatchStatus.Superseded, FreezeListMatchStatus.Pending], matches.Select(m => m.Status));
     }
@@ -367,9 +370,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(ahmet);
 
         await ChangeCardAsync(ahmet, nationalId: "99999999990");
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
         Assert.Equal(FreezeListMatchStatus.Superseded, Assert.Single(await MatchesAsync()).Status);
     }
 
@@ -382,9 +385,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(ahmet);
 
         await ChangeCardAsync(ahmet, name: "Ahmet Örnek");
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var matches = await MatchesAsync();
         Assert.Equal([FreezeListMatchStatus.Pending, FreezeListMatchStatus.Superseded], matches.Select(m => m.Status));
     }
@@ -395,14 +398,14 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
         await ScreenAsync(ahmet);
         await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.Confirmed);
-        Assert.True((await ScreenAsync(ahmet)).Held);
+        Assert.True(await ScreenAsync(ahmet));
 
         // Nine rows of ten stay: above the share below which a list is refused as broken.
         _source.Answer = [.. TheList().Skip(1)];
         await RefreshAsync();
-        var verdict = await ScreenAsync(ahmet);
+        var held = await ScreenAsync(ahmet);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
     }
 
     [RequiresDockerFact]
@@ -414,9 +417,9 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await ScreenAsync(mine);
         await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
 
-        var verdict = await ScreenAsync(theirs, tenantId: otherShop);
+        var held = await ScreenAsync(theirs, tenantId: otherShop);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         var theirMatch = Assert.Single(await MatchesAsync(otherShop));
         Assert.Equal(FreezeListMatchStatus.Pending, theirMatch.Status);
         Assert.Equal(FreezeListMatchStatus.FalsePositive, Assert.Single(await MatchesAsync()).Status);
@@ -428,13 +431,13 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         var veli = await CardAsync("Veli Toprak", "99999999999");
         _source.Fail = new HttpRequestException("down");
 
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        _clock.Advance(PastTheFreshWindow);
         var first = await ScreenAsync(veli);
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        _clock.Advance(PastTheFreshWindow);
         var second = await ScreenAsync(veli);
 
-        Assert.False(first.Held);
-        Assert.False(second.Held);
+        Assert.False(first);
+        Assert.False(second);
         var screenings = await ScreeningsAsync();
         Assert.Equal(2, screenings.Count);
         Assert.All(screenings, s => Assert.True(s.ListWasStale));
@@ -447,20 +450,20 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
         var asked = _source.Calls;
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        _clock.Advance(PastTheFreshWindow);
 
-        var verdict = await ScreenAsync(ahmet, ScreeningTrigger.ListChanged);
+        var held = await ScreenAsync(ahmet, ScreeningTrigger.ListChanged);
 
-        Assert.True(verdict.Held);
+        Assert.True(held);
         Assert.Equal(asked, _source.Calls);
     }
 
     [RequiresDockerFact]
     public async Task AnUnknownOrDeletedCard_IsClear_AndRecordsNothing()
     {
-        var verdict = await ScreenAsync(999_999);
+        var held = await ScreenAsync(999_999);
 
-        Assert.False(verdict.Held);
+        Assert.False(held);
         Assert.Empty(await ScreeningsAsync());
         Assert.Empty(await MatchesAsync());
     }

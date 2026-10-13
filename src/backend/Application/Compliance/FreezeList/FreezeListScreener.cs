@@ -22,7 +22,7 @@ internal sealed class FreezeListScreener(
     IOptions<FreezeListOptions> options
 ) : IComplianceScreening
 {
-    public async Task<ScreeningVerdict> ScreenAsync(
+    public async Task<bool> ScreenAsync(
         int tenantId,
         int counterpartyId,
         ScreeningTrigger trigger,
@@ -40,7 +40,7 @@ internal sealed class FreezeListScreener(
             .Select(c => new CardIdentity(c.FullName, c.NationalId, c.TaxNumber))
             .FirstOrDefaultAsync(cancellationToken);
         if (card is null)
-            return ScreeningVerdict.Clear;
+            return false;
 
         var index = await cache.GetAsync(context, cancellationToken);
         var hits = index.Match(card);
@@ -50,31 +50,16 @@ internal sealed class FreezeListScreener(
         (bool Held, int? Opened) outcome;
         try
         {
-            outcome = await RecordAsync(
-                tenantId,
-                counterpartyId,
-                trigger,
-                card,
-                index,
-                hits,
-                freshness,
-                cancellationToken
-            );
+            outcome = await RecordOnceAsync();
         }
         catch (DbUpdateException)
         {
             context.ChangeTracker.Clear();
-            outcome = await RecordAsync(
-                tenantId,
-                counterpartyId,
-                trigger,
-                card,
-                index,
-                hits,
-                freshness,
-                cancellationToken
-            );
+            outcome = await RecordOnceAsync();
         }
+
+        Task<(bool Held, int? Opened)> RecordOnceAsync() =>
+            RecordAsync(tenantId, counterpartyId, trigger, card, index, hits, freshness, cancellationToken);
 
         if (outcome.Opened is { } matchId)
             await notifier.ReviewRequestedAsync(tenantId, matchId, cancellationToken);
@@ -82,7 +67,7 @@ internal sealed class FreezeListScreener(
         if (freshness is { Stale: true } && trigger is ScreeningTrigger.SaleCompletion or ScreeningTrigger.InvoiceIssue)
             await notifier.ListUnavailableAsync(tenantId, freshness.LastConfirmedAt, cancellationToken);
 
-        return new ScreeningVerdict(outcome.Held);
+        return outcome.Held;
     }
 
     private async Task<(bool Held, int? Opened)> RecordAsync(

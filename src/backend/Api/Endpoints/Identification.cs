@@ -39,6 +39,7 @@ public sealed class Identification : IEndpointGroup
         var owner = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy)
+            .AddEndpointFilter<NotWhileImpersonatingEndpointFilter>()
             .AddEndpointFilter<NoStoreEndpointFilter>();
 
         owner

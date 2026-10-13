@@ -55,13 +55,13 @@ internal sealed class IssueSaleInvoiceCommandHandler(
         // An invoice is a transaction with the buyer too: screened before it is sent, held like a sale.
         if (counterparty is not null)
         {
-            var verdict = await screening.ScreenAsync(
+            var held = await screening.ScreenAsync(
                 tenantId,
                 counterparty.Id,
                 ScreeningTrigger.InvoiceIssue,
                 cancellationToken
             );
-            if (verdict.Held)
+            if (held)
                 return Result.Failure<SaleInvoiceDto>(ComplianceErrors.ApprovalRequired);
         }
 

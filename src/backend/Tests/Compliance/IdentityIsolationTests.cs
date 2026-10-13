@@ -95,7 +95,6 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
         // The id is guessable: it is the next integer. Shop B names it on a threshold fiş of its own card.
         var refused = await gate.CheckAsync(
             new IdentificationRequest(
-                shopB,
                 cardB,
                 IdentifiedSource.Fis,
                 TransactionSide.Gave,

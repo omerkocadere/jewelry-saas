@@ -20,6 +20,7 @@ import { ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import type { IdentificationDemand } from '@shared/compliance/identification';
 import type { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { isMetalUnit } from '@shared/money';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
@@ -88,6 +89,10 @@ interface DialogSeams {
   }>;
   identification: IdentificationFlow;
   approvalHeld(): boolean;
+}
+
+/** The identification prompt the dialog draws, answered the way its two dialogs answer it. */
+interface PromptSeams {
   onIdentified(verificationId: number): void;
   onLinkedAnswer(answer: LinkedAnswer): void;
 }
@@ -141,8 +146,10 @@ async function render({
 
   const dialog = fixture.debugElement.query(By.directive(CollectionDialog))
     .componentInstance as unknown as DialogSeams;
+  const prompt = fixture.debugElement.query(By.directive(IdentificationPrompt))
+    .componentInstance as unknown as PromptSeams;
 
-  return { dialog, host: fixture.componentInstance, postEntry, settle };
+  return { dialog, prompt, host: fixture.componentInstance, postEntry, settle };
 }
 
 describe('CollectionDialog', () => {
@@ -313,7 +320,7 @@ describe('CollectionDialog', () => {
     }
 
     it('asks for the customer’s identity, and posts again with the verification', async () => {
-      const { dialog, host, postEntry, settle } = await render({
+      const { dialog, prompt, host, postEntry, settle } = await render({
         answers: [refusedWith('Identification.Required', DEMAND)],
       });
 
@@ -325,7 +332,7 @@ describe('CollectionDialog', () => {
       // The dialog stays: nothing was posted.
       expect(host.open()).toBe(true);
 
-      dialog.onIdentified(77);
+      prompt.onIdentified(77);
       await settle();
 
       expect(postEntry).toHaveBeenCalledTimes(2);
@@ -339,14 +346,14 @@ describe('CollectionDialog', () => {
     });
 
     it('posts again with “not linked” and no verification when the seller says so', async () => {
-      const { dialog, postEntry, settle } = await render({
+      const { dialog, prompt, postEntry, settle } = await render({
         answers: [refusedWith('Identification.LinkedQuestion', { ...DEMAND, reason: 'Linked' })],
       });
 
       await postLarge(dialog, settle);
       expect(dialog.identification.ask()?.kind).toBe('linked');
 
-      dialog.onLinkedAnswer('NotLinked');
+      prompt.onLinkedAnswer('NotLinked');
       await settle();
 
       expect(postEntry.mock.calls[1][1]).toMatchObject({
@@ -356,7 +363,7 @@ describe('CollectionDialog', () => {
     });
 
     it('forgets "not linked" when the amount changes — it answered a question about another sum', async () => {
-      const { dialog, postEntry, settle } = await render({
+      const { dialog, prompt, postEntry, settle } = await render({
         answers: [
           refusedWith('Identification.LinkedQuestion', { ...DEMAND, reason: 'Linked' }),
           refusedWith('Approval.Required'),
@@ -364,7 +371,7 @@ describe('CollectionDialog', () => {
       });
       await postLarge(dialog, settle);
 
-      dialog.onLinkedAnswer('NotLinked');
+      prompt.onLinkedAnswer('NotLinked');
       await settle();
       expect(postEntry.mock.calls[1][1].linkedAnswer).toBe('NotLinked');
 

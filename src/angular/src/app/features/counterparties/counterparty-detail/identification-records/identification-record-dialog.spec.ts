@@ -57,7 +57,6 @@ const record = (over: Partial<VerificationDto> = {}): VerificationDto => ({
       occupation: 'Esnaf',
     },
     representative: { fullName: null, nationalId: null, address: null, details: NO_DETAILS },
-    lastVerifiedAt: '2026-10-12T09:30:00Z',
   },
   ...over,
 });

@@ -129,7 +129,7 @@ public class ReviewTests(SqlServerFixture fixture)
     )
     {
         await using var db = fixture.CreateContext(user);
-        var listed = await new GetFreezeListMatchesQueryHandler(db, user).Handle(
+        var listed = await new GetFreezeListMatchesQueryHandler(db).Handle(
             new GetFreezeListMatchesQuery { Status = status },
             CancellationToken.None
         );
@@ -140,7 +140,7 @@ public class ReviewTests(SqlServerFixture fixture)
     private async Task<Result<FreezeListMatchDto>> OpenAsync(FakeCurrentUser user, int id)
     {
         await using var db = fixture.CreateContext(user);
-        return await new GetFreezeListMatchQueryHandler(db, user).Handle(
+        return await new GetFreezeListMatchQueryHandler(db).Handle(
             new GetFreezeListMatchQuery(id),
             CancellationToken.None
         );
@@ -226,34 +226,6 @@ public class ReviewTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnImpersonatedSession_IsRefused_OnEveryReviewRequest()
-    {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var id = await MatchAsync(shop, await CardAsync(shop), 1, Monday);
-        var impersonated = new FakeCurrentUser
-        {
-            TenantId = shop,
-            UserId = 11,
-            ImpersonatorId = 99,
-        };
-
-        await using (var db = fixture.CreateContext(impersonated))
-        {
-            var listed = await new GetFreezeListMatchesQueryHandler(db, impersonated).Handle(
-                new GetFreezeListMatchesQuery(),
-                CancellationToken.None
-            );
-            Assert.Equal(ComplianceErrors.NotWhileImpersonating, listed.Error);
-        }
-
-        Assert.Equal(ComplianceErrors.NotWhileImpersonating, (await OpenAsync(impersonated, id)).Error);
-        Assert.Equal(
-            ComplianceErrors.NotWhileImpersonating,
-            (await DecideAsync(impersonated, id, FreezeListMatchDecision.Confirmed)).Error
-        );
-    }
-
-    [RequiresDockerFact]
     public async Task ADecision_IsRecordedWithTheOwnersName_AndCannotBeChanged()
     {
         var shop = await ShopSeed.ShopAsync(fixture);
@@ -285,7 +257,6 @@ public class ReviewTests(SqlServerFixture fixture)
         Assert.NotNull(duties);
         Assert.False(duties.ReportImmediately);
         Assert.Equal(new DateOnly(2026, 10, 26), duties.ReportBy);
-        Assert.True(duties.CashPaymentsForbidden);
         Assert.True(duties.ReportClaimsWithin30Days);
     }
 

@@ -231,9 +231,7 @@ export class BalanceList {
     ];
   });
 
-  protected readonly hasTotals = computed(
-    () => this.totals()?.some((total) => total.receivable > 0 || total.payable > 0) ?? false,
-  );
+  protected readonly hasTotals = computed(() => this.totalSides().some((side) => !side.isSettled));
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

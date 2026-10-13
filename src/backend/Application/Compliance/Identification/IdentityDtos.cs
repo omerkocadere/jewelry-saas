@@ -21,7 +21,7 @@ public sealed record RepresentativeDto(
     IdentityDetailsDto Details
 );
 
-/// <summary>A card's identity fields as the identification dialog shows them, and when it was last identified.</summary>
+/// <summary>A card's identity fields as the identification dialog shows them.</summary>
 public sealed record CounterpartyIdentityDto(
     int CounterpartyId,
     CounterpartyType Type,
@@ -35,8 +35,7 @@ public sealed record CounterpartyIdentityDto(
     string? TradeRegistryNumber,
     string? ActivitySubject,
     IdentityDetailsDto Details,
-    RepresentativeDto Representative,
-    DateTimeOffset? LastVerifiedAt
+    RepresentativeDto Representative
 );
 
 /// <summary>The mapping between a card's identity fields and their wire shape — one place, so the read and the write agree.</summary>
@@ -54,11 +53,7 @@ internal static class IdentityMapping
         );
 
     /// <summary>A card's identity — as it stands now or as a verification kept it — in the shape the identity screens read.</summary>
-    public static CounterpartyIdentityDto ToDto(
-        int counterpartyId,
-        IdentitySnapshot identity,
-        DateTimeOffset? lastVerifiedAt
-    ) =>
+    public static CounterpartyIdentityDto ToDto(int counterpartyId, IdentitySnapshot identity) =>
         new(
             counterpartyId,
             identity.Type,
@@ -72,8 +67,7 @@ internal static class IdentityMapping
             identity.TradeRegistryNumber,
             identity.ActivitySubject,
             ToDto(identity.Identity),
-            ToDto(identity.Representative),
-            lastVerifiedAt
+            ToDto(identity.Representative)
         );
 
     public static RepresentativeDto ToDto(RepresentativeIdentity representative) =>

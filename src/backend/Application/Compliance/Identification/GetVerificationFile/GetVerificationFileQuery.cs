@@ -11,7 +11,7 @@ public sealed record GetVerificationFileQuery(int Id, VerificationFile File)
     : IQuery<VerificationFileContent>,
         ITenantScoped;
 
-internal sealed class GetVerificationFileQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetVerificationFileQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetVerificationFileQuery, VerificationFileContent>
 {
     private sealed record Stored(byte[]? Content, string? ContentType);
@@ -21,9 +21,6 @@ internal sealed class GetVerificationFileQueryHandler(IApplicationDbContext cont
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<VerificationFileContent>(refusal);
-
         var record = context.IdentityVerifications.AsNoTracking().Where(v => v.Id == request.Id);
 
         // One column pair per request: the other photos stay in the database.

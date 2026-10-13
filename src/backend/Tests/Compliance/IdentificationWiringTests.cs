@@ -423,7 +423,6 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
 
         Assert.True(detail.IsSuccess, detail.IsFailure ? detail.Error.Code : null);
         Assert.True(detail.Value.IdentityVerified);
-        Assert.Equal(400_000m, detail.Value.IdentificationAmountTry);
         Assert.Null(detail.Value.LinkedAnswer);
     }
 

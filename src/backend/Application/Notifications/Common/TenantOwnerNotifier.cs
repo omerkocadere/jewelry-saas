@@ -11,8 +11,8 @@ public sealed class TenantOwnerNotifier(
     INotificationEventBus bus
 )
 {
-    /// <returns>Whether anyone was told — false for a shop with no owner account.</returns>
-    public async Task<bool> NotifyAsync(
+    /// <remarks>A shop with no owner account has nobody to tell, and nothing is written.</remarks>
+    public async Task NotifyAsync(
         int tenantId,
         NotificationType type,
         int referenceId,
@@ -27,13 +27,12 @@ public sealed class TenantOwnerNotifier(
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
         if (recipients.Count == 0)
-            return false;
+            return;
 
         var rows = NotificationFanout.Rows(recipients, type, referenceId, payload, tenantId);
         context.Notifications.AddRange(rows);
         await context.SaveChangesAsync(cancellationToken);
 
         NotificationFanout.Publish(bus, rows);
-        return true;
     }
 }

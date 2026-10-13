@@ -146,22 +146,9 @@
 
 <!-- The customer's identity, asked when the fiş reaches the threshold. Not shown without a customer: the server says so
      itself then, and the customer box is the thing to fill. -->
-@if (identification.ask(); as ask) {
-  @if (ask.kind === 'linked') {
-    <app-linked-question-dialog
-      [visible]="true"
-      (visibleChange)="!$event && identification.dismiss()"
-      [demand]="ask.demand"
-      [busy]="busy()"
-      (answered)="onLinkedAnswer($event)"
-    />
-  } @else if (customer(); as picked) {
-    <app-identity-dialog
-      [visible]="true"
-      (visibleChange)="!$event && identification.dismiss()"
-      [counterpartyId]="picked.id"
-      [demand]="ask.demand"
-      (recorded)="onIdentified($event)"
-    />
-  }
-}
+<app-identification-prompt
+  [flow]="identification"
+  [counterpartyId]="customer()?.id ?? null"
+  [busy]="busy()"
+  (answered)="resend()"
+/>

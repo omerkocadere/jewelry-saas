@@ -8,7 +8,6 @@ public sealed record RefreshFreezeListCommand : ICommand<FreezeListStateDto>, IT
 
 internal sealed class RefreshFreezeListCommandHandler(
     FreezeListRefresher refresher,
-    ICurrentUser currentUser,
     IOptions<FreezeListOptions> options
 ) : ICommandHandler<RefreshFreezeListCommand, FreezeListStateDto>
 {
@@ -17,9 +16,6 @@ internal sealed class RefreshFreezeListCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<FreezeListStateDto>(refusal);
-
         var freshness = await refresher.EnsureFreshAsync(options.Value.FreshFor, cancellationToken);
         return new FreezeListStateDto(freshness.LastConfirmedAt, freshness.Stale);
     }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignaturePad } from './signature-pad';
 
 const DRAWN = 'data:image/png;base64,AAA';
+const SIGNATURE = { data: 'AAA', contentType: 'image/png' };
 
 describe('SignaturePad', () => {
   let strokes: string[];
@@ -86,7 +87,7 @@ describe('SignaturePad', () => {
     expect(vi.mocked(HTMLCanvasElement.prototype.toDataURL).mock.calls.length).toBeGreaterThan(
       handedBackBefore,
     );
-    expect(fixture.componentInstance.value()).toBe(DRAWN);
+    expect(fixture.componentInstance.value()).toEqual(SIGNATURE);
   });
 
   it('leaves the drawing alone when the box did not change size', () => {
@@ -104,14 +105,14 @@ describe('SignaturePad', () => {
     expect(strokes).toHaveLength(strokesBefore);
   });
 
-  it('hands back the drawing as a PNG data URL when a stroke ends', () => {
+  it('hands back the drawing as a PNG, without the data URL prefix, when a stroke ends', () => {
     const { fixture, pointer } = render();
 
     pointer('pointerdown');
     pointer('pointermove');
     pointer('pointerup');
 
-    expect(fixture.componentInstance.value()).toBe(DRAWN);
+    expect(fixture.componentInstance.value()).toEqual(SIGNATURE);
     expect(strokes).toContain('line');
   });
 

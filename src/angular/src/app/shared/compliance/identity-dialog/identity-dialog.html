@@ -150,347 +150,20 @@
             {{ t('identification.representative') }}
           </h3>
 
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="idrName"
-                fluid
-                [formField]="identityForm.representative.fullName"
-              />
-              <label for="idrName">{{ t('identification.field.fullName') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.representative.fullName"
-              [label]="t('identification.field.fullName')"
-            />
-          </div>
-
-          <div class="flex items-center justify-between gap-3">
-            <label for="idrForeign" class="text-sm">{{ t('identification.foreign') }}</label>
-            <p-toggleswitch
-              inputId="idrForeign"
-              [formField]="identityForm.representative.details.isForeignNational"
-            />
-          </div>
-
-          @if (!representativeForeign()) {
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <input
-                  pInputText
-                  id="idrNationalId"
-                  inputmode="numeric"
-                  fluid
-                  [formField]="identityForm.representative.nationalId"
-                />
-                <label for="idrNationalId">{{ t('identification.field.nationalId') }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.representative.nationalId"
-                [label]="t('identification.field.nationalId')"
-              />
-            </div>
-          } @else {
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="flex flex-col gap-2">
-                <p-floatlabel variant="on">
-                  <input
-                    pInputText
-                    id="idrNationality"
-                    fluid
-                    [formField]="identityForm.representative.details.nationality"
-                  />
-                  <label for="idrNationality">{{ t('identification.field.nationality') }}</label>
-                </p-floatlabel>
-                <app-field-error
-                  [field]="identityForm.representative.details.nationality"
-                  [label]="t('identification.field.nationality')"
-                />
-              </div>
-              <div class="flex flex-col gap-2">
-                <p-floatlabel variant="on">
-                  <input
-                    pInputText
-                    id="idrBirthPlace"
-                    fluid
-                    [formField]="identityForm.representative.details.birthPlace"
-                  />
-                  <label for="idrBirthPlace">{{ t('identification.field.birthPlace') }}</label>
-                </p-floatlabel>
-                <app-field-error
-                  [field]="identityForm.representative.details.birthPlace"
-                  [label]="t('identification.field.birthPlace')"
-                />
-              </div>
-            </div>
-          }
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <p-datepicker
-                inputId="idrBirthDate"
-                [formField]="identityForm.representative.details.birthDate"
-                [maxDate]="today"
-                [showIcon]="true"
-                [selectOtherMonths]="true"
-                fluid
-              />
-              <label for="idrBirthDate">{{ t('identification.field.birthDate') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.representative.details.birthDate"
-              [label]="t('identification.field.birthDate')"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <p-select
-                  inputId="idrDocumentType"
-                  [formField]="identityForm.representative.details.documentType"
-                  [options]="representativeForeign() ? foreignerDocuments() : citizenDocuments()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-                <label for="idrDocumentType">{{ t('identification.field.documentType') }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.representative.details.documentType"
-                [label]="t('identification.field.documentType')"
-              />
-            </div>
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <input
-                  pInputText
-                  id="idrDocumentNumber"
-                  fluid
-                  [formField]="identityForm.representative.details.documentNumber"
-                />
-                <label for="idrDocumentNumber">{{
-                  t('identification.field.documentNumber')
-                }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.representative.details.documentNumber"
-                [label]="t('identification.field.documentNumber')"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="idrAddress"
-                fluid
-                [formField]="identityForm.representative.address"
-              />
-              <label for="idrAddress">{{ t('identification.field.address') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.representative.address"
-              [label]="t('identification.field.address')"
-            />
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="idrOccupation"
-                fluid
-                [formField]="identityForm.representative.details.occupation"
-              />
-              <label for="idrOccupation">{{ t('identification.field.occupation') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.representative.details.occupation"
-              [label]="t('identification.field.occupation')"
-            />
-          </div>
+          <app-identity-person-fields
+            [person]="identityForm.representative"
+            idPrefix="idr"
+            [typed]="true"
+          />
         }
       } @else {
         <!-- A person: the name, and the TCKN of a Turkish citizen, on every method; the rest on a typed form. -->
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <input pInputText id="idcName" fluid [formField]="identityForm.fullName" />
-            <label for="idcName">{{ t('identification.field.fullName') }}</label>
-          </p-floatlabel>
-          <app-field-error
-            [field]="identityForm.fullName"
-            [label]="t('identification.field.fullName')"
-          />
-        </div>
-
-        <div class="flex items-center justify-between gap-3">
-          <label for="idcForeign" class="text-sm">{{ t('identification.foreign') }}</label>
-          <p-toggleswitch
-            inputId="idcForeign"
-            [formField]="identityForm.details.isForeignNational"
-          />
-        </div>
-
-        @if (!foreign()) {
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputText
-                id="idcNationalId"
-                inputmode="numeric"
-                fluid
-                [formField]="identityForm.nationalId"
-              />
-              <label for="idcNationalId">{{ t('identification.field.nationalId') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.nationalId"
-              [label]="t('identification.field.nationalId')"
-            />
-          </div>
-        }
-
-        @if (typed()) {
-          @if (foreign()) {
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="flex flex-col gap-2">
-                <p-floatlabel variant="on">
-                  <input
-                    pInputText
-                    id="idcNationality"
-                    fluid
-                    [formField]="identityForm.details.nationality"
-                  />
-                  <label for="idcNationality">{{ t('identification.field.nationality') }}</label>
-                </p-floatlabel>
-                <app-field-error
-                  [field]="identityForm.details.nationality"
-                  [label]="t('identification.field.nationality')"
-                />
-              </div>
-              <div class="flex flex-col gap-2">
-                <p-floatlabel variant="on">
-                  <input
-                    pInputText
-                    id="idcBirthPlace"
-                    fluid
-                    [formField]="identityForm.details.birthPlace"
-                  />
-                  <label for="idcBirthPlace">{{ t('identification.field.birthPlace') }}</label>
-                </p-floatlabel>
-                <app-field-error
-                  [field]="identityForm.details.birthPlace"
-                  [label]="t('identification.field.birthPlace')"
-                />
-              </div>
-            </div>
-          }
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <p-datepicker
-                inputId="idcBirthDate"
-                [formField]="identityForm.details.birthDate"
-                [maxDate]="today"
-                [showIcon]="true"
-                [selectOtherMonths]="true"
-                fluid
-              />
-              <label for="idcBirthDate">{{ t('identification.field.birthDate') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.details.birthDate"
-              [label]="t('identification.field.birthDate')"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <p-select
-                  inputId="idcDocumentType"
-                  [formField]="identityForm.details.documentType"
-                  [options]="foreign() ? foreignerDocuments() : citizenDocuments()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-                <label for="idcDocumentType">{{ t('identification.field.documentType') }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.details.documentType"
-                [label]="t('identification.field.documentType')"
-              />
-            </div>
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <input
-                  pInputText
-                  id="idcDocumentNumber"
-                  fluid
-                  [formField]="identityForm.details.documentNumber"
-                />
-                <label for="idcDocumentNumber">{{
-                  t('identification.field.documentNumber')
-                }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.details.documentNumber"
-                [label]="t('identification.field.documentNumber')"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input pInputText id="idcAddress" fluid [formField]="identityForm.address" />
-              <label for="idcAddress">{{ t('identification.field.address') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="identityForm.address"
-              [label]="t('identification.field.address')"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <input
-                  pInputText
-                  id="idcPhone"
-                  type="tel"
-                  inputmode="tel"
-                  autocomplete="tel"
-                  fluid
-                  [formField]="identityForm.phoneNumber"
-                />
-                <label for="idcPhone">{{ t('identification.field.phone') }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.phoneNumber"
-                [label]="t('identification.field.phone')"
-              />
-            </div>
-            <div class="flex flex-col gap-2">
-              <p-floatlabel variant="on">
-                <input
-                  pInputText
-                  id="idcOccupation"
-                  fluid
-                  [formField]="identityForm.details.occupation"
-                />
-                <label for="idcOccupation">{{ t('identification.field.occupation') }}</label>
-              </p-floatlabel>
-              <app-field-error
-                [field]="identityForm.details.occupation"
-                [label]="t('identification.field.occupation')"
-              />
-            </div>
-          </div>
-        }
+        <app-identity-person-fields
+          [person]="identityForm"
+          idPrefix="idc"
+          [typed]="typed()"
+          [phone]="identityForm.phoneNumber"
+        />
       }
 
       <!-- The notice the customer is shown (KVKK md. 10). Folded: the seller reads it out or hands the phone over; nobody
@@ -509,13 +182,13 @@
       <!-- The signature, by the method chosen. A paper form is printed and photographed; a drawn one is its own picture. -->
       <section class="flex flex-col gap-3">
         @if (method() === 'SignedOnScreen') {
-          <app-signature-pad (valueChange)="setSignature($event)" />
+          <app-signature-pad [formField]="identityForm.evidence" />
         } @else {
           <button pButton type="button" severity="secondary" (click)="printForm(handwritten())">
             <i class="pi pi-print" aria-hidden="true"></i>
             {{ t(handwritten() ? 'identification.printBlank' : 'identification.print') }}
           </button>
-          <app-evidence-photo [value]="evidence()" (valueChange)="setEvidence($event)" />
+          <app-evidence-photo [formField]="identityForm.evidence" />
         }
         <app-field-error
           [field]="identityForm.evidence"
@@ -537,8 +210,7 @@
             <app-evidence-photo
               takeLabel="identification.documentFront.take"
               retakeLabel="identification.documentFront.retake"
-              [value]="documentFront()"
-              (valueChange)="setDocumentFront($event)"
+              [formField]="identityForm.documentFront"
             />
             <app-field-error
               [field]="identityForm.documentFront"
@@ -550,8 +222,7 @@
             <app-evidence-photo
               takeLabel="identification.documentBack.take"
               retakeLabel="identification.documentBack.retake"
-              [value]="documentBack()"
-              (valueChange)="setDocumentBack($event)"
+              [formField]="identityForm.documentBack"
             />
             <app-field-error
               [field]="identityForm.documentBack"

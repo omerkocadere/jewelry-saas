@@ -10,7 +10,7 @@ public sealed record GetCounterpartyVerificationsQuery(int CounterpartyId)
     : IQuery<List<VerificationListItemDto>>,
         ITenantScoped;
 
-internal sealed class GetCounterpartyVerificationsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetCounterpartyVerificationsQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetCounterpartyVerificationsQuery, List<VerificationListItemDto>>
 {
     public async Task<Result<List<VerificationListItemDto>>> Handle(
@@ -18,9 +18,6 @@ internal sealed class GetCounterpartyVerificationsQueryHandler(IApplicationDbCon
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<List<VerificationListItemDto>>(refusal);
-
         // No page: a line is a few dozen bytes and carries no photo, and a customer's records are what an auditor reads in full.
         return await context
             .IdentityVerifications.AsNoTracking()

@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Compliance.Reviews.GetFreezeListState;
 
 public sealed record GetFreezeListStateQuery : IQuery<FreezeListStateDto>, ITenantScoped;
 
-internal sealed class GetFreezeListStateQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetFreezeListStateQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetFreezeListStateQuery, FreezeListStateDto>
 {
     public async Task<Result<FreezeListStateDto>> Handle(
@@ -12,9 +12,6 @@ internal sealed class GetFreezeListStateQueryHandler(IApplicationDbContext conte
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<FreezeListStateDto>(refusal);
-
         var status = await context
             .FreezeListStatuses.AsNoTracking()
             .SingleAsync(s => s.Id == FreezeListStatus.SingletonId, cancellationToken);

@@ -126,7 +126,6 @@ public class EarningsConfidentialityTests
                 },
             ],
             Invoice: null,
-            IdentificationAmountTry: 12_000m,
             IdentityVerified: false,
             LinkedAnswer: null
         );
@@ -500,10 +499,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.Legs),
                     // That the fiş was invoiced; what it may carry is the SaleInvoiceBadgeDto row's question.
                     nameof(SaleDocumentDto.Invoice),
-                    // Identification: the fiş's value in lira (the larger of what crossed, at its own rates — nothing the
-                    // legs do not already show), that the customer was identified, and the seller's own answer about linked
+                    // Identification: that the customer was identified, and the seller's own answer about linked
                     // transactions. The seller took the identification; what it recorded is not on this DTO at all.
-                    nameof(SaleDocumentDto.IdentificationAmountTry),
                     nameof(SaleDocumentDto.IdentityVerified),
                     nameof(SaleDocumentDto.LinkedAnswer),
                 ]

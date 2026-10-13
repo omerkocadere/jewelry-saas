@@ -14,7 +14,7 @@ internal sealed class FakeScreening : IComplianceScreening
 
     public static FakeScreening Holding() => new() { Hold = true };
 
-    public Task<ScreeningVerdict> ScreenAsync(
+    public Task<bool> ScreenAsync(
         int tenantId,
         int counterpartyId,
         ScreeningTrigger trigger,
@@ -22,6 +22,6 @@ internal sealed class FakeScreening : IComplianceScreening
     )
     {
         Calls.Add((tenantId, counterpartyId, trigger));
-        return Task.FromResult(new ScreeningVerdict(Hold));
+        return Task.FromResult(Hold);
     }
 }

@@ -19,7 +19,6 @@ import { form, readonly, type FieldTree, type TreeValidationResult } from '@angu
 import type {
   CompleteSaleDocumentCommand,
   CounterpartyOptionDto,
-  LinkedAnswer,
   VaultSummaryDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
@@ -33,8 +32,7 @@ import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { isApprovalRequired } from '@shared/compliance/approval';
 import { IdentificationFlow } from '@shared/compliance/identification-flow';
-import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
-import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
@@ -95,10 +93,9 @@ interface LossQuestion {
     CounterpartyPicker,
     FloatLabel,
     FormsModule,
-    IdentityDialog,
+    IdentificationPrompt,
     InputGroup,
     InputNumber,
-    LinkedQuestionDialog,
     Message,
     Select,
     SIGNAL_FORM,
@@ -238,14 +235,8 @@ export class QuickSaleDialog {
    */
   protected readonly identification = new IdentificationFlow();
 
-  protected onLinkedAnswer(answer: LinkedAnswer): void {
-    if (this.identification.answerLinked(answer, this.customer()?.id ?? null)) {
-      void this.send(this.saleForm);
-    }
-  }
-
-  protected onIdentified(verificationId: number): void {
-    this.identification.identified(verificationId, this.customer()?.id ?? null);
+  /** The counter answered the identification: the same fiş goes again. */
+  protected resend(): void {
     void this.send(this.saleForm);
   }
 

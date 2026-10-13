@@ -1,9 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, inject, input, model, signal } from '@angular/core';
+import type { FormValueControl } from '@angular/forms/signals';
 import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 
-/** A photo of the signed form, or a scanned PDF of it, as base64 without the data-URL prefix. */
+/** A drawn signature, a photo of the signed form or of an ID, or a scanned PDF — as base64 without the data-URL prefix. */
 export interface Evidence {
   readonly data: string;
   readonly contentType: string;
@@ -21,7 +22,8 @@ const MAX_BYTES = 5_000_000;
  * down to 2000 px on its long side as a JPEG: a phone photo is several megabytes, and a form or an ID stays legible at
  * this size. A PDF is passed as it is, up to 5 MB.
  *
- * Used for the signed form and for the ID document's two faces, so the camera button's wording is the caller's.
+ * Used for the signed form and for the ID document's two faces, so the camera button's wording is the caller's. A form
+ * control: bound with `[formField]`.
  */
 @Component({
   selector: 'app-evidence-photo',
@@ -85,7 +87,7 @@ const MAX_BYTES = 5_000_000;
     </div>
   `,
 })
-export class EvidencePhoto {
+export class EvidencePhoto implements FormValueControl<Evidence | null> {
   private readonly document = inject(DOCUMENT);
   protected readonly t = injectT();
 

@@ -33,7 +33,7 @@ public sealed class FreezeListIndexCache
         }
     }
 
-    private static Task<int?> CurrentVersionIdAsync(
+    public static Task<int?> CurrentVersionIdAsync(
         IApplicationDbContext context,
         CancellationToken cancellationToken
     ) =>

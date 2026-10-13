@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Compliance.Reviews.GetFreezeListMatch;
 
 public sealed record GetFreezeListMatchQuery(int Id) : IQuery<FreezeListMatchDto>, ITenantScoped;
 
-internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetFreezeListMatchQuery, FreezeListMatchDto>
 {
     private const int ReportWithinWorkingDays = 10;
@@ -14,9 +14,6 @@ internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext conte
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<FreezeListMatchDto>(refusal);
-
         var match = await context
             .FreezeListMatches.AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == request.Id, cancellationToken);
@@ -72,8 +69,7 @@ internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext conte
         return new MatchDutiesDto(
             immediately,
             immediately ? null : BusinessDays.After(seen, ReportWithinWorkingDays),
-            hasOpenBalance,
-            CashPaymentsForbidden: true
+            hasOpenBalance
         );
     }
 }

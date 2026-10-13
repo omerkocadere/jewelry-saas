@@ -11,7 +11,7 @@ public sealed record GetFreezeListMatchesQuery
     public FreezeListMatchStatus? Status { get; init; }
 }
 
-internal sealed class GetFreezeListMatchesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetFreezeListMatchesQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetFreezeListMatchesQuery, PaginatedList<FreezeListMatchListItemDto>>
 {
     public async Task<Result<PaginatedList<FreezeListMatchListItemDto>>> Handle(
@@ -19,9 +19,6 @@ internal sealed class GetFreezeListMatchesQueryHandler(IApplicationDbContext con
         CancellationToken cancellationToken
     )
     {
-        if (ComplianceAccess.Refusal(currentUser) is { } refusal)
-            return Result.Failure<PaginatedList<FreezeListMatchListItemDto>>(refusal);
-
         // Pending(1) < FalsePositive(2) < Confirmed(3), so ordering by the status puts the waiting ones first. The sort
         // is written on the joined rows and the DTO is built last: EF cannot order by a member of a constructor
         // projection.
