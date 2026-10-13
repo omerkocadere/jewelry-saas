@@ -120,6 +120,17 @@ describe('getMenuItems', () => {
     expect(row('invoices')).toBeUndefined();
   });
 
+  it('puts Yeni Satış right above Faturalar, and AI Studio right above Yönetim', () => {
+    signIn(AppRoles.TenantAdmin, ['Core', 'Marketplace']);
+
+    const ids = getMenuItems(session, subscription, t)
+      .flat()
+      .map((item) => item.id);
+
+    expect(ids[ids.indexOf('invoices') - 1]).toBe('pos');
+    expect(ids[ids.indexOf('admin') - 1]).toBe('ai-studio');
+  });
+
   it('on an online-orders-only plan, leaves the counter staff ikas alone', () => {
     signIn(AppRoles.StoreStaff, ['Marketplace']);
 
@@ -157,16 +168,16 @@ describe('getMenuItems', () => {
       .find((section) => section.some((item) => item.id === id))
       ?.map((item) => item.id);
 
-  it('puts the product transfers and the count straight under the sale, for those who manage the store', () => {
+  it('puts the product transfers and the count straight under the products and the kiosk, for those who manage the store', () => {
     for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer]) {
       signIn(role, ['Core']);
 
-      expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos', 'transfers', 'inventory']);
+      expect(sectionOf('products')).toEqual(['products', 'kiosk', 'transfers', 'inventory']);
     }
 
-    // A seller moves no stock between stores and counts none: the counter's three rows, as before.
+    // A seller moves no stock between stores and counts none: the counter's two rows.
     signIn(AppRoles.StoreStaff, ['Core']);
-    expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos']);
+    expect(sectionOf('products')).toEqual(['products', 'kiosk']);
   });
 
   it('lists the goods bought under the fişler: what the shop sold, then what it bought', () => {
@@ -177,7 +188,7 @@ describe('getMenuItems', () => {
       'sales',
       'stock-purchases',
     ]);
-    expect(below[0]).toBe('ai-studio');
+    expect(below[0]).toBe('pos');
   });
 
   it('gives the suppliers a row of their own, under a heading that names both kinds of card', () => {

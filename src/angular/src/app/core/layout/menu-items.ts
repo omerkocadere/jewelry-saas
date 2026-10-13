@@ -159,8 +159,9 @@ export function getMenuItems(
       ]
     : [];
 
-  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches those three; only the plan can lock them.
+  // The counter, in the order it is worked: find the piece, show it to the customer. Every role reaches
+  // those two; only the plan can lock them. Ringing it up, Yeni Satış, leads the block below, where the
+  // sale's paperwork starts.
   //
   // Under them, for whoever manages the store, the two jobs done on the same shelves every day: moving
   // pieces between stores and counting them. They sit with the counter rather than further down because
@@ -179,13 +180,6 @@ export function getMenuItems(
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
-    },
-    {
-      id: 'pos',
-      label: t('nav.pos'),
-      icon: 'pi pi-shopping-cart',
-      description: t('nav.desc.pos'),
-      routerLink: '/pos',
     },
     ...(session.canManageStore()
       ? [
@@ -239,18 +233,15 @@ export function getMenuItems(
   ];
 
   const items: NavRow[] = [
-    // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only.
-    ...(session.canManageStore()
-      ? [
-          {
-            id: 'ai-studio',
-            label: t('nav.aiStudio'),
-            icon: 'pi pi-sparkles',
-            description: t('nav.desc.aiStudio'),
-            routerLink: '/ai-studio',
-          },
-        ]
-      : []),
+    // Ringing a piece up, at the head of what follows it: the sale, then the invoices it leads to, then
+    // the fişler. Every role reaches it; only the plan can lock it.
+    {
+      id: 'pos',
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
     // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
     // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
     ...(session.isTenantAdmin()
@@ -442,6 +433,18 @@ export function getMenuItems(
       icon: 'pi pi-shield',
       description: t('nav.desc.compliance'),
       routerLink: '/admin/compliance',
+    });
+  }
+
+  // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only. Right
+  // above Yönetim, the last block: a tool the shop opens now and then, not a step of the sale.
+  if (session.canManageStore()) {
+    items.push({
+      id: 'ai-studio',
+      label: t('nav.aiStudio'),
+      icon: 'pi pi-sparkles',
+      description: t('nav.desc.aiStudio'),
+      routerLink: '/ai-studio',
     });
   }
 
