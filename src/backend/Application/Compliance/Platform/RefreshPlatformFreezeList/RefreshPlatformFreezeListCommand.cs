@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Compliance.Platform.RefreshPlatformFreezeList;
 
-/// <summary>The platform screen's "update the list now": under the same one-minute window as everyone else, then the
-/// overview as it stands.</summary>
+/// <summary>The platform screen's "update the list now": under the same <see cref="FreezeListOptions.FreshFor"/> window
+/// as everyone else, then the overview as it stands.</summary>
 public sealed record RefreshPlatformFreezeListCommand : ICommand<FreezeListOverviewDto>;
 
 internal sealed class RefreshPlatformFreezeListCommandHandler(

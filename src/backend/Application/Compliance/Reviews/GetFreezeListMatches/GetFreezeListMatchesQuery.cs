@@ -2,7 +2,8 @@ using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.Reviews.GetFreezeListMatches;
 
-/// <summary>The shop's reviews, waiting ones first, newest first.</summary>
+/// <summary>The shop's reviews: waiting ones first, then the confirmed ones that still hold, then the closed ones; newest
+/// first within each.</summary>
 public sealed record GetFreezeListMatchesQuery
     : QueryParamsBase,
         IQuery<PaginatedList<FreezeListMatchListItemDto>>,
@@ -19,9 +20,9 @@ internal sealed class GetFreezeListMatchesQueryHandler(IApplicationDbContext con
         CancellationToken cancellationToken
     )
     {
-        // Pending(1) < FalsePositive(2) < Confirmed(3), so ordering by the status puts the waiting ones first. The sort
-        // is written on the joined rows and the DTO is built last: EF cannot order by a member of a constructor
-        // projection.
+        // By what is still open, not by the enum's number: a confirmed match still holds the card and carries a reporting
+        // duty, so it sits above the closed ones (Confirmed is 3, after FalsePositive's 2). The sort is written on the
+        // joined rows and the DTO is built last: EF cannot order by a member of a constructor projection.
         return await context
             .FreezeListMatches.WhereIf(request.Status, m => m.Status == request.Status!.Value)
             .Join(
@@ -30,7 +31,12 @@ internal sealed class GetFreezeListMatchesQueryHandler(IApplicationDbContext con
                 c => c.Id,
                 (m, c) => new { Match = m, CounterpartyName = c.FullName }
             )
-            .OrderBy(row => row.Match.Status)
+            .OrderBy(row =>
+                row.Match.Status == FreezeListMatchStatus.Pending ? 0
+                : row.Match.Status == FreezeListMatchStatus.Confirmed ? 1
+                : row.Match.Status == FreezeListMatchStatus.FalsePositive ? 2
+                : 3
+            )
             .ThenByDescending(row => row.Match.FirstSeenAt)
             .ThenBy(row => row.Match.Id)
             .Select(row => new FreezeListMatchListItemDto(

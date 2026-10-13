@@ -7,7 +7,8 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// <remarks>
 /// <para><b>One ask at a time, platform-wide.</b> A process-wide gate: the counter's sales, the cards being saved and the
 /// daily job all come through here, and a second caller finds the first one's answer instead of asking again —
-/// MASAK drops connections asked back to back. One process serves the platform (IIS, in-process).</para>
+/// MASAK drops connections asked back to back. One process serves the platform (IIS, in-process). Only an ask waits on
+/// the gate: a caller that finds the copy fresh — nearly every sale — is answered from one read and queues behind nobody.</para>
 /// <para><b>Asked at most once per <c>freshFor</c>, answered or not.</b> The window counts from the last <i>ask</i>, so
 /// during an outage a sale waits for MASAK's timeout at most once per window, not on every fiş.</para>
 /// <para><b>Never half a list.</b> An answer that is empty, malformed or much shorter than the last one is a failure, and
@@ -25,15 +26,19 @@ public sealed partial class FreezeListRefresher(
 
     public async Task<FreezeListFreshness> EnsureFreshAsync(TimeSpan freshFor, CancellationToken cancellationToken)
     {
+        if (await FreshAsync(freshFor, cancellationToken) is { } fresh)
+            return fresh;
+
         await Gate.WaitAsync(cancellationToken);
         try
         {
+            // Read again behind the gate: whoever held it may have just asked, and their answer is this caller's too.
+            if (await FreshAsync(freshFor, cancellationToken) is { } answered)
+                return answered;
+
             var status = await StatusAsync(cancellationToken);
             var current = await CurrentVersionAsync(cancellationToken);
             var now = timeProvider.GetUtcNow();
-
-            if (freshFor > TimeSpan.Zero && status.LastAttemptAt is { } asked && now - asked < freshFor)
-                return new(current?.Id, false, status.ConsecutiveFailures > 0, status.LastConfirmedAt);
 
             IReadOnlyList<FreezeListRecord> records;
             IReadOnlyList<FreezeListEntry> entries;
@@ -123,6 +128,30 @@ public sealed partial class FreezeListRefresher(
             LogRefreshFailed(logger, exception, status.ConsecutiveFailures);
 
         return new(current?.Id, false, true, status.LastConfirmedAt);
+    }
+
+    /// <summary>The copy as it stands when somebody asked MASAK within <paramref name="freshFor"/>; null when an ask is
+    /// due. One read, untracked: behind the gate it must see what the caller before wrote, not a row this context holds.</summary>
+    private async Task<FreezeListFreshness?> FreshAsync(TimeSpan freshFor, CancellationToken cancellationToken)
+    {
+        if (freshFor <= TimeSpan.Zero)
+            return null;
+
+        var state = await context
+            .FreezeListStatuses.AsNoTracking()
+            .Where(s => s.Id == FreezeListStatus.SingletonId)
+            .Select(s => new
+            {
+                s.LastAttemptAt,
+                s.ConsecutiveFailures,
+                s.LastConfirmedAt,
+                VersionId = context.FreezeListVersions.Max(v => (int?)v.Id),
+            })
+            .SingleAsync(cancellationToken);
+
+        return state.LastAttemptAt is { } asked && timeProvider.GetUtcNow() - asked < freshFor
+            ? new(state.VersionId, false, state.ConsecutiveFailures > 0, state.LastConfirmedAt)
+            : null;
     }
 
     private Task<FreezeListStatus> StatusAsync(CancellationToken cancellationToken) =>

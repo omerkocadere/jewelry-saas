@@ -11,8 +11,14 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// custody (emanet) or undelivered work, so a balance is the whole of an "open relationship" here.</para>
 /// <para><b>When.</b> Keyed by version, not by who noticed the change: the counter often sees a new list before the
 /// daily job does, and a rescan tied to "this refresh changed something" would then never run.</para>
+/// <para><b>One card's failure is that card's.</b> The rest are still screened; the version is marked done only when every
+/// card was, so the next run screens them all again — the one that failed with them.</para>
 /// </remarks>
-public sealed class OpenRelationshipRescan(IApplicationDbContext context, IComplianceScreening screening)
+public sealed partial class OpenRelationshipRescan(
+    IApplicationDbContext context,
+    IComplianceScreening screening,
+    ILogger<OpenRelationshipRescan> logger
+)
 {
     public async Task<int> CatchUpAsync(CancellationToken cancellationToken)
     {
@@ -30,10 +36,25 @@ public sealed class OpenRelationshipRescan(IApplicationDbContext context, ICompl
             .Select(c => new { c.TenantId, c.Id })
             .ToListAsync(cancellationToken);
 
+        var failed = 0;
         foreach (var card in cards)
         {
             context.ChangeTracker.Clear();
-            await screening.ScreenAsync(card.TenantId, card.Id, ScreeningTrigger.ListChanged, cancellationToken);
+            try
+            {
+                await screening.ScreenAsync(card.TenantId, card.Id, ScreeningTrigger.ListChanged, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                failed++;
+                LogCardFailed(logger, exception, card.TenantId, card.Id, currentVersionId.Value);
+            }
+        }
+
+        if (failed > 0)
+        {
+            LogRescanIncomplete(logger, failed, cards.Count, currentVersionId.Value);
+            return cards.Count - failed;
         }
 
         await context
@@ -41,4 +62,22 @@ public sealed class OpenRelationshipRescan(IApplicationDbContext context, ICompl
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastRescannedVersionId, currentVersionId), cancellationToken);
         return cards.Count;
     }
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "Freeze list rescan could not screen card {CounterpartyId} of tenant {TenantId} against version {VersionId}"
+    )]
+    private static partial void LogCardFailed(
+        ILogger logger,
+        Exception exception,
+        int tenantId,
+        int counterpartyId,
+        int versionId
+    );
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "Freeze list rescan of version {VersionId} left {Failed} of {Total} cards unscreened; the next run screens them again"
+    )]
+    private static partial void LogRescanIncomplete(ILogger logger, int failed, int total, int versionId);
 }

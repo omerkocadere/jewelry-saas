@@ -23,8 +23,10 @@ public sealed class Identification : IEndpointGroup
 
         counter.MapGet(GetPrivacyNotice, "privacy-notice").Produces<PrivacyNoticeDto>(StatusCodes.Status200OK);
 
+        // A customer's identity on the counter's shared phone: the browser keeps none of it, as for the owner's reads.
         counter
             .MapGet(GetCounterpartyIdentity, "counterparties/{counterpartyId:int}")
+            .AddEndpointFilter<NoStoreEndpointFilter>()
             .Produces<CounterpartyIdentityDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 

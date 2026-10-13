@@ -439,9 +439,18 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         {
             var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
 
-            var refused = await TryCompleteAsync(shop, asUser: seller, counterpartyId: shop.WorkshopId);
+            // Asked before the card is screened or judged for identification: a holding screening is never reached, so
+            // a supplier's id answers exactly as an id that does not exist.
+            var screening = FakeScreening.Holding();
+            var refused = await TryCompleteAsync(
+                shop,
+                asUser: seller,
+                counterpartyId: shop.WorkshopId,
+                screening: screening
+            );
 
             Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+            Assert.Empty(screening.Calls);
 
             await using (var db = fixture.CreateContext())
                 Assert.False(await db.SaleDocuments.AnyAsync());

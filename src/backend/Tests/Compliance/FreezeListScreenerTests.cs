@@ -364,12 +364,46 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task APendingReview_IsSuperseded_WhenTheCardNoLongerMatchesAnything()
+    public async Task AWaitingCard_StaysHeld_WhenItIsEditedOffTheList_AndTheOwnerIsAskedAgain()
     {
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
         await ScreenAsync(ahmet);
 
         await ChangeCardAsync(ahmet, nationalId: "99999999990");
+        var held = await ScreenAsync(ahmet);
+
+        Assert.True(held);
+        var matches = await MatchesAsync();
+        Assert.Equal([FreezeListMatchStatus.Superseded, FreezeListMatchStatus.Pending], matches.Select(m => m.Status));
+        Assert.Equal(matches[0].EntryFingerprint, matches[1].EntryFingerprint);
+        Assert.NotEqual(matches[0].CardFingerprint, matches[1].CardFingerprint);
+        Assert.Equal(2, (await OwnersNotificationsAsync()).Count);
+    }
+
+    [RequiresDockerFact]
+    public async Task AWaitingCard_IsReleased_WhenTheOwnerCallsItsNewReadingSomebodyElse()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await ChangeCardAsync(ahmet, nationalId: "99999999990");
+        await ScreenAsync(ahmet);
+
+        await DecideAsync((await MatchesAsync())[1].Id, FreezeListMatchDecision.FalsePositive, "TC yanlış yazılmıştı");
+        var held = await ScreenAsync(ahmet);
+
+        Assert.False(held);
+        Assert.Equal(2, (await MatchesAsync()).Count);
+    }
+
+    [RequiresDockerFact]
+    public async Task AWaitingCard_IsReleased_WhenItsEntryLeavesTheList()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await ScreenAsync(ahmet);
+        await ChangeCardAsync(ahmet, nationalId: "99999999990");
+
+        _source.Answer = [.. TheList().Skip(1)];
+        await RefreshAsync();
         var held = await ScreenAsync(ahmet);
 
         Assert.False(held);

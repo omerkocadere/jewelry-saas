@@ -162,7 +162,7 @@ public class ReviewTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheList_ShowsOnlyThisShopsReviews_PendingFirst_NewestFirst()
+    public async Task TheList_ShowsOnlyThisShopsReviews_PendingFirst_ThenConfirmed_NewestFirst()
     {
         var shop = await ShopSeed.ShopAsync(fixture);
         var other = await ShopSeed.ShopAsync(fixture);
@@ -175,7 +175,7 @@ public class ReviewTests(SqlServerFixture fixture)
 
         var listed = await ListAsync(OwnerOf(shop));
 
-        Assert.Equal([newerPending, olderPending, falsePositive, confirmed], listed.Items.Select(m => m.Id).ToArray());
+        Assert.Equal([newerPending, olderPending, confirmed, falsePositive], listed.Items.Select(m => m.Id).ToArray());
         Assert.All(listed.Items, m => Assert.Equal("Ahmet Örnek", m.CounterpartyName));
     }
 

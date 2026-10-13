@@ -21,7 +21,7 @@ describe('SignaturePad', () => {
           moveTo: () => strokes.push('move'),
           lineTo: () => strokes.push('line'),
           stroke: () => strokes.push('stroke'),
-          clearRect: () => strokes.push('clear'),
+          fillRect: () => strokes.push('paper'),
         }) as unknown as CanvasRenderingContext2D,
     );
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(DRAWN);
@@ -116,6 +116,16 @@ describe('SignaturePad', () => {
     expect(strokes).toContain('line');
   });
 
+  it('paints the pad white before any ink, so the PNG is not ink on transparent pixels', () => {
+    const { pointer } = render();
+    pointer('pointerdown');
+    pointer('pointermove');
+    pointer('pointerup');
+
+    expect(strokes.indexOf('paper')).toBeGreaterThanOrEqual(0);
+    expect(strokes.indexOf('paper')).toBeLessThan(strokes.indexOf('line'));
+  });
+
   it('says nothing for a tap that drew nothing', () => {
     const { fixture, pointer } = render();
 
@@ -134,6 +144,6 @@ describe('SignaturePad', () => {
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
 
     expect(fixture.componentInstance.value()).toBeNull();
-    expect(strokes).toContain('clear');
+    expect(strokes.at(-1)).toBe('paper');
   });
 });

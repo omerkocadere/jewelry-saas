@@ -87,18 +87,19 @@ internal sealed class FreezeListScreener(
             .Where(m => m.TenantId == tenantId && m.CounterpartyId == counterpartyId)
             .ToListAsync(cancellationToken);
 
-        // A card the owner confirmed as a listed person stays that person when somebody edits it, for as long as the entry
-        // is on the list as it was: without this, retyping the TC would clear the card and tell nobody.
+        // A card held for an entry — waiting for the owner, or confirmed by them — stays held for it when somebody edits
+        // the card, for as long as the entry is on the list as it was: only the owner lets a card go. Without this,
+        // retyping the TC or a letter of the name at the counter would clear the card and tell nobody.
         var toCheck = hits.ToList();
-        foreach (var confirmed in reviews.Where(m => m.Status == FreezeListMatchStatus.Confirmed))
+        foreach (var holding in reviews.Where(m => m.Holds))
             if (
-                toCheck.TrueForAll(hit => hit.EntryFingerprint != confirmed.EntryFingerprint)
-                && index.Find(confirmed.EntryFingerprint) is { } entry
+                toCheck.TrueForAll(hit => hit.EntryFingerprint != holding.EntryFingerprint)
+                && index.Find(holding.EntryFingerprint) is { } entry
             )
-                toCheck.Add(new FreezeListHit(entry, confirmed.Kind, confirmed.EntryFingerprint));
+                toCheck.Add(new FreezeListHit(entry, holding.Kind, holding.EntryFingerprint));
 
         // A waiting review is about one card as it read and one entry as it reads. Once either has moved it asks nothing
-        // any more; the card's new reading, if it still hits, has a review of its own below.
+        // any more; the card's new reading, still held for the same entry, has a review of its own below.
         var current = toCheck.Select(hit => hit.EntryFingerprint).ToHashSet(StringComparer.Ordinal);
         foreach (
             var stale in reviews.Where(m =>

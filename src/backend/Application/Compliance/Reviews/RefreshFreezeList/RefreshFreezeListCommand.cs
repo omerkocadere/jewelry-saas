@@ -2,8 +2,9 @@ using KuyumSmart.Application.Compliance.FreezeList;
 
 namespace KuyumSmart.Application.Compliance.Reviews.RefreshFreezeList;
 
-/// <summary>The owner's "update the list now". Under the same one-minute window as the counter, so it cannot be used to
-/// hammer MASAK; the open accounts are screened against a new version by the daily job.</summary>
+/// <summary>The owner's "update the list now". Under the same <see cref="FreezeListOptions.FreshFor"/> window as the
+/// counter, so it cannot be used to hammer MASAK: within it, the answer is the copy the last ask brought. The open accounts
+/// are screened against a new version by the daily job.</summary>
 public sealed record RefreshFreezeListCommand : ICommand<FreezeListStateDto>, ITenantScoped;
 
 internal sealed class RefreshFreezeListCommandHandler(

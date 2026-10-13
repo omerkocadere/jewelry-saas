@@ -56,18 +56,32 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     private FreezeListRefresher Refresher(ApplicationDbContext db) =>
         new(db, _source, _clock, Options.Create(new FreezeListOptions()), NullLogger<FreezeListRefresher>.Instance);
 
-    private OpenRelationshipRescan Rescan(ApplicationDbContext db) =>
+    private FreezeListScreener Screener(ApplicationDbContext db) =>
         new(
             db,
-            new FreezeListScreener(
-                db,
-                Refresher(db),
-                _cache,
-                new ComplianceNotifier(db, new TenantOwnerNotifier(db, new RoleQueries(db), new SilentBus())),
-                _clock,
-                Options.Create(new FreezeListOptions())
-            )
+            Refresher(db),
+            _cache,
+            new ComplianceNotifier(db, new TenantOwnerNotifier(db, new RoleQueries(db), new SilentBus())),
+            _clock,
+            Options.Create(new FreezeListOptions())
         );
+
+    private OpenRelationshipRescan Rescan(ApplicationDbContext db, IComplianceScreening? screening = null) =>
+        new(db, screening ?? Screener(db), NullLogger<OpenRelationshipRescan>.Instance);
+
+    /// <summary>Screens every card as the real screener does, except one, which throws.</summary>
+    private sealed class FailingFor(int failingCardId, IComplianceScreening inner) : IComplianceScreening
+    {
+        public Task<bool> ScreenAsync(
+            int tenantId,
+            int counterpartyId,
+            ScreeningTrigger trigger,
+            CancellationToken cancellationToken
+        ) =>
+            counterpartyId == failingCardId
+                ? throw new DbUpdateException("deadlock, twice")
+                : inner.ScreenAsync(tenantId, counterpartyId, trigger, cancellationToken);
+    }
 
     private async Task RefreshAsync()
     {
@@ -199,6 +213,24 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         await CatchUpAsync();
 
         Assert.DoesNotContain(await ScreeningsAsync(shop.TenantId), s => s.CounterpartyId == shop.SettledId);
+    }
+
+    [RequiresDockerFact]
+    public async Task OneCardFailing_StillScreensTheRest_AndTheVersionIsScreenedAgainNextTime()
+    {
+        var shop = await ShopAsync();
+        await RefreshAsync();
+
+        await using (var db = fixture.CreateContext())
+            await Rescan(db, new FailingFor(shop.OwedGoldId, Screener(db))).CatchUpAsync(CancellationToken.None);
+
+        Assert.Equal([shop.ListedOwingId], (await ScreeningsAsync(shop.TenantId)).Select(s => s.CounterpartyId));
+        await using (var read = fixture.CreateContext())
+            Assert.Null((await read.FreezeListStatuses.AsNoTracking().SingleAsync()).LastRescannedVersionId);
+
+        Assert.True(await CatchUpAsync() >= 2);
+        Assert.Contains(await ScreeningsAsync(shop.TenantId), s => s.CounterpartyId == shop.OwedGoldId);
+        Assert.Equal(0, await CatchUpAsync());
     }
 
     [RequiresDockerFact]

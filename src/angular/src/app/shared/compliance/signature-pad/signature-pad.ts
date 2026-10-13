@@ -23,7 +23,9 @@ interface Point {
  * while nothing is drawn. A form control: bound with `[formField]`.
  *
  * <p>Sized to its box. `touch-none` keeps the page from scrolling under the finger on a phone, and the canvas is white
- * whatever the theme: a signature is a document, and ink on a dark canvas is not what anyone signed.</p>
+ * whatever the theme: a signature is a document, and ink on a dark canvas is not what anyone signed. The white is painted
+ * into the pixels, not only behind them: a PNG of black ink on transparent pixels vanishes when it is shown on a dark
+ * screen.</p>
  *
  * <p><b>The strokes are kept as fractions of the box.</b> Backing the canvas with new pixels — a phone turned on its side,
  * a window resized — empties it. The signature is drawn again into the new box, and handed back again, instead of left
@@ -92,6 +94,14 @@ export class SignaturePad implements FormValueControl<Evidence | null> {
     context.lineCap = 'round';
     context.lineJoin = 'round';
     context.strokeStyle = '#000';
+    this.paper(context);
+  }
+
+  /** White pixels under the ink — what `toDataURL` hands back; the box's CSS background never reaches the PNG. */
+  private paper(context: CanvasRenderingContext2D): void {
+    const { width, height } = this.fitted;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, width, height);
   }
 
   /** The box changed size: new pixels, the same signature, drawn again and handed back. */
@@ -166,8 +176,8 @@ export class SignaturePad implements FormValueControl<Evidence | null> {
   }
 
   protected clear(): void {
-    const canvas = this.canvas().nativeElement;
-    this.context?.clearRect(0, 0, canvas.width, canvas.height);
+    const context = this.context;
+    if (context) this.paper(context);
     this.strokes = [];
     this.value.set(null);
   }

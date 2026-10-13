@@ -153,6 +153,22 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (request.Items.Count == 0 && request.Tenders.Count == 0)
             return Result.Failure<int>(SaleErrors.Empty);
 
+        // The card rule before anything reads the card: a seller naming a supplier's card gets the answer they get for one
+        // that is not there. Asked later, the screening and the identification below would answer the two differently —
+        // a missing rate refuses a card that is not there (it may be a customer) and lets a supplier's through to a 404 —
+        // and the ids of supplier cards could be told apart.
+        if (request.CounterpartyId is { } namedCard)
+        {
+            var visible = await CounterpartyAccess.EnsureVisibleAsync(
+                context,
+                currentUser,
+                namedCard,
+                cancellationToken
+            );
+            if (visible.IsFailure)
+                return Result.Failure<int>(visible.Error);
+        }
+
         // A fiş that names a customer is screened before anything is written: a match holds the sale for the owner
         // (6415 md. 13/1 — no transaction with a listed person). Out here, not in WriteDrawerAsync: the screening may
         // ask MASAK, and the transaction below is replayed on a transient fault. A fiş already written under this lock
@@ -380,9 +396,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (!totals.IsSettled && request.CounterpartyId is null)
             return Result.Failure<SaleWriteResult>(SaleErrors.CounterpartyRequiredForCredit);
 
-        // The card first, through the card rule: a seller asking for a supplier's card gets the answer they get for one that is
-        // not there. Asked after the identification, the card that is not there was asked for an identity (409) while a
-        // supplier's was not found (404) — the ids of supplier cards could be told apart.
+        // The card's account, before the identification: the card rule was asked on the way in, and a card deleted since
+        // is "not found" here rather than asked for an identity.
         var accountResult = await FindAccountAsync(request.CounterpartyId, totals, cancellationToken);
         if (accountResult.IsFailure)
             return Result.Failure<SaleWriteResult>(accountResult.Error);
