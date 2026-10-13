@@ -7,18 +7,15 @@ import { moduleGuard } from '@core/auth/module.guard';
  * Admin Module Routes - TenantAdmin only.
  * Guard (adminGuard) is applied at the loadChildren boundary in app.routes.ts.
  *
- * Stores, users and the subscription are the account itself and stay open on every plan — and so is
- * how the shop invoices, which a counter's fiş and an online order share. The rest tune the counter
- * and sit in its group — after the plan-free screens, since the group's guard redirects rather than
- * declines.
+ * Users and the subscription are the account itself and stay open on every plan — and so is how the
+ * shop invoices, which a counter's fiş and an online order share. The rest tune the counter and sit
+ * in its group — after the plan-free screens, since the group's guard redirects rather than declines.
+ * The stores are among them: a shop that bought only the online orders keeps the one it was opened
+ * with, for its users to belong to, and has no counter to put another on.
  */
 export const adminRoutes: Routes = [
-  { path: '', redirectTo: 'stores', pathMatch: 'full' },
-  {
-    path: 'stores',
-    loadComponent: () => import('@features/stores/store-list/store-list').then((m) => m.StoreList),
-    title: 'stores',
-  },
+  // The first screen every plan has — the index may not be a counter screen, or its guard would bounce it.
+  { path: '', redirectTo: 'subscription', pathMatch: 'full' },
   {
     path: 'subscription',
     loadComponent: () =>
@@ -46,6 +43,12 @@ export const adminRoutes: Routes = [
     path: '',
     canMatch: [moduleGuard('Core')],
     children: [
+      {
+        path: 'stores',
+        loadComponent: () =>
+          import('@features/stores/store-list/store-list').then((m) => m.StoreList),
+        title: 'stores',
+      },
       {
         path: 'tenant-category-settings',
         loadComponent: () =>

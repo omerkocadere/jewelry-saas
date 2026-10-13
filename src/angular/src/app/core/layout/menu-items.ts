@@ -112,7 +112,8 @@ export function getMenuItems(
   if (subscription.isPaymentOnly()) return [];
 
   // Every row below is the counter's — `Core` — unless it says otherwise: the account screens under
-  // Yönetim (stores, users, subscription), which every plan keeps, the online orders, and the platform.
+  // Yönetim (users, subscription, invoicing settings), which every plan keeps, the online orders, and the platform.
+  // The stores are the counter's: a branch holds stock and a kasa, so the row is locked on the online orders' plan.
   // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
 
   // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
@@ -456,7 +457,6 @@ export function getMenuItems(
           icon: 'pi pi-shop',
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
-          module: null,
         },
         {
           id: 'vault-manage',

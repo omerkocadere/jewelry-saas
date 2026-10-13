@@ -67,10 +67,10 @@ describe('getMenuItems', () => {
   it('leaves a heading open while one row under it still opens', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
 
-    // Yönetim keeps the stores, the users, the subscription and the invoicing settings on every plan;
-    // the counter's settings beside them stay drawn, locked, each on its own row.
+    // Yönetim keeps the users, the subscription and the invoicing settings on every plan; the counter's
+    // settings beside them — the stores among them — stay drawn, locked, each on its own row.
     expect(row('admin')?.unavailable).toBeUndefined();
-    expect(row('admin-stores')?.unavailable).toBeUndefined();
+    expect(row('admin-stores')?.unavailable).toBe('module');
     expect(row('vault-manage')?.unavailable).toBe('module');
     expect(row('marketplace-group')?.unavailable).toBeUndefined();
     expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
@@ -88,7 +88,6 @@ describe('getMenuItems', () => {
 
     expect(openLeaves()).toEqual([
       'admin-invoicing',
-      'admin-stores',
       'admin-subscription',
       'admin-users',
       'invoices',
