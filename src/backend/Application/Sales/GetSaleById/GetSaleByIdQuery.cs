@@ -91,7 +91,10 @@ internal sealed class GetSaleByIdQueryHandler(
                     document.CancelledAt,
                     document.CancelledByFullName,
                     SaleLegProjection.Of(document, vaultNames),
-                    invoice
+                    invoice,
+                    document.IdentificationAmountTry,
+                    document.IdentityVerificationId is not null,
+                    document.LinkedAnswer
                 ),
                 currentUser.CanSeeEarnings
             )

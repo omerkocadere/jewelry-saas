@@ -55,32 +55,28 @@ internal sealed class UpdateCounterpartyCommandHandler(
         if (roleChange.IsFailure)
             return roleChange;
 
-        if (!CounterpartyPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
-            return Result.Failure(CounterpartyErrors.PhoneInvalid);
-
-        if (
-            phoneNumber is not null
-            && phoneNumber != counterparty.PhoneNumber
-            && await context.Counterparties.AnyAsync(
-                c => c.Id != request.Id && c.PhoneNumber == phoneNumber,
-                cancellationToken
-            )
-        )
-        {
-            return Result.Failure(CounterpartyErrors.PhoneAlreadyExists(phoneNumber));
-        }
+        var phone = await CounterpartyPhone.CheckAsync(
+            context,
+            counterparty.Id,
+            counterparty.PhoneNumber,
+            request.PhoneNumber,
+            cancellationToken
+        );
+        if (phone.IsFailure)
+            return Result.Failure(phone.Error);
 
         // Who the card is — its name and its numbers — is what the screening reads; nothing else on the form changes it.
-        // A box nobody typed in is "" on the form and null on a card that never had one: not a change of who it is.
-        var identityChanged =
-            counterparty.FullName != request.FullName.Trim()
-            || NumberOf(counterparty.NationalId) != NumberOf(request.NationalId)
-            || NumberOf(counterparty.TaxNumber) != NumberOf(request.TaxNumber);
+        var identityChanged = CardScreening.IdentityDiffers(
+            counterparty,
+            request.FullName,
+            request.NationalId,
+            request.TaxNumber
+        );
 
         counterparty.FullName = request.FullName.Trim();
         counterparty.Type = request.Type;
         counterparty.Role = request.Role;
-        counterparty.PhoneNumber = phoneNumber;
+        counterparty.PhoneNumber = phone.Value;
         counterparty.Email = request.Email?.Trim();
         counterparty.NationalId = request.NationalId?.Trim();
         counterparty.TaxNumber = request.TaxNumber?.Trim();
@@ -111,8 +107,6 @@ internal sealed class UpdateCounterpartyCommandHandler(
 
         return Result.Success();
     }
-
-    private static string? NumberOf(string? raw) => string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
 
     /// <summary>Whether this user may move the card to <paramref name="role"/>. An unchanged role always passes.</summary>
     /// <remarks>

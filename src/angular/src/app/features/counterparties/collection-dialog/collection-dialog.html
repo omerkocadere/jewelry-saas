@@ -142,5 +142,31 @@
     <!-- A rejected post that belongs to no single field — a closed account, or a balance another
          seller moved while this dialog was open. -->
     <app-field-error [field]="entryForm" />
+
+    @if (approvalHeld()) {
+      <p-message severity="warn" size="small">{{ t('compliance.approvalHeld') }}</p-message>
+    }
   </form>
 </app-dialog>
+
+<!-- The customer's identity, asked when the entry reaches the threshold. A sibling of the dialog above, not inside it:
+     it opens over it and is answered before it. -->
+@if (identification.ask(); as ask) {
+  @if (ask.kind === 'linked') {
+    <app-linked-question-dialog
+      [visible]="true"
+      (visibleChange)="!$event && identification.dismiss()"
+      [demand]="ask.demand"
+      [busy]="entryForm().submitting()"
+      (answered)="onLinkedAnswer($event)"
+    />
+  } @else {
+    <app-identity-dialog
+      [visible]="true"
+      (visibleChange)="!$event && identification.dismiss()"
+      [counterpartyId]="counterpartyId()"
+      [demand]="ask.demand"
+      (recorded)="onIdentified($event)"
+    />
+  }
+}

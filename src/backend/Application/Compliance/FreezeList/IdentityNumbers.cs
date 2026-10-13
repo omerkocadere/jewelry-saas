@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
 
@@ -75,35 +76,12 @@ public static partial class IdentityNumbers
         }
     }
 
-    private static readonly (int Size, Func<string, bool> Valid)[] Sizes = [(11, IsTckn), (10, IsVkn)];
-
-    /// <summary>The T.C. kimlik no check: the tenth digit from the odd and even positions, the eleventh from the sum.</summary>
-    private static bool IsTckn(string digits)
-    {
-        if (digits[0] == '0')
-            return false;
-
-        var d = digits.Select(c => c - '0').ToArray();
-        var tenth = (((d[0] + d[2] + d[4] + d[6] + d[8]) * 7) - (d[1] + d[3] + d[5] + d[7])) % 10;
-        return d[9] == (tenth + 10) % 10 && d[10] == d[..10].Sum() % 10;
-    }
-
-    /// <summary>The vergi kimlik no check, as the Revenue Administration publishes it.</summary>
-    private static bool IsVkn(string digits)
-    {
-        var d = digits.Select(c => c - '0').ToArray();
-        var sum = 0;
-        for (var i = 0; i < 9; i++)
-        {
-            var tmp = (d[i] + (9 - i)) % 10;
-            var p = tmp * (1 << (9 - i)) % 9;
-            if (tmp != 0 && p == 0)
-                p = 9;
-            sum += p;
-        }
-
-        return (10 - (sum % 10)) % 10 == d[9];
-    }
+    /// <summary>The official check digits live in one place, <see cref="TurkishIdNumber"/>.</summary>
+    private static readonly (int Size, Func<string, bool> Valid)[] Sizes =
+    [
+        (11, digits => TurkishIdNumber.IsValid(digits)),
+        (10, digits => TurkishIdNumber.IsValidVkn(digits)),
+    ];
 
     [GeneratedRegex(@"\d{10,}")]
     private static partial Regex DigitRun();

@@ -83,6 +83,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<FreezeListStatus> FreezeListStatuses => Set<FreezeListStatus>();
     public DbSet<FreezeListScreening> FreezeListScreenings => Set<FreezeListScreening>();
     public DbSet<FreezeListMatch> FreezeListMatches => Set<FreezeListMatch>();
+    public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();
     public DbSet<CounterpartySpecialDate> CounterpartySpecialDates => Set<CounterpartySpecialDate>();
     public DbSet<CounterpartyMeasurement> CounterpartyMeasurements => Set<CounterpartyMeasurement>();
     public DbSet<CounterpartyNote> CounterpartyNotes => Set<CounterpartyNote>();

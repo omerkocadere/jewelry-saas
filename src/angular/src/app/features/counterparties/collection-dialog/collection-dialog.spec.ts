@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
@@ -6,6 +7,7 @@ import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.servi
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
   BankAccountDto,
+  LinkedAnswer,
   PostCurrentAccountEntryCommand,
   SettlementUnit,
   VaultOptionDto,
@@ -16,11 +18,13 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
+import type { IdentificationDemand } from '@shared/compliance/identification';
+import type { IdentificationFlow } from '@shared/compliance/identification-flow';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { isMetalUnit } from '@shared/money';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardKind } from '../card-kind';
 import { CollectionDialog } from './collection-dialog';
@@ -58,6 +62,18 @@ const ACCOUNTS: BankAccountDto[] = [
   { id: 11, name: 'Eski Hesap', iban: null, currency: 'TRY', isActive: false },
 ];
 
+const DEMAND: IdentificationDemand = {
+  thresholdTry: 370_000,
+  amountTry: 400_000,
+  reason: 'Amount',
+  linked: [],
+};
+
+/** A refusal the server gives with a code — and the identification the counter must answer, when it carries one. */
+const refusedWith =
+  (code: string, identification?: IdentificationDemand) => (): Observable<number> =>
+    throwError(() => new HttpErrorResponse({ status: 409, error: { code, identification } }));
+
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   typeOptions(): { value: string; label: string }[];
@@ -70,12 +86,21 @@ interface DialogSeams {
     vaultId: number | null;
     occurredAt: Date | null;
   }>;
+  identification: IdentificationFlow;
+  approvalHeld(): boolean;
+  onIdentified(verificationId: number): void;
+  onLinkedAnswer(answer: LinkedAnswer): void;
 }
 
-async function render({ canManageStore = false, kind = 'customer' as CardKind } = {}) {
+async function render({
+  canManageStore = false,
+  kind = 'customer' as CardKind,
+  /** What the server answers each post with, in turn; every post after them is accepted. */
+  answers = [] as (() => Observable<number>)[],
+} = {}) {
   const postEntry = vi.fn<
     (counterpartyId: number, command: PostCurrentAccountEntryCommand) => Observable<number>
-  >(() => of(1));
+  >(() => (answers.shift() ?? (() => of(1)))());
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -279,6 +304,111 @@ describe('CollectionDialog', () => {
    * the form is told the bound. Here that was ₺0,01 collected on a customer's account by a seller
    * who typed 0 — a line on every statement from then on.
    */
+  describe('a collection that reaches the identification threshold', () => {
+    /** Types a large amount on the kasa the dialog opened on and presses "Kaydet". */
+    async function postLarge(dialog: DialogSeams, settle: () => Promise<void>) {
+      dialog.entryForm.amount().value.set(400_000);
+      await submit(dialog.entryForm);
+      await settle();
+    }
+
+    it('asks for the customer’s identity, and posts again with the verification', async () => {
+      const { dialog, host, postEntry, settle } = await render({
+        answers: [refusedWith('Identification.Required', DEMAND)],
+      });
+
+      await postLarge(dialog, settle);
+
+      expect(dialog.identification.ask()?.kind).toBe('identify');
+      expect(postEntry).toHaveBeenCalledOnce();
+      expect(postEntry.mock.calls[0][1].identityVerificationId).toBeNull();
+      // The dialog stays: nothing was posted.
+      expect(host.open()).toBe(true);
+
+      dialog.onIdentified(77);
+      await settle();
+
+      expect(postEntry).toHaveBeenCalledTimes(2);
+      expect(postEntry.mock.calls[1][1]).toMatchObject({
+        amount: 400_000,
+        identityVerificationId: 77,
+        linkedAnswer: null,
+      });
+      expect(dialog.identification.ask()).toBeNull();
+      expect(host.open()).toBe(false);
+    });
+
+    it('posts again with “not linked” and no verification when the seller says so', async () => {
+      const { dialog, postEntry, settle } = await render({
+        answers: [refusedWith('Identification.LinkedQuestion', { ...DEMAND, reason: 'Linked' })],
+      });
+
+      await postLarge(dialog, settle);
+      expect(dialog.identification.ask()?.kind).toBe('linked');
+
+      dialog.onLinkedAnswer('NotLinked');
+      await settle();
+
+      expect(postEntry.mock.calls[1][1]).toMatchObject({
+        identityVerificationId: null,
+        linkedAnswer: 'NotLinked',
+      });
+    });
+
+    it('forgets "not linked" when the amount changes — it answered a question about another sum', async () => {
+      const { dialog, postEntry, settle } = await render({
+        answers: [
+          refusedWith('Identification.LinkedQuestion', { ...DEMAND, reason: 'Linked' }),
+          refusedWith('Approval.Required'),
+        ],
+      });
+      await postLarge(dialog, settle);
+
+      dialog.onLinkedAnswer('NotLinked');
+      await settle();
+      expect(postEntry.mock.calls[1][1].linkedAnswer).toBe('NotLinked');
+
+      dialog.entryForm.amount().value.set(410_000);
+      await settle();
+      await submit(dialog.entryForm);
+      await settle();
+
+      expect(postEntry.mock.calls[2][1].linkedAnswer).toBeNull();
+    });
+
+    it('says the owner must approve the customer first, and asks nothing', async () => {
+      const { dialog, postEntry, settle } = await render({
+        answers: [refusedWith('Approval.Required')],
+      });
+
+      await postLarge(dialog, settle);
+
+      expect(dialog.approvalHeld()).toBe(true);
+      expect(dialog.identification.ask()).toBeNull();
+      expect(postEntry).toHaveBeenCalledOnce();
+    });
+
+    it('forgets the question and what was taken when the dialog is closed', async () => {
+      const { dialog, host, settle } = await render({
+        answers: [refusedWith('Identification.Required', DEMAND)],
+      });
+      await postLarge(dialog, settle);
+      dialog.identification.identified(77, 7);
+      dialog.identification.take(
+        new HttpErrorResponse({
+          status: 409,
+          error: { code: 'Identification.Required', identification: DEMAND },
+        }),
+      );
+
+      host.open.set(false);
+      await settle();
+
+      expect(dialog.identification.ask()).toBeNull();
+      expect(dialog.identification.extrasFor(7).identityVerificationId).toBeNull();
+    });
+  });
+
   describe('an amount typed in the box itself', () => {
     /** The amount box as PrimeNG drew it. */
     const amountInput = () => document.querySelector<HTMLInputElement>('#entryAmount')!;

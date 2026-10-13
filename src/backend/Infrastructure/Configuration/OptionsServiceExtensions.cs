@@ -31,6 +31,7 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<TurnstileOptions>(TurnstileOptions.SectionName)
             .AddValidatedOptions<RegistrationOptions>(RegistrationOptions.SectionName)
             .AddValidatedOptions<FreezeListOptions>(FreezeListOptions.SectionName)
+            .AddValidatedOptions<IdentificationOptions>(IdentificationOptions.SectionName)
             .AddValidatedOptions<DeviceAuthOptions>(DeviceAuthOptions.SectionName)
             .AddValidatedOptions<SecretProtectionOptions>(SecretProtectionOptions.SectionName)
             .AddValidatedOptions<IkasOptions>(IkasOptions.SectionName)

@@ -131,7 +131,8 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
             [FisLines.Taken(items.Sum(i => i.LineTotal))],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, kind == SaleKind.Silver ? 60m : null, 0m),
-            new SaleDocumentContext(SoldOn, null, "Ayşe")
+            new SaleDocumentContext(SoldOn, null, "Ayşe"),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;

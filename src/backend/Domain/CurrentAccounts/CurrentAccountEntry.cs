@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.CurrentAccounts;
@@ -48,6 +49,17 @@ public sealed class CurrentAccountEntry : BaseAuditableEntity<int>, ITenantEntit
     /// correctly after the seller leaves and their user row is soft-deleted.
     /// </summary>
     public string ActorFullName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// A hand-posted collection's or payment's value in lira, for identification. <c>null</c> on every other entry: a
+    /// fiş's own entry carries none — the fiş does.
+    /// </summary>
+    public decimal? IdentificationAmountTry { get; private set; }
+
+    /// <summary>The seller's answer when earlier entries of the customer reached the threshold together with this one.</summary>
+    public LinkedAnswer? LinkedAnswer { get; private set; }
+
+    public int? IdentityVerificationId { get; private set; }
 
     private CurrentAccountEntry() { }
 
@@ -118,6 +130,14 @@ public sealed class CurrentAccountEntry : BaseAuditableEntity<int>, ITenantEntit
     /// money's minor unit, and this one is also what a has debt of 12,345 g is carried at.</para>
     /// </remarks>
     public static decimal AtLedgerPrecision(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>Records a hand-posted collection's or payment's identification. A fiş's own entry carries none — the fiş does.</summary>
+    public void StampIdentification(IdentificationStamp stamp)
+    {
+        IdentificationAmountTry = stamp.AmountTry;
+        LinkedAnswer = stamp.LinkedAnswer;
+        IdentityVerificationId = stamp.VerificationId;
+    }
 
     /// <summary>
     /// The entry that undoes this one: the same account, unit and amount, the other way — an

@@ -58,9 +58,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
         },
-        FineConversions = Boards.Conversions(
-            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }
-        ),
+        FineConversions = Boards.Conversions(scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }),
     };
 
     private static readonly FineSettlement GoldFis = new(FineMetal.Gold, Board);
@@ -120,14 +118,20 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 kind == SaleKind.Silver ? 60m : null,
                 settlement.OfResidual(SettlementUnit.TRY, onAccount)
             ),
-            new SaleDocumentContext(at, null, "Ayşe")
+            new SaleDocumentContext(at, null, "Ayşe"),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;
         return fis;
     }
 
-    private static SaleDocumentTender Cash(ValuableRef money, decimal quantity, decimal price, FineSettlement settlement) =>
+    private static SaleDocumentTender Cash(
+        ValuableRef money,
+        decimal quantity,
+        decimal price,
+        FineSettlement settlement
+    ) =>
         SaleDocumentTender.Take(
             TenderKind.Cash,
             money,
@@ -344,13 +348,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
         db.SaleDocuments.AddRange(a, b, g, w, k);
 
-        var t = VaultTransfer.Start(
-            kasa.Id,
-            depo.Id,
-            At(13, 12),
-            "Depoya",
-            [VaultTransferItem.Create(Lira, 5_000m)]
-        );
+        var t = VaultTransfer.Start(kasa.Id, depo.Id, At(13, 12), "Depoya", [VaultTransferItem.Create(Lira, 5_000m)]);
         t.TenantId = Tenant;
         db.VaultTransfers.Add(t);
         await db.SaveChangesAsync();
@@ -538,11 +536,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         WithSeedAsync(async seeded =>
         {
             var page = await ReadAsync(
-                new GetVaultTransactionsQuery
-                {
-                    VaultId = seeded.VaultId,
-                    MovementType = VaultMovementType.Reversal,
-                }
+                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, MovementType = VaultMovementType.Reversal }
             );
 
             Assert.Equal(["B", "T"], Names(seeded, page.Items));
@@ -609,7 +603,11 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             // Typed from a slip, in lower case and with a space either side.
             var transfer = everything.Single(t => t.Id == seeded["T"]);
             var lower = await ReadAsync(
-                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = $" {transfer.Number.ToLowerInvariant()} " }
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    Number = $" {transfer.Number.ToLowerInvariant()} ",
+                }
             );
 
             Assert.Equal(seeded["T"], Assert.Single(lower.Items).Id);
@@ -863,7 +861,10 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             }
 
             var expense = all.Single(t => t.Id == seeded["M2"]).Legs.Single();
-            Assert.Equal((LegDirection.Out, 500m, VaultMovementType.Expense), (expense.Direction, expense.Quantity, expense.MovementType!.Value));
+            Assert.Equal(
+                (LegDirection.Out, 500m, VaultMovementType.Expense),
+                (expense.Direction, expense.Quantity, expense.MovementType!.Value)
+            );
         });
 
     [RequiresDockerFact]
@@ -901,11 +902,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             Assert.Equal(["W", "M2", "G", "B", "A", "T", "M1"], Names(seeded, lira.Items));
 
             var sales = await ReadAsync(
-                new GetVaultTransactionsQuery
-                {
-                    VaultId = seeded.VaultId,
-                    MovementType = VaultMovementType.SaleTender,
-                }
+                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, MovementType = VaultMovementType.SaleTender }
             );
             Assert.Equal(["W", "G", "B", "A"], Names(seeded, sales.Items));
         });
@@ -932,7 +929,13 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                     kind =>
                     {
                         var at = At(16, hour++);
-                        return Move(Header(seeded.VaultId, at, kind, 99), Lira, 10m * hour, VaultMovementType.Deposit, at);
+                        return Move(
+                            Header(seeded.VaultId, at, kind, 99),
+                            Lira,
+                            10m * hour,
+                            VaultMovementType.Deposit,
+                            at
+                        );
                     }
                 );
                 db.VaultMovements.AddRange(movements.Values);

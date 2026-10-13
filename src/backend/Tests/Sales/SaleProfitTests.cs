@@ -152,7 +152,8 @@ public class SaleProfitTests
                 PureSilverRate: kind == SaleKind.Silver ? settlement.RateIn(currency)?.Price : null,
                 CurrentAccountFineValue: settlement.OfResidual(left.Unit, left.Amount)
             ),
-            context: Counter
+            context: Counter,
+            identification: IdentificationStamps.Small
         );
     }
 
@@ -608,7 +609,8 @@ public class SaleProfitTests
             [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 12_000m),
             new SaleSeal(null, null, null, CurrentAccountFineValue: null),
-            Counter
+            Counter,
+            IdentificationStamps.Small
         );
 
         Assert.True(document.IsProfitUncomputed);

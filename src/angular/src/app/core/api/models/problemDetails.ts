@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { ProblemDetailsIdentification } from './problemDetailsIdentification';
 import type { ProblemDetailsLossesItem } from './problemDetailsLossesItem';
 
 export interface ProblemDetails {
@@ -24,4 +25,6 @@ export interface ProblemDetails {
   traceId?: string;
   /** Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the shop would lose on, so the screen can lay them out itself. `index` points back at the line the client sent, in the order it sent them. Only an owner ever receives this — see `SaleErrors.LineLoss`. */
   losses?: ProblemDetailsLossesItem[];
+  /** Present on Identification.Required, Identification.LinkedQuestion and Identification.VerificationUnusable: what the counter must do next and why. No name, no number and no address — only amounts, dates and the fiş numbers of the earlier transactions counted. */
+  identification?: ProblemDetailsIdentification;
 }

@@ -48,9 +48,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
         },
-        FineConversions = Boards.Conversions(
-            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }
-        ),
+        FineConversions = Boards.Conversions(scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }),
     };
 
     private static readonly FineSettlement GoldFis = new(FineMetal.Gold, Board);
@@ -86,7 +84,8 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
             tenders,
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, kind == SaleKind.Silver ? 60m : null, 0m),
-            new SaleDocumentContext(ReadAt, null, "Ayşe")
+            new SaleDocumentContext(ReadAt, null, "Ayşe"),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;

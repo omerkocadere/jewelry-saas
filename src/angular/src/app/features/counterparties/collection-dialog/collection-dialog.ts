@@ -1,20 +1,23 @@
 import {
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   LOCALE_ID,
   model,
   output,
+  untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, validate } from '@angular/forms/signals';
+import { form, maxLength, submit, validate } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
   CurrentAccountEntryType,
   LedgerDirection,
+  LinkedAnswer,
   PostCurrentAccountEntryCommand,
   SettlementUnit,
 } from '@core/api/models';
@@ -23,6 +26,10 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { isApprovalRequired } from '@shared/compliance/approval';
+import { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
+import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
 import {
   atLeast,
   requiredWhen,
@@ -39,6 +46,7 @@ import type { CardKind } from '../card-kind';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 
@@ -112,7 +120,18 @@ const freshDraft = (vaultId: number | null, entryType: CurrentAccountEntryType):
  */
 @Component({
   selector: 'app-collection-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, InputNumber, Select, Textarea, SIGNAL_FORM],
+  imports: [
+    AppDialog,
+    DatePicker,
+    FloatLabel,
+    IdentityDialog,
+    InputNumber,
+    LinkedQuestionDialog,
+    Message,
+    Select,
+    Textarea,
+    SIGNAL_FORM,
+  ],
   templateUrl: './collection-dialog.html',
 })
 export class CollectionDialog {
@@ -132,6 +151,44 @@ export class CollectionDialog {
   readonly kind = input<CardKind>('customer');
 
   readonly posted = output<void>();
+
+  /**
+   * The customer's identity, or the question whether earlier transactions are linked, when a collection or a payment
+   * reaches the threshold (Tedbirler Yön. md. 5). Only the server can say so: it adds the customer's earlier
+   * transactions up. Each answer posts the same entry again with what was taken, and the server judges it again.
+   */
+  protected readonly identification = new IdentificationFlow();
+
+  /** The owner has to approve this customer before the entry can be posted (a screening held them). */
+  protected readonly approvalHeld = linkedSignal<boolean, boolean>({
+    source: this.visible,
+    computation: () => false,
+  });
+
+  constructor() {
+    // Nothing taken for one opening carries into the next.
+    effect(() => {
+      if (!this.visible()) untracked(() => this.identification.reset());
+    });
+
+    // "Not linked" answered a question about the sum that was asked about. Another amount is another sum.
+    effect(() => {
+      this.amount();
+      this.unit();
+      this.entryType();
+      untracked(() => this.identification.forgetAnswer());
+    });
+  }
+
+  protected onLinkedAnswer(answer: LinkedAnswer): void {
+    if (this.identification.answerLinked(answer, this.counterpartyId()))
+      void submit(this.entryForm);
+  }
+
+  protected onIdentified(verificationId: number): void {
+    this.identification.identified(verificationId, this.counterpartyId());
+    void submit(this.entryForm);
+  }
 
   // ── Where the money can go ──────────────────────────────────────────────
   // Both only once the dialog opens: a list fetched behind a closed dialog is a request per screen
@@ -190,6 +247,7 @@ export class CollectionDialog {
   // The three fields the rest of the dialog is derived from, each its own signal: a keystroke in the
   // amount or the description changes none of them, so nothing below is rebuilt for it.
   private readonly entryType = computed(() => this.draft().entryType);
+  private readonly amount = computed(() => this.draft().amount);
   private readonly unit = computed(() => this.draft().unit);
   private readonly vaultId = computed(() => this.draft().vaultId);
 
@@ -303,8 +361,12 @@ export class CollectionDialog {
         action: async (field) => {
           const draft = this.draft();
 
+          const counterpartyId = this.counterpartyId();
+          const identified = this.identification.extrasFor(counterpartyId);
+          this.approvalHeld.set(false);
+
           const command: PostCurrentAccountEntryCommand = {
-            counterpartyId: this.counterpartyId(),
+            counterpartyId,
             unit: draft.unit,
             amount: draft.amount ?? 0,
             entryType: draft.entryType,
@@ -318,10 +380,21 @@ export class CollectionDialog {
             // Naming a vault moves it — see namedVaultId for what is sent when nothing valid is.
             vaultId: this.namedVaultId(),
             description: draft.description || null,
+            identityVerificationId: identified.identityVerificationId,
+            linkedAnswer: identified.linkedAnswer,
           };
 
-          const failure = await submitToApi(field, (o) =>
-            this.api.postEntry(this.counterpartyId(), command, o),
+          const failure = await submitToApi(
+            field,
+            (o) => this.api.postEntry(counterpartyId, command, o),
+            (error) => {
+              // The owner has to approve this customer first. Nothing was posted; the toast says it once and this
+              // keeps saying it where the seller is looking.
+              if (isApprovalRequired(error)) this.approvalHeld.set(true);
+              // The customer's identity is asked for. Nothing was posted; the dialog that opens answers it, and its
+              // answer posts this entry again.
+              else this.identification.take(error);
+            },
           );
 
           if (failure) return failure;

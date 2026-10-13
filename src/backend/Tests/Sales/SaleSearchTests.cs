@@ -57,7 +57,8 @@ public class SaleSearchTests(SqlServerFixture fixture)
             [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, null, CurrentAccountFineValue: 0m),
-            new SaleDocumentContext(Now, null, "Omer Kocadere")
+            new SaleDocumentContext(Now, null, "Omer Kocadere"),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;

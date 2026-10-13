@@ -33,6 +33,7 @@ import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
+import { identificationNotes } from './identification-notes';
 import { SaleEarnings } from './sale-earnings/sale-earnings';
 import { SaleLegs } from './sale-legs/sale-legs';
 
@@ -226,6 +227,11 @@ export class SaleDetail {
    */
   protected readonly invoiceChipShown = computed(() =>
     showsSaleInvoice(this.sale()?.invoice ?? null, this.session.canManageStore()),
+  );
+
+  /** The owner's line about the customer's identification — see {@link identificationNotes}. */
+  protected readonly identificationNotes = computed(() =>
+    identificationNotes(this.sale(), this.session.isTenantAdmin()),
   );
 
   /** Whether the invoice line has anything to say to this reader — a glyph with nothing beside it is noise. */

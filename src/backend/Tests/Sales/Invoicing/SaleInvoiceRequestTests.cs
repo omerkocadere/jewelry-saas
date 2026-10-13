@@ -170,7 +170,8 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             tenders ?? [FisLines.Taken(items.Sum(i => i.LineTotal))],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(1_000m, PureGoldRateSource.Feed, null, 0m),
-            new SaleDocumentContext(Now, null, "Ayşe")
+            new SaleDocumentContext(Now, null, "Ayşe"),
+            IdentificationStamps.Small
         );
         fis.TenantId = shop.Owner.TenantId!.Value;
 

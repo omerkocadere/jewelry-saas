@@ -890,6 +890,28 @@
   />
 }
 
+<!-- The customer's identity, asked when the fiş reaches the threshold. Not shown without a customer: the server says so
+     itself then, and the customer box already points at what is missing. -->
+@if (identification.ask(); as ask) {
+  @if (ask.kind === 'linked') {
+    <app-linked-question-dialog
+      [visible]="true"
+      (visibleChange)="!$event && identification.dismiss()"
+      [demand]="ask.demand"
+      [busy]="isCompleting()"
+      (answered)="onLinkedAnswer($event)"
+    />
+  } @else if (draft.customer(); as customer) {
+    <app-identity-dialog
+      [visible]="true"
+      (visibleChange)="!$event && identification.dismiss()"
+      [counterpartyId]="customer.id"
+      [demand]="ask.demand"
+      (recorded)="onIdentified($event)"
+    />
+  }
+}
+
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
      through the dialog above. The same form asks the first price of a piece nothing could price —
      `unpriced` — which goes into the basket only when it is saved; closed any other way, nothing

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Domain.Compliance;
+using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.Counterparties.Common;
 
@@ -25,6 +26,15 @@ internal static partial class CardScreening
             LogScreeningFailed(logger, exception, counterpartyId);
         }
     }
+
+    /// <summary>Whether the card's name or numbers differ from what is about to be saved — the only edits the screening reads.</summary>
+    /// <remarks>A box nobody typed in is "" on a form and null on a card that never had one: not a change of who it is.</remarks>
+    public static bool IdentityDiffers(Counterparty card, string fullName, string? nationalId, string? taxNumber) =>
+        card.FullName != fullName.Trim()
+        || NumberOf(card.NationalId) != NumberOf(nationalId)
+        || NumberOf(card.TaxNumber) != NumberOf(taxNumber);
+
+    private static string? NumberOf(string? raw) => string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
 
     [LoggerMessage(LogLevel.Warning, "Screening card {CounterpartyId} on save failed; its next sale screens it")]
     private static partial void LogScreeningFailed(ILogger logger, Exception exception, int counterpartyId);

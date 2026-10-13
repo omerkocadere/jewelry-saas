@@ -2,8 +2,8 @@ using System.Collections;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Confidentiality;
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -120,9 +120,15 @@ public class EarningsConfidentialityTests
                     FineValue = 0.279m,
                     Card = new LegCardDto(1, 2.5m, CommissionBearer.Store, 2_000m, 1_950m),
                 },
-                Leg("residual:418", LegKind.Receivable, LegDirection.In) with { FineValue = 0.714m },
+                Leg("residual:418", LegKind.Receivable, LegDirection.In) with
+                {
+                    FineValue = 0.714m,
+                },
             ],
-            Invoice: null
+            Invoice: null,
+            IdentificationAmountTry: 12_000m,
+            IdentityVerified: false,
+            LinkedAnswer: null
         );
 
     /// <summary>The same fiş as the list draws it.</summary>
@@ -204,7 +210,10 @@ public class EarningsConfidentialityTests
             DocumentCount: 2,
             LastPurchaseAt: DateTimeOffset.UnixEpoch,
             Balances: [new CurrentAccountBalanceDto(SettlementUnit.TRY, 5_000m)],
-            UpcomingDates: [new CounterpartySpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
+            UpcomingDates:
+            [
+                new CounterpartySpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3),
+            ]
         );
 
     /// <summary>The fiş above as a drawer's history shows it — one block, whole.</summary>
@@ -491,6 +500,12 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.Legs),
                     // That the fiş was invoiced; what it may carry is the SaleInvoiceBadgeDto row's question.
                     nameof(SaleDocumentDto.Invoice),
+                    // Identification: the fiş's value in lira (the larger of what crossed, at its own rates — nothing the
+                    // legs do not already show), that the customer was identified, and the seller's own answer about linked
+                    // transactions. The seller took the identification; what it recorded is not on this DTO at all.
+                    nameof(SaleDocumentDto.IdentificationAmountTry),
+                    nameof(SaleDocumentDto.IdentityVerified),
+                    nameof(SaleDocumentDto.LinkedAnswer),
                 ]
             },
             {
@@ -613,10 +628,7 @@ public class EarningsConfidentialityTests
                     nameof(MoneyReceivedDto.ByInstrument),
                 ]
             },
-            {
-                typeof(MoneyPaidDto),
-                [nameof(MoneyPaidDto.Amount), nameof(MoneyPaidDto.LineCount)]
-            },
+            { typeof(MoneyPaidDto), [nameof(MoneyPaidDto.Amount), nameof(MoneyPaidDto.LineCount)] },
             {
                 typeof(TenderTotalDto),
                 [
@@ -641,14 +653,8 @@ public class EarningsConfidentialityTests
                     nameof(TenderBankTotalDto.Net),
                 ]
             },
-            {
-                typeof(GoodsFlowDto),
-                [nameof(GoodsFlowDto.Sold), nameof(GoodsFlowDto.Bought)]
-            },
-            {
-                typeof(GoodsSideDto),
-                [nameof(GoodsSideDto.Amount), nameof(GoodsSideDto.Rows)]
-            },
+            { typeof(GoodsFlowDto), [nameof(GoodsFlowDto.Sold), nameof(GoodsFlowDto.Bought)] },
+            { typeof(GoodsSideDto), [nameof(GoodsSideDto.Amount), nameof(GoodsSideDto.Rows)] },
             {
                 typeof(GoodsRowDto),
                 [
@@ -856,8 +862,7 @@ public class EarningsConfidentialityTests
     private static bool IsOneOfOurShapes(Type type) =>
         !type.IsEnum
         && (
-            type.Assembly == typeof(EarningsConfidentiality).Assembly
-            || type.Assembly == typeof(SaleDocument).Assembly
+            type.Assembly == typeof(EarningsConfidentiality).Assembly || type.Assembly == typeof(SaleDocument).Assembly
         );
 
     /// <summary>

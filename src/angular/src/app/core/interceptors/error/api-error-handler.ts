@@ -78,7 +78,11 @@ export class ApiErrorHandler {
         break;
 
       case HttpStatusCode.Conflict: // 409
-        showToast(detail, this.#t('errors.conflict'));
+        // An identification demand is a question, not a failure: the till, the quick sale and the collection dialog
+        // answer it with a dialog of their own, and a toast headed "İşlem yapılamadı" over that dialog's title is
+        // the wrong thing to say to a customer standing at the counter. What carries the demand is the body's
+        // `identification` — which only a demand has — so this needs no list of codes.
+        if (!parsedBody.identification) showToast(detail, this.#t('errors.conflict'));
         break;
 
       case HttpStatusCode.InternalServerError: // 500

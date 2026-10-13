@@ -24,6 +24,13 @@ public static class ComplianceErrors
         "This review no longer applies: the card or the list entry has changed since."
     );
 
+    /// <summary>A transaction in a foreign currency whose lira value cannot be worked out: judging it against a threshold
+    /// set in lira would be a guess, so it does not go through.</summary>
+    public static readonly Error RateUnavailable = Error.ServiceUnavailable(
+        "Identification.RateUnavailable",
+        "The transaction's value in lira cannot be worked out: no exchange rate."
+    );
+
     public static readonly Error NotWhileImpersonating = Error.Forbidden(
         "Compliance.Review.Impersonating",
         "Reviews cannot be opened in an impersonated session."

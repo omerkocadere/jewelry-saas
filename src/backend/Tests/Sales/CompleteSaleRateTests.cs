@@ -2,6 +2,7 @@ using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
@@ -400,6 +401,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
             new Valuer(sheet, catalog, rates),
             new FixedTimeProvider(RungAt),
             FakeScreening.Passing(),
+            new LiraValuation(exchangeRates),
+            IdentificationGates.For(db, new FixedTimeProvider(RungAt)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 

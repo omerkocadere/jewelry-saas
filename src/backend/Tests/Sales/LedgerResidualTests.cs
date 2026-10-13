@@ -122,7 +122,8 @@ public class LedgerResidualTests
                 tenders: [FisLines.Taken(100_000m)],
                 residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
                 seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
-                context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
+                context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test"),
+                identification: IdentificationStamps.Small
             )
         );
     }
@@ -141,7 +142,8 @@ public class LedgerResidualTests
             tenders: [FisLines.Taken(80_000m)],
             residual: LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 6_625.67m),
             seal: new SaleSeal(null, null, null, CurrentAccountFineValue: 3.019m),
-            context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test")
+            context: new SaleDocumentContext(DateTimeOffset.UnixEpoch, 7, "Test"),
+            identification: IdentificationStamps.Small
         );
 
         // The money residual is the balance invariant and stays money whatever the debt was carried

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Localization;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Stores.CreateStore;
 using KuyumSmart.Application.Stores.DeleteStore;
@@ -159,7 +160,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
             user,
             new VaultPosting(context),
             new FixedTimeProvider(Morning),
-            FakeScreening.Passing()
+            FakeScreening.Passing(),
+            new LiraValuation(new StubExchangeRateService(null)),
+            IdentificationGates.For(context, new FixedTimeProvider(Morning))
         );
 
         return await handler.Handle(
@@ -291,7 +294,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 user,
                 new VaultPosting(context),
                 new FixedTimeProvider(Morning),
-                FakeScreening.Passing()
+                FakeScreening.Passing(),
+                new LiraValuation(new StubExchangeRateService(null)),
+                IdentificationGates.For(context, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.CounterpartyId,
@@ -340,7 +345,9 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 user,
                 new VaultPosting(context),
                 new FixedTimeProvider(Morning),
-                FakeScreening.Passing()
+                FakeScreening.Passing(),
+                new LiraValuation(new StubExchangeRateService(7_000m)),
+                IdentificationGates.For(context, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.CounterpartyId,

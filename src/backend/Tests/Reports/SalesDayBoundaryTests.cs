@@ -125,7 +125,8 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
                     [FisLines.Taken(12_000m)],
                     LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                     new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-                    new SaleDocumentContext(at, null, "Ayşe")
+                    new SaleDocumentContext(at, null, "Ayşe"),
+                    IdentificationStamps.Small
                 );
 
                 fis.TenantId = Tenant;

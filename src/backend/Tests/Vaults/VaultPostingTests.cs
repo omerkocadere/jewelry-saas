@@ -105,7 +105,8 @@ public class VaultPostingTests(SqlServerFixture fixture)
             tenders,
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-            new SaleDocumentContext(Morning, null, "Ayşe")
+            new SaleDocumentContext(Morning, null, "Ayşe"),
+            IdentificationStamps.Small
         );
         db.SaleDocuments.Add(document);
         await db.SaveChangesAsync();

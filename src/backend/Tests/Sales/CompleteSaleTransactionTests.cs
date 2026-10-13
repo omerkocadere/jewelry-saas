@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
@@ -246,6 +247,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                 new SaleSeal(7_000m, null, null, 0m),
                 new SaleDocumentContext(mine.OccurredAt, null, "Ayşe"),
+                IdentificationStamps.Small,
                 rateLockId: mine.RateLockId
             );
             theirs.TenantId = Tenant;
@@ -565,6 +567,8 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
             screening ?? FakeScreening.Passing(),
+            new LiraValuation(feed),
+            IdentificationGates.For(db, new FixedTimeProvider(RungAt.AddHours(1))),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 

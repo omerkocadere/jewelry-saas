@@ -31,6 +31,7 @@ import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
   GetCounterRateParams,
+  LinkedAnswer,
   SettlementUnit,
   SaleItemInput,
   SaleKind,
@@ -70,6 +71,9 @@ import {
   type BelowCostLoss,
 } from '@shared/pricing';
 import { isApprovalRequired } from '@shared/compliance/approval';
+import { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
+import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -230,9 +234,11 @@ interface Blocker {
     FloatLabel,
     FormsModule,
     GuideDrawer,
+    IdentityDialog,
     InputText,
     CounterTray,
     ItemDialog,
+    LinkedQuestionDialog,
     LoadError,
     Message,
     NgTemplateOutlet,
@@ -605,6 +611,14 @@ export class PosScreen {
     // there is no basket to come, and that was a second lock opened and held by a till nobody was
     // at.
     this.destroyRef.onDestroy(() => this.draft.rateLock.end());
+
+    // "Not linked" answered a question about the sum that was asked about: another basket is another sum, and the
+    // answer must not carry over to it. Only the answer — the customer's verification still stands.
+    effect(() => {
+      this.draft.items();
+      this.draft.tenders();
+      untracked(() => this.identification.forgetAnswer());
+    });
 
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
@@ -1028,16 +1042,30 @@ export class PosScreen {
   protected readonly tenderStart = computed(() => this.tenderEdit()?.start ?? null);
 
   /**
-   * True while any of this screen's dialogs is up: the three line dialogs, and the owner's loss
-   * question. Half of {@link takesNoPiece}, and what the scan that asked a price waits on for its
+   * The customer's identity, or the question whether earlier transactions are linked, when the fiş reaches the
+   * threshold (Tedbirler Yön. md. 5). Only the server can say so: it adds the customer's earlier transactions up.
+   * Each answer resends the same fiş with what was taken, and the server judges it again.
+   *
+   * <p>Declared before {@link anyDialogOpen}, which reads it: a field is read as it is declared.</p>
+   */
+  protected readonly identification = new IdentificationFlow();
+
+  /**
+   * True while any of this screen's dialogs is up: the three line dialogs, the owner's loss
+   * question, and the customer's identification. Half of {@link takesNoPiece}, and what the scan that asked a price waits on for its
    * own question to close — see `PieceScanFlow`.
    *
    * <p>The loss question counts. It was asked about the basket as it stood, so a piece that went in
    * behind it would be agreed to unseen; and a price question opening over it would be one dialog
-   * taking another's place.</p>
+   * taking another's place. The identification counts for the same reason: it asks about the
+   * basket as it stands, and a piece scanned in behind it would be sold without being asked about.</p>
    */
   protected readonly anyDialogOpen = computed(
-    () => this.itemEdit() !== null || this.tenderEdit() !== null || this.belowCost() !== null,
+    () =>
+      this.itemEdit() !== null ||
+      this.tenderEdit() !== null ||
+      this.belowCost() !== null ||
+      this.identification.ask() !== null,
   );
 
   /**
@@ -1633,6 +1661,16 @@ export class PosScreen {
     if (!visible) this.belowCost.set(null);
   }
 
+  protected onLinkedAnswer(answer: LinkedAnswer): void {
+    if (this.identification.answerLinked(answer, this.draft.customer()?.id ?? null))
+      void this.complete();
+  }
+
+  protected onIdentified(verificationId: number): void {
+    this.identification.identified(verificationId, this.draft.customer()?.id ?? null);
+    void this.complete();
+  }
+
   private namedLosses(losses: readonly BelowCostLoss[]): BelowCostLine[] {
     return losses.map((loss) => {
       const rows = loss.side === 'Item' ? this.itemRows() : this.tenderRows();
@@ -1688,10 +1726,12 @@ export class PosScreen {
 
       // What the figure in the rate box declares — nothing, for an empty box or a typed 0.
       const enteredRate = declaredRate(this.enteredPureGoldRate());
+      const counterpartyId = this.draft.customer()?.id ?? null;
+      const identified = this.identification.extrasFor(counterpartyId);
 
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
-        counterpartyId: this.draft.customer()?.id ?? null,
+        counterpartyId,
         currency: this.draft.currency(),
         // Null keeps the debt in money, and is what a paid-up fiş sends whatever the toggle last said.
         // The metal is the fiş's own; whether to carry the debt in it is asked, never inferred: a fiş
@@ -1710,11 +1750,14 @@ export class PosScreen {
           enteredRate === null ? null : [{ currency: this.draft.currency(), rate: enteredRate }],
         // An id, never a rate: the figures are the server's own copy.
         rateLockId,
+        identityVerificationId: identified.identityVerificationId,
+        linkedAnswer: identified.linkedAnswer,
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
 
       this.belowCost.set(null);
+      this.identification.reset();
       this.toast.success(this.t('sale.completed'));
       this.draft.reset();
       await this.router.navigate(['/sales', id]);
@@ -1738,6 +1781,13 @@ export class PosScreen {
       // says it once, and this keeps saying it where the seller is looking while the customer waits.
       if (isApprovalRequired(error)) {
         this.approvalHeldFor.set(this.draft.customer()?.id ?? null);
+        return;
+      }
+
+      // The customer's identity is asked for. No fiş was written and the basket is as it was; the dialog that opens
+      // answers it, and its answer sends the same fiş again.
+      if (this.identification.take(error)) {
+        this.belowCost.set(null);
         return;
       }
 

@@ -10,7 +10,11 @@ public static class CounterpartyErrors
     /// the search useless and split the account history in half.
     /// </summary>
     public static Error PhoneAlreadyExists(string phoneNumber) =>
-        Error.Conflict("Counterparty.PhoneAlreadyExists", "A counterparty with phone number '{0}' already exists.", phoneNumber);
+        Error.Conflict(
+            "Counterparty.PhoneAlreadyExists",
+            "A counterparty with this phone number already exists.",
+            phoneNumber
+        );
 
     /// <summary>
     /// The validator rejects an undiallable number first; this is the guard for a caller that

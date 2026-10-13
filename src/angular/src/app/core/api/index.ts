@@ -14,6 +14,7 @@ export * from './current-accounts/current-accounts.service';
 export * from './dashboard/dashboard.service';
 export * from './exchange-rates/exchange-rates.service';
 export * from './gold-coins/gold-coins.service';
+export * from './identification/identification.service';
 export * from './impersonation/impersonation.service';
 export * from './inventory-stocks/inventory-stocks.service';
 export * from './invoicing/invoicing.service';

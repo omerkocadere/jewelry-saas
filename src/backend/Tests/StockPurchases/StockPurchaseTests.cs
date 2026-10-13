@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Counterparties.DeleteCounterparty;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Products.Common;
@@ -455,7 +456,9 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             Owner,
             new VaultPosting(db),
             new FixedTimeProvider(Morning.AddHours(2)),
-            FakeScreening.Passing()
+            FakeScreening.Passing(),
+            new LiraValuation(new StubExchangeRateService(null)),
+            IdentificationGates.For(db, new FixedTimeProvider(Morning.AddHours(2)))
         ).Handle(
             new PostCurrentAccountEntryCommand(
                 supplierId,
@@ -525,7 +528,9 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
                 Owner,
                 new VaultPosting(db),
                 new FixedTimeProvider(Morning),
-                screening
+                screening,
+                new LiraValuation(new StubExchangeRateService(null)),
+                IdentificationGates.For(db, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.CounterpartyId,

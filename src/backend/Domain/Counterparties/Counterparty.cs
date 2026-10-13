@@ -49,6 +49,20 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     /// <summary>Free text. Recorded conversations go to <see cref="CounterpartyNote"/> instead.</summary>
     public string? Notes { get; set; }
 
+    // ── Identification (MASAK) ────────────────────────────────────────────────
+
+    /// <summary>A person's identification beyond the card's own fields. See <see cref="IdentityDetails"/>.</summary>
+    public IdentityDetails Identity { get; set; } = new();
+
+    /// <summary>A company's ticaret sicil numarası (md. 7/1).</summary>
+    public string? TradeRegistryNumber { get; set; }
+
+    /// <summary>A company's faaliyet konusu (md. 7/1).</summary>
+    public string? ActivitySubject { get; set; }
+
+    /// <summary>Who acts for a company card. Empty on a person's card.</summary>
+    public RepresentativeIdentity Representative { get; set; } = new();
+
     // ── KVKK ──────────────────────────────────────────────────────────────────
 
     /// <summary>

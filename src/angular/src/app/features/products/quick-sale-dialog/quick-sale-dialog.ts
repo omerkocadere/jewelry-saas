@@ -19,6 +19,7 @@ import { form, readonly, type FieldTree, type TreeValidationResult } from '@angu
 import type {
   CompleteSaleDocumentCommand,
   CounterpartyOptionDto,
+  LinkedAnswer,
   VaultSummaryDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
@@ -30,6 +31,10 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { isApprovalRequired } from '@shared/compliance/approval';
+import { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentityDialog } from '@shared/compliance/identity-dialog/identity-dialog';
+import { LinkedQuestionDialog } from '@shared/compliance/linked-question-dialog/linked-question-dialog';
 import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
@@ -90,8 +95,10 @@ interface LossQuestion {
     CounterpartyPicker,
     FloatLabel,
     FormsModule,
+    IdentityDialog,
     InputGroup,
     InputNumber,
+    LinkedQuestionDialog,
     Message,
     Select,
     SIGNAL_FORM,
@@ -141,7 +148,18 @@ export class QuickSaleDialog {
     // A price read for the last customer must not be what the next one is sealed on. `untracked`
     // because releasing writes the holder's own signals.
     effect(() => {
-      if (!this.visible()) untracked(() => this.rateLock.release());
+      if (!this.visible()) {
+        untracked(() => {
+          this.rateLock.release();
+          this.identification.reset();
+        });
+      }
+    });
+
+    // "Not linked" answered a question about the sum that was asked about. Another price is another sum.
+    effect(() => {
+      this.noticedFigure();
+      untracked(() => this.identification.forgetAnswer());
     });
 
     // A screen that is left takes the holder along, for good — ended, where a close releases it.
@@ -203,6 +221,33 @@ export class QuickSaleDialog {
     source: this.visible,
     computation: () => null,
   });
+
+  /**
+   * The owner has to approve this customer before a fiş can be written (a screening held them). Said where the seller
+   * is looking, for that customer alone — another one, or a closed dialog, is not held.
+   */
+  protected readonly approvalHeld = linkedSignal<CounterpartyOptionDto | null, boolean>({
+    source: this.customer,
+    computation: () => false,
+  });
+
+  /**
+   * The customer's identity, or the question whether earlier transactions are linked, when the fiş reaches the
+   * threshold (Tedbirler Yön. md. 5). Only the server can say so: it adds the customer's earlier transactions up.
+   * Each answer sends the same fiş again with what was taken, and the server judges it again.
+   */
+  protected readonly identification = new IdentificationFlow();
+
+  protected onLinkedAnswer(answer: LinkedAnswer): void {
+    if (this.identification.answerLinked(answer, this.customer()?.id ?? null)) {
+      void this.send(this.saleForm);
+    }
+  }
+
+  protected onIdentified(verificationId: number): void {
+    this.identification.identified(verificationId, this.customer()?.id ?? null);
+    void this.send(this.saleForm);
+  }
 
   // ── Price ────────────────────────────────────────────────────────────
   /**
@@ -545,6 +590,7 @@ export class QuickSaleDialog {
     if (accepting) this.resending.set(true);
 
     this.priceNotice.set(null);
+    this.approvalHeld.set(false);
 
     // Before anything is awaited: the lock that counts is the one live as the button is pressed.
     const answer = lossAnswer(
@@ -574,10 +620,12 @@ export class QuickSaleDialog {
     }
 
     const rateLockId = sealOn;
+    const counterpartyId = this.customer()?.id ?? null;
+    const identified = this.identification.extrasFor(counterpartyId);
 
     const command: CompleteSaleDocumentCommand = {
       vaultId,
-      counterpartyId: this.customer()?.id ?? null,
+      counterpartyId,
       currency,
       currentAccountUnit: null,
       occurredAt: null,
@@ -612,6 +660,8 @@ export class QuickSaleDialog {
       acceptLoss,
       // An id, never a rate: the figures are the server's own copy.
       rateLockId,
+      identityVerificationId: identified.identityVerificationId,
+      linkedAnswer: identified.linkedAnswer,
     };
 
     let asked: LossQuestion | null = null;
@@ -626,6 +676,17 @@ export class QuickSaleDialog {
           lapsed = true;
           return;
         }
+
+        // The owner has to approve this customer first. Nothing was written; the toast says it once and this keeps
+        // saying it where the seller is looking.
+        if (isApprovalRequired(error)) {
+          this.approvalHeld.set(true);
+          return;
+        }
+
+        // The customer's identity is asked for. Nothing was written; the dialog that opens answers it, and its
+        // answer sends this fiş again.
+        if (this.identification.take(error)) return;
 
         const reported = belowCostLosses(error);
         if (reported && !acceptLoss) {

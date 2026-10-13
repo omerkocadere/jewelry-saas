@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Counterparties.CreateCounterparty;
 using KuyumSmart.Application.Counterparties.GetCounterparties;
 using KuyumSmart.Application.Counterparties.GetCounterpartyById;
@@ -202,7 +203,9 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             asUser,
             new VaultPosting(db),
             new FixedTimeProvider(Morning),
-            FakeScreening.Passing()
+            FakeScreening.Passing(),
+            new LiraValuation(new StubExchangeRateService(null)),
+            IdentificationGates.For(db, new FixedTimeProvider(Morning))
         ).Handle(
             new PostCurrentAccountEntryCommand(
                 cardId,
@@ -372,7 +375,9 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 shop.Seller,
                 new VaultPosting(asSeller),
                 new FixedTimeProvider(Morning),
-                FakeScreening.Passing()
+                FakeScreening.Passing(),
+                new LiraValuation(new StubExchangeRateService(null)),
+                IdentificationGates.For(asSeller, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.WorkshopId,

@@ -62,6 +62,7 @@ public interface IApplicationDbContext
     DbSet<FreezeListStatus> FreezeListStatuses { get; }
     DbSet<FreezeListScreening> FreezeListScreenings { get; }
     DbSet<FreezeListMatch> FreezeListMatches { get; }
+    DbSet<IdentityVerification> IdentityVerifications { get; }
     DbSet<CounterpartySpecialDate> CounterpartySpecialDates { get; }
     DbSet<CounterpartyMeasurement> CounterpartyMeasurements { get; }
     DbSet<CounterpartyNote> CounterpartyNotes { get; }
