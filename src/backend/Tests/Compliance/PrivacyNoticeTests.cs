@@ -22,6 +22,21 @@ public class PrivacyNoticeTests
     }
 
     [Fact]
+    public void TheNotice_SaysTheDocumentsImagesMayBeTaken_WithoutAskingForAWish()
+    {
+        var text = PrivacyNotice.Compose(new ShopIdentity("Örnek Kuyumculuk", null, null, null));
+
+        // Listed among the data processed, and said where the way of collecting is told. It says "may be taken": the seller
+        // decides, the customer is told — nothing in it reads as a consent being asked, which a notice must not.
+        Assert.Contains("ön ve arka yüz görüntüsü", text);
+        Assert.Contains("görüntüsü de alınabilir", text);
+        Assert.DoesNotContain("dilerseniz", text);
+    }
+
+    [Fact]
+    public void TheVersion_MovedWithTheText() => Assert.Equal("2026-10-13", PrivacyNotice.Version);
+
+    [Fact]
     public void AShopWithoutAnAddress_SaysSoPlainly()
     {
         var text = PrivacyNotice.Compose(new ShopIdentity("Örnek Kuyumculuk", null, null, null));

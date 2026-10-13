@@ -36,6 +36,16 @@ public static class CounterpartyErrors
     );
 
     /// <summary>
+    /// A customer whose identity was taken is kept: the identification records stay eight years and are shown on request
+    /// (Tedbirler md. 46), and the card is the only way into them. So the card cannot be deleted, nor turned into a
+    /// supplier's, which has no such tab.
+    /// </summary>
+    public static readonly Error HasIdentification = Error.Conflict(
+        "Counterparty.HasIdentification",
+        "This customer's identification records must be kept, so the card cannot be deleted or turned into a supplier."
+    );
+
+    /// <summary>
     /// A seller tried to make a card a supplier's, or to change a card's role at all.
     /// </summary>
     /// <remarks>

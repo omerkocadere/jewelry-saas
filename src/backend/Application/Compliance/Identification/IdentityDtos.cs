@@ -53,6 +53,29 @@ internal static class IdentityMapping
             details.Occupation
         );
 
+    /// <summary>A card's identity — as it stands now or as a verification kept it — in the shape the identity screens read.</summary>
+    public static CounterpartyIdentityDto ToDto(
+        int counterpartyId,
+        IdentitySnapshot identity,
+        DateTimeOffset? lastVerifiedAt
+    ) =>
+        new(
+            counterpartyId,
+            identity.Type,
+            identity.FullName,
+            identity.NationalId,
+            identity.TaxNumber,
+            identity.TaxOffice,
+            identity.Address,
+            identity.City,
+            identity.PhoneNumber,
+            identity.TradeRegistryNumber,
+            identity.ActivitySubject,
+            ToDto(identity.Identity),
+            ToDto(identity.Representative),
+            lastVerifiedAt
+        );
+
     public static RepresentativeDto ToDto(RepresentativeIdentity representative) =>
         new(representative.FullName, representative.NationalId, representative.Address, ToDto(representative.Details));
 

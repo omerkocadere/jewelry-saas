@@ -161,6 +161,57 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     }
 
     [RequiresDockerFact]
+    public async Task TheDocumentsFrontAndBack_AreKept_WhenGiven()
+    {
+        var (shop, card) = await ShopWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(shop);
+        await using var db = fixture.CreateContext(user);
+
+        var recorded = await Handler(db, user)
+            .Handle(
+                Command(card) with
+                {
+                    DocumentFront = Convert.ToBase64String(Jpeg),
+                    DocumentFrontContentType = "image/jpeg",
+                    // A data-URL prefix is dropped, as it is for the evidence.
+                    DocumentBack = "data:image/png;base64," + Convert.ToBase64String(Png),
+                    DocumentBackContentType = "image/png",
+                },
+                CancellationToken.None
+            );
+
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
+
+        await using var read = fixture.CreateContext(user);
+        var verification = await read.IdentityVerifications.SingleAsync(v => v.Id == recorded.Value);
+        Assert.Equal(Jpeg, verification.DocumentFront);
+        Assert.Equal("image/jpeg", verification.DocumentFrontContentType);
+        Assert.Equal(Png, verification.DocumentBack);
+        Assert.Equal("image/png", verification.DocumentBackContentType);
+        // The signed form is still the evidence; the document's images are beside it, not instead of it.
+        Assert.Equal(Jpeg, verification.Evidence);
+    }
+
+    [RequiresDockerFact]
+    public async Task WithoutTheDocumentImages_TheRecordIsStillTaken()
+    {
+        var (shop, card) = await ShopWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(shop);
+        await using var db = fixture.CreateContext(user);
+
+        var recorded = await Handler(db, user).Handle(Command(card), CancellationToken.None);
+
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
+
+        await using var read = fixture.CreateContext(user);
+        var verification = await read.IdentityVerifications.SingleAsync(v => v.Id == recorded.Value);
+        Assert.Null(verification.DocumentFront);
+        Assert.Null(verification.DocumentFrontContentType);
+        Assert.Null(verification.DocumentBack);
+        Assert.Null(verification.DocumentBackContentType);
+    }
+
+    [RequiresDockerFact]
     public async Task AHandwrittenForm_NeedsOnlyTheNameAndTheTcknTyped_AndLeavesTheRestOfTheCardAlone()
     {
         var (shop, card) = await ShopWithACardAsync(address: "Eski Adres");

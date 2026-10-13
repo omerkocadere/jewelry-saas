@@ -12,6 +12,9 @@ namespace KuyumSmart.Application.Compliance.Identification.RecordIdentityVerific
 /// <param name="Evidence">Base64: the drawn signature as a PNG, or a photo or PDF of the signed form. A
 /// <c>data:…;base64,</c> prefix is dropped.</param>
 /// <param name="DisclosureVersion">The notice's version the customer was shown — <see cref="PrivacyNotice.Version"/>.</param>
+/// <param name="DocumentFront">Optional: a photo of the ID document's front, base64, judged by the rules the evidence is.
+/// The counter may take it or not; the identification is complete without it.</param>
+/// <param name="DocumentBack">Optional: the back, as <paramref name="DocumentFront"/>.</param>
 /// <remarks>
 /// <para><b>Complete or not at all.</b> The card's fields are applied, the card is checked for what it still lacks, and a
 /// card that lacks something is not saved: nothing is written, and the problems come back field by field.</para>
@@ -36,7 +39,11 @@ public sealed record RecordIdentityVerificationCommand(
     IdentificationMethod Method,
     string Evidence,
     string EvidenceContentType,
-    string DisclosureVersion
+    string DisclosureVersion,
+    string? DocumentFront = null,
+    string? DocumentFrontContentType = null,
+    string? DocumentBack = null,
+    string? DocumentBackContentType = null
 ) : ICommand<int>, ITenantScoped;
 
 internal sealed class RecordIdentityVerificationCommandHandler(
@@ -95,7 +102,9 @@ internal sealed class RecordIdentityVerificationCommandHandler(
             request.DisclosureVersion,
             currentUser.UserId!.Value,
             currentUser.FullName,
-            timeProvider.GetUtcNow()
+            timeProvider.GetUtcNow(),
+            ImageOf(request.DocumentFront, request.DocumentFrontContentType),
+            ImageOf(request.DocumentBack, request.DocumentBackContentType)
         );
         context.IdentityVerifications.Add(verification);
 
@@ -107,6 +116,10 @@ internal sealed class RecordIdentityVerificationCommandHandler(
 
         return verification.Id;
     }
+
+    /// <summary>An optional image the validator has already judged: both halves, or none.</summary>
+    private static (byte[] Content, string ContentType)? ImageOf(string? image, string? contentType) =>
+        string.IsNullOrEmpty(image) || contentType is null ? null : (Evidence.Decode(image), contentType);
 
     private async Task<Result> ApplyAsync(
         Counterparty card,

@@ -29,6 +29,9 @@ public static class IdentificationErrors
             Extensions = new Dictionary<string, object?> { ["identification"] = demand },
         };
 
+    public static Error VerificationNotFound(int id) =>
+        Error.NotFound("Identification.Verification.NotFound", "Identification record {0} was not found.", id);
+
     public static readonly Error TypeMismatch = Error.Conflict(
         "Identification.TypeMismatch",
         "The card is not of the type the form was filled for."

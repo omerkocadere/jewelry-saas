@@ -37,4 +37,12 @@ export interface RecordIdentityVerificationCommand {
   evidence: string;
   evidenceContentType: string;
   disclosureVersion: string;
+  /** @nullable */
+  documentFront?: string | null;
+  /** @nullable */
+  documentFrontContentType?: string | null;
+  /** @nullable */
+  documentBack?: string | null;
+  /** @nullable */
+  documentBackContentType?: string | null;
 }

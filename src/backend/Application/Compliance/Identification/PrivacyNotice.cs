@@ -13,7 +13,7 @@ public sealed record ShopIdentity(string Name, string? Address, string? Phone, s
 /// </remarks>
 public static class PrivacyNotice
 {
-    public const string Version = "2026-10-12";
+    public const string Version = "2026-10-13";
 
     public static string Compose(ShopIdentity shop)
     {
@@ -29,11 +29,11 @@ public static class PrivacyNotice
 
             Veri sorumlusu: {shop.Name} ({contact}).
 
-            İşlenen veriler: Ad, soyad veya unvan; T.C. kimlik numarası; doğum tarihi; uyruk; yabancılar için doğum yeri; kimlik belgesinin türü ve numarası; adres; iş ve meslek; varsa telefon ve e-posta; imza örneği. Tüzel kişilerde ticaret sicil numarası, vergi kimlik numarası, faaliyet konusu ve temsile yetkili kişinin aynı bilgileri.
+            İşlenen veriler: Ad, soyad veya unvan; T.C. kimlik numarası; doğum tarihi; uyruk; yabancılar için doğum yeri; kimlik belgesinin türü ve numarası; adres; iş ve meslek; varsa telefon ve e-posta; imza örneği; alınmışsa kimlik belgesinin ön ve arka yüz görüntüsü. Tüzel kişilerde ticaret sicil numarası, vergi kimlik numarası, faaliyet konusu ve temsile yetkili kişinin aynı bilgileri.
 
             Amaç ve hukuki sebep: Bu bilgiler, 5549 sayılı Suç Gelirlerinin Aklanmasının Önlenmesi Hakkında Kanun ve Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik uyarınca, kimlik tespiti gerektiren işlemlerde zorunlu olarak alınır. Hukuki sebep, 6698 sayılı Kanun md. 5/2-(a) "kanunlarda açıkça öngörülmesi" ve (ç) "veri sorumlusunun hukuki yükümlülüğünü yerine getirebilmesi için zorunlu olması"dır. Bu nedenle açık rızanız alınmaz.
 
-            Toplama yöntemi: Bilgiler işlem sırasında, kimlik belgenizin aslı görülerek, mağaza çalışanı tarafından elektronik ortamda kaydedilir; imzanız ekranda ya da basılı formda alınır.
+            Toplama yöntemi: Bilgiler işlem sırasında, kimlik belgenizin aslı görülerek, mağaza çalışanı tarafından elektronik ortamda kaydedilir; imzanız ekranda ya da basılı formda alınır; kimlik belgenizin görüntüsü de alınabilir.
 
             Aktarım: Bilgileriniz yalnız kanunen yetkili kurum ve kuruluşlara (Mali Suçları Araştırma Kurulu, denetim elemanları ve yargı mercileri) talep hâlinde aktarılır. Mağazanın kullandığı yazılımın sağlayıcısı (KuyumSmart) bilgileri veri işleyen olarak, yalnız saklama amacıyla ve yurt içinde tutar. Bilgileriniz yurt dışına aktarılmaz.
 

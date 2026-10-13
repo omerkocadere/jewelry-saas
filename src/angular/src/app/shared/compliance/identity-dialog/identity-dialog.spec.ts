@@ -77,6 +77,8 @@ class HostComponent {
 interface DialogSeams {
   identityForm: FieldTree<IdentityBoxes>;
   setEvidence(evidence: { data: string; contentType: string } | null): void;
+  setDocumentFront(evidence: { data: string; contentType: string } | null): void;
+  setDocumentBack(evidence: { data: string; contentType: string } | null): void;
   onMethodChange(): void;
 }
 
@@ -187,9 +189,87 @@ describe('IdentityDialog', () => {
       evidence: '/9j/4AAQ',
       evidenceContentType: 'image/jpeg',
       disclosureVersion: '2026-10-12',
+      // Not taken: the counter's option, and the record goes through without them.
+      documentFront: null,
+      documentFrontContentType: null,
+      documentBack: null,
+      documentBackContentType: null,
     });
     expect(host.recorded()).toBe(77);
     expect(host.open()).toBe(false);
+  });
+
+  it('sends the ID document photos when they were taken', async () => {
+    const { dialog, recordIdentityVerification, settle } = await render();
+
+    typePerson(dialog.identityForm);
+    dialog.setEvidence(PHOTO);
+    dialog.setDocumentFront({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
+    dialog.setDocumentBack({ data: 'QkFDSw==', contentType: 'application/pdf' });
+    dialog.identityForm.originalDocumentSeen().value.set(true);
+    await submit(dialog.identityForm);
+    await settle();
+
+    const command = recordIdentityVerification.mock.calls[0][0];
+    expect(command.documentFront).toBe('RlJPTlQ=');
+    expect(command.documentFrontContentType).toBe('image/jpeg');
+    expect(command.documentBack).toBe('QkFDSw==');
+    expect(command.documentBackContentType).toBe('application/pdf');
+    // Beside the evidence, not instead of it.
+    expect(command.evidence).toBe('/9j/4AAQ');
+  });
+
+  it('records with the front alone, and does not drop the photos when the method changes', async () => {
+    const { dialog, recordIdentityVerification, settle } = await render();
+
+    dialog.setDocumentFront({ data: 'RlJPTlQ=', contentType: 'image/jpeg' });
+    dialog.identityForm.method().value.set('HandwrittenForm');
+    dialog.onMethodChange();
+    dialog.identityForm.nationalId().value.set('12345678950');
+    dialog.setEvidence(PHOTO);
+    dialog.identityForm.originalDocumentSeen().value.set(true);
+    await submit(dialog.identityForm);
+    await settle();
+
+    const command = recordIdentityVerification.mock.calls[0][0];
+    expect(command.documentFront).toBe('RlJPTlQ=');
+    expect(command.documentBack).toBeNull();
+  });
+
+  it('shows the privacy notice open when the customer signs on the screen, and folded on the other ways', async () => {
+    const { dialog, settle } = await render();
+
+    // The notice's own panel — the one headed "identification.notice", not the optional ID photos'.
+    const noticeToggle = () =>
+      [...document.querySelectorAll('[role="dialog"] p-panel')]
+        .find((panel) => panel.textContent?.includes('identification.notice'))
+        ?.querySelector('[aria-expanded]')
+        ?.getAttribute('aria-expanded');
+
+    // A paper form is printed with the notice on it: the panel stays folded.
+    expect(noticeToggle()).toBe('false');
+
+    // On the screen the customer reads before they sign, so it is open under their eyes.
+    dialog.identityForm.method().value.set('SignedOnScreen');
+    dialog.onMethodChange();
+    await settle();
+    expect(noticeToggle()).toBe('true');
+
+    dialog.identityForm.method().value.set('HandwrittenForm');
+    dialog.onMethodChange();
+    await settle();
+    expect(noticeToggle()).toBe('false');
+  });
+
+  it('says in one line that every way is open and the ID photo is optional, and heads the optional ID photos', async () => {
+    await render();
+
+    const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
+    expect(text).toContain('identification.methodsHint');
+    expect(text).toContain('identification.documentImages');
+    // Each face is named over its buttons: two "from a file" buttons alone would not say which is which.
+    expect(text).toContain('identification.documentFront.label');
+    expect(text).toContain('identification.documentBack.label');
   });
 
   it('records nothing while the identity, the signature or the "I saw the original" box is missing', async () => {

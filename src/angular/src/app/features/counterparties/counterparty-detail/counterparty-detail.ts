@@ -36,8 +36,9 @@ import { CounterpartyFormDialog } from '../counterparty-form-dialog/counterparty
 import { CounterpartyCrmPanel } from './counterparty-crm-panel/counterparty-crm-panel';
 import { CounterpartyEntries } from './counterparty-entries/counterparty-entries';
 import { CounterpartyNotes } from './counterparty-notes/counterparty-notes';
+import { IdentificationRecords } from './identification-records/identification-records';
 
-type DetailTab = 'notes' | 'entries' | 'crm';
+type DetailTab = 'notes' | 'entries' | 'crm' | 'identification';
 
 /** Each direction of a balance as this card captions it, after the figure. */
 const VERDICT: Record<BalanceDirection, string> = {
@@ -69,6 +70,7 @@ const VERDICT: Record<BalanceDirection, string> = {
     CounterpartyNotes,
     DatePipe,
     FinePipe,
+    IdentificationRecords,
     LoadError,
     PhonePipe,
     SettlementPipe,
@@ -161,6 +163,16 @@ export class CounterpartyDetail {
 
   /** The list this card belongs to: where the arrow leads, and where a delete lands. */
   protected readonly listRoute = computed(() => listRouteOf(this.kind()));
+
+  /**
+   * The identification records (kimlik tespiti) — the owner's in their own session, and a customer's: the endpoints are the
+   * owner's alone (and refuse an impersonated session), and the counter takes an identity from a customer, never from a
+   * supplier.
+   */
+  protected readonly identificationTab = computed(
+    () =>
+      this.session.isTenantAdmin() && !this.session.isImpersonating() && this.kind() === 'customer',
+  );
 
   protected readonly activeTab = signal<DetailTab>('entries');
 

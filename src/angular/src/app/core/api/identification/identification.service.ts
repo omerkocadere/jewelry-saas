@@ -16,6 +16,9 @@ import type {
   CounterpartyIdentityDto,
   PrivacyNoticeDto,
   RecordIdentityVerificationCommand,
+  VerificationDto,
+  VerificationFile,
+  VerificationListItemDto,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -178,5 +181,135 @@ export class IdentificationService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * @summary List a customer's identification records
+   */
+  getCounterpartyVerifications<TData = VerificationListItemDto[]>(
+    counterpartyId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getCounterpartyVerifications<TData = VerificationListItemDto[]>(
+    counterpartyId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCounterpartyVerifications<TData = VerificationListItemDto[]>(
+    counterpartyId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCounterpartyVerifications<TData = VerificationListItemDto[]>(
+    counterpartyId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+        `/api/Identification/counterparties/${counterpartyId}/verifications`,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+        `/api/Identification/counterparties/${counterpartyId}/verifications`,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.get<TData>(
+      `/api/Identification/counterparties/${counterpartyId}/verifications`,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * @summary Get one identification record
+   */
+  getVerification<TData = VerificationDto>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getVerification<TData = VerificationDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getVerification<TData = VerificationDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getVerification<TData = VerificationDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Identification/verifications/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Identification/verifications/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Identification/verifications/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Download an identification record's signed form, signature or ID image
+   */
+  downloadVerificationFile(
+    id: number,
+    file: VerificationFile,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  downloadVerificationFile(
+    id: number,
+    file: VerificationFile,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  downloadVerificationFile(
+    id: number,
+    file: VerificationFile,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  downloadVerificationFile(
+    id: number,
+    file: VerificationFile,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/Identification/verifications/${id}/files/${file}`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/Identification/verifications/${id}/files/${file}`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/Identification/verifications/${id}/files/${file}`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    }) as Observable<Blob>;
   }
 }

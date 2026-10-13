@@ -296,9 +296,10 @@ Hukuki sebep "hukuki yükümlülük" olsa da aydınlatma **yine zorunludur**.
 - **Kimlik görüntüsü** (fotokopi, tarama, fotoğraf) — **isteğe bağlıdır.** Md. 6/2: *"okunabilir fotokopisi veya elektronik görüntüsü alınır **yahut** kimliğe ilişkin bilgiler kaydedilir."* Bilgiyi kaydetmek yeterlidir.
 
 KVKK md. 4/2-(ç) veriyi *"amaçla bağlantılı, sınırlı ve ölçülü"* işlemeyi ister; bu yüzden görüntü
-saklamak **işletme bazında açılıp kapanan** bir seçenektir (*Ürün kararı*). Açılırsa görüntü yurt
-içinde, şifreli, yalnız yetkili rollere açık tutulur; 8 yıl dolunca bilgilerle birlikte silinir ve
-aydınlatma metninde yazılır. Seçenek **varsayılan olarak kapalıdır.**
+saklamak **zorunlu değildir**. **Karar 13.10.2026 (sahip):** kimlik tespitinde kimliğin ön ve arka yüz fotoğrafı
+**her işlemde isteğe bağlı** olarak eklenebilir — ayar yok, satıcı dilerse ekler, eklemezse işlem yine tamamlanır.
+Görüntü yalnız yurt içindeki veritabanında tutulur, yalnız işletme sahibi görür (ibraz ekranı) ve aydınlatma metninde
+"alınmışsa kimlik belgesinin ön ve arka yüz görüntüsü" olarak sayılır.
 
 ### Biyometrik veri
 
@@ -388,11 +389,11 @@ Alanlar elle girilir. NFC ve MRZ okuma yapılmadı: Web NFC yalnız Android Chro
 
 - **Uygulandı (13.10.2026, plan 2/4).** Kimlik alanları `Counterparty.Identity` ve `Counterparty.Representative` (tüzel kişinin temsilcisi) ile `TradeRegistryNumber`, `ActivitySubject`'tir. Hangi kişiye hangi alanın zorunlu olduğunun **tek tanımı** `IdentityRequirements`'tır; ön yüzdeki aynası `identity-dialog`'daki `personRules`'tır, ikisi birlikte değişir. `PepStatus` ve KNSK alanları yok.
   - **Kural.** Kimlik **işlemden önce** alınır, işlem ona bağlanır (md. 5/2): her tespit bir `IdentityVerification` satırıdır — kartın o günkü kimliğinin anlık görüntüsü, imza ya da imzalı formun fotoğrafı, gösterilen aydınlatma sürümü, kaydı alan kullanıcı. Bir işlemde bir kez, yalnız kendi kartı için ve 30 dakika içinde kullanılır (`IdentificationOptions`); **"bir kez" veritabanının koşullu UPDATE'idir** (`IdentificationGate.SpendAsync`, işlemi yazan transaction'ın içinde): aynı tespiti iki işlem aynı anda kullanılabilir okusa da yalnız biri harcar, kaybeden `VerificationUnusable` alır ve geri sarılır. Kart sonradan değişse de satırdaki görüntü o günkü hâlidir.
-  - **Kural.** Kimlik yalnız **müşteri** kartında istenir; toptancı ve atölye kartına fiş ya da cari tahsilat/ödeme sormaz; bu kartlarda TL karşılığı **bilinirse işleme yazılır, bilinmezse işlem yine de durmaz** (kur eksikliği yalnız kimlik istenen kartı durdurur). Kartsız işlem eşiği geçemez. Satıcı için toptancı kartı, olmayan kartla aynı cevabı alır ("bulunamadı"): kart kuralı kimlik kapısından **önce** sorulur, yoksa iki cevap (404 / 409) toptancı kartlarının numaralarını ele verirdi. Şirketin vergi numarası VKN kontrol hanesinden geçer (şahıs firmasında TCKN de olur): yanlış yazılmış numara, numarayla eşleşen dondurma listesi kontrolünü sessizce atlatırdı. Kimliğin görüntüsü alınmaz (md. 6/2: görüntü *ya da* bilgilerin kaydı); saklanan tek görüntü imzanın kendisi ya da imzalı formun fotoğrafıdır ve **yalnız veritabanındadır** — nesne depolamaya, log'a, AI'ya gitmez.
+  - **Kural.** Kimlik yalnız **müşteri** kartında istenir; toptancı ve atölye kartına fiş ya da cari tahsilat/ödeme sormaz; bu kartlarda TL karşılığı **bilinirse işleme yazılır, bilinmezse işlem yine de durmaz** (kur eksikliği yalnız kimlik istenen kartı durdurur). Kartsız işlem eşiği geçemez. Satıcı için toptancı kartı, olmayan kartla aynı cevabı alır ("bulunamadı"): kart kuralı kimlik kapısından **önce** sorulur, yoksa iki cevap (404 / 409) toptancı kartlarının numaralarını ele verirdi. Şirketin vergi numarası VKN kontrol hanesinden geçer (şahıs firmasında TCKN de olur): yanlış yazılmış numara, numarayla eşleşen dondurma listesi kontrolünü sessizce atlatırdı. Kimliğin görüntüsü **isteğe bağlıdır** (md. 6/2: görüntü *ya da* bilgilerin kaydı; 13.10.2026): satıcı ön ve arka yüzü ekleyebilir (`DocumentFront`, `DocumentBack`), eklemezse işlem yine tamamlanır. Saklanan görüntüler imzanın kendisi ya da imzalı formun fotoğrafı ile bu isteğe bağlı iki yüzdür ve **yalnız veritabanındadır** — nesne depolamaya, log'a, AI'ya gitmez.
   - **Kural.** Kimlik verisi (ad, TC/VKN, belge no, doğum tarihi, adres, imza) hata mesajına, log'a ve `Error.Extensions`'a girmez. 409'un `identification` uzantısı yalnız eşiği, tutarları, tarihleri ve önceki işlemlerin fiş numaralarını taşır.
   - **Tuzak.** "Boş form" yolunda kart yalnız ad ile TC/VKN'yi (ve "yabancı" işaretini) alır; gerisi kâğıttadır. Gelen boş alanlar kartın dolu bilgisini silmesin diye başka hiçbir alan karta yazılmaz; kaydın anlık görüntüsü de yalnız bunları taşır — kartın eski adresi "kontrol edildi" diye yazılmaz.
   - **Tuzak.** Sunucu kimliği zarar-onayı sorusundan **önce** yargılar. İstemci kimlik cevabından sonra aynı fişi `acceptLoss` olmadan yollar; zarar sorusu ardından gelirse kimlik, sorunun cevabında da aynen taşınır.
-  - **Yapılmadı (sahip kararları, 12.10.2026).** Toptancıdan mal alışı, başkası adına işlem (ikinci kişi, vekâletname), KNSK, kimlik görüntüsü, NFC ve MRZ okuma. Saklama (8 yıl) ve anonimleştirme 4. planda: bugün kimliği alınmış kartın silinmesini engelleyen bir şey yok.
+  - **Yapılmadı (sahip kararları, 12.10.2026).** Toptancıdan mal alışı, başkası adına işlem (ikinci kişi, vekâletname), KNSK, NFC ve MRZ okuma. Kimlik görüntüsü 13.10.2026'da isteğe bağlı olarak eklendi (3. plan). Saklama (8 yıl) ve anonimleştirme yapılmaz (sahip kararı, 13.10.2026; bkz. 6.).
 
 ### 2. Eşik motoru
 
@@ -463,6 +464,8 @@ Alanlar elle girilir. NFC ve MRZ okuma yapılmadı: Web NFC yalnız Android Chro
 
 ### 5. ŞİB desteği
 
+> **İptal (13.10.2026, sahip kararı).** Bildirimi kanun kuyumcuya bırakır, MASAK Online'dan elle gönderilir; yazılımın ayrı bir not ekranı tutması gerekmez. Eşleşme inceleme ekranı "aynı kişi" kararında ne yapılacağını ve son tarihi zaten söyler.
+
 - İşletme sahibine özel **"Şüpheli işlem notu"**: fiş(ler), müşteri, gözlem ve seçilen T-008 tipleri. MASAK Online formunun istediği alanları tek ekranda toplar; gönderimi kuyumcu yapar.
 - Gönderildiğinde tarih ve MASAK referans numarası kaydedilir.
 - Bu kayıtları **yalnız işletme sahibi rolü** görür; satıcı, stok sorumlusu ve impersonation oturumları göremez (md. 29). Müşteri ekranında, fişte ya da raporda iz bırakmaz.
@@ -470,16 +473,20 @@ Alanlar elle girilir. NFC ve MRZ okuma yapılmadı: Web NFC yalnız Android Chro
 
 ### 6. Saklama ve silme
 
+> **Şimdilik yapılmaz (13.10.2026, sahip kararı).** Sistem hiçbir kimlik kaydını silmez (müşteri silme yalnız gizler), bu yüzden 8 yıllık saklama bugünkü haliyle karşılanır. 8 yıl sonra silme ilk kez 2034'te gerekir; o zaman ele alınır.
+
 - Kimlik tespiti yapılmış müşterinin kimlik alanları ve ilgili fişler, **son işlem tarihinden itibaren 8 yıl** silinemez (md. 46/1). Silme talebi bu süre içinde reddedilir; gerekçe aydınlatma metninde yazar.
 - 8 yıl dolunca zamanlanmış iş kimlik alanlarını **anonimleştirir** (KVKK md. 7). Satış ve kasa kayıtları muhasebe için kalır, kişiyle bağı kopar.
 - Kimlik tespiti gerektirmemiş müşterinin silinmesi bugünkü soft delete yerine anonimleştirme olur.
 
 ### 7. Güvenlik ve erişim
 
+> **Şimdilik yapılmaz (13.10.2026, sahip kararı).** Şifreleme ve görüntüleme kaydı kanunda sayılmaz (md. 12 yöntem vermez). Kimlik kaydını görme yalnız işletme sahibine açıktır (ibraz ekranı).
+
 KVKK md. 12 *"uygun güvenlik düzeyi"* ister ama yöntem saymaz. Asgari:
 
 - Kimlik alanlarını görme yetkisi rolle sınırlanır (işletme sahibi + atanan yönetici). Satıcı fişte yalnız "kimlik tamam ✓" görür.
-- Kimlik verisi log, izleme, hata raporu ve AI isteklerine **girmez** (yurt dışı aktarım).
+- Kimlik verisi log, izleme, hata raporu ve AI isteklerine **girmez** (yurt dışı aktarım). EF'in SQL parametrelerini log'a yazan hassas veri günlüğü varsayılan **kapalıdır**; yalnız Development'ta `Database__SensitiveDataLogging=true` (`.env`) ile açılır.
 
 Önerilen, zorunlu olmayan: kimlik alanlarının veritabanında şifrelenmesi ve kimlik verisinin kimler
 tarafından görüntülendiğinin kaydı. Bir veri ihlalinde "uygun güvenlik düzeyi" bunlarla savunulur.
@@ -489,11 +496,17 @@ tarafından görüntülendiğinin kaydı. Bir veri ihlalinde "uygun güvenlik d�
 - İşletme bazında düzenlenebilir aydınlatma metni; KuyumSmart md. 10'daki başlıklarla (veri sorumlusu, amaç, aktarım, yöntem ve hukuki sebep, haklar) şablon verir. Metnin sürümü tutulur.
 - Kimlik tespitinde metin müşteriye gösterilir, basılır ya da QR'la açılır. Hangi sürümün ne zaman gösterildiği müşteri kaydına yazılır (ispat için).
 - **Açık rıza kutusu yoktur** (2026/347).
-- **Uygulandı (13.10.2026, plan 2/4).** Metin `PrivacyNotice` sabitidir: **tek standart metin, yalnız Türkçe**; mağazanın unvanı ve adresi (fatura satıcı bloğundan) içine yazılır. Mağaza metni **düzenleyemez** — işletme bazında düzenleme ve QR ile açma yapılmadı. Sürümü `2026-10-12`'dir ve her tespite yazılır; metin değişirse sürüm de değişir.
+- **Uygulandı (13.10.2026, plan 2/4).** Metin `PrivacyNotice` sabitidir: **tek standart metin, yalnız Türkçe**; mağazanın unvanı ve adresi (fatura satıcı bloğundan) içine yazılır. Mağaza metni **düzenleyemez** — işletme bazında düzenleme ve QR ile açma yapılmadı. Sürümü `PrivacyNotice.Version`'dır ve her tespite yazılır; metin değişirse sürüm de değişir (eski sürümü gönderen pencere `Identification.Validation.DisclosureOutdated` alır).
+  - **Ekranda imza** yönteminde metin açık gelir (müşteri imzadan önce okur); kâğıt formda metin formun üstünde basılıdır, panel kapalı kalır. Metin görüntünün **alınabileceğini** söyler, zerrin sormaz: satıcı karar verir, aydınlatma rıza gibi görünmemelidir.
   - **Metin avukata okutulacak.** `PrivacyNotice.cs` canlıya almadan önce bir avukata okutulmalıdır (hukuki sebep md. 5/2-a ve ç, saklama süresi, "yurt dışına aktarılmaz" cümlesi).
 - Mevcut "Pazarlama İzni (KVKK)" bayrağı ayrı bir konudur. Ticari elektronik ileti mevzuatına (6563 sayılı Kanun) tabidir ve bu belgede incelenmedi. Adındaki "(KVKK)" ifadesi gözden geçirilmelidir.
 
 ### 9. Denetim dışa aktarımı
+
+> **Yerine: ibraz ekranı (13.10.2026, sahip kararı).** Dışa aktarma yapılmaz. İşletme sahibi müşteri kartında o müşterinin kimlik kayıtlarını listeler, birini açınca alınan bilgiler ve imzalı formun fotoğrafı (ya da ekran imzası) görünür. Denetçiye bu gösterilir (md. 46 "istenince ibraz").
+
+- **Uygulandı (13.10.2026, plan 3/3).** Müşteri kartında "Kimlik kayıtları" sekmesi; arkasında `Identification` grubunun üç okuma ucu: kartın kayıtları, bir kayıt ve kayıtta tutulan bir dosya (imza ya da imzalı form, alınmışsa kimliğin ön ve arka yüzü — `VerificationFile`). Üçü **yalnız işletme sahibine, kendi oturumunda** açıktır (`TenantAdminPolicy` ve `ComplianceAccess`): satıcı ve stok sorumlusu 403 alır; sahibin hesabına bürünülmüş (impersonation) oturum da 403 alır. İkisi de sekmeyi görmez. Bir kayıt, tespit anındaki anlık kopyadan okunur — kartın bugünkü halinden değil. Liste ve detay hiçbir fotoğrafın baytını okumaz; her biri yalnız dosya ucundan iner; üç uç da `Cache-Control: no-store` ile döner (ortak sayaç telefonunun önbelleğinde kalmasın) ve veritabanından çıkıp doğrudan döner (depolama, CDN, log yok).
+  - **Kural.** Kimlik kayıtlarına tek giriş kartın kendisidir ve sekme yalnız müşteri kartında çıkar; bu yüzden kimliği alınmış bir müşteri **silinemez ve tedarikçiye çevrilemez** (`CounterpartyErrors.HasIdentification`). Kimliği hiç alınmamış kartta ikisi de serbesttir: rolü değiştirmek sahibin (ve stok sorumlusunun) kendi kararıdır, satıcı rolü zaten değiştiremez.
 
 Dönem ya da müşteri bazında, kimlik tespiti yapılmış işlemler, liste tarama sonuçları, yanlış eşleşme
 gerekçeleri ve KNSK kararları tek dosyada dışa aktarılır (md. 46 ibraz, md. 31). ŞİB kayıtları bu
@@ -509,7 +522,7 @@ Mevzuat istemediği ya da risk getirdiği için:
 - Ticari PEP veritabanı aboneliği.
 - MASAK'a otomatik bildirim (API yok).
 - Çip fotoğrafıyla otomatik yüz eşleştirme (biyometrik → özel nitelikli veri).
-- Kimlik görüntüsünü zorunlu tutmak (isteğe bağlı seçenektir, varsayılan kapalı).
+- Kimlik görüntüsünü zorunlu tutmak (her işlemde isteğe bağlıdır).
 - Bağlantılı işlem için sabit bir gün sayısı dayatmak (mevzuatta yok).
 - MASAK verisi için açık rıza ya da SMS onayı.
 - SMS OTP ile imzasız kimlik tespiti (md. 16 yalnız finansal kuruluşlar içindir; kuyumcuda imza zorunlu).
@@ -521,7 +534,7 @@ Mevzuat istemediği ya da risk getirdiği için:
 ## Açık sorular — sahip kararı
 
 Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
-bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır, varsayılan kapalı.
+bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır (13.10.2026: ayar yok, her işlemde satıcı dilerse ekler).
 
 **Kararlaştırılanlar (12.10.2026) — dondurma listesi taraması, sistem işleyişi:**
 
@@ -533,7 +546,7 @@ bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü i
 - **Arka plan işi.** Günde bir kez (gece) liste yenilenir ve değişince açık ilişkisi olan müşteriler (cari bakiyesi sıfırdan farklı olanlar; sistemde emanet ve teslim edilmemiş iş kaydı yok) yeniden taranır — yapıldı; sıklık 12.10.2026'da 30 dakikadan güne indirildi (sahip kararı).
 - **MASAK'a ulaşılamazsa** satış engellenmez: son kayıtlı listeyle devam edilir, satıcı bir şey görmez, olay kaydedilir ve sahibe bildirilir. Bu *avukata sorulacak nokta* (4-b).
 - **Bildirim ayrımı.** Kimlik tespiti, liste taraması ve ŞİB üç ayrı şeydir. Kimlik: 370.000 TL ve üstü (bağlantılı işlemler toplanır) ya da şüphe. Liste taraması: tutar sınırı yok, yalnız bilinen kişide. ŞİB: yalnız şüphe olunca, tutar gözetmeksizin, bildirimi kuyumcu yapar. Eşiği aşan işlemin MASAK'a bildirimi diye bir yükümlülük yoktur.
-- **Uygulama sırası.** 1) liste taraması, 2) kimlik tespiti (alanlar, eşik motoru, imza, aydınlatma), 3) ŞİB notu, 4) saklama, güvenlik ve denetim dışa aktarımı. Kimlik tespiti ilk sürümde **satış fişinde ve cari tahsilat/ödemede** istenir; toptancıdan mal alışı (kanunun "işlem tutarı" tarifine girse de) sonraya kalır; başkası adına işlemde ikinci kişinin kimliği ve vekâletname (md. 14/2, 17) de sonraya kalır (sahip kararları, 12.10.2026). **KNSK şimdilik yapılmıyor** (sahip kararı, 12.10.2026): ilk sürümü sade tutmak için. KNSK için "makul tedbir" yükümlülüğü (Tebliğ 21 md. 4/1) yürürlükte; canlıya almadan önce yeniden ele alınır, tasarımı aşağıda ("4. KNSK") hazır durur. Liste ilk: cezası en ağır (6415 md. 15, hapis), 25.02.2025'ten beri yürürlükte, mevcut `NationalId` ile çalışır ve satıcıya yeni ekran gerektirmez.
+- **Uygulama sırası.** 1) liste taraması (yapıldı), 2) kimlik tespiti (yapıldı), 3) kimlik kaydını gösterme — ibraz (md. 46: kayıtlar istenince gösterilebilmeli). **Eski 3. ve 4. fazlar iptal** (sahip kararı, 13.10.2026: "over engineering ve gereksiz şeyler istemiyorum"): ŞİB notu ekranı, 8 yıl sonra silme işi, şifreleme, görüntüleme kaydı ve denetim dışa aktarımı yapılmaz; gerekçeleri aşağıda 5, 6, 7 ve 9. bölümlerin başında. Kimlik tespiti ilk sürümde **satış fişinde ve cari tahsilat/ödemede** istenir; toptancıdan mal alışı (kanunun "işlem tutarı" tarifine girse de) sonraya kalır; başkası adına işlemde ikinci kişinin kimliği ve vekâletname (md. 14/2, 17) de sonraya kalır (sahip kararları, 12.10.2026). **KNSK şimdilik yapılmıyor** (sahip kararı, 12.10.2026): ilk sürümü sade tutmak için. KNSK için "makul tedbir" yükümlülüğü (Tebliğ 21 md. 4/1) yürürlükte; canlıya almadan önce yeniden ele alınır, tasarımı aşağıda ("4. KNSK") hazır durur. Liste ilk: cezası en ağır (6415 md. 15, hapis), 25.02.2025'ten beri yürürlükte, mevcut `NationalId` ile çalışır ve satıcıya yeni ekran gerektirmez.
 - **İzlenecek.** Mart 2026'da hazırlanan 6415 değişikliği taslağı, BMGK kararlarına dayalı geçici dondurma yetkisini Hazine ve Maliye Bakanlığı'na vermeyi öneriyor (FATF 5. tur). 12.10.2026'da kanunlaştığına dair bir şey bulunamadı. Çıkarsa listenin yayım şekli değişebilir; liste kaynağı bu yüzden tek bir arayüzün arkasında tutulur.
 
 Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak yedi yorum:

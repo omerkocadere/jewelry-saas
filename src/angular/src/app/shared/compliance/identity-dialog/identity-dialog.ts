@@ -88,6 +88,9 @@ export interface IdentityBoxes {
   representative: RepresentativeBoxes;
   originalDocumentSeen: boolean;
   evidence: Evidence | null;
+  /** Photos of the ID document's two faces: the counter's option, never required. */
+  documentFront: Evidence | null;
+  documentBack: Evidence | null;
 }
 
 const EMPTY_DETAILS: DetailsBoxes = {
@@ -151,6 +154,8 @@ const seed = (identity: CounterpartyIdentityDto | null): IdentityBoxes => ({
   },
   originalDocumentSeen: false,
   evidence: null,
+  documentFront: null,
+  documentBack: null,
 });
 
 /** One person's boxes in the form tree — the customer's own, or a company representative's. */
@@ -499,6 +504,10 @@ export class IdentityDialog {
       evidence: evidence.data,
       evidenceContentType: evidence.contentType,
       disclosureVersion: notice.version,
+      documentFront: d.documentFront?.data ?? null,
+      documentFrontContentType: d.documentFront?.contentType ?? null,
+      documentBack: d.documentBack?.data ?? null,
+      documentBackContentType: d.documentBack?.contentType ?? null,
     };
   }
 
@@ -512,6 +521,29 @@ export class IdentityDialog {
   protected setEvidence(evidence: Evidence | null): void {
     this.draft.update((d) => ({ ...d, evidence }));
   }
+
+  protected readonly documentFront = computed(() => this.draft().documentFront);
+  protected readonly documentBack = computed(() => this.draft().documentBack);
+
+  protected setDocumentFront(documentFront: Evidence | null): void {
+    this.draft.update((d) => ({ ...d, documentFront }));
+  }
+
+  protected setDocumentBack(documentBack: Evidence | null): void {
+    this.draft.update((d) => ({ ...d, documentBack }));
+  }
+
+  /**
+   * Whether the optional ID photos are shown open: once one is taken, and when the server refused one — a refusal landing
+   * on a folded panel would be a send that fails with nothing to read.
+   */
+  protected readonly documentsOpen = computed(
+    () =>
+      this.documentFront() !== null ||
+      this.documentBack() !== null ||
+      this.identityForm.documentFront().errors().length > 0 ||
+      this.identityForm.documentBack().errors().length > 0,
+  );
 
   /** The pad hands over a data URL; the server takes the base64 of it, and says what it is. */
   protected setSignature(dataUrl: string | null): void {

@@ -40,6 +40,7 @@
           fluid
           (onChange)="onMethodChange()"
         />
+        <p class="text-muted-color text-sm">{{ t('identification.methodsHint') }}</p>
         <p class="text-muted-color text-sm">{{ t('identification.hint.' + method()) }}</p>
       </div>
 
@@ -495,7 +496,12 @@
       <!-- The notice the customer is shown (KVKK md. 10). Folded: the seller reads it out or hands the phone over; nobody
            scrolls past it on the way to the signature. -->
       @if (notice(); as shown) {
-        <p-panel [header]="t('identification.notice')" [toggleable]="true" [collapsed]="true">
+        <p-panel
+          [header]="t('identification.notice')"
+          [toggleable]="true"
+          toggler="header"
+          [collapsed]="method() !== 'SignedOnScreen'"
+        >
           <p class="text-sm whitespace-pre-line">{{ shown.text }}</p>
         </p-panel>
       }
@@ -516,6 +522,44 @@
           [label]="t('identification.evidence.label')"
         />
       </section>
+
+      <!-- The ID document's photos: the counter's option, folded, and the same on every method. Not a form rule — the
+           record goes through without them. -->
+      <p-panel
+        [header]="t('identification.documentImages')"
+        [toggleable]="true"
+        toggler="header"
+        [collapsed]="!documentsOpen()"
+      >
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-medium">{{ t('identification.documentFront.label') }}</span>
+            <app-evidence-photo
+              takeLabel="identification.documentFront.take"
+              retakeLabel="identification.documentFront.retake"
+              [value]="documentFront()"
+              (valueChange)="setDocumentFront($event)"
+            />
+            <app-field-error
+              [field]="identityForm.documentFront"
+              [label]="t('identification.documentImages')"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-medium">{{ t('identification.documentBack.label') }}</span>
+            <app-evidence-photo
+              takeLabel="identification.documentBack.take"
+              retakeLabel="identification.documentBack.retake"
+              [value]="documentBack()"
+              (valueChange)="setDocumentBack($event)"
+            />
+            <app-field-error
+              [field]="identityForm.documentBack"
+              [label]="t('identification.documentImages')"
+            />
+          </div>
+        </div>
+      </p-panel>
 
       <div class="flex flex-col gap-2">
         <div class="flex items-start gap-3">

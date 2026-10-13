@@ -40,20 +40,29 @@ public sealed record IdentitySnapshot(
                     new IdentityDetails { IsForeignNational = card.Identity.IsForeignNational },
                     new RepresentativeIdentity()
                 )
-                : new IdentitySnapshot(
-                    card.Type,
-                    card.FullName,
-                    card.NationalId,
-                    card.TaxNumber,
-                    card.TaxOffice,
-                    card.Address,
-                    card.City,
-                    card.PhoneNumber,
-                    card.TradeRegistryNumber,
-                    card.ActivitySubject,
-                    card.Identity,
-                    card.Representative
-                ),
+                : From(card),
             JsonSerializerOptions.Web
         );
+
+    /// <summary>Every identity field the card holds now.</summary>
+    public static IdentitySnapshot From(Counterparty card) =>
+        new(
+            card.Type,
+            card.FullName,
+            card.NationalId,
+            card.TaxNumber,
+            card.TaxOffice,
+            card.Address,
+            card.City,
+            card.PhoneNumber,
+            card.TradeRegistryNumber,
+            card.ActivitySubject,
+            card.Identity,
+            card.Representative
+        );
+
+    /// <summary>What <see cref="Of"/> kept, read back.</summary>
+    public static IdentitySnapshot Read(string snapshot) =>
+        JsonSerializer.Deserialize<IdentitySnapshot>(snapshot, JsonSerializerOptions.Web)
+        ?? throw new InvalidOperationException("An identification's snapshot is empty.");
 }

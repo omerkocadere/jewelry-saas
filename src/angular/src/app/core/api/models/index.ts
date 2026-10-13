@@ -538,3 +538,6 @@ export * from './vaultTransferDto';
 export * from './vaultTransferItemDto';
 export * from './vaultTransferStatus';
 export * from './vaultUserDto';
+export * from './verificationDto';
+export * from './verificationFile';
+export * from './verificationListItemDto';

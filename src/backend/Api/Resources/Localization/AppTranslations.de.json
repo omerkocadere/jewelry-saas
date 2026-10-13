@@ -622,6 +622,7 @@
   "Counterparty.Get.NotFound": "Karte mit der ID {0} wurde nicht gefunden.",
   "Counterparty.PhoneAlreadyExists": "Eine Karte mit der Telefonnummer '{0}' existiert bereits.",
   "Counterparty.Delete.HasOpenBalance": "Das Kontokorrent dieser Karte ist nicht ausgeglichen. Gleichen Sie den Saldo vor dem Löschen aus.",
+  "Counterparty.HasIdentification": "Die Identifizierungsdaten dieses Kunden müssen aufbewahrt werden: Die Karte kann weder gelöscht noch in einen Lieferanten umgewandelt werden.",
   "Counterparty.Tag.NotFound": "Etikett mit der ID {0} wurde nicht gefunden.",
   "Counterparty.Tag.NameAlreadyExists": "Ein Etikett mit dem Namen '{0}' existiert bereits.",
   "Counterparty.Tag.InUse": "Das Etikett '{0}' kann noch nicht gelöscht werden. Konten, die es noch tragen: {1}. Entfernen Sie es zuerst dort.",
@@ -760,9 +761,10 @@
   "Identification.Field.NotATaxNumber": "Keine gültige Steuernummer (VKN) und auch keine türkische Identitätsnummer für ein Einzelunternehmen.",
   "Identification.Field.DocumentNotAccepted": "Dieser Dokumenttyp wird nicht akzeptiert: für türkische Staatsbürger Personalausweis, Führerschein oder Reisepass; für Ausländer Reisepass oder Aufenthaltstitel.",
   "Identification.Validation.OriginalNotSeen": "Bestätigen Sie, dass Sie das Original des Ausweisdokuments gesehen haben.",
-  "Identification.Validation.EvidenceInvalid": "Die Unterschrift oder das Formularfoto konnte nicht gelesen werden. Es muss ein PNG, JPEG oder PDF von höchstens 5 MB sein.",
+  "Identification.Validation.EvidenceInvalid": "Die Unterschrift, das Formular- oder Ausweisfoto konnte nicht gelesen werden. Es muss ein PNG, JPEG oder PDF von höchstens 5 MB sein.",
   "Identification.Validation.DisclosureOutdated": "Der Datenschutzhinweis wurde aktualisiert. Schließen Sie das Fenster und öffnen Sie es erneut.",
   "Identification.Validation.BirthDateInFuture": "Das Geburtsdatum muss vor heute liegen.",
   "Identification.Validation.ValueInvalid": "Dieser Wert ist ungültig.",
-  "Identification.TypeMismatch": "Der Kartentyp passt nicht zum Formular. Schließen Sie das Fenster und öffnen Sie es erneut."
+  "Identification.TypeMismatch": "Der Kartentyp passt nicht zum Formular. Schließen Sie das Fenster und öffnen Sie es erneut.",
+  "Identification.Verification.NotFound": "Identifizierungsdatensatz {0} wurde nicht gefunden."
 }

@@ -989,6 +989,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<byte[]>("DocumentBack")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DocumentBackContentType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<byte[]>("DocumentFront")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DocumentFrontContentType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
                     b.Property<byte[]>("Evidence")
                         .IsRequired()
                         .HasColumnType("varbinary(max)");

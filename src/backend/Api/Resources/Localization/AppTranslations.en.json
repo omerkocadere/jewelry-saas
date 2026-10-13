@@ -622,6 +622,7 @@
   "Counterparty.Get.NotFound": "Card {0} was not found.",
   "Counterparty.PhoneAlreadyExists": "A card with phone number '{0}' already exists.",
   "Counterparty.Delete.HasOpenBalance": "This card's current account is not settled. Clear the balance before deleting.",
+  "Counterparty.HasIdentification": "This customer's identification records must be kept, so the card cannot be deleted or turned into a supplier.",
   "Counterparty.Tag.NotFound": "Tag with ID {0} was not found.",
   "Counterparty.Tag.NameAlreadyExists": "A tag named '{0}' already exists.",
   "Counterparty.Tag.InUse": "The '{0}' tag cannot be deleted yet. Accounts still carrying it: {1}. Remove it from them first.",
@@ -760,9 +761,10 @@
   "Identification.Field.NotATaxNumber": "Not a valid tax number (VKN), nor a Turkish ID number for a sole proprietor.",
   "Identification.Field.DocumentNotAccepted": "This document type is not accepted: for a Turkish citizen an ID card, a driving licence or a passport; for a foreigner a passport or a residence permit.",
   "Identification.Validation.OriginalNotSeen": "Confirm that you saw the original identity document.",
-  "Identification.Validation.EvidenceInvalid": "The signature or form photo could not be read. It must be a PNG, JPEG or PDF of at most 5 MB.",
+  "Identification.Validation.EvidenceInvalid": "The signature, form or ID photo could not be read. It must be a PNG, JPEG or PDF of at most 5 MB.",
   "Identification.Validation.DisclosureOutdated": "The privacy notice has been updated. Close the window and open it again.",
   "Identification.Validation.BirthDateInFuture": "The date of birth must be before today.",
   "Identification.Validation.ValueInvalid": "This value is not valid.",
-  "Identification.TypeMismatch": "The card type does not match the form. Close the window and open it again."
+  "Identification.TypeMismatch": "The card type does not match the form. Close the window and open it again.",
+  "Identification.Verification.NotFound": "Identification record {0} was not found."
 }

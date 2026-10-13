@@ -125,6 +125,13 @@ internal sealed class UpdateCounterpartyCommandHandler(
         if (!currentUser.CanSeeProductCost)
             return Result.Failure(CounterpartyErrors.RoleIsSupervised);
 
+        // A customer whose identity was taken stays one: the card is the way into the identification records.
+        if (
+            counterparty.Role is CounterpartyRole.Customer
+            && await context.IdentityVerifications.AnyAsync(v => v.CounterpartyId == counterparty.Id, cancellationToken)
+        )
+            return Result.Failure(CounterpartyErrors.HasIdentification);
+
         // Between the two supplier roles nothing is published. Back to a customer, the statement is.
         var boughtFrom =
             role is CounterpartyRole.Customer

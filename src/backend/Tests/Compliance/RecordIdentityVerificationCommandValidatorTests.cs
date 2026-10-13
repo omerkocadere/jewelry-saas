@@ -28,7 +28,11 @@ public class RecordIdentityVerificationCommandValidatorTests
         IdentificationMethod method = IdentificationMethod.PrefilledFormSigned,
         bool originalSeen = true,
         string? disclosure = null,
-        CounterpartyType type = CounterpartyType.Individual
+        CounterpartyType type = CounterpartyType.Individual,
+        string? documentFront = null,
+        string? documentFrontType = null,
+        string? documentBack = null,
+        string? documentBackType = null
     ) =>
         new(
             7,
@@ -56,7 +60,11 @@ public class RecordIdentityVerificationCommandValidatorTests
             method,
             evidence ?? Jpeg,
             contentType,
-            disclosure ?? PrivacyNotice.Version
+            disclosure ?? PrivacyNotice.Version,
+            documentFront,
+            documentFrontType,
+            documentBack,
+            documentBackType
         );
 
     [Fact]
@@ -183,6 +191,61 @@ public class RecordIdentityVerificationCommandValidatorTests
         (await Validator().TestValidateAsync(Command(disclosure: "2020-01-01"))).ShouldHaveValidationErrorFor(x =>
             x.DisclosureVersion
         );
+
+    [Fact]
+    public async Task TheDocumentImages_AreAcceptedWhenTheyAreGoodAndWhenTheyAreNotThere()
+    {
+        // Neither: the images are the counter's option, not a requirement.
+        (await Validator().TestValidateAsync(Command())).ShouldNotHaveAnyValidationErrors();
+
+        var both = Command(
+            documentFront: Jpeg,
+            documentFrontType: "image/jpeg",
+            documentBack: Pdf,
+            documentBackType: "application/pdf"
+        );
+        (await Validator().TestValidateAsync(both)).ShouldNotHaveAnyValidationErrors();
+
+        // A data-URL prefix is dropped here as it is for the evidence.
+        var prefixed = Command(documentFront: "data:image/jpeg;base64," + Jpeg, documentFrontType: "image/jpeg");
+        (await Validator().TestValidateAsync(prefixed)).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public async Task ADocumentImage_WhoseBytesDisagreeWithItsType_IsRefused()
+    {
+        // A PDF's bytes declared as a PNG, on the back.
+        var result = await Validator().TestValidateAsync(Command(documentBack: Pdf, documentBackType: "image/png"));
+
+        result.ShouldHaveValidationErrorFor(x => x.DocumentBack);
+    }
+
+    [Fact]
+    public async Task ADocumentImage_WithoutItsType_IsRefused()
+    {
+        var result = await Validator().TestValidateAsync(Command(documentFront: Jpeg));
+
+        result.ShouldHaveValidationErrorFor(x => x.DocumentFront);
+    }
+
+    [Fact]
+    public async Task ADocumentImageType_WithoutItsImage_IsRefused()
+    {
+        var result = await Validator().TestValidateAsync(Command(documentBackType: "image/jpeg"));
+
+        result.ShouldHaveValidationErrorFor(x => x.DocumentBack);
+    }
+
+    [Fact]
+    public async Task ADocumentImageOverTheLimit_IsRefused()
+    {
+        var big = Convert.ToBase64String([0xFF, 0xD8, 0xFF, .. new byte[100_000]]);
+
+        var result = await Validator(maxBytes: 100_000)
+            .TestValidateAsync(Command(documentFront: big, documentFrontType: "image/jpeg"));
+
+        result.ShouldHaveValidationErrorFor(x => x.DocumentFront);
+    }
 
     [Fact]
     public async Task ATypeOutsideTheEnum_IsRefused() =>

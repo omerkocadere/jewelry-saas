@@ -69,19 +69,35 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
             .When(x => x.Method == IdentificationMethod.SignedOnScreen)
             .WithMessage(localizer["Identification.Validation.EvidenceInvalid"]);
 
-        // Judged without being decoded: its size comes off the text, and only the first bytes are read for the type.
-        RuleFor(x => x.Evidence)
-            .NotEmpty()
-            .Must(
-                (command, evidence) =>
-                    Evidence.IsAcceptable(evidence, command.EvidenceContentType, options.Value.MaxEvidenceBytes)
-            )
-            .WithMessage(localizer["Identification.Validation.EvidenceInvalid"]);
+        // The same rule for every image of the request. Judged without being decoded: its size comes off the text, and only
+        // the first bytes are read for the type.
+        IRuleBuilderOptions<RecordIdentityVerificationCommand, string> BeAnAcceptableImage(
+            IRuleBuilder<RecordIdentityVerificationCommand, string> image,
+            Func<RecordIdentityVerificationCommand, string?> contentType
+        ) =>
+            image
+                .Must(
+                    (command, bytes) =>
+                        Evidence.IsAcceptable(bytes, contentType(command), options.Value.MaxEvidenceBytes)
+                )
+                .WithMessage(localizer["Identification.Validation.EvidenceInvalid"]);
+
+        BeAnAcceptableImage(RuleFor(x => x.Evidence).NotEmpty(), x => x.EvidenceContentType);
+
+        // The ID document's photos are the counter's option: absent is fine, and one that is there — or a type with no
+        // picture behind it — must be as good as the evidence.
+        BeAnAcceptableImage(RuleFor(x => x.DocumentFront!), x => x.DocumentFrontContentType)
+            .When(x => IsGiven(x.DocumentFront, x.DocumentFrontContentType));
+        BeAnAcceptableImage(RuleFor(x => x.DocumentBack!), x => x.DocumentBackContentType)
+            .When(x => IsGiven(x.DocumentBack, x.DocumentBackContentType));
 
         RuleFor(x => x.DisclosureVersion)
             .Equal(PrivacyNotice.Version)
             .WithMessage(localizer["Identification.Validation.DisclosureOutdated"]);
     }
+
+    private static bool IsGiven(string? image, string? contentType) =>
+        !string.IsNullOrEmpty(image) || !string.IsNullOrEmpty(contentType);
 
     /// <summary>The person's details — the same rules for the customer and for a company's representative.</summary>
     private sealed class IdentityDetailsValidator : AbstractValidator<IdentityDetailsDto>

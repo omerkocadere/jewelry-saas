@@ -11,6 +11,8 @@ public sealed class IdentityVerificationConfiguration : IEntityTypeConfiguration
         builder.Property(v => v.Snapshot).IsRequired();
         builder.Property(v => v.Evidence).IsRequired();
         builder.Property(v => v.EvidenceContentType).HasMaxLength(50).IsUnicode(false).IsRequired();
+        builder.Property(v => v.DocumentFrontContentType).HasMaxLength(50).IsUnicode(false);
+        builder.Property(v => v.DocumentBackContentType).HasMaxLength(50).IsUnicode(false);
         builder.Property(v => v.DisclosureVersion).HasMaxLength(20).IsUnicode(false).IsRequired();
         builder.Property(v => v.VerifiedByFullName).HasMaxLength(200).IsRequired();
         builder.Ignore(v => v.IsUsed);

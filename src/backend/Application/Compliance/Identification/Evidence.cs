@@ -66,6 +66,16 @@ internal static class Evidence
     public static byte[] Decode(string evidence) =>
         TryDecode(evidence, out var bytes) ? bytes : throw new FormatException("The evidence is not base64.");
 
+    /// <summary>The file extension of a kept type: what a download of the evidence is named.</summary>
+    public static string ExtensionOf(string contentType) =>
+        contentType switch
+        {
+            Png => "png",
+            Jpeg => "jpg",
+            Pdf => "pdf",
+            _ => throw new ArgumentOutOfRangeException(nameof(contentType), "Evidence is kept as png, jpeg or pdf."),
+        };
+
     /// <summary>Whether the first bytes say what the declared type says (the PNG, JPEG and PDF magic numbers).</summary>
     public static bool MatchesType(ReadOnlySpan<byte> bytes, string? contentType) =>
         contentType switch

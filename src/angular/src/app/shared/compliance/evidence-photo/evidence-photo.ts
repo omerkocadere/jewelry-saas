@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, inject, model, signal } from '@angular/core';
+import { Component, inject, input, model, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 
@@ -16,9 +16,12 @@ const MAX_SIDE = 2000;
 const MAX_BYTES = 5_000_000;
 
 /**
- * Takes the signed form's photo with the phone's camera, or a file — a scanned PDF as well. A photo is scaled down to
- * 2000 px on its long side as a JPEG: a phone photo is several megabytes, and the form stays legible at this size. A PDF
- * is passed as it is, up to 5 MB.
+ * Takes a photo with the phone's camera, or a file — a gallery picture or a scanned PDF. Two inputs, because one cannot do
+ * both: an input told to `capture` opens only the camera on a phone and never offers a file. Either way a photo is scaled
+ * down to 2000 px on its long side as a JPEG: a phone photo is several megabytes, and a form or an ID stays legible at
+ * this size. A PDF is passed as it is, up to 5 MB.
+ *
+ * Used for the signed form and for the ID document's two faces, so the camera button's wording is the caller's.
  */
 @Component({
   selector: 'app-evidence-photo',
@@ -26,17 +29,42 @@ const MAX_BYTES = 5_000_000;
   template: `
     <div class="flex flex-col gap-2">
       <input
-        #file
+        #camera
         type="file"
-        accept="image/*,application/pdf"
+        accept="image/*"
         capture="environment"
         class="hidden"
-        (change)="pick(file)"
+        (change)="pick(camera)"
       />
-      <button pButton type="button" severity="secondary" (click)="file.click()">
-        <i class="pi pi-camera" aria-hidden="true"></i>
-        {{ t(value() ? 'identification.evidence.retake' : 'identification.evidence.take') }}
-      </button>
+      <input
+        #upload
+        type="file"
+        accept="image/*,application/pdf"
+        class="hidden"
+        (change)="pick(upload)"
+      />
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          class="sm:flex-1"
+          (click)="camera.click()"
+        >
+          <i class="pi pi-camera" aria-hidden="true"></i>
+          {{ t(value() ? retakeLabel() : takeLabel()) }}
+        </button>
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          class="sm:flex-1"
+          (click)="upload.click()"
+        >
+          <i class="pi pi-upload" aria-hidden="true"></i>
+          {{ t('identification.evidence.upload') }}
+        </button>
+      </div>
       @if (value(); as taken) {
         @if (taken.contentType === 'application/pdf') {
           <span class="text-sm"
@@ -62,6 +90,10 @@ export class EvidencePhoto {
   protected readonly t = injectT();
 
   readonly value = model<Evidence | null>(null);
+
+  /** i18n keys for the camera button: before anything is taken, and after. */
+  readonly takeLabel = input('identification.evidence.take');
+  readonly retakeLabel = input('identification.evidence.retake');
   protected readonly error = signal<string | null>(null);
 
   protected async pick(input: HTMLInputElement): Promise<void> {

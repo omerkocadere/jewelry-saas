@@ -18,7 +18,7 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
 
     public int CounterpartyId { get; set; }
 
-    /// <summary>The card's identity fields as checked, JSON. Encrypted in phase 4.</summary>
+    /// <summary>The card's identity fields as checked, JSON.</summary>
     public string Snapshot { get; set; } = string.Empty;
 
     public IdentificationMethod Method { get; set; }
@@ -28,6 +28,17 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary><c>image/png</c>, <c>image/jpeg</c> or <c>application/pdf</c>.</summary>
     public string EvidenceContentType { get; set; } = string.Empty;
+
+    /// <summary>A photo of the ID document's front, when the counter chose to take one — beside the evidence, never instead of
+    /// it. <c>image/png</c>, <c>image/jpeg</c> or <c>application/pdf</c>, like the evidence. Kept in the database.</summary>
+    public byte[]? DocumentFront { get; set; }
+
+    public string? DocumentFrontContentType { get; set; }
+
+    /// <summary>A photo of the ID document's back: see <see cref="DocumentFront"/>.</summary>
+    public byte[]? DocumentBack { get; set; }
+
+    public string? DocumentBackContentType { get; set; }
 
     /// <summary>The privacy notice's version shown to the customer (KVKK md. 10).</summary>
     public string DisclosureVersion { get; set; } = string.Empty;
@@ -54,7 +65,9 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
         string disclosureVersion,
         int userId,
         string userFullName,
-        DateTimeOffset at
+        DateTimeOffset at,
+        (byte[] Content, string ContentType)? documentFront = null,
+        (byte[] Content, string ContentType)? documentBack = null
     ) =>
         new()
         {
@@ -68,6 +81,10 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
             VerifiedAt = at,
             VerifiedByUserId = userId,
             VerifiedByFullName = userFullName,
+            DocumentFront = documentFront?.Content,
+            DocumentFrontContentType = documentFront?.ContentType,
+            DocumentBack = documentBack?.Content,
+            DocumentBackContentType = documentBack?.ContentType,
         };
 
     /// <summary>The rule for "usable", as a condition on the row: its own card, within <paramref name="validFor"/>, and not
