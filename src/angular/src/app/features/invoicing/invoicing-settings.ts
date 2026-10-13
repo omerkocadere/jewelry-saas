@@ -12,6 +12,7 @@ import { ConfirmDialogHelper, runBusy, STICKY_CARD_FOOTER, ToastHelper } from '@
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitForBody } from '@shared/forms';
 import { laborShareBounds } from '@shared/invoicing/labor-share';
+import { LaborShareWarning } from '@shared/invoicing/labor-share-warning/labor-share-warning';
 import { LoadError, PageHeader } from '@shared/ui';
 import { AccordionModule } from 'primeng/accordion';
 import { ButtonDirective } from 'primeng/button';
@@ -113,6 +114,7 @@ const orNull = (text: string): string | null => text.trim() || null;
     FloatLabel,
     InputNumber,
     InputText,
+    LaborShareWarning,
     LoadError,
     Message,
     NgTemplateOutlet,

@@ -219,15 +219,15 @@ describe('SaleInvoiceDialog', () => {
   it('figures the invoice again at a share just typed — and offers nothing until it has', async () => {
     const { panel, flush } = await open();
 
-    panel().terms.set({ laborSharePercent: 35, vatPercent: 20 });
+    panel().terms.set({ laborSharePercent: 25, vatPercent: 20 });
     await flush();
     // Still the figures of the share before: what is on screen is not what the boxes give.
     expect(panel().canIssue()).toBe(false);
 
     await flush(1_000);
     // Only what was moved off the shop's own travels.
-    expect(previews).toEqual([{}, { laborSharePercent: 35, vatPercent: undefined }]);
-    expect(panel().figures()?.laborSharePercent).toBe(35);
+    expect(previews).toEqual([{}, { laborSharePercent: 25, vatPercent: undefined }]);
+    expect(panel().figures()?.laborSharePercent).toBe(25);
     expect(panel().canIssue()).toBe(true);
   });
 
@@ -245,13 +245,13 @@ describe('SaleInvoiceDialog', () => {
 
   it('issues at what is on screen in the mode it named, and tells the screen behind', async () => {
     const { host, panel, flush } = await open();
-    panel().terms.set({ laborSharePercent: 35, vatPercent: 10 });
+    panel().terms.set({ laborSharePercent: 25, vatPercent: 10 });
     await flush(1_000);
 
     await panel().issue();
     await flush();
 
-    expect(issued).toEqual([{ id: 7, mode: 'Simulation', laborSharePercent: 35, vatPercent: 10 }]);
+    expect(issued).toEqual([{ id: 7, mode: 'Simulation', laborSharePercent: 25, vatPercent: 10 }]);
     expect(host.changes).toEqual([
       {
         saleId: 7,
@@ -532,7 +532,7 @@ describe('SaleInvoiceDialog', () => {
 
   it('starts every opening afresh: what was typed the last time is not carried over', async () => {
     const { host, panel, flush, reopen } = await open();
-    panel().terms.set({ laborSharePercent: 35, vatPercent: 20 });
+    panel().terms.set({ laborSharePercent: 25, vatPercent: 20 });
     await flush(1_000);
     const first = panel();
 
@@ -549,8 +549,8 @@ describe('SaleInvoiceDialog', () => {
   /**
    * The share typed through the box PrimeNG draws, not written to the model. A bound handed to that
    * box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the bound,
-   * the invoice is figured at the bound and the button issues it — an invoice at a 99,99 % share for
-   * an issuer who typed 150, and at 0,01 % for one who typed 0.
+   * the invoice is figured at the bound and the button issues it — an invoice at the top bound for an
+   * issuer who typed 150, and at 0,01 % for one who typed 0.
    */
   describe('a share typed in the box itself', () => {
     /** The share's box as PrimeNG drew it. */
@@ -572,7 +572,8 @@ describe('SaleInvoiceDialog', () => {
 
     /** A share no invoice can carry, as it stays in the box, and the bound the issuer is told. */
     const REFUSED = [
-      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 99.99'],
+      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 30'],
+      ['35', 35, '35 %', 'invoicing.rule.laborShare <= 30'],
       ['0', 0, '0 %', 'invoicing.rule.laborShare >= 0.01'],
     ] as const;
 
@@ -606,10 +607,10 @@ describe('SaleInvoiceDialog', () => {
       const { panel, flush } = await open();
       const typed = numberBox(shareInput());
 
-      typed.type('35');
+      typed.type('25');
       typed.leave();
       await flush(1_000);
-      expect(panel().figures()?.laborSharePercent).toBe(35);
+      expect(panel().figures()?.laborSharePercent).toBe(25);
       expect(document.querySelector('app-invoice-figures')).not.toBeNull();
 
       typed.type('150');
@@ -623,14 +624,14 @@ describe('SaleInvoiceDialog', () => {
       const { flush } = await open();
       const typed = numberBox(shareInput());
 
-      typed.type('35');
+      typed.type('25');
       typed.leave();
       await flush(1_000);
       issueButton().click();
       await flush();
 
       expect(issued).toEqual([
-        { id: 7, mode: 'Simulation', laborSharePercent: 35, vatPercent: 20 },
+        { id: 7, mode: 'Simulation', laborSharePercent: 25, vatPercent: 20 },
       ]);
     });
 
@@ -643,13 +644,60 @@ describe('SaleInvoiceDialog', () => {
       await flush(1_000);
       expect(panel().canIssue()).toBe(false);
 
-      typed.type('35');
+      typed.type('25');
       typed.leave();
       await flush(1_000);
 
-      expect(panel().figures()?.laborSharePercent).toBe(35);
+      expect(panel().figures()?.laborSharePercent).toBe(25);
       expect(panel().canIssue()).toBe(true);
       expect(dialogText()).not.toContain('invoicing.rule.laborShare <=');
+    });
+
+    it('issues at the ceiling itself', async () => {
+      const { flush } = await open();
+      const typed = numberBox(shareInput());
+
+      typed.type('30');
+      typed.leave();
+      await flush(1_000);
+      issueButton().click();
+      await flush();
+
+      expect(issued).toEqual([
+        { id: 7, mode: 'Simulation', laborSharePercent: 30, vatPercent: 20 },
+      ]);
+    });
+
+    describe('a share worth a second look', () => {
+      const warning = () =>
+        document.querySelector('[role="dialog"] [data-testid="labor-share-high"]');
+
+      it('asks the issuer to check a share over 20, and still lets the invoice go', async () => {
+        const { panel, flush } = await open();
+        const typed = numberBox(shareInput());
+
+        typed.type('25');
+        typed.leave();
+        await flush(1_000);
+
+        expect(warning()).not.toBeNull();
+        expect(panel().canIssue()).toBe(true);
+      });
+
+      it('says nothing about the shop’s own 20, nor about a share over the ceiling', async () => {
+        const { flush } = await open();
+        await flush(1_000);
+        expect(warning()).toBeNull();
+
+        const typed = numberBox(shareInput());
+        typed.type('35');
+        typed.leave();
+        await flush(1_000);
+
+        // The refusal is told where the figures would be; a warning on top would say it twice.
+        expect(warning()).toBeNull();
+        expect(dialogText()).toContain('invoicing.rule.laborShare <= 30');
+      });
     });
 
     it('still keeps a minus sign out of the box', async () => {

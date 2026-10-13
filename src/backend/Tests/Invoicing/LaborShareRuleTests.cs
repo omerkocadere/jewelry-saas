@@ -2,6 +2,7 @@ using FluentValidation;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Invoicing.UpdateSettings;
 using KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
+using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Tests.TestSupport;
 
@@ -38,15 +39,19 @@ public class LaborShareRuleTests
     [InlineData("12.34")]
     [InlineData("20")]
     [InlineData("20.50")] // a trailing zero is not a third decimal
-    [InlineData("99.99")]
-    public void AShareAboveNoughtAndBelowAHundred_ToTheHundredth_Passes(string share)
+    [InlineData("30")] // the ceiling itself is a share
+    [InlineData("30.00")]
+    public void AShareAboveNoughtAndNoMoreThanTheCeiling_ToTheHundredth_Passes(string share)
     {
         Assert.True(IsValid(decimal.Parse(share, System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     [Theory]
     [InlineData("0")] // no workmanship to charge VAT on
-    [InlineData("100")] // no metal
+    [InlineData("30.01")] // the ceiling, and a hundredth over it
+    [InlineData("35")] // a typo that is VAT out of the shop's pocket on every sale
+    [InlineData("99.99")]
+    [InlineData("100")]
     [InlineData("-5")]
     [InlineData("100.5")]
     [InlineData("12.345")] // finer than it is stored
@@ -56,12 +61,19 @@ public class LaborShareRuleTests
     }
 
     [Fact]
+    public void TheCeiling_IsThirtyPercent()
+    {
+        Assert.Equal(30m, LaborShareRules.MaxPercent);
+    }
+
+    [Fact]
     public void TheShopsSettings_MayLeaveTheShareUnset_AndRefuseOneOutOfRange()
     {
         var validator = new UpdateInvoicingSettingsCommandValidator(new FakeLocalizer());
 
         Assert.DoesNotContain(validator.Validate(Settings(share: null)).Errors, IsAboutTheShare);
-        Assert.Contains(validator.Validate(Settings(share: 100m)).Errors, IsAboutTheShare);
+        Assert.DoesNotContain(validator.Validate(Settings(share: 30m)).Errors, IsAboutTheShare);
+        Assert.Contains(validator.Validate(Settings(share: 31m)).Errors, IsAboutTheShare);
     }
 
     [Fact]
@@ -70,7 +82,19 @@ public class LaborShareRuleTests
         var validator = new IssueSaleInvoiceCommandValidator(new FakeLocalizer());
 
         Assert.DoesNotContain(validator.Validate(Issue(share: null)).Errors, IsAboutTheShare);
+        Assert.DoesNotContain(validator.Validate(Issue(share: 30m)).Errors, IsAboutTheShare);
         Assert.Contains(validator.Validate(Issue(share: 0m)).Errors, IsAboutTheShare);
+        Assert.Contains(validator.Validate(Issue(share: 31m)).Errors, IsAboutTheShare);
+    }
+
+    [Fact]
+    public void AFisInvoicePreview_RefusesTheSameShare()
+    {
+        var validator = new PreviewSaleInvoiceQueryValidator(new FakeLocalizer());
+
+        Assert.DoesNotContain(validator.Validate(new PreviewSaleInvoiceQuery(1, null, null)).Errors, IsAboutTheShare);
+        Assert.DoesNotContain(validator.Validate(new PreviewSaleInvoiceQuery(1, 30m, null)).Errors, IsAboutTheShare);
+        Assert.Contains(validator.Validate(new PreviewSaleInvoiceQuery(1, 31m, null)).Errors, IsAboutTheShare);
     }
 
     private static bool IsAboutTheShare(FluentValidation.Results.ValidationFailure failure) =>

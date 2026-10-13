@@ -35,6 +35,7 @@ import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import { isUnresolved } from '../invoice-labels';
 import { InvoiceState } from '../invoice-state/invoice-state';
 import { isLaborShare, laborShareBounds } from '../labor-share';
+import { LaborShareWarning } from '../labor-share-warning/labor-share-warning';
 import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
 
 /** A fiş is invoiced in lira and in nothing else — the server refuses any other. */
@@ -126,6 +127,7 @@ const sameBadge = (a: SaleInvoiceBadgeDto, b: SaleInvoiceBadgeDto): boolean =>
     InputNumber,
     InvoiceFigures,
     InvoiceState,
+    LaborShareWarning,
     LoadError,
     Message,
     SelectButton,
