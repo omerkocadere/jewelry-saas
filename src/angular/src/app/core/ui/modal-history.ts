@@ -51,6 +51,17 @@ export class ModalHistory {
    */
   #ownPops = 0;
 
+  /**
+   * Modals that opened while one of our own `back()` calls was still on its way, and so have not pushed yet.
+   *
+   * A `back()` picks its target when it is issued and lands later. An entry pushed in between sits in front of it
+   * and is walked past: the traversal lands on the page's own entry, the modal believes it owns an entry that is
+   * no longer behind it, and its Close then goes one back too far — off the page. It happens whenever one modal
+   * closes and another opens in the same turn (the linked-transaction question handing over to the identity
+   * dialog). Their pushes wait for the pop to land.
+   */
+  #deferred: ModalEntry[] = [];
+
   constructor() {
     const stopListening = this.#location.onPopState(() => this.#onPopState());
     inject(DestroyRef).onDestroy(stopListening);
@@ -61,6 +72,15 @@ export class ModalHistory {
     if (this.#open.includes(entry)) return;
     entry.url = this.#url;
     this.#open.push(entry);
+
+    if (this.#ownPops > 0) {
+      this.#deferred.push(entry);
+      return;
+    }
+    this.#pushEntry(entry);
+  }
+
+  #pushEntry(entry: ModalEntry): void {
     // Same URL, new entry: the modal is a state of this page, not a place of its own. A URL would
     // have to survive a refresh, and a modal reopened from a cold load has no state to show.
     this.#location.pushState(
@@ -79,6 +99,13 @@ export class ModalHistory {
     if (index === -1) return;
     const wasOnTop = index === this.#open.length - 1;
     this.#open.splice(index, 1);
+
+    // It never got its entry, so there is nothing to take back.
+    const waiting = this.#deferred.indexOf(entry);
+    if (waiting !== -1) {
+      this.#deferred.splice(waiting, 1);
+      return;
+    }
 
     // Only the top entry can be popped — `back()` walks the stack, it cannot reach into the middle
     // of it. A modal closing out of order (rare: they close innermost first) leaves its entry
@@ -106,6 +133,7 @@ export class ModalHistory {
   #onPopState(): void {
     if (this.#ownPops > 0) {
       this.#ownPops--;
+      if (this.#ownPops === 0) this.#flushDeferred();
       return;
     }
     const top = this.#open.pop();
@@ -116,6 +144,14 @@ export class ModalHistory {
     // usual. Safe only because every request times out: a refusal that could last forever would
     // make the page inescapable, which is exactly what it did when the refusal was permanent.
     if (!top.close()) this.push(top);
+  }
+
+  /** Our own Back has landed: the modals that opened meanwhile take their entries now, in the order they opened. */
+  #flushDeferred(): void {
+    const waiting = this.#deferred.splice(0);
+    for (const entry of waiting) {
+      if (this.#open.includes(entry)) this.#pushEntry(entry);
+    }
   }
 }
 
