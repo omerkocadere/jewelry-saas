@@ -1,7 +1,5 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Domain.Compliance;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
 
@@ -13,7 +11,7 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// as it reads holds nothing; a hit that has left the list is no hit.</para>
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
-/// <para><b>A shop's own.</b> Reads and writes name the tenant: the half-hourly rescan has no session.</para>
+/// <para><b>A shop's own.</b> Reads and writes name the tenant: the daily rescan has no session.</para>
 /// </remarks>
 internal sealed class FreezeListScreener(
     IApplicationDbContext context,

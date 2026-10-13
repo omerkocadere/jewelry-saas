@@ -1,14 +1,12 @@
 using System.Text.Json;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.Compliance;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
 
 /// <summary>Keeps the platform's copy of the freeze list current: asks MASAK, stores a changed list whole, records failures.</summary>
 /// <remarks>
 /// <para><b>One ask at a time, platform-wide.</b> A process-wide gate: the counter's sales, the cards being saved and the
-/// half-hourly job all come through here, and a second caller finds the first one's answer instead of asking again —
+/// daily job all come through here, and a second caller finds the first one's answer instead of asking again —
 /// MASAK drops connections asked back to back. One process serves the platform (IIS, in-process).</para>
 /// <para><b>Asked at most once per <c>freshFor</c>, answered or not.</b> The window counts from the last <i>ask</i>, so
 /// during an outage a sale waits for MASAK's timeout at most once a minute, not on every fiş.</para>

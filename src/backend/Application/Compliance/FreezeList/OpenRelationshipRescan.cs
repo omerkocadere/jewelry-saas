@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// handing them what is theirs. A card with a closed account is screened when it next comes in. The platform keeps no
 /// custody (emanet) or undelivered work, so a balance is the whole of an "open relationship" here.</para>
 /// <para><b>When.</b> Keyed by version, not by who noticed the change: the counter often sees a new list before the
-/// half-hourly job does, and a rescan tied to "this refresh changed something" would then never run.</para>
+/// daily job does, and a rescan tied to "this refresh changed something" would then never run.</para>
 /// </remarks>
 public sealed class OpenRelationshipRescan(IApplicationDbContext context, IComplianceScreening screening)
 {

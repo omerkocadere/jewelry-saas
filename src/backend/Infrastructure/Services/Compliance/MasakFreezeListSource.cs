@@ -1,15 +1,13 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Compliance.FreezeList;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.Compliance;
 
 /// <summary>Reads the freeze list from MASAK's search endpoint: an empty search answers the whole list, one request.</summary>
 /// <remarks>The endpoint is what MASAK's own page calls; verified 2026-09-26 and 2026-10-12 (2.302 rows, ~146 KB
 /// compressed). No resilience handler: one failed ask is answered by the copy the platform already holds, and the
-/// next sale or the half-hourly job asks again.</remarks>
+/// next sale or the daily job asks again.</remarks>
 internal sealed class MasakFreezeListSource(HttpClient http, IOptions<FreezeListOptions> options) : IFreezeListSource
 {
     private static readonly object EmptySearch = new

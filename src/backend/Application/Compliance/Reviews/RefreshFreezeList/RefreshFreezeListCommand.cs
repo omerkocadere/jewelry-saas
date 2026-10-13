@@ -1,11 +1,9 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Compliance.FreezeList;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Compliance.Reviews.RefreshFreezeList;
 
 /// <summary>The owner's "update the list now". Under the same one-minute window as the counter, so it cannot be used to
-/// hammer MASAK; the open accounts are screened against a new version by the half-hourly job.</summary>
+/// hammer MASAK; the open accounts are screened against a new version by the daily job.</summary>
 public sealed record RefreshFreezeListCommand : ICommand<FreezeListStateDto>, ITenantScoped;
 
 internal sealed class RefreshFreezeListCommandHandler(
