@@ -32,7 +32,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 {
                     page.Size(PageSizes.A4);
                     page.Margin(1.5f, Unit.Centimetre);
-                    page.DefaultTextStyle(TextStyle.Default.FontFamily("Arial").FontSize(9));
+                    page.DefaultTextStyle(TextStyle.Default.FontFamily(QuestPdfRuntime.Typeface).FontSize(9));
 
                     page.Header().Element(c => Header(c, invoice));
                     page.Content().PaddingVertical(12).Element(c => Content(c, invoice));

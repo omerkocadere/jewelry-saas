@@ -122,7 +122,7 @@ public static class LabelDocumentFactory
 
     // Applied via page.DefaultTextStyle() — all text inside a page inherits it.
     private static readonly TextStyle BaseStyle = TextStyle
-        .Default.FontFamily("Arial")
+        .Default.FontFamily(QuestPdfRuntime.Typeface)
         .FontSize(Typography.DetailsFontSize);
 
     // ─── Public API ───────────────────────────────────────────────────────

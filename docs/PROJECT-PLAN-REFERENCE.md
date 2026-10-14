@@ -48,8 +48,13 @@ client · ApexCharts behind `ChartCard` via dynamic `import()`.
 
 AWS S3 + CloudFront (OAC, signed URLs) · health checks `/healthz` (all checks), `/readyz` (ready-tagged:
 database, s3). `/healthz` also runs `label-pdf`, which reports **Degraded** when QuestPDF's native libraries
-(`QuestPdfSkia.dll`, `qpdf.dll`) don't load — open it right after a deploy. QuestPDF's licence is set on first
-use (`QuestPdfRuntime`), not at startup, so missing natives fail PDF labels only, never the boot.
+(`QuestPdfSkia.dll`, `qpdf.dll`) don't load or the label typeface is missing — open it right after a deploy.
+QuestPDF's licence is set, and the typeface registered, on first use (`QuestPdfRuntime`), not at startup, so
+missing natives fail PDF labels only, never the boot. Labels and demo invoices are set in **Liberation Sans**
+(SIL OFL, Arial's exact metrics), embedded in `Infrastructure` from `Services/Pdf/Fonts`: QuestPDF ≥ 2026.9
+stops a document on a family the host lacks, and Arial is on a Windows server and on no Linux one. System
+fonts stay on only as the glyph fallback (an Arabic or emoji buyer name on a demo invoice): a host with no
+font for it refuses that PDF — install fonts on a Linux host. The typeface itself is never read from the host.
 `/healthz` also runs `rate-feed`, untagged like `label-pdf`: prices still flow without the watcher, so it must
 never pull the API out of `/readyz`. Both probes are anonymous and answer one word; each check's own account is
 SuperAdmin-only, at `GET /api/SystemHealth`, read on the platform Dashboard (`/platform/dashboard`). Checks run

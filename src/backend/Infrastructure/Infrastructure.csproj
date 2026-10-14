@@ -23,6 +23,10 @@
     <!-- Read only by DevExchangeRateFeedService, which refuses to run outside Development. Embedded
          rather than copied so the default case needs no file on disk. -->
     <EmbeddedResource Include="Services\ExchangeRates\DevData\harem-feed-sample.json" />
+    <!-- The typeface of every label and invoice PDF (Liberation Sans, SIL OFL — see the licence beside
+         it). Embedded so a PDF never depends on the fonts a host happens to have; QuestPdfRuntime
+         registers it. -->
+    <EmbeddedResource Include="Services\Pdf\Fonts\*.ttf" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.Extensions.CloudFront.Signers" />
