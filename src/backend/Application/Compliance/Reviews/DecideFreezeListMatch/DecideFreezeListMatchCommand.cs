@@ -29,7 +29,21 @@ internal sealed class DecideFreezeListMatchCommandHandler(
         if (decided.IsFailure)
             return decided;
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another owner decided it, or a screening superseded it, since it was read: say which, write nothing.
+            await context.Entry(match).ReloadAsync(cancellationToken);
+            return Result.Failure(
+                match.Status == FreezeListMatchStatus.Superseded
+                    ? ComplianceErrors.MatchSuperseded
+                    : ComplianceErrors.MatchAlreadyDecided
+            );
+        }
+
         return Result.Success();
     }
 }

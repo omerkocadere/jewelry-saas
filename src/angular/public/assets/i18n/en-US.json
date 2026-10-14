@@ -539,6 +539,7 @@
   "compliance.section.ForeignRequest": "Foreign request",
   "compliance.section.UnSecurityCouncil": "UN Security Council",
   "compliance.section.WeaponsOfMassDestruction": "Weapons of mass destruction",
+  "compliance.stateLoadError": "The list’s state could not be read.",
   "compliance.status.Confirmed": "Same person",
   "compliance.status.FalsePositive": "Somebody else",
   "compliance.status.Pending": "Waiting",

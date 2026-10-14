@@ -189,12 +189,12 @@ describe('CounterpartyDetail', () => {
     expect(tabs(fixture)).toEqual(['Account', 'Conversations', 'Details']);
   });
 
-  it("shows none in a session that is the owner's account in someone else's hands: the endpoints refuse it too", async () => {
+  it('shows it to an impersonated owner session too: support sees what the owner sees', async () => {
     impersonating = true;
 
     const fixture = await render();
 
-    expect(tabs(fixture)).toEqual(['Account', 'Conversations', 'Details']);
+    expect(tabs(fixture)).toContain('Identity records');
   });
 
   it('shows none on the card of a supplier: the counter takes no identity from one', async () => {

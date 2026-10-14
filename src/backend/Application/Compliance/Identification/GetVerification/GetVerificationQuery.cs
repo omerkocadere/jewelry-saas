@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Compliance;
 namespace KuyumSmart.Application.Compliance.Identification.GetVerification;
 
 /// <summary>One identification record: the identity as it was checked that day, not as the card reads today.</summary>
-/// <remarks>The owner's alone, in their own session (the endpoint's policy, and no impersonation). The signed form, the
+/// <remarks>The owner's alone (the endpoint's policy). The signed form, the
 /// signature and the ID document's photos are <c>GetVerificationFileQuery</c>.</remarks>
 public sealed record GetVerificationQuery(int Id) : IQuery<VerificationDto>, ITenantScoped;
 

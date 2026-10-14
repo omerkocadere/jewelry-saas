@@ -246,6 +246,32 @@ public class ReviewTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
+    public async Task TwoOwnersDecidingAtOnce_TheLaterIsRefused_AndTheFirstDecisionStands()
+    {
+        var shop = await ShopSeed.ShopAsync(fixture);
+        var owner = OwnerOf(shop);
+        var id = await MatchAsync(shop, await CardAsync(shop), 1, Monday);
+
+        // The second owner's session read the review while it was still waiting.
+        await using var late = fixture.CreateContext(owner);
+        await late.FreezeListMatches.SingleAsync(m => m.Id == id);
+
+        var first = await DecideAsync(owner, id, FreezeListMatchDecision.Confirmed);
+        var second = await new DecideFreezeListMatchCommandHandler(
+            late,
+            owner,
+            new FixedTimeProvider(Monday.AddHours(2))
+        ).Handle(
+            new DecideFreezeListMatchCommand(id, FreezeListMatchDecision.FalsePositive, "Başka biri"),
+            CancellationToken.None
+        );
+
+        Assert.True(first.IsSuccess);
+        Assert.Equal(ComplianceErrors.MatchAlreadyDecided, second.Error);
+        Assert.Equal(FreezeListMatchStatus.Confirmed, (await OpenAsync(owner, id)).Value.Status);
+    }
+
+    [RequiresDockerFact]
     public async Task AConfirmedMatch_ListsTheDuties()
     {
         var shop = await ShopSeed.ShopAsync(fixture);

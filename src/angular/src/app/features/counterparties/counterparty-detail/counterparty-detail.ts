@@ -165,13 +165,12 @@ export class CounterpartyDetail {
   protected readonly listRoute = computed(() => listRouteOf(this.kind()));
 
   /**
-   * The identification records (kimlik tespiti) — the owner's in their own session, and a customer's: the endpoints are the
-   * owner's alone (and refuse an impersonated session), and the counter takes an identity from a customer, never from a
-   * supplier.
+   * The identification records (kimlik tespiti) — the owner's, and a customer's: the endpoints are the owner's alone, and
+   * the counter takes an identity from a customer, never from a supplier. An impersonated owner session sees them as the
+   * owner does: support has to see the screen the owner is stuck on.
    */
   protected readonly identificationTab = computed(
-    () =>
-      this.session.isTenantAdmin() && !this.session.isImpersonating() && this.kind() === 'customer',
+    () => this.session.isTenantAdmin() && this.kind() === 'customer',
   );
 
   protected readonly activeTab = signal<DetailTab>('entries');

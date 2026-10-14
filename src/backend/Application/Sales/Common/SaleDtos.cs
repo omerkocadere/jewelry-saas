@@ -141,7 +141,7 @@ public sealed record SaleDocumentListItemDto(
 /// </param>
 /// <param name="IdentityVerified">
 /// Whether the customer was identified for this fiş (kimlik tespiti). Only that — never what was recorded: the identity
-/// itself is the next phase's record, with a log of who read it.
+/// itself is the owner's to read, from the customer's card.
 /// </param>
 /// <param name="LinkedAnswer">
 /// The seller's answer when earlier fişler of the customer reached the threshold together with this one; <c>null</c> when

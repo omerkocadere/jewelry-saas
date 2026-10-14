@@ -55,9 +55,10 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// would be two places for the sign convention to be got wrong. The counter still shows two
 /// buttons.</para>
 ///
-/// <para><b>No rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
+/// <para><b>No trade rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
 /// nothing. What the money is worth in has is the Kasa screen's to say at today's rate, not a figure
-/// this entry has to seal.</para>
+/// this entry has to seal. The one rate it reads is its lira value for the identification threshold, and
+/// only a card that is ever asked for identification waits on it.</para>
 /// </remarks>
 public sealed record PostCurrentAccountEntryCommand(
     int CounterpartyId,

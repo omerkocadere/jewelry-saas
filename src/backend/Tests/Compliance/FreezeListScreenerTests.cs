@@ -493,12 +493,30 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnUnknownOrDeletedCard_IsClear_AndRecordsNothing()
+    public async Task AnUnknownCard_IsClear_AndRecordsNothing()
     {
         var held = await ScreenAsync(999_999);
 
         Assert.False(held);
         Assert.Empty(await ScreeningsAsync());
         Assert.Empty(await MatchesAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AHeldCard_StaysHeld_AfterItIsDeleted()
+    {
+        // An invoice for a deleted customer's old fiş is screened; deleting the card is not the owner's decision.
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        Assert.True(await ScreenAsync(ahmet));
+        await using (var db = fixture.CreateContext())
+            await db
+                .Counterparties.IgnoreQueryFilters()
+                .Where(c => c.Id == ahmet)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsDeleted, true));
+
+        var held = await ScreenAsync(ahmet, ScreeningTrigger.InvoiceIssue);
+
+        Assert.True(held);
+        Assert.Single(await MatchesAsync());
     }
 }

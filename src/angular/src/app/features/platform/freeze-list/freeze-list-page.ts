@@ -18,7 +18,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
-import { SECTION_LABEL } from '../../compliance/compliance-labels';
+import { SECTION_LABEL } from '@shared/compliance/compliance-labels';
 
 /** The shortest search worth sending: one letter matches a third of the list. */
 const MIN_TERM = 2;

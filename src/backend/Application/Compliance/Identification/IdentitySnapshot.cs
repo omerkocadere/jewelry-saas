@@ -25,24 +25,30 @@ public sealed record IdentitySnapshot(
     /// and a record of "the card as checked" must not say that it was.</summary>
     public static string Of(Counterparty card, IdentificationMethod method) =>
         JsonSerializer.Serialize(
-            method == IdentificationMethod.HandwrittenForm
-                ? new IdentitySnapshot(
-                    card.Type,
-                    card.FullName,
-                    card.NationalId,
-                    card.TaxNumber,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    new IdentityDetails { IsForeignNational = card.Identity.IsForeignNational },
-                    new RepresentativeIdentity()
-                )
-                : From(card),
+            method == IdentificationMethod.HandwrittenForm ? Handwritten(card) : From(card),
             JsonSerializerOptions.Web
         );
+
+    /// <summary>What a handwritten form typed: the name, whether the person is a foreigner, and the one number the form asked
+    /// for — a person's TC, a company's tax number. The other number on the card was not typed, so it is not kept.</summary>
+    private static IdentitySnapshot Handwritten(Counterparty card)
+    {
+        var corporate = card.Type == CounterpartyType.Corporate;
+        return new IdentitySnapshot(
+            card.Type,
+            card.FullName,
+            NationalId: corporate ? null : card.NationalId,
+            TaxNumber: corporate ? card.TaxNumber : null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            new IdentityDetails { IsForeignNational = card.Identity.IsForeignNational },
+            new RepresentativeIdentity()
+        );
+    }
 
     /// <summary>Every identity field the card holds now.</summary>
     public static IdentitySnapshot From(Counterparty card) =>

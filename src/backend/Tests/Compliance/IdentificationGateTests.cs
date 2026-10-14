@@ -405,6 +405,20 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task AnAnswer_SentWithNoCard_IsNotRecorded()
+    {
+        var (shop, _) = await ShopWithACardAsync();
+        await using var db = Db(shop);
+
+        // No card, no earlier transactions: nothing was asked, so the fiş must not say the seller answered.
+        var passed = await Gate(db)
+            .CheckAsync(Fis(null, 100_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
+
+        Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
+        Assert.Null(passed.Value.Stamp.LinkedAnswer);
+    }
+
+    [RequiresDockerFact]
     public async Task AnAnswer_SentWithAThresholdAmount_IsNotRecorded()
     {
         var (shop, card) = await ShopWithACardAsync();

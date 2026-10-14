@@ -3,7 +3,7 @@ using KuyumSmart.Application.Compliance.Reviews;
 namespace KuyumSmart.Application.Compliance.Identification.GetCounterpartyVerifications;
 
 /// <summary>A customer's identification records, newest first.</summary>
-/// <remarks>The owner's alone, in their own session (the endpoint's policy, and no impersonation). Nothing here carries the
+/// <remarks>The owner's alone (the endpoint's policy). Nothing here carries the
 /// identity or the evidence: a line says when, how, by whom and what for, and opening one is <c>GetVerificationQuery</c>.
 /// Every record of the card is listed — a record an auditor asks for is never cut off the end of a list.</remarks>
 public sealed record GetCounterpartyVerificationsQuery(int CounterpartyId)

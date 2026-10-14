@@ -25,13 +25,18 @@ import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { KIND_LABEL, SECTION_LABEL, STATUS_LABEL, STATUS_SEVERITY } from '../compliance-labels';
+import {
+  KIND_LABEL,
+  SECTION_LABEL,
+  STATUS_LABEL,
+  STATUS_SEVERITY,
+} from '@shared/compliance/compliance-labels';
 
 type ReviewView = 'Pending' | 'All';
 
 /**
  * The owner's reviews: cards that matched MASAK's freeze list, the ones waiting first. TenantAdmin only — the
- * route sits behind `adminGuard`, and the server refuses everyone else, an impersonated session included.
+ * route sits behind `adminGuard`, and the server refuses everyone else.
  *
  * <p>Cards on a phone, a table on a desk, as the customer list is. The tab is the list's own and not a
  * filter, so it is read in `params` rather than kept in a criteria model: a tap asks at once.</p>
@@ -79,14 +84,15 @@ export class ReviewList {
     { label: this.t('compliance.all'), value: 'All' satisfies ReviewView },
   ]);
 
-  // Suppressed: a failure is drawn on the page, so the toast would say it twice.
-  private readonly stateResource = rxResource({
+  // Suppressed: a failure is drawn on the page — its own retry, or the list's error when both failed (a session the
+  // server refuses is refused the two at once) — so the toast would say it twice.
+  protected readonly stateResource = rxResource({
     stream: () => this.api.getFreezeListState(suppressErrors()),
   });
   protected readonly state = valueOr(this.stateResource, null);
   protected readonly refreshing = signal(false);
 
-  /** The server's own sentence when it has one — an impersonated session is told why it may not read this. */
+  /** The server's own sentence when it has one — a refused session is told why it may not read this. */
   protected readonly loadError = computed(() =>
     problemMessage(this.table.error(), this.t('compliance.loadError')),
   );

@@ -75,7 +75,9 @@ public sealed class IdentificationGate(
             return Passed(request, threshold, null, null, []);
 
         var reason = request.AmountTry >= threshold ? IdentificationReason.Amount : (IdentificationReason?)null;
-        var answer = request.LinkedAnswer;
+        // Taken from the counter only where the question arose: a threshold amount is its own reason, a sale with no card
+        // has no earlier transactions, and one whose earlier ones stay under the threshold was asked nothing.
+        LinkedAnswer? answer = null;
         IReadOnlyList<LinkedTransaction> linked = [];
 
         if (reason is null && request.CounterpartyId is { } counterpartyId)
@@ -83,7 +85,7 @@ public sealed class IdentificationGate(
             linked = await EarlierAsync(request, counterpartyId, day, cancellationToken);
             if (linked.Sum(t => t.AmountTry) + request.AmountTry >= threshold)
             {
-                if (answer is null)
+                if (request.LinkedAnswer is not { } given)
                 {
                     return Result.Failure<IdentificationPass>(
                         IdentificationErrors.LinkedQuestion(
@@ -92,22 +94,14 @@ public sealed class IdentificationGate(
                     );
                 }
 
-                if (answer == LinkedAnswer.Linked)
+                answer = given;
+                if (given == LinkedAnswer.Linked)
                     reason = IdentificationReason.Linked;
-            }
-            else
-            {
-                // No question arose, so whatever the counter sent answers nothing.
-                answer = null;
             }
         }
 
         if (reason is null)
             return Passed(request, threshold, answer, null, []);
-
-        // A threshold amount is its own reason: a linked answer sent with it says nothing.
-        if (reason == IdentificationReason.Amount)
-            answer = null;
 
         if (request.CounterpartyId is not { } customer)
             return Result.Failure<IdentificationPass>(IdentificationErrors.CustomerRequired);

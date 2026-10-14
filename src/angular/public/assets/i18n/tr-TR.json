@@ -539,6 +539,7 @@
   "compliance.section.ForeignRequest": "Yabancı ülke talebi",
   "compliance.section.UnSecurityCouncil": "BM Güvenlik Konseyi",
   "compliance.section.WeaponsOfMassDestruction": "Kitle imha silahları",
+  "compliance.stateLoadError": "Listenin durumu okunamadı.",
   "compliance.status.Confirmed": "Aynı kişi",
   "compliance.status.FalsePositive": "Başka kişi",
   "compliance.status.Pending": "Bekliyor",

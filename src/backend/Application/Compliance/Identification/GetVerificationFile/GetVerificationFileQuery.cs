@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Compliance.Identification.GetVerificationFile;
 
 /// <summary>One of the files an identification kept — the signature or the signed form's photo, or a photo of the ID
 /// document's front or back — as a file.</summary>
-/// <remarks>The owner's alone, in their own session (the endpoint's policy, and no impersonation). Read from the database and handed straight back — never to object
+/// <remarks>The owner's alone (the endpoint's policy). Read from the database and handed straight back — never to object
 /// storage, a CDN or a log. A document image the counter did not take is not found, like a record that is not there.</remarks>
 public sealed record GetVerificationFileQuery(int Id, VerificationFile File)
     : IQuery<VerificationFileContent>,

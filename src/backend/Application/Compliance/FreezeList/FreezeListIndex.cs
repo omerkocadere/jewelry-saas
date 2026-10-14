@@ -55,14 +55,16 @@ public sealed partial class FreezeListIndex
 
     public IReadOnlyList<FreezeListHit> Match(CardIdentity card)
     {
-        var hits = new Dictionary<int, FreezeListHit>();
+        // One hit per entry as it reads, the way a review is keyed: two rows MASAK printed alike are one entry, not two
+        // reviews of it.
+        var hits = new Dictionary<string, FreezeListHit>(StringComparer.Ordinal);
 
         foreach (var entry in card.Numbers.SelectMany(number => _byNumber.GetValueOrDefault(number) ?? []))
-            hits.TryAdd(entry.SourceNumber, Hit(entry, FreezeListMatchKind.Number));
+            hits.TryAdd(_fingerprints[entry.SourceNumber], Hit(entry, FreezeListMatchKind.Number));
 
         if (IsAFullName(card.NameKey))
             foreach (var entry in _byName.GetValueOrDefault(card.NameKey) ?? [])
-                hits.TryAdd(entry.SourceNumber, Hit(entry, FreezeListMatchKind.Name));
+                hits.TryAdd(_fingerprints[entry.SourceNumber], Hit(entry, FreezeListMatchKind.Name));
 
         return [.. hits.Values.OrderBy(hit => hit.Entry.SourceNumber)];
     }

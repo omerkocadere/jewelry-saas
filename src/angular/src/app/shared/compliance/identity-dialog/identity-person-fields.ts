@@ -56,6 +56,12 @@ export class IdentityPersonFields {
     ),
   );
 
-  /** A birth date is never in the future. */
-  protected readonly today = new Date();
+  /** A birth date is before today — the server's rule (`RecordIdentityVerificationCommandValidator`), so yesterday at most. */
+  protected readonly latestBirthDate = yesterday();
+}
+
+function yesterday(): Date {
+  const day = new Date();
+  day.setDate(day.getDate() - 1);
+  return day;
 }

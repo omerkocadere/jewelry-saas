@@ -741,7 +741,6 @@
   "Approval.Required": "This transaction needs the owner's approval.",
   "Compliance.Match.NotFound": "Review {0} was not found.",
   "Compliance.Match.AlreadyDecided": "This review has already been decided.",
-  "Compliance.Review.Impersonating": "This screen cannot be opened in an impersonated session.",
   "PropertyName.DecisionReason": "Reason",
   "Compliance.Match.Superseded": "This review no longer applies: the card or the list entry has changed since.",
   "Identification.RateUnavailable": "The transaction's value in lira cannot be worked out: no exchange rate. Try again shortly.",

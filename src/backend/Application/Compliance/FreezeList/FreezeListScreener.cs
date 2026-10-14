@@ -34,8 +34,10 @@ internal sealed class FreezeListScreener(
                 ? null
                 : await refresher.EnsureFreshAsync(options.Value.FreshFor, cancellationToken);
 
+        // A deleted card too: an invoice for its old fiş still goes to that person, and a held card deleted afterwards is
+        // still held — only the owner's decision lets it go.
         var card = await context
-            .Counterparties.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Counterparties.IgnoreQueryFilters([QueryFilters.Tenant, QueryFilters.SoftDelete])
             .Where(c => c.TenantId == tenantId && c.Id == counterpartyId)
             .Select(c => new CardIdentity(c.FullName, c.NationalId, c.TaxNumber))
             .FirstOrDefaultAsync(cancellationToken);

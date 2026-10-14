@@ -37,6 +37,18 @@ public class FreezeListIndexTests
     }
 
     [Fact]
+    public void TwoRowsPrintedAlike_AreOneHit()
+    {
+        // A review is keyed by what the entry says; two hits of one content would open the same review twice.
+        var index = Index(
+            Entry(1, "AHMET ÖRNEK", identity: "76501031676"),
+            Entry(2, "AHMET ÖRNEK", identity: "76501031676")
+        );
+
+        Assert.Single(index.Match(new CardIdentity("Ahmet Örnek", "76501031676", null)));
+    }
+
+    [Fact]
     public void ACardsTaxNumber_MatchesATenDigitNumberInTheEntry()
     {
         var index = Index(Entry(2, "ÖRNEK LTD", identity: "76501031676/0471903308"));

@@ -20,7 +20,12 @@ import { Skeleton } from 'primeng/skeleton';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { KIND_LABEL, SECTION_LABEL, STATUS_LABEL, STATUS_SEVERITY } from '../compliance-labels';
+import {
+  KIND_LABEL,
+  SECTION_LABEL,
+  STATUS_LABEL,
+  STATUS_SEVERITY,
+} from '@shared/compliance/compliance-labels';
 
 interface DecisionModel {
   decision: FreezeListMatchDecision | null;
@@ -72,7 +77,7 @@ export class ReviewDetail {
 
   protected readonly match = valueOr(this.matchResource, null);
 
-  /** The server's own sentence when it has one — an impersonated session is told why it may not read this. */
+  /** The server's own sentence when it has one — a refused session is told why it may not read this. */
   protected readonly loadError = computed(() =>
     problemMessage(this.matchResource.error(), this.t('compliance.loadError')),
   );

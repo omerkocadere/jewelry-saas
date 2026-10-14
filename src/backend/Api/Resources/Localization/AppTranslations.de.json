@@ -741,7 +741,6 @@
   "Approval.Required": "Für diesen Vorgang ist die Freigabe der Geschäftsleitung erforderlich.",
   "Compliance.Match.NotFound": "Prüfung {0} wurde nicht gefunden.",
   "Compliance.Match.AlreadyDecided": "Über diese Prüfung wurde bereits entschieden.",
-  "Compliance.Review.Impersonating": "Diese Ansicht kann in einer übernommenen Sitzung nicht geöffnet werden.",
   "PropertyName.DecisionReason": "Begründung",
   "Compliance.Match.Superseded": "Diese Prüfung gilt nicht mehr: Die Karte oder der Listeneintrag hat sich inzwischen geändert.",
   "Identification.RateUnavailable": "Der Lira-Wert des Vorgangs kann nicht berechnet werden: kein Wechselkurs. Bitte gleich erneut versuchen.",

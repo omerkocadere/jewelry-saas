@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// </remarks>
 public static partial class IdentityNumbers
 {
-    /// <summary>Longer than any two numbers written together: a run this long is a paragraph's worth of something else.</summary>
+    /// <summary>Three numbers written together, at most: a longer run is a paragraph's worth of something else.</summary>
     private const int LongestRunRead = 33;
 
     public static IReadOnlySet<string> In(string? text)

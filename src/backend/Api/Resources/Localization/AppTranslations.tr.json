@@ -741,7 +741,6 @@
   "Approval.Required": "Bu işlem için yönetici onayı gerekiyor.",
   "Compliance.Match.NotFound": "{0} numaralı inceleme bulunamadı.",
   "Compliance.Match.AlreadyDecided": "Bu inceleme için karar zaten verildi.",
-  "Compliance.Review.Impersonating": "Bu ekran başka bir kullanıcının oturumundayken açılamaz.",
   "PropertyName.DecisionReason": "Gerekçe",
   "Compliance.Match.Superseded": "Bu inceleme artık geçerli değil: kart ya da liste kaydı sonradan değişti.",
   "Identification.RateUnavailable": "İşlemin TL karşılığı hesaplanamadı: döviz kuru alınamıyor. Biraz sonra tekrar deneyin.",

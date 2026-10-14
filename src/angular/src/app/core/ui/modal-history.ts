@@ -9,7 +9,10 @@ import {
   type WritableSignal,
 } from '@angular/core';
 
-/** One open modal, as the stack sees it. Membership of `#open` *is* "owns a history entry". */
+/**
+ * One open modal, as the stack sees it. Membership of `#open` *is* "owns a history entry" — or, while it
+ * waits in `#deferred`, is about to.
+ */
 interface ModalEntry {
   /** Dismisses the modal. Returns false to decline — Back is then re-armed, not swallowed. */
   readonly close: () => boolean;

@@ -30,9 +30,4 @@ public static class ComplianceErrors
         "Identification.RateUnavailable",
         "The transaction's value in lira cannot be worked out: no exchange rate."
     );
-
-    public static readonly Error NotWhileImpersonating = Error.Forbidden(
-        "Compliance.Review.Impersonating",
-        "Reviews cannot be opened in an impersonated session."
-    );
 }

@@ -38,6 +38,8 @@
         }}
       </p>
     }
+  } @else if (stateResource.status() === 'error' && table.status() !== 'error') {
+    <app-load-error [message]="t('compliance.stateLoadError')" (retry)="stateResource.reload()" />
   }
 
   <span id="reviewViewLabel" class="sr-only">{{ t('compliance.title') }}</span>

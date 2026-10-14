@@ -8,6 +8,9 @@ public sealed class FreezeListMatchConfiguration : IEntityTypeConfiguration<Free
 {
     public void Configure(EntityTypeBuilder<FreezeListMatch> builder)
     {
+        // A decision, a supersede and a reopen each move the status from the one they read: two owners deciding at once, or
+        // an owner and a screening, cannot both write over it.
+        builder.Property(m => m.Status).IsConcurrencyToken();
         builder.Property(m => m.CardFingerprint).HasMaxLength(64).IsUnicode(false).IsRequired();
         builder.Property(m => m.EntryFingerprint).HasMaxLength(64).IsUnicode(false).IsRequired();
         builder.Property(m => m.EntryFullName).HasMaxLength(1000).IsRequired();
