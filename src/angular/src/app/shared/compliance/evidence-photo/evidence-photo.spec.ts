@@ -28,10 +28,16 @@ describe('EvidencePhoto', () => {
     const input = inputs[which === 'camera' ? 0 : 1];
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
-    // The read is a few async hops: a bitmap, a canvas, a FileReader.
-    await vi.waitFor(() => fixture.detectChanges());
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    fixture.detectChanges();
+    // The read is a few async hops (a bitmap, a canvas, a FileReader) and its end is not an event the test can
+    // await, so wait for its outcome — a value taken, or the refusal on screen — never for a guessed few ms: a
+    // fixed sleep passed alone and failed once the whole suite ran in parallel.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const settled =
+        fixture.componentInstance.value() !== null ||
+        fixture.nativeElement.querySelector('.text-accent-error') !== null;
+      if (!settled) throw new Error('the file read has not finished');
+    });
   }
 
   it('scales a photo down to a JPEG and hands it back without the data-URL prefix', async () => {
