@@ -30,7 +30,7 @@ Log "Checking Angular dependencies in '$angularClientPath'..."
 Push-Location $angularClientPath
 if (!(Test-Path "node_modules")) {
     Log "node_modules not found. Running npm install..."
-    npm install --legacy-peer-deps
+    npm install
 }
 Pop-Location
 

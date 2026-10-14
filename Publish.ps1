@@ -45,7 +45,7 @@ Push-Location $angularPath
 
 if (!(Test-Path "node_modules")) {
     Log "node_modules not found. Running npm install..."
-    npm install --legacy-peer-deps
+    npm install
     if ($LASTEXITCODE -ne 0) { Fail "npm install failed." }
 }
 

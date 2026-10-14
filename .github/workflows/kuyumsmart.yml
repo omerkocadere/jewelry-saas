@@ -29,9 +29,11 @@ jobs:
           cache: "npm"
           cache-dependency-path: src/angular/package-lock.json
 
+      # No --legacy-peer-deps: vitest 5 takes `vite` as a required peer, and that flag leaves peers out
+      # of the install, so `ng test` fails with "The `vitest` package was not found".
       - name: Install Angular dependencies
         working-directory: ./src/angular
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       # Quality gate: fail the pipeline on lint errors BEFORE building/deploying. Together with the
       # Angular tests, the production build, and the backend unit tests (below), this is the bar.
