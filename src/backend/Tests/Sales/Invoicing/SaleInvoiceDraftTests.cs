@@ -97,7 +97,8 @@ public class SaleInvoiceDraftTests
             tenders ?? [FisLines.Taken(goods)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, kind == SaleKind.Silver ? 60m : null, 0m),
-            new SaleDocumentContext(SoldAt, null, "Ayşe")
+            new SaleDocumentContext(SoldAt, null, "Ayşe"),
+            IdentificationStamps.Small
         );
     }
 
@@ -287,7 +288,15 @@ public class SaleInvoiceDraftTests
     public void ACounterSale_NeedsNeitherCarrierNorWebAddress()
     {
         var counterOnly = new InvoicingSettings();
-        counterOnly.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, new ShippingCarrier());
+        counterOnly.UpdateRule(
+            20m,
+            TaxSchemes.DefaultOnlineItemName,
+            Seller with
+            {
+                WebAddress = "",
+            },
+            new ShippingCarrier()
+        );
 
         Assert.True(Prepare(AGoldFis(), settings: counterOnly).IsSuccess);
     }

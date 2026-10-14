@@ -12,6 +12,7 @@ using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
@@ -740,7 +741,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             new IkasCredentialsReader(db, Protector),
             ikas,
             new FixedSubscription(access, modules: TenantModules.Marketplace),
-            new InvoicingNotifier(db, new RoleQueries(db), bus ?? new RecordingBus()),
+            new InvoicingNotifier(new TenantOwnerNotifier(db, new RoleQueries(db), bus ?? new RecordingBus())),
             new FixedTimeProvider(at ?? Now),
             NullLogger<InvoiceAutoIssueRun>.Instance
         );

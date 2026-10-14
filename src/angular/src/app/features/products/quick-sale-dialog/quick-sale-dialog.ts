@@ -30,6 +30,9 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { isApprovalRequired } from '@shared/compliance/approval';
+import { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
@@ -90,6 +93,7 @@ interface LossQuestion {
     CounterpartyPicker,
     FloatLabel,
     FormsModule,
+    IdentificationPrompt,
     InputGroup,
     InputNumber,
     Message,
@@ -141,7 +145,18 @@ export class QuickSaleDialog {
     // A price read for the last customer must not be what the next one is sealed on. `untracked`
     // because releasing writes the holder's own signals.
     effect(() => {
-      if (!this.visible()) untracked(() => this.rateLock.release());
+      if (!this.visible()) {
+        untracked(() => {
+          this.rateLock.release();
+          this.identification.reset();
+        });
+      }
+    });
+
+    // "Not linked" answered a question about the sum that was asked about. Another price is another sum.
+    effect(() => {
+      this.noticedFigure();
+      untracked(() => this.identification.forgetAnswer());
     });
 
     // A screen that is left takes the holder along, for good — ended, where a close releases it.
@@ -156,11 +171,17 @@ export class QuickSaleDialog {
 
   // ── Drawer ───────────────────────────────────────────────────────────
   /**
-   * Fetched only while open. Not suppressed: the dialog has no inline error panel for it, so the
-   * toast is its report and the sell button simply stays disabled.
+   * Fetched as the dialog is created, not as it opens. The parent mounts this only beside a sell
+   * button that can be pressed, so the list is in by the press: a second drawer's picker is part of
+   * the dialog's first frame. Gated on `visible`, the picker arrived a few hundred ms after the
+   * dialog, pushed the whole box up and left "Nakit Sat" grey until the list was in — on a phone's
+   * connection a visible jump on every sale.
+   *
+   * Not suppressed: the dialog has no inline error panel for it, so the toast is its report and the
+   * sell button simply stays disabled.
    */
   private readonly vaultsResource = rxResource({
-    params: () => (this.visible() ? {} : undefined),
+    params: () => ({}),
     stream: () => this.vaultsApi.getMyVaults(),
   });
 
@@ -203,6 +224,27 @@ export class QuickSaleDialog {
     source: this.visible,
     computation: () => null,
   });
+
+  /**
+   * The owner has to approve this customer before a fiş can be written (a screening held them). Said where the seller
+   * is looking, for that customer alone — another one, or a closed dialog, is not held.
+   */
+  protected readonly approvalHeld = linkedSignal<CounterpartyOptionDto | null, boolean>({
+    source: this.customer,
+    computation: () => false,
+  });
+
+  /**
+   * The customer's identity, or the question whether earlier transactions are linked, when the fiş reaches the
+   * threshold (Tedbirler Yön. md. 5). Only the server can say so: it adds the customer's earlier transactions up.
+   * Each answer sends the same fiş again with what was taken, and the server judges it again.
+   */
+  protected readonly identification = new IdentificationFlow();
+
+  /** The counter answered the identification: the same fiş goes again. */
+  protected resend(): void {
+    void this.send(this.saleForm);
+  }
 
   // ── Price ────────────────────────────────────────────────────────────
   /**
@@ -545,6 +587,7 @@ export class QuickSaleDialog {
     if (accepting) this.resending.set(true);
 
     this.priceNotice.set(null);
+    this.approvalHeld.set(false);
 
     // Before anything is awaited: the lock that counts is the one live as the button is pressed.
     const answer = lossAnswer(
@@ -574,10 +617,12 @@ export class QuickSaleDialog {
     }
 
     const rateLockId = sealOn;
+    const counterpartyId = this.customer()?.id ?? null;
+    const identified = this.identification.extrasFor(counterpartyId);
 
     const command: CompleteSaleDocumentCommand = {
       vaultId,
-      counterpartyId: this.customer()?.id ?? null,
+      counterpartyId,
       currency,
       currentAccountUnit: null,
       occurredAt: null,
@@ -612,6 +657,8 @@ export class QuickSaleDialog {
       acceptLoss,
       // An id, never a rate: the figures are the server's own copy.
       rateLockId,
+      identityVerificationId: identified.identityVerificationId,
+      linkedAnswer: identified.linkedAnswer,
     };
 
     let asked: LossQuestion | null = null;
@@ -626,6 +673,17 @@ export class QuickSaleDialog {
           lapsed = true;
           return;
         }
+
+        // The owner has to approve this customer first. Nothing was written; the toast says it once and this keeps
+        // saying it where the seller is looking.
+        if (isApprovalRequired(error)) {
+          this.approvalHeld.set(true);
+          return;
+        }
+
+        // The customer's identity is asked for. Nothing was written; the dialog that opens answers it, and its
+        // answer sends this fiş again.
+        if (this.identification.take(error)) return;
 
         const reported = belowCostLosses(error);
         if (reported && !acceptLoss) {

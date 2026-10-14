@@ -71,6 +71,10 @@
 
     <!-- A rejected sale that belongs to no single field -->
     <app-field-error [field]="saleForm" />
+
+    @if (approvalHeld()) {
+      <p-message severity="warn" size="small">{{ t('compliance.approvalHeld') }}</p-message>
+    }
   </form>
 
   <!-- Outside the <form>: these are `ngModel` controls, and FormsModule's `NgForm` would otherwise
@@ -139,3 +143,12 @@
     (accepted)="acceptLoss()"
   />
 }
+
+<!-- The customer's identity, asked when the fiş reaches the threshold. Not shown without a customer: the server says so
+     itself then, and the customer box is the thing to fill. -->
+<app-identification-prompt
+  [flow]="identification"
+  [counterpartyId]="customer()?.id ?? null"
+  [busy]="busy()"
+  (answered)="resend()"
+/>

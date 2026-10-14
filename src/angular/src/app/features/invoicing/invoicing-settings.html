@@ -38,7 +38,7 @@
                 <p-floatlabel variant="on">
                   <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound.
                        The share's bounds are the form's (`laborShareBounds`): told them, the box moved
-                       a typed 150 to 99,99 and saved that as the shop's rule. -->
+                       a typed 150 to the bound and saved that as the shop's rule. -->
                   <p-inputnumber
                     inputId="laborSharePercent"
                     [formField]="ruleForm.laborSharePercent"
@@ -55,6 +55,8 @@
                   [label]="t('invoicing.rule.laborShare')"
                 />
               </div>
+              <!-- Outside the box's narrow column: a sentence, not a field error. -->
+              <app-labor-share-warning [share]="ruleForm.laborSharePercent().value()" />
 
               @if (counter()) {
                 <p-message severity="secondary" variant="simple" data-testid="counter-law">

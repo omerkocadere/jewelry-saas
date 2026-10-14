@@ -1,0 +1,254 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('identification.title')"
+  icon="pi-id-card"
+  [busy]="identityForm().submitting()"
+  submitFor="identityForm"
+  [submitLabel]="t('identification.submit')"
+  [submitDisabled]="!ready()"
+  width="max-w-2xl"
+>
+  <!-- A card that could not be read is said as that, with its retry — never a blank form whose save would put a
+       signature under fields nobody could check. -->
+  @if (loadFailed()) {
+    <app-load-error
+      class="mt-2 block"
+      [message]="t('identification.loadError')"
+      (retry)="retry()"
+    />
+  } @else {
+    <form id="identityForm" [formRoot]="identityForm" class="mt-2 flex flex-col gap-4">
+      <p class="bg-emphasis rounded-border p-3 text-sm">
+        {{
+          t('identification.banner', {
+            amount: (demand().amountTry | settlement: 'TRY'),
+            threshold: (demand().thresholdTry | settlement: 'TRY'),
+          })
+        }}
+      </p>
+
+      <!-- How the signature is taken. First, because it decides which boxes below are asked at all. -->
+      <div class="flex flex-col gap-2">
+        <span id="identityMethodLabel" class="sr-only">{{ t('identification.method.label') }}</span>
+        <p-selectbutton
+          [formField]="identityForm.method"
+          [options]="methodOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          ariaLabelledBy="identityMethodLabel"
+          fluid
+          (onChange)="onMethodChange()"
+        />
+        <p class="text-muted-color text-sm">{{ t('identification.methodsHint') }}</p>
+        <p class="text-muted-color text-sm">{{ t('identification.hint.' + method()) }}</p>
+      </div>
+
+      @if (isCorporate()) {
+        <!-- A company: its name and VKN on every method; the rest, and its representative as a person, on a typed form. -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input pInputText id="idcName" fluid [formField]="identityForm.fullName" />
+            <label for="idcName">{{ t('identification.field.companyName') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="identityForm.fullName"
+            [label]="t('identification.field.companyName')"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="idcTaxNumber"
+              inputmode="numeric"
+              fluid
+              [formField]="identityForm.taxNumber"
+            />
+            <label for="idcTaxNumber">{{ t('identification.field.taxNumber') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="identityForm.taxNumber"
+            [label]="t('identification.field.taxNumber')"
+          />
+        </div>
+
+        @if (typed()) {
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input pInputText id="idcTaxOffice" fluid [formField]="identityForm.taxOffice" />
+                <label for="idcTaxOffice">{{ t('identification.field.taxOffice') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="identityForm.taxOffice"
+                [label]="t('identification.field.taxOffice')"
+              />
+            </div>
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input
+                  pInputText
+                  id="idcTradeRegistry"
+                  fluid
+                  [formField]="identityForm.tradeRegistryNumber"
+                />
+                <label for="idcTradeRegistry">{{
+                  t('identification.field.tradeRegistryNumber')
+                }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="identityForm.tradeRegistryNumber"
+                [label]="t('identification.field.tradeRegistryNumber')"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="idcActivity" fluid [formField]="identityForm.activitySubject" />
+              <label for="idcActivity">{{ t('identification.field.activitySubject') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="identityForm.activitySubject"
+              [label]="t('identification.field.activitySubject')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="idcAddress" fluid [formField]="identityForm.address" />
+              <label for="idcAddress">{{ t('identification.field.address') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="identityForm.address"
+              [label]="t('identification.field.address')"
+            />
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input
+                pInputText
+                id="idcPhone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                fluid
+                [formField]="identityForm.phoneNumber"
+              />
+              <label for="idcPhone">{{ t('identification.field.phone') }}</label>
+            </p-floatlabel>
+            <app-field-error
+              [field]="identityForm.phoneNumber"
+              [label]="t('identification.field.phone')"
+            />
+          </div>
+
+          <h3 class="text-color mt-2 text-sm font-semibold">
+            {{ t('identification.representative') }}
+          </h3>
+
+          <app-identity-person-fields
+            [person]="identityForm.representative"
+            idPrefix="idr"
+            [typed]="true"
+          />
+        }
+      } @else {
+        <!-- A person: the name, and the TCKN of a Turkish citizen, on every method; the rest on a typed form. -->
+        <app-identity-person-fields
+          [person]="identityForm"
+          idPrefix="idc"
+          [typed]="typed()"
+          [phone]="identityForm.phoneNumber"
+        />
+      }
+
+      <!-- The notice the customer is shown (KVKK md. 10). Folded: the seller reads it out or hands the phone over; nobody
+           scrolls past it on the way to the signature. -->
+      @if (notice(); as shown) {
+        <p-panel
+          [header]="t('identification.notice')"
+          [toggleable]="true"
+          toggler="header"
+          [collapsed]="method() !== 'SignedOnScreen'"
+        >
+          <p class="text-sm whitespace-pre-line">{{ shown.text }}</p>
+        </p-panel>
+      }
+
+      <!-- The signature, by the method chosen. A paper form is printed and photographed; a drawn one is its own picture. -->
+      <section class="flex flex-col gap-3">
+        @if (method() === 'SignedOnScreen') {
+          <app-signature-pad [formField]="identityForm.evidence" />
+        } @else {
+          <button pButton type="button" severity="secondary" (click)="printForm(handwritten())">
+            <i class="pi pi-print" aria-hidden="true"></i>
+            {{ t(handwritten() ? 'identification.printBlank' : 'identification.print') }}
+          </button>
+          <app-evidence-photo [formField]="identityForm.evidence" />
+        }
+        <app-field-error
+          [field]="identityForm.evidence"
+          [label]="t('identification.evidence.label')"
+        />
+      </section>
+
+      <!-- The ID document's photos: the counter's option, folded, and the same on every method. Not a form rule — the
+           record goes through without them. -->
+      <p-panel
+        [header]="t('identification.documentImages')"
+        [toggleable]="true"
+        toggler="header"
+        [collapsed]="!documentsOpen()"
+      >
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-medium">{{ t('identification.documentFront.label') }}</span>
+            <app-evidence-photo
+              takeLabel="identification.documentFront.take"
+              retakeLabel="identification.documentFront.retake"
+              [formField]="identityForm.documentFront"
+            />
+            <app-field-error
+              [field]="identityForm.documentFront"
+              [label]="t('identification.documentImages')"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-medium">{{ t('identification.documentBack.label') }}</span>
+            <app-evidence-photo
+              takeLabel="identification.documentBack.take"
+              retakeLabel="identification.documentBack.retake"
+              [formField]="identityForm.documentBack"
+            />
+            <app-field-error
+              [field]="identityForm.documentBack"
+              [label]="t('identification.documentImages')"
+            />
+          </div>
+        </div>
+      </p-panel>
+
+      <div class="flex flex-col gap-2">
+        <div class="flex items-start gap-3">
+          <p-checkbox
+            inputId="idOriginalSeen"
+            [binary]="true"
+            [formField]="identityForm.originalDocumentSeen"
+          />
+          <label for="idOriginalSeen" class="text-sm">{{ t('identification.originalSeen') }}</label>
+        </div>
+        <app-field-error
+          [field]="identityForm.originalDocumentSeen"
+          [label]="t('identification.originalSeen')"
+        />
+      </div>
+
+      <!-- A refusal that belongs to no single box: a card of another type, a notice that was updated meanwhile. -->
+      <app-field-error [field]="identityForm" />
+    </form>
+  }
+</app-dialog>

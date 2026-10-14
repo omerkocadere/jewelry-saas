@@ -9,6 +9,7 @@ import type {
   CounterpartyRole,
   CounterpartyBalanceFilter,
   CounterpartyBalanceRowDto,
+  CurrentAccountBalanceTotalDto,
   DisplayCurrency,
   GetBalancesParams,
   GetBalanceTotalsParams,
@@ -54,10 +55,20 @@ const defaults = (): BalanceFilters => ({
   searchTerm: '',
 });
 
-/** One side of the list's totals in one register — a positive figure and the unit it is in. */
-interface TotalChip {
+/** One register's figure on one side of the totals strip — positive, or nought where that side holds none. */
+interface TotalCell {
   readonly unit: SettlementUnit;
   readonly amount: number;
+}
+
+/** One line of the totals strip: whose side it is, and a figure for every register the list holds. */
+interface TotalSide {
+  readonly label: string;
+  /** `1` for what the cards owe the shop, `-1` for what it owes them — the sign {@link balanceToneClass} reads. */
+  readonly direction: 1 | -1;
+  readonly cells: readonly TotalCell[];
+  /** Nothing on this side in any register — the line says so once instead of drawing a row of dashes. */
+  readonly isSettled: boolean;
 }
 
 /**
@@ -195,23 +206,32 @@ export class BalanceList {
   /** Held through the next read, so the line does not blank each time a filter moves. */
   private readonly totals = heldValue(this.totalsResource);
 
-  /** What the listed cards owe the shop, one figure per register. Never netted against {@link payables}. */
-  protected readonly receivables = computed<TotalChip[]>(() =>
-    (this.totals() ?? [])
-      .filter((total) => total.receivable > 0)
-      .map((total) => ({ unit: total.unit, amount: total.receivable })),
-  );
+  /**
+   * The two lines of the totals strip — what the listed cards owe the shop, and what the shop owes
+   * them (a workshop's has and its labour among it) — over **one column per register the list holds**,
+   * so a register's figure on one line has the other line's figure for the same register under it.
+   * Never netted: two lines, and a column per unit because grams and lira share no scale.
+   */
+  protected readonly totalSides = computed<TotalSide[]>(() => {
+    const totals = this.totals() ?? [];
 
-  /** What the shop owes the listed cards — a workshop's has and its labour among them. */
-  protected readonly payables = computed<TotalChip[]>(() =>
-    (this.totals() ?? [])
-      .filter((total) => total.payable > 0)
-      .map((total) => ({ unit: total.unit, amount: total.payable })),
-  );
+    const sideOf = (
+      label: string,
+      direction: TotalSide['direction'],
+      amountOf: (total: CurrentAccountBalanceTotalDto) => number,
+    ): TotalSide => {
+      const cells = totals.map((total) => ({ unit: total.unit, amount: amountOf(total) }));
 
-  protected readonly hasTotals = computed(
-    () => this.receivables().length > 0 || this.payables().length > 0,
-  );
+      return { label, direction, cells, isSettled: cells.every((cell) => cell.amount <= 0) };
+    };
+
+    return [
+      sideOf(this.t('counterparty.totals.receivable'), 1, (total) => total.receivable),
+      sideOf(this.t('counterparty.totals.payable'), -1, (total) => total.payable),
+    ];
+  });
+
+  protected readonly hasTotals = computed(() => this.totalSides().some((side) => !side.isSettled));
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

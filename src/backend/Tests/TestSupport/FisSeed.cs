@@ -22,7 +22,12 @@ internal static class FisSeed
     /// </summary>
     /// <param name="tenantId">The shop. It has to have its row in Tenants: a store belongs to one.</param>
     /// <returns>The fiş's id.</returns>
-    public static async Task<int> BareAsync(SqlServerFixture fixture, int tenantId, string documentNo, DateTimeOffset at)
+    public static async Task<int> BareAsync(
+        SqlServerFixture fixture,
+        int tenantId,
+        string documentNo,
+        DateTimeOffset at
+    )
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenantId));
 
@@ -42,7 +47,8 @@ internal static class FisSeed
         var fis = SaleDocument.Complete(
             documentNo,
             // A drawer opened in a store, as this one was, names it.
-            vault.StoreId ?? throw new InvalidOperationException("The test's drawer belongs to no store."),
+            vault.StoreId
+                ?? throw new InvalidOperationException("The test's drawer belongs to no store."),
             vault.Id,
             counterpartyId: null,
             DisplayCurrency.TRY,
@@ -51,7 +57,8 @@ internal static class FisSeed
             tenders: [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-            new SaleDocumentContext(at, null, "Ayşe")
+            new SaleDocumentContext(at, null, "Ayşe"),
+            IdentificationStamps.Small
         );
         fis.TenantId = tenantId;
         db.SaleDocuments.Add(fis);
@@ -71,7 +78,10 @@ internal static class FisSeed
             return;
 
         await using var db = fixture.CreateContext();
-        await db.Invoices.IgnoreQueryFilters().Where(i => i.SaleDocumentId != null && fisIds.Contains(i.SaleDocumentId.Value)).ExecuteDeleteAsync();
+        await db
+            .Invoices.IgnoreQueryFilters()
+            .Where(i => i.SaleDocumentId != null && fisIds.Contains(i.SaleDocumentId.Value))
+            .ExecuteDeleteAsync();
         await db.SaleDocuments.IgnoreQueryFilters().Where(d => fisIds.Contains(d.Id)).ExecuteDeleteAsync();
     }
 }

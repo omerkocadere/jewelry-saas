@@ -189,6 +189,15 @@
             </div>
           }
 
+          <!-- The owner's own line: that the customer was identified, never who. Not on paper — the copy the
+               customer keeps is not the shop's record of its checks. -->
+          @for (note of identificationNotes(); track note) {
+            <span data-print="hide" class="text-muted-color flex items-center gap-2">
+              <i class="pi pi-id-card" aria-hidden="true"></i>
+              {{ t(note) }}
+            </span>
+          }
+
           @if (s.notes) {
             <p class="text-muted-color pt-1 text-sm wrap-break-word whitespace-pre-line">
               {{ s.notes }}

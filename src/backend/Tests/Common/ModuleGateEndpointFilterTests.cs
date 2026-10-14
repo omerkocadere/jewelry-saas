@@ -3,7 +3,6 @@ using KuyumSmart.Api.Endpoints;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Subscriptions;
-using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Tests.TestSupport;
@@ -31,7 +30,9 @@ public class ModuleGateEndpointFilterTests
     {
         var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser { TenantId = tenantId })
-            .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules, isVip: isVip))
+            .AddSingleton<ISubscriptionStatusService>(
+                new FixedSubscription(AccessLevel.Full, modules: planModules, isVip: isVip)
+            )
             .BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(endpointMetadata), "under test"));
@@ -87,17 +88,27 @@ public class ModuleGateEndpointFilterTests
     }
 
     /// <summary>
-    /// VIP lifts every restriction the subscription would place (docs/SUBSCRIPTION-BILLING-SYSTEM.md, VIP bypass), the
-    /// plan's modules too: a VIP shop with no plan on file — the flag needs none — would otherwise be refused the whole
-    /// counter while the middleware lets it through.
+    /// VIP lifts what the subscription restricts — the access level, the payment banner (docs/SUBSCRIPTION-BILLING-SYSTEM.md,
+    /// VIP bypass) — and nothing the plan does not include. A VIP shop on the counter's plan has the counter and is
+    /// refused the online orders, exactly as a shop that pays.
     /// </summary>
     [Theory]
-    [InlineData(null)]
-    [InlineData(TenantModules.Core)]
-    public async Task AVipShop_OpensEveryModule_WhateverItsPlan(TenantModules? planModules)
+    [InlineData(TenantModules.Core, TenantModules.Core, true)]
+    [InlineData(TenantModules.Core, TenantModules.Marketplace, false)]
+    [InlineData(TenantModules.Marketplace, TenantModules.Marketplace, true)]
+    [InlineData(TenantModules.Marketplace, TenantModules.Core, false)]
+    public async Task AVipShop_KeepsItsPlansModules_AndNoOther(
+        TenantModules planModules,
+        TenantModules groupModule,
+        bool opens
+    )
     {
-        Assert.IsType<Ok>(await Call(TenantModules.Core, planModules, isVip: true));
-        Assert.IsType<Ok>(await Call(TenantModules.Marketplace, planModules, isVip: true));
+        var result = await Call(groupModule, planModules, isVip: true);
+
+        if (opens)
+            Assert.IsType<Ok>(result);
+        else
+            Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ProblemHttpResult>(result).StatusCode);
     }
 
     /// <summary>
@@ -121,6 +132,8 @@ public class ModuleGateEndpointFilterTests
                 // How the shop invoices — its counter's sales as much as its online orders, so no one module's.
                 "Invoicing",
                 "Notifications",
+                // The platform's copy of MASAK's freeze list: no shop, no plan.
+                "PlatformFreezeList",
                 "ShortCodes",
                 "Stores",
                 "SubscriptionPlans",

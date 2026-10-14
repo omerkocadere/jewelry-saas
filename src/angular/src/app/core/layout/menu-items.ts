@@ -112,7 +112,8 @@ export function getMenuItems(
   if (subscription.isPaymentOnly()) return [];
 
   // Every row below is the counter's — `Core` — unless it says otherwise: the account screens under
-  // Yönetim (stores, users, subscription), which every plan keeps, the online orders, and the platform.
+  // Yönetim (users, subscription, invoicing settings), which every plan keeps, the online orders, and the platform.
+  // The stores are the counter's: a branch holds stock and a kasa, so the row is locked on the online orders' plan.
   // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
 
   // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
@@ -158,8 +159,9 @@ export function getMenuItems(
       ]
     : [];
 
-  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches those three; only the plan can lock them.
+  // The counter, in the order it is worked: find the piece, show it to the customer. Every role reaches
+  // those two; only the plan can lock them. Ringing it up, Yeni Satış, leads the block below, where the
+  // sale's paperwork starts.
   //
   // Under them, for whoever manages the store, the two jobs done on the same shelves every day: moving
   // pieces between stores and counting them. They sit with the counter rather than further down because
@@ -178,13 +180,6 @@ export function getMenuItems(
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
-    },
-    {
-      id: 'pos',
-      label: t('nav.pos'),
-      icon: 'pi pi-shopping-cart',
-      description: t('nav.desc.pos'),
-      routerLink: '/pos',
     },
     ...(session.canManageStore()
       ? [
@@ -238,18 +233,15 @@ export function getMenuItems(
   ];
 
   const items: NavRow[] = [
-    // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only.
-    ...(session.canManageStore()
-      ? [
-          {
-            id: 'ai-studio',
-            label: t('nav.aiStudio'),
-            icon: 'pi pi-sparkles',
-            description: t('nav.desc.aiStudio'),
-            routerLink: '/ai-studio',
-          },
-        ]
-      : []),
+    // Ringing a piece up, at the head of what follows it: the sale, then the invoices it leads to, then
+    // the fişler. Every role reaches it; only the plan can lock it.
+    {
+      id: 'pos',
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
     // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
     // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
     ...(session.isTenantAdmin()
@@ -273,10 +265,10 @@ export function getMenuItems(
     ...(session.isTenantAdmin()
       ? [
           {
-            id: 'my-assets',
-            label: t('nav.myAssets'),
+            id: 'holdings',
+            label: t('nav.holdings'),
             icon: 'pi pi-wallet',
-            description: t('nav.desc.myAssets'),
+            description: t('nav.desc.holdings'),
             routerLink: '/assets',
           },
         ]
@@ -431,6 +423,31 @@ export function getMenuItems(
     });
   }
 
+  // The owner's review of customer cards the screening held, a row of its own above Yönetim: it is something to
+  // answer while a customer waits at the counter, not a setting. One screen, so a row and not a group — a heading
+  // to open for a single screen is a tap that buys nothing. Owner only, like the route and the endpoints.
+  if (session.isTenantAdmin()) {
+    items.push({
+      id: 'compliance',
+      label: t('nav.compliance'),
+      icon: 'pi pi-shield',
+      description: t('nav.desc.compliance'),
+      routerLink: '/admin/compliance',
+    });
+  }
+
+  // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only. Right
+  // above Yönetim, the last block: a tool the shop opens now and then, not a step of the sale.
+  if (session.canManageStore()) {
+    items.push({
+      id: 'ai-studio',
+      label: t('nav.aiStudio'),
+      icon: 'pi pi-sparkles',
+      description: t('nav.desc.aiStudio'),
+      routerLink: '/ai-studio',
+    });
+  }
+
   if (session.isTenantAdmin()) {
     items.push({
       id: 'admin',
@@ -443,7 +460,6 @@ export function getMenuItems(
           icon: 'pi pi-shop',
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
-          module: null,
         },
         {
           id: 'vault-manage',
@@ -582,6 +598,13 @@ export function getMenuItems(
             icon: 'pi pi-key',
             description: t('nav.desc.shortcodeUtility'),
             routerLink: '/platform/shortcode-utility',
+          },
+          {
+            id: 'platform-freeze-list',
+            label: t('nav.platformFreezeList'),
+            icon: 'pi pi-list-check',
+            description: t('nav.desc.platformFreezeList'),
+            routerLink: '/platform/freeze-list',
           },
           {
             id: 'platform-cache',

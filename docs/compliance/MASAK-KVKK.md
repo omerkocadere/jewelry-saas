@@ -1,6 +1,6 @@
 # MASAK ve KVKK — Kuyumcu Uyum Gereksinimleri ve Uygulama Tasarımı
 
-**Kaynak kontrol tarihi**: 25 Eylül 2026. Kimlik tespiti eşiği, Tedbirler Yönetmeliği md. 16, 24, 24/A ve 38 ile MASAK Genel Tebliği Sıra No: 34, 8 Ekim 2026'da Resmî Gazete'den yeniden okundu.
+**Kaynak kontrol tarihi**: 25 Eylül 2026. Kimlik tespiti eşiği, Tedbirler Yönetmeliği md. 16, 24, 24/A ve 38 ile MASAK Genel Tebliği Sıra No: 34, 8 Ekim 2026'da Resmî Gazete'den yeniden okundu. 12 Ekim 2026'da yeniden tarandı: 7 Ekim değişikliğinden sonra kuyumcuyu etkileyen yeni bir MASAK ya da KVKK düzenlemesi bulunamadı; MASAK liste uç noktası çalışıyor (2.302 kayıt, dağılım aynı).
 
 Bu belge iki şey söyler: kuyumcu **mevzuat gereği** neyi yapmak zorunda, ve KuyumSmart bunu nasıl
 destekleyecek. Hedef yasal asgaridir — mevzuatın istemediği hiçbir şey (OFAC, AB, Birleşik Krallık,
@@ -37,7 +37,7 @@ bırakır.
 |---|---|---|
 | 370.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** (eşik 7.10.2026'dan beri; öncesinde 185.000 TL) | Tedbirler Yön. md. 5/1-b, 5/2; 11845 sayılı CK | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
 | Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok |
-| Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Fiş kapanırken liste MASAK'tan taze çekilir ve müşteri TC ile taranır, arka planda 30 dakikada bir yenilenir; liste değişince cari bakiyesi, emaneti ya da teslim edilmemiş işi açık olan müşteriler hemen yeniden taranır |
+| Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Müşteri kartı bağlı fiş kapanırken liste MASAK'tan taze çekilir ve müşteri TC ile (numarasız liste kayıtlarında adla) taranır, arka planda günde bir kez yenilenir; liste değişince cari bakiyesi sıfırdan farklı olan müşteriler en geç bir gün içinde yeniden taranır |
 | Listede olan kişiyle işlem yapılmaz; ona ödeme yalnız banka hesabına | 6415 s.K. md. 10, 13/1, 13/5 | Eşleşmede fiş durur, yetkili inceleme ister |
 | BM Güvenlik Konseyi listesindeki (A bölümü) kişinin işlemini **ertelemek** ve **ivedilikle** MASAK'a bildirmek | MASAK Genel Tebliği Sıra No: 34, md. 3 ve 5 (RG 23.09.2026) | Eşleşmede fiş durur (yukarıdaki satırla aynı engel); A bölümü eşleşmesinde yönetici ekranı "ivedilikle MASAK'a bildirin" der. Bildirimi işletme yapar |
 | Kamusal nüfuz sahibi kişi (PEP) olup olmadığını makul tedbirle belirleme | MASAK Genel Tebliği Sıra No: 21, md. 4/1 | Kimlik tespitinde meslek + KNSK beyanı alınır; yabancı KNSK'da yönetici onayı |
@@ -296,9 +296,10 @@ Hukuki sebep "hukuki yükümlülük" olsa da aydınlatma **yine zorunludur**.
 - **Kimlik görüntüsü** (fotokopi, tarama, fotoğraf) — **isteğe bağlıdır.** Md. 6/2: *"okunabilir fotokopisi veya elektronik görüntüsü alınır **yahut** kimliğe ilişkin bilgiler kaydedilir."* Bilgiyi kaydetmek yeterlidir.
 
 KVKK md. 4/2-(ç) veriyi *"amaçla bağlantılı, sınırlı ve ölçülü"* işlemeyi ister; bu yüzden görüntü
-saklamak **işletme bazında açılıp kapanan** bir seçenektir (*Ürün kararı*). Açılırsa görüntü yurt
-içinde, şifreli, yalnız yetkili rollere açık tutulur; 8 yıl dolunca bilgilerle birlikte silinir ve
-aydınlatma metninde yazılır. Seçenek **varsayılan olarak kapalıdır.**
+saklamak **zorunlu değildir**. **Karar 13.10.2026 (sahip):** kimlik tespitinde kimliğin ön ve arka yüz fotoğrafı
+**her işlemde isteğe bağlı** olarak eklenebilir — ayar yok, satıcı dilerse ekler, eklemezse işlem yine tamamlanır.
+Görüntü yalnız yurt içindeki veritabanında tutulur, yalnız işletme sahibi görür (ibraz ekranı) ve aydınlatma metninde
+"alınmışsa kimlik belgesinin ön ve arka yüz görüntüsü" olarak sayılır.
 
 ### Biyometrik veri
 
@@ -342,7 +343,7 @@ durduğundan bağımsızdır; yurt içinde tutmak yalnız md. 9'u ortadan kaldı
 
 Md. 12/1: hukuka aykırı işlemeyi ve erişimi önlemek, muhafazayı sağlamak için *"gerekli her türlü
 teknik ve idari tedbirler"* alınır. Md. 12/5: veri ihlalinde veri sorumlusu durumu *"en kısa sürede"*
-ilgilisine ve Kurul'a bildirir. Bugün `Customer.NationalId` şifresiz tutuluyor ve kimlik verisini kimin
+ilgilisine ve Kurul'a bildirir. Bugün `Counterparty.NationalId` şifresiz tutuluyor ve kimlik verisini kimin
 görüntülediğinin kaydı yok.
 
 ### Silme ve saklama çatışması
@@ -367,7 +368,7 @@ yapacağı bir şey yoktur.
 
 ### 1. Müşteri kimlik alanları
 
-`Customer`'a eklenecek alanlar (bugün yalnız `NationalId`, `TaxNumber`, `TaxOffice`, `Address`, `City`
+`Counterparty`'ye (müşteri ve toptancı kartı) eklenecek alanlar (bugün yalnız `NationalId`, `TaxNumber`, `TaxOffice`, `Address`, `City`
 var):
 
 | Alan | Gerçek kişi | Tüzel kişi | Dayanak |
@@ -384,14 +385,28 @@ var):
 | İmza örneği | zorunlu — ekranda dijital **ya da** basılı formda, kuyumcu seçer | temsilci için | md. 6/1, 7/1 |
 
 "Zorunlu" = eşik aşıldığında fişin kapanması için zorunlu; eşiğin altındaki satışlarda boş kalabilir.
-NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz belge, yabancı pasaport).
+Alanlar elle girilir. NFC ve MRZ okuma yapılmadı: Web NFC yalnız Android Chrome'dadır ve yalnız NDEF etiketi okur, kimlik çipinin ISO-DEP'ine erişemez; iOS'ta yoktur.
+
+- **Uygulandı (13.10.2026, plan 2/4).** Kimlik alanları `Counterparty.Identity` ve `Counterparty.Representative` (tüzel kişinin temsilcisi) ile `TradeRegistryNumber`, `ActivitySubject`'tir. Hangi kişiye hangi alanın zorunlu olduğunun **tek tanımı** `IdentityRequirements`'tır; ön yüzdeki aynası `identity-dialog`'daki `personRules`'tır, ikisi birlikte değişir. `PepStatus` ve KNSK alanları yok.
+  - **Kural.** Kimlik **işlemden önce** alınır, işlem ona bağlanır (md. 5/2): her tespit bir `IdentityVerification` satırıdır — kartın o günkü kimliğinin anlık görüntüsü, imza ya da imzalı formun fotoğrafı, gösterilen aydınlatma sürümü, kaydı alan kullanıcı. Bir işlemde bir kez, yalnız kendi kartı için ve 30 dakika içinde kullanılır (`IdentificationOptions`); **"bir kez" veritabanının koşullu UPDATE'idir** (`IdentificationGate.SpendAsync`, işlemi yazan transaction'ın içinde): aynı tespiti iki işlem aynı anda kullanılabilir okusa da yalnız biri harcar, kaybeden `VerificationUnusable` alır ve geri sarılır. Kart sonradan değişse de satırdaki görüntü o günkü hâlidir.
+  - **Kural.** Kimlik yalnız **müşteri** kartında istenir; toptancı ve atölye kartına fiş ya da cari tahsilat/ödeme sormaz; bu kartlarda TL karşılığı **bilinirse işleme yazılır, bilinmezse işlem yine de durmaz** (kur eksikliği yalnız kimlik istenen kartı durdurur). Kartsız işlem eşiği geçemez. Satıcı için toptancı kartı, olmayan kartla aynı cevabı alır ("bulunamadı"): kart kuralı kimlik kapısından **önce** sorulur, yoksa iki cevap (404 / 409) toptancı kartlarının numaralarını ele verirdi. Şirketin vergi numarası VKN kontrol hanesinden geçer (şahıs firmasında TCKN de olur): yanlış yazılmış numara, numarayla eşleşen dondurma listesi kontrolünü sessizce atlatırdı. Kimliğin görüntüsü **isteğe bağlıdır** (md. 6/2: görüntü *ya da* bilgilerin kaydı; 13.10.2026): satıcı ön ve arka yüzü ekleyebilir (`DocumentFront`, `DocumentBack`), eklemezse işlem yine tamamlanır. Saklanan görüntüler imzanın kendisi ya da imzalı formun fotoğrafı ile bu isteğe bağlı iki yüzdür ve **yalnız veritabanındadır** — nesne depolamaya, log'a, AI'ya gitmez.
+  - **Kural.** Kimlik verisi (ad, TC/VKN, belge no, doğum tarihi, adres, imza) hata mesajına, log'a ve `Error.Extensions`'a girmez. 409'un `identification` uzantısı yalnız eşiği, tutarları, tarihleri ve önceki işlemlerin fiş numaralarını taşır.
+  - **Tuzak.** "Boş form" yolunda kart yalnız ad ile TC/VKN'yi (ve "yabancı" işaretini) alır; gerisi kâğıttadır. Gelen boş alanlar kartın dolu bilgisini silmesin diye başka hiçbir alan karta yazılmaz; kaydın anlık görüntüsü de yalnız bunları taşır — kartın eski adresi "kontrol edildi" diye yazılmaz.
+  - **Tuzak.** Sunucu kimliği zarar-onayı sorusundan **önce** yargılar. İstemci kimlik cevabından sonra aynı fişi `acceptLoss` olmadan yollar; zarar sorusu ardından gelirse kimlik, sorunun cevabında da aynen taşınır.
+  - **Yapılmadı (sahip kararları, 12.10.2026).** Toptancıdan mal alışı, başkası adına işlem (ikinci kişi, vekâletname), KNSK, NFC ve MRZ okuma. Kimlik görüntüsü 13.10.2026'da isteğe bağlı olarak eklendi (3. plan). Saklama (8 yıl) ve anonimleştirme yapılmaz (sahip kararı, 13.10.2026; bkz. 6.).
 
 ### 2. Eşik motoru
 
 - **İşlem tutarı.** Fişin iki tarafı ayrı değerlendirilir: verilenlerin (satılan ürün, sarrafiye, gram altın, nakit döviz) ve alınanların (hurda, sarrafiye, döviz) fiş anındaki kurla TL karşılığı. İki taraftan **büyüğü** eşikle karşılaştırılır. *Ürün kararı* — mevzuat takas fişinde tutarın nasıl alınacağını tanımlamaz; brüt taraf net farktan daha temkinlidir.
-- **Eşik tarihli tutulur** (*ürün kararı*). Eşik Cumhurbaşkanı Kararıyla değişir ve dört kez değişti (birleştirilmiş metnin dipnotları): 24.02.2021'de 75.000, 16.06.2022'de 85.000, 14.01.2023'te 185.000, 7.10.2026'da **370.000 TL**. Bu yüzden eşik kod sabiti değil, geçerlilik tarihli (`EffectiveFrom`) bir ayardır: fiş, kapandığı tarihte yürürlükte olan eşikle değerlendirilir; kayıtlar sekiz yıl saklandığı ve denetim geçmiş fişlere baktığı için "o gün eşik neydi" sorusu cevaplanabilmelidir. Bağlantılı işlemde toplam, son fişin tarihindeki eşikle karşılaştırılır. 11845 sayılı Karar geçiş hükmü içermez; fiş tarihi esas alınır.
+- **Eşik.** Cumhurbaşkanı Kararıyla değişir ve dört kez değişti (birleştirilmiş metnin dipnotları): 24.02.2021'de 75.000, 16.06.2022'de 85.000, 14.01.2023'te 185.000, 7.10.2026'da **370.000 TL**. 11845 sayılı Karar geçiş hükmü içermez; fiş tarihi esas alınır. Yazılımda eşik **tek bir ayardır** (`IdentificationOptions.ThresholdTry`); tarihli tablo tutulmaz (sistem yayında değil, eski fiş yok — sahip kararı, 12.10.2026). Her işlem değerlendirildiği eşiği kendi satırına yazar; kayıtlar sekiz yıl saklandığı için "o gün eşik neydi" böyle cevaplanır.
 - **Tek fiş eşiği aşarsa** fiş, kimlik alanları eksiksiz olmadan **kapanmaz** (md. 5/2, md. 22). Bu mevzuatın açık hükmüdür; yönetici bypass'ı yoktur. Müşterisiz fiş eşiği aşamaz.
 - **Bağlantılı işlem — uyarı, zorlama yok.** Mevzuat bağlantılı işlemlerin toplanmasını ister ama süre vermez ve neyin bağlantılı olduğunu işlemin niteliğine bırakır (MASAK SSS 44). Bu yüzden yazılım sabit bir süre dayatmaz: müşterinin aynı mahiyetteki (satış↔satış, alım↔alım) önceki fişleriyle toplam eşiğe ulaşıyorsa satıcıya bu fişleri listeleyip **"Bu işlemler bağlantılı mı?"** diye sorar. Satıcı "evet" derse kimlik zorunlu olur (md. 5/1-b); "hayır" derse fiş kapanır ve cevap kaydedilir. Uyarının geriye kaç gün baktığı yalnız bir ekran ayarıdır, yasal bir süre olarak sunulmaz.
+- **Uygulandı (13.10.2026, plan 2/4).** Kapı `IdentificationGate`'tir; fiş ve cari tahsilat/ödeme aynı kapıdan geçer. Tutarın TL karşılığını `LiraValuation` hesaplar.
+  - **Kural.** Fişte tutar iki tarafın büyüğüdür (verdiğimiz ya da aldığımız); cari harekette hareketin kendisidir. Döviz ve gram altın o anki kurla TL'ye çevrilir. **Kur tahmin edilmez**: karşılık bulunamazsa işlem `Identification.RateUnavailable` ile (503) durur, sessizce 0 sayılmaz.
+  - **Kural.** Fişin tarafı paranın değil **malın gittiği yöndür** (`LiraValuation.OfFis`): altın girdiyse alım, çıktıysa satış; hiç altın oynamadıysa (döviz bozdurma, gümüş) büyük para tarafı, eşitlikte satış. Hurdayı nakitle alan fiş bu yüzden satışla değil başka alımlarla toplanır — para tarafından bakınca ikisi eşit çıkar ve satış sayılırdı.
+  - **Kural.** Bağlantılı soru yalnız aynı tarafın (satış↔satış, alım↔alım) önceki ve **kimliğe bağlanmamış** işlemlerine bakar; geriye bakış varsayılan 30 gündür ve yalnız sorunun ne kadar uzağa uzandığıdır. "Bağlantılı" denen önceki işlemler, o işlemin tespitiyle **birlikte kapsanır** (kendi satırlarına aynı tespit yazılır) ve bir daha toplanmaz; yoksa bir sonraki küçük işlem aynı müşteri için aynı soruyu yine sorardı. "Bağlantılı değil" cevabı işleme yazılır (`LinkedAnswer`) — **yalnız soru gerçekten çıkmışsa**; sorulmamış bir soruya gelen cevap ve eşik tutarıyla gelen cevap yazılmaz. İstemci cevabı sepet ya da tutar değişince unutur (başka toplam, başka soru); "bağlantılı" kimliği zorunlu kılar. Her eşik üstü işlemde kimlik yeniden alınır: kayıtlı bilgiler gösterilir, satıcı "aslını gördüm" der, imza yeniden alınır.
+  - **Kural.** Reddedilen işlem 409 ile döner: `Identification.Required`, `.LinkedQuestion`, `.VerificationUnusable` ve kartsız işlem için `.CustomerRequired`. İlk üçünün gövdesindeki `identification` uzantısını OpenAPI tarif eder; istemcinin diyaloğu o uzantıdan çizilir. Fişte kimliğin içeriği görünmez; "kimlik tespiti yapıldı" satırını yalnız sahip görür (ekranda gizlenir; üç bayrak veride satıcıya da gider, çünkü kimlikten hiçbir şey taşımaz).
+  - **Tuzak.** İmzayı ve formun fotoğrafını tutan sütun hiçbir okuma yolundan **dönmez**; görüntüleme ve denetim dışa aktarımı 4. planın işidir.
 
 ### 3. Dondurma listesi taraması
 
@@ -409,30 +424,40 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
   - Sonuç: 7262 → 275, BMGK → 476, iç dondurma → 1.442, yabancı ülke talebi → 109; **toplam 2.302 kayıt**. Aynı liste 29 örgüt filtresiyle ayrıca çekildi, kayıtlar birebir aynı çıktı → dört tür listenin tamamıdır.
   - Alanlar: `sira_no`, `ad_soyad_unvan`, `tckn_vkn`, `uyrugu`, `diger_uyruk`, `yaptirim_turu`, `anne_adı`, `baba_adı`, `dogum_tarihi`, `dogum_yeri`, `orgutu`, `karar_sayisi`, `diger_adlari`.
   - **Türk uyruklu 1.102 kaydın 1.101'inde T.C. kimlik no vardır** → Türk müşteri TCKN ile birebir eşleşir; isim ve doğum tarihiyle eşleştirme yalnız TCKN'si olmayan kayıtlarda (çoğu yabancı) gerekir.
-- **Kısıtlar.** Bu belgelenmiş bir API değildir; sitenin kendi arayüzünün kullandığı iç uç noktadır ve haber vermeden değişebilir. Kısa sürede art arda çok istek bağlantıyı kesiyor (denendi) → istekler arasında 2 saniye bekleme ve hata alınca artan beklemeyle yeniden deneme. Tam çekim tek istektir: 0,3 saniye, yaklaşık 146 KB sıkıştırılmış / 1,2 MB ham (26.09.2026'da ölçüldü). Çekim başarısız olursa ya da toplam kayıt sayısı bir önceki çekime göre sert düşerse eski liste korunur; art arda 3 başarısız çekimde KuyumSmart ekibine uyarı gider.
+- **Kısıtlar.** Bu belgelenmiş bir API değildir; sitenin kendi arayüzünün kullandığı iç uç noktadır ve haber vermeden değişebilir. Kısa sürede art arda çok istek bağlantıyı kesiyor (denendi) → istekler arasında 2 saniye bekleme ve hata alınca artan beklemeyle yeniden deneme. Tam çekim tek istektir: 0,3 saniye, yaklaşık 146 KB sıkıştırılmış / 1,2 MB ham (26.09.2026'da ölçüldü). **İstemci gzip ister:** sıkıştırmasız aynı liste ~10 saniye sürer ve satışın 3 saniyelik bekleme süresini aşar (12.10.2026). Çekim başarısız olursa ya da toplam kayıt sayısı bir önceki çekime göre sert düşerse eski liste korunur; art arda 3 başarısız çekimde KuyumSmart ekibine uyarı gider.
 - **B planı.** Uç nokta kapanırsa kategori sayfalarındaki resmî Toplu Liste dosyaları (CSV/Excel) indirilir: kaynak yine MASAK'tır, üçüncü tarafa veri gitmez; dosyalar elle yüklendiği için arama verisinden geride kalabilir. Son çare [SecuriX](https://www.securix.tr/) (İstanbul) API'sidir — aynı listeyi günlük güncelleyip sorgulatıyor; müşteri adları üçüncü bir firmaya gideceğinden alt veri işleyen sözleşmesi gerekir ve aydınlatma metninde anılır (firma yurt içinde olduğundan KVKK md. 9 gündeme gelmez).
 - **Saklama.** Liste kayıtları ayrı tabloda, çekildiği tarih ve bölümüyle (A/B/C/D, dayanak madde) tutulur. Liste tenant'lar arası paylaşılır; eşleşme kayıtları tenant'a özeldir.
 - **Ekipte görünürlük.** KuyumSmart ekibinin yönetim ekranında liste ve durumu görünür: son başarılı çekim zamanı, kayıt sayısı (kategori kırılımıyla), liste özeti (sürüm), son başarısız çekimler ve listede ad / TCKN arama kutusu. Kuyumcuya bu ekran açılmaz: satıcı liste adını hiç görmez (ŞİB gizliliği, md. 29/2), işletme sahibi yalnız eşleşen kaydı inceleme ekranında görür.
 - **Tazeleme — tek iş, iki tetik.** Tek bir iş vardır: MASAK'a **tek istek** at, gelen listeyi kayıtlı listeyle karşılaştır (içerik özeti), değiştiyse tabloyu **tamamen değiştir** (kaldırma kararıyla çıkan kişi de düşer). Tam liste tek istektir: 0,3 saniye, yaklaşık 146 KB sıkıştırılmış (26.09.2026'da ölçüldü). Liste tek merkezî kopyadır, dükkân başına çekim yoktur. İş iki yerden çağrılır:
-  - **Fiş kapanırken:** müşterili fiş kapanmadan önce son çekim 1 dakikadan eskiyse iş çalışır, ardından müşteri **yerel** listeye karşı taranır. Satış anında baktığımız liste en fazla 1 dakikalıktır: elle kontrol eden kuyumcunun MASAK'ın sitesinde göreceğinden geri kalmaz, üstelik TCKN ile eşleşir. 1 dakikalık koruma, art arda isteğin bağlantıyı kesmesini önler.
-  - **Arka planda 30 dakikada bir:** satış yokken de listenin değiştiğini görmek ve açık ilişkisi olan müşterileri taramak için. Buradaki süre 6415 md. 12/3'ün 30 günlük bildirim süresine göre fazlasıyla yeter.
-  - **Değişiklik algılanınca** açık ilişkisi olan müşteriler hemen yeniden taranır ([Ne zaman taranır](#3-dondurma-listesi-taraması)).
+  - **Fiş kapanırken:** müşterili fiş kapanmadan önce son çekim 10 dakikadan eskiyse iş çalışır, ardından müşteri **yerel** listeye karşı taranır. Satış anında baktığımız liste en fazla 10 dakikalıktır (sahip kararı, 14.10.2026; önce 1 dakikaydı — liste ayda bir-iki kez değişirken yoğun bir günde MASAK'a 1.440 kez soruluyor, her seferinde bir satış bekliyordu), üstelik TCKN ile eşleşir. Bu aralık, art arda isteğin bağlantıyı kesmesini de önler (`FreezeListOptions.FreshFor`).
+  - **Arka planda günde bir kez** (gece, karar 12.10.2026; önce 30 dakikaydı, gereksiz sıktı): satış yokken de listenin değiştiğini görmek ve açık ilişkisi olan müşterileri taramak için. Liste ayda bir-iki kez değişir; 6415 md. 12/3'ün 30 günlük bildirim süresine göre bir gün fazlasıyla yeter.
+  - **Değişiklik algılanınca** açık ilişkisi olan müşteriler **en geç bir gün içinde** yeniden taranır: günlük iş, "en son hangi liste sürümü için tarandı" sorusuna bakar (yenilemenin "değişti" demesine değil), çünkü listenin değiştiğini ilk gören çoğu kez bir satıştır, iş değil ([Ne zaman taranır](#3-dondurma-listesi-taraması)).
   - **MASAK'a ulaşılamazsa** satış **engellenmez** (mevzuat böyle bir engel istemez; üçüncü tarafın kesintisi satışı durdurmamalıdır): eski kopyayla devam edilir, satıcıya bir şey gösterilmez, olay kayda geçer ve işletme sahibine bildirilir (ekip uyarısı için bkz. Kısıtlar). *Avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 4).
   - Her tarama kaydına **liste sürümü** (özet + çekim zamanı) yazılır → denetimde "o tarihte hangi listeye karşı bakıldı" gösterilebilir. Elle "şimdi güncelle" düğmesi işletme sahibinde bulunur.
   - **Bilerek yapılmayanlar:** MASAK'a canlı ad sorgusu (arama TC ile yapılamaz ve harfe duyarlıdır: küçük harf ya da ASCII yazımda sonuç dönmez; tam listeyi çekip yerelde TCKN ile eşleştirmek hem daha basit hem daha güvenilir), kategori sayfalarındaki karar tablolarını izlemek ve Resmî Gazete'yi izlemek. Mevzuatta bunların karşılığı yoktur.
-  - **Boşluk ve sorumluluk.** 6415 md. 15/1 yalnız kararı yerine getirmeyeni değil, *"yerine getirmekte ihmal veya gecikme gösteren"*i de cezalandırır (6 ay–2 yıl); "gecikme"nin kaç dakika olduğu yazılı değildir. Kuyumcunun bilebileceği liste MASAK'ın sitesindeki listedir; Gazete ile o sitenin güncellenmesi arasındaki süre kuyumcunun ya da bizim elimizde değildir. Satış anında listenin en fazla 1 dakikalık olması elle kontrolün gösterdiğinden geri kalmaz; liste değişince açık ilişkisi olan müşteriler hemen taranır ve eşleşme işletme sahibine bildirilir. "Gecikme" kavramına yargı ya da MASAK görüşü yoktur → *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 4).
-- **Ne zaman taranır.** (a) müşteri oluşturulurken ya da kimlik alanı değişirken, (b) müşterili her fiş kapanmadan önce (önce liste taze çekilir), (c) liste her değiştiğinde **yalnız açık ilişkisi olan müşteriler yeniden**: cari bakiyesi sıfırdan farklı olan, dükkânda emaneti bulunan, teslim edilmemiş tamir/sipariş/depozitosu olan müşteri. (c)'nin dayanağı 6415 md. 12/3 (dondurulan kişiyle alacak-borç ilişkisi olan, kararın Gazete'de yayımından itibaren en geç 30 gün içinde tutarı ve dayanağı MASAK'a bildirir) ve md. 13/1 (dondurulan kişinin malvarlığının transferini, örneğin emanetin iadesini, sağlamamak ya da kolaylaştırmamak): bu müşteri dükkâna gelmese de kuyumcunun elinde onun malvarlığı ya da ona borcu vardır. **İlişkisi kapanmış eski müşteri** (örneğin üç yıl önce bir kez alışveriş yapmış, cari, emanet ve açık işi olmayan) **liste değişince taranmaz**: kuyumcuda onun malvarlığı yoktur, yerine getirilecek bir karar yoktur; yeniden geldiğinde satış anında zaten taranır. Uyum Yön. md. 32/A-2'nin *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"* cümlesi kapsamı tanımlamaz; bu dar okuma *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 5). Tarama arka planda çalışır; eşleşme yoksa kimse bir şey görmez.
-- **Eşleşme.** Müşterinin T.C. kimlik no'su listedeki `tckn_vkn` ile birebir karşılaştırılır. TCKN'si olmayan liste kayıtları için ad-soyad Türkçe karakterlere dayanıklı normalleştirilir (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c; büyük-küçük harf; diğer adlar). Listede doğum tarihi, uyruk ya da kimlik numarası varsa karşılaştırılır. **Ayırt edici bilgisi olmayan liste kaydında isim eşleşmesi tek başına eşleşme sayılır** (Uygulama Rehberi).
+  - **Boşluk ve sorumluluk.** 6415 md. 15/1 yalnız kararı yerine getirmeyeni değil, *"yerine getirmekte ihmal veya gecikme gösteren"*i de cezalandırır (6 ay–2 yıl); "gecikme"nin kaç dakika olduğu yazılı değildir. Kuyumcunun bilebileceği liste MASAK'ın sitesindeki listedir; Gazete ile o sitenin güncellenmesi arasındaki süre kuyumcunun ya da bizim elimizde değildir. Satış anında liste en fazla 10 dakikalıktır (elle kontrolün göstereceğinden en çok bu kadar geride kalabilir); liste değişince açık ilişkisi olan müşteriler en geç bir gün içinde taranır ve eşleşme işletme sahibine bildirilir (md. 12/3'ün süresi 30 gündür). "Gecikme" kavramına yargı ya da MASAK görüşü yoktur → *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 4).
+- **Ne zaman taranır** (karar 12.10.2026: [Kararlaştırılanlar](#açık-sorular--sahip-kararı)). Sistemin kişinin kim olduğunu bildiği her işlemde ve işlem bitmeden: (a) kartın TC'si ya da adı kaydedilirken, (b) müşteri kartı bağlı her fiş kapanmadan önce (önce liste taze çekilir) ve fatura kesilmeden hemen önce, (c) liste her değiştiğinde, en geç bir gün içinde, **yalnız açık ilişkisi olan müşteriler yeniden**: **cari bakiyesi sıfırdan farklı olan** müşteri (hangi birimde olursa olsun: dükkân ona borçlu ya da o dükkâna). Sistemde emanet ve teslim edilmemiş iş (tamir, sipariş, depozito) kaydı yoktur (12.10.2026 taraması); bunlar bir gün eklenirse "açık ilişki" tanımına girer. (c)'nin dayanağı 6415 md. 12/3 (dondurulan kişiyle alacak-borç ilişkisi olan, kararın Gazete'de yayımından itibaren en geç 30 gün içinde tutarı ve dayanağı MASAK'a bildirir) ve md. 13/1 (dondurulan kişinin malvarlığının transferini, örneğin emanetin iadesini, sağlamamak ya da kolaylaştırmamak): bu müşteri dükkâna gelmese de kuyumcunun elinde onun malvarlığı ya da ona borcu vardır. **İlişkisi kapanmış eski müşteri** (örneğin üç yıl önce bir kez alışveriş yapmış, cari, emanet ve açık işi olmayan) **liste değişince taranmaz**: kuyumcuda onun malvarlığı yoktur, yerine getirilecek bir karar yoktur; yeniden geldiğinde satış anında zaten taranır. Uyum Yön. md. 32/A-2'nin *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"* cümlesi kapsamı tanımlamaz; bu dar okuma *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 5). Tarama arka planda çalışır; eşleşme yoksa kimse bir şey görmez.
+- **Eşleşme** (karar 12.10.2026). Müşterinin T.C. kimlik no'su listedeki `tckn_vkn` ile **birebir** karşılaştırılır; listede numarası olan kayıtlarda ada bakılmaz. Kartın adı yalnız listede **ne numarası ne doğum tarihi olan** kayıtlarla karşılaştırılır; ad Türkçe karakterlere dayanıklı normalleştirilir (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c; büyük-küçük harf; diğer adlar). Bu sınırın nedeni: ad tek başına bir kişiyi tanımlamaz, aynı ad-soyada sahip yüzlerce kişi olabilir. **Ayırt edici bilgisi olmayan liste kaydında isim eşleşmesi tek başına eşleşme sayılır** (Uygulama Rehberi) — ad eşleşmesi tam olarak bu kayıtlarla sınırlıdır.
+  - **Canlı listeden sayım (12.10.2026):** 2.302 kaydın **1.580**'inde numara var (yalnız numarayla eşleşir); **722**'sinde yok. Bu 722'nin 216'sında doğum tarihi var, **506'sında yalnız ad var**. 506 kaydın içine bakıldı: çoğu yabancı ad ve kuruluş (ISIS-…, Time to Help-…, Kurdish Red Moon …, Arapça ve Rusça adlar); yaygın bir Türk ad-soyad görülmedi. Bu bir anlık görüntüdür; liste değişince yeniden sayılabilir.
+  - **Doğum tarihli 216 kayıt:** ad + doğum tarihi karşılaştırması kartta doğum tarihi olunca (kimlik tespiti aşaması, aşağıda "Uygulama sırası") gelir. O zamana kadar bu 216 kayıtla ad karşılaştırması yapılmaz.
 - **Eşleşmede.**
   - Fiş kapanmaz; satıcı yalnız "Bu işlem için yönetici onayı gerekiyor" görür — liste adı geçmez (ŞİB gizliliği, md. 29/2).
-  - İşletme sahibi inceleme ekranında müşteri ile liste kaydını yan yana görür ve karar verir: **yanlış eşleşme** (gerekçe zorunlu, 8 yıl saklanır) ya da **gerçek eşleşme**.
-  - Gerçek eşleşmede işlem yapılmaz (6415 md. 10, 13/1). Ekran ŞİB'i (SK-35) 10 iş günü içinde MASAK Online'dan göndermeyi hatırlatır; müşterinin cari bakiyesi varsa md. 12/3'teki **30 günlük** alacak/borç bildirimini de hatırlatır.
+  - İşletme sahibi — **yalnız `TenantAdmin`**; stok sorumlusu ve satıcı inceleme ekranını görmez; sahibin hesabına bürünülmüş destek oturumu sahibin gördüğünü görür (*ürün kararı, 14.10.2026*: destek, sahibin takıldığı ekranı görebilmeli) — müşteri ile liste kaydını yan yana görür ve karar verir: **yanlış eşleşme** (başka kişi; gerekçe zorunlu, 8 yıl saklanır) ya da **gerçek eşleşme**. Yanlış eşleşme kararı o kart ve o liste kaydı için hatırlanır; aynı kart bir daha durdurulmaz. Kartın TC'si ya da adı değişirse ya da liste kaydı güncellenirse karar yeniden sorulur (*ürün kararı*). **Bekleyen ya da onaylanmış kart değişirse** kayıt hâlâ listedeyse kart durmaya devam eder ve sahibe kartın yeni hâli için yeni bir inceleme düşer (TC'yi ya da adın bir harfini yeniden yazmak kartı temize çıkarmaz; kartı yalnız sahip serbest bırakır); kayıt listeden çıkmışsa kart serbest kalır. Kart ya da kayıt değişince eski **bekleyen** inceleme "geçerliliğini yitirdi" olur: bir şeyi tutmaz, karara bağlanamaz, kart eski haline dönerse yeniden bekleyene döner.
+  - Gerçek eşleşmede işlem yapılmaz (6415 md. 10, 13/1). Ekran ŞİB'i (SK-35) 10 iş günü içinde MASAK Online'dan göndermeyi hatırlatır (5549 md. 4/1 *yapılan veya yapılmaya teşebbüs edilen* işlemi kapsar, yani işlem yapılmamış olması bildirimi kaldırmaz; kanun metni bu oturumda PDF olarak okunamadı, ifade ikincil kaynaktan alındı — avukata okutulacak metne eklendi). ŞİB hiçbir zaman otomatik gitmez, yalnız sahip "gerçek eşleşme" derse hatırlatılır; müşterinin cari bakiyesi varsa md. 12/3'teki **30 günlük** alacak/borç bildirimini de hatırlatır.
   - **A bölümü (BM Güvenlik Konseyi) eşleşmesinde süre "ivedilikle"dir.** MASAK Genel Tebliği Sıra No: 34 md. 5 (RG 23.09.2026), BM listesindeki kişinin yapmak istediği işlemin *"ivedilikle Başkanlığa bildirilmesine ve ertelenmesine"* yönelik tedbirleri yükümlüye yükler; fiş zaten kapanmaz (erteleme). Gerçek eşleşme A bölümündense inceleme ekranı 10 iş günü yerine **"ivedilikle MASAK'a bildirin"** der; bildirimi işletme yapar. Tebliğ gün sayısı ve kanal yazmaz ([Açık sorular](#açık-sorular--sahip-kararı), 6).
-  - Müşteriye yapılacak ödemelerde nakit seçeneği kapanır (md. 13/5).
+  - Müşteriye yapılacak ödemelerde nakit seçeneği kapanır (md. 13/5). Yazılımdaki karşılığı: tutan kart yalnız fişte değil, cari **Tahsilat / Ödeme** girişinde ve tedarikçiden **stok alımında** da durur (aynı nötr `Approval.Required`). Düzeltme ve açılış bakiyesi para oynatmadığı için sorulmaz. **Satış iptali taranmaz** (*ürün kararı*: hatalı bir fişi geri almak sahibi tuzağa düşürmesin); iptalde kişiye geri verilen paranın md. 13/5 kapsamına girip girmediği avukata sorulacak.
+- **Uygulandı (12.10.2026, plan 1/4).** Liste taraması çalışıyor; kimlik tespiti, ŞİB notu ve saklama sonraki planlarda. Kod: `Domain/Compliance`, `Application/Compliance` (`IComplianceScreening` fiş, kart, fatura, cari Tahsilat/Ödeme ve stok alımının tek kapısıdır), iş `FreezeListRefreshJob`; ekranlar `/admin/compliance` (sahip) ve `/platform/freeze-list` (ekip).
+  - **Kural.** Liste platformundur (tenant'sız) ve değişince tamamen değiştirilir; eşleşme, tarama ve karar mağazanındır. Sahibin kararı kartın ve kaydın o anki **parmak izine** bağlıdır: ikisinden biri değişirse yeniden sorulur. Satıcının göreceği tek şey nötr `Approval.Required`'dır.
+  - **Tuzak: silinen ve aynı anda karar verilen kart.** Tarama silinmiş kartı da okur: bekleyen ya da onaylanmış incelemesi olan kart silinse de tutulur, eski fişinin faturası taranır — kartı yalnız sahibin kararı bırakır. İncelemenin durumu eşzamanlılık belirtecidir (`FreezeListMatch.Status`): iki sahip aynı anda karar verirse ikincisi `Compliance.Match.AlreadyDecided` alır, ilk karar kalır.
+  - **Tuzak: MASAK'ın verisi.** `sira_no` alfabetik **konumdur**, kimlik değil (bir ad eklenince sonrakilerin hepsi kayar): parmak izi ve eşleşme anahtarı içerikten kurulur, numaradan değil. Aynı içerikle iki kez basılmış iki satır tek kayıttır: bir kart onlara tek inceleme açar (`FreezeListIndex.Match` isabetleri parmak izine göre teke indirir). `tckn_vkn` bazı kayıtlarda TCKN ile VKN'yi bitişik tek rakam dizisi olarak yazar (12.10.2026: 12 iç dondurma kaydı, 21 hane); yalnız parçaları resmî kontrol hanelerini geçen dizi sayılır, böylece 18 haneli yabancı kimlikler dışarıda kalır.
+  - **Tuzak.** Açık ilişki taraması sürüme bağlıdır, "yenileme değişti dedi"ye değil: listenin değiştiğini ilk gören çoğu kez bir satıştır ve iş "değişmedi" görür.
 
 ### 4. KNSK
 
-- Kimlik tespitinde `Occupation` ve `PepStatus` sorulur (beyan). Seçenekler Rehber'in üç kategorisi ve "yakını" durumudur.
+> **Ertelendi (12.10.2026, sahip kararı).** İlk sürümde KNSK yok; aşağıdaki tasarım, yeniden ele alındığında kullanılmak üzere duruyor.
+
+- **Karar 12.10.2026 — sorusuz.** Müşteriye "bakan mısınız" diye sorulmaz. Kimlik tespitinde zaten zorunlu olan `Occupation` (md. 6/1) yazılır; formda tek bir `PepStatus` seçimi vardır, **varsayılanı "Değil"**. Kuyumcu, mesleğe bakarak (belediye başkanı, milletvekili …) kendisi işaretler. Boş/"Değil" bırakılırsa fiş yine kapanır; hiçbir şey zorlanmaz. Bunun "makul tedbir" (Tebliğ 21 md. 4/1) için yeterli olduğu avukata sorulur. Seçenekler Rehber'in üç kategorisi ve "yakını" durumudur.
+- KNSK olmak yasak değildir; işlem yapılır. Sıradan müşteriden farkı yalnız aşağıdaki üç ek iştir (sahip onayı, bir cümle fon kaynağı notu, kartta işaret) ve yalnız yabancı ya da sahibin "yüksek riskli" dediği yerli KNSK'da uygulanır. Karttaki "yüksek risk" işareti kendiliğinden hiçbir şeyi engellemez; kartı açana "dikkat" gösterir — mevzuattaki "sıkı gözetim"in yazılımdaki karşılığı budur.
 - **Yabancı KNSK:** fiş işletme sahibinin onayı olmadan kapanmaz; "fon kaynağı" notu zorunludur; müşteri kalıcı "yüksek risk" etiketi alır (md. 4/3).
 - **Yerli KNSK:** risk değerlendirmesi işletme sahibine sorulur; "yüksek" seçilirse yabancıdaki kurallar uygulanır (md. 4/4).
 - `PepEndedAt` dolduktan sonra da kurallar en az 1 yıl sürer (md. 4/7).
@@ -440,12 +465,16 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
 
 ### 5. ŞİB desteği
 
+> **İptal (13.10.2026, sahip kararı).** Bildirimi kanun kuyumcuya bırakır, MASAK Online'dan elle gönderilir; yazılımın ayrı bir not ekranı tutması gerekmez. Eşleşme inceleme ekranı "aynı kişi" kararında ne yapılacağını ve son tarihi zaten söyler.
+
 - İşletme sahibine özel **"Şüpheli işlem notu"**: fiş(ler), müşteri, gözlem ve seçilen T-008 tipleri. MASAK Online formunun istediği alanları tek ekranda toplar; gönderimi kuyumcu yapar.
 - Gönderildiğinde tarih ve MASAK referans numarası kaydedilir.
-- Bu kayıtları **yalnız işletme sahibi rolü** görür; satıcı, stok sorumlusu ve impersonation oturumları göremez (md. 29). Müşteri ekranında, fişte ya da raporda iz bırakmaz.
+- Bu kayıtları **yalnız işletme sahibi rolü** görür; satıcı ve stok sorumlusu göremez (md. 29). Sahibin hesabına bürünülmüş destek oturumu sahibin gördüğünü görür — platform kaydı mağaza adına tutar; aydınlatma metni buna göre avukatça okunmalı. Müşteri ekranında, fişte ya da raporda iz bırakmaz.
 - Saklama 8 yıl (md. 46/2).
 
 ### 6. Saklama ve silme
+
+> **Şimdilik yapılmaz (13.10.2026, sahip kararı).** Sistem hiçbir kimlik kaydını silmez (müşteri silme yalnız gizler), bu yüzden 8 yıllık saklama bugünkü haliyle karşılanır. 8 yıl sonra silme ilk kez 2034'te gerekir; o zaman ele alınır.
 
 - Kimlik tespiti yapılmış müşterinin kimlik alanları ve ilgili fişler, **son işlem tarihinden itibaren 8 yıl** silinemez (md. 46/1). Silme talebi bu süre içinde reddedilir; gerekçe aydınlatma metninde yazar.
 - 8 yıl dolunca zamanlanmış iş kimlik alanlarını **anonimleştirir** (KVKK md. 7). Satış ve kasa kayıtları muhasebe için kalır, kişiyle bağı kopar.
@@ -453,10 +482,12 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
 
 ### 7. Güvenlik ve erişim
 
+> **Şimdilik yapılmaz (13.10.2026, sahip kararı).** Şifreleme ve görüntüleme kaydı kanunda sayılmaz (md. 12 yöntem vermez). Kimlik kaydını görme yalnız işletme sahibine açıktır (ibraz ekranı).
+
 KVKK md. 12 *"uygun güvenlik düzeyi"* ister ama yöntem saymaz. Asgari:
 
 - Kimlik alanlarını görme yetkisi rolle sınırlanır (işletme sahibi + atanan yönetici). Satıcı fişte yalnız "kimlik tamam ✓" görür.
-- Kimlik verisi log, izleme, hata raporu ve AI isteklerine **girmez** (yurt dışı aktarım).
+- Kimlik verisi log, izleme, hata raporu ve AI isteklerine **girmez** (yurt dışı aktarım). EF'in SQL parametrelerini log'a yazan hassas veri günlüğü varsayılan **kapalıdır**; yalnız Development'ta `Database__SensitiveDataLogging=true` (`.env`) ile açılır.
 
 Önerilen, zorunlu olmayan: kimlik alanlarının veritabanında şifrelenmesi ve kimlik verisinin kimler
 tarafından görüntülendiğinin kaydı. Bir veri ihlalinde "uygun güvenlik düzeyi" bunlarla savunulur.
@@ -466,9 +497,17 @@ tarafından görüntülendiğinin kaydı. Bir veri ihlalinde "uygun güvenlik d�
 - İşletme bazında düzenlenebilir aydınlatma metni; KuyumSmart md. 10'daki başlıklarla (veri sorumlusu, amaç, aktarım, yöntem ve hukuki sebep, haklar) şablon verir. Metnin sürümü tutulur.
 - Kimlik tespitinde metin müşteriye gösterilir, basılır ya da QR'la açılır. Hangi sürümün ne zaman gösterildiği müşteri kaydına yazılır (ispat için).
 - **Açık rıza kutusu yoktur** (2026/347).
+- **Uygulandı (13.10.2026, plan 2/4).** Metin `PrivacyNotice` sabitidir: **tek standart metin, yalnız Türkçe**; mağazanın unvanı ve adresi (fatura satıcı bloğundan) içine yazılır. Mağaza metni **düzenleyemez** — işletme bazında düzenleme ve QR ile açma yapılmadı. Sürümü `PrivacyNotice.Version`'dır ve her tespite yazılır; metin değişirse sürüm de değişir (eski sürümü gönderen pencere `Identification.Validation.DisclosureOutdated` alır).
+  - **Ekranda imza** yönteminde metin açık gelir (müşteri imzadan önce okur); kâğıt formda metin formun üstünde basılıdır, panel kapalı kalır. Metin görüntünün **alınabileceğini** söyler, zerrin sormaz: satıcı karar verir, aydınlatma rıza gibi görünmemelidir.
+  - **Metin avukata okutulacak.** `PrivacyNotice.cs` canlıya almadan önce bir avukata okutulmalıdır (hukuki sebep md. 5/2-a ve ç, saklama süresi, "yurt dışına aktarılmaz" cümlesi).
 - Mevcut "Pazarlama İzni (KVKK)" bayrağı ayrı bir konudur. Ticari elektronik ileti mevzuatına (6563 sayılı Kanun) tabidir ve bu belgede incelenmedi. Adındaki "(KVKK)" ifadesi gözden geçirilmelidir.
 
 ### 9. Denetim dışa aktarımı
+
+> **Yerine: ibraz ekranı (13.10.2026, sahip kararı).** Dışa aktarma yapılmaz. İşletme sahibi müşteri kartında o müşterinin kimlik kayıtlarını listeler, birini açınca alınan bilgiler ve imzalı formun fotoğrafı (ya da ekran imzası) görünür. Denetçiye bu gösterilir (md. 46 "istenince ibraz").
+
+- **Uygulandı (13.10.2026, plan 3/3).** Müşteri kartında "Kimlik kayıtları" sekmesi; arkasında `Identification` grubunun üç okuma ucu: kartın kayıtları, bir kayıt ve kayıtta tutulan bir dosya (imza ya da imzalı form, alınmışsa kimliğin ön ve arka yüzü — `VerificationFile`). Üçü **yalnız işletme sahibine** açıktır (`TenantAdminPolicy`): satıcı ve stok sorumlusu 403 alır ve sekmeyi görmez. Sahibin hesabına bürünülmüş (impersonation) destek oturumu sahibin gördüğünü görür (14.10.2026'da açıldı; öncesinde 403 alıyordu). Bir kayıt, tespit anındaki anlık kopyadan okunur — kartın bugünkü halinden değil. Liste ve detay hiçbir fotoğrafın baytını okumaz; her biri yalnız dosya ucundan iner; üç uç da `Cache-Control: no-store` ile döner (ortak sayaç telefonunun önbelleğinde kalmasın) ve veritabanından çıkıp doğrudan döner (depolama, CDN, log yok).
+  - **Kural.** Kimlik kayıtlarına tek giriş kartın kendisidir ve sekme yalnız müşteri kartında çıkar; bu yüzden kimliği alınmış bir müşteri **silinemez ve tedarikçiye çevrilemez** (`CounterpartyErrors.HasIdentification`). Kimliği hiç alınmamış kartta ikisi de serbesttir: rolü değiştirmek sahibin (ve stok sorumlusunun) kendi kararıdır, satıcı rolü zaten değiştiremez.
 
 Dönem ya da müşteri bazında, kimlik tespiti yapılmış işlemler, liste tarama sonuçları, yanlış eşleşme
 gerekçeleri ve KNSK kararları tek dosyada dışa aktarılır (md. 46 ibraz, md. 31). ŞİB kayıtları bu
@@ -484,7 +523,7 @@ Mevzuat istemediği ya da risk getirdiği için:
 - Ticari PEP veritabanı aboneliği.
 - MASAK'a otomatik bildirim (API yok).
 - Çip fotoğrafıyla otomatik yüz eşleştirme (biyometrik → özel nitelikli veri).
-- Kimlik görüntüsünü zorunlu tutmak (isteğe bağlı seçenektir, varsayılan kapalı).
+- Kimlik görüntüsünü zorunlu tutmak (her işlemde isteğe bağlıdır).
 - Bağlantılı işlem için sabit bir gün sayısı dayatmak (mevzuatta yok).
 - MASAK verisi için açık rıza ya da SMS onayı.
 - SMS OTP ile imzasız kimlik tespiti (md. 16 yalnız finansal kuruluşlar içindir; kuyumcuda imza zorunlu).
@@ -496,9 +535,22 @@ Mevzuat istemediği ya da risk getirdiği için:
 ## Açık sorular — sahip kararı
 
 Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
-bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır, varsayılan kapalı.
+bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır (13.10.2026: ayar yok, her işlemde satıcı dilerse ekler).
 
-Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak altı yorum:
+**Kararlaştırılanlar (12.10.2026) — dondurma listesi taraması, sistem işleyişi:**
+
+- **Tarama anı.** Sistem kişinin kim olduğunu bildiği her işlemde, işlem bitmeden tarar: müşteri kartı bağlı fiş kapanırken, kartın TC'si ya da adı kaydedilirken, fatura kesilmeden hemen önce. Fatura, **kapanmış** bir fişten kesilir (alıcı fişin müşteri kartıdır); fatura anı tek başına yetmez, çünkü o zaman satış çoktan olmuştur.
+- **Kartsız satış.** Kişi bilinmiyorsa bakılacak bir şey yoktur: tarama yapılmaz ve satış engellenmez. Tarama faturanın kesilip kesilmemesine bağlı değildir; yasak olan işlemin kendisidir (6415 md. 10) ve kimlik eşiği gibi bir **tutar alt sınırı yoktur**. Faturanın vergi tarafı ayrı bir konudur, bu belgenin kapsamı dışındadır.
+- **Zorunluluğun sınırı.** Mevzuat her satışta tarama istediğini yazmaz: Uyum Yön. md. 32/A-2 yalnız "tedbir" der, yöntem ve sıklık vermez. Kart bağlı fişte sessiz otomatik tarama bir **ürün kararıdır**; satıcıya hiçbir iş yüklemez ve kuyumcuyu bilmeden yasak bir işlemden korur. Asgari kapsam avukata sorulur (7).
+- **Eşleşme kuralı** yukarıda ([Eşleşme](#3-dondurma-listesi-taraması)): numara birebir, ad yalnız numarasız ve doğum tarihsiz 506 kayıtla.
+- **Karar yetkisi.** Eşleşmeyi yalnız `TenantAdmin` inceler (ŞİB gizliliği, md. 29; adli suç, 5549 md. 14). Stok sorumlusuna açma seçeneği reddedildi.
+- **Arka plan işi.** Günde bir kez (gece) liste yenilenir ve değişince açık ilişkisi olan müşteriler (cari bakiyesi sıfırdan farklı olanlar; sistemde emanet ve teslim edilmemiş iş kaydı yok) yeniden taranır — yapıldı; sıklık 12.10.2026'da 30 dakikadan güne indirildi (sahip kararı).
+- **MASAK'a ulaşılamazsa** satış engellenmez: son kayıtlı listeyle devam edilir, satıcı bir şey görmez, olay kaydedilir ve sahibe bildirilir. Bu *avukata sorulacak nokta* (4-b).
+- **Bildirim ayrımı.** Kimlik tespiti, liste taraması ve ŞİB üç ayrı şeydir. Kimlik: 370.000 TL ve üstü (bağlantılı işlemler toplanır) ya da şüphe. Liste taraması: tutar sınırı yok, yalnız bilinen kişide. ŞİB: yalnız şüphe olunca, tutar gözetmeksizin, bildirimi kuyumcu yapar. Eşiği aşan işlemin MASAK'a bildirimi diye bir yükümlülük yoktur.
+- **Uygulama sırası.** 1) liste taraması (yapıldı), 2) kimlik tespiti (yapıldı), 3) kimlik kaydını gösterme — ibraz (md. 46: kayıtlar istenince gösterilebilmeli). **Eski 3. ve 4. fazlar iptal** (sahip kararı, 13.10.2026: "over engineering ve gereksiz şeyler istemiyorum"): ŞİB notu ekranı, 8 yıl sonra silme işi, şifreleme, görüntüleme kaydı ve denetim dışa aktarımı yapılmaz; gerekçeleri aşağıda 5, 6, 7 ve 9. bölümlerin başında. Kimlik tespiti ilk sürümde **satış fişinde ve cari tahsilat/ödemede** istenir; toptancıdan mal alışı (kanunun "işlem tutarı" tarifine girse de) sonraya kalır; başkası adına işlemde ikinci kişinin kimliği ve vekâletname (md. 14/2, 17) de sonraya kalır (sahip kararları, 12.10.2026). **KNSK şimdilik yapılmıyor** (sahip kararı, 12.10.2026): ilk sürümü sade tutmak için. KNSK için "makul tedbir" yükümlülüğü (Tebliğ 21 md. 4/1) yürürlükte; canlıya almadan önce yeniden ele alınır, tasarımı aşağıda ("4. KNSK") hazır durur. Liste ilk: cezası en ağır (6415 md. 15, hapis), 25.02.2025'ten beri yürürlükte, mevcut `NationalId` ile çalışır ve satıcıya yeni ekran gerektirmez.
+- **İzlenecek.** Mart 2026'da hazırlanan 6415 değişikliği taslağı, BMGK kararlarına dayalı geçici dondurma yetkisini Hazine ve Maliye Bakanlığı'na vermeyi öneriyor (FATF 5. tur). 12.10.2026'da kanunlaştığına dair bir şey bulunamadı. Çıkarsa listenin yayım şekli değişebilir; liste kaynağı bu yüzden tek bir arayüzün arkasında tutulur.
+
+Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak yedi yorum:
 
 1. Kuyumcu carisinin "sürekli iş ilişkisi" sayılmadığı.
 2. Takas fişinde işlem tutarının iki taraftan büyüğü olarak alınması.
@@ -506,6 +558,7 @@ Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak altı yorum:
 4. Yasaklı listesindeki gecikme: (a) Gazete ile MASAK sitesi arasındaki, bizim dışımızdaki sürenin kuyumcuya yüklenmemesi (6415 md. 15/1 "ihmal veya gecikme"); (b) MASAK'ın sitesine ulaşılamadığında satışa izin verilmesi ve eski yerel listeyle yapılan taramanın "devamlı izleme" için yeterli sayılması.
 5. Uyum Yön. md. 32/A-2'deki *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"*nin kapsamı: ilişkisi kapanmış (cari, emanet ve açık işi olmayan) eski müşterilerin liste değişince yeniden taranmasını zorunlu saymıyoruz; gerekçe 6415 md. 12/3 ve 13/1'in yalnız elde malvarlığı ya da alacak-borç bulunan kişiyi konu alması ve kuyumcuda sürekli iş ilişkisi bulunmamasıdır.
 6. MASAK Genel Tebliği Sıra No: 34'ün (23.09.2026) kuyumcuya uygulanması. Tebliğ yükümlüyü Tedbirler Yön. md. 4'te sayılanlar olarak tanımlar (md. 3) ve kuyumcu md. 4/1-k'dadır; tebliğ kuyumcuyu ayrıca anmaz, bildirim için gün sayısı ve kanal yazmaz, yalnız *"ivedilikle"* der. Okuma: A bölümü eşleşmesinde işlem ertelenir ve MASAK'a derhal bildirilir; kanal (MASAK Online ŞİB mi, başka bir yol mu) ve "ivedilikle"nin pratikte ne kadar olduğu MASAK'a ya da avukata sorulur.
+7. Dondurma listesi taramasının asgari kapsamı: kart bağlı fişte (ve kartın TC'si kaydedilirken, fatura öncesinde) otomatik tarama yeterli sayılır mı, yoksa kartsız satış da bir tedbir gerektirir mi. Ayrıca 5549 md. 4/1'in *yapılmaya teşebbüs edilen* işlemi kapsadığı ve listedeki kişiyle gerçek eşleşmede ŞİB'in (T-008-3.6, SK-35) bu yüzden gerektiği: kanunun resmî metni bu belgeyi yazarken PDF olarak okunamadı, ifade ikincil bir özetten alındı.
 
 ---
 

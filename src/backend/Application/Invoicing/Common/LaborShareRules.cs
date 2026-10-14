@@ -12,8 +12,20 @@ namespace KuyumSmart.Application.Invoicing.Common;
 internal static class LaborShareRules
 {
     /// <summary>
-    /// A share, when one is given, is strictly between 0 and 100 — at 0 there is no workmanship to charge VAT on, at 100
-    /// no metal — and to the hundredth, as it is stored.
+    /// The most a share may be, in percent. The VAT on an invoice comes out of the share, so a share typed too high is
+    /// VAT the shop pays out of its own pocket — and the shop's own share is applied to every online order with nobody
+    /// looking. The screens warn well before this (<c>HIGH_LABOR_SHARE</c> in the client's <c>labor-share.ts</c>) and
+    /// refuse beyond it.
+    /// </summary>
+    /// <remarks>
+    /// A rule of the input and not of the plan: <c>SpecialBasePlan</c> still takes any share strictly between 0 and
+    /// 100, so an invoice already cut, or a share stored before this ceiling, is never refused when it is read back.
+    /// </remarks>
+    public const decimal MaxPercent = 30m;
+
+    /// <summary>
+    /// A share, when one is given, is above 0 — at 0 there is no workmanship to charge VAT on — and no more than
+    /// <see cref="MaxPercent"/>, and to the hundredth, as it is stored.
     /// </summary>
     /// <remarks>
     /// <b>None given passes.</b> A shop may leave its share unset and a fiş's dialog may leave it to the shop's own;
@@ -24,7 +36,8 @@ internal static class LaborShareRules
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
     ) =>
-        rule.ExclusiveBetween(0m, 100m)
+        rule.GreaterThan(0m)
+            .LessThanOrEqualTo(MaxPercent)
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.LaborSharePercent"]);
 }

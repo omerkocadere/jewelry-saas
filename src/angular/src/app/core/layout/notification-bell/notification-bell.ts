@@ -109,6 +109,22 @@ function readingOf({ type, payload, referenceId }: NotificationDto, t: Translate
         actor: null,
         target: [['/admin/invoicing']],
       };
+    case 'ComplianceReview':
+      return {
+        title,
+        icon: 'pi pi-shield text-accent-warn',
+        detail: t('notification.compliance.review'),
+        actor: null,
+        target: [['/admin/compliance', String(payload.matchId)]],
+      };
+    case 'ComplianceListUnavailable':
+      return {
+        title,
+        icon: 'pi pi-exclamation-triangle text-accent-warn',
+        detail: t('notification.compliance.listUnavailable'),
+        actor: null,
+        target: [['/admin/compliance']],
+      };
     default:
       // Exhaustiveness check - TypeScript will error if a new kind is added.
       payload satisfies never;

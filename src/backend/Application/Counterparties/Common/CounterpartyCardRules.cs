@@ -8,19 +8,24 @@ namespace KuyumSmart.Application.Counterparties.Common;
 /// copy that drifted would be the one letting a 300-character name reach a <c>nvarchar(200)</c>
 /// column — a 500 the counter cannot act on, instead of a field error it can.
 /// </remarks>
-internal interface ICounterpartyCardFields
+internal interface ICounterpartyCardFields : ICounterpartyIdentityFields
 {
-    string FullName { get; }
     CounterpartyType Type { get; }
     CounterpartyRole Role { get; }
     string? PhoneNumber { get; }
     string? Email { get; }
+    string? Notes { get; }
+}
+
+/// <summary>The part of a card that says who it is — written by the card's own commands and by an identification.</summary>
+internal interface ICounterpartyIdentityFields
+{
+    string FullName { get; }
     string? NationalId { get; }
     string? TaxNumber { get; }
     string? TaxOffice { get; }
     string? Address { get; }
     string? City { get; }
-    string? Notes { get; }
 }
 
 internal static class CounterpartyCardRules
@@ -29,7 +34,7 @@ internal static class CounterpartyCardRules
     public static void ApplyCounterpartyCardRules<T>(this AbstractValidator<T> validator, ILocalizer localizer)
         where T : ICounterpartyCardFields
     {
-        validator.RuleFor(x => x.FullName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.FullName"]);
+        validator.ApplyCounterpartyIdentityRules(localizer);
 
         validator.RuleFor(x => x.Type).IsInEnum().WithName(localizer["PropertyName.Type"]);
 
@@ -54,6 +59,15 @@ internal static class CounterpartyCardRules
             .When(x => !string.IsNullOrWhiteSpace(x.Email))
             .WithName(localizer["PropertyName.Email"]);
 
+        validator.RuleFor(x => x.Notes).MaximumLength(2000).WithName(localizer["PropertyName.Notes"]);
+    }
+
+    /// <summary>The rules of the identity fields. Lengths mirror <c>CounterpartyConfiguration</c> exactly.</summary>
+    public static void ApplyCounterpartyIdentityRules<T>(this AbstractValidator<T> validator, ILocalizer localizer)
+        where T : ICounterpartyIdentityFields
+    {
+        validator.RuleFor(x => x.FullName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.FullName"]);
+
         // TC Kimlik No is exactly eleven digits. A foreign customer leaves it blank — a passport
         // number belongs in the notes, not in a column the invoice layer will read as a TCKN.
         validator
@@ -66,6 +80,5 @@ internal static class CounterpartyCardRules
         validator.RuleFor(x => x.TaxOffice).MaximumLength(100).WithName(localizer["PropertyName.TaxOffice"]);
         validator.RuleFor(x => x.Address).MaximumLength(500).WithName(localizer["PropertyName.Address"]);
         validator.RuleFor(x => x.City).MaximumLength(100).WithName(localizer["PropertyName.City"]);
-        validator.RuleFor(x => x.Notes).MaximumLength(2000).WithName(localizer["PropertyName.Notes"]);
     }
 }

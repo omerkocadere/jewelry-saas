@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -138,6 +139,14 @@ public sealed record SaleDocumentListItemDto(
 /// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
 /// invoice to show nor one to issue.
 /// </param>
+/// <param name="IdentityVerified">
+/// Whether the customer was identified for this fiş (kimlik tespiti). Only that — never what was recorded: the identity
+/// itself is the owner's to read, from the customer's card.
+/// </param>
+/// <param name="LinkedAnswer">
+/// The seller's answer when earlier fişler of the customer reached the threshold together with this one; <c>null</c> when
+/// they were not asked.
+/// </param>
 public sealed record SaleDocumentDto(
     int Id,
     string DocumentNo,
@@ -167,7 +176,9 @@ public sealed record SaleDocumentDto(
     DateTimeOffset? CancelledAt,
     string? CancelledByFullName,
     IReadOnlyList<LegDto> Legs,
-    SaleInvoiceBadgeDto? Invoice
+    SaleInvoiceBadgeDto? Invoice,
+    bool IdentityVerified,
+    LinkedAnswer? LinkedAnswer
 );
 
 /// <summary>
@@ -274,7 +285,13 @@ public sealed record VaultRailTakingsDto(int VaultId, DisplayCurrency Currency, 
 /// A product row is split by register because a gold ring, a silver bracelet and a watch are three
 /// different questions; one "Ürün" row adding their has would add grams of two metals.
 /// </remarks>
-public sealed record GoodsRowDto(GoodsKind Kind, SettlementUnit? FineUnit, int LineCount, decimal Amount, decimal? Fine);
+public sealed record GoodsRowDto(
+    GoodsKind Kind,
+    SettlementUnit? FineUnit,
+    int LineCount,
+    decimal Amount,
+    decimal? Fine
+);
 
 /// <summary>One direction of goods over a period: everything sold, or everything bought.</summary>
 /// <param name="Fine">

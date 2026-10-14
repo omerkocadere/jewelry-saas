@@ -129,12 +129,15 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 `ModuleGateEndpointFilter` to each group whose module is not `None`: a tenant request whose plan lacks
 the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes, and so
 does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot refuse a signed-in one). The
-filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — every
-module for a VIP, plan or none — so the screens and the wire cannot disagree. Set
+filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — the
+plan's modules, and **a VIP's are its plan's too**: VIP lifts what the subscription restricts (the access
+level), never what the plan includes — so the screens and the wire cannot disagree. Set
 `None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
 platform tooling) and for the invoicing settings, which both modules share; name `Marketplace` for the
-online orders. A new module needs its "not enabled" error in `ModuleAccess.NotEnabled` — a test fails
-until it has one. Never check modules inside a handler.
+online orders. `Stores` is `None` for its reads only (a user cannot be created without choosing a store); its
+writes sit in a sub-group behind their own `ModuleGateEndpointFilter(Core)`. A new module needs its
+"not enabled" error in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside
+a handler.
 
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
 

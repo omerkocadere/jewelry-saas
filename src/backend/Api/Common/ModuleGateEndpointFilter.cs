@@ -14,7 +14,7 @@ namespace KuyumSmart.Api.Common;
 /// <remarks>
 /// <para>Reads the cached subscription status (<see cref="ISubscriptionStatusService"/>), so it costs no database
 /// round-trip, and asks it the one question the menu asks too (<see cref="SubscriptionStatusDto.EffectiveModules"/>):
-/// a VIP shop opens every module, plan or none. A request with no shop — a platform admin, an anonymous scan — has no
+/// the plan's modules, a VIP shop's too. A request with no shop — a platform admin, an anonymous scan — has no
 /// plan to check and is left to the endpoint's own policy.</para>
 /// <para>So is an endpoint open to anyone (<see cref="IAllowAnonymous"/>), such as a product's public QR page: it answers
 /// a stranger with no session, so refusing a signed-in caller for its own shop's plan would only refuse what the same
@@ -32,7 +32,9 @@ public sealed class ModuleGateEndpointFilter(TenantModules module) : IEndpointFi
         if (services.GetRequiredService<ICurrentUser>().TenantId is not { } tenantId)
             return await next(context);
 
-        var status = await services.GetRequiredService<ISubscriptionStatusService>().GetStatusAsync(tenantId, http.RequestAborted);
+        var status = await services
+            .GetRequiredService<ISubscriptionStatusService>()
+            .GetStatusAsync(tenantId, http.RequestAborted);
 
         return status.EffectiveModules().Contains(module)
             ? await next(context)

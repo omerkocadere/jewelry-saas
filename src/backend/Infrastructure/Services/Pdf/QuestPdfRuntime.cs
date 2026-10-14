@@ -11,6 +11,11 @@ namespace KuyumSmart.Infrastructure.Services.Pdf;
 /// that arrived without them failed every request — POS, stock and sales — over a label printer.
 /// Here the same failure surfaces only where a PDF is asked for, is logged with QuestPDF's own
 /// diagnosis, and shows on <c>/healthz</c> through <see cref="QuestPdfHealthCheck"/>.
+/// <para>
+/// Since QuestPDF 2026.9.0 system fonts are off by default and a missing family stops the document
+/// instead of being replaced. Labels and demo invoices are set in Arial, which is the host's own font
+/// (Arial cannot be redistributed with the app), so system fonts are switched back on here.
+/// </para>
 /// </remarks>
 internal static class QuestPdfRuntime
 {
@@ -32,6 +37,7 @@ internal static class QuestPdfRuntime
                 return;
 
             QuestPDF.Settings.License = LicenseType.Community;
+            QuestPDF.Settings.UseSystemFonts = true;
             _ready = true;
         }
     }

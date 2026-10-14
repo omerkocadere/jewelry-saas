@@ -1,20 +1,21 @@
+using KuyumSmart.Application.Compliance.Identification;
+using KuyumSmart.Application.Counterparties.CreateCounterparty;
+using KuyumSmart.Application.Counterparties.GetCounterparties;
+using KuyumSmart.Application.Counterparties.GetCounterpartyById;
+using KuyumSmart.Application.Counterparties.SearchCounterparties;
+using KuyumSmart.Application.Counterparties.UpdateCounterparty;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CurrentAccounts.GetBalances;
 using KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
 using KuyumSmart.Application.CurrentAccounts.GetCreditStanding;
 using KuyumSmart.Application.CurrentAccounts.GetEntries;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
-using KuyumSmart.Application.Counterparties.CreateCounterparty;
-using KuyumSmart.Application.Counterparties.GetCounterpartyById;
-using KuyumSmart.Application.Counterparties.GetCounterparties;
-using KuyumSmart.Application.Counterparties.SearchCounterparties;
-using KuyumSmart.Application.Counterparties.UpdateCounterparty;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -23,6 +24,7 @@ using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using AppRoles = KuyumSmart.Domain.Common.Roles;
 
 namespace KuyumSmart.Tests.Counterparties;
@@ -55,9 +57,21 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
 
     private sealed record Shop(int StoreId, int KasaId, int WorkshopId, int CounterpartyId)
     {
-        public FakeCurrentUser Seller { get; } = new() { Role = AppRoles.StoreStaff, StoreId = StoreId, UserId = 7 };
+        public FakeCurrentUser Seller { get; } =
+            new()
+            {
+                Role = AppRoles.StoreStaff,
+                StoreId = StoreId,
+                UserId = 7,
+            };
 
-        public FakeCurrentUser Officer { get; } = new() { Role = AppRoles.StockOfficer, StoreId = StoreId, UserId = 8 };
+        public FakeCurrentUser Officer { get; } =
+            new()
+            {
+                Role = AppRoles.StockOfficer,
+                StoreId = StoreId,
+                UserId = 8,
+            };
     }
 
     public Task InitializeAsync() => ClearAsync();
@@ -113,7 +127,12 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 Type = CounterpartyType.Corporate,
                 Role = CounterpartyRole.Workshop,
             };
-            var counterparty = new Counterparty { TenantId = Tenant, FullName = "Mehmet Demir", Type = CounterpartyType.Individual };
+            var counterparty = new Counterparty
+            {
+                TenantId = Tenant,
+                FullName = "Mehmet Demir",
+                Type = CounterpartyType.Individual,
+            };
             db.Counterparties.AddRange(workshop, counterparty);
             await db.SaveChangesAsync();
 
@@ -137,12 +156,22 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 db,
                 Owner,
                 new VaultPosting(db),
-                new FixedTimeProvider(Morning)
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing()
             ).Handle(
                 new RecordStockPurchaseCommand(
                     shop.WorkshopId,
                     shop.KasaId,
-                    [new(Karat.Karat14, 1_200m, 0.040m, SettlementUnit.PureGoldGram, PieceCount: null, Description: null)],
+                    [
+                        new(
+                            Karat.Karat14,
+                            1_200m,
+                            0.040m,
+                            SettlementUnit.PureGoldGram,
+                            PieceCount: null,
+                            Description: null
+                        ),
+                    ],
                     OccurredAt: null,
                     Notes: null
                 ),
@@ -169,7 +198,15 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         int cardId,
         LedgerDirection direction
     ) =>
-        new PostCurrentAccountEntryCommandHandler(db, asUser, new VaultPosting(db), new FixedTimeProvider(Morning)).Handle(
+        new PostCurrentAccountEntryCommandHandler(
+            db,
+            asUser,
+            new VaultPosting(db),
+            new FixedTimeProvider(Morning),
+            FakeScreening.Passing(),
+            new LiraValuation(new StubExchangeRateService(null)),
+            IdentificationGates.For(db, new FixedTimeProvider(Morning))
+        ).Handle(
             new PostCurrentAccountEntryCommand(
                 cardId,
                 SettlementUnit.TRY,
@@ -224,10 +261,11 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
 
         await using var asSeller = fixture.CreateContext(shop.Seller);
 
-        var card = await new GetCounterpartyByIdQueryHandler(asSeller, shop.Seller, new FixedTimeProvider(Morning)).Handle(
-            new GetCounterpartyByIdQuery(shop.WorkshopId),
-            CancellationToken.None
-        );
+        var card = await new GetCounterpartyByIdQueryHandler(
+            asSeller,
+            shop.Seller,
+            new FixedTimeProvider(Morning)
+        ).Handle(new GetCounterpartyByIdQuery(shop.WorkshopId), CancellationToken.None);
         var entries = await new GetCurrentAccountEntriesQueryHandler(
             asSeller,
             shop.Seller,
@@ -256,10 +294,11 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         // The same four as the owner: the card is there, and so is the 750 g.
         await using var asOwner = fixture.CreateContext(Owner);
 
-        var ownersCard = await new GetCounterpartyByIdQueryHandler(asOwner, Owner, new FixedTimeProvider(Morning)).Handle(
-            new GetCounterpartyByIdQuery(shop.WorkshopId),
-            CancellationToken.None
-        );
+        var ownersCard = await new GetCounterpartyByIdQueryHandler(
+            asOwner,
+            Owner,
+            new FixedTimeProvider(Morning)
+        ).Handle(new GetCounterpartyByIdQuery(shop.WorkshopId), CancellationToken.None);
         var ownersStatement = await StatementLoader.LoadAsync(
             asOwner,
             Owner,
@@ -274,10 +313,11 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         Assert.Equal(-750.00m, ownersStatement.Value.Statement.ClosingBalance);
 
         // And the customer's own card is the seller's to read, as it always was.
-        var counterpartiesCard = await new GetCounterpartyByIdQueryHandler(asSeller, shop.Seller, new FixedTimeProvider(Morning)).Handle(
-            new GetCounterpartyByIdQuery(shop.CounterpartyId),
-            CancellationToken.None
-        );
+        var counterpartiesCard = await new GetCounterpartyByIdQueryHandler(
+            asSeller,
+            shop.Seller,
+            new FixedTimeProvider(Morning)
+        ).Handle(new GetCounterpartyByIdQuery(shop.CounterpartyId), CancellationToken.None);
 
         Assert.Equal(CounterpartyRole.Customer, counterpartiesCard.Value.Role);
     }
@@ -334,7 +374,10 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 asSeller,
                 shop.Seller,
                 new VaultPosting(asSeller),
-                new FixedTimeProvider(Morning)
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing(),
+                new LiraValuation(new StubExchangeRateService(null)),
+                IdentificationGates.For(asSeller, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
                     shop.WorkshopId,
@@ -350,46 +393,60 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             );
             Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, posted.Error.Code);
 
-            var created = await new CreateCounterpartyCommandHandler(asSeller, shop.Seller, new FixedTimeProvider(Morning)).Handle(
-                Card("Yeni Atölye", CounterpartyRole.Workshop),
-                CancellationToken.None
-            );
+            var created = await new CreateCounterpartyCommandHandler(
+                asSeller,
+                shop.Seller,
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing(),
+                NullLogger<CreateCounterpartyCommandHandler>.Instance
+            ).Handle(Card("Yeni Atölye", CounterpartyRole.Workshop), CancellationToken.None);
             Assert.Equal(CounterpartyErrors.RoleIsSupervised.Code, created.Error.Code);
 
             // A seller may still add the customer in front of them.
-            var counterparty = await new CreateCounterpartyCommandHandler(asSeller, shop.Seller, new FixedTimeProvider(Morning)).Handle(
-                Card("Ayşe Yılmaz", CounterpartyRole.Customer),
-                CancellationToken.None
-            );
+            var counterparty = await new CreateCounterpartyCommandHandler(
+                asSeller,
+                shop.Seller,
+                new FixedTimeProvider(Morning),
+                FakeScreening.Passing(),
+                NullLogger<CreateCounterpartyCommandHandler>.Instance
+            ).Handle(Card("Ayşe Yılmaz", CounterpartyRole.Customer), CancellationToken.None);
             Assert.True(counterparty.IsSuccess, counterparty.IsFailure ? counterparty.Error.Code : null);
 
-            var promoted = await new UpdateCounterpartyCommandHandler(asSeller, shop.Seller).Handle(
-                Edit(shop.CounterpartyId, "Mehmet Demir", CounterpartyRole.Wholesaler),
-                CancellationToken.None
-            );
+            var promoted = await new UpdateCounterpartyCommandHandler(
+                asSeller,
+                shop.Seller,
+                FakeScreening.Passing(),
+                NullLogger<UpdateCounterpartyCommandHandler>.Instance
+            ).Handle(Edit(shop.CounterpartyId, "Mehmet Demir", CounterpartyRole.Wholesaler), CancellationToken.None);
             Assert.Equal(CounterpartyErrors.RoleIsSupervised.Code, promoted.Error.Code);
 
             // The workshop's card is not there for a seller to edit at all.
-            var edited = await new UpdateCounterpartyCommandHandler(asSeller, shop.Seller).Handle(
-                Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Workshop),
-                CancellationToken.None
-            );
+            var edited = await new UpdateCounterpartyCommandHandler(
+                asSeller,
+                shop.Seller,
+                FakeScreening.Passing(),
+                NullLogger<UpdateCounterpartyCommandHandler>.Instance
+            ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Workshop), CancellationToken.None);
             Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, edited.Error.Code);
         }
 
         await using var asOwner = fixture.CreateContext(Owner);
 
         // Between the two supplier roles nothing is published.
-        var relabelled = await new UpdateCounterpartyCommandHandler(asOwner, Owner).Handle(
-            Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Wholesaler),
-            CancellationToken.None
-        );
+        var relabelled = await new UpdateCounterpartyCommandHandler(
+            asOwner,
+            Owner,
+            FakeScreening.Passing(),
+            NullLogger<UpdateCounterpartyCommandHandler>.Instance
+        ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Wholesaler), CancellationToken.None);
         Assert.True(relabelled.IsSuccess, relabelled.IsFailure ? relabelled.Error.Code : null);
 
-        var demoted = await new UpdateCounterpartyCommandHandler(asOwner, Owner).Handle(
-            Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Customer),
-            CancellationToken.None
-        );
+        var demoted = await new UpdateCounterpartyCommandHandler(
+            asOwner,
+            Owner,
+            FakeScreening.Passing(),
+            NullLogger<UpdateCounterpartyCommandHandler>.Instance
+        ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Customer), CancellationToken.None);
         Assert.Equal(CounterpartyErrors.RoleLockedByPurchases.Code, demoted.Error.Code);
     }
 

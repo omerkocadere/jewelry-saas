@@ -286,8 +286,9 @@ describe('InvoicingSettings', () => {
   /**
    * The share typed through the box PrimeNG draws, not written to the field. A bound handed to that
    * box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the bound and
-   * the form is told the bound. Here that was the shop's rule saved at 99,99 % by an owner who typed
-   * 150, and at 0,01 % by one who typed 0 — the share every online order's invoice is then split by.
+   * the form is told the bound. Here that was the shop's rule saved at the bound by an owner who typed
+   * 150 (then the bound, now 30 %), and at 0,01 % by one who typed 0 — the share every online order's
+   * invoice is then split by.
    */
   describe('a share typed in the box itself', () => {
     /** The share's box as PrimeNG drew it, and the rule card's own "Kaydet". */
@@ -304,7 +305,8 @@ describe('InvoicingSettings', () => {
 
     /** A figure the rule cannot be, as it stays in the box, and the bound the owner is told. */
     const REFUSED = [
-      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 99.99'],
+      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 30'],
+      ['35', 35, '35 %', 'invoicing.rule.laborShare <= 30'],
       ['0', 0, '0 %', 'invoicing.rule.laborShare >= 0.01'],
     ] as const;
 
@@ -330,13 +332,70 @@ describe('InvoicingSettings', () => {
       const { update, settle, el } = await render(['Core', 'Marketplace']);
       const typed = numberBox(shareInput(el));
 
-      typed.type('35');
+      typed.type('25');
       typed.leave();
       saveButton(el).click();
       await settle();
 
       expect(update).toHaveBeenCalledOnce();
-      expect(update.mock.calls[0][0].laborSharePercent).toBe(35);
+      expect(update.mock.calls[0][0].laborSharePercent).toBe(25);
+    });
+
+    it('saves a share at the ceiling itself', async () => {
+      const { update, settle, el } = await render(['Core', 'Marketplace']);
+      const typed = numberBox(shareInput(el));
+
+      typed.type('30');
+      typed.leave();
+      saveButton(el).click();
+      await settle();
+
+      expect(update).toHaveBeenCalledOnce();
+      expect(update.mock.calls[0][0].laborSharePercent).toBe(30);
+    });
+
+    describe('a share worth a second look', () => {
+      const warning = (el: HTMLElement) => el.querySelector('[data-testid="labor-share-high"]');
+
+      it.each(['25', '30'])(
+        'asks the owner to check %s, and still lets it be saved',
+        async (keys) => {
+          const { update, settle, el } = await render(['Core', 'Marketplace']);
+          const typed = numberBox(shareInput(el));
+
+          typed.type(keys);
+          await settle();
+          expect(warning(el)).not.toBeNull();
+
+          typed.leave();
+          saveButton(el).click();
+          await settle();
+
+          expect(update).toHaveBeenCalledOnce();
+          expect(update.mock.calls[0][0].laborSharePercent).toBe(Number(keys));
+        },
+      );
+
+      it.each(['5', '20'])('says nothing about %s', async (keys) => {
+        const { settle, el } = await render(['Core', 'Marketplace']);
+
+        numberBox(shareInput(el)).type(keys);
+        await settle();
+
+        expect(warning(el)).toBeNull();
+      });
+
+      it('leaves a share over the ceiling to its error and does not warn as well', async () => {
+        const { settle, el } = await render(['Core', 'Marketplace']);
+        const typed = numberBox(shareInput(el));
+
+        typed.type('35');
+        typed.leave();
+        await settle();
+
+        expect(warning(el)).toBeNull();
+        expect(el.textContent).toContain('invoicing.rule.laborShare <= 30');
+      });
     });
 
     it('still keeps a minus sign out of the box', async () => {

@@ -668,6 +668,393 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("CardCommissionRates");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BirthDate")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BirthPlace")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FatherName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("IdentityText")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MotherName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Organization")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OtherNames")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OtherNationality")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Section")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SourceNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceNumber")
+                        .IsUnique();
+
+                    b.ToTable("FreezeListEntries");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListMatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CardFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DecidedByFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntryBirthDate")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EntryBirthPlace")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntryDecision")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EntryFatherName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EntryFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("EntryFullName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntryIdentityText")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EntryMotherName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EntryNationality")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EntryOrganization")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntryOtherNames")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EntrySection")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EntrySourceNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("TenantId", "Status", "Created");
+
+                    b.HasIndex("TenantId", "CounterpartyId", "EntryFingerprint", "CardFingerprint")
+                        .IsUnique();
+
+                    b.ToTable("FreezeListMatches");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListScreening", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Held")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ListWasStale")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("ScreenedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Trigger")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("VersionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("VersionId");
+
+                    b.HasIndex("TenantId", "CounterpartyId", "ScreenedAt");
+
+                    b.ToTable("FreezeListScreenings");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LastConfirmedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("LastRescannedVersionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastRescannedVersionId");
+
+                    b.ToTable("FreezeListStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ConsecutiveFailures = 0
+                        });
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("DomesticCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ForeignRequestCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnSecurityCouncilCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WeaponsOfMassDestructionCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FreezeListVersions");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.IdentityVerification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CurrentAccountEntryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DisclosureVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<byte[]>("DocumentBack")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DocumentBackContentType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<byte[]>("DocumentFront")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DocumentFrontContentType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<byte[]>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("EvidenceContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SaleDocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("VerifiedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("VerifiedByFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("VerifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("TenantId", "CounterpartyId", "VerifiedAt");
+
+                    b.ToTable("IdentityVerifications");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Counterparties.Counterparty", b =>
                 {
                     b.Property<int>("Id")
@@ -675,6 +1062,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActivitySubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Address")
                         .HasMaxLength(500)
@@ -746,8 +1137,89 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<string>("TradeRegistryNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<int>("Type")
                         .HasColumnType("int");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Identity", "KuyumSmart.Domain.Counterparties.Counterparty.Identity#IdentityDetails", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<DateOnly?>("BirthDate")
+                                .HasColumnType("date");
+
+                            b1.Property<string>("BirthPlace")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<string>("DocumentNumber")
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)");
+
+                            b1.Property<int?>("DocumentType")
+                                .HasColumnType("int");
+
+                            b1.Property<bool>("IsForeignNational")
+                                .HasColumnType("bit");
+
+                            b1.Property<string>("Nationality")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<string>("Occupation")
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Representative", "KuyumSmart.Domain.Counterparties.Counterparty.Representative#RepresentativeIdentity", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Address")
+                                .HasMaxLength(500)
+                                .HasColumnType("nvarchar(500)");
+
+                            b1.Property<string>("FullName")
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)");
+
+                            b1.Property<string>("NationalId")
+                                .HasMaxLength(11)
+                                .HasColumnType("nvarchar(11)");
+
+                            b1.ComplexProperty(typeof(Dictionary<string, object>), "Details", "KuyumSmart.Domain.Counterparties.Counterparty.Representative#RepresentativeIdentity.Details#IdentityDetails", b2 =>
+                                {
+                                    b2.IsRequired();
+
+                                    b2.Property<DateOnly?>("BirthDate")
+                                        .HasColumnType("date");
+
+                                    b2.Property<string>("BirthPlace")
+                                        .HasMaxLength(100)
+                                        .HasColumnType("nvarchar(100)");
+
+                                    b2.Property<string>("DocumentNumber")
+                                        .HasMaxLength(50)
+                                        .HasColumnType("nvarchar(50)");
+
+                                    b2.Property<int?>("DocumentType")
+                                        .HasColumnType("int");
+
+                                    b2.Property<bool>("IsForeignNational")
+                                        .HasColumnType("bit");
+
+                                    b2.Property<string>("Nationality")
+                                        .HasMaxLength(100)
+                                        .HasColumnType("nvarchar(100)");
+
+                                    b2.Property<string>("Occupation")
+                                        .HasMaxLength(200)
+                                        .HasColumnType("nvarchar(200)");
+                                });
+                        });
 
                     b.HasKey("Id");
 
@@ -1132,10 +1604,20 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("EntryType")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("IdentificationAmountTry")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("IdentityVerificationId")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LinkedAnswer")
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("OccurredAt")
@@ -1157,6 +1639,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IdentityVerificationId");
 
                     b.HasIndex("TenantId");
 
@@ -2479,6 +2963,20 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("IdentificationAmountTry")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("IdentificationSide")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("IdentificationThresholdTry")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("IdentityVerificationId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsProfitUncomputed")
                         .HasColumnType("bit");
 
@@ -2495,6 +2993,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LinkedAnswer")
                         .HasColumnType("int");
 
                     b.Property<string>("Notes")
@@ -2560,10 +3061,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("CounterpartyId");
 
-                    b.HasIndex("StoreId");
+                    b.HasIndex("IdentityVerificationId");
 
-                    b.HasIndex("TenantId", "CounterpartyId")
-                        .HasFilter("[CounterpartyId] IS NOT NULL");
+                    b.HasIndex("StoreId");
 
                     b.HasIndex("TenantId", "DocumentNo")
                         .IsUnique();
@@ -2577,6 +3077,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[RateLockId] IS NOT NULL");
 
                     b.HasIndex("VaultId", "OccurredAt");
+
+                    b.HasIndex("TenantId", "CounterpartyId", "OccurredAt")
+                        .HasFilter("[CounterpartyId] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CounterpartyId", "OccurredAt"), new[] { "Status", "IdentificationSide", "IdentificationAmountTry", "IdentityVerificationId", "DocumentNo" });
 
                     b.ToTable("SaleDocuments");
                 });
@@ -4569,6 +5074,46 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListMatch", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListScreening", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Compliance.FreezeListVersion", null)
+                        .WithMany()
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListStatus", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Compliance.FreezeListVersion", null)
+                        .WithMany()
+                        .HasForeignKey("LastRescannedVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Compliance.IdentityVerification", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Counterparties.CounterpartyMeasurement", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
@@ -4645,6 +5190,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("CurrentAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Compliance.IdentityVerification", null)
+                        .WithMany()
+                        .HasForeignKey("IdentityVerificationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
@@ -4782,6 +5332,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
                         .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KuyumSmart.Domain.Compliance.IdentityVerification", null)
+                        .WithMany()
+                        .HasForeignKey("IdentityVerificationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", null)

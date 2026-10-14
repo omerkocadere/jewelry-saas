@@ -624,8 +624,10 @@
 />
 
 <!-- Quick cash sale, or on to the till. `priced` is whether the server priced the piece at all — it
-     says "no price" itself now, so nothing here reads a zero as one. -->
-@if (product(); as p) {
+     says "no price" itself now, so nothing here reads a zero as one. Mounted only beside a "Sat"
+     button that can be pressed: the dialog reads the drawers as it is created, so they are in
+     before the press and its first frame is its last. -->
+@if (canQuickSell() && product(); as p) {
   <app-quick-sale-dialog
     [(visible)]="quickSaleVisible"
     [productId]="p.id"

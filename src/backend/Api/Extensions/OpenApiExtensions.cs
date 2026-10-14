@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Text.Json.Serialization;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -50,8 +50,27 @@ public static class OpenApiExtensions
             options.AddSchemaTransformer(static (schema, context, _) => DescribeProblemExtensions(schema, context));
 
             options.AddSchemaTransformer(static (schema, context, _) => DescribeParsableAsText(schema, context));
+
+            options.AddSchemaTransformer(static (schema, context, _) => KeepNullOutOfEnums(schema, context));
         });
         return services;
+    }
+
+    /// <summary>
+    /// An enum is the list of its values, and "may be missing" is the property's to say — <c>oneOf</c> null | the enum —
+    /// not the list's. The generator leaves <c>null</c> among the values of some enums that are nullable somewhere
+    /// (<c>Karat?</c>), and Orval 8.42 reads it: every field naming that enum becomes <c>Karat | null</c> in the client,
+    /// on a <c>purity</c> the server always fills, and a <c>Record&lt;InvoiceStatus, string&gt;</c> stops compiling.
+    /// The fields that really may be null already say so on the property.
+    /// </summary>
+    private static Task KeepNullOutOfEnums(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        var type = context.JsonTypeInfo.Type;
+        if (!(Nullable.GetUnderlyingType(type) ?? type).IsEnum || schema.Enum is not { } values)
+            return Task.CompletedTask;
+
+        schema.Enum = [.. values.Where(static value => value is not null)];
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -63,7 +82,8 @@ public static class OpenApiExtensions
     private static Task DescribeParsableAsText(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
     {
         var type = context.JsonTypeInfo.Type;
-        var parsable = type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IParsable<>));
+        var parsable = type.GetInterfaces()
+            .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IParsable<>));
         if (!parsable || schema.Type != JsonSchemaType.Object)
             return Task.CompletedTask;
 
@@ -207,6 +227,56 @@ public static class OpenApiExtensions
                 Required = new HashSet<string>(StringComparer.Ordinal) { "side", "index", "agreed", "crossed" },
             },
         };
+        schema.Properties["identification"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description =
+                "Present on Identification.Required, Identification.LinkedQuestion and "
+                + "Identification.VerificationUnusable: what the counter must do next and why. No name, no number "
+                + "and no address — only amounts, dates and the fiş numbers of the earlier transactions counted.",
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["thresholdTry"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" },
+                ["amountTry"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" },
+                ["reason"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Description =
+                        "`Amount`: this transaction alone reaches the threshold. `Linked`: with the earlier ones.",
+                    Enum = [JsonValue.Create("Amount"), JsonValue.Create("Linked")],
+                },
+                ["linked"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Description =
+                        "The earlier transactions of the customer that count toward the threshold, oldest first.",
+                    Items = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["source"] = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.String,
+                                Enum = [JsonValue.Create("Fis"), JsonValue.Create("CurrentAccountEntry")],
+                            },
+                            ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+                            ["number"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                            ["occurredAt"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
+                            ["amountTry"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" },
+                        },
+                        Required = new HashSet<string>(StringComparer.Ordinal)
+                        {
+                            "source",
+                            "id",
+                            "occurredAt",
+                            "amountTry",
+                        },
+                    },
+                },
+            },
+            Required = new HashSet<string>(StringComparer.Ordinal) { "thresholdTry", "amountTry", "reason", "linked" },
+        };
 
         return Task.CompletedTask;
     }
@@ -236,7 +306,11 @@ public static class OpenApiExtensions
             // Compared case-insensitively: `prop.Name` is the JSON name (`errors`), not the CLR one.
             if (
                 typeInfo.Type == typeof(HttpValidationProblemDetails)
-                && string.Equals(prop.Name, nameof(HttpValidationProblemDetails.Errors), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(
+                    prop.Name,
+                    nameof(HttpValidationProblemDetails.Errors),
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
                 continue;
 

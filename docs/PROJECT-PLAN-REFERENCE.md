@@ -11,6 +11,7 @@ specialist docs — this file points, it does not restate them.
 | API client            | [API-CLIENT.md](platform/API-CLIENT.md)                                                                      |
 | Auth & sessions       | [ROLES-AND-VISIBILITY.md](auth/ROLES-AND-VISIBILITY.md) · [COOKIE-AUTH-MIGRATION.md](auth/COOKIE-AUTH-MIGRATION.md) · [CONCURRENT-SESSION-LIMIT.md](auth/CONCURRENT-SESSION-LIMIT.md) · [CROSS-TAB-AUTH-SYNC.md](auth/CROSS-TAB-AUTH-SYNC.md) · [IMPERSONATION.md](auth/IMPERSONATION.md) |
 | Caching               | [CACHE-SYSTEM.md](platform/CACHE-SYSTEM.md)                                                                  |
+| Compliance (MASAK)    | [MASAK-KVKK.md](compliance/MASAK-KVKK.md) (obligations, the freeze-list screening, and identification at the threshold)                      |
 | Dashboard             | [DASHBOARD-THRESHOLDS.md](DASHBOARD-THRESHOLDS.md)                                                  |
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
 | Frontend              | [DESIGN-SYSTEM.md](platform/DESIGN-SYSTEM.md) · [I18N-GUIDE.md](platform/I18N-GUIDE.md) · [PWA-SETUP.md](platform/PWA-SETUP.md) |

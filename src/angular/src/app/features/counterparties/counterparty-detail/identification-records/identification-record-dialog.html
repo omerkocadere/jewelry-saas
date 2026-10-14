@@ -1,0 +1,113 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('identification.record.title')"
+  icon="pi-id-card"
+  width="max-w-lg"
+  (closed)="onClosed()"
+>
+  <!-- A key → value list, once: the person's, and the representative's under it. -->
+  <ng-template #pairList let-pairs>
+    <dl class="flex flex-col gap-1.5 text-sm">
+      @for (pair of pairs; track pair.label) {
+        <div class="flex items-baseline justify-between gap-3">
+          <dt class="text-muted-color shrink-0">{{ pair.label }}</dt>
+          <dd class="min-w-0 text-right font-medium wrap-break-word">{{ pair.value }}</dd>
+        </div>
+      }
+    </dl>
+  </ng-template>
+
+  @if (failed()) {
+    <app-load-error [message]="t('identification.loadError')" (retry)="reload()" />
+  } @else if (record(); as r) {
+    <div class="flex flex-col gap-4 pt-1">
+      <ng-container
+        [ngTemplateOutlet]="pairList"
+        [ngTemplateOutletContext]="{ $implicit: rows() }"
+      />
+
+      @if (representativeRows().length) {
+        <section class="border-surface flex flex-col gap-2 border-t pt-3">
+          <h3 class="text-muted-color text-sm font-medium">
+            {{ t('identification.representative') }}
+          </h3>
+          <ng-container
+            [ngTemplateOutlet]="pairList"
+            [ngTemplateOutletContext]="{ $implicit: representativeRows() }"
+          />
+        </section>
+      }
+
+      <!-- The signature or the signed form, as it was kept. -->
+      <app-identification-record-file
+        [verificationId]="r.id"
+        file="Evidence"
+        [contentType]="r.evidenceContentType"
+        [alt]="t('identification.evidence.label')"
+      />
+
+      <!-- The ID document's photos, only when the counter took them: no heading for nothing. -->
+      @if (r.documentFrontContentType || r.documentBackContentType) {
+        <section class="border-surface flex flex-col gap-3 border-t pt-3">
+          <h3 class="text-muted-color text-sm font-medium">
+            {{ t('identification.record.documentImages') }}
+          </h3>
+          @if (r.documentFrontContentType; as type) {
+            <div class="flex flex-col gap-1">
+              <span class="text-sm">{{ t('identification.documentFront.label') }}</span>
+              <app-identification-record-file
+                [verificationId]="r.id"
+                file="DocumentFront"
+                [contentType]="type"
+                [alt]="t('identification.documentFront.label')"
+              />
+            </div>
+          }
+          @if (r.documentBackContentType; as type) {
+            <div class="flex flex-col gap-1">
+              <span class="text-sm">{{ t('identification.documentBack.label') }}</span>
+              <app-identification-record-file
+                [verificationId]="r.id"
+                file="DocumentBack"
+                [contentType]="type"
+                [alt]="t('identification.documentBack.label')"
+              />
+            </div>
+          }
+        </section>
+      }
+
+      <div class="text-muted-color flex flex-col gap-0.5 text-sm">
+        <p>{{ t('identification.record.notice', { version: r.disclosureVersion }) }}</p>
+        <p>
+          {{
+            t('identification.record.takenBy', {
+              name: r.verifiedByFullName,
+              date: (r.verifiedAt | date: 'dd.MM.yyyy HH:mm'),
+            })
+          }}
+        </p>
+      </div>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-3 pt-1">
+      <p-skeleton height="1.25rem" />
+      <p-skeleton height="1.25rem" />
+      <p-skeleton height="12rem" />
+    </div>
+  }
+
+  <ng-template #dialogFooter>
+    <div class="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        (click)="visible.set(false)"
+      >
+        {{ t('common.close') }}
+      </button>
+    </div>
+  </ng-template>
+</app-dialog>

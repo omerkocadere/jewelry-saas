@@ -1,9 +1,12 @@
+using KuyumSmart.Application.Compliance.Common;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
@@ -93,7 +96,16 @@ public sealed record CompleteSaleDocumentCommand(
     /// The rate or rates the counter typed while the feed was silent. Ignored whenever it can speak,
     /// and never carrying anything the feed said — see <see cref="EnteredPureGoldRate"/>.
     /// </summary>
-    IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null
+    IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null,
+    /// <summary>
+    /// The identification taken for this customer after the counter was asked for one (MASAK, Tedbirler Yön. md. 5/2):
+    /// the id of what <c>RecordIdentityVerification</c> returned. Null until asked.
+    /// </summary>
+    int? IdentityVerificationId = null,
+    /// <summary>
+    /// The seller's answer to "are these transactions linked?", sent when the counter asked. Null until asked.
+    /// </summary>
+    LinkedAnswer? LinkedAnswer = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating, IRateLocked
 {
     // Completing a fiş is how a sale comes to be: the sales and profit reports read the lines of
@@ -130,6 +142,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     FineGramRates rates,
     Valuer valuer,
     TimeProvider timeProvider,
+    IComplianceScreening screening,
+    LiraValuation liraValuation,
+    IdentificationGate identification,
     ILogger<CompleteSaleDocumentCommandHandler> logger
 ) : ICommandHandler<CompleteSaleDocumentCommand, int>
 {
@@ -137,6 +152,46 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     {
         if (request.Items.Count == 0 && request.Tenders.Count == 0)
             return Result.Failure<int>(SaleErrors.Empty);
+
+        // The card rule before anything reads the card: a seller naming a supplier's card gets the answer they get for one
+        // that is not there. Asked later, the screening and the identification below would answer the two differently —
+        // a missing rate refuses a card that is not there (it may be a customer) and lets a supplier's through to a 404 —
+        // and the ids of supplier cards could be told apart.
+        if (request.CounterpartyId is { } namedCard)
+        {
+            var visible = await CounterpartyAccess.EnsureVisibleAsync(
+                context,
+                currentUser,
+                namedCard,
+                cancellationToken
+            );
+            if (visible.IsFailure)
+                return Result.Failure<int>(visible.Error);
+        }
+
+        // A fiş that names a customer is screened before anything is written: a match holds the sale for the owner
+        // (6415 md. 13/1 — no transaction with a listed person). Out here, not in WriteDrawerAsync: the screening may
+        // ask MASAK, and the transaction below is replayed on a transient fault. A fiş already written under this lock
+        // is the same request sent again and is answered with that fiş, unscreened — it went through when it was sent.
+        if (request.CounterpartyId is { } counterpartyId && await WrittenUnderLockAsync(cancellationToken) is null)
+        {
+            var held = await screening.ScreenAsync(
+                currentUser.TenantId!.Value,
+                counterpartyId,
+                ScreeningTrigger.SaleCompletion,
+                cancellationToken
+            );
+            if (held)
+                return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
+        }
+
+        // The fiş's lira factor, read once and outside the transaction: under the rate lock, so it is the rate the
+        // basket was priced at. A foreign-currency fiş without one cannot be judged against a threshold set in lira.
+        // A supplier's card is never asked for identification, so a missing rate does not stop its fiş — a dollar fiş to a
+        // wholesaler does not wait on a dollar rate it has no use for. Its value is still written when it is known.
+        var liraFactor = await liraValuation.FactorAsync(request.Currency, cancellationToken);
+        if (liraFactor is null && await identification.AppliesToAsync(request.CounterpartyId, cancellationToken))
+            return Result.Failure<int>(ComplianceErrors.RateUnavailable);
 
         // The seal: one has gram rate for the whole fiş, asked once. Every profit figure on the
         // document and on each of its lines is computed against this number, so that the item side and
@@ -219,12 +274,15 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             // itself, on the tender line, so nothing here needs to be one. Refused rather than defaulted,
             // because the store id is what stops a seller selling another branch's stock.
             return vaultResult.Value is { Kind: VaultKind.Drawer, StoreId: { } storeId }
-                ? await WriteAsync(request, storeId, ct)
+                ? await WriteAsync(request, storeId, liraFactor, ct)
                 : Result.Failure<SaleWriteResult>(VaultErrors.NotADrawer);
         }
 
         Task<int?> WrittenUnderLockAsync(CancellationToken ct) =>
-            context.SaleDocuments.Where(d => d.RateLockId == request.RateLockId).Select(d => (int?)d.Id).FirstOrDefaultAsync(ct);
+            context
+                .SaleDocuments.Where(d => d.RateLockId == request.RateLockId)
+                .Select(d => (int?)d.Id)
+                .FirstOrDefaultAsync(ct);
     }
 
     /// <summary>
@@ -255,6 +313,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     private async Task<Result<SaleWriteResult>> WriteAsync(
         CompleteSaleDocumentCommand request,
         int storeId,
+        decimal? liraFactor,
         CancellationToken cancellationToken
     )
     {
@@ -337,11 +396,39 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (!totals.IsSettled && request.CounterpartyId is null)
             return Result.Failure<SaleWriteResult>(SaleErrors.CounterpartyRequiredForCredit);
 
+        // The card's account, before the identification: the card rule was asked on the way in, and a card deleted since
+        // is "not found" here rather than asked for an identity.
         var accountResult = await FindAccountAsync(request.CounterpartyId, totals, cancellationToken);
         if (accountResult.IsFailure)
             return Result.Failure<SaleWriteResult>(accountResult.Error);
 
         var account = accountResult.Value;
+
+        // Identification (Tedbirler Yön. md. 5/1-b, 5/2, 22): judged on the built lines, before anything is written.
+        var tenantId = currentUser.TenantId!.Value;
+        var (amountTry, side) = liraFactor is { } factor
+            ? LiraValuation.OfFis(
+                totals.ItemsTotal,
+                tenders.Select(t => (t.LineAmount, t.ChargedAmount)),
+                items.Sum(i => i.PureGoldGrams),
+                tenders.Sum(t => t.PureGoldGrams),
+                factor
+            )
+            : (0m, TransactionSide.Gave);
+        var identified = await identification.CheckAsync(
+            new IdentificationRequest(
+                request.CounterpartyId,
+                IdentifiedSource.Fis,
+                side,
+                amountTry,
+                occurredAt,
+                request.IdentityVerificationId,
+                request.LinkedAnswer
+            ),
+            cancellationToken
+        );
+        if (identified.IsFailure)
+            return Result.Failure<SaleWriteResult>(identified.Error);
 
         var residualResult = ResolveResidual(request, totals, settlement.Board);
         if (residualResult.IsFailure)
@@ -359,7 +446,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             CurrentAccountFineValue: settlement.OfResidual(residual.Unit, residual.Amount)
         );
 
-        var tenantId = currentUser.TenantId!.Value;
         var documentNo = await SaleDocumentNumbering.NextAsync(context, tenantId, occurredAt.Year, cancellationToken);
 
         var counterContext = new SaleDocumentContext(occurredAt, currentUser.UserId, currentUser.FullName);
@@ -376,12 +462,26 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             residual,
             seal,
             counterContext,
+            identified.Value.Stamp,
             request.Notes?.Trim(),
             request.RateLockId
         );
 
         context.SaleDocuments.Add(document);
         await context.SaveChangesAsync(cancellationToken);
+
+        // The identification is spent by the fiş that wrote it — in this same transaction, so a refusal further down
+        // (a price below cost, a drawer short) takes the mark back with the rest and the verification stays usable. A
+        // conditional UPDATE: a concurrent transaction that read the same verification as usable loses here.
+        var spent = await identification.SpendAsync(
+            identified.Value,
+            request.CounterpartyId,
+            IdentifiedSource.Fis,
+            document.Id,
+            cancellationToken
+        );
+        if (spent.IsFailure)
+            return Result.Failure<SaleWriteResult>(spent.Error);
 
         // The fiş is a transaction on the drawer it was rung on, whatever it moves there: a sale paid
         // wholly by card lands at the bank, and the drawer's history still lists it.

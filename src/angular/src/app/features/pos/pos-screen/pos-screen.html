@@ -823,16 +823,28 @@
       </button>
     </div>
   } @else {
-    <button
-      pButton
-      type="button"
-      class="w-full"
-      [disabled]="!canComplete() || isCompleting()"
-      (click)="complete()"
-    >
-      <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
-      <span>{{ t('sale.complete') }}</span>
-    </button>
+    <div class="flex flex-col gap-2">
+      <!-- Kept on screen, not only toasted: the toast is gone in a few seconds and the seller is
+           talking to the customer. Neutral — it says the owner must approve, never why. -->
+      @if (approvalHeld()) {
+        <p-message severity="warn" icon="pi pi-lock" class="block w-full">
+          {{ t('compliance.approvalHeld') }}
+        </p-message>
+      }
+      <button
+        pButton
+        type="button"
+        class="w-full"
+        [disabled]="!canComplete() || isCompleting()"
+        (click)="complete()"
+      >
+        <i
+          [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('sale.complete') }}</span>
+      </button>
+    </div>
   }
 </ng-template>
 
@@ -877,6 +889,15 @@
     (accepted)="complete(true)"
   />
 }
+
+<!-- The customer's identity, asked when the fiş reaches the threshold. Not shown without a customer: the server says so
+     itself then, and the customer box already points at what is missing. -->
+<app-identification-prompt
+  [flow]="identification"
+  [counterpartyId]="draft.customer()?.id ?? null"
+  [busy]="isCompleting()"
+  (answered)="complete()"
+/>
 
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
      through the dialog above. The same form asks the first price of a piece nothing could price —

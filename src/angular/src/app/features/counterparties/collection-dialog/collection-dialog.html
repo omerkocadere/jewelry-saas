@@ -142,5 +142,18 @@
     <!-- A rejected post that belongs to no single field — a closed account, or a balance another
          seller moved while this dialog was open. -->
     <app-field-error [field]="entryForm" />
+
+    @if (approvalHeld()) {
+      <p-message severity="warn" size="small">{{ t('compliance.approvalHeld') }}</p-message>
+    }
   </form>
 </app-dialog>
+
+<!-- The customer's identity, asked when the entry reaches the threshold. A sibling of the dialog above, not inside it:
+     it opens over it and is answered before it. -->
+<app-identification-prompt
+  [flow]="identification"
+  [counterpartyId]="counterpartyId()"
+  [busy]="entryForm().submitting()"
+  (answered)="resend()"
+/>

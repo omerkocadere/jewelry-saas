@@ -41,8 +41,8 @@
         @if (splitByShare()) {
           <p-floatlabel variant="on">
             <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound. The
-                 share's bounds are the form's: told them, the box moved a typed 150 to 99,99 and
-                 the invoice was figured, and issued, at that. -->
+                 share's bounds are the form's: told them, the box moved a typed 150 to the bound
+                 and the invoice was figured, and issued, at that. -->
             <p-inputnumber
               inputId="saleInvoiceLaborShare"
               [formField]="termsForm.laborSharePercent"
@@ -71,6 +71,10 @@
           />
         </div>
       </form>
+
+      @if (splitByShare()) {
+        <app-labor-share-warning [share]="termsForm.laborSharePercent().value()" />
+      }
 
       @if (previewUnanswered()) {
         <app-load-error [message]="t('invoicing.previewFailed')" (retry)="retryPreview()" />

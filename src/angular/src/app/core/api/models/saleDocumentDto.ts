@@ -7,6 +7,7 @@
  */
 import type { DisplayCurrency } from './displayCurrency';
 import type { LegDto } from './legDto';
+import type { LinkedAnswer } from './linkedAnswer';
 import type { ProfitAmountDto } from './profitAmountDto';
 import type { PureGoldRateSource } from './pureGoldRateSource';
 import type { SaleDocumentStatus } from './saleDocumentStatus';
@@ -54,4 +55,6 @@ export interface SaleDocumentDto {
   cancelledByFullName: string | null;
   legs: LegDto[];
   invoice: null | SaleInvoiceBadgeDto;
+  identityVerified: boolean;
+  linkedAnswer: null | LinkedAnswer;
 }

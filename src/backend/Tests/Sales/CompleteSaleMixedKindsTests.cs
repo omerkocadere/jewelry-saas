@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
@@ -85,6 +86,12 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             rates,
             new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
+            FakeScreening.Passing(),
+            new LiraValuation(feed),
+            IdentificationGates.For(
+                db,
+                new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero))
+            ),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 

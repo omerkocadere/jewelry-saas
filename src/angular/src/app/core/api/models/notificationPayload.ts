@@ -6,6 +6,8 @@
  * OpenAPI spec version: v1
  */
 import type { NotificationPayloadAutoInvoicingHaltedPayload } from './notificationPayloadAutoInvoicingHaltedPayload';
+import type { NotificationPayloadComplianceListUnavailablePayload } from './notificationPayloadComplianceListUnavailablePayload';
+import type { NotificationPayloadComplianceReviewPayload } from './notificationPayloadComplianceReviewPayload';
 import type { NotificationPayloadInvoiceNotIssuedPayload } from './notificationPayloadInvoiceNotIssuedPayload';
 import type { NotificationPayloadTransferNotificationPayload } from './notificationPayloadTransferNotificationPayload';
 import type { NotificationPayloadVaultTransferNotificationPayload } from './notificationPayloadVaultTransferNotificationPayload';
@@ -14,4 +16,6 @@ export type NotificationPayload =
   | NotificationPayloadTransferNotificationPayload
   | NotificationPayloadVaultTransferNotificationPayload
   | NotificationPayloadInvoiceNotIssuedPayload
-  | NotificationPayloadAutoInvoicingHaltedPayload;
+  | NotificationPayloadAutoInvoicingHaltedPayload
+  | NotificationPayloadComplianceReviewPayload
+  | NotificationPayloadComplianceListUnavailablePayload;

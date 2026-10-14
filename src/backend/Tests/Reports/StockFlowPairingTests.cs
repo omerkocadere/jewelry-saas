@@ -114,7 +114,8 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
                 [FisLines.Taken(12_000m)],
                 LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                 new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-                new SaleDocumentContext(TradedOn, null, "Ayşe")
+                new SaleDocumentContext(TradedOn, null, "Ayşe"),
+                IdentificationStamps.Small
             );
             fis.TenantId = Tenant;
 

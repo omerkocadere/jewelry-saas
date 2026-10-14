@@ -187,7 +187,17 @@ public class OpenApiContractTests
         var shapes = discriminator["mapping"]!
             .AsObject()
             .ToDictionary(kind => kind.Key, kind => kind.Value!.GetValue<string>());
-        Assert.Equal(["AutoInvoicingHalted", "InvoiceNotIssued", "Transfer", "VaultTransfer"], shapes.Keys.Order());
+        Assert.Equal(
+            [
+                "AutoInvoicingHalted",
+                "ComplianceListUnavailable",
+                "ComplianceReview",
+                "InvoiceNotIssued",
+                "Transfer",
+                "VaultTransfer",
+            ],
+            shapes.Keys.Order()
+        );
         Assert.Equal(
             shapes.Values.Order(),
             union["anyOf"]!.AsArray().Select(shape => shape!["$ref"]!.GetValue<string>()).Order()
@@ -202,6 +212,31 @@ public class OpenApiContractTests
                 shape["properties"]!["kind"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>())
             );
         }
+    }
+
+    [Fact]
+    public async Task AnEnum_NeverListsNullAmongItsValues()
+    {
+        // Whether a value may be missing is the property's to say, not the enum's: an enum carrying null makes every
+        // field that names it nullable to the client — `Karat | null` on a field the server always fills.
+        var schemas = (await Document.Value)["components"]!["schemas"]!.AsObject();
+
+        var nullable = schemas
+            .Where(schema => schema.Value!["enum"] is JsonArray values && values.Any(value => value is null))
+            .Select(schema => schema.Key)
+            .Order();
+
+        Assert.Empty(nullable);
+    }
+
+    [Fact]
+    public async Task AFieldThatMayBeMissing_StillSaysSoOnItsOwn_WhenItsEnumNoLongerDoes()
+    {
+        // A coin line has no purity: `Karat?`. Keeping null out of the enum must not make the field look filled.
+        var purity = (await SchemaAsync("ValuableRefDto"))["properties"]!["purity"]!["oneOf"]!.AsArray();
+
+        Assert.Contains(purity, branch => branch!["type"]?.GetValue<string>() == "null");
+        Assert.Contains(purity, branch => branch!["$ref"]?.GetValue<string>() == Ref("Karat"));
     }
 
     [Fact]
@@ -227,5 +262,9 @@ public class OpenApiContractTests
             "null",
             notInvoiced["properties"]!["saleDocumentId"]!["type"]!.AsArray().Select(type => type!.GetValue<string>())
         );
+
+        // A review names the one to open and nothing else: no name, no number, no word for why.
+        var review = await SchemaAsync("NotificationPayloadComplianceReviewPayload");
+        Assert.Equal(["matchId"], Required(review));
     }
 }

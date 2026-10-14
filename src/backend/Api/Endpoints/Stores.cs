@@ -1,22 +1,31 @@
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Stores.Common;
 using KuyumSmart.Application.Stores.CreateStore;
 using KuyumSmart.Application.Stores.DeleteStore;
 using KuyumSmart.Application.Stores.GetStoreById;
 using KuyumSmart.Application.Stores.GetStores;
 using KuyumSmart.Application.Stores.UpdateStore;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Api.Endpoints;
 
 public class Stores : IEndpointGroup
 {
-    /// <summary>A shop's branches are its structure, not the counter: every plan assigns users to one.</summary>
+    /// <summary>
+    /// Reading the branches is the account's: every plan assigns users to one, and a store keeper or a seller cannot be
+    /// created without it. Managing them is the counter's — see <see cref="Map"/>.
+    /// </summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         var reads = groupBuilder.MapGroup(string.Empty).RequireAuthorization();
-        var writes = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        // A branch holds stock and opens a kasa, so adding, renaming or closing one is the counter's work. A shop that
+        // bought only the online orders keeps the branch it was opened with and has no counter to put another on.
+        var writes = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy)
+            .AddEndpointFilter(new ModuleGateEndpointFilter(TenantModules.Core));
 
         reads.MapGet(GetStores, string.Empty).Produces<List<StoreDto>>(200);
         reads.MapGet(GetStoreById, "{id:int}").Produces<StoreDto>(200).ProducesProblem(StatusCodes.Status404NotFound);

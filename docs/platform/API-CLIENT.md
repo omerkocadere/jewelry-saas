@@ -1,7 +1,7 @@
 # Generated API Client — Reference
 
-**Last Updated**: September 14, 2026
-**Orval** 8.33.0 · **Angular** 22.1 · **TypeScript** 6.0 · **.NET** 10
+**Last Updated**: October 14, 2026
+**Orval** 8.42.0 · **Angular** 22.2 · **TypeScript** 6.0 · **.NET** 10
 
 The frontend talks to the backend through a client generated from the running API's OpenAPI
 document. Nothing under `src/angular/src/app/core/api/` is hand-edited — it is overwritten on every
@@ -34,7 +34,7 @@ export default defineConfig({
       target: './src/app/core/api/api.ts',
       schemas: './src/app/core/api/models',
       client: 'angular',
-      clean: false,
+      clean: true,
       formatter: 'prettier',
       override: {
         angular: { retrievalClient: 'httpClient' },
@@ -67,7 +67,14 @@ skip a fetch. Every conditional read in this app needs exactly that — `TableSt
 resolves, the transfer badge without permission, a lookup before login. Orval has the concept
 internally (`@orval/angular`: `supportsIdleGuard`) but applies it only to request **bodies**, never
 to query params, and no config option exposes it (re-checked across all of `AngularOptions` —
-`provideIn`, `retrievalClient` and its deprecated alias — on Orval 8.33.0).
+`provideIn`, `retrievalClient` and its deprecated alias — on Orval 8.33.0). Re-checked on 8.42.0 by
+generating `'both'`: the wrapper still builds `params?.() ?? {}`, and its `request` escape hatch is
+typed to return a request, never `undefined`.
+
+**Enums never carry `null`.** .NET leaves `null` among the values of some enums that are nullable
+somewhere; Orval up to 8.33 ignored it, 8.42 reads it and types every field naming that enum as
+`T | null` (5 compile errors, e.g. `Record<InvoiceStatus, string>`). `OpenApiExtensions.KeepNullOutOfEnums`
+strips it; a nullable field still says `null` on the property (`oneOf`), pinned in `OpenApiContractTests`.
 
 So there is one read idiom: `rxResource` over the service method.
 

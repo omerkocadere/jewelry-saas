@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.CurrentAccounts;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,6 +10,14 @@ public sealed class CurrentAccountEntryConfiguration : IEntityTypeConfiguration<
     {
         builder.Property(e => e.Description).HasMaxLength(500);
         builder.Property(e => e.ActorFullName).HasMaxLength(200);
+
+        // The lira value a hand-posted collection or payment was judged against (identification). Null on the rest.
+        builder.Property(e => e.IdentificationAmountTry).HasPrecision(18, 2);
+        builder
+            .HasOne<IdentityVerification>()
+            .WithMany()
+            .HasForeignKey(e => e.IdentityVerificationId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A statement is "this account, this unit, this date range, in order" — the one query this
         // table exists to serve.

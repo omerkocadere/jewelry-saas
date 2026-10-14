@@ -29,7 +29,7 @@ much of the delivery is still unlabelled" is simply the drawer's balance, and a 
 like anything else there.
 
 **General stock is two halves that are never one row.** Labelled pieces are `Product`s on a store's
-shelf; unlabelled goods are grams in a drawer. The Assets screen shows both and adds neither to the
+shelf; unlabelled goods are grams in a drawer. The Mağaza Mevcudu screen shows both and adds neither to the
 other's count.
 
 **Paying a supplier needs nothing new.** Money goes out as a cari `Payment`, which moves a drawer.

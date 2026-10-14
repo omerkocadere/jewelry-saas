@@ -7,6 +7,7 @@
  */
 import type { DisplayCurrency } from './displayCurrency';
 import type { EnteredPureGoldRate } from './enteredPureGoldRate';
+import type { LinkedAnswer } from './linkedAnswer';
 import type { SaleItemInput } from './saleItemInput';
 import type { SaleTenderInput } from './saleTenderInput';
 import type { SettlementUnit } from './settlementUnit';
@@ -27,4 +28,7 @@ export interface CompleteSaleDocumentCommand {
   acceptLoss: boolean;
   /** @nullable */
   enteredPureGoldRates?: EnteredPureGoldRate[] | null;
+  /** @nullable */
+  identityVerificationId?: number | null;
+  linkedAnswer?: null | LinkedAnswer;
 }

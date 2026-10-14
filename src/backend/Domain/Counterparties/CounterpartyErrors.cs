@@ -10,7 +10,11 @@ public static class CounterpartyErrors
     /// the search useless and split the account history in half.
     /// </summary>
     public static Error PhoneAlreadyExists(string phoneNumber) =>
-        Error.Conflict("Counterparty.PhoneAlreadyExists", "A counterparty with phone number '{0}' already exists.", phoneNumber);
+        Error.Conflict(
+            "Counterparty.PhoneAlreadyExists",
+            "A counterparty with this phone number already exists.",
+            phoneNumber
+        );
 
     /// <summary>
     /// The validator rejects an undiallable number first; this is the guard for a caller that
@@ -29,6 +33,16 @@ public static class CounterpartyErrors
     public static readonly Error HasOpenBalance = Error.Conflict(
         "Counterparty.Delete.HasOpenBalance",
         "This counterparty's current account is not settled. Clear the balance before deleting."
+    );
+
+    /// <summary>
+    /// A customer whose identity was taken is kept: the identification records stay eight years and are shown on request
+    /// (Tedbirler md. 46), and the card is the only way into them. So the card cannot be deleted, nor turned into a
+    /// supplier's, which has no such tab.
+    /// </summary>
+    public static readonly Error HasIdentification = Error.Conflict(
+        "Counterparty.HasIdentification",
+        "This customer's identification records must be kept, so the card cannot be deleted or turned into a supplier."
     );
 
     /// <summary>

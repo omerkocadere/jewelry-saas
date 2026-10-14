@@ -17,6 +17,21 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
         builder.Property(c => c.City).HasMaxLength(100);
         builder.Property(c => c.Notes).HasMaxLength(2000);
 
+        // What MASAK's identification asks of a card beyond the fields above (Tedbirler Yön. md. 6/1, 7/1).
+        builder.Property(c => c.TradeRegistryNumber).HasMaxLength(50);
+        builder.Property(c => c.ActivitySubject).HasMaxLength(200);
+        builder.ComplexProperty(c => c.Identity, identity => ConfigureDetails(identity));
+        builder.ComplexProperty(
+            c => c.Representative,
+            representative =>
+            {
+                representative.Property(r => r.FullName).HasMaxLength(200);
+                representative.Property(r => r.NationalId).HasMaxLength(11);
+                representative.Property(r => r.Address).HasMaxLength(500);
+                representative.ComplexProperty(r => r.Details, details => ConfigureDetails(details));
+            }
+        );
+
         // The counter finds a returning customer by phone, so two live cards must not share one.
         // Filtered: a number frees up when the card it was on is soft-deleted.
         builder
@@ -40,11 +55,35 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
             .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => a.CounterpartyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(c => c.SpecialDates).WithOne(d => d.Counterparty).HasForeignKey(d => d.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(c => c.Measurements).WithOne(m => m.Counterparty).HasForeignKey(m => m.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(c => c.CounterpartyNotes).WithOne(n => n.Counterparty).HasForeignKey(n => n.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(c => c.TagLinks).WithOne(l => l.Counterparty).HasForeignKey(l => l.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(c => c.SpecialDates)
+            .WithOne(d => d.Counterparty)
+            .HasForeignKey(d => d.CounterpartyId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(c => c.Measurements)
+            .WithOne(m => m.Counterparty)
+            .HasForeignKey(m => m.CounterpartyId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(c => c.CounterpartyNotes)
+            .WithOne(n => n.Counterparty)
+            .HasForeignKey(n => n.CounterpartyId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(c => c.TagLinks)
+            .WithOne(l => l.Counterparty)
+            .HasForeignKey(l => l.CounterpartyId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+    }
+
+    private static void ConfigureDetails(ComplexPropertyBuilder<IdentityDetails> details)
+    {
+        details.Property(d => d.Nationality).HasMaxLength(100);
+        details.Property(d => d.BirthPlace).HasMaxLength(100);
+        details.Property(d => d.DocumentNumber).HasMaxLength(50);
+        details.Property(d => d.Occupation).HasMaxLength(200);
     }
 }

@@ -1,6 +1,7 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.Counterparties.CreateCounterparty;
 
@@ -34,33 +35,34 @@ public sealed record CreateCounterpartyCommand(
 internal sealed class CreateCounterpartyCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IComplianceScreening screening,
+    ILogger<CreateCounterpartyCommandHandler> logger
 ) : ICommandHandler<CreateCounterpartyCommand, int>
 {
-    public Task<Result<int>> Handle(CreateCounterpartyCommand request, CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(CreateCounterpartyCommand request, CancellationToken cancellationToken)
     {
         // The endpoint admits the counter, which adds the customer in front of it. A supplier's card
         // is not the counter's to make — see CounterpartyAccess.
         if (!CounterpartyAccess.MayAssign(currentUser, request.Role))
-            return Task.FromResult(Result.Failure<int>(CounterpartyErrors.RoleIsSupervised));
+            return Result.Failure<int>(CounterpartyErrors.RoleIsSupervised);
 
         // Two saves: the account needs the customer's IDENTITY id, and a customer without an account
         // is a card the POS cannot check a limit against.
-        return context.ExecuteInTransactionAsync(
+        var created = await context.ExecuteInTransactionAsync(
             async ct =>
             {
-                if (!CounterpartyPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
-                    return Result.Failure<int>(CounterpartyErrors.PhoneInvalid);
-
-                if (phoneNumber is not null && await PhoneTakenAsync(phoneNumber, ct))
-                    return Result.Failure<int>(CounterpartyErrors.PhoneAlreadyExists(phoneNumber));
+                // No card yet: id 0 is nobody's, and there is no number it already holds.
+                var phone = await CounterpartyPhone.CheckAsync(context, 0, null, request.PhoneNumber, ct);
+                if (phone.IsFailure)
+                    return Result.Failure<int>(phone.Error);
 
                 var counterparty = new Counterparty
                 {
                     FullName = request.FullName.Trim(),
                     Type = request.Type,
                     Role = request.Role,
-                    PhoneNumber = phoneNumber,
+                    PhoneNumber = phone.Value,
                     Email = request.Email?.Trim(),
                     NationalId = request.NationalId?.Trim(),
                     TaxNumber = request.TaxNumber?.Trim(),
@@ -86,12 +88,16 @@ internal sealed class CreateCounterpartyCommandHandler(
             },
             cancellationToken
         );
-    }
 
-    /// <summary>
-    /// Deleted cards keep their number, so the filtered unique index ignores them — and so must this,
-    /// or a shop could never re-add a customer it once removed.
-    /// </summary>
-    private Task<bool> PhoneTakenAsync(string phoneNumber, CancellationToken ct) =>
-        context.Counterparties.AnyAsync(c => c.PhoneNumber == phoneNumber, ct);
+        if (created.IsSuccess)
+            await CardScreening.ScreenQuietlyAsync(
+                screening,
+                logger,
+                currentUser.TenantId!.Value,
+                created.Value,
+                cancellationToken
+            );
+
+        return created;
+    }
 }

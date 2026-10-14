@@ -22,6 +22,11 @@ export const platformRoutes: Routes = [
     title: 'shortcodeUtility',
   },
   {
+    path: 'freeze-list',
+    loadComponent: () => import('./freeze-list/freeze-list-page').then((m) => m.FreezeListPage),
+    title: 'platformFreezeList',
+  },
+  {
     path: 'cache',
     loadComponent: () =>
       import('./cache-management/cache-management').then((m) => m.CacheManagement),

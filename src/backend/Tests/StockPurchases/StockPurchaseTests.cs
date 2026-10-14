@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Counterparties.DeleteCounterparty;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Products.Common;
@@ -7,6 +8,7 @@ using KuyumSmart.Application.StockPurchases.GetStockPurchases;
 using KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
@@ -146,7 +148,8 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             db,
             asUser,
             new VaultPosting(db),
-            new FixedTimeProvider(Morning)
+            new FixedTimeProvider(Morning),
+            FakeScreening.Passing()
         ).Handle(
             new RecordStockPurchaseCommand(supplierId, vaultId, lines, OccurredAt: null, Notes: null),
             CancellationToken.None
@@ -452,7 +455,10 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             db,
             Owner,
             new VaultPosting(db),
-            new FixedTimeProvider(Morning.AddHours(2))
+            new FixedTimeProvider(Morning.AddHours(2)),
+            FakeScreening.Passing(),
+            new LiraValuation(new StubExchangeRateService(null)),
+            IdentificationGates.For(db, new FixedTimeProvider(Morning.AddHours(2)))
         ).Handle(
             new PostCurrentAccountEntryCommand(
                 supplierId,
@@ -468,6 +474,94 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         Assert.True(paid.IsSuccess, paid.IsFailure ? paid.Error.Code : null);
+    }
+
+    /// <summary>
+    /// A supplier the screening holds is refused like a customer on a fiş: no goods in the drawer and no debt on the
+    /// account (6415 md. 13/1), and the answer is the neutral one a seller may see.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APurchaseFromAHeldSupplier_IsRefused_AndWritesNothing()
+    {
+        var shop = await SeedAsync();
+        var screening = FakeScreening.Holding();
+        await using var db = fixture.CreateContext(Owner);
+
+        var recorded = await new RecordStockPurchaseCommandHandler(
+            db,
+            Owner,
+            new VaultPosting(db),
+            new FixedTimeProvider(Morning),
+            screening
+        ).Handle(
+            new RecordStockPurchaseCommand(
+                shop.WorkshopId,
+                shop.KasaId,
+                [Line(1_200m, 0.040m, SettlementUnit.PureGoldGram)],
+                OccurredAt: null,
+                Notes: null
+            ),
+            CancellationToken.None
+        );
+
+        Assert.Equal(ComplianceErrors.ApprovalRequired.Code, recorded.Error.Code);
+        Assert.Equal([(Tenant, shop.WorkshopId, ScreeningTrigger.StockPurchase)], screening.Calls);
+        Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
+        Assert.Empty(await OwedAsync(shop.WorkshopId));
+    }
+
+    /// <summary>
+    /// A collection or a payment on a card the screening holds is refused and writes nothing; a correction posts no money,
+    /// so it is not asked about at all.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACollectionOrPaymentOnAHeldCard_IsRefused_ButACorrectionIsNotAskedAbout()
+    {
+        var shop = await SeedAsync();
+        var screening = FakeScreening.Holding();
+
+        async Task<Result<int>> PostAsync(CurrentAccountEntryType type, LedgerDirection? direction)
+        {
+            await using var db = fixture.CreateContext(Owner);
+            return await new PostCurrentAccountEntryCommandHandler(
+                db,
+                Owner,
+                new VaultPosting(db),
+                new FixedTimeProvider(Morning),
+                screening,
+                new LiraValuation(new StubExchangeRateService(null)),
+                IdentificationGates.For(db, new FixedTimeProvider(Morning))
+            ).Handle(
+                new PostCurrentAccountEntryCommand(
+                    shop.CounterpartyId,
+                    SettlementUnit.TRY,
+                    500m,
+                    type,
+                    direction,
+                    OccurredAt: null,
+                    VaultId: null,
+                    Description: null
+                ),
+                CancellationToken.None
+            );
+        }
+
+        foreach (var type in new[] { CurrentAccountEntryType.Collection, CurrentAccountEntryType.Payment })
+            Assert.Equal(ComplianceErrors.ApprovalRequired.Code, (await PostAsync(type, null)).Error.Code);
+
+        Assert.Equal(
+            [
+                (Tenant, shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
+                (Tenant, shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
+            ],
+            screening.Calls
+        );
+        Assert.Empty(await OwedAsync(shop.CounterpartyId));
+
+        var corrected = await PostAsync(CurrentAccountEntryType.Adjustment, LedgerDirection.Debit);
+
+        Assert.True(corrected.IsSuccess, corrected.IsFailure ? corrected.Error.Code : null);
+        Assert.Equal(2, screening.Calls.Count);
     }
 
     /// <summary>

@@ -50,9 +50,9 @@ gram-based piece, or the cross-rate into the display currency for a fixed-cost o
 **Aggregated, this is "Has Altın" — one figure, on every screen that prints those two words.**
 `StockValuation` (`Application/Products/Common/`) sums the same `(İşçilik + Milyem) × NetGram` over
 active stock, mirrored into SQL and pinned against `ProductCost` piece for piece, and both readers
-compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for the Varlıklarım
+compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for the Mağaza Mevcudu
 screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
-need the tenant's own figures, and Varlıklarım reads them off the request's `ValuationBoard`
+need the tenant's own figures, and Mağaza Mevcudu reads them off the request's `ValuationBoard`
 (`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
 çeyrek, gold of any karat and a silver bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
 where it has set none; unbarcoded jewellery always at its hallmark, with no row of the shop's and no
@@ -60,7 +60,7 @@ fiş to count it. Both halves therefore
 answer "what would a fiş count this at", which is what lets them be added under one heading.
 
 **Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is
-TenantAdmin/SuperAdmin at the endpoint; Varlıklarım routes its answer through
+TenantAdmin/SuperAdmin at the endpoint; Mağaza Mevcudu routes its answer through
 `ProductConfidentiality.Redact(AssetsDto, …)`, which withholds the shelf's has, each hallmark row's has,
 what fixed-cost stock cost, and the headline containing them — the headline too, because the drawer half
 stays visible and one subtraction would give the hidden half straight back. Withheld is `null`, never

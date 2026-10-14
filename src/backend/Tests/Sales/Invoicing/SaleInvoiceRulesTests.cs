@@ -4,6 +4,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales.Invoicing;
 
@@ -151,7 +152,8 @@ public class SaleInvoiceRulesTests
             tenders: [],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-            new SaleDocumentContext(at, null, "Ayşe")
+            new SaleDocumentContext(at, null, "Ayşe"),
+            IdentificationStamps.Small
         );
 
         if (status == SaleDocumentStatus.Cancelled)

@@ -1,11 +1,13 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -245,6 +247,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                 new SaleSeal(7_000m, null, null, 0m),
                 new SaleDocumentContext(mine.OccurredAt, null, "Ayşe"),
+                IdentificationStamps.Small,
                 rateLockId: mine.RateLockId
             );
             theirs.TenantId = Tenant;
@@ -314,6 +317,106 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         }
     }
 
+    [RequiresDockerFact]
+    public async Task AFisWithACustomer_IsScreened_BeforeAnythingIsWritten()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var screening = FakeScreening.Passing();
+
+            var result = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId, screening: screening);
+
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+            Assert.Equal([(Tenant, shop.WorkshopId, ScreeningTrigger.SaleCompletion)], screening.Calls);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AHeldCustomer_GetsApprovalRequired_AndNoFisIsWritten()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var result = await TryCompleteAsync(
+                shop,
+                counterpartyId: shop.WorkshopId,
+                screening: FakeScreening.Holding()
+            );
+
+            Assert.Equal(ComplianceErrors.ApprovalRequired, result.Error);
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+            Assert.False(await db.VaultTransactions.AnyAsync());
+            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == shop.RingId)).State);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AFisWithoutACustomer_IsNotScreened()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var screening = FakeScreening.Holding();
+
+            var result = await TryCompleteAsync(shop, screening: screening);
+
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+            Assert.Empty(screening.Calls);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AFisAlreadyWrittenUnderItsLock_IsAnsweredWithoutScreening()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var basket = Guid.NewGuid();
+            var first = await TryCompleteAsync(
+                shop,
+                counterpartyId: shop.WorkshopId,
+                rateLockId: basket,
+                screening: FakeScreening.Passing()
+            );
+            Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
+
+            // The same request sent again — the card matching the list in between must not turn it into a refusal.
+            var holding = FakeScreening.Holding();
+            var again = await TryCompleteAsync(
+                shop,
+                counterpartyId: shop.WorkshopId,
+                rateLockId: basket,
+                screening: holding
+            );
+
+            Assert.True(again.IsSuccess, again.IsFailure ? again.Error.Code : null);
+            Assert.Equal(first.Value, again.Value);
+            Assert.Empty(holding.Calls);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     private async Task<int> CompleteAsync(Shop shop)
     {
         var result = await TryCompleteAsync(shop);
@@ -336,9 +439,18 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         {
             var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
 
-            var refused = await TryCompleteAsync(shop, asUser: seller, counterpartyId: shop.WorkshopId);
+            // Asked before the card is screened or judged for identification: a holding screening is never reached, so
+            // a supplier's id answers exactly as an id that does not exist.
+            var screening = FakeScreening.Holding();
+            var refused = await TryCompleteAsync(
+                shop,
+                asUser: seller,
+                counterpartyId: shop.WorkshopId,
+                screening: screening
+            );
 
             Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+            Assert.Empty(screening.Calls);
 
             await using (var db = fixture.CreateContext())
                 Assert.False(await db.SaleDocuments.AnyAsync());
@@ -434,7 +546,8 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         decimal price = 12_000m,
         bool paid = true,
         decimal? gramRate = 7_000m,
-        bool acceptLoss = true
+        bool acceptLoss = true,
+        FakeScreening? screening = null
     )
     {
         var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
@@ -462,6 +575,9 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             rates,
             new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
+            screening ?? FakeScreening.Passing(),
+            new LiraValuation(feed),
+            IdentificationGates.For(db, new FixedTimeProvider(RungAt.AddHours(1))),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
 
@@ -475,22 +591,22 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 Notes: null,
                 Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
                 Tenders: paid
-                ?
-                [
-                    new SaleTenderInput(
-                        TenderKind.CreditCard,
-                        SettlementUnit.TRY,
-                        Purity: null,
-                        GoldCoinId: null,
-                        Quantity: price,
-                        PriceBasis.PerUnit,
-                        Price: 1m,
-                        new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
-                        SettlementVaultId: shop.BankId,
-                        Description: null
-                    ),
-                ]
-                : [],
+                    ?
+                    [
+                        new SaleTenderInput(
+                            TenderKind.CreditCard,
+                            SettlementUnit.TRY,
+                            Purity: null,
+                            GoldCoinId: null,
+                            Quantity: price,
+                            PriceBasis.PerUnit,
+                            Price: 1m,
+                            new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
+                            SettlementVaultId: shop.BankId,
+                            Description: null
+                        ),
+                    ]
+                    : [],
                 RateLockId: rateLockId ?? Guid.NewGuid(),
                 AcceptLoss: acceptLoss
             ),

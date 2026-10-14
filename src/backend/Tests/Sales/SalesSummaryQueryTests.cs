@@ -105,7 +105,8 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
                 new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero),
                 null,
                 "Ayşe"
-            )
+            ),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;

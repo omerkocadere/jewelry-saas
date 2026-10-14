@@ -372,6 +372,6 @@ The rules are in `.claude/rules/frontend.md`; what applying them decided here:
 - **`counterparty-detail` pins its one action to the viewport.** Recording a collection is why the screen
   is opened; a button under a page that long is one nobody reaches.
 - **Tab panels are switched, not stacked** — each owns a resource, so keeping the inactive ones
-  unmounted is what stops opening a card from firing three list queries.
+  unmounted is what stops opening a card from firing every tab's queries.
 - **Only non-empty ageing buckets are printed on the phone card.** Four zeros is noise; the number
   that matters is whatever sits in the oldest column.

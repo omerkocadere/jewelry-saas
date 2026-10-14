@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.Counterparties;
 
@@ -33,8 +34,12 @@ public sealed record UpdateCounterpartyCommand(
     IReadOnlyList<int>? TagIds
 ) : ICommand, ITenantScoped, ICounterpartyCardFields;
 
-internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : ICommandHandler<UpdateCounterpartyCommand>
+internal sealed class UpdateCounterpartyCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IComplianceScreening screening,
+    ILogger<UpdateCounterpartyCommandHandler> logger
+) : ICommandHandler<UpdateCounterpartyCommand>
 {
     public async Task<Result> Handle(UpdateCounterpartyCommand request, CancellationToken cancellationToken)
     {
@@ -50,22 +55,28 @@ internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext con
         if (roleChange.IsFailure)
             return roleChange;
 
-        if (!CounterpartyPhoneNumber.TryNormalize(request.PhoneNumber, out var phoneNumber))
-            return Result.Failure(CounterpartyErrors.PhoneInvalid);
+        var phone = await CounterpartyPhone.CheckAsync(
+            context,
+            counterparty.Id,
+            counterparty.PhoneNumber,
+            request.PhoneNumber,
+            cancellationToken
+        );
+        if (phone.IsFailure)
+            return Result.Failure(phone.Error);
 
-        if (
-            phoneNumber is not null
-            && phoneNumber != counterparty.PhoneNumber
-            && await context.Counterparties.AnyAsync(c => c.Id != request.Id && c.PhoneNumber == phoneNumber, cancellationToken)
-        )
-        {
-            return Result.Failure(CounterpartyErrors.PhoneAlreadyExists(phoneNumber));
-        }
+        // Who the card is — its name and its numbers — is what the screening reads; nothing else on the form changes it.
+        var identityChanged = CardScreening.IdentityDiffers(
+            counterparty,
+            request.FullName,
+            request.NationalId,
+            request.TaxNumber
+        );
 
         counterparty.FullName = request.FullName.Trim();
         counterparty.Type = request.Type;
         counterparty.Role = request.Role;
-        counterparty.PhoneNumber = phoneNumber;
+        counterparty.PhoneNumber = phone.Value;
         counterparty.Email = request.Email?.Trim();
         counterparty.NationalId = request.NationalId?.Trim();
         counterparty.TaxNumber = request.TaxNumber?.Trim();
@@ -74,11 +85,25 @@ internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext con
         counterparty.City = request.City?.Trim();
         counterparty.Notes = request.Notes?.Trim();
 
-        var tagsApplied = await CounterpartyTagAssignment.ApplyAsync(context, counterparty, request.TagIds, cancellationToken);
+        var tagsApplied = await CounterpartyTagAssignment.ApplyAsync(
+            context,
+            counterparty,
+            request.TagIds,
+            cancellationToken
+        );
         if (tagsApplied.IsFailure)
             return tagsApplied;
 
         await context.SaveChangesAsync(cancellationToken);
+
+        if (identityChanged)
+            await CardScreening.ScreenQuietlyAsync(
+                screening,
+                logger,
+                currentUser.TenantId!.Value,
+                counterparty.Id,
+                cancellationToken
+            );
 
         return Result.Success();
     }
@@ -99,6 +124,13 @@ internal sealed class UpdateCounterpartyCommandHandler(IApplicationDbContext con
 
         if (!currentUser.CanSeeProductCost)
             return Result.Failure(CounterpartyErrors.RoleIsSupervised);
+
+        // A customer whose identity was taken stays one: the card is the way into the identification records.
+        if (
+            counterparty.Role is CounterpartyRole.Customer
+            && await context.IdentityVerifications.AnyAsync(v => v.CounterpartyId == counterparty.Id, cancellationToken)
+        )
+            return Result.Failure(CounterpartyErrors.HasIdentification);
 
         // Between the two supplier roles nothing is published. Back to a customer, the statement is.
         var boughtFrom =

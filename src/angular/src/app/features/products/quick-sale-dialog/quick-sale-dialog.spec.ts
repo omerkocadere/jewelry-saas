@@ -4,7 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
-import type { CompleteSaleDocumentCommand, RateLockDto, VaultSummaryDto } from '@core/api/models';
+import type {
+  CompleteSaleDocumentCommand,
+  CounterpartyOptionDto,
+  LinkedAnswer,
+  RateLockDto,
+  VaultSummaryDto,
+} from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
@@ -14,6 +20,9 @@ import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
+import type { IdentificationDemand } from '@shared/compliance/identification';
+import type { IdentificationFlow } from '@shared/compliance/identification-flow';
+import { IdentificationPrompt } from '@shared/compliance/identification-prompt/identification-prompt';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { BELOW_COST, type BelowCostLine } from '@shared/pricing';
 import { RATE_LOCK_EXPIRED } from '@shared/pricing/rate-lock';
@@ -84,6 +93,28 @@ const belowCost = (): Observable<number> =>
 const lockGone = (): Observable<number> =>
   throwError(() => new HttpErrorResponse({ status: 409, error: { code: RATE_LOCK_EXPIRED } }));
 
+/** A refusal the server gives with a code — and the identification the counter must answer, when it carries one. */
+const refusedWith =
+  (code: string, identification?: IdentificationDemand) => (): Observable<number> =>
+    throwError(() => new HttpErrorResponse({ status: 409, error: { code, identification } }));
+
+const DEMAND: IdentificationDemand = {
+  thresholdTry: 370_000,
+  amountTry: 400_000,
+  reason: 'Amount',
+  linked: [],
+};
+
+const identificationRequired = refusedWith('Identification.Required', DEMAND);
+const linkedQuestion = refusedWith('Identification.LinkedQuestion', {
+  ...DEMAND,
+  reason: 'Linked',
+});
+const approvalRequired = refusedWith('Approval.Required');
+
+/** A customer the seller picked — only the id is read here. */
+const CUSTOMER = { id: 5, name: 'Ahmet Örnek' } as unknown as CounterpartyOptionDto;
+
 /** A cash fiş for `price`, as far as this spec reads one — the typed price unless another is named. */
 const fis = (acceptLoss: boolean, rateLockId: string, price = PRICE) => ({
   acceptLoss,
@@ -104,6 +135,15 @@ interface DialogSeams {
   fillLivePrice(): Promise<void>;
   fetchingPrice(): boolean;
   priceNoticeText(): string | null;
+  identification: IdentificationFlow;
+  customer: { set(customer: CounterpartyOptionDto | null): void };
+  approvalHeld(): boolean;
+}
+
+/** The identification prompt the dialog draws, answered the way its two dialogs answer it. */
+interface PromptSeams {
+  onIdentified(verificationId: number): void;
+  onLinkedAnswer(answer: LinkedAnswer): void;
 }
 
 /**
@@ -190,10 +230,13 @@ describe('QuickSaleDialog', () => {
 
     const dialog = fixture.debugElement.query(By.directive(QuickSaleDialog))
       .componentInstance as unknown as DialogSeams;
+    const prompt = fixture.debugElement.query(By.directive(IdentificationPrompt))
+      .componentInstance as unknown as PromptSeams;
 
     return {
       host: fixture.componentInstance,
       dialog,
+      prompt,
       flush,
       /** The page the dialog sits on is left: the dialog goes with it. */
       leave: () => fixture.destroy(),
@@ -216,6 +259,8 @@ describe('QuickSaleDialog', () => {
         await dialog.fillLivePrice();
         await flush();
       },
+      /** Every command that went out, whole — for what the four fields below do not say. */
+      commands: () => completeSale.mock.calls.map(([command]) => command),
       /** Every fiş that went out, in order: its word on the loss, its lock and its money. */
       sent: () =>
         completeSale.mock.calls.map(([command]) => ({
@@ -305,6 +350,143 @@ describe('QuickSaleDialog', () => {
 
     expect(sent()).toEqual([fis(false, 'lock-1'), fis(true, 'lock-1'), fis(false, 'lock-2')]);
     expect(openRateLock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a customer who must be identified', () => {
+    /** The identification the three-way command carries, whatever else it says. */
+    const identified = (command: CompleteSaleDocumentCommand) => ({
+      identityVerificationId: command.identityVerificationId,
+      linkedAnswer: command.linkedAnswer,
+    });
+
+    it('is asked for their identity, and the same fiş goes again with the verification', async () => {
+      const { dialog, prompt, flush, sell, commands } = await open(identificationRequired, sold);
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+
+      // Nothing was written, and the dialog that asks is up.
+      expect(dialog.identification.ask()?.kind).toBe('identify');
+      expect(commands().map(identified)).toEqual([
+        { identityVerificationId: null, linkedAnswer: null },
+      ]);
+
+      prompt.onIdentified(77);
+      await flush();
+
+      expect(commands().map(identified)).toEqual([
+        { identityVerificationId: null, linkedAnswer: null },
+        { identityVerificationId: 77, linkedAnswer: null },
+      ]);
+      expect(dialog.identification.ask()).toBeNull();
+    });
+
+    it('resends "not linked" without a verification', async () => {
+      const { dialog, prompt, flush, sell, commands } = await open(linkedQuestion, sold);
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+      expect(dialog.identification.ask()?.kind).toBe('linked');
+
+      prompt.onLinkedAnswer('NotLinked');
+      await flush();
+
+      expect(commands().map(identified)).toEqual([
+        { identityVerificationId: null, linkedAnswer: null },
+        { identityVerificationId: null, linkedAnswer: 'NotLinked' },
+      ]);
+    });
+
+    it('goes on to the identity when the seller says "linked", and sends nothing yet', async () => {
+      const { dialog, prompt, flush, sell, commands } = await open(linkedQuestion, sold);
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+      prompt.onLinkedAnswer('Linked');
+      await flush();
+
+      expect(commands()).toHaveLength(1);
+      expect(dialog.identification.ask()?.kind).toBe('identify');
+
+      prompt.onIdentified(77);
+      await flush();
+
+      expect(commands().map(identified)[1]).toEqual({
+        identityVerificationId: 77,
+        linkedAnswer: 'Linked',
+      });
+    });
+
+    it('is not asked again for the loss question that follows — the verification is kept', async () => {
+      const { dialog, prompt, flush, sell, commands } = await open(
+        identificationRequired,
+        belowCost,
+        sold,
+      );
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+      prompt.onIdentified(77);
+      await flush();
+      expect(dialog.belowCost()).toHaveLength(1);
+
+      dialog.acceptLoss();
+      await flush();
+
+      const last = commands().at(-1)!;
+      expect(last.acceptLoss).toBe(true);
+      expect(last.identityVerificationId).toBe(77);
+    });
+
+    it('forgets "not linked" when the price changes — it answered a question about another sum', async () => {
+      const { dialog, prompt, flush, sell, press, commands } = await open(
+        linkedQuestion,
+        belowCost,
+        sold,
+      );
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+      prompt.onLinkedAnswer('NotLinked');
+      await flush();
+      expect(commands().at(-1)!.linkedAnswer).toBe('NotLinked');
+
+      dialog.saleForm.salePrice().value.set(PRICE + 500);
+      await flush();
+      await press();
+
+      expect(commands().at(-1)!.linkedAnswer).toBeNull();
+    });
+
+    it('drops the verification when another customer is picked', async () => {
+      // Identified, then refused for another reason: the dialog is still open when the customer changes.
+      const { dialog, prompt, flush, sell, press, commands } = await open(
+        identificationRequired,
+        belowCost,
+        sold,
+      );
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+      prompt.onIdentified(77);
+      await flush();
+
+      dialog.customer.set({ ...CUSTOMER, id: 6 });
+      await press();
+
+      expect(commands().at(-1)!.identityVerificationId).toBeNull();
+    });
+
+    it('says the owner must approve the customer first, and sends nothing more', async () => {
+      const { dialog, sell, commands } = await open(approvalRequired);
+      dialog.customer.set(CUSTOMER);
+
+      await sell();
+
+      expect(dialog.approvalHeld()).toBe(true);
+      expect(dialog.identification.ask()).toBeNull();
+      expect(commands()).toHaveLength(1);
+    });
   });
 
   describe('a price the dialog suggested', () => {

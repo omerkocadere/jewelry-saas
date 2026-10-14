@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
@@ -25,6 +26,8 @@ namespace KuyumSmart.Application.Notifications.Common;
 [JsonDerivedType(typeof(VaultTransferNotificationPayload), "VaultTransfer")]
 [JsonDerivedType(typeof(InvoiceNotIssuedPayload), "InvoiceNotIssued")]
 [JsonDerivedType(typeof(AutoInvoicingHaltedPayload), "AutoInvoicingHalted")]
+[JsonDerivedType(typeof(ComplianceReviewPayload), "ComplianceReview")]
+[JsonDerivedType(typeof(ComplianceListUnavailablePayload), "ComplianceListUnavailable")]
 public abstract record NotificationPayload;
 
 /// <summary>
@@ -64,6 +67,8 @@ public static class NotificationPayloads
             or NotificationType.VaultTransferCancelled => typeof(VaultTransferNotificationPayload),
             NotificationType.OrderNotInvoiced => typeof(InvoiceNotIssuedPayload),
             NotificationType.AutoInvoicingHalted => typeof(AutoInvoicingHaltedPayload),
+            NotificationType.ComplianceReviewRequested => typeof(ComplianceReviewPayload),
+            NotificationType.ComplianceListUnavailable => typeof(ComplianceListUnavailablePayload),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(type),
                 type,

@@ -36,7 +36,8 @@ public class SaleDocumentTests
             tenders: [FisLines.Taken(taken, pureGoldIn)],
             residual: LedgerResidual.InMoney(SettlementUnit.TRY, given - taken),
             seal: new SaleSeal(7_000m, PureGoldRateSource.Entered, PureSilverRate: null, CurrentAccountFineValue: 0m),
-            context: Counter
+            context: Counter,
+            identification: IdentificationStamps.Small
         );
 
     [Fact]

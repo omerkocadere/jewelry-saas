@@ -195,7 +195,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero),
                 null,
                 seller
-            )
+            ),
+            IdentificationStamps.Small
         );
 
         fis.TenantId = Tenant;

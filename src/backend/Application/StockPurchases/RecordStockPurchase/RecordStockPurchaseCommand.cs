@@ -1,7 +1,9 @@
+using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Valuables;
@@ -59,7 +61,8 @@ internal sealed class RecordStockPurchaseCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IComplianceScreening screening
 ) : ICommandHandler<RecordStockPurchaseCommand, int>
 {
     public async Task<Result<int>> Handle(RecordStockPurchaseCommand request, CancellationToken cancellationToken)
@@ -88,6 +91,17 @@ internal sealed class RecordStockPurchaseCommandHandler(
         // this posts would say what the goods cost.
         if (!role.Value.IsSupplier())
             return Result.Failure<int>(StockPurchaseErrors.NotASupplier);
+
+        // Goods taken from a listed supplier are a transaction with them (6415 md. 13/1): held for the owner like a fiş.
+        // Out here, not in WriteAsync — the screening may ask MASAK, and the transaction below is replayed.
+        var held = await screening.ScreenAsync(
+            currentUser.TenantId!.Value,
+            request.CounterpartyId,
+            ScreeningTrigger.StockPurchase,
+            cancellationToken
+        );
+        if (held)
+            return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
 
         return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, storeId, ct), cancellationToken);
     }

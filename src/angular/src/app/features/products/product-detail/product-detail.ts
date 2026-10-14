@@ -370,6 +370,13 @@ export class ProductDetail {
   readonly showMarkSoldFeatures = computed(
     () => !!this.product()?.isOwner && this.session.canMarkSold(this.product()?.storeId),
   );
+  /**
+   * Whether a "Sat" button is on screen. The quick-sale dialog is mounted only then: it reads the
+   * drawers as it is created, so a piece nobody can sell from here costs no request.
+   */
+  readonly canQuickSell = computed(
+    () => this.showMarkSoldFeatures() && this.product()?.state === 'Active',
+  );
   readonly showSaleInfo = computed(
     () => this.product()?.state === 'Sold' && this.session.canSeeEarnings(),
   );

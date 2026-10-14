@@ -71,6 +71,16 @@ const RUN_HALTED = notice(5, 'AutoInvoicingHalted', {
   reason: 'PayFlexAccount',
 });
 
+const REVIEW_WAITING = notice(6, 'ComplianceReviewRequested', {
+  kind: 'ComplianceReview',
+  matchId: 31,
+});
+
+const LIST_DOWN = notice(7, 'ComplianceListUnavailable', {
+  kind: 'ComplianceListUnavailable',
+  lastConfirmedAt: '2026-10-12T08:00:00Z',
+});
+
 /** What a row draws, as the template reads it. */
 interface Row {
   notification: NotificationDto;
@@ -165,6 +175,8 @@ describe('NotificationBell', () => {
       [['/marketplace/ikas'], { queryParams: { order: 'ikas-77' } }],
     ],
     ['a halted run on the invoicing settings', RUN_HALTED, [['/admin/invoicing']]],
+    ['a review waiting on that review', REVIEW_WAITING, [['/admin/compliance', '31']]],
+    ['a list that could not be updated on the reviews page', LIST_DOWN, [['/admin/compliance']]],
   ])('opens %s, and marks it read', (_, notification, target) => {
     const { bell, navigate, markOneRead } = render([notification]);
 
@@ -172,6 +184,23 @@ describe('NotificationBell', () => {
 
     expect(markOneRead).toHaveBeenCalledWith(notification.id);
     expect(navigate).toHaveBeenCalledExactlyOnceWith(...target);
+  });
+
+  it('says a waiting review and an outage in the words of their own, naming no list and no person', () => {
+    const { bell } = render([REVIEW_WAITING, LIST_DOWN]);
+
+    expect(bell.rows().map(({ title, detail, actor }) => ({ title, detail, actor }))).toEqual([
+      {
+        title: 'notification.ComplianceReviewRequested',
+        detail: 'notification.compliance.review',
+        actor: null,
+      },
+      {
+        title: 'notification.ComplianceListUnavailable',
+        detail: 'notification.compliance.listUnavailable',
+        actor: null,
+      },
+    ]);
   });
 
   it('draws a kind newer than this bundle as its title alone, and opens nothing for it', () => {

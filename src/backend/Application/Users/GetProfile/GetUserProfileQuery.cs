@@ -66,7 +66,7 @@ public sealed class GetUserProfileQueryHandler(
     /// <summary>
     /// The modules the tenant may open, by name — the same reading of the same cached snapshot the endpoint-group
     /// module gate enforces (<see cref="SubscriptionStatusDto.EffectiveModules"/>), so menu gating and endpoint gating
-    /// share one truth. Every module for a VIP; empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
+    /// share one truth. The plan's modules, a VIP's too; empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
     /// </summary>
     private async Task<IReadOnlyList<TenantModules>> GetEnabledModulesAsync(
         int? tenantId,

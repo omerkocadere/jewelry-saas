@@ -259,7 +259,7 @@
 
     <!-- ── The relationship ──────────────────────────────────────────────────
          The ledger leads and opens first: it is what this card is read for, the conversations are what
-         is written about it. `overflow-x-auto` on the tab strip: three labels do not fit at 375px, and
+         is written about it. `overflow-x-auto` on the tab strip: the labels do not fit at 375px, and
          a wrapped tab row pushes the panel below the fold. -->
     <p-card class="min-w-0">
       <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
@@ -271,12 +271,15 @@
             @if (kind() === 'customer') {
               <p-tab value="crm">{{ t('customer.tab.crm') }}</p-tab>
             }
+            @if (identificationTab()) {
+              <p-tab value="identification">{{ t('customer.tab.identification') }}</p-tab>
+            }
           </p-tablist>
         </div>
       </p-tabs>
 
       <!-- Rendered outside `p-tabpanels` on purpose: each panel owns a resource, and keeping the
-           inactive ones unmounted is what stops opening a card from firing three list queries. -->
+           inactive ones unmounted is what stops opening a card from firing every tab's queries. -->
       <div class="pt-4">
         @switch (activeTab()) {
           @case ('entries') {
@@ -287,6 +290,11 @@
           }
           @case ('crm') {
             <app-counterparty-crm-panel [customer]="customer" (changed)="onEdited()" />
+          }
+          @case ('identification') {
+            @if (identificationTab()) {
+              <app-identification-records [counterpartyId]="customer.id" />
+            }
           }
         }
       </div>

@@ -7,6 +7,7 @@
  */
 import type { CurrentAccountEntryType } from './currentAccountEntryType';
 import type { LedgerDirection } from './ledgerDirection';
+import type { LinkedAnswer } from './linkedAnswer';
 import type { SettlementUnit } from './settlementUnit';
 
 export interface PostCurrentAccountEntryCommand {
@@ -21,4 +22,7 @@ export interface PostCurrentAccountEntryCommand {
   vaultId: number | null;
   /** @nullable */
   description: string | null;
+  /** @nullable */
+  identityVerificationId?: number | null;
+  linkedAnswer?: null | LinkedAnswer;
 }

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -51,6 +52,16 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // fine-gram figure.
         builder.Property(d => d.CurrentAccountFineValue).HasPrecision(12, 3);
 
+        // The fiş's value in lira and the threshold it was judged against — kept so an audit can say what the
+        // threshold was that day and what the fiş came to.
+        builder.Property(d => d.IdentificationAmountTry).HasPrecision(18, 2);
+        builder.Property(d => d.IdentificationThresholdTry).HasPrecision(18, 2);
+        builder
+            .HasOne<IdentityVerification>()
+            .WithMany()
+            .HasForeignKey(d => d.IdentityVerificationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Gold, so an existing fiş reads as what it was: every one of them predates the silver and
         // fixed-cost registers. HasSentinel alongside, or the CLR default (0, not a member at all)
         // becomes unsettable and EF warns.
@@ -98,8 +109,25 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
                 d.SellerFullName,
             });
 
-        // "What has this customer bought" — the 360 screen's sales tab.
-        builder.HasIndex(d => new { d.TenantId, d.CounterpartyId }).HasFilter("[CounterpartyId] IS NOT NULL");
+        // "What has this customer bought" — the 360 screen's sales tab — and "earlier fişler of this customer, of the
+        // same side, not yet identified", the linked-transaction question. The old (TenantId, CounterpartyId) index is
+        // this one's prefix and was dropped with it: every seek it served is a seek here.
+        builder
+            .HasIndex(d => new
+            {
+                d.TenantId,
+                d.CounterpartyId,
+                d.OccurredAt,
+            })
+            .HasFilter("[CounterpartyId] IS NOT NULL")
+            .IncludeProperties(d => new
+            {
+                d.Status,
+                d.IdentificationSide,
+                d.IdentificationAmountTry,
+                d.IdentityVerificationId,
+                d.DocumentNo,
+            });
 
         // The fişler rung on one drawer: the day's takings by tender, and the profit report's drawer
         // filter.
@@ -114,7 +142,11 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
 
         // Restrict, not SetNull: a customer with documents is soft-deleted, and dropping the link
         // would orphan a debt from the person who owes it.
-        builder.HasOne<Counterparty>().WithMany().HasForeignKey(d => d.CounterpartyId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Counterparty>()
+            .WithMany()
+            .HasForeignKey(d => d.CounterpartyId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(d => d.Items).WithOne().HasForeignKey(i => i.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
 

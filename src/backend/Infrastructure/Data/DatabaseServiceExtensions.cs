@@ -51,12 +51,11 @@ public static class DatabaseServiceExtensions
                     serviceProvider.GetRequiredService<TenantEntityInterceptor>()
                 );
 
-                // Enable sensitive data logging in development
                 if (env.IsDevelopment())
-                {
-                    options.EnableSensitiveDataLogging();
                     options.EnableDetailedErrors();
-                }
+
+                if (LogsSensitiveData(configuration, env))
+                    options.EnableSensitiveDataLogging();
             }
         );
 
@@ -65,4 +64,12 @@ public static class DatabaseServiceExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// Whether EF logs every SQL parameter. It would write a customer's TC number, address and signature into the log, and the
+    /// test site runs as Development — so it is off until <c>Database:SensitiveDataLogging</c> (in <c>.env</c>:
+    /// <c>Database__SensitiveDataLogging=true</c>) turns it on, and never anywhere but Development.
+    /// </summary>
+    public static bool LogsSensitiveData(IConfiguration configuration, IHostEnvironment env) =>
+        env.IsDevelopment() && configuration.GetValue<bool>("Database:SensitiveDataLogging");
 }

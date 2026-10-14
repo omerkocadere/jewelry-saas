@@ -1,0 +1,152 @@
+@let p = person();
+@let id = idPrefix();
+
+<div class="flex flex-col gap-2">
+  <p-floatlabel variant="on">
+    <input pInputText [id]="id + 'Name'" fluid [formField]="p.fullName" />
+    <label [for]="id + 'Name'">{{ t('identification.field.fullName') }}</label>
+  </p-floatlabel>
+  <app-field-error [field]="p.fullName" [label]="t('identification.field.fullName')" />
+</div>
+
+<div class="flex items-center justify-between gap-3">
+  <label [for]="id + 'Foreign'" class="text-sm">{{ t('identification.foreign') }}</label>
+  <p-toggleswitch [inputId]="id + 'Foreign'" [formField]="p.details.isForeignNational" />
+</div>
+
+@if (!foreign()) {
+  <div class="flex flex-col gap-2">
+    <p-floatlabel variant="on">
+      <input
+        pInputText
+        [id]="id + 'NationalId'"
+        inputmode="numeric"
+        fluid
+        [formField]="p.nationalId"
+      />
+      <label [for]="id + 'NationalId'">{{ t('identification.field.nationalId') }}</label>
+    </p-floatlabel>
+    <app-field-error [field]="p.nationalId" [label]="t('identification.field.nationalId')" />
+  </div>
+}
+
+@if (typed()) {
+  @if (foreign()) {
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText [id]="id + 'Nationality'" fluid [formField]="p.details.nationality" />
+          <label [for]="id + 'Nationality'">{{ t('identification.field.nationality') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="p.details.nationality"
+          [label]="t('identification.field.nationality')"
+        />
+      </div>
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText [id]="id + 'BirthPlace'" fluid [formField]="p.details.birthPlace" />
+          <label [for]="id + 'BirthPlace'">{{ t('identification.field.birthPlace') }}</label>
+        </p-floatlabel>
+        <app-field-error
+          [field]="p.details.birthPlace"
+          [label]="t('identification.field.birthPlace')"
+        />
+      </div>
+    </div>
+  }
+
+  <div class="flex flex-col gap-2">
+    <p-floatlabel variant="on">
+      <p-datepicker
+        [inputId]="id + 'BirthDate'"
+        [formField]="p.details.birthDate"
+        [maxDate]="latestBirthDate"
+        [showIcon]="true"
+        [selectOtherMonths]="true"
+        fluid
+      />
+      <label [for]="id + 'BirthDate'">{{ t('identification.field.birthDate') }}</label>
+    </p-floatlabel>
+    <app-field-error [field]="p.details.birthDate" [label]="t('identification.field.birthDate')" />
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          [inputId]="id + 'DocumentType'"
+          [formField]="p.details.documentType"
+          [options]="documents()"
+          optionLabel="label"
+          optionValue="value"
+          fluid
+        />
+        <label [for]="id + 'DocumentType'">{{ t('identification.field.documentType') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="p.details.documentType"
+        [label]="t('identification.field.documentType')"
+      />
+    </div>
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input
+          pInputText
+          [id]="id + 'DocumentNumber'"
+          fluid
+          [formField]="p.details.documentNumber"
+        />
+        <label [for]="id + 'DocumentNumber'">{{ t('identification.field.documentNumber') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="p.details.documentNumber"
+        [label]="t('identification.field.documentNumber')"
+      />
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <p-floatlabel variant="on">
+      <input pInputText [id]="id + 'Address'" fluid [formField]="p.address" />
+      <label [for]="id + 'Address'">{{ t('identification.field.address') }}</label>
+    </p-floatlabel>
+    <app-field-error [field]="p.address" [label]="t('identification.field.address')" />
+  </div>
+
+  <ng-template #occupation>
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText [id]="id + 'Occupation'" fluid [formField]="p.details.occupation" />
+        <label [for]="id + 'Occupation'">{{ t('identification.field.occupation') }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="p.details.occupation"
+        [label]="t('identification.field.occupation')"
+      />
+    </div>
+  </ng-template>
+
+  @if (phone(); as phoneField) {
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input
+            pInputText
+            [id]="id + 'Phone'"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            fluid
+            [formField]="phoneField"
+          />
+          <label [for]="id + 'Phone'">{{ t('identification.field.phone') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="phoneField" [label]="t('identification.field.phone')" />
+      </div>
+      <ng-container [ngTemplateOutlet]="occupation" />
+    </div>
+  } @else {
+    <ng-container [ngTemplateOutlet]="occupation" />
+  }
+}

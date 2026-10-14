@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
@@ -199,6 +200,19 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public Guid? RateLockId { get; private set; }
 
+    /// <summary>The fiş's value in lira for identification: the larger of what the shop gave and took, at the fiş's rates.</summary>
+    public decimal IdentificationAmountTry { get; private set; }
+
+    public TransactionSide IdentificationSide { get; private set; }
+
+    /// <summary>The identification threshold in force on the fiş's day.</summary>
+    public decimal IdentificationThresholdTry { get; private set; }
+
+    /// <summary>The seller's answer when earlier fişler of the customer reached the threshold together with this one.</summary>
+    public LinkedAnswer? LinkedAnswer { get; private set; }
+
+    public int? IdentityVerificationId { get; private set; }
+
     /// <summary>Guards the cancel: two sellers may hit it at once from two phones.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
@@ -244,6 +258,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         LedgerResidual residual,
         SaleSeal seal,
         SaleDocumentContext context,
+        IdentificationStamp identification,
         string? notes = null,
         Guid? rateLockId = null
     )
@@ -265,9 +280,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         // and a stored register with no entry behind it is the first thing to mislead a statement.
         if (totals.IsSettled && residual.Amount != 0m)
         {
-            throw new InvalidOperationException(
-                $"A settled document cannot carry {residual.Amount} on account."
-            );
+            throw new InvalidOperationException($"A settled document cannot carry {residual.Amount} on account.");
         }
 
         var profits = ProfitsOf(kind, items, tenders, seal);
@@ -299,6 +312,11 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             SellerFullName = context.SellerFullName,
             Notes = notes,
             RateLockId = rateLockId,
+            IdentificationAmountTry = identification.AmountTry,
+            IdentificationSide = identification.Side,
+            IdentificationThresholdTry = identification.ThresholdTry,
+            LinkedAnswer = identification.LinkedAnswer,
+            IdentityVerificationId = identification.VerificationId,
             Items = [.. items],
             Tenders = [.. tenders],
             Profits = [.. profits ?? []],
@@ -328,10 +346,12 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         if (kind.ToFineMetal() is not { } metal)
             return SaleProfitMath.FixedCostProfits(items);
 
-        return SaleProfitMath.Profit(
-            incoming: [.. tenders.Select(tender => tender.FineValue), seal.CurrentAccountFineValue],
-            outgoing: [.. items.Select(item => item.FineValue)]
-        ) is { } fine
+        return
+            SaleProfitMath.Profit(
+                incoming: [.. tenders.Select(tender => tender.FineValue), seal.CurrentAccountFineValue],
+                outgoing: [.. items.Select(item => item.FineValue)]
+            )
+                is { } fine
             ? [new SaleProfitAmount(metal.ToSettlementUnit(), fine)]
             : null;
     }

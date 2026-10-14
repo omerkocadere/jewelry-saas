@@ -708,7 +708,8 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(null, null, null, CurrentAccountFineValue: 0m),
-            new SaleDocumentContext(Now, null, "Test User")
+            new SaleDocumentContext(Now, null, "Test User"),
+            IdentificationStamps.Small
         );
         fis.TenantId = Tenant;
 

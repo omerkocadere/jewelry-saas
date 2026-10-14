@@ -1,8 +1,11 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Compliance.Common;
+using KuyumSmart.Application.Compliance.Identification;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -52,9 +55,10 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// would be two places for the sign convention to be got wrong. The counter still shows two
 /// buttons.</para>
 ///
-/// <para><b>No rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
+/// <para><b>No trade rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
 /// nothing. What the money is worth in has is the Kasa screen's to say at today's rate, not a figure
-/// this entry has to seal.</para>
+/// this entry has to seal. The one rate it reads is its lira value for the identification threshold, and
+/// only a card that is ever asked for identification waits on it.</para>
 /// </remarks>
 public sealed record PostCurrentAccountEntryCommand(
     int CounterpartyId,
@@ -64,20 +68,27 @@ public sealed record PostCurrentAccountEntryCommand(
     LedgerDirection? Direction,
     DateTimeOffset? OccurredAt,
     int? VaultId,
-    string? Description
+    string? Description,
+    /// <summary>
+    /// The identification taken for this customer after the counter was asked for one (MASAK, Tedbirler Yön. md. 5/2):
+    /// the id of what <c>RecordIdentityVerification</c> returned. Null until asked.
+    /// </summary>
+    int? IdentityVerificationId = null,
+    /// <summary>The seller's answer to "are these transactions linked?", sent when the counter asked. Null until asked.</summary>
+    LinkedAnswer? LinkedAnswer = null
 ) : ICommand<int>, ITenantScoped;
 
 internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IComplianceScreening screening,
+    LiraValuation liraValuation,
+    IdentificationGate identification
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
-    public async Task<Result<int>> Handle(
-        PostCurrentAccountEntryCommand request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<int>> Handle(PostCurrentAccountEntryCommand request, CancellationToken cancellationToken)
     {
         if (!request.EntryType.IsPostableByHand())
             return Result.Failure<int>(CurrentAccountErrors.EntryTypeNotPostable(request.EntryType));
@@ -111,11 +122,39 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         // A supplier's account is posted to by those who may read it — see CounterpartyAccess. To a
         // seller the card is not there, which is also the answer for one that does not exist.
-        var visible = await CounterpartyAccess.EnsureVisibleAsync(context, currentUser, request.CounterpartyId, cancellationToken);
+        var visible = await CounterpartyAccess.EnsureVisibleAsync(
+            context,
+            currentUser,
+            request.CounterpartyId,
+            cancellationToken
+        );
         if (visible.IsFailure)
             return Result.Failure<int>(visible.Error);
 
-        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
+        // Money taken from or paid to a listed person is what 6415 md. 13/1 and 13/5 forbid, so it is held for the owner
+        // like a fiş. A correction and an opening balance move none and are the owner's own bookkeeping. Out here, not in
+        // WriteAsync: the screening may ask MASAK, and the transaction below is replayed on a transient fault.
+        decimal? amountTry = null;
+        if (request.EntryType is CurrentAccountEntryType.Collection or CurrentAccountEntryType.Payment)
+        {
+            var held = await screening.ScreenAsync(
+                currentUser.TenantId!.Value,
+                request.CounterpartyId,
+                ScreeningTrigger.CurrentAccountEntry,
+                cancellationToken
+            );
+            if (held)
+                return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
+
+            // Its value in lira, for the identification threshold. Read here, outside the transaction, like the rate of a
+            // fiş; no rate, no guess — but a missing one stops only a card that is ever asked for identification: a payment
+            // in grams to a workshop does not wait on a rate it has no use for. Its value is still written when it is known.
+            amountTry = await liraValuation.OfEntryAsync(request.Unit, request.Amount, cancellationToken);
+            if (amountTry is null && await identification.AppliesToAsync(request.CounterpartyId, cancellationToken))
+                return Result.Failure<int>(ComplianceErrors.RateUnavailable);
+        }
+
+        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, amountTry, ct), cancellationToken);
     }
 
     /// <remarks>
@@ -127,6 +166,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     /// </remarks>
     private async Task<Result<int>> WriteAsync(
         PostCurrentAccountEntryCommand request,
+        decimal? amountTry,
         CancellationToken cancellationToken
     )
     {
@@ -142,6 +182,30 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
         var description = request.Description?.Trim();
+
+        // Identification (Tedbirler Yön. md. 5/1-b, 5/2, 22): a collection or a payment of the threshold's size — alone or
+        // with the linked ones the seller names — waits for the customer's identity and signature.
+        IdentificationPass? identified = null;
+        if (amountTry is { } lira)
+        {
+            var passed = await identification.CheckAsync(
+                new IdentificationRequest(
+                    request.CounterpartyId,
+                    IdentifiedSource.CurrentAccountEntry,
+                    request.EntryType == CurrentAccountEntryType.Collection
+                        ? TransactionSide.Received
+                        : TransactionSide.Gave,
+                    lira,
+                    occurredAt,
+                    request.IdentityVerificationId,
+                    request.LinkedAnswer
+                ),
+                cancellationToken
+            );
+            if (passed.IsFailure)
+                return Result.Failure<int>(passed.Error);
+            identified = passed.Value;
+        }
 
         var entry = CurrentAccountEntry.Create(
             account.Id,
@@ -162,6 +226,9 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             request.Direction
         );
 
+        if (identified is not null)
+            entry.StampIdentification(identified.Stamp);
+
         await LedgerPosting.ApplyAsync(context, entry, cancellationToken);
 
         // Saved before the drawer movement so the entry has an id: the movement's transaction points
@@ -175,6 +242,22 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             // Two sellers posted to this customer at once and this one lost the race. Retry, do not
             // merge — the balance this handler read is stale.
             return Result.Failure<int>(CurrentAccountErrors.BalanceChanged);
+        }
+
+        // Spent by the entry that was posted under it — in this same transaction, so a refusal below (the till lacks the
+        // money) takes the mark back with the rest. A conditional UPDATE: a concurrent transaction that read the same
+        // verification as usable loses here.
+        if (identified is not null)
+        {
+            var spent = await identification.SpendAsync(
+                identified,
+                request.CounterpartyId,
+                IdentifiedSource.CurrentAccountEntry,
+                entry.Id,
+                cancellationToken
+            );
+            if (spent.IsFailure)
+                return Result.Failure<int>(spent.Error);
         }
 
         if (request.VaultId is not { } vaultId)
