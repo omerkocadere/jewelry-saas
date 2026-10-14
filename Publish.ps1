@@ -6,6 +6,7 @@
 #   -NonInteractive  Suppress all Read-Host pauses (for CI/CD or automated invocation)
 #   -Environment     ASPNETCORE_ENVIRONMENT written into the published .env (Development for the test site).
 #                    Empty = the host decides, which on IIS means Production. The repo's .env is never touched.
+#   -OutputPath      Default: Desktop\KuyumSmart-publish-DEV-yyyyMMdd (Development) or KuyumSmart-publish-yyyyMMdd.
 
 param (
     [switch]$NonInteractive,
@@ -31,8 +32,12 @@ function Fail {
 
 $scriptDir   = $PSScriptRoot
 $angularPath = Join-Path $scriptDir "src\angular"
-$outputPath  = if ($OutputPath) { $OutputPath } else { Join-Path ([Environment]::GetFolderPath("Desktop")) "KuyumSmart-publish" }
 $startTime   = Get-Date
+# The default folder name says which environment it is and when it was built, e.g. KuyumSmart-publish-DEV-20261014
+# (Production: KuyumSmart-publish-20261014), so two uploads are never confused. An explicit -OutputPath is used as given.
+$envTag      = if ($Environment -eq "Development") { "-DEV" } else { "" }
+$folderName  = "KuyumSmart-publish$envTag-$($startTime.ToString('yyyyMMdd'))"
+$outputPath  = if ($OutputPath) { $OutputPath } else { Join-Path ([Environment]::GetFolderPath("Desktop")) $folderName }
 
 # ── Step 1: Angular build ────────────────────────────────────────────────────
 Log "Building Angular frontend..."
