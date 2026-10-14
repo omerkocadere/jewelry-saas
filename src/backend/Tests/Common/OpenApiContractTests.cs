@@ -215,6 +215,31 @@ public class OpenApiContractTests
     }
 
     [Fact]
+    public async Task AnEnum_NeverListsNullAmongItsValues()
+    {
+        // Whether a value may be missing is the property's to say, not the enum's: an enum carrying null makes every
+        // field that names it nullable to the client — `Karat | null` on a field the server always fills.
+        var schemas = (await Document.Value)["components"]!["schemas"]!.AsObject();
+
+        var nullable = schemas
+            .Where(schema => schema.Value!["enum"] is JsonArray values && values.Any(value => value is null))
+            .Select(schema => schema.Key)
+            .Order();
+
+        Assert.Empty(nullable);
+    }
+
+    [Fact]
+    public async Task AFieldThatMayBeMissing_StillSaysSoOnItsOwn_WhenItsEnumNoLongerDoes()
+    {
+        // A coin line has no purity: `Karat?`. Keeping null out of the enum must not make the field look filled.
+        var purity = (await SchemaAsync("ValuableRefDto"))["properties"]!["purity"]!["oneOf"]!.AsArray();
+
+        Assert.Contains(purity, branch => branch!["type"]?.GetValue<string>() == "null");
+        Assert.Contains(purity, branch => branch!["$ref"]?.GetValue<string>() == Ref("Karat"));
+    }
+
+    [Fact]
     public async Task EachNotificationShape_DescribesItsOwnMembers()
     {
         var kasaTransfer = await SchemaAsync("NotificationPayloadVaultTransferNotificationPayload");

@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -51,8 +50,27 @@ public static class OpenApiExtensions
             options.AddSchemaTransformer(static (schema, context, _) => DescribeProblemExtensions(schema, context));
 
             options.AddSchemaTransformer(static (schema, context, _) => DescribeParsableAsText(schema, context));
+
+            options.AddSchemaTransformer(static (schema, context, _) => KeepNullOutOfEnums(schema, context));
         });
         return services;
+    }
+
+    /// <summary>
+    /// An enum is the list of its values, and "may be missing" is the property's to say — <c>oneOf</c> null | the enum —
+    /// not the list's. The generator leaves <c>null</c> among the values of some enums that are nullable somewhere
+    /// (<c>Karat?</c>), and Orval 8.42 reads it: every field naming that enum becomes <c>Karat | null</c> in the client,
+    /// on a <c>purity</c> the server always fills, and a <c>Record&lt;InvoiceStatus, string&gt;</c> stops compiling.
+    /// The fields that really may be null already say so on the property.
+    /// </summary>
+    private static Task KeepNullOutOfEnums(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        var type = context.JsonTypeInfo.Type;
+        if (!(Nullable.GetUnderlyingType(type) ?? type).IsEnum || schema.Enum is not { } values)
+            return Task.CompletedTask;
+
+        schema.Enum = [.. values.Where(static value => value is not null)];
+        return Task.CompletedTask;
     }
 
     /// <summary>
