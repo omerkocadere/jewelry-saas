@@ -171,11 +171,17 @@ export class QuickSaleDialog {
 
   // ── Drawer ───────────────────────────────────────────────────────────
   /**
-   * Fetched only while open. Not suppressed: the dialog has no inline error panel for it, so the
-   * toast is its report and the sell button simply stays disabled.
+   * Fetched as the dialog is created, not as it opens. The parent mounts this only beside a sell
+   * button that can be pressed, so the list is in by the press: a second drawer's picker is part of
+   * the dialog's first frame. Gated on `visible`, the picker arrived a few hundred ms after the
+   * dialog, pushed the whole box up and left "Nakit Sat" grey until the list was in — on a phone's
+   * connection a visible jump on every sale.
+   *
+   * Not suppressed: the dialog has no inline error panel for it, so the toast is its report and the
+   * sell button simply stays disabled.
    */
   private readonly vaultsResource = rxResource({
-    params: () => (this.visible() ? {} : undefined),
+    params: () => ({}),
     stream: () => this.vaultsApi.getMyVaults(),
   });
 
