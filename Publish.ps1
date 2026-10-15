@@ -4,15 +4,16 @@
 #
 # Parameters:
 #   -NonInteractive  Suppress all Read-Host pauses (for CI/CD or automated invocation)
-#   -Environment     ASPNETCORE_ENVIRONMENT written into the published .env (Development for the test site).
-#                    Empty = the host decides, which on IIS means Production. The repo's .env is never touched.
+#   -Environment     ASPNETCORE_ENVIRONMENT written into the published .env. Default Production, so the prod
+#                    upload names its environment instead of leaving it to the host's default; Development for the
+#                    test site. The repo's .env is never touched.
 #   -OutputPath      Default: Desktop\KuyumSmart-publish-DEV-yyyyMMdd (Development) or KuyumSmart-publish-yyyyMMdd.
 
 param (
     [switch]$NonInteractive,
     [string]$OutputPath = "",
-    [ValidateSet("", "Development", "Production")]
-    [string]$Environment = ""
+    [ValidateSet("Development", "Production")]
+    [string]$Environment = "Production"
 )
 
 function Log {
@@ -87,12 +88,10 @@ $envDest   = Join-Path $outputPath ".env"
 if (Test-Path $envSource) {
     Copy-Item -Path $envSource -Destination $envDest -Force
     Log ".env copied to publish folder."
-    if ($Environment) {
-        # NoClobber in Program.cs: a real OS/IIS variable still wins, otherwise this line picks the environment.
-        # The leading newline guards a source .env that does not end with one.
-        Add-Content -Path $envDest -Value "`nASPNETCORE_ENVIRONMENT=$Environment" -Encoding utf8
-        Log "ASPNETCORE_ENVIRONMENT=$Environment appended to the published .env."
-    }
+    # NoClobber in Program.cs: a real OS/IIS variable still wins, otherwise this line picks the environment.
+    # The leading newline guards a source .env that does not end with one.
+    Add-Content -Path $envDest -Value "`nASPNETCORE_ENVIRONMENT=$Environment" -Encoding utf8
+    Log "ASPNETCORE_ENVIRONMENT=$Environment appended to the published .env."
 } else {
     Write-Host "  [WARN] .env not found at: $envSource — skipped." -ForegroundColor Yellow
 }

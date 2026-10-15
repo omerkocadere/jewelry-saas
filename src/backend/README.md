@@ -78,7 +78,6 @@ AiStudio__KieAi__ApiKey=...    # required when AiStudio:Provider=KieAi (both pro
                                # AiStudio:Provider value picks one and takes effect on the next job, no restart)
 DeviceAuth__Key=...            # shared secret the RFID handheld sends as X-Device-Key; REQUIRED — the app will not start without it
 SecretProtection__Key=...      # base64 of 32 random bytes; encrypts stored third-party credentials (ikas, PayFlex). REQUIRED — the app will not start without it
-Invoicing__AllowLive=true      # prod IIS only, and only once live invoicing is meant to start — see the note below
 ```
 
 Notes:
@@ -92,11 +91,13 @@ Notes:
   Losing or rotating the key has the same effect — every shop reconnects once. See
   `docs/marketplace/IKAS-INTEGRATION.md`.
 
-- **`Invoicing__AllowLive` is the one switch between a demo and real invoices.** Unset (the
-  `appsettings.json` default is `false`), no shop can issue a live e-invoice or write one to ikas,
-  whatever it chooses on its own screen. Set it on the prod server only: anywhere but Production the app
-  refuses to start with it. The other `Invoicing:*` values in `appsettings.json` (PayFlex URLs, timeout,
-  the automatic run's switch and its worker count, `AutoIssueWorkers`) need no override.
+- **`Invoicing:AllowLive` is the one switch between a demo and real invoices.** At `false` (the
+  `appsettings.json` default), no shop can issue a live e-invoice or write one to ikas, whatever it chooses
+  on its own screen. It is `true` in `appsettings.Production.json` only — never in `.env`, which is the
+  developer's own file copied to the server by `Publish.ps1`, and anywhere but Production the app refuses
+  to start with it. The Azure test site runs as `Staging` and never reads that file. The other `Invoicing:*`
+  values in `appsettings.json` (PayFlex URLs, timeout, the automatic run's switch and its worker count,
+  `AutoIssueWorkers`) need no override.
 
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.
