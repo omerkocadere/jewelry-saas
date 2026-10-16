@@ -143,8 +143,9 @@ too — the server decides, the client never re-derives it) — and `landingPath
 both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
 parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather
 than declines), and a menu row belongs to `Core` unless it or its group names another module or `null` —
-locked, still visible, on a plan without it (a heading whose rows are all locked is drawn as that one
-locked row). **Anything that loads at
+locked on a plan without it. A plan that holds `Core` sees the other module's rows locked, still visible (a
+heading whose rows are all locked is drawn as that one locked row); a plan without `Core` sees only its own
+rows — nothing locked, no heading over nothing, no empty section. **Anything that loads at
 startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
 or a Marketplace-only shop opens every session on a row of 403 toasts.
 Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.

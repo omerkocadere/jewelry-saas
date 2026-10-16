@@ -46,8 +46,8 @@ export interface NavItem {
 /**
  * A row as the factory writes it: a {@link NavItem} and the plan module it belongs to — the counter,
  * `Core`, unless the row or its group says otherwise, and `null` for what every plan keeps. The same
- * default the backend gives an endpoint group, so a new counter row is locked on a plan without the
- * counter by being written, not by someone remembering to lock it. Read only here: what leaves the
+ * default the backend gives an endpoint group, so a new counter row is kept off a plan without the
+ * counter by being written, not by someone remembering to hide it. Read only here: what leaves the
  * factory is a `NavItem`, locked or not.
  */
 interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
@@ -56,28 +56,36 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
 }
 
 /**
- * Each leaf the plan lacks the module of, locked — shown, so the shop sees what it could add. A row
- * without a module of its own takes its group's.
+ * What the plan does to each row. A row without a module of its own takes its group's.
+ *
+ * With `showLocked` — the plan holds the counter, `Core`, which is everything — each leaf the plan
+ * lacks the module of is locked and kept, so the shop sees what it could add. Without it, a plan that
+ * is only one of the smaller modules sees its own rows and nothing else: a locked row it can never
+ * open is dropped, not drawn.
  *
  * A heading whose every row is locked is locked with them, and drawn as that one row: a heading that
  * kept its chevron over four locked rows read as something to open, and opened on nothing. A heading
- * with one row that still opens stays a heading, its locked rows beside the open one.
+ * with one row that still opens stays a heading, its locked rows beside the open one. A heading left
+ * with no row at all is dropped.
  */
-function lockByPlan(
+function applyPlan(
   rows: readonly NavRow[],
   session: SessionStore,
+  showLocked: boolean,
   inherited: TenantModule | null = 'Core',
 ): NavItem[] {
-  return rows.map(({ module, children, ...item }): NavItem => {
+  return rows.flatMap(({ module, children, ...item }): NavItem[] => {
     const own = module === undefined ? inherited : module;
     if (!children) {
-      return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+      if (!own || session.canUseModule(own)) return [item];
+      return showLocked ? [{ ...item, unavailable: 'module' }] : [];
     }
 
-    const under = lockByPlan(children, session, own);
+    const under = applyPlan(children, session, showLocked, own);
+    if (under.length === 0) return [];
     return under.every((row) => row.unavailable)
-      ? { ...item, unavailable: 'module' }
-      : { ...item, children: under };
+      ? [{ ...item, unavailable: 'module' }]
+      : [{ ...item, children: under }];
   });
 }
 
@@ -114,7 +122,8 @@ export function getMenuItems(
   // Every row below is the counter's — `Core` — unless it says otherwise: the account screens under
   // Yönetim (users, subscription, invoicing settings), which every plan keeps, the online orders, and the platform.
   // The stores are the counter's: a branch holds stock and a kasa, so the row is locked on the online orders' plan.
-  // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
+  // A plan with the counter draws the rows of the module it lacks, locked: the shop sees what the other plan
+  // adds. A plan without the counter draws only its own rows.
 
   // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
   // shortcuts (`Home` branches on role), so the row is named for the screen its reader lands on.
@@ -632,10 +641,12 @@ export function getMenuItems(
     );
   }
 
-  // Filtered because a section can come out empty, and an empty one would still draw its divider.
+  // Filtered after the plan is applied: a section can come out empty — every row of it dropped on a plan
+  // without the counter — and an empty one would still draw its divider.
+  const showLocked = session.canUseModule('Core');
   return [[home], counter, [livePrices], marketplace, items]
-    .filter((section) => section.length > 0)
-    .map((section) => lockByPlan(section, session));
+    .map((section) => applyPlan(section, session, showLocked))
+    .filter((section) => section.length > 0);
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */

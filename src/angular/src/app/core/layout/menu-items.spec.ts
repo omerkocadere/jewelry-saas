@@ -49,17 +49,10 @@ describe('getMenuItems', () => {
    * nothing. With every row under it locked it is locked with them, and the menu is that much shorter.
    */
   it('locks a heading whose every row is locked, as one row with nothing under it', () => {
-    signIn(AppRoles.TenantAdmin, ['Marketplace']);
-
-    for (const id of ['reports-group', 'counterparties-group', 'vault-group', 'banking']) {
-      expect(row(id)?.unavailable).toBe('module');
-      expect(row(id)?.children).toBeUndefined();
-    }
-    expect(row('customers')).toBeUndefined();
-
     signIn(AppRoles.TenantAdmin, ['Core']);
 
     // The online orders are one heading over one row: on a counter-only plan, one locked row.
+    expect(row('marketplace-group')?.unavailable).toBe('module');
     expect(row('marketplace-group')?.children).toBeUndefined();
     expect(row('marketplace-ikas')).toBeUndefined();
   });
@@ -68,12 +61,42 @@ describe('getMenuItems', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
 
     // Yönetim keeps the users, the subscription and the invoicing settings on every plan; the counter's
-    // settings beside them — the stores among them — stay drawn, locked, each on its own row.
+    // settings beside them — the stores among them — are not drawn at all on a plan without the counter.
     expect(row('admin')?.unavailable).toBeUndefined();
-    expect(row('admin-stores')?.unavailable).toBe('module');
-    expect(row('vault-manage')?.unavailable).toBe('module');
+    expect(row('admin')?.children?.map((child) => child.id)).toEqual([
+      'admin-invoicing',
+      'admin-subscription',
+      'admin-users',
+    ]);
+    expect(row('admin-stores')).toBeUndefined();
+    expect(row('vault-manage')).toBeUndefined();
     expect(row('marketplace-group')?.unavailable).toBeUndefined();
     expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
+  });
+
+  it('draws a plan without the counter only its own rows: no lock, no heading over nothing', () => {
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+
+    expect(rows().filter((item) => item.unavailable)).toEqual([]);
+    for (const id of [
+      'home',
+      'products',
+      'reports-group',
+      'counterparties-group',
+      'vault-group',
+      'banking',
+    ]) {
+      expect(row(id)).toBeUndefined();
+    }
+  });
+
+  it('leaves no empty section behind, so no divider is drawn over nothing', () => {
+    signIn(AppRoles.StoreStaff, ['Marketplace']);
+
+    expect(getMenuItems(session, subscription, t).every((section) => section.length > 0)).toBe(
+      true,
+    );
+    expect(getMenuItems(session, subscription, t)).toHaveLength(1);
   });
 
   it('opens both on a plan with both', () => {
@@ -83,7 +106,7 @@ describe('getMenuItems', () => {
     expect(row('products')?.unavailable).toBeUndefined();
   });
 
-  it('on an online-orders-only plan, leaves the owner ikas and the account screens, the rest locked but shown', () => {
+  it('on an online-orders-only plan, leaves the owner ikas and the account screens, and draws nothing else', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
 
     expect(openLeaves()).toEqual([
@@ -93,9 +116,7 @@ describe('getMenuItems', () => {
       'invoices',
       'marketplace-ikas',
     ]);
-    expect(row('products')?.unavailable).toBe('module');
-    expect(row('counterparties-group')?.unavailable).toBe('module');
-    expect(row('home')?.unavailable).toBe('module');
+    expect(rows().filter((item) => item.routerLink)).toHaveLength(5);
   });
 
   it('opens the invoicing settings to the owner on a counter-only plan too: a fiş is invoiced as an order is', () => {
