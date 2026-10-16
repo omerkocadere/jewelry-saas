@@ -1,8 +1,5 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
-using KuyumSmart.Application.Marketplace.Ikas.Connect;
-using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
-using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
 using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
@@ -22,7 +19,8 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// Pazar Yeri Siparişleri — the shop's ikas store: its connection and its orders, read live from ikas.
+/// Pazar Yeri Siparişleri — the shop's ikas orders, read live from ikas. The connection itself is
+/// <see cref="IkasConnection"/>'s: the tracking panel uses it too.
 /// Route prefix: /api/marketplace/ikas
 /// </summary>
 public class MarketplaceIkas : IEndpointGroup
@@ -42,8 +40,6 @@ public class MarketplaceIkas : IEndpointGroup
         var marketplace = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
-
-        marketplace.MapGet(GetIkasConnection, "connection").Produces<IkasConnectionDto>(StatusCodes.Status200OK);
 
         marketplace
             .MapGet(GetIkasOrders, "orders")
@@ -81,7 +77,7 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-        // ===== The owner only: the credentials, and invoicing an order =====
+        // ===== The owner only: invoicing an order =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         owner
@@ -144,44 +140,6 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
-
-        // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
-        // would both probe through us and trip ikas's error-rate block on the shop's app.
-        owner
-            .MapPut(ConnectIkas, "connection")
-            .Produces<IkasConnectionDto>(StatusCodes.Status200OK)
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequireRateLimiting(RateLimitPolicies.IntegrationCredentials);
-
-        owner.MapDelete(DisconnectIkas, "connection").Produces(StatusCodes.Status204NoContent);
-    }
-
-    /// <summary>Get the shop's ikas connection</summary>
-    /// <remarks>Whether an ikas store is connected and usable on this server. Never carries the secret.</remarks>
-    internal static async Task<IResult> GetIkasConnection(ISender sender)
-    {
-        var result = await sender.Send(new GetIkasConnectionQuery());
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    /// <summary>Connect the shop's ikas store</summary>
-    /// <remarks>
-    /// Checks the client ID and secret against ikas first and saves them only if ikas accepts them. Replaces the
-    /// credentials of a store already connected.
-    /// </remarks>
-    internal static async Task<IResult> ConnectIkas(ISender sender, ConnectIkasCommand command)
-    {
-        var result = await sender.Send(command);
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    /// <summary>Disconnect the shop's ikas store</summary>
-    internal static async Task<IResult> DisconnectIkas(ISender sender)
-    {
-        var result = await sender.Send(new DisconnectIkasCommand());
-        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>List the shop's ikas orders</summary>

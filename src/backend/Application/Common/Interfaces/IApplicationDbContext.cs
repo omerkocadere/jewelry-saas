@@ -12,6 +12,7 @@ using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
@@ -86,6 +87,16 @@ public interface IApplicationDbContext
 
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
+
+    // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order.
+    DbSet<TrackedOrder> TrackedOrders { get; }
+    DbSet<OrderCatalogProduct> OrderCatalogProducts { get; }
+    DbSet<OrderProductKind> OrderProductKinds { get; }
+    DbSet<OrderProductGroup> OrderProductGroups { get; }
+    DbSet<VariantFieldMapping> VariantFieldMappings { get; }
+    DbSet<ProductionStage> ProductionStages { get; }
+    DbSet<OrderTrackingSettings> OrderTrackingSettings { get; }
+    DbSet<TrackedOrderCounter> TrackedOrderCounters { get; }
 
     // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }

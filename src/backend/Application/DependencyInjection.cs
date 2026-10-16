@@ -107,6 +107,9 @@ public static class DependencyInjection
         services.AddScoped<Marketplace.Invoicing.Closures.OrderClosureCheck>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();
 
+        // The order-tracking panel's web-shop sync, run by its Hangfire job.
+        services.AddScoped<OrderTracking.Sync.OrderTrackingSync>();
+
         return services;
     }
 }

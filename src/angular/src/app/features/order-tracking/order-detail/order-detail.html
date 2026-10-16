@@ -1,0 +1,358 @@
+<div class="mx-auto flex max-w-4xl flex-col gap-4">
+  <app-page-header
+    [title]="
+      detail()
+        ? t('orderTracking.detail.title', { number: detail()!.order.number })
+        : t('orderTracking.detail.titleLoading')
+    "
+    backTo="/order-tracking"
+    preferHistory
+    stackUntil="never"
+  >
+    <ng-template #actions>
+      @if (detail(); as d) {
+        @let mobile = nav.isMobile();
+        @let open = d.order.status !== 'Cancelled';
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [text]="true"
+          [iconOnly]="mobile"
+          [attr.aria-label]="t('orderTracking.call.add')"
+          (click)="callOpen.set(true)"
+        >
+          <i class="pi pi-phone" aria-hidden="true"></i>
+          @if (!mobile) {
+            <span>{{ t('orderTracking.call.add') }}</span>
+          }
+        </button>
+        @if (open) {
+          @if (d.isManual) {
+            <a
+              pButton
+              severity="secondary"
+              [text]="true"
+              [iconOnly]="mobile"
+              [routerLink]="['/order-tracking', d.order.id, 'edit']"
+              [attr.aria-label]="t('orderTracking.detail.edit')"
+            >
+              <i class="pi pi-pencil" aria-hidden="true"></i>
+              @if (!mobile) {
+                <span>{{ t('orderTracking.detail.edit') }}</span>
+              }
+            </a>
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [text]="true"
+              [iconOnly]="mobile"
+              [attr.aria-label]="t('orderTracking.shipment.title')"
+              (click)="shipmentOpen.set(true)"
+            >
+              <i class="pi pi-truck" aria-hidden="true"></i>
+              @if (!mobile) {
+                <span>{{ t('orderTracking.shipment.title') }}</span>
+              }
+            </button>
+          } @else {
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [text]="true"
+              [iconOnly]="mobile"
+              [attr.aria-label]="t('orderTracking.terms.title')"
+              (click)="termsOpen.set(true)"
+            >
+              <i class="pi pi-pencil" aria-hidden="true"></i>
+              @if (!mobile) {
+                <span>{{ t('orderTracking.terms.title') }}</span>
+              }
+            </button>
+          }
+        }
+      }
+    </ng-template>
+  </app-page-header>
+
+  @if (failed()) {
+    <app-load-error [message]="t('orderTracking.detail.loadFailed')" (retry)="reload()" />
+  } @else if (detail(); as d) {
+    @let o = d.order;
+    <!-- ── Where it stands, who it goes to, what it came to ─────────────────── -->
+    <p-card>
+      <div class="flex flex-col gap-3" [class.opacity-60]="loading()">
+        <div class="flex flex-wrap items-center gap-2">
+          <p-tag
+            [value]="t('orderTracking.status.' + o.status)"
+            [severity]="statusSeverity(o.status)"
+          />
+          <p-tag [value]="t('orderTracking.channel.' + o.channel)" severity="secondary" />
+          @if (o.kind === 'ResendAfterReturn') {
+            <p-tag [value]="t('orderTracking.kind.ResendAfterReturn')" severity="warn" />
+          }
+          @if (o.isUrgent) {
+            <p-tag [value]="t('orderTracking.field.urgent')" severity="danger" icon="pi pi-bolt" />
+          }
+          @if (o.externalOrderNumber) {
+            <span class="text-muted-color text-sm">{{
+              t('orderTracking.detail.webNumber', { number: o.externalOrderNumber })
+            }}</span>
+          }
+        </div>
+
+        <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-muted-color">{{ t('orderTracking.field.orderedAt') }}</dt>
+            <dd class="tabular-nums">
+              {{ o.orderedAt | date: 'dd.MM.yyyy HH:mm' }}
+              @if (o.status === 'Open' && o.delayDays > 0) {
+                <span class="text-muted-color ms-1"
+                  >({{ t('orderTracking.list.days', { count: o.delayDays }) }})</span
+                >
+              }
+            </dd>
+          </div>
+          @if (o.specialShipDate) {
+            <div>
+              <dt class="text-muted-color">{{ t('orderTracking.field.specialShipDate') }}</dt>
+              <dd class="text-accent-info font-medium tabular-nums">
+                {{ o.specialShipDate | date: 'dd.MM.yyyy' }}
+              </dd>
+            </div>
+          }
+          <div>
+            <dt class="text-muted-color">{{ t('orderTracking.field.customer') }}</dt>
+            <dd class="font-medium">
+              {{ o.customerName }}
+              @if (o.customerOrderCount > 1) {
+                <span class="text-muted-color ms-1 font-normal">{{
+                  t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
+                }}</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted-color">{{ t('orderTracking.field.phone') }}</dt>
+            <dd>
+              <a [href]="'tel:' + o.phone" class="text-primary">{{ o.phone | phone }}</a>
+            </dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="text-muted-color flex items-center gap-2">
+              {{ t('orderTracking.field.address') }}
+              <button
+                pButton
+                type="button"
+                size="small"
+                severity="secondary"
+                [text]="true"
+                [iconOnly]="true"
+                [attr.aria-label]="t('orderTracking.detail.copyAddress')"
+                (click)="copyAddress()"
+              >
+                <i class="pi pi-copy" aria-hidden="true"></i>
+              </button>
+            </dt>
+            <dd>{{ d.addressLine }} — {{ o.district }} / {{ o.city }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-color">{{ t('orderTracking.field.total') }}</dt>
+            <dd class="font-semibold tabular-nums">
+              {{ o.total | currency: 'TRY' : 'symbol-narrow' }}
+              @if (d.shippingFee) {
+                <span class="text-muted-color font-normal">
+                  ({{ t('orderTracking.field.shippingFee') }}
+                  {{ d.shippingFee | currency: 'TRY' : 'symbol-narrow' }})
+                </span>
+              }
+            </dd>
+          </div>
+          @if (o.paymentMethod) {
+            <div>
+              <dt class="text-muted-color">{{ t('orderTracking.field.paymentMethod') }}</dt>
+              <dd>
+                {{ t('orderTracking.payment.' + o.paymentMethod) }}
+                @if (o.paymentNote) {
+                  <span class="text-accent-warn block">{{ o.paymentNote }}</span>
+                }
+              </dd>
+            </div>
+          }
+          @if (o.trackingNumber) {
+            <div>
+              <dt class="text-muted-color">{{ t('orderTracking.field.trackingNumber') }}</dt>
+              <dd class="tabular-nums">
+                @if (o.trackingLink) {
+                  <a [href]="o.trackingLink" target="_blank" rel="noopener" class="text-primary">{{
+                    o.trackingNumber
+                  }}</a>
+                } @else {
+                  {{ o.trackingNumber }}
+                }
+                @if (d.carrier) {
+                  <span class="text-muted-color ms-1">{{ d.carrier }}</span>
+                }
+              </dd>
+            </div>
+          }
+          @if (o.note) {
+            <div class="sm:col-span-2">
+              <dt class="text-muted-color">{{ t('orderTracking.field.note') }}</dt>
+              <dd class="font-medium whitespace-pre-line">{{ o.note }}</dd>
+            </div>
+          }
+          @if (d.customerNote) {
+            <div class="sm:col-span-2">
+              <dt class="text-muted-color">{{ t('orderTracking.field.customerNote') }}</dt>
+              <dd class="whitespace-pre-line">{{ d.customerNote }}</dd>
+            </div>
+          }
+          @if (d.giftNote) {
+            <div class="sm:col-span-2">
+              <dt class="text-muted-color">{{ t('orderTracking.field.giftNote') }}</dt>
+              <dd class="whitespace-pre-line">{{ d.giftNote }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
+    </p-card>
+
+    <!-- ── The pieces: the picture to make it from, the letters, and its stage ── -->
+    <p-card [header]="t('orderTracking.entry.pieces')">
+      <ul class="flex flex-col gap-4">
+        @for (line of o.lines; track line.id) {
+          <li class="border-surface rounded-border flex flex-col gap-3 border p-3 sm:flex-row">
+            @if (line.imageUrl) {
+              <a [href]="line.imageUrl" target="_blank" rel="noopener" class="shrink-0">
+                <img
+                  [src]="line.imageUrl"
+                  [alt]="line.productName"
+                  class="rounded-border aspect-square w-full object-cover sm:w-40"
+                  loading="lazy"
+                />
+              </a>
+            }
+            <div class="flex min-w-0 flex-1 flex-col gap-2">
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class="font-medium">{{ line.productName }}</span>
+                @if (line.quantity > 1) {
+                  <p-tag [value]="'×' + line.quantity" severity="info" />
+                }
+                @if (line.fulfilment) {
+                  <p-tag
+                    [value]="t('orderTracking.fulfilment.' + line.fulfilment)"
+                    severity="secondary"
+                  />
+                }
+              </div>
+              @if (line.personalization) {
+                <div class="text-lg font-semibold break-words">{{ line.personalization }}</div>
+              }
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+                @for (attribute of attributes(line); track $index) {
+                  <dt class="text-muted-color">{{ attribute.label }}</dt>
+                  <dd>{{ attribute.value }}</dd>
+                }
+                @if (line.fontByImage) {
+                  <dt class="text-muted-color">{{ t('orderTracking.field.fontByImage') }}</dt>
+                  <dd>
+                    <i class="pi pi-check text-accent-success" aria-hidden="true"></i
+                    ><span class="sr-only">{{ t('orderTracking.field.fontByImage') }}</span>
+                  </dd>
+                }
+              </dl>
+              @if (o.status === 'Open') {
+                <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
+                <p-select
+                  [ngModel]="line.stageId"
+                  (ngModelChange)="setStage(line, $event)"
+                  [options]="stageOptions()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="t('orderTracking.field.stage')"
+                  [ariaLabel]="t('orderTracking.field.stage')"
+                  [showClear]="true"
+                  [disabled]="movingLine() === line.id"
+                  class="w-full sm:w-72"
+                />
+              } @else if (line.stageName) {
+                <span class="text-sm"
+                  >{{ t('orderTracking.field.stage') }}: {{ line.stageName }}</span
+                >
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </p-card>
+
+    <!-- ── The calls to the customer ───────────────────────────────────────── -->
+    @if (d.calls.length) {
+      <p-card [header]="t('orderTracking.call.list')">
+        <ul class="divide-surface flex flex-col divide-y">
+          @for (call of d.calls; track call.id) {
+            <li class="flex flex-col gap-0.5 py-2 text-sm">
+              <span class="text-muted-color tabular-nums">
+                {{ call.calledAt | date: 'dd.MM.yyyy HH:mm' }}
+                @if (call.calledBy; as by) {
+                  · <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+                }
+              </span>
+              @if (call.note) {
+                <span class="whitespace-pre-line">{{ call.note }}</span>
+              }
+              @if (call.callBackOn) {
+                <span class="text-accent-info"
+                  >{{ t('orderTracking.call.callBackOn') }}:
+                  {{ call.callBackOn | date: 'dd.MM.yyyy' }}</span
+                >
+              }
+            </li>
+          }
+        </ul>
+      </p-card>
+    }
+
+    <!-- ── Everything that happened to it, newest first ────────────────────── -->
+    <p-card [header]="t('orderTracking.detail.timeline')">
+      <p-timeline [value]="d.events" align="left" [pt]="{ eventOpposite: { class: 'hidden' } }">
+        <ng-template #content let-event>
+          <div class="flex flex-col pb-3 text-sm">
+            <span class="font-medium">{{ eventLabel(event) }}</span>
+            <span class="text-muted-color tabular-nums">
+              {{ event.at | date: 'dd.MM.yyyy HH:mm' }} ·
+              @if (event.by; as by) {
+                <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+              } @else {
+                {{ t('orderTracking.detail.byWebShop') }}
+              }
+            </span>
+          </div>
+        </ng-template>
+      </p-timeline>
+    </p-card>
+
+    @if (o.status !== 'Cancelled' && d.isManual) {
+      <div class="flex justify-end">
+        <button pButton type="button" severity="danger" [outlined]="true" (click)="cancel()">
+          <i class="pi pi-times-circle" aria-hidden="true"></i>
+          {{ t('orderTracking.detail.cancel') }}
+        </button>
+      </div>
+    }
+
+    <app-order-terms-dialog [(visible)]="termsOpen" [order]="d" (saved)="reload()" />
+    <app-order-call-dialog [(visible)]="callOpen" [orderId]="o.id" (saved)="reload()" />
+    @if (d.isManual) {
+      <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="reload()" />
+    }
+  } @else if (loading()) {
+    <output class="text-muted-color flex justify-center py-12">
+      <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>
+      <span class="sr-only">{{ t('common.loading') }}</span>
+    </output>
+  }
+</div>

@@ -1,0 +1,188 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
+import type { OrderTrackingStatusDto } from '@core/api/models';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
+import { IkasConnectDialog } from '@shared/ikas/ikas-connect-dialog/ikas-connect-dialog';
+import { format, parseISO, subDays } from 'date-fns';
+import { lastValueFrom } from 'rxjs';
+import { ButtonDirective } from 'primeng/button';
+import { DatePicker } from 'primeng/datepicker';
+import { Message } from 'primeng/message';
+
+/**
+ * The web shop the panel reads: the ikas store's connection (the same one the online orders use), when
+ * products and orders were last read, a read on demand, and how far back web orders are taken in.
+ */
+@Component({
+  selector: 'app-sync-tab',
+  imports: [ButtonDirective, DatePicker, DatePipe, FormsModule, IkasConnectDialog, Message],
+  template: `
+    <div class="flex flex-col gap-4">
+      @if (!status().isConnected) {
+        <p-message severity="warn" class="w-full">{{
+          t('orderTracking.sync.notConnected')
+        }}</p-message>
+      }
+
+      <section class="flex flex-col gap-2">
+        <h3 class="font-semibold">{{ t('orderTracking.sync.store') }}</h3>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-sm">
+            @if (connection()?.isConnected) {
+              {{ t('marketplace.ikas.connect.current', { hint: connection()!.clientIdHint }) }}
+            } @else {
+              {{ t('orderTracking.sync.noStore') }}
+            }
+          </span>
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            (click)="connectOpen.set(true)"
+          >
+            <i class="pi pi-link" aria-hidden="true"></i>
+            {{ t('marketplace.ikas.connection') }}
+          </button>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-2">
+        <h3 class="font-semibold">{{ t('orderTracking.sync.lastRead') }}</h3>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt class="text-muted-color">{{ t('orderTracking.sync.orders') }}</dt>
+          <dd>
+            {{
+              status().ordersCheckedUntil
+                ? (status().ordersCheckedUntil | date: 'dd.MM.yyyy HH:mm')
+                : '—'
+            }}
+          </dd>
+          <dt class="text-muted-color">{{ t('orderTracking.sync.catalog') }}</dt>
+          <dd>
+            {{
+              status().catalogSyncedAt ? (status().catalogSyncedAt | date: 'dd.MM.yyyy HH:mm') : '—'
+            }}
+          </dd>
+        </dl>
+        <button
+          pButton
+          type="button"
+          class="self-start"
+          [disabled]="!status().isConnected || syncing()"
+          (click)="syncNow()"
+        >
+          <i [class]="syncing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" aria-hidden="true"></i>
+          {{ t('orderTracking.sync.now') }}
+        </button>
+      </section>
+
+      <section class="flex flex-col gap-2">
+        <h3 class="font-semibold">{{ t('orderTracking.sync.importFrom') }}</h3>
+        <p class="text-muted-color text-sm">{{ t('orderTracking.sync.importFromHelp') }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p-datepicker
+            [(ngModel)]="importFrom"
+            [maxDate]="today"
+            [minDate]="earliest"
+            dateFormat="dd.mm.yy"
+            [showIcon]="true"
+            [ariaLabel]="t('orderTracking.sync.importFrom')"
+          />
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="!importFromChanged() || savingImportFrom()"
+            (click)="saveImportFrom()"
+          >
+            <i
+              [class]="savingImportFrom() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+              aria-hidden="true"
+            ></i>
+            {{ t('common.save') }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <app-ikas-connect-dialog
+      [(visible)]="connectOpen"
+      [connection]="connection()"
+      (changed)="onConnectionChanged()"
+    />
+  `,
+})
+export class SyncTab {
+  private readonly api = inject(OrderTrackingService);
+  private readonly connectionApi = inject(IkasConnectionService);
+  private readonly toast = inject(ToastHelper);
+  protected readonly t = injectT();
+
+  readonly status = input.required<OrderTrackingStatusDto>();
+  readonly changed = output<void>();
+
+  private readonly connectionResource = rxResource({
+    stream: () => this.connectionApi.getIkasConnection(),
+  });
+  protected readonly connection = valueOr(this.connectionResource, null);
+  protected readonly connectOpen = signal(false);
+
+  protected readonly today = new Date();
+  /** A year back — the server's limit (`SetOrderImportFromCommandValidator.MaxDaysBack`). */
+  protected readonly earliest = subDays(new Date(), 366);
+
+  protected readonly importFrom = linkedSignal<Date | null>(() =>
+    parseISO(this.status().importFrom),
+  );
+  protected readonly importFromChanged = computed(() => {
+    const picked = this.importFrom();
+    return !!picked && format(picked, 'yyyy-MM-dd') !== this.status().importFrom;
+  });
+
+  protected readonly syncing = signal(false);
+  protected readonly savingImportFrom = signal(false);
+
+  protected async syncNow(): Promise<void> {
+    this.syncing.set(true);
+    try {
+      await lastValueFrom(this.api.syncOrderTrackingNow({ refreshCatalog: true }));
+      this.toast.info(this.t('orderTracking.sync.queued'));
+      // The read runs on the server's queue; the times are asked again shortly after.
+      setTimeout(() => this.changed.emit(), 5_000);
+    } catch {
+      // The interceptor said why.
+    } finally {
+      this.syncing.set(false);
+    }
+  }
+
+  protected async saveImportFrom(): Promise<void> {
+    const picked = this.importFrom();
+    if (!picked) return;
+    this.savingImportFrom.set(true);
+    try {
+      await lastValueFrom(
+        this.api.setOrderImportFrom({ importFrom: format(picked, 'yyyy-MM-dd') }),
+      );
+      this.toast.success(this.t('orderTracking.sync.importFromSaved'));
+      this.changed.emit();
+    } catch {
+      // The interceptor said why.
+    } finally {
+      this.savingImportFrom.set(false);
+    }
+  }
+
+  protected onConnectionChanged(): void {
+    this.connectionResource.reload();
+    this.changed.emit();
+  }
+}

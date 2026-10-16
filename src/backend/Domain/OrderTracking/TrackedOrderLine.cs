@@ -1,0 +1,133 @@
+namespace KuyumSmart.Domain.OrderTracking;
+
+/// <summary>A web-shop option the panel has no column for, kept on the line as it came: "1. CHARM: Nazar".</summary>
+public sealed record LineOption
+{
+    public required string Name { get; init; }
+
+    public required string Value { get; init; }
+}
+
+/// <summary>What a piece is to be made as — the columns of the shop's order sheet.</summary>
+/// <param name="Personalization">The letters or names to write on it, as the customer gave them.</param>
+/// <param name="Size">Chain length or ring size.</param>
+/// <param name="StoneStyle">Taşlı / taşsız / atlamalı taşlı.</param>
+public sealed record LineAttributes(
+    string? Personalization = null,
+    string? Figure = null,
+    string? ChainType = null,
+    string? Size = null,
+    string? Plating = null,
+    string? StoneStyle = null,
+    string? DesignTemplate = null
+);
+
+/// <summary>A line as it arrives — typed in the panel, or read from the web shop.</summary>
+public sealed record OrderLineDraft(
+    int? CatalogProductId,
+    string? ExternalProductId,
+    string ProductName,
+    string? ImageId,
+    int Quantity,
+    decimal UnitPrice,
+    LineAttributes Attributes,
+    bool FontByImage = false,
+    string? ExternalLineId = null,
+    IReadOnlyList<LineOption>? ExtraOptions = null
+);
+
+/// <summary>One piece of an order: which product, how many, and what to write on it.</summary>
+/// <remarks>
+/// <para><b>The product is a snapshot.</b> Name and picture are copied from the catalogue, so an order from March still
+/// reads as it was taken after the product is renamed in the web shop. The link to the catalogue
+/// (<see cref="CatalogProductId"/>) is kept for what the shop decides about a product — its kind, groups, and whether
+/// it is picked from stock or drawn — so reclassifying a product reclassifies its open orders too.</para>
+/// <para><b>Production is per line.</b> An order of two pieces can have one ready and one still at the workshop; the
+/// shop marks the ready one so it is not made twice.</para>
+/// </remarks>
+public sealed class TrackedOrderLine : BaseEntity<int>
+{
+    public const int NameMaxLength = 300;
+    public const int AttributeMaxLength = 200;
+    public const int PersonalizationMaxLength = 500;
+
+    public int TrackedOrderId { get; private set; }
+
+    public int? CatalogProductId { get; private set; }
+
+    public string? ExternalProductId { get; private set; }
+
+    public string? ExternalLineId { get; private set; }
+
+    public string ProductName { get; private set; } = string.Empty;
+
+    /// <summary>The web shop's image id for the product's main picture.</summary>
+    public string? ImageId { get; private set; }
+
+    public int Quantity { get; private set; }
+
+    public decimal UnitPrice { get; private set; }
+
+    public string? Personalization { get; private set; }
+
+    public string? Figure { get; private set; }
+
+    public string? ChainType { get; private set; }
+
+    public string? Size { get; private set; }
+
+    public string? Plating { get; private set; }
+
+    public string? StoneStyle { get; private set; }
+
+    public string? DesignTemplate { get; private set; }
+
+    /// <summary>"Görsele göre punta": the letters are to be cut at the size the customer's picture shows.</summary>
+    public bool FontByImage { get; private set; }
+
+    public int? ProductionStageId { get; private set; }
+
+    public List<LineOption> ExtraOptions { get; private set; } = [];
+
+    public decimal LineTotal => Quantity * UnitPrice;
+
+    private TrackedOrderLine() { }
+
+    internal static TrackedOrderLine From(OrderLineDraft draft)
+    {
+        var line = new TrackedOrderLine();
+        line.Apply(draft);
+        return line;
+    }
+
+    /// <summary>Takes the draft's product and attributes. The production stage is the shop's and stays.</summary>
+    internal void Apply(OrderLineDraft draft)
+    {
+        CatalogProductId = draft.CatalogProductId;
+        ExternalProductId = draft.ExternalProductId;
+        ExternalLineId = draft.ExternalLineId;
+        ProductName = Clean(draft.ProductName, NameMaxLength) ?? string.Empty;
+        ImageId = draft.ImageId;
+        Quantity = draft.Quantity;
+        UnitPrice = draft.UnitPrice;
+        Personalization = Clean(draft.Attributes.Personalization, PersonalizationMaxLength);
+        Figure = Clean(draft.Attributes.Figure, AttributeMaxLength);
+        ChainType = Clean(draft.Attributes.ChainType, AttributeMaxLength);
+        Size = Clean(draft.Attributes.Size, AttributeMaxLength);
+        Plating = Clean(draft.Attributes.Plating, AttributeMaxLength);
+        StoneStyle = Clean(draft.Attributes.StoneStyle, AttributeMaxLength);
+        DesignTemplate = Clean(draft.Attributes.DesignTemplate, AttributeMaxLength);
+        FontByImage = draft.FontByImage;
+        ExtraOptions = [.. draft.ExtraOptions ?? []];
+    }
+
+    internal void SetStage(int? stageId) => ProductionStageId = stageId;
+
+    internal void LinkCatalog(int catalogProductId) => CatalogProductId = catalogProductId;
+
+    /// <summary>Trimmed, clipped to its column — a web order's text is the customer's, of any length.</summary>
+    private static string? Clean(string? value, int maxLength) =>
+        string.IsNullOrWhiteSpace(value) ? null
+        : value.Trim() is var trimmed && trimmed.Length > maxLength ? trimmed[..maxLength]
+        : value.Trim();
+}

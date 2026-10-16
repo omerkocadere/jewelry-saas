@@ -1,0 +1,134 @@
+using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Domain.OrderTracking;
+
+namespace KuyumSmart.Application.OrderTracking.Common;
+
+/// <summary>One piece of an order, with what the shop decided about its product.</summary>
+/// <param name="ThumbnailUrl">The product's picture, small — null when the shop's store is not known yet.</param>
+/// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
+public sealed record TrackedOrderLineDto(
+    int Id,
+    int? CatalogProductId,
+    string ProductName,
+    string? ThumbnailUrl,
+    string? ImageUrl,
+    int Quantity,
+    decimal UnitPrice,
+    string? Personalization,
+    string? Figure,
+    string? ChainType,
+    string? Size,
+    string? Plating,
+    string? StoneStyle,
+    string? DesignTemplate,
+    bool FontByImage,
+    int? StageId,
+    string? StageName,
+    bool IsReadyToShip,
+    CatalogFulfilment? Fulfilment,
+    string? KindName,
+    IReadOnlyList<LineOption> ExtraOptions
+);
+
+/// <summary>An order as the list shows it.</summary>
+/// <param name="DelayDays">Shop days from the order to its shipping — to today while it is still here.</param>
+public sealed record TrackedOrderListItemDto(
+    int Id,
+    int Number,
+    OrderChannel Channel,
+    OrderKind Kind,
+    TrackedOrderStatus Status,
+    string? ExternalOrderNumber,
+    DateTimeOffset OrderedAt,
+    DateOnly? SpecialShipDate,
+    bool IsUrgent,
+    string CustomerName,
+    string Phone,
+    string City,
+    string District,
+    int CustomerOrderCount,
+    decimal Total,
+    OrderPaymentMethod? PaymentMethod,
+    string? PaymentNote,
+    string? Note,
+    string? TrackingNumber,
+    string? TrackingLink,
+    int DelayDays,
+    IReadOnlyList<TrackedOrderLineDto> Lines
+);
+
+/// <summary>The shop called the customer.</summary>
+public sealed record TrackedOrderCallDto(
+    int Id,
+    DateTimeOffset CalledAt,
+    string? Note,
+    DateOnly? CallBackOn,
+    UserDisplay? CalledBy
+);
+
+/// <summary>One step of an order's timeline. Null <paramref name="By"/>: the web shop's sync.</summary>
+public sealed record TrackedOrderEventDto(
+    TrackedOrderEventKind Kind,
+    DateTimeOffset At,
+    string? Detail,
+    UserDisplay? By
+);
+
+/// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
+public sealed record TrackedOrderDetailDto(
+    TrackedOrderListItemDto Order,
+    bool IsManual,
+    string AddressLine,
+    string? GiftNote,
+    string? CustomerNote,
+    decimal ShippingFee,
+    string? Carrier,
+    DateTimeOffset? ShippedAt,
+    DateTimeOffset? DeliveredAt,
+    DateTimeOffset? CancelledAt,
+    IReadOnlyList<TrackedOrderCallDto> Calls,
+    IReadOnlyList<TrackedOrderEventDto> Events
+);
+
+/// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>
+public sealed record CatalogProductDto(
+    int Id,
+    string ExternalProductId,
+    string Name,
+    string? ThumbnailUrl,
+    string? ImageUrl,
+    decimal? Price,
+    string? PersonalizationPrompt,
+    bool IsActive,
+    int? KindId,
+    IReadOnlyList<int> GroupIds,
+    CatalogFulfilment? Fulfilment,
+    string? Aliases,
+    IReadOnlyList<CatalogVariant> Variants
+);
+
+public sealed record ProductGroupDto(int Id, int KindId, string Name, int SortOrder);
+
+public sealed record ProductKindDto(int Id, string Name, int SortOrder, IReadOnlyList<ProductGroupDto> Groups);
+
+public sealed record ProductionStageDto(int Id, string Name, int SortOrder, bool IsReadyToShip, bool IsActive);
+
+/// <summary>Which line column a web-shop variant type fills, and how many catalogue products carry it.</summary>
+public sealed record VariantMappingDto(int Id, string VariantTypeName, LineField Field, int ProductCount);
+
+/// <summary>Where the sync stands.</summary>
+/// <param name="IsConnected">The shop's ikas store is connected — the sync and the catalogue need it.</param>
+public sealed record OrderTrackingStatusDto(
+    bool IsConnected,
+    DateOnly ImportFrom,
+    DateTimeOffset? OrdersCheckedUntil,
+    DateTimeOffset? CatalogSyncedAt
+);
+
+/// <summary>Everything the panel's forms and its settings screen choose from, in one read.</summary>
+public sealed record OrderTrackingSetupDto(
+    IReadOnlyList<ProductKindDto> Kinds,
+    IReadOnlyList<ProductionStageDto> Stages,
+    IReadOnlyList<VariantMappingDto> Mappings,
+    OrderTrackingStatusDto Status
+);

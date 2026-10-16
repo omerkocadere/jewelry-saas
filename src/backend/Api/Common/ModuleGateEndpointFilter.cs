@@ -16,6 +16,8 @@ namespace KuyumSmart.Api.Common;
 /// round-trip, and asks it the one question the menu asks too (<see cref="SubscriptionStatusDto.EffectiveModules"/>):
 /// the plan's modules, a VIP shop's too. A request with no shop — a platform admin, an anonymous scan — has no
 /// plan to check and is left to the endpoint's own policy.</para>
+/// <para><b>A group may serve more than one module</b> (<c>Marketplace | OrderTracking</c> for the ikas connection both
+/// use): it opens to a shop whose plan has any of them.</para>
 /// <para>So is an endpoint open to anyone (<see cref="IAllowAnonymous"/>), such as a product's public QR page: it answers
 /// a stranger with no session, so refusing a signed-in caller for its own shop's plan would only refuse what the same
 /// phone gets signed out.</para>
@@ -36,7 +38,8 @@ public sealed class ModuleGateEndpointFilter(TenantModules module) : IEndpointFi
             .GetRequiredService<ISubscriptionStatusService>()
             .GetStatusAsync(tenantId, http.RequestAborted);
 
-        return status.EffectiveModules().Contains(module)
+        var enabled = status.EffectiveModules();
+        return module.Split().Any(enabled.Contains)
             ? await next(context)
             : CustomResults.Problem(Result.Failure(ModuleAccess.NotEnabled(module)));
     }

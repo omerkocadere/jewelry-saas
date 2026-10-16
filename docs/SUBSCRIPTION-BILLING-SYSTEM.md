@@ -4,7 +4,7 @@ Multi-tenant SaaS subscription system with **DB-driven plans**, **module-flag fe
 
 > Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
 > **Rev 4 (October 2026):** per-seat pricing was removed. A plan carries no price; what a shop pays is said by the platform as each of its periods is opened and kept on the period — see [What a period costs](#what-a-period-costs). Seats remain, as the user limit.
-> **Rev 3 (October 2026):** modules collapsed to two — `Core` (the counter: everything) and `Marketplace` (the online orders, ikas). A plan is either or both, never neither; `Core` is no longer forced into every plan. Gating moved from a per-request pipeline behaviour to one filter per endpoint group — see [Module gating](#module-gating).
+> **Rev 3 (October 2026):** modules collapsed to `Core` (the counter: everything) and `Marketplace` (the online orders, ikas); `OrderTracking` (Sipariş Takip, the order panel) joined them on 2026-10-15. A plan is any of them, never none; `Core` is no longer forced into every plan. Gating moved from a per-request pipeline behaviour to one filter per endpoint group — see [Module gating](#module-gating).
 
 ---
 
@@ -77,7 +77,7 @@ Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscri
 | --------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `Id`                  | `int`           | Primary key                                                                                             |
 | `Name`                | `string` (≤100) | Display label (e.g. `"Basic"`, `"Online only"`) — free-form, no enum                                     |
-| `EnabledModules`      | `TenantModules` | `Core`, `Marketplace`, or both. Stored as given; the validators refuse `None`.                          |
+| `EnabledModules`      | `TenantModules` | Any of `Core`, `Marketplace`, `OrderTracking`. Stored as given; the validators refuse `None`.                          |
 | `DefaultProductLimit` | `int?`          | Default product cap. `null` = unlimited                                                                 |
 | `IsActive`            | `bool`          | When `false`, plan can no longer be assigned to new subscriptions (existing subscriptions keep working) |
 
@@ -155,6 +155,7 @@ public enum TenantModules
     None        = 0,       // never a valid plan — the validators refuse it
     Core        = 1 << 0,  // the counter: every screen of the product, RFID and AI Studio included
     Marketplace = 1 << 1,  // the online orders — ikas (docs/marketplace/IKAS-INTEGRATION.md)
+    OrderTracking = 1 << 2, // Sipariş Takip — the order panel (docs/order-tracking/ORDER-TRACKING.md)
 }
 
 public enum BillingCycle
@@ -300,9 +301,9 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| `static virtual TenantModules RequiredModule` | `Api/Common/IEndpointGroup.cs` | Defaults to `Core`. A group opts out with `None` or names another module. |
+| `static virtual TenantModules RequiredModule` | `Api/Common/IEndpointGroup.cs` | Defaults to `Core`. A group opts out with `None` or names another module — or several (`Marketplace \| OrderTracking`, the ikas connection), opening to a plan with **any** of them. |
 | `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide), and any endpoint open to anyone (`.AllowAnonymous()`, e.g. a product's public QR page — it answers a stranger with no session, so it cannot refuse a signed-in one for its own shop's plan); otherwise reads the cached `ISubscriptionStatusService` and answers **403** when `EffectiveModules()` lacks the module — the plan's modules, a VIP shop's included (see below). The profile's `enabledModules`, which the menu and route guards read, is the same call. |
-| `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
+| `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`, `OrderTracking` → its own; a group of several answers with the first's. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
 
 **A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the oldest active plan that includes `Core`** (`SubscriptionPlanResolver`) — plans carry no price to rank by, and an online-orders-only plan would open a new jeweler's trial with the counter locked.
 
@@ -312,7 +313,7 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 
 **VIP never adds a module.** VIP is a business-relationship flag that lifts what the *subscription* restricts — the access level, the payment banner — and nothing the *plan* includes: a module is what the shop was given, not a payment state. `EffectiveModules()` reads the plan alone, so a VIP shop on the counter's plan has the counter and its online-orders row is locked, as for any shop. (Until 2026-10-14 a VIP opened every module, plan or none, so a VIP on a counter-only plan saw the online orders open; `AVipShop_KeepsItsPlansModules_AndNoOther` pins the rule now.) A VIP shop needs a plan on file to have any module at all.
 
-**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace` (which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu treats the two kinds of plan differently (`applyPlan` in `menu-items.ts`): a plan that holds `Core` — everything — keeps a missing module's rows, locked, and a heading whose every row is locked is drawn as that one locked row, with nothing under it; a plan without `Core` sees **only its own rows** — no lock, no heading left over nothing, no empty section (so no stray divider). **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group, `/order-tracking` and `/marketplace` (the last two of which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/order-tracking`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu treats the two kinds of plan differently (`applyPlan` in `menu-items.ts`): a plan that holds `Core` — everything — keeps a missing module's rows, locked, and a heading whose every row is locked is drawn as that one locked row, with nothing under it; a plan without `Core` sees **only its own rows** — no lock, no heading left over nothing, no empty section (so no stray divider). **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 
@@ -364,7 +365,7 @@ Request
 
 **Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
 
-**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed — and `/api/invoicing`, how the shop invoices.
+**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed — `/api/order-tracking` and `/api/integrations/ikas`, the same for the order panel, and `/api/invoicing`, how the shop invoices.
 
 ### Response Headers
 

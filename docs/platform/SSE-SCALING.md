@@ -2,7 +2,7 @@
 
 ## Overview
 
-The system has two independent SSE buses, both following the same in-process
+The system has three independent SSE buses, all following the same in-process
 `System.Threading.Channels` pattern. **Only the Infrastructure class ever changes**
 when scaling strategies are swapped — the API, Application, and frontend layers are
 untouched in every scenario.
@@ -11,9 +11,12 @@ untouched in every scenario.
 | ---------------------- | ----------------------- | ---------------- | -------------------- | --------------------------------- |
 | `QrScanEventBus`       | `IQrScanEventBus`       | `scanId` (int)   | `QrScanBusEvent`     | Real-time QR inventory scan feed  |
 | `NotificationEventBus` | `INotificationEventBus` | `userId` (int)   | `NotificationSseEvent` | Per-user notification push      |
+| `OrderArrivalBus`      | `IOrderArrivalBus`      | `tenantId` (int) | `OrderArrival`       | A new order rings the shop's open order lists ([ORDER-TRACKING.md](../order-tracking/ORDER-TRACKING.md)) |
 
-Both buses support multiple concurrent subscribers per key (multi-tab) via
-`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`.
+All three derive from `ChannelFanOutBus<T>`: multiple concurrent subscribers per key (multi-tab) via
+`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The order bus is Bounded(100), DropOldest like
+the scan's — a missed ring costs nothing, the list re-reads on the next. Its publisher is also the
+Hangfire sync job, so on several servers a ring is heard only by pages on the server that ran the job.
 
 A third stream, the price board's (a TV's, or the app's own), has no bus at all — see below.
 
@@ -105,7 +108,7 @@ are the same story as `TenantRatesVersion`: server-local, with no shared source
 
 ## The Multi-Server Problem
 
-Both buses hold state in process memory. When a load balancer distributes traffic across
+Every bus holds state in process memory. When a load balancer distributes traffic across
 two or more application instances, publishes and subscribers can land on different servers:
 
 ```
@@ -178,7 +181,7 @@ local `Channel<T>`, which the SSE endpoints already consume.
 | ---------------- | -------------------------------------------------- |
 | Single server    | In-process `Channel`-based buses (**current**)     |
 | ≤ 3 servers      | Sticky sessions (`ip_hash`) + in-process buses     |
-| > 3 servers / HA | Redis Pub/Sub (swap both `IQrScanEventBus` and `INotificationEventBus` implementations) |
+| > 3 servers / HA | Redis Pub/Sub (swap every bus's implementation) |
 
 Redis Pub/Sub is the correct long-term architecture. Both bus interfaces make the swap
 a one-class-per-bus Infrastructure change with no ripple effect to other layers.

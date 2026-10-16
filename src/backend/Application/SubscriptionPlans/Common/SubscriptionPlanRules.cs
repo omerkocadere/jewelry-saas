@@ -33,7 +33,8 @@ internal static class SubscriptionPlanRules
             .WithName(localizer["PropertyName.ProductLimit"])
             .When(x => x.DefaultProductLimit.HasValue);
 
-        // Core is not implied: a plan must open the counter, the online orders, or both — or it opens no screen.
+        // Core is not implied: a plan must open at least one product area — the counter, the online orders, the tracking
+        // panel — or it opens no screen.
         validator
             .RuleFor(x => x.EnabledModules)
             .Must(modules => modules is not null && modules.Combine() != TenantModules.None)

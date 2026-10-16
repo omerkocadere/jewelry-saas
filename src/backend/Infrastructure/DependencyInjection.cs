@@ -13,6 +13,7 @@ using KuyumSmart.Infrastructure.Services.Compliance;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Marketplace;
+using KuyumSmart.Infrastructure.Services.OrderTracking;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,6 +89,7 @@ public static class DependencyInjection
         services.AddMarketplaceInfrastructure();
         services.AddInvoicingInfrastructure();
         services.AddComplianceInfrastructure();
+        services.AddOrderTrackingInfrastructure();
 
         return services;
     }

@@ -168,6 +168,46 @@ export function getMenuItems(
       ]
     : [];
 
+  // Sipariş Takip — a web shop's every order in one list, typed from WhatsApp or read in from ikas. Every
+  // tenant role enters and moves orders; the catalogue and the panel's settings are the owner's.
+  const orderTracking: NavRow[] = session.hasTenantRole()
+    ? [
+        {
+          id: 'order-tracking-group',
+          label: t('nav.orderTrackingGroup'),
+          icon: 'pi pi-list-check',
+          module: 'OrderTracking',
+          children: [
+            {
+              id: 'order-tracking-orders',
+              label: t('nav.orderTrackingOrders'),
+              icon: 'pi pi-list-check',
+              description: t('nav.desc.orderTrackingOrders'),
+              routerLink: '/order-tracking',
+            },
+            {
+              id: 'order-tracking-new',
+              label: t('nav.orderTrackingNew'),
+              icon: 'pi pi-plus',
+              description: t('nav.desc.orderTrackingNew'),
+              routerLink: '/order-tracking/new',
+            },
+            ...(session.isTenantAdmin()
+              ? [
+                  {
+                    id: 'order-tracking-settings',
+                    label: t('nav.orderTrackingSettings'),
+                    icon: 'pi pi-cog',
+                    description: t('nav.desc.orderTrackingSettings'),
+                    routerLink: '/order-tracking/settings',
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]
+    : [];
+
   // The counter, in the order it is worked: find the piece, show it to the customer. Every role reaches
   // those two; only the plan can lock them. Ringing it up, Yeni Satış, leads the block below, where the
   // sale's paperwork starts.
@@ -646,7 +686,7 @@ export function getMenuItems(
   // Filtered after the plan is applied: a section can come out empty — every row of it dropped on a plan
   // without the counter — and an empty one would still draw its divider.
   const showLocked = session.canUseModule('Core');
-  return [[home], counter, [livePrices], marketplace, items]
+  return [[home], counter, [livePrices], orderTracking, marketplace, items]
     .map((section) => applyPlan(section, session, showLocked))
     .filter((section) => section.length > 0);
 }

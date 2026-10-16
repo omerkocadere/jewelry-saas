@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import type { ConnectIkasCommand, IkasConnectionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
@@ -13,7 +13,8 @@ import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
 
 /**
- * Connects the shop's ikas store, replaces its credentials, or forgets them — the owner's alone.
+ * Connects the shop's ikas store, replaces its credentials, or forgets them — the owner's alone. One
+ * connection per shop, read by the online orders and the order-tracking panel alike.
  *
  * <p>The server asks ikas before it stores anything, so a typo is refused here, on the form, rather
  * than surfacing later as an empty order list. The secret is sent once and never comes back: the
@@ -34,7 +35,7 @@ import { InputText } from 'primeng/inputtext';
   templateUrl: './ikas-connect-dialog.html',
 })
 export class IkasConnectDialog {
-  private readonly api = inject(MarketplaceIkasService);
+  private readonly api = inject(IkasConnectionService);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();

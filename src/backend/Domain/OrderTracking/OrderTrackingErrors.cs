@@ -1,0 +1,74 @@
+namespace KuyumSmart.Domain.OrderTracking;
+
+/// <summary>
+/// Domain errors for the order-tracking panel (Sipariş Takip).
+/// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
+/// </summary>
+public static class OrderTrackingErrors
+{
+    // ─── Access ───────────────────────────────────────────────────────────────
+    public static readonly Error ModuleNotEnabled = Error.Forbidden(
+        "OrderTracking.Access.ModuleNotEnabled",
+        "Order tracking is not enabled for this tenant's subscription plan."
+    );
+
+    // ─── Orders ───────────────────────────────────────────────────────────────
+    public static readonly Error OrderNotFound = Error.NotFound(
+        "OrderTracking.Order.NotFound",
+        "The order was not found."
+    );
+
+    public static readonly Error LineNotFound = Error.NotFound(
+        "OrderTracking.Order.LineNotFound",
+        "The line was not found on this order."
+    );
+
+    /// <summary>A web order's customer, lines and parcel are the web shop's — they are changed there.</summary>
+    public static readonly Error ChannelOwned = Error.Conflict(
+        "OrderTracking.Order.ChannelOwned",
+        "This order came from the web shop; change it there."
+    );
+
+    public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
+
+    // ─── Catalogue and lookups ────────────────────────────────────────────────
+    public static readonly Error ProductNotFound = Error.NotFound(
+        "OrderTracking.Catalog.ProductNotFound",
+        "The product was not found in the catalogue."
+    );
+
+    public static readonly Error KindNotFound = Error.NotFound(
+        "OrderTracking.Catalog.KindNotFound",
+        "The kind was not found."
+    );
+
+    public static readonly Error GroupNotFound = Error.NotFound(
+        "OrderTracking.Catalog.GroupNotFound",
+        "The group was not found."
+    );
+
+    public static readonly Error KindInUse = Error.Conflict(
+        "OrderTracking.Catalog.KindInUse",
+        "Products or groups still use this kind."
+    );
+
+    public static readonly Error GroupInUse = Error.Conflict(
+        "OrderTracking.Catalog.GroupInUse",
+        "Products still use this group."
+    );
+
+    public static readonly Error StageNotFound = Error.NotFound(
+        "OrderTracking.Stage.NotFound",
+        "The production stage was not found."
+    );
+
+    public static readonly Error MappingNotFound = Error.NotFound(
+        "OrderTracking.Mapping.NotFound",
+        "The variant mapping was not found."
+    );
+
+    public static readonly Error DuplicateName = Error.Conflict(
+        "OrderTracking.Lookup.DuplicateName",
+        "Another entry already has this name."
+    );
+}

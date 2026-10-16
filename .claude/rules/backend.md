@@ -86,8 +86,9 @@ rejects anything else with a 400.
 **Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an
 index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on indexed
 columns or a full-text index, and read the query plan. Fold the term the way the column is collated:
-a Turkish name typed with or without its marks finds the same row. The ikas list is exempt, since ikas
-searches on its side.
+a Turkish name typed with or without its marks finds the same row. Two lists are exempt: the ikas list,
+since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`), and the order-tracking list, a
+substring match on one pre-folded column of one shop's orders (`docs/order-tracking/ORDER-TRACKING.md`).
 
 ---
 
@@ -138,9 +139,11 @@ method name is the client's operation name.
 - The filter and the menu's profile both ask `SubscriptionStatusDto.EffectiveModules()`. **A VIP gets
   its plan's modules**: VIP lifts the access level, never what the plan includes.
 - `None` is only for the account itself (users, notifications, subscription, platform tooling) and the
-  invoicing settings both modules share. `Stores` is `None` for reads only; its writes sit in a
+  invoicing settings every module shares. `Stores` is `None` for reads only; its writes sit in a
   sub-group gated `Core`.
-- `Marketplace` is for the online orders.
+- `Marketplace` is for the online orders, `OrderTracking` for the order panel, and both
+  (`Marketplace | OrderTracking`) for the ikas connection they share. A group naming several opens to a
+  plan with any of them.
 - A new module needs its error in `ModuleAccess.NotEnabled`; a test fails until it has one.
 - **Never check modules inside a handler.**
 
@@ -182,7 +185,8 @@ Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles with an `ind
 
 **Subscriptions:** one `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan`.
 
-- A plan holds `TenantModules` flags: `Core`, `Marketplace`, or both.
+- A plan holds `TenantModules` flags: `Core` (the counter), `Marketplace` (the online orders) and
+  `OrderTracking` (the order panel). A plan is any of them.
 - A plan has **no price**. The amount is typed per period (`RecordPaymentCommand.Amount`).
 - Numeric limits go through `ISubscriptionLimitService`.
 - Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is **computed at runtime, never stored**, and

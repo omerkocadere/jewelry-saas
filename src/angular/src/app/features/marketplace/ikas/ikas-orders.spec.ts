@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -85,10 +86,10 @@ describe('IkasOrders', () => {
         // invoice; these tests sign in as staff, who ask neither.
         { provide: InvoicingService, useValue: { getInvoicingSettings: () => of(null) } },
         { provide: MarketplaceInvoicingService, useValue: {} },
+        { provide: IkasConnectionService, useValue: { getIkasConnection: () => of(CONNECTED) } },
         {
           provide: MarketplaceIkasService,
           useValue: {
-            getIkasConnection: () => of(CONNECTED),
             getIkasOrders: (params: GetIkasOrdersParams) => {
               asked.push(params);
               return of({ ...NO_ORDERS, searchScanLimit: scanLimit });

@@ -134,7 +134,7 @@ API; the frontend mirrors the backend's role and module checks exactly.
 **Plan modules.** `canUseModule(m)` restates the server's gate. It is always true for a SuperAdmin;
 otherwise `m` must be in the profile's `enabledModules`, which the server decides (VIP included).
 
-- **Landing:** `landingPath` is `/home` with `Core`, `/marketplace/ikas` with only `Marketplace`.
+- **Landing:** `landingPath` is `/home` with `Core`, else `/order-tracking` with `OrderTracking`, else `/marketplace/ikas`.
 - **Routes are closed by default.** A counter route goes in its routes file's `Core` group: one
   empty-path parent behind `moduleGuard('Core')`, placed *after* the plan-free routes, because the
   guard redirects rather than declines.

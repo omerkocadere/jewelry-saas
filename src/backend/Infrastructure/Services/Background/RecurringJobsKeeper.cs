@@ -61,6 +61,13 @@ internal sealed class RecurringJobsKeeper(
             InvoiceAutoIssueJob.Schedule
         );
 
+        // The order-tracking panel's web shops, every two minutes.
+        recurringJobs.AddOrUpdate<OrderTrackingSyncJob>(
+            OrderTrackingSyncJob.RecurringJobId,
+            job => job.DispatchAsync(CancellationToken.None),
+            OrderTrackingSyncJob.Schedule
+        );
+
         // MASAK's freeze list once a day, and the open accounts screened against each new version of it.
         recurringJobs.AddOrUpdate<FreezeListRefreshJob>(
             FreezeListRefreshJob.RecurringJobId,

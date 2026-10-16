@@ -1,0 +1,492 @@
+using System.Threading.Channels;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
+using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
+using KuyumSmart.Application.OrderTracking.Sync;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace KuyumSmart.Tests.OrderTracking;
+
+/// <summary>
+/// The web-shop sync against a real database: each web order taken in once, numbered with the typed ones, the shop's
+/// decisions kept through ikas's changes, and one shop's orders never another's.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+public class OrderTrackingSyncTests(SqlServerFixture fixture)
+{
+    private static readonly DateTimeOffset Now = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
+
+    private sealed class Store : IIkasShopReader
+    {
+        public List<IkasCatalogProduct> Products { get; } =
+        [
+            new(
+                "p-1",
+                "Aile Kolyesi ( 3 harfli )",
+                "img-1",
+                1859m,
+                true,
+                [
+                    new IkasVariantType("Zincir Uzunluğu", ["40 cm", "50 cm", "60 cm", "70 cm"]),
+                    new IkasVariantType("Tasarım Şablonu", ["1 Numaralı"]),
+                ],
+                "Harflerinizi ve 2 adet figür yazınız."
+            ),
+        ];
+
+        public List<IkasTrackedOrder> Orders { get; } = [];
+
+        public Task<Result<string>> GetMerchantIdAsync(
+            IkasCredentials credentials,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Result.Success("merchant-1"));
+
+        public Task<Result<IReadOnlyList<IkasCatalogProduct>>> ListProductsAsync(
+            IkasCredentials credentials,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products]));
+
+        public Task<Result<IReadOnlyList<IkasTrackedOrder>>> ListOrdersChangedSinceAsync(
+            IkasCredentials credentials,
+            DateTimeOffset since,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Result.Success<IReadOnlyList<IkasTrackedOrder>>([.. Orders]));
+    }
+
+    private sealed class Bus : IOrderArrivalBus
+    {
+        public List<OrderArrival> Published { get; } = [];
+
+        public ChannelReader<OrderArrival> Subscribe(int tenantId) => throw new NotSupportedException();
+
+        public void Unsubscribe(int tenantId, ChannelReader<OrderArrival> reader) => throw new NotSupportedException();
+
+        public void Publish(int tenantId, OrderArrival arrival) => Published.Add(arrival);
+    }
+
+    private static IkasTrackedOrder WebOrder(
+        string id,
+        DateTimeOffset orderedAt,
+        string size = "60 cm",
+        string? tracking = null
+    ) =>
+        new(
+            id,
+            $"10{id}",
+            orderedAt,
+            "CREATED",
+            tracking is null ? "READY_FOR_SHIPMENT" : "FULFILLED",
+            null,
+            null,
+            1,
+            "Naz Çalışkan",
+            "05377778899",
+            "İstanbul",
+            "Başakşehir",
+            "Gül sk. 3",
+            "CREDIT_CARD_ON_DELIVERY",
+            0m,
+            1859m,
+            null,
+            null,
+            tracking is null ? null : "DHL eCommerce",
+            tracking,
+            null,
+            tracking is null ? null : orderedAt.AddDays(1),
+            [
+                new IkasTrackedLine(
+                    $"{id}-l",
+                    "FULFILLED",
+                    "p-1",
+                    "Aile Kolyesi ( 3 harfli )",
+                    "img-1",
+                    1,
+                    1859m,
+                    [
+                        new IkasVariantValue("Zincir Uzunluğu", size),
+                        new IkasVariantValue("Tasarım Şablonu", "1 Numaralı"),
+                    ],
+                    [new IkasTextOption("Harflerinizi ve 2 adet figür yazınız.", "N K C 6 numara kalp")]
+                ),
+            ]
+        );
+
+    private async Task<FakeCurrentUser> ConnectedShopAsync()
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using var db = fixture.CreateContext(shop);
+        db.MarketplaceConnections.Add(
+            MarketplaceConnection.Create(
+                MarketplaceChannel.Ikas,
+                "client",
+                TestSecretProtector.Instance.Protect(
+                    "s_secret",
+                    MarketplaceConnection.SecretPurpose(shop.TenantId!.Value, MarketplaceChannel.Ikas)
+                ),
+                Now
+            )
+        );
+        await db.SaveChangesAsync();
+        return shop;
+    }
+
+    private static OrderTrackingSync Sync(
+        ApplicationDbContext db,
+        Store store,
+        Bus bus,
+        TenantModules modules = TenantModules.OrderTracking
+    ) =>
+        new(
+            db,
+            new IkasCredentialsReader(db, TestSecretProtector.Instance),
+            store,
+            new FixedSubscription(AccessLevel.Full, modules: modules),
+            bus,
+            new FixedTimeProvider(Now),
+            NullLogger<OrderTrackingSync>.Instance
+        );
+
+    /// <summary>The sync runs with no session: a context that answers for no shop, as the job's does.</summary>
+    private ApplicationDbContext JobContext() => fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+
+    [RequiresDockerFact]
+    public async Task TheFirstTurn_TakesTheCatalogue_AndTheOrdersSinceTheImportDate_InOrder()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        var bus = new Bus();
+        store.Orders.Add(WebOrder("b", Now.AddDays(-1)));
+        store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
+        store.Orders.Add(WebOrder("old", Now.AddDays(-45)));
+
+        await using (var db = JobContext())
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var orders = await read.TrackedOrders.Include(o => o.Lines).OrderBy(o => o.Number).ToListAsync();
+        Assert.Equal(["a", "b"], orders.Select(o => o.ExternalOrderId));
+        Assert.Equal([1, 2], orders.Select(o => o.Number));
+        Assert.Equal(2, bus.Published.Count);
+
+        var line = orders[0].Lines.Single();
+        Assert.Equal("60 cm", line.Size);
+        Assert.Equal("N K C 6 numara kalp", line.Personalization);
+        Assert.NotNull(line.CatalogProductId);
+
+        // The catalogue came first, its variant types filed under their guesses.
+        var mappings = await read.VariantFieldMappings.ToDictionaryAsync(m => m.VariantTypeName, m => m.Field);
+        Assert.Equal(LineField.Size, mappings["Zincir Uzunluğu"]);
+        Assert.Equal(LineField.DesignTemplate, mappings["Tasarım Şablonu"]);
+        Assert.Equal("1 Numaralı", line.DesignTemplate);
+    }
+
+    /// <summary>
+    /// A live store held "STİL" and "Stil" as two variant types; the database's case-insensitive collation took them for
+    /// one name and refused the whole turn. They are two types to ikas, so they are two mappings here.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task VariantTypes_ThatDifferOnlyInCase_AreTwoMappings()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Products.Add(
+            new(
+                "p-2",
+                "Yüzük",
+                "img-2",
+                900m,
+                true,
+                [
+                    new IkasVariantType("Stil", ["Düz"]),
+                    new IkasVariantType("stil", ["Taşlı"]),
+                    new IkasVariantType("STİL", ["Burgu"]),
+                ],
+                null
+            )
+        );
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus())
+                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var names = await read.VariantFieldMappings.Select(m => m.VariantTypeName).ToListAsync();
+        Assert.Contains("Stil", names);
+        Assert.Contains("stil", names);
+        Assert.Contains("STİL", names);
+        Assert.True(await read.OrderCatalogProducts.AnyAsync(p => p.ExternalProductId == "p-2"));
+    }
+
+    [RequiresDockerFact]
+    public async Task TheNextTurn_TakesIkassChanges_AndKeepsTheShopsStage()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        var bus = new Bus();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
+        await using (var db = JobContext())
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        int orderId,
+            lineId,
+            stageId;
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var stage = ProductionStage.Create("P18", 1, false);
+            db.ProductionStages.Add(stage);
+            await db.SaveChangesAsync();
+            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync();
+            (orderId, lineId, stageId) = (order.Id, order.Lines.Single().Id, stage.Id);
+            var set = await new SetTrackedOrderLineStageCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+                new SetTrackedOrderLineStageCommand(orderId, lineId, stageId),
+                CancellationToken.None
+            );
+            Assert.True(set.IsSuccess);
+        }
+
+        store.Orders[0] = WebOrder("a", Now.AddDays(-2), size: "70 cm", tracking: "815962074690");
+        await using (var db = JobContext())
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var updated = await read.TrackedOrders.Include(o => o.Lines).SingleAsync();
+        Assert.Equal(TrackedOrderStatus.Shipped, updated.Status);
+        Assert.Equal("815962074690", updated.TrackingNumber);
+        var line = updated.Lines.Single();
+        Assert.Equal(lineId, line.Id);
+        Assert.Equal("70 cm", line.Size);
+        Assert.Equal(stageId, line.ProductionStageId);
+        Assert.Single(bus.Published);
+    }
+
+    /// <summary>A typed order and a web order share one sequence: the shop's numbers never collide.</summary>
+    [RequiresDockerFact]
+    public async Task ATypedOrder_TakesTheNextNumberAfterTheWebOnes()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        var bus = new Bus();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
+        await using (var db = JobContext())
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        await using var write = fixture.CreateContext(shop);
+        var product = await write.OrderCatalogProducts.SingleAsync();
+        var created = await new CreateTrackedOrderCommandHandler(
+            write,
+            shop,
+            bus,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            new CreateTrackedOrderCommand
+            {
+                CustomerName = "Ayşe Yılmaz",
+                Phone = "0532 123 45 67",
+                City = "istanbul",
+                District = "AVCILAR",
+                AddressLine = "Merkez Mah. Fırın Sok. No:5",
+                Lines =
+                [
+                    new TrackedOrderLineRequest(
+                        null,
+                        product.Id,
+                        1,
+                        1859m,
+                        "A B",
+                        null,
+                        null,
+                        "50 cm",
+                        null,
+                        null,
+                        null,
+                        false
+                    ),
+                ],
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(created.IsSuccess);
+        var order = await write.TrackedOrders.SingleAsync(o => o.Id == created.Value);
+        Assert.Equal(2, order.Number);
+        Assert.Equal(("İstanbul", "Avcılar", "+905321234567"), (order.City, order.District, order.Phone));
+    }
+
+    /// <summary>A chain length the product is not sold in cannot be typed: the form is told which ones it is.</summary>
+    [RequiresDockerFact]
+    public async Task AValueTheProductIsNotSoldIn_IsRefused_OnItsField()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+
+        await using var write = fixture.CreateContext(shop);
+        var product = await write.OrderCatalogProducts.SingleAsync();
+        var created = await new CreateTrackedOrderCommandHandler(
+            write,
+            shop,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            new CreateTrackedOrderCommand
+            {
+                CustomerName = "Ayşe Yılmaz",
+                Phone = "05321234567",
+                City = "İstanbul",
+                District = "Avcılar",
+                AddressLine = "Merkez Mah.",
+                Lines =
+                [
+                    new TrackedOrderLineRequest(
+                        null,
+                        product.Id,
+                        1,
+                        1859m,
+                        "A B",
+                        null,
+                        null,
+                        "45 cm",
+                        null,
+                        null,
+                        null,
+                        false
+                    ),
+                ],
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(created.IsFailure);
+        Assert.Contains("Lines[0].Size", created.Error.ValidationErrors!.Keys);
+        Assert.Empty(await write.TrackedOrders.ToListAsync());
+    }
+
+    /// <summary>A blank box is no choice: a piece with no plating chosen is not refused for it.</summary>
+    [RequiresDockerFact]
+    public async Task ABlankChoice_IsNoChoice()
+    {
+        var shop = await ConnectedShopAsync();
+        await using (var db = JobContext())
+            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+
+        await using var write = fixture.CreateContext(shop);
+        var product = await write.OrderCatalogProducts.SingleAsync();
+        var created = await new CreateTrackedOrderCommandHandler(
+            write,
+            shop,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            new CreateTrackedOrderCommand
+            {
+                CustomerName = "Ayşe Yılmaz",
+                Phone = "05321234567",
+                City = "İstanbul",
+                District = "Avcılar",
+                AddressLine = "Merkez Mah.",
+                Lines = [new TrackedOrderLineRequest(null, product.Id, 1, 1859m, "A B", "", "", "", "", "", "", false)],
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(created.IsSuccess);
+    }
+
+    /// <summary>The catalogue is searched word by word: "aile 3" finds "Aile Kolyesi ( 3 harfli )".</summary>
+    [RequiresDockerFact]
+    public async Task TheCatalogue_IsSearchedWordByWord()
+    {
+        var shop = await ConnectedShopAsync();
+        await using (var db = JobContext())
+            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var handler = new GetOrderCatalogQueryHandler(read);
+        Assert.Single(
+            (await handler.Handle(new GetOrderCatalogQuery { SearchTerm = "aile 3" }, CancellationToken.None))
+                .Value
+                .Items
+        );
+        Assert.Single(
+            (await handler.Handle(new GetOrderCatalogQuery { SearchTerm = "3 harfli" }, CancellationToken.None))
+                .Value
+                .Items
+        );
+        Assert.Empty(
+            (await handler.Handle(new GetOrderCatalogQuery { SearchTerm = "aile 4" }, CancellationToken.None))
+                .Value
+                .Items
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task OneShopsOrders_AreNeverAnothers()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        var other = FakeCurrentUser.AShop();
+        await using var read = fixture.CreateContext(other);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery(),
+            CancellationToken.None
+        );
+
+        Assert.Empty(page.Value.Items);
+    }
+
+    /// <summary>The list finds the order by the letters on its piece, however they are typed.</summary>
+    [RequiresDockerFact]
+    public async Task TheList_FindsAnOrderByItsLetters()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var handler = new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now));
+        foreach (var typed in new[] { "nkc", "N, K, C", "6 numara", "Çalışkan", "caliskan", "0537 777", "+90537" })
+        {
+            var page = await handler.Handle(new GetTrackedOrdersQuery { SearchTerm = typed }, CancellationToken.None);
+            Assert.Single(page.Value.Items);
+        }
+
+        var none = await handler.Handle(new GetTrackedOrdersQuery { SearchTerm = "xyz" }, CancellationToken.None);
+        Assert.Empty(none.Value.Items);
+    }
+
+    [RequiresDockerFact]
+    public async Task AShopWithoutThePanel_IsNotSynced()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus(), TenantModules.Marketplace)
+                .RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.Empty(await read.TrackedOrders.ToListAsync());
+    }
+}

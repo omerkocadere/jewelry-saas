@@ -13,6 +13,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
@@ -59,7 +60,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
+import { IkasConnectDialog } from '@shared/ikas/ikas-connect-dialog/ikas-connect-dialog';
 import {
   invoiceKindText,
   invoiceTag,
@@ -198,6 +199,7 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
 })
 export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
+  private readonly connectionApi = inject(IkasConnectionService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);
   private readonly invoicingSettingsApi = inject(InvoicingService);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
@@ -211,7 +213,7 @@ export class IkasOrders {
 
   /** Suppressed: a failure here is drawn as the page's own load error, with its retry. */
   private readonly connectionResource = rxResource({
-    stream: () => this.api.getIkasConnection(suppressErrors()),
+    stream: () => this.connectionApi.getIkasConnection(suppressErrors()),
   });
 
   protected readonly connection = valueOr(this.connectionResource, null);

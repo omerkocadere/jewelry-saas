@@ -1,0 +1,424 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('orderTracking.list.title')"
+    [subtitle]="t('orderTracking.list.subtitle')"
+    tagline
+    stackUntil="never"
+  >
+    <ng-template #actions>
+      @let mobile = nav.isMobile();
+      <!-- The ring of a new order — on while the counter keeps the list open. A toggle shows "on" as a
+           warn outline; the count is what arrived since the page opened. -->
+      <button
+        pButton
+        type="button"
+        [severity]="arrivals.soundOn() ? 'warn' : 'secondary'"
+        [outlined]="arrivals.soundOn()"
+        [text]="!arrivals.soundOn()"
+        [iconOnly]="mobile"
+        [attr.aria-label]="t('orderTracking.list.sound')"
+        [attr.aria-pressed]="arrivals.soundOn()"
+        (click)="arrivals.toggleSound()"
+      >
+        <i
+          [class]="arrivals.soundOn() ? 'pi pi-volume-up' : 'pi pi-volume-off'"
+          aria-hidden="true"
+        ></i>
+        @if (!mobile) {
+          <span>{{ t('orderTracking.list.sound') }}</span>
+        }
+      </button>
+      @if (isOwner()) {
+        <a
+          pButton
+          severity="secondary"
+          [text]="true"
+          [iconOnly]="mobile"
+          routerLink="/order-tracking/settings"
+          [attr.aria-label]="t('orderTracking.settings.title')"
+        >
+          <i class="pi pi-cog" aria-hidden="true"></i>
+          @if (!mobile) {
+            <span>{{ t('orderTracking.settings.title') }}</span>
+          }
+        </a>
+      }
+      <a
+        pButton
+        severity="success"
+        [text]="mobile"
+        [iconOnly]="mobile"
+        routerLink="/order-tracking/new"
+        [attr.aria-label]="t('orderTracking.list.new')"
+      >
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        @if (!mobile) {
+          <span>{{ t('orderTracking.list.new') }}</span>
+        }
+      </a>
+    </ng-template>
+  </app-page-header>
+
+  <div class="-mx-1 overflow-x-auto px-1">
+    <p-selectbutton
+      [options]="viewOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [(ngModel)]="view"
+      [attr.aria-label]="t('orderTracking.list.views')"
+      [pt]="{
+        pcToggleButton: { root: { class: 'whitespace-nowrap' } },
+      }"
+    />
+  </div>
+
+  <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName">
+    <div filterBar class="flex gap-2 md:items-center">
+      <p-iconfield iconPosition="left" class="min-w-0 flex-1 md:w-96 md:flex-none">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.search"
+          [placeholder]="t('orderTracking.list.searchPlaceholder')"
+          [attr.aria-label]="t('orderTracking.list.searchPlaceholder')"
+        />
+      </p-iconfield>
+      <!-- The same search beside this list, not instead of it. -->
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [iconOnly]="true"
+        [attr.aria-label]="t('orderTracking.list.openInNewTab')"
+        (click)="openInNewTab()"
+      >
+        <i class="pi pi-external-link" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <p-select
+        [ngModel]="filterForm.productKindId().value()"
+        (ngModelChange)="onKindChange($event)"
+        [options]="kindOptions()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('orderTracking.field.productKind')"
+        [ariaLabel]="t('orderTracking.field.productKind')"
+        [showClear]="true"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.productGroupId"
+        [options]="groupOptions()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('orderTracking.field.productGroup')"
+        [ariaLabel]="t('orderTracking.field.productGroup')"
+        [showClear]="true"
+        [filter]="true"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.fulfilment"
+        [options]="fulfilmentOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.fulfilment')"
+        [ariaLabel]="t('orderTracking.field.fulfilment')"
+        [showClear]="true"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.stageId"
+        [options]="stageOptions()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('orderTracking.field.stage')"
+        [ariaLabel]="t('orderTracking.field.stage')"
+        [showClear]="true"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.channel"
+        [options]="channelOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.channel')"
+        [ariaLabel]="t('orderTracking.field.channel')"
+        [showClear]="true"
+        fluid
+      />
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.urgentOnly().value() === true"
+          (ngModelChange)="setUrgentOnly($event)"
+          inputId="ot-urgent"
+        />
+        <label for="ot-urgent">{{ t('orderTracking.list.urgentOnly') }}</label>
+      </div>
+    </div>
+  </app-filter-panel>
+
+  <ng-template #thumb let-line>
+    @if (line?.thumbnailUrl) {
+      <img
+        [src]="line.thumbnailUrl"
+        alt=""
+        width="48"
+        height="48"
+        loading="lazy"
+        class="rounded-border size-12 shrink-0 object-cover"
+      />
+    } @else {
+      <span
+        class="rounded-border bg-emphasis text-muted-color flex size-12 shrink-0 items-center justify-center"
+        aria-hidden="true"
+      >
+        <i class="pi pi-image"></i>
+      </span>
+    }
+  </ng-template>
+
+  <ng-template #delay let-order>
+    @if (order.status === 'Open' && order.delayDays > 0) {
+      <span
+        class="whitespace-nowrap tabular-nums"
+        [class.text-accent-error]="order.delayDays > lateAfterDays"
+        [class.font-semibold]="order.delayDays > lateAfterDays"
+      >
+        {{ t('orderTracking.list.days', { count: order.delayDays }) }}
+      </span>
+    }
+  </ng-template>
+
+  @if (listFailure(); as message) {
+    <app-load-error [message]="message" (retry)="orders.retry()" />
+  } @else if (nav.isMobile()) {
+    <!-- ── Phone: the picture, who, what to write, and where it stands ───────── -->
+    @if (orders.visibleItems().length) {
+      <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+        @for (order of orders.visibleItems(); track order.id) {
+          @let line = order.lines[0];
+          @let stage = stageOf(order);
+          <li>
+            <a
+              [routerLink]="['/order-tracking', order.id]"
+              class="hover:bg-emphasis flex w-full items-start gap-3 px-3 py-2.5 text-left"
+            >
+              <ng-container
+                [ngTemplateOutlet]="thumb"
+                [ngTemplateOutletContext]="{ $implicit: line }"
+              />
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="flex min-w-0 items-baseline gap-2">
+                  <span class="text-muted-color shrink-0 text-sm tabular-nums"
+                    >#{{ order.number }}</span
+                  >
+                  <span class="truncate font-medium">{{ order.customerName }}</span>
+                  @if (order.isUrgent) {
+                    <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
+                    <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
+                  }
+                  <span class="ms-auto shrink-0 text-sm">
+                    <ng-container
+                      [ngTemplateOutlet]="delay"
+                      [ngTemplateOutletContext]="{ $implicit: order }"
+                    />
+                  </span>
+                </span>
+                <span class="truncate text-sm">{{ lineSummary(order) }}</span>
+                @if (line?.personalization) {
+                  <span class="truncate text-sm font-semibold">{{ line.personalization }}</span>
+                }
+                <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+                  @if (order.channel === 'Web') {
+                    <p-tag [value]="t('orderTracking.channel.Web')" severity="secondary" />
+                  }
+                  @if (stage) {
+                    <p-tag [value]="stage.label" [severity]="stage.ready ? 'success' : 'warn'" />
+                  } @else {
+                    <p-tag
+                      [value]="t('orderTracking.status.' + order.status)"
+                      [severity]="statusSeverity(order.status)"
+                    />
+                  }
+                  <span class="text-muted-color truncate"
+                    >{{ order.district }} / {{ order.city }}</span
+                  >
+                </span>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (orders.isEmpty() && orders.hasValue()) {
+      <app-empty-state icon="pi pi-list-check" [message]="t('orderTracking.list.none')" />
+    }
+
+    @if (orders.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="orders.status() === 'loading'"
+        (scrolled)="orders.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="orders"
+      [endOfResultsLabel]="t('orderTracking.list.allShown')"
+    />
+  } @else {
+    <!-- ── Desk: one line an order, the sheet's columns that matter at a glance ── -->
+    <p-card>
+      <p-table
+        [appTableState]="orders"
+        [value]="orders.items()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="orders.pageSize"
+        [(first)]="orders.first"
+        [rowsPerPageOptions]="[25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="orders.totalCount()"
+        [loading]="orders.status() === 'loading'"
+        [rowHover]="true"
+        (onSort)="orders.onSort($event)"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" pSortableColumn="number">
+              {{ t('orderTracking.field.number') }} <p-sorticon field="number" />
+            </th>
+            <th scope="col" pSortableColumn="orderedAt">
+              {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
+            </th>
+            <th scope="col">{{ t('orderTracking.field.customer') }}</th>
+            <th scope="col">{{ t('orderTracking.field.product') }}</th>
+            <th scope="col">{{ t('orderTracking.field.stage') }}</th>
+            <th scope="col" class="text-right" pSortableColumn="total">
+              {{ t('orderTracking.field.total') }} <p-sorticon field="total" />
+            </th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-order>
+          @let line = order.lines[0];
+          @let stage = stageOf(order);
+          <tr class="cursor-pointer" (click)="router.navigate(['/order-tracking', order.id])">
+            <td class="whitespace-nowrap">
+              <a
+                [routerLink]="['/order-tracking', order.id]"
+                class="font-medium tabular-nums"
+                (click)="$event.stopPropagation()"
+              >
+                #{{ order.number }}
+                <span class="sr-only">{{ t('common.viewDetails') }}</span>
+              </a>
+              @if (order.externalOrderNumber) {
+                <div class="text-muted-color text-xs">
+                  {{ t('orderTracking.channel.Web') }} {{ order.externalOrderNumber }}
+                </div>
+              } @else {
+                <div class="text-muted-color text-xs">
+                  {{ t('orderTracking.channel.' + order.channel) }}
+                </div>
+              }
+            </td>
+            <td class="whitespace-nowrap tabular-nums">
+              {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+              <div class="text-sm">
+                <ng-container
+                  [ngTemplateOutlet]="delay"
+                  [ngTemplateOutletContext]="{ $implicit: order }"
+                />
+                @if (order.specialShipDate) {
+                  <span class="text-accent-info ms-1">
+                    {{
+                      t('orderTracking.list.shipAfter', {
+                        date: (order.specialShipDate | date: 'dd.MM'),
+                      })
+                    }}
+                  </span>
+                }
+              </div>
+            </td>
+            <td class="max-w-64">
+              <div class="flex items-center gap-1.5">
+                <span class="truncate font-medium">{{ order.customerName }}</span>
+                @if (order.isUrgent) {
+                  <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
+                  <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
+                }
+                @if (order.customerOrderCount > 1) {
+                  <p-tag [value]="'×' + order.customerOrderCount" severity="info" />
+                }
+              </div>
+              <div class="text-muted-color truncate text-sm">
+                {{ order.district }} / {{ order.city }} · {{ order.phone | phone }}
+              </div>
+            </td>
+            <td class="max-w-96">
+              <div class="flex items-center gap-2">
+                <ng-container
+                  [ngTemplateOutlet]="thumb"
+                  [ngTemplateOutletContext]="{ $implicit: line }"
+                />
+                <div class="min-w-0">
+                  <div class="truncate">{{ lineSummary(order) }}</div>
+                  @if (line?.personalization) {
+                    <div class="truncate font-semibold">{{ line.personalization }}</div>
+                  }
+                  <div class="text-muted-color truncate text-xs">
+                    {{ attributesOf(line) }}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>
+              @if (stage) {
+                <p-tag [value]="stage.label" [severity]="stage.ready ? 'success' : 'warn'" />
+              } @else {
+                <p-tag
+                  [value]="t('orderTracking.status.' + order.status)"
+                  [severity]="statusSeverity(order.status)"
+                />
+              }
+              @if (line?.fulfilment) {
+                <div class="text-muted-color mt-1 text-xs">
+                  {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
+                </div>
+              }
+            </td>
+            <td class="text-right whitespace-nowrap tabular-nums">
+              {{ order.total | currency: 'TRY' : 'symbol-narrow' }}
+              @if (order.paymentMethod) {
+                <div class="text-muted-color text-xs">
+                  {{ t('orderTracking.payment.' + order.paymentMethod) }}
+                </div>
+              }
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6">
+              <app-empty-state icon="pi pi-list-check" [message]="t('orderTracking.list.none')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>

@@ -1,0 +1,206 @@
+<div class="flex flex-col gap-3">
+  <p class="text-muted-color text-sm">{{ t('orderTracking.catalog.help') }}</p>
+
+  <div class="flex flex-col gap-2 md:flex-row md:items-center">
+    <p-iconfield iconPosition="left" class="md:w-72">
+      <p-inputicon class="pi pi-search" />
+      <input
+        pInputText
+        type="search"
+        fluid
+        [(ngModel)]="search"
+        [placeholder]="t('orderTracking.picker.searchPlaceholder')"
+        [attr.aria-label]="t('orderTracking.picker.searchPlaceholder')"
+      />
+    </p-iconfield>
+    <p-select
+      [(ngModel)]="kindFilter"
+      [options]="kinds()"
+      optionLabel="name"
+      optionValue="id"
+      [placeholder]="t('orderTracking.field.productKind')"
+      [ariaLabel]="t('orderTracking.field.productKind')"
+      [showClear]="true"
+      class="md:w-56"
+    />
+    <div class="flex items-center gap-2">
+      <p-toggleswitch [(ngModel)]="unclassifiedOnly" inputId="ot-unclassified" />
+      <label for="ot-unclassified">{{ t('orderTracking.catalog.unclassifiedOnly') }}</label>
+    </div>
+  </div>
+
+  <!-- The bar for many at once: shown while products are ticked. -->
+  @if (selected().size) {
+    <div
+      class="bg-accent-info-surface border-accent-info-surface-edge rounded-border flex flex-col gap-2 border p-3"
+    >
+      <span class="text-sm font-medium">
+        {{ t('orderTracking.catalog.selected', { count: selected().size }) }}
+      </span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <p-select
+          [(ngModel)]="bulkKind"
+          [options]="kinds()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('orderTracking.field.productKind')"
+          [ariaLabel]="t('orderTracking.field.productKind')"
+          [showClear]="true"
+          fluid
+        />
+        <p-select
+          [(ngModel)]="bulkGroups"
+          [options]="groupsOf(bulkKind())"
+          [multiple]="true"
+          [checkmark]="true"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('orderTracking.catalog.addGroups')"
+          [ariaLabel]="t('orderTracking.catalog.addGroups')"
+          [disabled]="bulkKind() === null"
+          fluid
+        >
+          <ng-template #selectedItem>{{ groupNames(bulkGroups()) }}</ng-template>
+        </p-select>
+        <p-select
+          [(ngModel)]="bulkFulfilment"
+          [options]="fulfilmentOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.field.fulfilment')"
+          [ariaLabel]="t('orderTracking.field.fulfilment')"
+          [showClear]="true"
+          fluid
+        />
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button pButton type="button" severity="secondary" [text]="true" (click)="clearSelection()">
+          {{ t('orderTracking.catalog.clearSelection') }}
+        </button>
+        <button pButton type="button" [disabled]="!canApply() || applying()" (click)="apply()">
+          <i [class]="applying() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+          {{ t('orderTracking.catalog.apply') }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (failed()) {
+    <app-load-error [message]="t('orderTracking.picker.loadFailed')" (retry)="reload()" />
+  } @else if (page(); as page) {
+    @if (page.items.length) {
+      <div class="flex justify-end">
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [text]="true"
+          (click)="selectPage()"
+        >
+          {{ t('orderTracking.catalog.selectPage') }}
+        </button>
+      </div>
+      <ul class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        @for (product of page.items; track product.id) {
+          <li
+            class="border-surface rounded-border flex flex-col gap-2 border p-3"
+            [class.opacity-60]="saving() === product.id"
+          >
+            <div class="flex items-start gap-3">
+              <p-checkbox
+                [binary]="true"
+                [ngModel]="selected().has(product.id)"
+                (ngModelChange)="toggle(product.id, $event)"
+                [inputId]="'ot-pick-' + product.id"
+                [ariaLabel]="product.name"
+              />
+              @if (product.thumbnailUrl) {
+                <img
+                  [src]="product.thumbnailUrl"
+                  alt=""
+                  width="56"
+                  height="56"
+                  loading="lazy"
+                  class="rounded-border size-14 shrink-0 object-cover"
+                />
+              }
+              <label [for]="'ot-pick-' + product.id" class="flex min-w-0 flex-col gap-1">
+                <span class="font-medium">{{ product.name }}</span>
+                <span class="flex flex-wrap gap-1">
+                  @if (!product.isActive) {
+                    <p-tag [value]="t('orderTracking.catalog.retired')" severity="secondary" />
+                  }
+                  @for (variant of product.variants; track variant.name) {
+                    <p-tag [value]="variant.name" severity="info" />
+                  }
+                </span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <p-select
+                [ngModel]="product.kindId"
+                (ngModelChange)="save(product, { kindId: $event })"
+                [options]="kinds()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="t('orderTracking.field.productKind')"
+                [ariaLabel]="t('orderTracking.field.productKind')"
+                [showClear]="true"
+                fluid
+              />
+              <p-select
+                [ngModel]="product.groupIds"
+                (ngModelChange)="save(product, { groupIds: $event ?? [] })"
+                [options]="groupsOf(product.kindId)"
+                [multiple]="true"
+                [checkmark]="true"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="t('orderTracking.field.productGroup')"
+                [ariaLabel]="t('orderTracking.field.productGroup')"
+                [disabled]="product.kindId === null"
+                fluid
+              >
+                <ng-template #selectedItem>{{ groupNames(product.groupIds) }}</ng-template>
+              </p-select>
+              <p-selectbutton
+                [ngModel]="product.fulfilment"
+                (ngModelChange)="save(product, { fulfilment: $event })"
+                [options]="fulfilmentOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [attr.aria-label]="t('orderTracking.field.fulfilment')"
+              />
+              <input
+                pInputText
+                fluid
+                [ngModel]="product.aliases ?? ''"
+                (change)="save(product, { aliases: $any($event.target).value })"
+                [placeholder]="t('orderTracking.catalog.aliases')"
+                [attr.aria-label]="t('orderTracking.catalog.aliases')"
+              />
+            </div>
+          </li>
+        }
+      </ul>
+      @if (page.totalCount > pageSize) {
+        <p-paginator
+          [first]="first()"
+          [rows]="pageSize"
+          [totalRecords]="page.totalCount"
+          (onPageChange)="onPage($event)"
+        />
+      }
+    } @else {
+      <app-empty-state
+        icon="pi pi-images"
+        [message]="
+          setup().status.catalogSyncedAt
+            ? t('orderTracking.picker.none')
+            : t('orderTracking.catalog.notSynced')
+        "
+      />
+    }
+  }
+</div>

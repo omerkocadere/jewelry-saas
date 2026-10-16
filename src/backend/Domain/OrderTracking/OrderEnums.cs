@@ -1,0 +1,82 @@
+namespace KuyumSmart.Domain.OrderTracking;
+
+/// <summary>Where the order was taken: written into the panel from a WhatsApp chat, or placed on the web shop (ikas).</summary>
+public enum OrderChannel
+{
+    WhatsApp = 1,
+    Web = 2,
+}
+
+/// <summary>
+/// A new sale, or a piece sent again after it came back — a cash-on-delivery parcel the customer did not take, paid by
+/// transfer and resent. A resend needs no production: the piece is already on the shelf.
+/// </summary>
+public enum OrderKind
+{
+    NewSale = 1,
+    ResendAfterReturn = 2,
+}
+
+/// <summary>Where the parcel is. Production is per line (<see cref="ProductionStage"/>), not here.</summary>
+public enum TrackedOrderStatus
+{
+    /// <summary>Not handed to the carrier yet — in production, waiting, or ready.</summary>
+    Open = 1,
+    Shipped = 2,
+    Delivered = 3,
+    Cancelled = 4,
+
+    /// <summary>Came back: refused at the door, undeliverable, or refunded.</summary>
+    Returned = 5,
+}
+
+/// <summary>How the customer pays — the web shop's methods, which a WhatsApp order uses too.</summary>
+public enum OrderPaymentMethod
+{
+    CashOnDelivery = 1,
+    CardOnDelivery = 2,
+    CreditCard = 3,
+    BankTransfer = 4,
+    Other = 5,
+}
+
+/// <summary>How a product is fulfilled: picked off the shelf, or drawn and made for this order.</summary>
+public enum CatalogFulfilment
+{
+    Stock = 1,
+    Drawing = 2,
+}
+
+/// <summary>
+/// The column of an order line a web-shop variant type fills. One mapping per variant type name serves every product
+/// that carries it — "Zincir Uzunluğu" is the chain length on all of them.
+/// </summary>
+public enum LineField
+{
+    Personalization = 1,
+    Figure = 2,
+    ChainType = 3,
+
+    /// <summary>Chain length or ring size: the one measure a piece has.</summary>
+    Size = 4,
+    Plating = 5,
+
+    /// <summary>Taşlı / taşsız / atlamalı taşlı.</summary>
+    StoneStyle = 6,
+    DesignTemplate = 7,
+
+    /// <summary>Kept on the line as an extra option, in no column.</summary>
+    Ignored = 8,
+}
+
+/// <summary>What happened to an order, for its timeline.</summary>
+public enum TrackedOrderEventKind
+{
+    Created = 1,
+    Edited = 2,
+    StageChanged = 3,
+    ShipmentUpdated = 4,
+    Cancelled = 5,
+    Called = 6,
+    ChannelUpdated = 7,
+}

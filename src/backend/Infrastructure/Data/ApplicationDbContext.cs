@@ -13,6 +13,7 @@ using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
@@ -105,6 +106,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
+
+    public DbSet<TrackedOrder> TrackedOrders => Set<TrackedOrder>();
+    public DbSet<OrderCatalogProduct> OrderCatalogProducts => Set<OrderCatalogProduct>();
+    public DbSet<OrderProductKind> OrderProductKinds => Set<OrderProductKind>();
+    public DbSet<OrderProductGroup> OrderProductGroups => Set<OrderProductGroup>();
+    public DbSet<VariantFieldMapping> VariantFieldMappings => Set<VariantFieldMapping>();
+    public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+    public DbSet<OrderTrackingSettings> OrderTrackingSettings => Set<OrderTrackingSettings>();
+    public DbSet<TrackedOrderCounter> TrackedOrderCounters => Set<TrackedOrderCounter>();
 
     // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
