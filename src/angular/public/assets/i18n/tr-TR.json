@@ -1179,7 +1179,7 @@
   "invoicing.laborShare": "İşçilik payı %{{percent}}: {{amount}} (KDV dahil)",
   "invoicing.vatRate": "KDV %{{rate}}",
   "invoicing.unpaid": "Bu siparişin ödemesi henüz alınmamış görünüyor.",
-  "invoicing.companyBuyer": "Alıcı VKN'li: e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv kesilir.",
+  "invoicing.mayTakeEInvoice": "Alıcının VKN'si ya da TCKN'si var: e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv kesilir.",
   "invoicing.modeHint.Simulation": "Demo modu: fatura yalnız KuyumSmart'ta oluşur, geçersizdir ve hiçbir yere gönderilmez.",
   "invoicing.modeHint.PayFlexTest": "PayFlex test ortamı: fatura GİB'e gitmez; gerçek alıcının bilgileri yerine test alıcısı yazılır.",
   "invoicing.modeHint.PayFlexLive": "Gerçek fatura: PayFlex üzerinden GİB'e iletilir ve ikas siparişine kaydedilir.",

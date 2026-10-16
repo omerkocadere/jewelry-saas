@@ -58,7 +58,7 @@ const preview = (moved: PreviewSaleInvoiceParams = {}): SaleInvoicePreviewDto =>
     mode: 'Simulation',
     scheme: 'GoldSpecialBase',
     buyerName: 'Mehmet Demir',
-    buyerIsCompany: false,
+    mayTakeEInvoice: false,
     buyerIdentified: true,
     laborSharePercent,
     vatPercent,

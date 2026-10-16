@@ -415,7 +415,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal((InvoicingMode.Simulation, TaxScheme.GoldSpecialBase), (preview.Mode, preview.Scheme));
         Assert.Equal(
             ("Mehmet Demir", false, true),
-            (preview.BuyerName, preview.BuyerIsCompany, preview.BuyerIdentified)
+            (preview.BuyerName, preview.MayTakeEInvoice, preview.BuyerIdentified)
         );
         Assert.Equal(
             (20m, 20m, 20m, 20m),
@@ -506,8 +506,99 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         }
 
         var preview = (await PreviewAsync(shop, fisId)).Value;
-        Assert.True(preview.BuyerIsCompany);
+        Assert.True(preview.MayTakeEInvoice);
         Assert.Equal(InvoiceKind.EInvoice, (await IssueAsync(shop, fisId)).Value.Kind);
+    }
+
+    [RequiresDockerFact]
+    public async Task APersonRegisteredForEInvoice_IsBilledAnEInvoice_UnderTheirTckn()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexLive);
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex { Mailboxes = { ["12345678901"] = "urn:mail:defaultpk@demir.com" } };
+
+        var issued = await IssueAsync(shop, fisId, payFlex: payFlex, allowLive: true);
+
+        // The card says a person, not a company — their TCKN is asked about all the same, and a registered one has to
+        // be sent an e-Fatura, to the mailbox GİB has for it.
+        Assert.Equal(["12345678901"], payFlex.MailboxesAsked);
+        Assert.Equal(InvoiceKind.EInvoice, issued.Value.Kind);
+        var sent = Assert.Single(payFlex.Sent);
+        Assert.Equal(
+            ("KGF", "urn:mail:defaultpk@demir.com", "12345678901"),
+            (sent.Prefix, sent.ReceiverAlias, sent.Buyer.IdentityNumber)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task APersonNotRegisteredForEInvoice_IsBilledAnEArchive_AfterBeingAskedAbout()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexLive);
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex();
+
+        var issued = await IssueAsync(shop, fisId, payFlex: payFlex, allowLive: true);
+
+        Assert.Equal(["12345678901"], payFlex.MailboxesAsked);
+        Assert.Equal(InvoiceKind.EArchive, issued.Value.Kind);
+        Assert.Equal("KGA", Assert.Single(payFlex.Sent).Prefix);
+    }
+
+    [RequiresDockerFact]
+    public async Task APersonWithNoTckn_IsNeverAskedAbout_AndIsBilledAnEArchive()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexLive, counterparty: c => c.NationalId = null);
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex();
+
+        var issued = await IssueAsync(shop, fisId, payFlex: payFlex, allowLive: true);
+
+        // GİB's unidentified person has no mailbox to find.
+        Assert.Empty(payFlex.MailboxesAsked);
+        Assert.Equal(InvoiceKind.EArchive, issued.Value.Kind);
+        Assert.Equal(InvoiceBuyer.UnidentifiedPerson, Assert.Single(payFlex.Sent).Buyer.IdentityNumber);
+    }
+
+    [RequiresDockerFact]
+    public async Task InPayFlexsTestEnvironment_NoTcknIsAskedAbout_ItNamesNoRealPerson()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex { Mailboxes = { ["12345678901"] = "urn:mail:defaultpk@demir.com" } };
+
+        var issued = await IssueAsync(shop, fisId, payFlex: payFlex);
+
+        // The test service hears of a stand-in, from the first question on: a real TCKN never reaches it.
+        Assert.Empty(payFlex.MailboxesAsked);
+        Assert.Equal(InvoiceKind.EArchive, issued.Value.Kind);
+    }
+
+    [RequiresDockerFact]
+    public async Task WithoutACounterPrefix_NoFisIsInvoiced_AndThePreviewSaysSoBeforeTheIssueDoes()
+    {
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            also: s =>
+                s.SetPayFlexAccount(
+                    s.PayFlexAccount! with
+                    {
+                        CounterEArchivePrefix = null,
+                    },
+                    s.PayFlexProtectedPassword!,
+                    Now
+                )
+        );
+        var fisId = await SoldAsync(shop);
+        var payFlex = new FakePayFlex();
+
+        // The preview and the button cannot disagree: whoever the buyer, the same refusal, before PayFlex is asked.
+        Assert.Equal(InvoicingErrors.PayFlexCounterPrefixMissing, (await PreviewAsync(shop, fisId)).Error);
+        Assert.Equal(
+            InvoicingErrors.PayFlexCounterPrefixMissing,
+            (await IssueAsync(shop, fisId, payFlex: payFlex)).Error
+        );
+        Assert.Empty(payFlex.MailboxesAsked);
+        Assert.Empty(payFlex.Sent);
     }
 
     [RequiresDockerFact]

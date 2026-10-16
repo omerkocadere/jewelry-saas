@@ -20,12 +20,19 @@ public interface IPayFlexClient
     /// <c>PayFlexUnknownPrefix</c>, <c>PayFlexPrefixNotForInternetSales</c>, <c>PayFlexPrefixNotForCounterSales</c> or
     /// <c>PayFlexPrefixNotEInvoice</c>.
     /// </summary>
-    Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken);
+    Task<Result> VerifyAsync(
+        PayFlexCredentials credentials,
+        PayFlexPrefixes prefixes,
+        CancellationToken cancellationToken
+    );
 
-    /// <summary>The buyer's e-Fatura mailbox, when the tax number is registered for e-Fatura; null when it is not.</summary>
+    /// <summary>
+    /// The buyer's e-Fatura mailbox, when the number — a company's VKN or a person's TCKN — is registered for e-Fatura;
+    /// null when it is not. No answer from PayFlex is <c>PayFlexUnavailable</c>, never null.
+    /// </summary>
     Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
-        string taxNumber,
+        string identityNumber,
         CancellationToken cancellationToken
     );
 

@@ -34,11 +34,28 @@ internal sealed class FakePayFlex : IPayFlexClient
         return Task.FromResult(VerifyAnswer);
     }
 
+    /// <summary>The e-Fatura mailboxes it knows, by VKN or TCKN: nobody else is registered for e-Fatura.</summary>
+    public Dictionary<string, string> Mailboxes { get; } = [];
+
+    /// <summary>Whose mailbox it was asked after, in order.</summary>
+    public List<string> MailboxesAsked { get; } = [];
+
+    /// <summary>Set for a PayFlex that gives no answer when asked whose mailbox a number is.</summary>
+    public Error? MailboxFailure { get; set; }
+
     public Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
-        string taxNumber,
+        string identityNumber,
         CancellationToken cancellationToken
-    ) => Task.FromResult(Result.Success<string?>(null));
+    )
+    {
+        MailboxesAsked.Add(identityNumber);
+        return Task.FromResult(
+            MailboxFailure is { } failure
+                ? Result.Failure<string?>(failure)
+                : Result.Success(Mailboxes.GetValueOrDefault(identityNumber))
+        );
+    }
 
     public Task<Result<PayFlexAnswer>> SendAsync(
         PayFlexCredentials credentials,

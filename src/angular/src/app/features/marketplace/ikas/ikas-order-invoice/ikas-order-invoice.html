@@ -49,9 +49,9 @@
       @if (!preview.isPaid) {
         <p-message severity="warn" size="small">{{ t('invoicing.unpaid') }}</p-message>
       }
-      @if (preview.buyerIsCompany) {
+      @if (preview.mayTakeEInvoice) {
         <p-message severity="secondary" size="small" variant="simple">
-          {{ t('invoicing.companyBuyer') }}
+          {{ t('invoicing.mayTakeEInvoice') }}
         </p-message>
       }
       <p-message severity="secondary" size="small" variant="simple">

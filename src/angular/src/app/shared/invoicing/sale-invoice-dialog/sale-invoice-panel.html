@@ -94,9 +94,9 @@
         <p-message severity="warn" size="small">{{ t('invoicing.sale.shareNeeded') }}</p-message>
       }
 
-      @if (basis.buyerIsCompany) {
+      @if (basis.mayTakeEInvoice) {
         <p-message severity="secondary" size="small" variant="simple">
-          {{ t('invoicing.companyBuyer') }}
+          {{ t('invoicing.mayTakeEInvoice') }}
         </p-message>
       } @else if (!basis.buyerIdentified) {
         <p-message severity="secondary" size="small" variant="simple">

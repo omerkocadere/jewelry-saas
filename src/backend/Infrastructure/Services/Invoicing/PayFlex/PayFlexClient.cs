@@ -25,7 +25,11 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// No such invoice: <c>0008</c> "RefNumber tanımlı değil" in the vendor document; <c>1008</c> "Fatura bulunamadı."
     /// from the live service (2026-10-01).
     /// </summary>
-    private static readonly IReadOnlySet<string> NoSuchInvoice = new HashSet<string>(StringComparer.Ordinal) { "0008", "1008" };
+    private static readonly IReadOnlySet<string> NoSuchInvoice = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "0008",
+        "1008",
+    };
 
     /// <summary>"Bu zarf zaten sistemde var" — already in the system, reported as a success.</summary>
     private const string AlreadyInSystem = "9999";
@@ -46,8 +50,41 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// <summary>Envelope states that end an invoice's journey in failure (PayFlex <c>EnvelopeStatus</c>).</summary>
     private static readonly IReadOnlySet<int> FailedEnvelope = new HashSet<int>
     {
-        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 38,
-        40, 42, 43, 44, 45,
+        1,
+        3,
+        4,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        35,
+        36,
+        38,
+        40,
+        42,
+        43,
+        44,
+        45,
     };
 
     /// <summary>
@@ -61,15 +98,27 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// </remarks>
     private static readonly IReadOnlySet<int> AlreadyInSystemEnvelope = new HashSet<int> { 24, 41 };
 
-    public async Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken)
+    public async Task<Result> VerifyAsync(
+        PayFlexCredentials credentials,
+        PayFlexPrefixes prefixes,
+        CancellationToken cancellationToken
+    )
     {
         // An invoice numbered from a prefix of the wrong kind is refused when it is sent ("Belge ön eki bulunamadı"):
         // an online order is an internet sale, a fiş a normal one. So each prefix is refused here, before it is saved.
         // The e-Fatura one is asked last and always, so the account is proved even for a shop with one e-Arşiv prefix.
         (string? Prefix, PayFlexPrefixKind Kind, Func<string, Error> Refusal)[] expected =
         [
-            (prefixes.OnlineEArchive, PayFlexPrefixKind.InternetEArchive, InvoicingErrors.PayFlexPrefixNotForInternetSales),
-            (prefixes.CounterEArchive, PayFlexPrefixKind.CounterEArchive, InvoicingErrors.PayFlexPrefixNotForCounterSales),
+            (
+                prefixes.OnlineEArchive,
+                PayFlexPrefixKind.InternetEArchive,
+                InvoicingErrors.PayFlexPrefixNotForInternetSales
+            ),
+            (
+                prefixes.CounterEArchive,
+                PayFlexPrefixKind.CounterEArchive,
+                InvoicingErrors.PayFlexPrefixNotForCounterSales
+            ),
             (prefixes.EInvoice, PayFlexPrefixKind.EInvoice, InvoicingErrors.PayFlexPrefixNotEInvoice),
         ];
 
@@ -119,13 +168,15 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
             return Result.Failure<GetPrefixResponse>(InvoicingErrors.PayFlexInvalidCredentials);
 
         return Result.Failure<GetPrefixResponse>(
-            header?.ResponseCode == PayFlexCodes.UnknownPrefix ? InvoicingErrors.PayFlexUnknownPrefix(prefix) : InvoicingErrors.PayFlexUnavailable
+            header?.ResponseCode == PayFlexCodes.UnknownPrefix
+                ? InvoicingErrors.PayFlexUnknownPrefix(prefix)
+                : InvoicingErrors.PayFlexUnavailable
         );
     }
 
     public async Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
-        string taxNumber,
+        string identityNumber,
         CancellationToken cancellationToken
     )
     {
@@ -137,7 +188,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
                     new CustomerInquiryRequest
                     {
                         Header = PayFlexContractMapper.Header(credentials),
-                        IdentityNumbers = [taxNumber],
+                        IdentityNumbers = [identityNumber],
                     }
                 ),
             cancellationToken
@@ -149,17 +200,21 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
             return Result.Failure<string?>(InvoicingErrors.PayFlexCredentialsRejected);
 
-        // No answer to the question is not "no": PayFlex saying to try again, or failing on its side, would otherwise
-        // send an e-Arşiv to a registered company — a wrong legal document, and one that cannot be taken back.
-        if (header is null or { Status: -2 } or { ResponseCode: SystemError })
+        // Only a success answers the question. "Not registered" is a success: every number PayFlex has no mailbox for —
+        // a VKN, a TCKN, 11111111111, even a malformed one — comes back 0000 with IsExists false (live and test,
+        // 2026-10-16). Any other answer — try again, its own failure, a refusal of the call — is no answer, and read as
+        // "no" it would send a registered buyer an e-Arşiv: a wrong legal document, and one that cannot be taken back.
+        if (header is not { Status: 0 })
             return Result.Failure<string?>(InvoicingErrors.PayFlexUnavailable);
 
-        // A tax number without a mailbox comes back as an error message rather than an empty list: either way it is
-        // not registered for e-Fatura, and gets e-Arşiv.
-        var counterparty = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
+        var counterparty = answer.Value.Customers?.FirstOrDefault(c =>
+            c.IdentityNumber == identityNumber && c.IsExists
+        );
 
         // Explicit: "no mailbox" is an answer, not a failure — the implicit conversion would make null one.
-        return Result.Success(counterparty?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
+        return Result.Success(
+            counterparty?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a))
+        );
     }
 
     public async Task<Result<PayFlexAnswer>> SendAsync(
@@ -179,7 +234,8 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
 
         var header = answer.Value.Header;
         var track = PayFlexContractMapper.Track(invoice.TrackNumber);
-        var item = answer.Value.Items?.FirstOrDefault(i => i.TrackNumber == track) ?? answer.Value.Items?.FirstOrDefault();
+        var item =
+            answer.Value.Items?.FirstOrDefault(i => i.TrackNumber == track) ?? answer.Value.Items?.FirstOrDefault();
 
         // The call itself refused: nothing was taken in — unless PayFlex says to try again, or had a system error, which
         // leave the invoice's fate to a later question.
@@ -257,7 +313,11 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
 
         // "Already in the system", and nothing definitive beside it: the invoice is not taken for failed — that would let
         // the sale be invoiced twice — nor for delivered on PayFlex's word alone. It stays as it is, and is asked again.
-        if (inquiry.InvoiceStatus is not (1 or 6) && !completed && AlreadyInSystemEnvelope.Contains(inquiry.EnvelopeStatus))
+        if (
+            inquiry.InvoiceStatus is not (1 or 6)
+            && !completed
+            && AlreadyInSystemEnvelope.Contains(inquiry.EnvelopeStatus)
+        )
         {
             logger.LogWarning(
                 "PayFlex InvoiceInquiry {TrackNumber}: envelope status {EnvelopeStatus} says the document is already in the system; left as it is",

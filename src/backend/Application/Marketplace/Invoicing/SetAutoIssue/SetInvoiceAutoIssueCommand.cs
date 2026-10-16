@@ -45,8 +45,9 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
             if (settings.OpenPayFlex(tenantId, s, s.Mode) is { IsFailure: true } closed)
                 return Result.Failure(closed.Error);
 
-            // The run invoices online orders, and a person's invoice is an e-Arşiv one: switched on without the
-            // internet-sale prefix, it would halt on the first order — over an account only the platform can change.
+            // The run invoices online orders, and a person's invoice is an e-Arşiv one unless they take e-Fatura:
+            // switched on without the internet-sale prefix, it would halt on the first order — over an account only
+            // the platform can change.
             if (
                 s.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, InvoiceSourceKind.ChannelOrder) is
                 { IsFailure: true } unnumbered

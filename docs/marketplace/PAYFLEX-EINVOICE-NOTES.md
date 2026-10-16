@@ -1628,6 +1628,7 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 - **A standard invoice (`InvoiceTypeCode` 1) is accepted with a line per item**, each one unit at its net price, and one invoice-level `TaxSubtotal` per rate — not one per line. PayFlex prints the type as `SATIS`.
 - **Silver's special base, code 808, is accepted** in the place 805 goes; **a special base is accepted at 1% and at 10%** as at 20%.
 - **PayFlex's test template prints an invoice's notes on one line**, with nothing between them ("Fiş No: 2026-00002Ürünler: …") — its rendering, not our payload: they are sent as separate notes.
+- **`CustomerInquiry` takes a TCKN as it takes a VKN** (2026-10-16): the test registry (20,000 customers, about 6,000 of them under a TCKN) answers a registered TCKN with `IsExists` true and its mailbox, and an unregistered TCKN, GİB's unidentified `11111111111` and an unregistered VKN alike with code `0000` and `IsExists` false — never an error. The live service answers the same (2026-10-16), malformed numbers included, so only a `0000` answers the question. A person is asked about under their TCKN at a live issue, and a registered one is billed an e-Fatura; a buyer with no number is not asked, and in the test environment nobody a TCKN names is (a stand-in goes instead).
 - **The seller's tax number printed is the institution's**, whatever the payload carries.
 - **`InvoiceInquiry` needs `OperationDirectionType` 2** (outgoing, a field the PDF does not list) and the `UUID` or the invoice number — not the `TrackNumber`, and no `ReferenceNumber`. An e-Arşiv invoice reads `InvoiceStatus` 3, `IsCompleted` true, `EnvelopeStatus` −1 within minutes of being sent.
 - **`DownloadInvoice`** by `TrackNumber` with `ViewContentType` 4 returns an e-Arşiv invoice's PDF.
@@ -1643,7 +1644,7 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 6. **Inquiry:** which statuses are final for an e-Fatura, what polling interval is acceptable, and are there rate limits? (PDF p. 83)
 7. **Limits:** maximum invoices per `SendInvoices` call, maximum payload size (`0007`), timeouts, and throttling. (PDF p. 75, 100)
 8. **SOAP faults:** does the service ever return SOAP faults or non-200 HTTP statuses, and for what?
-9. **`CustomerInquiry`:** does it accept a TCKN? What does a mixed request return (some registered, some not; error or `IsExists = false`)? Is there a maximum list size? Is caching `GetCustomers` recommended? (PDF p. 73–74, 87)
+9. **`CustomerInquiry`:** (a TCKN is accepted — [§9.0](#90-settled-by-the-test-service)) what does a mixed request return (some registered, some not; error or `IsExists = false`)? Is there a maximum list size? Is caching `GetCustomers` recommended? (PDF p. 73–74, 87)
 10. **`CancelInvoice`:** is there a time window, may `CancellationTime` be backdated, and is the buyer notified? How is an issued **e-Fatura** reversed, given the API has no cancel for it? (PDF p. 92–93)
 11. **SMS:** where does the SmartMessage (ODC) `JobId` come from, and is the `(+90)` in the GSM format literal? (PDF p. 70–71, 95)
 12. **Unexplained fields:** `OperationSourceCode`, `ExternalDepartmentId`, `InvoiceLabels`, `OriginatorUserId` and `InstitutionSourceCode`: what are they for, and should a multi-store tenant set them? (PDF p. 23, 27–28, 79)

@@ -10,7 +10,7 @@ import type { InvoicingMode } from './invoicingMode';
 
 export interface OrderInvoicePreviewDto {
   mode: InvoicingMode;
-  buyerIsCompany: boolean;
+  mayTakeEInvoice: boolean;
   isPaid: boolean;
   figures: InvoiceFiguresDto;
 }

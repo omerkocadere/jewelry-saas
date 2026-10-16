@@ -31,7 +31,9 @@ public static class PayFlexInvoiceComposer
         var buyer = BuyerFor(draft.Buyer, account.Environment);
         var prefix =
             account.PrefixFor(invoice.Kind, invoice.SourceKind)
-            ?? throw new InvalidOperationException($"The PayFlex account has no {invoice.Kind} prefix for a {invoice.SourceKind} invoice.");
+            ?? throw new InvalidOperationException(
+                $"The PayFlex account has no {invoice.Kind} prefix for a {invoice.SourceKind} invoice."
+            );
 
         return new PayFlexInvoice(
             invoice.TrackNumber,
@@ -60,6 +62,17 @@ public static class PayFlexInvoiceComposer
     public static InvoiceBuyer BuyerFor(InvoiceBuyer buyer, PayFlexEnvironment environment) =>
         environment == PayFlexEnvironment.Live || !buyer.IsPerson ? buyer : StandIn(buyer);
 
+    /// <summary>
+    /// Whether the buyer's invoice may come out an e-Fatura in <paramref name="mode"/> — the one answer the issue, the
+    /// preview and the dialog's hint all read. Through PayFlex: whoever it hears of by a number, asked about at the issue
+    /// (live, a person under their TCKN as much as a company; in the test environment, nobody a TCKN names, who is a
+    /// stand-in there). The demo asks nobody, and takes a company as registered.
+    /// </summary>
+    public static bool MayTakeEInvoice(InvoiceBuyer buyer, InvoicingMode mode) =>
+        InvoicingSettings.EnvironmentOf(mode) is { } environment
+            ? BuyerFor(buyer, environment).IsIdentified
+            : buyer.IsCompany;
+
     /// <summary>GİB's unidentified person in place of a real one: only where they are stays.</summary>
     public static InvoiceBuyer StandIn(InvoiceBuyer person) =>
         new(
@@ -77,7 +90,12 @@ public static class PayFlexInvoiceComposer
         );
 
     /// <summary>The internet sale an online order's e-Arşiv invoice describes: the seller's site, the payment, and the carrier.</summary>
-    private static OnlineSale OnlineSaleOf(OnlinePayment payment, SellerIdentity seller, ShippingCarrier carrier, DateTimeOffset shippedAt) =>
+    private static OnlineSale OnlineSaleOf(
+        OnlinePayment payment,
+        SellerIdentity seller,
+        ShippingCarrier carrier,
+        DateTimeOffset shippedAt
+    ) =>
         new(
             seller.WebAddress,
             payment.PaymentType,

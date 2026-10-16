@@ -1179,7 +1179,7 @@
   "invoicing.laborShare": "Workmanship share {{percent}}%: {{amount}} (VAT included)",
   "invoicing.vatRate": "VAT {{rate}}%",
   "invoicing.unpaid": "This order does not appear to be paid yet.",
-  "invoicing.companyBuyer": "The buyer has a tax number: an e-Invoice if registered for it, otherwise an e-Archive invoice.",
+  "invoicing.mayTakeEInvoice": "The buyer has a tax or national ID number: an e-Invoice if registered for it, otherwise an e-Archive invoice.",
   "invoicing.modeHint.Simulation": "Demo mode: the invoice exists only in KuyumSmart, is not valid and is sent nowhere.",
   "invoicing.modeHint.PayFlexTest": "PayFlex test environment: the invoice does not reach GİB; a test buyer stands in for the real one.",
   "invoicing.modeHint.PayFlexLive": "Real invoice: sent to GİB through PayFlex and recorded on the ikas order.",

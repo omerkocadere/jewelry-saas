@@ -101,14 +101,14 @@ public static class SaleInvoiceDraft
 
     /// <summary>
     /// What can be said of the invoice's number before PayFlex is asked anything — the refusal, when the account has
-    /// nothing to number it from. A person's invoice is always an e-Arşiv, so an account with no counter prefix cannot
-    /// number it — and the preview says so, rather than the issue after the button was pressed. A company's may be an
-    /// e-Fatura, numbered from another prefix; only PayFlex knows which, and that is left to the issue. The demo numbers
-    /// its own.
+    /// nothing to number it from. Whoever is not registered for e-Fatura — nearly every buyer, and anyone at all until
+    /// PayFlex has been asked — is billed an e-Arşiv, so an account with no counter prefix invoices no fiş: the preview
+    /// says so, rather than the issue after the button was pressed, and the issue refuses the same. The demo numbers its
+    /// own.
     /// </summary>
     /// <remarks>Asked once the settings are known to be ready: a PayFlex mode then has its account.</remarks>
-    private static Result EnsureCanBeNumbered(InvoicingSettings settings, InvoiceBuyer buyer) =>
-        buyer.IsCompany || InvoicingSettings.EnvironmentOf(settings.Mode) is null
+    private static Result EnsureCanBeNumbered(InvoicingSettings settings) =>
+        InvoicingSettings.EnvironmentOf(settings.Mode) is null
             ? Result.Success()
             : settings.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument);
 
@@ -129,6 +129,9 @@ public static class SaleInvoiceDraft
         if (settings.CanIssue(InvoiceSourceKind.SaleDocument) is { IsFailure: true } notReady)
             return Result.Failure<SaleInvoiceBasis>(notReady.Error);
 
+        if (EnsureCanBeNumbered(settings) is { IsFailure: true } unnumbered)
+            return Result.Failure<SaleInvoiceBasis>(unnumbered.Error);
+
         // The rule let a fiş through only with a customer on it; one whose card is gone altogether names nobody.
         if (counterparty is null)
             return Result.Failure<SaleInvoiceBasis>(InvoicingErrors.SaleCounterpartyRequired);
@@ -136,9 +139,6 @@ public static class SaleInvoiceDraft
         var buyer = BuyerOf(counterparty);
         if (buyer.IsFailure)
             return Result.Failure<SaleInvoiceBasis>(buyer.Error);
-
-        if (EnsureCanBeNumbered(settings, buyer.Value) is { IsFailure: true } unnumbered)
-            return Result.Failure<SaleInvoiceBasis>(unnumbered.Error);
 
         var scheme = SchemeOf(document.Kind);
         var goods = document.Items.Where(item => item.Kind.ItemToGoodsKind() is not null).ToList();

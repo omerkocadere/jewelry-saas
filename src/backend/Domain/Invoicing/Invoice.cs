@@ -6,10 +6,13 @@ namespace KuyumSmart.Domain.Invoicing;
 /// <summary>Which of the two electronic invoices the buyer gets.</summary>
 public enum InvoiceKind
 {
-    /// <summary>e-Arşiv: a buyer outside the e-Fatura system — every individual, and a company not registered in it.</summary>
+    /// <summary>e-Arşiv: a buyer outside the e-Fatura system — most people, and a company not registered in it.</summary>
     EArchive = 1,
 
-    /// <summary>e-Fatura: a company registered in the e-Fatura system, delivered to its GİB mailbox.</summary>
+    /// <summary>
+    /// e-Fatura: a buyer registered in the e-Fatura system — a company under its VKN, or a person (a sole trader, say)
+    /// under their TCKN — delivered to their GİB mailbox.
+    /// </summary>
     EInvoice = 2,
 }
 

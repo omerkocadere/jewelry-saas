@@ -13,7 +13,7 @@ export interface SaleInvoicePreviewDto {
   mode: InvoicingMode;
   scheme: TaxScheme;
   buyerName: string;
-  buyerIsCompany: boolean;
+  mayTakeEInvoice: boolean;
   buyerIdentified: boolean;
   /** @nullable */
   laborSharePercent: number | null;

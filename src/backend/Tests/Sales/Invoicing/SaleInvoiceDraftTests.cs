@@ -133,23 +133,26 @@ public class SaleInvoiceDraftTests
         return settings;
     }
 
-    [Fact]
-    public void APersonsFis_IsRefused_WhileTheAccountHasNoCounterPrefixToNumberItFrom()
+    [Theory]
+    [InlineData("company")]
+    [InlineData("person")]
+    [InlineData("nobody")]
+    public void WhileTheAccountHasNoCounterPrefix_NoFisIsInvoiced_WhoeverTheBuyer(string buyer)
     {
-        // A person's invoice is always an e-Arşiv, so this is known before PayFlex is asked — and said by the
-        // preview, rather than by the issue after the button was pressed.
-        var refused = Prepare(AGoldFis(), Person(), ThroughPayFlex(counterPrefix: null));
+        // Whoever is not registered for e-Fatura gets an e-Arşiv, and nobody is known to be until PayFlex is asked at
+        // the issue — so the preview refuses now, rather than the issue after the button was pressed.
+        var card = buyer switch
+        {
+            "company" => Company(),
+            "person" => Person(),
+            _ => Person(nationalId: null),
+        };
 
-        Assert.Equal(InvoicingErrors.PayFlexCounterPrefixMissing, refused.Error);
-        Assert.True(Prepare(AGoldFis(), Person(), ThroughPayFlex(counterPrefix: "KGA")).IsSuccess);
-    }
-
-    [Fact]
-    public void ACompanysFis_IsLeftToTheIssue_WhichAsksPayFlexWhatKindOfInvoiceItGets()
-    {
-        // Registered for e-Fatura, it is numbered from the e-Fatura prefix and needs no counter one; only PayFlex
-        // knows whether it is.
-        Assert.True(Prepare(AGoldFis(), Company(), ThroughPayFlex(counterPrefix: null)).IsSuccess);
+        Assert.Equal(
+            InvoicingErrors.PayFlexCounterPrefixMissing,
+            Prepare(AGoldFis(), card, ThroughPayFlex(counterPrefix: null)).Error
+        );
+        Assert.True(Prepare(AGoldFis(), card, ThroughPayFlex(counterPrefix: "KGA")).IsSuccess);
     }
 
     [Fact]

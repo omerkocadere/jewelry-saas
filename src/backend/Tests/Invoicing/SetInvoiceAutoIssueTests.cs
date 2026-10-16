@@ -9,8 +9,8 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// The owner switching the automatic run on. It invoices online orders, and a person's invoice is an e-Arşiv one, so in
-/// a PayFlex mode it can be switched on only with an account that has an internet-sale prefix — the same rule the
+/// The owner switching the automatic run on. It invoices online orders, and whoever is not registered for e-Fatura —
+/// nearly every buyer — is billed an e-Arşiv, so in a PayFlex mode it can be switched on only with an account that has an internet-sale prefix — the same rule the
 /// screen's <c>CanIssueOnline</c> reads. Switched on without one, the run would halt on its first order, over an account
 /// only the platform can change, and tell the owner again after every save.
 /// </summary>

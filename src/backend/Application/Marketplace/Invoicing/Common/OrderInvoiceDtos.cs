@@ -4,9 +4,14 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>The invoice an order would get — figured, not issued.</summary>
-/// <param name="BuyerIsCompany">Billed to a tax number: an e-Fatura if the company is registered for it, else e-Arşiv.</param>
+/// <param name="MayTakeEInvoice">The buyer is asked about at the issue: an e-Fatura if registered for one, else e-Arşiv.</param>
 /// <param name="IsPaid">ikas reports the payment taken. An unpaid order can still be invoiced by hand, with a warning.</param>
-public sealed record OrderInvoicePreviewDto(InvoicingMode Mode, bool BuyerIsCompany, bool IsPaid, InvoiceFiguresDto Figures);
+public sealed record OrderInvoicePreviewDto(
+    InvoicingMode Mode,
+    bool MayTakeEInvoice,
+    bool IsPaid,
+    InvoiceFiguresDto Figures
+);
 
 /// <summary>An online order left without an invoice: refused by PayFlex, or not invoiceable here.</summary>
 /// <param name="OrderId">ikas's id — the drawer opens with it.</param>

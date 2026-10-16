@@ -328,8 +328,8 @@ public sealed class InvoiceIssuer(
 
     /// <summary>
     /// The sale's kind of invoice, and the PayFlex account and buyer mailbox it goes with. The demo asks nobody: a
-    /// company is taken as registered for e-Fatura. Refused when the account has no prefix to number that kind of invoice
-    /// from for where the sale was made — before anything is claimed.
+    /// company is taken as registered for e-Fatura. Refused when the account has no e-Arşiv prefix for where the sale
+    /// was made — before PayFlex is asked anything, and before anything is claimed.
     /// </summary>
     private async Task<Result<(InvoiceKind Kind, PayFlexCredentials? Credentials, string? Mailbox)>> RouteAsync(
         InvoicingSettings settings,
@@ -338,16 +338,24 @@ public sealed class InvoiceIssuer(
         CancellationToken cancellationToken
     )
     {
+        var mayTakeEInvoice = PayFlexInvoiceComposer.MayTakeEInvoice(buyer, settings.Mode);
         if (settings.Mode == InvoicingMode.Simulation)
-            return (buyer.IsCompany ? InvoiceKind.EInvoice : InvoiceKind.EArchive, null, null);
+            return (mayTakeEInvoice ? InvoiceKind.EInvoice : InvoiceKind.EArchive, null, null);
+
+        // Whoever is not registered for e-Fatura — nearly every buyer — is billed an e-Arşiv, so an account with no
+        // e-Arşiv prefix here issues nothing: the rule the shop's "can issue" flag reads too. An e-Fatura prefix it
+        // always has.
+        if (settings.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, source.Kind) is { IsFailure: true } unnumbered)
+            return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(unnumbered.Error);
 
         var credentials = invoicingSettings.OpenPayFlex(source.TenantId, settings, settings.Mode);
         if (credentials.IsFailure)
             return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(credentials.Error);
 
-        // A company registered for e-Fatura has to get one; any other buyer gets e-Arşiv.
+        // Whoever is registered for e-Fatura has to get one, a person under their TCKN as much as a company under its
+        // VKN; any other buyer gets e-Arşiv.
         string? mailbox = null;
-        if (buyer.IsCompany)
+        if (mayTakeEInvoice)
         {
             var found = await payFlex.FindEInvoiceMailboxAsync(
                 credentials.Value,
@@ -360,11 +368,7 @@ public sealed class InvoiceIssuer(
             mailbox = found.Value;
         }
 
-        var kind = mailbox is null ? InvoiceKind.EArchive : InvoiceKind.EInvoice;
-        if (settings.PayFlexAccount!.RequirePrefix(kind, source.Kind) is { IsFailure: true } unnumbered)
-            return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(unnumbered.Error);
-
-        return (kind, credentials.Value, mailbox);
+        return (mailbox is null ? InvoiceKind.EArchive : InvoiceKind.EInvoice, credentials.Value, mailbox);
     }
 
     /// <summary>

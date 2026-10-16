@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// <param name="Mode">The mode it would be issued in: the demo, a test invoice or a real one.</param>
 /// <param name="Scheme">How the fiş is taxed, from its kind. Not the issuer's to change.</param>
 /// <param name="BuyerName">Who it would be issued to: the fiş's customer, by name. Never their identity number or address.</param>
-/// <param name="BuyerIsCompany">Billed to a tax number: an e-Fatura if the company is registered for it, else e-Arşiv.</param>
+/// <param name="MayTakeEInvoice">The buyer is asked about at the issue: an e-Fatura if registered for one, else e-Arşiv.</param>
 /// <param name="BuyerIdentified">False for a person with no TCKN on their card: the invoice names GİB's unidentified person.</param>
 /// <param name="LaborSharePercent">The share the figures were worked out at. Null where none is known yet, and on a standard invoice.</param>
 /// <param name="VatPercent">The rate the figures were worked out at.</param>
@@ -19,7 +19,7 @@ public sealed record SaleInvoicePreviewDto(
     InvoicingMode Mode,
     TaxScheme Scheme,
     string BuyerName,
-    bool BuyerIsCompany,
+    bool MayTakeEInvoice,
     bool BuyerIdentified,
     decimal? LaborSharePercent,
     decimal VatPercent,

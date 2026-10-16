@@ -1179,7 +1179,7 @@
   "invoicing.laborShare": "Arbeitsanteil {{percent}} %: {{amount}} (inkl. MwSt.)",
   "invoicing.vatRate": "MwSt. {{rate}} %",
   "invoicing.unpaid": "Diese Bestellung scheint noch nicht bezahlt zu sein.",
-  "invoicing.companyBuyer": "Der Käufer hat eine Steuernummer: e-Rechnung, wenn er dafür registriert ist, sonst e-Archiv.",
+  "invoicing.mayTakeEInvoice": "Der Käufer hat eine Steuer- oder Identifikationsnummer: e-Rechnung, wenn er dafür registriert ist, sonst e-Archiv.",
   "invoicing.modeHint.Simulation": "Demomodus: Die Rechnung existiert nur in KuyumSmart, ist ungültig und wird nirgendwohin gesendet.",
   "invoicing.modeHint.PayFlexTest": "PayFlex-Testumgebung: Die Rechnung erreicht GİB nicht; statt des echten Käufers steht ein Testkäufer darauf.",
   "invoicing.modeHint.PayFlexLive": "Echte Rechnung: über PayFlex an GİB übermittelt und bei der ikas-Bestellung hinterlegt.",

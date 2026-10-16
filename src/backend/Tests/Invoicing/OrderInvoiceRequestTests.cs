@@ -541,6 +541,43 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task APersonRegisteredForEInvoice_IsBilledAnEInvoice_ForTheirOnlineOrderToo()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+        var payFlex = new FakePayFlex { Mailboxes = { ["12345678901"] = "urn:mail:defaultpk@yilmaz.com" } };
+        var ikas = new FakeIkas(Order());
+
+        await using var db = fixture.CreateContext(admin);
+        var issued = await IssueAsync(db, admin, ikas, payFlex, allowLive: true);
+
+        Assert.Equal(["12345678901"], payFlex.MailboxesAsked);
+        Assert.Equal(InvoiceKind.EInvoice, issued.Value.Kind);
+        var sent = Assert.Single(payFlex.Sent);
+        Assert.Equal(("KGF", "urn:mail:defaultpk@yilmaz.com"), (sent.Prefix, sent.ReceiverAlias));
+        // The internet-sale block is the e-Arşiv's: PayFlex marks the sale type "−" for an e-Fatura, a company's or a person's.
+        Assert.Null(sent.OnlineSale);
+    }
+
+    [RequiresDockerFact]
+    public async Task APayFlexThatCannotSayWhetherTheBuyerIsRegistered_IssuesNothing()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+        var payFlex = new FakePayFlex { MailboxFailure = InvoicingErrors.PayFlexUnavailable };
+        var ikas = new FakeIkas(Order());
+
+        await using (var db = fixture.CreateContext(admin))
+            Assert.Equal(
+                InvoicingErrors.PayFlexUnavailable,
+                (await IssueAsync(db, admin, ikas, payFlex, allowLive: true)).Error
+            );
+
+        // Not "no": an e-Arşiv to a buyer who may be registered is a wrong legal document, so nothing is claimed or sent.
+        Assert.Empty(payFlex.Sent);
+        await using var check = fixture.CreateContext(admin);
+        Assert.Empty(await check.Invoices.ToListAsync());
+    }
+
+    [RequiresDockerFact]
     public async Task TheOrderList_ShowsTheShopsInvoicesInItsCurrentModeOnly()
     {
         var admin = await ShopAsync();

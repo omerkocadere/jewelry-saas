@@ -118,8 +118,15 @@ public sealed record InvoiceBuyer(
     public static string PersonIdOf(string? typed) =>
         typed.DigitsOnly() is { Length: 11 } tckn ? tckn : UnidentifiedPerson;
 
-    /// <summary>Billed as a business, to a tax number: an e-Fatura if it is registered for one, else e-Arşiv.</summary>
+    /// <summary>Billed as a business, to a tax number.</summary>
     public bool IsCompany => Title is not null;
+
+    /// <summary>
+    /// Named by a number GİB knows — a company's VKN, or a person's TCKN — and so possibly registered for e-Fatura, which
+    /// only GİB's list can say: a person or a sole trader can be as much as a company. Whoever gave no number has no
+    /// mailbox, and is billed an e-Arşiv.
+    /// </summary>
+    public bool IsIdentified => IdentityNumber != UnidentifiedPerson;
 
     /// <summary>
     /// Named by a TCKN, and so a person on the invoice whatever title they bill under — UBL-TR wants a TCKN party's first

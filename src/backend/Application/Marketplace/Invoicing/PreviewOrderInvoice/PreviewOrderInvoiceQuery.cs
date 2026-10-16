@@ -35,7 +35,7 @@ internal sealed class PreviewOrderInvoiceQueryHandler(
         var draft = prepared.Value;
         return new OrderInvoicePreviewDto(
             settings.Mode,
-            draft.Buyer.IsCompany,
+            PayFlexInvoiceComposer.MayTakeEInvoice(draft.Buyer, settings.Mode),
             draft.IsPaid,
             InvoiceFiguresDto.Of(draft.Plan)
         );

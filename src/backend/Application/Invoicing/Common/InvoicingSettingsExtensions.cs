@@ -39,8 +39,8 @@ public static class InvoicingSettingsExtensions
     /// <summary>
     /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now: what the settings
     /// themselves allow, and what this server and the saved account add to it — a live mode only where live invoices are
-    /// issued, and, in a PayFlex mode, a password that opens and an e-Arşiv prefix for where the sale is made. A person's
-    /// invoice is always an e-Arşiv one, so without that prefix nothing goes out.
+    /// issued, and, in a PayFlex mode, a password that opens and an e-Arşiv prefix for where the sale is made. Whoever is
+    /// not registered for e-Fatura — nearly every buyer — is billed an e-Arşiv, so without that prefix nothing goes out.
     /// </summary>
     public static bool CanIssueNow(
         this InvoicingSettings settings,

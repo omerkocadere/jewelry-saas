@@ -679,9 +679,14 @@ engine is here; the modes, and a real invoice standing in all of them, are the e
 - **Cancelling an invoiced fiş does not cancel its invoice.** The fiş is reversed like any other, the
   invoice stays, and the confirm says so. Cancelling or returning an invoice is not built: it is done at
   PayFlex.
-- **Outside the demo, a person's fiş needs the PayFlex account's counter prefix** — refused by the
-  preview, before PayFlex is asked anything. A company's may be an e-Fatura, numbered from another
-  prefix, and is left to the issue. What PayFlex's test service takes of a counter sale is in
+- **Outside the demo, every fiş needs the PayFlex account's counter prefix**, whoever the buyer —
+  refused by the preview and by the issue alike, before PayFlex is asked anything. Whoever is not
+  registered for e-Fatura gets an e-Arşiv, and nobody is known to be until the issue asks.
+- **The issue asks PayFlex about anyone with a number** — a company's VKN, a person's TCKN — and
+  sends a registered one an e-Fatura (`PayFlexInvoiceComposer.MayTakeEInvoice`, the one answer the
+  issue, the preview and the dialog's hint read). Nobody with no TCKN is asked; in PayFlex's test
+  environment nobody a TCKN names is either (a stand-in goes instead). No answer from PayFlex is no
+  invoice, never an e-Arşiv. What PayFlex's test service takes of a counter sale is in
   [PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service).
 
 For the accountant, before the first real one: gram altın under 805 rather than exempt (230); a flat share
