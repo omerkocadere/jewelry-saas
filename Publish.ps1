@@ -106,5 +106,6 @@ Write-Host ""
 Write-Host "  Output folder : $outputPath" -ForegroundColor White
 Write-Host "  Duration       : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
 Write-Host "  Deploy         : app_offline.htm into the site root first, replace the files, then delete it." -ForegroundColor White
+Write-Host "  Migrations     : new ones? apply them while app_offline.htm is up: StartKuyumSmart.ps1, choice 4." -ForegroundColor White
 Write-Host ""
 if (-not $NonInteractive) { Read-Host "Press Enter to close" }

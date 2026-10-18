@@ -3,7 +3,7 @@ import { Environment } from './environment.interface';
 export const environment: Environment = {
   production: false,
   // The backend on this machine, straight: `npm run start:local`. A browser-only session — and the only
-  // way in to a backend run as Production (StartLocalProd.ps1), whose session cookie is SameSite=Lax and
+  // way in to a backend run as Production (StartKuyumSmart.ps1, PROD), whose session cookie is SameSite=Lax and
   // so never rides from localhost to the api.kuyumsmart.com tunnel, another site.
   apiUrl: 'http://localhost:5122',
   // Cloudflare's official Turnstile test site key — always passes, dev-only. Never use in production.

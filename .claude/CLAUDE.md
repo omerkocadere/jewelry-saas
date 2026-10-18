@@ -106,7 +106,7 @@ Ordered — don't skip or reorder. Layer detail lives in the area rules.
 ## Commands
 
 ```powershell
-.\StartKuyumSmart.ps1             # full stack (Angular + .NET + Cloudflare Tunnel)
+.\StartKuyumSmart.ps1             # asks: this machine / phone (tunnel) / PROD here / PROD migrations
 cd src/backend/Api && dotnet run  # backend only → http://localhost:5122
 cd src/angular && npm start       # frontend only → http://localhost:4201
 ```
@@ -138,11 +138,15 @@ dotnet ef migrations remove --project src/backend/Infrastructure --startup-proje
 dotnet ef database update  --project src/backend/Infrastructure --startup-project src/backend/Api
 ```
 
+That `database update` is the test database's. **PROD gets its migrations only through `StartKuyumSmart.ps1`,
+choice 4**: it lists what PROD lacks, says what each migration does, flags any step that can lose data, and applies
+on "PROD". With a release: `app_offline.htm` in, choice 4, the new files, `app_offline.htm` out.
+
 **Config & API keys** → `src/backend/Api/.env` (git-ignored, loaded by DotNetEnv at startup). Nested
 keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
 
 **A local run writes to the test database.** `DatabaseServiceExtensions` reads `ProdConnection` only
-when the environment is Production; every local run (`dotnet run`, `StartKuyumSmart.ps1`) uses
+when the environment is Production; every local run (`dotnet run`, `StartKuyumSmart.ps1` but its PROD choices) uses
 `TestConnection` → **`KuyumSmartTest`**. So a browser test creates, records and cancels real data
 there — never stub a flow in the browser or stop to ask which database it is. The dev server (4201)
 reaches that backend through the tunnel at `https://api.kuyumsmart.com`, so a session cookie handed
