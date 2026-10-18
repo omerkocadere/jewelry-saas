@@ -45,7 +45,8 @@ public sealed record PayFlexAccountDto(
     string? OnlineEArchivePrefix,
     string? CounterEArchivePrefix,
     string EInvoicePrefix,
-    string SenderAlias,
+    string EInvoiceSenderAlias,
+    string EArchiveSenderAlias,
     DateTimeOffset? VerifiedAt,
     bool RequiresResave
 );

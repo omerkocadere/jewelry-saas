@@ -18,7 +18,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2289,12 +2289,24 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                                 .HasColumnName("CounterEArchivePrefix")
                                 .IsFixedLength();
 
+                            b1.Property<string>("EArchiveSenderAlias")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("EArchiveSenderAlias");
+
                             b1.Property<string>("EInvoicePrefix")
                                 .IsRequired()
                                 .HasMaxLength(3)
                                 .HasColumnType("nchar(3)")
                                 .HasColumnName("EInvoicePrefix")
                                 .IsFixedLength();
+
+                            b1.Property<string>("EInvoiceSenderAlias")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("EInvoiceSenderAlias");
 
                             b1.Property<int>("Environment")
                                 .HasColumnType("int")
@@ -2309,12 +2321,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                                 .HasColumnType("nchar(3)")
                                 .HasColumnName("OnlineEArchivePrefix")
                                 .IsFixedLength();
-
-                            b1.Property<string>("SenderAlias")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)")
-                                .HasColumnName("SenderAlias");
 
                             b1.Property<string>("Username")
                                 .IsRequired()

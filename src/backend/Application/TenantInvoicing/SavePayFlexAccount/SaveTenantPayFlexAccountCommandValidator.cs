@@ -88,7 +88,14 @@ public sealed class SaveTenantPayFlexAccountCommandValidator : AbstractValidator
             .WithMessage(localizer["Validation.Invoicing.Prefix.Invalid"])
             .WithName(localizer["PropertyName.EInvoicePrefix"]);
 
-        RuleFor(x => x.SenderAlias).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.SenderAlias"]);
+        RuleFor(x => x.EInvoiceSenderAlias)
+            .NotEmpty()
+            .MaximumLength(200)
+            .WithName(localizer["PropertyName.EInvoiceSenderAlias"]);
+        RuleFor(x => x.EArchiveSenderAlias)
+            .NotEmpty()
+            .MaximumLength(200)
+            .WithName(localizer["PropertyName.EArchiveSenderAlias"]);
     }
 
     /// <summary>Three letters or digits, with whatever space a paste put around them.</summary>

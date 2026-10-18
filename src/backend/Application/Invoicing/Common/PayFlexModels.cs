@@ -1,3 +1,4 @@
+using System.Globalization;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Invoicing.Common;
@@ -32,16 +33,50 @@ public static class PayFlexCodes
     public const string UnknownPrefix = "1388";
 
     /// <summary>
+    /// The send's sender unit is not one the institution has for the invoice's kind. Ours, not PayFlex's: PayFlex answers
+    /// <c>1050</c> "Kontrol başarısız. Gönderici Etiketi hatalı girilmiştir." (live service, 2026-10-16), and 1050 is
+    /// also its code for a fault in the invoice itself ("vergi muafiyeti girilmelidir") — only its words tell them apart.
+    /// </summary>
+    public const string SenderUnitRefused = "1050-SenderUnit";
+
+    /// <summary>Envelope status 26, <c>SenderPermissionNotExists</c>: the sender unit may not send this envelope.</summary>
+    public const string SenderPermissionMissing = "E26";
+
+    /// <summary>Codes that blame the account's sender unit for the invoice's kind.</summary>
+    public static readonly IReadOnlySet<string> SenderUnit = new HashSet<string>(StringComparer.Ordinal)
+    {
+        SenderUnitRefused,
+        SenderPermissionMissing,
+    };
+
+    /// <summary>
     /// Every code that blames the account rather than the invoice. An order refused with one is no fault of its own: the
     /// automatic run tries it again once the account is fixed.
     /// </summary>
     public static readonly IReadOnlySet<string> AccountFault = new HashSet<string>(
-        WrongCredentials,
+        [.. WrongCredentials, UnknownPrefix, .. SenderUnit],
         StringComparer.Ordinal
-    )
-    {
-        UnknownPrefix,
-    };
+    );
+
+    /// <summary>"Kontrol başarısız." — a field of the send failed PayFlex's checks; its words say which.</summary>
+    private const string InvalidField = "1050";
+
+    /// <summary>What an <see cref="InvalidField"/> refusal says when the field is the sender unit.</summary>
+    private const string SenderUnitWords = "Gönderici Etiketi";
+
+    /// <summary>PayFlex writes in Turkish, in whatever case: "GÖNDERİCİ ETİKETİ" is the same words.</summary>
+    private static readonly CompareInfo Turkish = CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
+
+    /// <summary>
+    /// The code a refused send is kept under: PayFlex's own, or ours where one code of its covers faults of different
+    /// owners and only its words tell whose this one is.
+    /// </summary>
+    public static string? OfRefusal(string? code, string? reason) =>
+        code == InvalidField
+        && reason is not null
+        && Turkish.IndexOf(reason, SenderUnitWords, CompareOptions.IgnoreCase) >= 0
+            ? SenderUnitRefused
+            : code;
 }
 
 /// <summary>What became of an invoice at PayFlex, as far as it can tell us.</summary>
@@ -168,7 +203,7 @@ public sealed record PayFlexPrefixes(string? OnlineEArchive, string? CounterEArc
 /// <param name="Source">Where the sale was made: it decides what the invoice refers to — an order, or a fiş.</param>
 /// <param name="Prefix">The three letters the invoice number starts with — the e-Fatura one, or the e-Arşiv one for where it was sold.</param>
 /// <param name="ReceiverAlias">The buyer's e-Fatura mailbox. Null for e-Arşiv.</param>
-/// <param name="SourceNumber">The order's number, or the fiş's.</param>
+/// <param name="NumberOnInvoice">The sale as the invoice names it: an order by its channel and number (<c>ikas-4545</c>), a fiş by its number.</param>
 /// <param name="SoldAt">When the order was placed, or the fiş rung up.</param>
 /// <param name="OnlineSale">Set on the e-Arşiv invoice of an online order, and on no other: its absence is a normal sale.</param>
 /// <param name="Plan">The figures, the lines they make, and what was sold.</param>
@@ -184,7 +219,7 @@ public sealed record PayFlexInvoice(
     string SenderAlias,
     string? ReceiverAlias,
     DateTimeOffset IssuedAt,
-    string SourceNumber,
+    string NumberOnInvoice,
     DateTimeOffset SoldAt,
     SellerIdentity Seller,
     InvoiceBuyer Buyer,

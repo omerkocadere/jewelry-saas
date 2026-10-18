@@ -58,7 +58,7 @@ public sealed class InvoiceFiles(
                 invoice.IssuedAt!.Value,
                 invoice.Kind,
                 invoice.SourceKind,
-                invoice.SourceNumber,
+                invoice.NumberOnInvoice,
                 party.Value.SoldAt,
                 invoice.Seller,
                 invoice.Carrier,

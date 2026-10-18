@@ -16,7 +16,8 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 /// a send carries one per invoice too, and a call can succeed while its invoice failed. The live service answers a wrong
 /// user name or password with <c>1375</c>, not the document's <c>0006</c>; both are read as such.</para>
 /// <para><b>Nothing is logged but the operation and PayFlex's code</b> — never a body: it holds the password and the
-/// buyer's identity. A transport failure is <see cref="InvoicingErrors.PayFlexUnavailable"/>; for a send that means the
+/// buyer's identity. (A refused invoice's reason text, masked, is logged once by the issuer that records the refusal.)
+/// A transport failure is <see cref="InvoicingErrors.PayFlexUnavailable"/>; for a send that means the
 /// outcome is unknown, and the caller asks rather than sends again.</para>
 /// </remarks>
 internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexClient> logger) : IPayFlexClient
@@ -242,7 +243,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (item is null)
         {
             return header is { Status: -1 } && header.ResponseCode is not SystemError
-                ? new PayFlexAnswer(PayFlexOutcome.Refused, Code: header.ResponseCode, Reason: header.Message)
+                ? Refusal(header.ResponseCode, header.Message)
                 : new PayFlexAnswer(PayFlexOutcome.Unknown, Code: header?.ResponseCode, Reason: header?.Message);
         }
 
@@ -255,14 +256,14 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
                 item.ViewUrl.TrimToNull(),
                 item.ResponseCode
             ),
-            -1 when item.ResponseCode is not SystemError => new PayFlexAnswer(
-                PayFlexOutcome.Refused,
-                Code: item.ResponseCode,
-                Reason: item.ResponseDescription
-            ),
+            -1 when item.ResponseCode is not SystemError => Refusal(item.ResponseCode, item.ResponseDescription),
             _ => new PayFlexAnswer(PayFlexOutcome.Unknown, Code: item.ResponseCode, Reason: item.ResponseDescription),
         };
     }
+
+    /// <summary>A send PayFlex refused, under the code that says whose fault it is (<see cref="PayFlexCodes.OfRefusal"/>).</summary>
+    private static PayFlexAnswer Refusal(string? code, string? reason) =>
+        new(PayFlexOutcome.Refused, Code: PayFlexCodes.OfRefusal(code, reason), Reason: reason);
 
     public async Task<Result<PayFlexAnswer>> InquireAsync(
         PayFlexCredentials credentials,

@@ -37,6 +37,10 @@ internal static class HangfireServiceExtensions
                     }
                 )
         );
+        // A process that takes no background work still enqueues: the server's workers run what it adds.
+        if (!BackgroundWork.IsEnabled(configuration))
+            return services;
+
         // The default queue: AI Studio's renders and the credit sweep.
         services.AddHangfireServer();
 

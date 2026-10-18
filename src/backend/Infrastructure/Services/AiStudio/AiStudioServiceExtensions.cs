@@ -33,7 +33,8 @@ internal static class AiStudioServiceExtensions
         // are two separate writes, so a process death between them leaves a job nothing would ever pick up
         // again — see AiStudioJobSweeper. Registered here rather than beside the other hosted service in
         // DependencyInjection because this one is AI Studio's, and AI Studio's wiring lives in this file.
-        services.AddHostedService<AiStudioJobSweeper>();
+        if (BackgroundWork.IsEnabled(configuration))
+            services.AddHostedService<AiStudioJobSweeper>();
 
         // Per-model request profiles: each edit model has its own request schema (fal's Nano Banana takes
         // resolution/seed/safety_tolerance and a real system_prompt; kie's takes `image_input` instead of
@@ -91,9 +92,10 @@ internal static class AiStudioServiceExtensions
             if (settings.Provider == AiImageProviderKind.Stub)
                 return sp.GetRequiredService<StubAiImageProvider>();
 
-            IAiImageDialect dialect = settings.Provider == AiImageProviderKind.KieAi
-                ? sp.GetRequiredService<KieAiDialect>()
-                : sp.GetRequiredService<FalAiDialect>();
+            IAiImageDialect dialect =
+                settings.Provider == AiImageProviderKind.KieAi
+                    ? sp.GetRequiredService<KieAiDialect>()
+                    : sp.GetRequiredService<FalAiDialect>();
 
             // ValidateOnStart cannot catch a provider flipped at runtime onto a vendor with no key configured,
             // and the symptom downstream is a generic per-job rejection. One line here turns that into a

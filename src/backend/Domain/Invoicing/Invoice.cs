@@ -133,6 +133,13 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The number the customer and the shop see: the order's, or the fiş's.</summary>
     public string SourceNumber { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// What the sale is called on the invoice itself: an online order by its channel and number — <c>ikas-4545</c>, so a
+    /// reader can tell the order's own number from any other — and a fiş by its number. The real invoice and the demo
+    /// both print this; the screens keep <see cref="SourceNumber"/>.
+    /// </summary>
+    public string NumberOnInvoice => Channel is { } channel ? $"{channel.InvoiceToken()}-{SourceNumber}" : SourceNumber;
+
     /// <summary>Where the sale was made — read off which of the two sources the row names.</summary>
     public InvoiceSourceKind SourceKind =>
         SaleDocumentId is null ? InvoiceSourceKind.ChannelOrder : InvoiceSourceKind.SaleDocument;
@@ -332,13 +339,13 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// PayFlex refused the invoice for good — at the send, or later, on its way to the buyer or to GİB. The
-    /// <paramref name="reason"/> is PayFlex's own, null when it gave none.
+    /// <paramref name="code"/> and <paramref name="reason"/> are PayFlex's own, each null when it gave none.
     /// </summary>
-    public void MarkFailed(string code, string? reason)
+    public void MarkFailed(string? code, string? reason)
     {
         EnsureStatus(InvoiceStatus.Pending, InvoiceStatus.Sent);
         Status = InvoiceStatus.Failed;
-        ErrorCode = Code(code);
+        ErrorCode = code is null ? null : Code(code);
         ErrorMessage = reason is null ? null : Masked(reason);
     }
 

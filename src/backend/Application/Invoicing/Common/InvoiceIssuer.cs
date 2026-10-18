@@ -185,11 +185,8 @@ public sealed class InvoiceIssuer(
         }
 
         var now = timeProvider.GetUtcNow();
-        var sent = await payFlex.SendAsync(
-            credentials,
-            PayFlexInvoiceComposer.Compose(invoice, draft, settings.PayFlexAccount!, mailbox, now),
-            CancellationToken.None
-        );
+        var composed = PayFlexInvoiceComposer.Compose(invoice, draft, settings.PayFlexAccount!, mailbox, now);
+        var sent = await payFlex.SendAsync(credentials, composed, CancellationToken.None);
         if (sent.IsFailure)
         {
             logger.LogWarning(
@@ -201,12 +198,14 @@ public sealed class InvoiceIssuer(
         }
 
         Apply(invoice, sent.Value, now);
+        if (sent.Value.Outcome == PayFlexOutcome.Refused)
+            LogRefusedSend(invoice, composed, settings.PayFlexAccount!);
         await context.SaveChangesAsync(CancellationToken.None);
-        await RecordInChannelAsync(settings, invoice, credentials, CancellationToken.None);
+        if (invoice.Status == InvoiceStatus.Failed)
+            return Result.Failure<Invoice>(RefusalOf(invoice, settings.PayFlexAccount!));
 
-        return invoice.Status == InvoiceStatus.Failed
-            ? Result.Failure<Invoice>(RefusalOf(invoice, settings.PayFlexAccount!))
-            : invoice;
+        await RecordInChannelAsync(settings, invoice, credentials, CancellationToken.None);
+        return invoice;
     }
 
     /// <summary>
@@ -321,6 +320,8 @@ public sealed class InvoiceIssuer(
                 return Result.Failure<PayFlexCredentials?>(answer.Error);
 
             Apply(invoice, answer.Value, timeProvider.GetUtcNow());
+            if (answer.Value.Outcome == PayFlexOutcome.Refused)
+                LogRefusedLater(invoice, settings.PayFlexAccount!);
         }
 
         return credentials.Value;
@@ -398,7 +399,7 @@ public sealed class InvoiceIssuer(
                 invoice.MarkIssued(now, invoiceNumber: null, viewUrl: null);
                 break;
             case PayFlexOutcome.Refused:
-                invoice.MarkFailed(answer.Code ?? "REFUSED", answer.Reason);
+                invoice.MarkFailed(answer.Code, answer.Reason);
                 break;
 
             // "Never heard of it" means never arrived only of an attempt PayFlex never took in, and only once it has had
@@ -418,6 +419,53 @@ public sealed class InvoiceIssuer(
         }
     }
 
+    /// <summary>
+    /// A refused send, said where whoever runs the app looks — the request's own "completed" line names only the refusal —
+    /// with the prefix and sender unit it went out under beside what PayFlex said. An error when the account is at fault,
+    /// since no invoice of the shop's gets through until someone fixes it; a warning when the sale is. Nothing of the
+    /// buyer, and PayFlex's words as kept, identity numbers masked.
+    /// </summary>
+    private void LogRefusedSend(Invoice invoice, PayFlexInvoice sent, PayFlexAccount account) =>
+        logger.Log(
+            RefusalLevel(invoice),
+            "PayFlex {Environment} refused invoice {InvoiceId} for {SourceKind} {SourceNumber}: {Code} {Reason} — {Kind} "
+                + "sent from prefix {Prefix}, sender unit {SenderAlias}, institution {InstitutionId}",
+            account.Environment,
+            invoice.Id,
+            invoice.SourceKind,
+            invoice.SourceNumber,
+            invoice.ErrorCode,
+            invoice.ErrorMessage,
+            sent.Kind,
+            sent.Prefix,
+            sent.SenderAlias,
+            account.InstitutionId
+        );
+
+    /// <summary>
+    /// A refusal found by a later inquiry — on the invoice's way to the buyer or to GİB. What it was sent under is not kept,
+    /// so the account's present prefix and sender unit are named, as such.
+    /// </summary>
+    private void LogRefusedLater(Invoice invoice, PayFlexAccount account) =>
+        logger.Log(
+            RefusalLevel(invoice),
+            "PayFlex {Environment} refused invoice {InvoiceId} for {SourceKind} {SourceNumber} after the send: {Code} "
+                + "{Reason} — {Kind}; the account now has prefix {Prefix}, sender unit {SenderAlias}, institution {InstitutionId}",
+            account.Environment,
+            invoice.Id,
+            invoice.SourceKind,
+            invoice.SourceNumber,
+            invoice.ErrorCode,
+            invoice.ErrorMessage,
+            invoice.Kind,
+            account.PrefixFor(invoice.Kind, invoice.SourceKind),
+            account.SenderAliasFor(invoice.Kind),
+            account.InstitutionId
+        );
+
+    private static LogLevel RefusalLevel(Invoice invoice) =>
+        invoice.ErrorCode is { } code && PayFlexCodes.AccountFault.Contains(code) ? LogLevel.Error : LogLevel.Warning;
+
     /// <summary>Why a sale with an invoice row, not refused, gets no other.</summary>
     private static Error Settled(Invoice invoice) =>
         invoice.Status is InvoiceStatus.Issued or InvoiceStatus.InvoicedElsewhere
@@ -425,13 +473,16 @@ public sealed class InvoiceIssuer(
             : InvoicingErrors.InProgress;
 
     /// <summary>
-    /// What PayFlex's refusal means. A code that blames the account — the password, a prefix — is the account's fault, and
+    /// What PayFlex's refusal means. A code that blames the account — the password, a prefix, a sender unit — is the account's fault, and
     /// says so: no invoice of the shop's would fare better until it is fixed.
     /// </summary>
     private static Error RefusalOf(Invoice invoice, PayFlexAccount account) =>
         invoice.ErrorCode switch
         {
             { } code when PayFlexCodes.WrongCredentials.Contains(code) => InvoicingErrors.PayFlexCredentialsRejected,
+            { } code when PayFlexCodes.SenderUnit.Contains(code) => InvoicingErrors.PayFlexSenderUnitRejected(
+                account.SenderAliasFor(invoice.Kind)
+            ),
             PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(
                 account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"
             ),

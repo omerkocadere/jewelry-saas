@@ -104,4 +104,27 @@ describe('InvoiceState', () => {
   it('offers the question only to whoever may act', () => {
     expect(render({ status: 'Sent' }, false).refresh()).toBeNull();
   });
+
+  it("passes a refusal on in PayFlex's words, under its code, with what to do about it", () => {
+    const { el } = render({
+      status: 'Failed',
+      errorCode: '1050',
+      errorMessage: 'Kontrol başarısız.',
+    });
+
+    expect(el.textContent).toContain('invoicing.refusedAnswer');
+    expect(el.textContent).not.toContain('invoicing.refusedAnswerNoCode');
+    expect(el.textContent).toContain('help');
+    expect(el.textContent).toContain('invoicing.accountHelp');
+  });
+
+  it('names no code PayFlex never gave', () => {
+    const { el } = render({
+      status: 'Failed',
+      errorCode: null,
+      errorMessage: 'Kontrol başarısız.',
+    });
+
+    expect(el.textContent).toContain('invoicing.refusedAnswerNoCode');
+  });
 });

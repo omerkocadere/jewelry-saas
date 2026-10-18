@@ -101,7 +101,8 @@ public sealed record ShippingCarrier
 /// <param name="OnlineEArchivePrefix">The three letters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Null for a shop with no online orders.</param>
 /// <param name="CounterEArchivePrefix">The three letters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Null for a shop that invoices no fiş.</param>
 /// <param name="EInvoicePrefix">The three letters e-Fatura invoice numbers start with, wherever the sale was made.</param>
-/// <param name="SenderAlias">The shop's e-Fatura sender unit (<i>gönderici birim</i>).</param>
+/// <param name="EInvoiceSenderAlias">The sender unit (<i>gönderici birim</i>) the shop's e-Fatura invoices go out under.</param>
+/// <param name="EArchiveSenderAlias">The sender unit the shop's e-Arşiv invoices go out under: its own, not the e-Fatura one.</param>
 public sealed record PayFlexAccount(
     PayFlexEnvironment Environment,
     long InstitutionId,
@@ -109,7 +110,8 @@ public sealed record PayFlexAccount(
     string? OnlineEArchivePrefix,
     string? CounterEArchivePrefix,
     string EInvoicePrefix,
-    string SenderAlias
+    string EInvoiceSenderAlias,
+    string EArchiveSenderAlias
 )
 {
     /// <summary>
@@ -123,6 +125,10 @@ public sealed record PayFlexAccount(
             (_, InvoiceSourceKind.ChannelOrder) => OnlineEArchivePrefix,
             _ => CounterEArchivePrefix,
         };
+
+    /// <summary>The sender unit an invoice of <paramref name="kind"/> goes out under — each kind has its own.</summary>
+    public string SenderAliasFor(InvoiceKind kind) =>
+        kind == InvoiceKind.EInvoice ? EInvoiceSenderAlias : EArchiveSenderAlias;
 
     /// <summary>
     /// The prefix an invoice of <paramref name="kind"/> is numbered from, for a sale made at <paramref name="source"/> —

@@ -161,17 +161,39 @@
       <p-floatlabel variant="on">
         <input
           pInputText
-          id="payFlexSenderAlias"
+          id="payFlexEInvoiceSenderAlias"
           fluid
           autocomplete="off"
           spellcheck="false"
-          [formField]="accountForm.senderAlias"
+          [formField]="accountForm.eInvoiceSenderAlias"
         />
-        <label for="payFlexSenderAlias">{{ t('tenantInvoicing.payflex.senderAlias') }}</label>
+        <label for="payFlexEInvoiceSenderAlias">{{
+          t('tenantInvoicing.payflex.eInvoiceSenderAlias')
+        }}</label>
       </p-floatlabel>
       <app-field-error
-        [field]="accountForm.senderAlias"
-        [label]="t('tenantInvoicing.payflex.senderAlias')"
+        [field]="accountForm.eInvoiceSenderAlias"
+        [label]="t('tenantInvoicing.payflex.eInvoiceSenderAlias')"
+      />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input
+          pInputText
+          id="payFlexEArchiveSenderAlias"
+          fluid
+          autocomplete="off"
+          spellcheck="false"
+          [formField]="accountForm.eArchiveSenderAlias"
+        />
+        <label for="payFlexEArchiveSenderAlias">{{
+          t('tenantInvoicing.payflex.eArchiveSenderAlias')
+        }}</label>
+      </p-floatlabel>
+      <app-field-error
+        [field]="accountForm.eArchiveSenderAlias"
+        [label]="t('tenantInvoicing.payflex.eArchiveSenderAlias')"
       />
     </div>
 

@@ -30,7 +30,8 @@ type AccountForm = FieldTree<{
   counterEArchivePrefix: string;
   onlineEArchivePrefix: string;
   eInvoicePrefix: string;
-  senderAlias: string;
+  eInvoiceSenderAlias: string;
+  eArchiveSenderAlias: string;
 }>;
 
 /** The server's 400 for a prefix it will not do without, keyed by the box it names. */
@@ -76,7 +77,8 @@ async function render(invoicing: TenantInvoicingDto, refused: HttpErrorResponse)
   account.username().value.set('DevTest');
   account.password().value.set('secret');
   account.eInvoicePrefix().value.set('KGF');
-  account.senderAlias().value.set('defaultgb');
+  account.eInvoiceSenderAlias().value.set('defaultgb');
+  account.eArchiveSenderAlias().value.set('defaultea');
 
   // The dialog's panel is drawn by PrimeNG's overlay, not inside the host.
   const dialog = () => document.body.querySelector('[role="dialog"]')!;
@@ -152,5 +154,33 @@ describe('PayFlexAccountDialog — a prefix the server will not do without', () 
     expect(save).toHaveBeenCalledTimes(1);
     expect(under('payFlexCounterEArchivePrefix')).toBe('En az bir e-Arşiv ön eki gerekli.');
     expect(under('payFlexOnlineEArchivePrefix')).toBe('');
+  });
+});
+
+describe('PayFlexAccountDialog — a sender unit for each kind of invoice', () => {
+  it.each(['eInvoiceSenderAlias', 'eArchiveSenderAlias'] as const)(
+    'is not saved with %s left blank',
+    async (blank) => {
+      const { account, save, submit } = await render(
+        BOTH_WAYS,
+        refusal('counterEArchivePrefix', ''),
+      );
+
+      account[blank]().value.set('');
+      await submit();
+
+      expect(save).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends both, each as typed', async () => {
+    const { save, submit } = await render(BOTH_WAYS, refusal('counterEArchivePrefix', ''));
+
+    await submit();
+
+    expect(save.mock.calls[0][1]).toMatchObject({
+      eInvoiceSenderAlias: 'defaultgb',
+      eArchiveSenderAlias: 'defaultea',
+    });
   });
 });

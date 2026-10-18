@@ -59,13 +59,6 @@ internal static class PayFlexContractMapper
     /// </summary>
     private const int BasicScenario = 1;
 
-    /// <summary>
-    /// The sender alias an e-Arşiv invoice goes out under — e-Arşiv has no GİB mailbox; the shop's sender unit is the
-    /// e-Fatura one. Read from the test institution's own e-Arşiv invoices; PayFlex refuses another
-    /// ("Gönderici Etiketi hatalı girilmiştir").
-    /// </summary>
-    private const string EArchiveSenderAlias = "earchive";
-
     /// <summary>UN/ECE unit code for "piece".</summary>
     private const string PieceUnit = "C62";
 
@@ -96,7 +89,7 @@ internal static class PayFlexContractMapper
             TrackNumber = Track(invoice.TrackNumber),
             ReceiverIdentityNumber = invoice.Buyer.IdentityNumber,
             ReceiverAlias = eArchive ? null : invoice.ReceiverAlias,
-            SenderAlias = eArchive ? EArchiveSenderAlias : invoice.SenderAlias,
+            SenderAlias = invoice.SenderAlias,
             InvoiceNumberPrefix = invoice.Prefix,
             InvoiceMembershipType = eArchive ? 2 : 1,
             InvoiceTypeCode = TypeOf(invoice.Plan),
@@ -136,7 +129,7 @@ internal static class PayFlexContractMapper
             // An order is referred to as one. A fiş is not an order: it is named in the note.
             OrderReference =
                 invoice.Source == InvoiceSourceKind.ChannelOrder
-                    ? new OrderReference { ID = invoice.SourceNumber, IssueDate = invoice.SoldAt.AtShop().DateTime }
+                    ? new OrderReference { ID = invoice.NumberOnInvoice, IssueDate = invoice.SoldAt.AtShop().DateTime }
                     : null,
             AccountingSupplierParty = new SupplierParty { Party = Seller(invoice.Seller) },
             AccountingCustomerParty = new CustomerParty { Party = Buyer(invoice.Buyer) },
@@ -189,7 +182,7 @@ internal static class PayFlexContractMapper
     private static string[] NotesOf(PayFlexInvoice invoice)
     {
         var source = invoice.Source == InvoiceSourceKind.ChannelOrder ? "Sipariş No" : "Fiş No";
-        var number = $"{source}: {invoice.SourceNumber}";
+        var number = $"{source}: {invoice.NumberOnInvoice}";
 
         return invoice.Plan.Scheme.IsSpecialBase() && InvoicedItem.Describe(invoice.Plan.Items) is { } products
             ? [number, $"Ürünler: {products}"]

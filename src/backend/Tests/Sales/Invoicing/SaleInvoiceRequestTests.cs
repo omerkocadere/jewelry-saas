@@ -723,7 +723,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var drawn = renderer.Drawn!;
         Assert.Equal(
             (InvoiceSourceKind.SaleDocument, "2026-00001", Now),
-            (drawn.Source, drawn.SourceNumber, drawn.SoldAt)
+            (drawn.Source, drawn.NumberOnInvoice, drawn.SoldAt)
         );
         Assert.Equal(
             ("12345678901", "Mehmet", "Demir"),

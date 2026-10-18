@@ -124,11 +124,7 @@ public class SaleInvoiceDraftTests
     private static InvoicingSettings ThroughPayFlex(string? counterPrefix)
     {
         var settings = Settings();
-        settings.SetPayFlexAccount(
-            new PayFlexAccount(PayFlexEnvironment.Test, 4242, "kuyumcu", "ARI", counterPrefix, "KGF", "defaultgb"),
-            "ciphertext",
-            Now
-        );
+        settings.SetPayFlexAccount(Account() with { CounterEArchivePrefix = counterPrefix }, "ciphertext", Now);
         Assert.True(settings.ChangeMode(InvoicingMode.PayFlexTest).IsSuccess);
         return settings;
     }
@@ -159,11 +155,7 @@ public class SaleInvoiceDraftTests
     public void TheDemo_NumbersItsOwnInvoices_AndAsksForNoPrefix()
     {
         var settings = Settings();
-        settings.SetPayFlexAccount(
-            new PayFlexAccount(PayFlexEnvironment.Test, 4242, "kuyumcu", "ARI", null, "KGF", "defaultgb"),
-            "ciphertext",
-            Now
-        );
+        settings.SetPayFlexAccount(Account() with { CounterEArchivePrefix = null }, "ciphertext", Now);
 
         Assert.True(Prepare(AGoldFis(), Person(), settings).IsSuccess);
     }

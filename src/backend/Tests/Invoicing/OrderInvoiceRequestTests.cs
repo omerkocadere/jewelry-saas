@@ -1652,7 +1652,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             );
 
         var sent = Assert.Single(payFlex.Sent);
-        Assert.Equal((InvoiceSourceKind.SaleDocument, "KGA", FisNo), (sent.Source, sent.Prefix, sent.SourceNumber));
+        Assert.Equal((InvoiceSourceKind.SaleDocument, "KGA", FisNo), (sent.Source, sent.Prefix, sent.NumberOnInvoice));
         Assert.Null(sent.OnlineSale);
     }
 

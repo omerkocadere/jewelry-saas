@@ -9,7 +9,16 @@ public class InvoiceTests
     private static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
     private static SpecialBasePlan Plan(decimal total = 10_000m) =>
-        SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", 20m, 20m, [new InvoicedItem { Name = "Bileklik", Quantity = 1m }]).Value;
+        SpecialBasePlan
+            .Create(
+                TaxScheme.GoldSpecialBase,
+                total,
+                "TRY",
+                20m,
+                20m,
+                [new InvoicedItem { Name = "Bileklik", Quantity = 1m }]
+            )
+            .Value;
 
     private static readonly SellerIdentity Seller = new() { Title = "Kuyumcu", TaxNumber = "1234567890" };
 
@@ -61,6 +70,27 @@ public class InvoiceTests
     }
 
     [Fact]
+    public void ASaleIsNamedOnItsInvoice_ByItsChannelWhenAnOrder_AndByItsNumberWhenAFis()
+    {
+        var order = Invoice.Claim(TheOrder, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation));
+        var fis = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation));
+
+        // The screens keep the number they have always shown; the invoice itself says whose number it is.
+        Assert.Equal(("ikas-1001", "1001"), (order.NumberOnInvoice, order.SourceNumber));
+        Assert.Equal(("2026-00042", "2026-00042"), (fis.NumberOnInvoice, fis.SourceNumber));
+    }
+
+    [Fact]
+    public void EveryChannel_HasANameForTheInvoice()
+    {
+        // A channel added without one would be refused only when its first order is invoiced.
+        var tokens = Enum.GetValues<MarketplaceChannel>().Select(c => c.InvoiceToken()).ToList();
+
+        Assert.All(tokens, token => Assert.False(string.IsNullOrWhiteSpace(token)));
+        Assert.Equal(tokens.Count, tokens.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
     public void Sent_ThenIssued_KeepsWhatPayFlexToldUs()
     {
         var invoice = Claim();
@@ -83,7 +113,9 @@ public class InvoiceTests
         invoice.MarkChecked(Now.AddMinutes(5));
         invoice.MarkFailed("0002", "FATURA BİLGİSİ EKSİK");
 
-        invoice.Retry(Attempt(buyerIsCompany: true, origin: InvoiceOrigin.Automatic, total: 5_000m, at: Now.AddHours(1)));
+        invoice.Retry(
+            Attempt(buyerIsCompany: true, origin: InvoiceOrigin.Automatic, total: 5_000m, at: Now.AddHours(1))
+        );
 
         Assert.Equal(InvoiceStatus.Pending, invoice.Status);
         Assert.Equal(2, invoice.Attempt);
@@ -116,7 +148,10 @@ public class InvoiceTests
     {
         var pending = Claim();
         pending.MarkNeverArrived();
-        Assert.Equal((InvoiceStatus.Failed, Invoice.NeverArrivedCode, (string?)null), (pending.Status, pending.ErrorCode, pending.ErrorMessage));
+        Assert.Equal(
+            (InvoiceStatus.Failed, Invoice.NeverArrivedCode, (string?)null),
+            (pending.Status, pending.ErrorCode, pending.ErrorMessage)
+        );
         Assert.True(pending.IsUnresolved);
 
         // Accepted by PayFlex, it stands there numbered — whatever a later inquiry says.
@@ -190,7 +225,13 @@ public class InvoiceTests
     [Fact]
     public void AnUnissuableOrder_MayBeTriedAgain_OnceItCanBeInvoiced()
     {
-        var invoice = Invoice.Unissuable(TheOrder, InvoicingMode.Simulation, InvoiceOrigin.Automatic, InvoicingErrors.NothingToInvoice, Now);
+        var invoice = Invoice.Unissuable(
+            TheOrder,
+            InvoicingMode.Simulation,
+            InvoiceOrigin.Automatic,
+            InvoicingErrors.NothingToInvoice,
+            Now
+        );
 
         invoice.Retry(Attempt(InvoicingMode.Simulation));
 
@@ -222,7 +263,10 @@ public class InvoiceTests
         var invoice = Claim();
 
         Assert.Equal(InvoiceSourceKind.ChannelOrder, invoice.SourceKind);
-        Assert.Equal((MarketplaceChannel.Ikas, "order-1", "1001"), (invoice.Channel, invoice.ExternalOrderId, invoice.SourceNumber));
+        Assert.Equal(
+            (MarketplaceChannel.Ikas, "order-1", "1001"),
+            (invoice.Channel, invoice.ExternalOrderId, invoice.SourceNumber)
+        );
         Assert.Null(invoice.SaleDocumentId);
     }
 
@@ -251,7 +295,13 @@ public class InvoiceTests
     [Fact]
     public void AnUnissuableSale_IsRecordedForItsFis()
     {
-        var invoice = Invoice.Unissuable(TheSale, InvoicingMode.Simulation, InvoiceOrigin.Manual, InvoicingErrors.NothingToInvoice, Now);
+        var invoice = Invoice.Unissuable(
+            TheSale,
+            InvoicingMode.Simulation,
+            InvoiceOrigin.Manual,
+            InvoicingErrors.NothingToInvoice,
+            Now
+        );
 
         Assert.Equal((InvoiceSourceKind.SaleDocument, 42), (invoice.SourceKind, invoice.SaleDocumentId));
         Assert.Empty(invoice.Plan.Lines);
@@ -262,24 +312,59 @@ public class InvoiceTests
     {
         var plan = SpecialBasePlan.Create(TaxScheme.SilverSpecialBase, 10_000m, "TRY", 30m, 10m, []).Value;
 
-        var invoice = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation) with { Plan = plan });
+        var invoice = Invoice.Claim(
+            TheSale,
+            InvoicingMode.Simulation,
+            Attempt(InvoicingMode.Simulation) with
+            {
+                Plan = plan,
+            }
+        );
 
-        Assert.Equal((TaxScheme.SilverSpecialBase, 30m, 10m), (invoice.Scheme, invoice.LaborSharePercent, invoice.VatPercent));
+        Assert.Equal(
+            (TaxScheme.SilverSpecialBase, 30m, 10m),
+            (invoice.Scheme, invoice.LaborSharePercent, invoice.VatPercent)
+        );
         Assert.Equal(plan.Lines, invoice.Plan.Lines);
     }
 
     [Fact]
     public void AStandardInvoice_KeepsItsItemsAndItsRate_AndHasNoShare()
     {
-        var plan = StandardPlan.Create(
-            "TRY",
-            20m,
-            [new InvoicedItem { Name = "Saat", Quantity = 1m, Total = 12_000m }, new InvoicedItem { Name = "Kordon", Quantity = 1m, Total = 600m }]
-        ).Value;
+        var plan = StandardPlan
+            .Create(
+                "TRY",
+                20m,
+                [
+                    new InvoicedItem
+                    {
+                        Name = "Saat",
+                        Quantity = 1m,
+                        Total = 12_000m,
+                    },
+                    new InvoicedItem
+                    {
+                        Name = "Kordon",
+                        Quantity = 1m,
+                        Total = 600m,
+                    },
+                ]
+            )
+            .Value;
 
-        var invoice = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation) with { Plan = plan });
+        var invoice = Invoice.Claim(
+            TheSale,
+            InvoicingMode.Simulation,
+            Attempt(InvoicingMode.Simulation) with
+            {
+                Plan = plan,
+            }
+        );
 
-        Assert.Equal((TaxScheme.Standard, 20m, 12_600m, 2_100m), (invoice.Scheme, invoice.VatPercent, invoice.Total, invoice.VatAmount));
+        Assert.Equal(
+            (TaxScheme.Standard, 20m, 12_600m, 2_100m),
+            (invoice.Scheme, invoice.VatPercent, invoice.Total, invoice.VatAmount)
+        );
         Assert.Null(invoice.LaborSharePercent);
         Assert.Equal(0m, invoice.SpecialBase);
         // Rebuilt from what the row keeps — the items and the rate — the lines are the ones issued.

@@ -381,6 +381,7 @@ public sealed class InvoiceAutoIssueRun(
         [InvoicingErrors.PayFlexCredentialsRejected.Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexCredentialsUnreadable.Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexUnknownPrefix(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexSenderUnitRejected(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotForInternetSales(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotEInvoice(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexOnlinePrefixMissing.Code] = AutoIssueHalt.PayFlexAccount,

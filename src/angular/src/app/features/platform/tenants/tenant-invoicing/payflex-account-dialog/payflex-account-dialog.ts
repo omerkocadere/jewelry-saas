@@ -35,7 +35,8 @@ interface AccountDraft {
   counterEArchivePrefix: string;
   onlineEArchivePrefix: string;
   eInvoicePrefix: string;
-  senderAlias: string;
+  eInvoiceSenderAlias: string;
+  eArchiveSenderAlias: string;
 }
 
 /** A prefix as PayFlex numbers by it — or nothing, for a kind of sale the tenant does not make. */
@@ -97,7 +98,8 @@ export class PayFlexAccountDialog {
         counterEArchivePrefix: account?.counterEArchivePrefix ?? '',
         onlineEArchivePrefix: account?.onlineEArchivePrefix ?? '',
         eInvoicePrefix: account?.eInvoicePrefix ?? '',
-        senderAlias: account?.senderAlias ?? '',
+        eInvoiceSenderAlias: account?.eInvoiceSenderAlias ?? '',
+        eArchiveSenderAlias: account?.eArchiveSenderAlias ?? '',
       };
     },
   });
@@ -138,7 +140,8 @@ export class PayFlexAccountDialog {
       maxLength(path.counterEArchivePrefix, 3);
       maxLength(path.onlineEArchivePrefix, 3);
       maxLength(path.eInvoicePrefix, 3);
-      requiredWhenTouched(path.senderAlias);
+      requiredWhenTouched(path.eInvoiceSenderAlias);
+      requiredWhenTouched(path.eArchiveSenderAlias);
     },
     {
       submission: {
@@ -152,7 +155,8 @@ export class PayFlexAccountDialog {
             counterEArchivePrefix: prefixOrNull(draft.counterEArchivePrefix),
             onlineEArchivePrefix: prefixOrNull(draft.onlineEArchivePrefix),
             eInvoicePrefix: draft.eInvoicePrefix.trim().toUpperCase(),
-            senderAlias: draft.senderAlias.trim(),
+            eInvoiceSenderAlias: draft.eInvoiceSenderAlias.trim(),
+            eArchiveSenderAlias: draft.eArchiveSenderAlias.trim(),
           };
 
           const sent = await submitForBody(field, (o) =>

@@ -16,7 +16,8 @@ export interface PayFlexAccountDto {
   /** @nullable */
   counterEArchivePrefix: string | null;
   eInvoicePrefix: string;
-  senderAlias: string;
+  eInvoiceSenderAlias: string;
+  eArchiveSenderAlias: string;
   /** @nullable */
   verifiedAt: string | null;
   requiresResave: boolean;
