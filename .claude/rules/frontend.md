@@ -5,80 +5,76 @@ paths:
 
 # Frontend Rules (Angular 22)
 
-Only what the Angular/PrimeNG docs can't tell you. Generic framework behaviour belongs in the docs,
-not here — check `#primeng` and the `angular-developer` skill for that.
+Only what the Angular/PrimeNG docs can't tell you; for framework behaviour check `#primeng` and the
+`angular-developer` skill.
 
 **Modernize on touch:** bring an edited file to current idiom with the official migration schematics,
 **scoped to that file** via `--path`. Don't sweep unrelated files.
 
-**Structure:** `core/` (singletons: auth, state, interceptors, i18n, layout; `core/api/` = generated
-client) · `features/` (lazy) · `shared/` (reusable).
-Aliases: `@core/*`, `@features/*`, `@shared/*`, `@environments/*`.
+**Structure:**
 
-**`shared/` is earned — count the consumers.** Two or more features (or `core/layout`) → `shared/`;
-one feature → that feature's folder, at its consumers' nearest common ancestor; only `core/` →
-`core/`. **Generic UI** — a component with no domain in it (a dialog shell, a metric tile, an empty
-state) — lives in `shared/ui/` and is imported through the `@shared/ui` barrel, never by file path.
-**A domain's reusable pieces** live with that domain in `shared/{domain}/` (`valuables`, `counterparties`,
-`pricing`) and are imported by file or through that domain's own barrel, never through `@shared/ui`:
-`app.ts` imports that barrel eagerly, so a palette or a counterparty picker in it would ship on every cold
-page load (landmine 1 below).
+- `core/` holds singletons: auth, state, interceptors, i18n, layout. `core/api/` is the generated
+  client.
+- `features/` is lazy-loaded; `shared/` is reusable.
+- Aliases: `@core/*`, `@features/*`, `@shared/*`, `@environments/*`.
 
-## Barrels — two landmines, neither caught by `tsc`, lint, or a green build
+**`shared/` is earned — count the consumers.**
 
-**1. Never import a barrel from a lazy `*.routes.ts`.** The bundler hoists its whole closure into the
-initial chunk: one `import { canManageStoreGuard } from '@core/auth'` took `main` from **96.9 kB to
-548.6 kB**. Import the guard's own file. Same for eager consumers — `app.ts` imports `@shared/ui`, so
-whatever that barrel re-exports lands on every cold page load; fix it in the re-exported module (as
-`ChartCard` does, loading ApexCharts behind a dynamic `import()`), not in the export list. Only the
-chunk table ever shows the regression.
+- Two or more features (or `core/layout`) → `shared/`.
+- One feature → that feature's folder, at its consumers' nearest common ancestor.
+- Only `core/` → `core/`.
+- **Generic UI** with no domain in it (dialog shell, metric tile, empty state) → `shared/ui/`,
+  imported through the `@shared/ui` barrel.
+- **A domain's reusable pieces** → `shared/{domain}/` (`valuables`, `counterparties`, `pricing`),
+  imported by file or through their own barrel, never through `@shared/ui`. `app.ts` imports that
+  barrel eagerly, so anything in it ships on every cold load.
 
-**2. Never delete a barrel export on the strength of a `tsc` pass.** A component array reached through
-`@shared/…` (`SIGNAL_FORM`) binds that alias as the owning module of every member, so each must stay
-exported or the production build fails with **NG3004**.
+## Barrels — two landmines `tsc`, lint and a green build all miss
+
+1. **Never import a barrel from a lazy `*.routes.ts`.** The bundler hoists its whole closure into the
+   initial chunk: one `import { canManageStoreGuard } from '@core/auth'` took `main` from **96.9 kB to
+   548.6 kB**. Import the guard's own file.
+   The same goes for whatever `@shared/ui` re-exports, since `app.ts` loads it eagerly. Fix it in the
+   re-exported module (as `ChartCard` does with ApexCharts behind a dynamic `import()`), not in the
+   export list. Only the build's chunk table shows the regression.
+2. **Never delete a barrel export because `tsc` passes.** A component array reached through
+   `@shared/…` (`SIGNAL_FORM`) makes that alias the owning module of every member. Each member must
+   stay exported or the prod build fails with **NG3004**.
 
 ## Generated API client
 
-Import services from `@core/api/{tag}/{tag}.service`, types from `@core/api/models`; every operation
-takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`. Orval also writes a root
-`@core/api` barrel of every service; ESLint rejects importing it.
-
-**Reads vs commands — one shape each.**
+Import services from `@core/api/{tag}/{tag}.service`, types from `@core/api/models`. ESLint rejects
+the root `@core/api` barrel. Every operation takes one params object:
+`getProducts({ PageNumber: 1, PageSize: 20 })`.
 
 - **Read** → `rxResource({ params, stream })`.
-- **Command** → `await lastValueFrom(...)`, never a resource: a resource aborts its in-flight load when
-  its injection context dies, so a dialog closing mid-save would cancel the write with the server state
-  unknown.
-- **A re-read that finishes a command** — the row a parent must be handed once the write has landed —
-  is awaited with it, `lastValueFrom` too, for the same reason: a resource's `reload()` dies with its
-  params, so a drawer closed meanwhile would never tell the list. `ikas-order-drawer` is the reference.
-  What a screen shows is still a resource — the re-read hands its value back to one (`.set`).
-- **"Fetch nothing yet"** → return `undefined` from `params`, and only that — `null` is a valid param
-  value, so the request goes out. Never fake it inside `stream`: `of([])` reports `resolved` for data
-  never fetched, `EMPTY` errors outright.
+- **Command** → `await lastValueFrom(...)`, never a resource. A resource aborts its in-flight request
+  when its injection context dies, so a dialog closing mid-save would cancel the write.
+- **A re-read that completes a command** (the row a parent needs once the write has landed) is
+  awaited the same way. A `reload()` dies with its params. Hand the value back to the screen's
+  resource with `.set`. Reference: `ikas-order-drawer`.
+- **"Fetch nothing yet"** → return `undefined` from `params`. `null` is a valid param and sends the
+  request. Never fake it in `stream`: `of([])` reports `resolved`, and `EMPTY` errors.
 
-Orval emits **no** `httpResource` wrappers: its request callback always returns a request, so it can
-never go idle. Details in `docs/platform/API-CLIENT.md`.
+Orval emits no `httpResource` wrappers, because one could never go idle
+(`docs/platform/API-CLIENT.md`).
 
-**Reading a resource's value — `valueOr`, never `value() ?? x`.** `resource.value()` **throws**
-(`ResourceValueError`) while the resource is in an error state, so a `??` or `?.` after it is dead
-code — and the throw lands in change detection, blanking the whole view rather than one cell. A
-`defaultValue` does not save it; only `hasValue()` and `snapshot()` are safe reads. Use
-`valueOr(resource, fallback)` (`@core/utils/resource-value`), and **hoist it to a field** — it builds
-a computed, so calling it inside another computed rebuilds one per evaluation. An ESLint rule
-(`no-restricted-syntax` in `eslint.config.js`) fails the build on both broken shapes; Signal Forms'
-own `.value()` does not match it. A value that must stay on screen while its next request is out —
-rows, counts beside a picker — is `heldValue(resource)` from the same file, never a hand-rolled
-`linkedSignal`: a params change drops the resource's value for the whole request.
+**Read a resource with `valueOr(resource, fallback)`** (`@core/utils/resource-value`), never
+`value() ?? x`. `value()` **throws** in an error state, so the `??` never runs and the whole view
+blanks. A `defaultValue` doesn't help.
+
+- **Hoist `valueOr` to a field.** It builds a computed.
+- **ESLint enforces it** (`no-restricted-syntax`).
+- **A value that must stay visible while the next request is out** (rows, counts beside a picker) is
+  `heldValue(resource)`, never a hand-rolled `linkedSignal`.
 
 ## TableState
 
 Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`, provided in the
-component — never hand-roll pagination, sorting or filter debouncing. Full API on the class itself.
-Annotate the `params` return type; that is what type-checks every key against the generated contract:
+component. Never hand-roll pagination, sorting or filter debouncing. Annotate the `params` return
+type; that is what type-checks the keys against the generated contract:
 
 ```ts
-// The Signal Forms model *is* the criteria — `connectSource` takes a plain Signal, no bridge.
 private static defaults() { return { categoryId: null as number | null }; }
 private readonly criteria = signal(ProductList.defaults());
 protected readonly filterForm = form(this.criteria);           // a filter form has no validators
@@ -91,27 +87,24 @@ this.table.connectSource({
 });
 ```
 
-- `defaults()` is a **factory, not a constant** — `clear` hands its result straight to the model, so a
-  shared object would let one screen's cleared arrays alias the next one's.
-- Any signal read inside `params` needs no manual `reload()` **and no page reset** — `first` is linked
-  to the whole query. A signal kept *outside* `params` still needs its own `reload()`.
-- `clear` restores the **defaults**, not empty.
-- Two filter fields that must move together (tenant → user) go in **one model write** — two writes mean
-  two debounced requests. Bind that control with `(valueChange)`, not `[formField]`.
+- **`defaults()` is a factory, not a constant.** A shared object would alias cleared arrays across
+  screens.
+- **`clear` restores the defaults**, not empty values.
+- **Signals read inside `params` need no `reload()` and no page reset.** A signal read outside
+  `params` still needs its own `reload()`.
+- **Two fields that must move together** (tenant → user) take one model write, bound with
+  `(valueChange)` rather than `[formField]`. Two writes mean two requests.
 - **A period picker is the list's tab, not a filter.** Keep it out of `criteria` and read it in
-  `params`: a tap asks at once instead of after the debounce, `clear` leaves it, and the badge does not
-  count it (`ikas-orders` is the reference).
-- **Something beside the table that asks the same question** — counts per period, a summary — reads
-  `appliedCriteria`: the filters the last request applied, debounced, a short search held back.
+  `params`. Reference: `ikas-orders`.
+- **Anything beside the table that asks the same question** (counts, a summary) reads
+  `appliedCriteria`.
 
-**Every filtered list sits in `app-filter-panel`**, and the lists are moving onto its `[filterBar]`:
-one search box, plus the quick filters that must stay in reach while the panel is folded. That box is
-answered by the server across several columns — read `backend.md` → **Search boxes** before moving a
-list onto it.
+**Every filtered list sits in `app-filter-panel`.** Lists are moving onto its `[filterBar]`: one
+server-side search box, plus the quick filters that stay in reach while the panel is folded. Read
+`backend.md` → **Search boxes** first.
 
-Template: bind `[(first)]`/`[(rows)]` and let PrimeNG write paging back; sort comes through `(onSort)`.
-Do not bind `onLazyLoad`, and do not bind `[sortField]` — that makes PrimeNG re-sort and emit `onSort`
-twice.
+Template: bind `[(first)]` / `[(rows)]`, and take sort through `(onSort)`. Never bind `onLazyLoad` or
+`[sortField]`; the latter re-sorts and emits `onSort` twice.
 
 ```html
 <p-table [appTableState]="table" [value]="table.items()" [lazy]="true" [paginator]="true"
@@ -121,127 +114,120 @@ twice.
 ```
 
 **Lookup data has one owner.** Categories, stores, tenant settings, tenant users and category margins
-load once per session via `LookupData` (`@core/data/lookup-data`) — never add a second resource for the
-same endpoint. After a partial settings save call `patchTenantSettings(patch)` rather than refetching;
-`refresh()` is for identity changes. A screen fetches users itself only for a **different** tenant than
-the session's, and only once that tenant is chosen.
+load once per session via `LookupData` (`@core/data/lookup-data`); never add a second resource for
+them.
+
+- After a partial settings save, call `patchTenantSettings(patch)`. `refresh()` is for identity
+  changes.
+- Fetch users directly only for a **different** tenant than the session's, and only once that tenant
+  is chosen.
 
 ## Cross-cutting services
 
-Never inject PrimeNG's `MessageService`/`ConfirmationService` directly — use `ToastHelper`/
-`ConfirmDialogHelper`/`FileDownloadHelper` (`@core/ui`); they absorb ExpressionChanged errors,
-type-to-confirm, and global modals. There is no global loading indicator.
+**Never inject PrimeNG's `MessageService` / `ConfirmationService`.** Use `ToastHelper`,
+`ConfirmDialogHelper` and `FileDownloadHelper` (`@core/ui`). There is no global loading indicator.
 
-Gate UI on **roles and plan modules** via `SessionStore` — `isTenantAdmin()`, `isAnyAdmin()`,
-`canManageStore()`, `isSuperAdmin()`, `canEditProduct(storeId)`, `canUseModule('Core')`. There is no
-permission-string API; the backend authorizes by role and module and the frontend mirrors exactly that.
+**Gate UI through `SessionStore`:** `isTenantAdmin()`, `isAnyAdmin()`, `canManageStore()`,
+`isSuperAdmin()`, `canEditProduct(storeId)`, `canUseModule('Core')`. There is no permission-string
+API; the frontend mirrors the backend's role and module checks exactly.
 
-**Plan modules on the client.** `canUseModule(m)` is the server's module gate restated — always true
-for a SuperAdmin, otherwise the profile's `enabledModules` must include `m` (the plan's, a VIP's
-too — the server decides, the client never re-derives it) — and `landingPath` is where a session starts
-(`/home` with `Core`, `/marketplace/ikas` with only `Marketplace`). Like the backend's endpoint groups,
-both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
-parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather
-than declines), and a menu row belongs to `Core` unless it or its group names another module or `null` —
-locked on a plan without it. A plan that holds `Core` sees the other module's rows locked, still visible (a
-heading whose rows are all locked is drawn as that one locked row); a plan without `Core` sees only its own
-rows — nothing locked, no heading over nothing, no empty section. **Anything that loads at
-startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
-or a Marketplace-only shop opens every session on a row of 403 toasts.
-Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.
+**Plan modules.** `canUseModule(m)` restates the server's gate. It is always true for a SuperAdmin;
+otherwise `m` must be in the profile's `enabledModules`, which the server decides (VIP included).
+
+- **Landing:** `landingPath` is `/home` with `Core`, `/marketplace/ikas` with only `Marketplace`.
+- **Routes are closed by default.** A counter route goes in its routes file's `Core` group: one
+  empty-path parent behind `moduleGuard('Core')`, placed *after* the plan-free routes, because the
+  guard redirects rather than declines.
+- **Menu rows:** a row belongs to `Core` unless it or its group names another module or `null`.
+- **With `Core`:** the other module's rows show locked. A heading whose rows are all locked is drawn
+  as one locked row.
+- **Without `Core`:** a plan sees only its own rows. Nothing is locked, and there are no empty
+  headings or sections.
+- **Anything that loads at startup must ask `canUseModule` first** (as `LookupData`, the transfer
+  badge and the credit wallet do), or a Marketplace-only shop opens on a row of 403 toasts.
+
+Hiding a control is honest UI, **never** a security boundary; the endpoint's policy is.
 
 ## i18n
 
-Transloco. `en-US` (default), `tr-TR`, `de-DE`; files in `public/assets/i18n/{lang}.json`. Use
-`injectT()` — `t('products.title')` in a template, `this.t('key', { count: 5 })` in TypeScript.
+Transloco: `en-US` (default), `tr-TR`, `de-DE` in `public/assets/i18n/{lang}.json`. Use `injectT()`:
+`t('products.title')` in a template, `this.t('key', { count: 5 })` in TypeScript.
 
 ## Mobile-first — not negotiable
 
-> **The jeweler is standing at the counter holding a phone.** Sales, collections, drawer counts and
-> transfers are done on it, with a customer waiting. A screen that only works on a desk is a screen
-> that does not work.
+> **The jeweler is standing at the counter holding a phone**: sales, collections, drawer counts and
+> transfers, with a customer waiting.
 
-**Design the 375 px layout first, then widen.** Write the phone template, get the flow complete on
-it, and add `sm:` / `lg:` / `xl:` to open it up. The reverse — building for a desk and adding
-breakpoints to shrink it — produces a phone screen with a desktop's information architecture:
-horizontal tables, filter rows nobody can reach, a submit button below the fold.
+**Design the 375 px layout first, then widen with `sm:` / `lg:` / `xl:`.** Building for a desk and
+shrinking gives a phone screen a desktop's information architecture.
 
-What that means concretely:
-
-- **Every flow must be completable on a phone.** If a step needs a wide screen, the flow is wrong,
-  not the phone.
-- **Wide content scrolls inside its own container**, never the page body. A `p-table` that forces the
+- **Every flow must be completable on a phone.** If a step needs a wide screen, the flow is wrong.
+- **Wide content scrolls inside its own container**, never the page body. A `p-table` that pushes the
   page sideways is a bug.
-- **The primary action stays reachable** — a sticky bar at the bottom of the viewport, not a footer
-  that scrolls away under a long form or basket.
-- **Breakpoints reflect the container, not the viewport.** The open sidebar takes ~224 px off the
-  content box, so `md:grid-cols-6` fires while the columns are still 150 px wide. Measure the
-  container; `transfer-list.html` records the numbers that made this rule.
-- **A label that will not fit gets `[iconOnly]` plus an `aria-label`**, never `hidden lg:inline`.
-- **Verify at 375×667 before saying it's done**, with the Playwright MCP if it is a real screen.
-  "Looks fine on my monitor" is not verification.
+- **The primary action stays reachable**: a sticky bar at the bottom of the viewport, not a footer
+  that scrolls away.
+- **Breakpoints reflect the container, not the viewport.** The open sidebar takes ~224 px, so
+  `md:grid-cols-6` fires at 150 px columns. Measure the container (`transfer-list.html` records the
+  numbers).
+- **A label that won't fit gets `[iconOnly]` + `aria-label`**, never `hidden lg:inline`.
+- **Verify at 375×667 with the Playwright MCP before calling it done.**
 
-Reach for what already exists — `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)`
-(`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is not your job:** a phone keeps
-the desktop's control sizes, which is the ChatGPT/Claude scale. Never hand a control a bigger `size`
-for mobile. `src/styles/touch.css` only fixes what a finger needs and the eye cannot see; see
-`docs/platform/DESIGN-SYSTEM.md`.
+Reach for what exists: `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)` (`@core/utils`),
+`p-drawer` + `appScrollBlocker`.
+
+**Never give a control a bigger `size` for mobile.** A phone keeps desktop control sizes.
+`src/styles/touch.css` fixes only what a finger needs.
 
 ## Styling
 
-> **Read `docs/platform/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, the button and
-> panel shapes, and the two error/empty-state shapes — pick one, never invent a third, and don't
-> restate its rules here or in CLAUDE.md.
+> **Read `docs/platform/DESIGN-SYSTEM.md` before writing UI.** It owns the colour vocabulary, button
+> and panel shapes, and the two error/empty-state shapes. Never invent a third, and don't restate its
+> rules here.
 
-**A PrimeNG component first, hand-built markup only as a fallback.** Cosmetic differences never justify
-rejecting one, and `pt` carries classes onto its inner elements. Tailwind v4 handles layout around the
-components; colour comes from the design system's fifteen semantic names, never a raw palette class.
+**A PrimeNG component first; hand-built markup only as a fallback.** Cosmetic differences never
+justify rejecting one, since `pt` carries classes onto inner elements. Tailwind v4 does layout around
+the components. Colour comes from the design system's semantic names, never a raw palette class.
 
 ## API errors
 
-The RFC 9457 body on `error.error` is typed `ApiProblem` (`@core/interceptors/error/http-utils`) — an
-alias for the generated `HttpValidationProblemDetails`, nothing hand-declared. Every member is optional,
-so one type covers a validator failure, a domain error and an empty body alike. `errors` holds **one
-array per field**, keyed by JSON path (`images[0].file`), camel-cased per segment. When the type is
-wrong, fix the OpenAPI document — never re-declare the shape here; `Api/Extensions/OpenApiExtensions.cs`
-owns it.
+The RFC 9457 body on `error.error` is `ApiProblem` (`@core/interceptors/error/http-utils`), an alias
+of the generated `HttpValidationProblemDetails`. `errors` holds one array per field, keyed by
+camel-cased JSON path (`images[0].file`). If the type is wrong, fix the OpenAPI document
+(`Api/Extensions/OpenApiExtensions.cs`); never re-declare the shape.
 
-**A 400 that names fields is toasted**, flattened into one line, unless the caller claims it via
-**`suppressErrors()`** (`@core/interceptors`) — never a hand-built `HttpContext`. One scale, not two
-booleans: **`'fields'`** silences that toast alone (a 500 keeps its dialog) and is what `submitToApi`
-sets; **`'all'`** — the helper's default — silences dialogs too, for a call whose failure is an
-expected answer like the startup session probe's 401.
+**A 400 that names fields is toasted** unless the caller claims it with **`suppressErrors()`**
+(`@core/interceptors`), never a hand-built `HttpContext`:
 
-**Who claims a failure is a rule, not a taste.** The global interceptor is the default reporter —
-never write error plumbing just to get a toast. But a request whose failure the screen already shows
-(an `<app-load-error>` with its retry, a lookup where "not found" is the answer) passes
-`suppressErrors()` on the call, or one failure hits the user twice: panel plus toast. A second
-resource on the same screen with no inline error state passes nothing — the toast is its only
-report. This omission slipped through review four times; re-check it whenever a template gains an
-`<app-load-error>`.
+- **`'fields'`** silences only that toast (a 500 keeps its dialog). `submitToApi` sets it.
+- **`'all'`** (the default) silences dialogs too, for an expected failure like the startup session
+  probe's 401.
+
+**Who reports a failure is a rule:**
+
+- **The global interceptor is the default reporter.** Never write error plumbing just to get a toast.
+- **A request whose failure the screen already shows** (an `<app-load-error>` with retry, a lookup
+  where "not found" is the answer) passes `suppressErrors()`. Otherwise the user is told twice.
+- **This omission slipped through review four times.** Re-check it whenever a template gains an
+  `<app-load-error>`.
 
 ## Forms
 
-Every form is on **Signal Forms** — no `FormGroup` anywhere, and the reactive-forms helpers are
-deleted. References: `login` / `register` / `user-profile` (pages), `inventory-scan-list` (filter),
-`product-form-dialog` (complex dialog).
+Every form is **Signal Forms**: no `FormGroup` anywhere. References: `login` / `register` /
+`user-profile` (pages), `inventory-scan-list` (filter), `product-form-dialog` (complex dialog).
 
-**Import `SIGNAL_FORM` (`@shared/forms`), not the pieces** — `[FormRoot, FormField, FieldError,
-ResetOnDialogClose]`. The last is why it is a bundle: it clears `touched`/`dirty` when the surrounding
-`p-dialog` closes, and imported separately it gets forgotten, so the dialog reopens showing "required"
-on blank inputs with no error and no clue.
+**Import `SIGNAL_FORM` (`@shared/forms`), not the pieces.** It bundles `ResetOnDialogClose`, which
+clears `touched` / `dirty` when the `p-dialog` closes. Imported separately, it gets forgotten, and
+the dialog reopens showing "required" on blank inputs.
 
-In a submit action use `submitToApi` (`@shared/forms`): it maps the error dictionary onto the fields,
-sets the suppression token itself, and needs no try/catch. It takes a factory because the token has to
-go on the request as it is built:
+Submit with **`submitToApi`** (`@shared/forms`). It maps the error dictionary onto the fields, sets
+the suppression token, and needs no try/catch:
 
 ```ts
 const failure = await submitToApi(field, (o) => this.stores.createStore(command, o));
 ```
 
-When the action needs what the server answered — the new row's id to navigate to, the saved settings
-to show — use `submitForBody`, which hands back `{ failure } | { body }`; never a `tap` writing the
-body to a `let` on its way past:
+When the action needs the server's answer, use **`submitForBody`**, which returns
+`{ failure } | { body }`. Never a `tap` writing into a `let`:
 
 ```ts
 const sent = await submitForBody(field, (o) => this.scans.startQrScan(command, o));
@@ -249,40 +235,34 @@ if (sent.failure) return sent.failure;
 await this.router.navigate(['/inventory/qr-scan', sent.body]);
 ```
 
-- **`<app-field-error>` on an input always takes `[label]`** — the message names the field, which is
-  what tells the user which of three red boxes to fix. Leave it off only on the form root.
+- **`<app-field-error>` on an input always takes `[label]`**, so the message names the field.
 - **Every form ends with a root `<app-field-error [field]="form" />`.** A message matching no field
-  lands there and is otherwise invisible. Expected on the Identity endpoints; anywhere else it means
-  validator and form have drifted.
-- **Gate `required` on `touched` — `requiredWhenTouched` (`@shared/forms`), never a bare `required()`**,
-  which paints every empty box red on a form the user has only just opened. The why is in its docblock.
-- **A bound on a `p-inputnumber` bound with `[formField]` is `atLeast` / `atMost` (`@shared/forms`),
-  never `min()` / `max()`.** Signal Forms hands those bounds to the control, and PrimeNG's InputNumber
-  then moves a typed figure to the bound on blur or Enter and the form validates the moved figure —
-  the seller's 0 is saved as 0,01. A template `[min]` / `[max]` on that box is the same clamp by
-  another door: only `[min]="0"` stays, which keeps the minus sign out and moves nothing. An `ngModel`
-  box is under the same rule — no `[min]` / `[max]` but `[min]="0"` — and says its refusal on the read
-  side, as the till's outage rate box does (`pure-gold-rate`). The cost: a box with − / + buttons
-  steps past its bound to a figure the form then refuses, because PrimeNG has one bound for both.
-- Whatever runs **after** a successful submit — a navigation, a session refresh — needs its own
-  try/catch: `FormRoot.onSubmit` calls `submit()` without awaiting or catching, so a rejection there is
-  swallowed and the user is left on a re-enabled form with no message.
+  lands there. Outside the Identity endpoints, one showing up means validator and form have drifted.
+- **Gate `required` with `requiredWhenTouched`**, never a bare `required()`, which paints a freshly
+  opened form red.
+- **Bound a `p-inputnumber` with `atLeast` / `atMost`** (`@shared/forms`), never `min()` / `max()` or a
+  template `[min]` / `[max]`.
+  - PrimeNG clamps a typed figure to the bound on blur, so the form validates the moved number: a
+    seller's 0 is saved as 0,01.
+  - Only `[min]="0"` is safe (it keeps the minus sign out). The same holds for an `ngModel` box, which
+    reports its refusal on the read side (see `pure-gold-rate`).
+  - The cost: − / + buttons can step past the bound to a value the form then refuses.
+- **Whatever runs after a successful submit** (navigation, session refresh) needs its own try/catch.
+  `FormRoot.onSubmit` doesn't await `submit()`, so a rejection there is swallowed.
 
 ## Standalone controls
 
-A control outside a form uses `ngModel` — PrimeNG exposes its value only through its CVA, so a `form()`
-tree for one checkbox buys nothing. Bind it `[(ngModel)]="sig"` (signal uncalled). Split into
-`[ngModel]` + `(ngModelChange)` **only** when the write needs a handler — a server call, a persist, an
-optimistic write that reverts, or a value owned elsewhere (`ThemeManager.preference` is `asReadonly()`).
-A bare `sig.set($event)` is not a handler.
+A control outside a form uses `ngModel`. PrimeNG exposes its value only through its CVA, so a
+`form()` tree for one checkbox buys nothing.
 
-In the split form, apply the change first and revert on failure: writing the old value back leaves the
-control showing the state the server refused, because `ngModel` only reacts to a value that changed
-(see `ai-studio-directions.ts`).
+- **Bind `[(ngModel)]="sig"`** (signal uncalled).
+- **Split into `[ngModel]` + `(ngModelChange)` only for a real handler**: a server call, a persist, an
+  optimistic write that reverts, or a value owned elsewhere (`ThemeManager.preference`). A bare
+  `sig.set($event)` is not one.
+- **In the split form, apply first and revert on failure.** Writing the old value back leaves the
+  control showing the refused state (see `ai-studio-directions.ts`).
 
-**Inside a `<form [formRoot]>` there is no `ngModel`.** `FormsModule` puts its own `NgForm` on that same
-element, and the two then answer one submit (`ngNoForm` and `[ngModelOptions]="{ standalone: true }"`
-only quiet it). A control that sits in the form but is not saved — a list's period tab, a sheet's "add a
-row" picker — is a Signal Form field like the rest: its own `form(signal)`, or a member of the model
-that the submit leaves out (`sale-list`, `card-commissions`). Its disabled state is the schema's
-(`disabled(path, { when })`), since `[formField]` binds the attribute itself.
+**Inside a `<form [formRoot]>` there is no `ngModel`.** `FormsModule`'s `NgForm` would answer the
+same submit. A control that sits in the form but isn't saved (a period tab, an "add a row" picker) is
+a Signal Form field: its own `form(signal)`, or a model member the submit leaves out (`sale-list`,
+`card-commissions`). Its disabled state comes from the schema (`disabled(path, { when })`).
