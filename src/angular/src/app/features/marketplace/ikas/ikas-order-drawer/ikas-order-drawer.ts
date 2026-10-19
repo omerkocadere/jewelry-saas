@@ -14,7 +14,7 @@ import {
   injectModalHistory,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { invoiceTag, mayBeIssued } from '@shared/invoicing/invoice-labels';
+import { invoiceTag } from '@shared/invoicing/invoice-labels';
 import { PhonePipe } from '@shared/phone';
 import { LoadError } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
@@ -136,13 +136,6 @@ export class IkasOrderDrawer {
 
   /** Our invoice's state, for the summary — where ikas records none. */
   protected readonly ourInvoiceTag = computed(() => invoiceTag(this.invoicing.invoice(), this.t));
-
-  /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
-  protected readonly issueLabel = computed(() => {
-    if (mayBeIssued(this.invoicing.invoice()?.status)) return this.t('invoicing.retryIssue');
-    const mode = this.invoicing.preview()?.mode ?? 'Simulation';
-    return this.t(`invoicing.issue.action.${mode}`);
-  });
 
   /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */
   protected readonly tags = computed(() => {

@@ -1,0 +1,114 @@
+<!-- On a phone only the number box stays out while the panel is folded, and the period moves inside, its
+     name kept beside the count. From 768 px the periods sit in the bar. -->
+<app-filter-panel [summary]="summary()">
+  <div filterBar class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+    <!-- An order's number is digits: the phone offers its number pad. -->
+    <p-iconfield iconPosition="left" class="md:w-72">
+      <p-inputicon class="pi pi-search" />
+      <input
+        pInputText
+        type="search"
+        inputmode="numeric"
+        fluid
+        [formField]="form().search"
+        [placeholder]="t('invoicing.lists.search')"
+        [attr.aria-label]="t('invoicing.lists.search')"
+      />
+    </p-iconfield>
+
+    @if (!nav.isMobile()) {
+      <p-selectbutton
+        [formField]="form().period.preset"
+        [options]="presetOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [attr.aria-label]="t('datePreset.label')"
+        [pt]="{ pcToggleButton: { root: { class: 'whitespace-nowrap' } } }"
+      />
+
+      @if (isCustom()) {
+        <div class="md:w-72">
+          <ng-container [ngTemplateOutlet]="rangePicker" />
+        </div>
+      }
+    }
+  </div>
+
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    @if (nav.isMobile()) {
+      <p-select
+        [formField]="form().period.preset"
+        [options]="presetOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [ariaLabel]="t('datePreset.label')"
+        fluid
+      />
+      @if (isCustom()) {
+        <ng-container [ngTemplateOutlet]="rangePicker" />
+      }
+    }
+    <p-select
+      [formField]="form().kind"
+      [options]="kindOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [ariaLabel]="kindLabel()"
+      [placeholder]="kindLabel()"
+      [showClear]="true"
+      fluid
+    />
+  </div>
+</app-filter-panel>
+
+<!-- The hand-picked range, one picker for both ends — the orders tab's: two months side by side where there
+     is room, a bar that sets a whole range in one tap, a read-only input, and the neighbouring months' days
+     live so the first cell of a month is never a dead tap. -->
+<ng-template #rangePicker>
+  <p-floatlabel variant="on">
+    <p-datepicker
+      #picker
+      inputId="orderInvoiceRange"
+      [formField]="form().period.range"
+      selectionMode="range"
+      [readonlyInput]="true"
+      [showIcon]="true"
+      [showButtonBar]="true"
+      [selectOtherMonths]="true"
+      [numberOfMonths]="nav.isMobile() ? 1 : 2"
+      [defaultDate]="pickerOpensOn()"
+      fluid
+    >
+      <ng-template #buttonbar let-clearCallback="clearCallback">
+        <div class="flex w-full flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1">
+            @for (shortcut of rangeShortcuts(); track shortcut.value) {
+              <button
+                type="button"
+                pButton
+                size="small"
+                severity="secondary"
+                [text]="true"
+                (click)="pickRange(shortcut.value, picker)"
+              >
+                {{ shortcut.label }}
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            pButton
+            size="small"
+            severity="danger"
+            [text]="true"
+            (click)="clearCallback($event)"
+          >
+            {{ t('common.clear') }}
+          </button>
+        </div>
+      </ng-template>
+    </p-datepicker>
+    <label for="orderInvoiceRange">{{ t('marketplace.ikas.range') }}</label>
+  </p-floatlabel>
+</ng-template>

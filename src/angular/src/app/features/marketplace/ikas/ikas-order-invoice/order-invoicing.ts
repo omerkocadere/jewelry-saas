@@ -1,8 +1,14 @@
 import { computed, inject, signal, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
-import type { IkasOrderDetailDto, InvoiceStateDto, OrderInvoicePreviewDto } from '@core/api/models';
-import { injectT } from '@core/i18n';
+import type {
+  IkasOrderDetailDto,
+  InvoiceStateDto,
+  InvoiceStatus,
+  InvoicingMode,
+  OrderInvoicePreviewDto,
+} from '@core/api/models';
+import { injectT, type TranslateFn } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
@@ -26,6 +32,8 @@ export interface OrderInvoicing {
   readonly issuable: Signal<boolean>;
   /** The button may be offered: the owner, an order with no invoice anywhere (or ours refused), a preview in hand. */
   readonly canIssue: Signal<boolean>;
+  /** The issue button's words: what it will cut, in the shop's mode — or that it tries again. */
+  readonly issueLabel: Signal<string>;
   readonly refreshing: Signal<boolean>;
   readonly downloading: Signal<boolean>;
   /** The owner's "Hallettim" is on its way. */
@@ -41,6 +49,18 @@ export interface OrderInvoicing {
   defer(): void;
   /** The owner has dealt with a cancellation or refund of an invoiced order; the warning goes. */
   handleClosure(): void;
+}
+
+/**
+ * The issue button's words. It tries again only for an invoice that went wrong — refused, or not invoiceable
+ * here; an order held for now, or never tried, is issued as any order is, named for what it will cut.
+ */
+export function orderIssueLabel(
+  status: InvoiceStatus | null | undefined,
+  mode: InvoicingMode,
+  t: TranslateFn,
+): string {
+  return isUnresolved(status) ? t('invoicing.retryIssue') : t(`invoicing.issue.action.${mode}`);
 }
 
 /**
@@ -101,6 +121,9 @@ export function injectOrderInvoicing(
   const downloading = signal(false);
   const handlingClosure = signal(false);
 
+  // The mode the button names before the preview is in: the demo's, the one a shop starts in.
+  const buttonMode = computed(() => preview()?.mode ?? 'Simulation');
+
   return {
     isOwner,
     invoice,
@@ -109,6 +132,7 @@ export function injectOrderInvoicing(
     previewRefusal,
     issuable,
     canIssue: computed(() => issuable() && previewResource.hasValue()),
+    issueLabel: computed(() => orderIssueLabel(invoice()?.status, buttonMode(), t)),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),
     handlingClosure: handlingClosure.asReadonly(),
@@ -122,7 +146,9 @@ export function injectOrderInvoicing(
       // server refuses rather than cut a real invoice the owner was told was a demo.
       confirm.confirmAction(
         () =>
-          api.issueIkasOrderInvoice(current.id, { orderId: current.id, mode }).pipe(finalize(changed)),
+          api
+            .issueIkasOrderInvoice(current.id, { orderId: current.id, mode })
+            .pipe(finalize(changed)),
         {
           header: t('invoicing.issue.title', { number: current.orderNumber }),
           message: t(`invoicing.issue.message.${mode}`),
@@ -139,7 +165,11 @@ export function injectOrderInvoicing(
       if (!current || refreshing()) return;
 
       // PayFlex not answering is the global interceptor's toast, not ours.
-      await runBusy(refreshing, () => lastValueFrom(api.refreshIkasOrderInvoice(current.id)), changed);
+      await runBusy(
+        refreshing,
+        () => lastValueFrom(api.refreshIkasOrderInvoice(current.id)),
+        changed,
+      );
     },
 
     markInvoicedElsewhere(): void {
@@ -159,7 +189,7 @@ export function injectOrderInvoicing(
       );
     },
 
-    // Asked first, though "Faturayı kes" takes it back: the order leaves the list and the automatic run, and the
+    // Asked first, though the issue button takes it back: the order leaves the list and the automatic run, and the
     // owner should know both before the row says "Şimdilik kesme". Read again whatever the answer, like the mark: a
     // 409 (it was issued or marked from another tab) leaves a drawer that no longer says what is.
     defer(): void {
@@ -168,7 +198,10 @@ export function injectOrderInvoicing(
 
       confirm.confirmAction(() => api.deferIkasOrderInvoice(current.id).pipe(finalize(changed)), {
         header: t('invoicing.defer.title', { number: current.orderNumber }),
-        message: t('invoicing.defer.message'),
+        // Named as the button will read once the order is held — not the "try again" it reads now.
+        message: t('invoicing.defer.message', {
+          button: orderIssueLabel('Deferred', buttonMode(), t),
+        }),
         successMessage: t('invoicing.defer.done'),
         severity: 'info',
         acceptLabel: t('invoicing.defer.button'),

@@ -6,6 +6,7 @@ import { injectT, LanguageManager, type TranslateFn } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
+import { closureText } from '@shared/invoicing/invoice-labels';
 import { SubscriptionAlert } from '../subscription-alert';
 // The declarables, not their NgModules: the bell renders inside AppShell, so whatever the modules
 // re-export would ride along in the eager bundle unused. Same reasoning as SubscriptionBanner.
@@ -104,8 +105,10 @@ function readingOf({ type, payload, referenceId }: NotificationDto, t: Translate
     case 'InvoicedOrderClosed':
       return {
         title,
-        icon: 'pi pi-exclamation-triangle text-accent-warn',
-        detail: `#${payload.number} · ${t(`invoicing.closure.what.${payload.closure}`)}`,
+        // Something was taken back — the order, all or part of it — and the kind named as the İptal / İade list
+        // names it, so the row and the list it leads to read alike.
+        icon: 'pi pi-replay text-accent-warn',
+        detail: `#${payload.number} · ${closureText(payload.closure, t)}`,
         actor: null,
         // The order's drawer carries the whole warning and the way to clear it.
         target: [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],

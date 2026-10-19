@@ -199,13 +199,14 @@ describe('NotificationBell', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith(...target);
   });
 
-  it('says which order ikas closed, and how, in the row', () => {
+  it('says which order ikas closed, and how, in the row — as the İptal / İade list names the kind', () => {
     const { bell } = render([ORDER_CLOSED]);
 
-    expect(bell.rows().map(({ title, detail }) => ({ title, detail }))).toEqual([
+    expect(bell.rows().map(({ title, icon, detail }) => ({ title, icon, detail }))).toEqual([
       {
         title: 'notification.InvoicedOrderClosed',
-        detail: '#1045 · invoicing.closure.what.Refunded',
+        icon: 'pi pi-replay text-accent-warn',
+        detail: '#1045 · invoicing.closure.Refunded',
       },
     ]);
   });

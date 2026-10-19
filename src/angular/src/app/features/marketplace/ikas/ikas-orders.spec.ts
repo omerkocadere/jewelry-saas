@@ -343,6 +343,50 @@ describe('IkasOrders', () => {
     expect(el.textContent).not.toContain('7+');
   });
 
+  /**
+   * The owner's three lists — the orders, the ones left without an invoice, the invoiced ones ikas closed —
+   * each counted on its tab, and both counts asked again when the drawer moves an invoice.
+   */
+  it("gives the owner three counted lists, and counts them again after the drawer's change", async () => {
+    TestBed.inject(SessionStore).setUser({
+      id: 1,
+      email: 'owner@example.com',
+      roles: [AppRoles.TenantAdmin],
+      enabledModules: ['Marketplace'],
+    } as unknown as UserProfileDto);
+    const countsAsked: string[] = [];
+    const lists = TestBed.inject(MarketplaceInvoicingService) as unknown as Record<
+      string,
+      (params: unknown) => unknown
+    >;
+    lists['getUnresolvedOrderInvoices'] = () => {
+      countsAsked.push('unresolved');
+      return of({ ...NO_ORDERS, totalCount: 3 });
+    };
+    lists['getClosedOrderInvoices'] = () => {
+      countsAsked.push('closed');
+      return of({ ...NO_ORDERS, totalCount: 1 });
+    };
+    const { fixture, settle } = await render();
+    const page = fixture.componentInstance as unknown as {
+      viewOptions: () => { value: string; label: string }[];
+      invoiceMoved(move: OrderInvoiceMove): void;
+    };
+
+    expect(page.viewOptions().map((option) => option.value)).toEqual([
+      'orders',
+      'unresolved',
+      'closed',
+    ]);
+    expect(page.viewOptions()[2].label).toBe('invoicing.closed.title');
+    expect(countsAsked.sort()).toEqual(['closed', 'unresolved']);
+
+    page.invoiceMoved({ orderId: 'o-7', order: null });
+    await settle();
+
+    expect(countsAsked.sort()).toEqual(['closed', 'closed', 'unresolved', 'unresolved']);
+  });
+
   /** Last year in one tap, from the range picker's own bar — no paging back twelve months. */
   it('picks a whole range from a shortcut, and asks for it once', async () => {
     const { fixture, settle } = await render();

@@ -1,0 +1,166 @@
+<div class="flex flex-col gap-4">
+  <app-order-invoice-filter-panel
+    [query]="query"
+    [kindOptions]="closureOptions()"
+    [kindLabel]="t('invoicing.closed.kind')"
+  />
+
+  @if (failure(); as message) {
+    <app-load-error [message]="message" (retry)="list.retry()" />
+  } @else if (nav.isMobile()) {
+    <!-- ── Phone: two lines an order, one box for all of them ─────────────────
+         The number, the invoice that stands and the total first; when ikas's change was noticed and what
+         it was second. "Hallettim" sits beside the two lines, a control of its own: the row's tap opens
+         the order, and a button inside that button would be one control answering for two. -->
+    @if (rows().length) {
+      <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+        @for (row of rows(); track row.item.id) {
+          @let item = row.item;
+          <li class="flex items-center">
+            <button
+              type="button"
+              data-open
+              class="hover:bg-emphasis grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 ps-3 pe-2 text-left"
+              (click)="opened.emit(item.orderId)"
+            >
+              <span class="flex min-w-0 items-baseline gap-2">
+                <span class="shrink-0 font-medium tabular-nums">#{{ item.orderNumber }}</span>
+                @if (item.invoiceNumber) {
+                  <span class="text-muted-color truncate text-sm">{{ item.invoiceNumber }}</span>
+                }
+              </span>
+              <span class="font-semibold whitespace-nowrap tabular-nums">
+                {{ item.total | settlement: 'TRY' }}
+              </span>
+              <span class="col-span-2 flex min-w-0 items-center gap-2 text-sm">
+                <span class="shrink-0 whitespace-nowrap tabular-nums">
+                  {{ item.noticedAt | date: 'dd.MM.yyyy' }}
+                </span>
+                <p-tag [value]="row.closure" severity="warn" class="min-w-0 truncate" />
+              </span>
+            </button>
+            <div class="shrink-0 pe-3">
+              <ng-container
+                [ngTemplateOutlet]="handleButton"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (list.isEmpty() && list.hasValue()) {
+      <app-empty-state icon="pi pi-check-circle" [message]="t('invoicing.closed.none')" />
+    }
+
+    @if (list.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="list.status() === 'loading'"
+        (scrolled)="list.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="list"
+      [endOfResultsLabel]="t('invoicing.closed.allShown')"
+    />
+  } @else {
+    <!-- ── Desk: the same orders, one line each, in columns ────────────────── -->
+    <p-card>
+      <p-table
+        [appTableState]="list"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="list.pageSize"
+        [(first)]="list.first"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="list.totalCount()"
+        [loading]="list.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('marketplace.ikas.order') }}</th>
+            <th scope="col">{{ t('invoicing.closed.invoiceNumber') }}</th>
+            <th scope="col">{{ t('invoicing.closed.kind') }}</th>
+            <th scope="col">{{ t('invoicing.closed.noticed') }}</th>
+            <th scope="col" class="text-right">{{ t('marketplace.ikas.amount') }}</th>
+            <th scope="col">
+              <span class="sr-only">{{ t('common.actions') }}</span>
+            </th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          @let item = row.item;
+          <!-- The pointer may click anywhere on the row; the keyboard reaches it through the number's button. -->
+          <tr class="cursor-pointer" (click)="opened.emit(item.orderId)">
+            <td class="whitespace-nowrap">
+              <button
+                type="button"
+                class="cursor-pointer font-medium tabular-nums hover:underline"
+                (click)="$event.stopPropagation(); opened.emit(item.orderId)"
+              >
+                #{{ item.orderNumber }}
+                <span class="sr-only">{{ t('common.viewDetails') }}</span>
+              </button>
+            </td>
+            <td class="whitespace-nowrap">{{ item.invoiceNumber ?? '—' }}</td>
+            <td>
+              <p-tag [value]="row.closure" severity="warn" class="whitespace-nowrap" />
+            </td>
+            <td class="whitespace-nowrap tabular-nums">
+              {{ item.noticedAt | date: 'dd.MM.yyyy' }}
+              <span class="text-muted-color ms-2">{{ item.noticedAt | date: 'HH:mm' }}</span>
+            </td>
+            <td class="text-right font-semibold whitespace-nowrap tabular-nums">
+              {{ item.total | settlement: 'TRY' }}
+            </td>
+            <td class="text-right whitespace-nowrap">
+              <ng-container
+                [ngTemplateOutlet]="handleButton"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6">
+              <app-empty-state icon="pi pi-check-circle" [message]="t('invoicing.closed.none')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>
+
+<!-- "Hallettim": the row's own action, so its click never reaches the row that opens the order. Every row's
+     waits while one is on its way, as the busy tracker holds one at a time. -->
+<ng-template #handleButton let-item>
+  <button
+    pButton
+    type="button"
+    size="small"
+    severity="secondary"
+    [outlined]="true"
+    [disabled]="handling.busyId() !== null"
+    (click)="$event.stopPropagation(); handle(item)"
+  >
+    <i
+      [class]="handling.busyId() === item.orderId ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+      aria-hidden="true"
+    ></i>
+    {{ t('invoicing.closure.handle') }}
+  </button>
+</ng-template>
