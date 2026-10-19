@@ -2077,6 +2077,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("StatusBeforeElsewhere")
+                        .HasColumnType("int");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -2205,6 +2208,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ToTable("Invoices", t =>
                         {
+                            t.HasCheckConstraint("CK_Invoices_ElsewhereKeepsItsStatus", "([Status] = 6 AND [StatusBeforeElsewhere] IN (4, 5)) OR ([Status] <> 6 AND [StatusBeforeElsewhere] IS NULL)");
+
                             t.HasCheckConstraint("CK_Invoices_OneSource", "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL) OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)");
                         });
                 });

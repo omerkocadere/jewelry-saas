@@ -512,6 +512,7 @@
   "Invoicing.Invoice.NothingToInvoice": "There is nothing to invoice: the total is zero.",
   "Invoicing.Invoice.NotFound": "It has no invoice from KuyumSmart.",
   "Invoicing.Order.NotUnresolved": "Only an order left without an invoice can be marked as invoiced elsewhere.",
+  "Invoicing.Order.NotInvoicedElsewhere": "This order is not marked as invoiced elsewhere; there is no mark to take back.",
   "Invoicing.Sale.Cancelled": "A cancelled fiş is not invoiced.",
   "Invoicing.Sale.CounterpartyRequired": "A fiş with no customer on it is not invoiced. An invoice is issued to a customer.",
   "Invoicing.Sale.NotASale": "Only a plain sale is invoiced here. On this fiş goods were taken from the customer as well (a purchase or an exchange).",

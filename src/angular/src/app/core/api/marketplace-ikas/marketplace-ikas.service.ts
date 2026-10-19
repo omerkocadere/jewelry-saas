@@ -601,7 +601,7 @@ export class MarketplaceIkasService {
     );
   }
   /**
-   * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.
+   * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list until the mark is taken back.
    * @summary Mark an ikas order left without an invoice as invoiced elsewhere
    */
   markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
@@ -650,5 +650,44 @@ export class MarketplaceIkasService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * For a mark made by mistake: the order is back on the list, refused or unissuable as it was. Refused while ikas records an invoice on the order.
+   * @summary Take back an ikas order's invoiced-elsewhere mark
+   */
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
 }

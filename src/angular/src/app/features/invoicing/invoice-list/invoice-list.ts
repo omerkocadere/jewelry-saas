@@ -15,7 +15,7 @@ import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
+import { invoiceKindText, invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { datePresetOptions, presetWindow, type ListPreset } from '@shared/utils/date-presets';
@@ -32,6 +32,8 @@ import { Tag } from 'primeng/tag';
 interface InvoiceRow {
   readonly invoice: InvoiceListItemDto;
   readonly tag: InvoiceTag | null;
+  /** e-Arşiv or e-Fatura; null for a sale never sent from here, which has no kind to name. */
+  readonly kind: string | null;
   readonly sourceLabel: string;
 }
 
@@ -151,6 +153,7 @@ export class InvoiceList {
     this.invoices.visibleItems().map((invoice) => ({
       invoice,
       tag: invoiceTag(invoice, this.t),
+      kind: invoiceKindText(invoice, this.t),
       sourceLabel: this.t(`invoices.source.${invoice.source}`),
     })),
   );

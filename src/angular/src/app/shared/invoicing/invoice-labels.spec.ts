@@ -5,6 +5,7 @@ import type { InvoiceFiguresDto, InvoiceLineDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
   figureRows,
+  invoiceKindText,
   invoiceTag,
   invoicingModeTag,
   isNeverArrived,
@@ -89,6 +90,16 @@ describe('invoice labels', () => {
     expect(isUnresolved('Pending')).toBe(false);
     expect(isUnresolved(null)).toBe(false);
     expect(isUnresolved(undefined)).toBe(false);
+  });
+
+  it('names the kind of an invoice sent from here — refused or not — and of nothing else', () => {
+    expect(invoiceKindText({ status: 'Issued', kind: 'EInvoice' }, t)).toBe('«invoicing.kind.EInvoice»');
+    expect(invoiceKindText({ status: 'Failed', kind: 'EArchive' }, t)).toBe('«invoicing.kind.EArchive»');
+    // An unissuable row stores e-Arşiv only because the column takes a value.
+    expect(invoiceKindText({ status: 'Unissuable', kind: 'EArchive' }, t)).toBeNull();
+    expect(invoiceKindText({ status: 'InvoicedElsewhere', kind: 'EInvoice' }, t)).toBeNull();
+    expect(invoiceKindText(null, t)).toBeNull();
+    expect(invoiceKindText(undefined, t)).toBeNull();
   });
 });
 

@@ -11,6 +11,7 @@ using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
+using KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Common;
@@ -1142,7 +1143,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnOrderInvoicedElsewhere_LeavesTheList_AndOnlyOnce()
+    public async Task AnOrderInvoicedElsewhere_LeavesTheList_AndOnlyOnce_UntilTheMarkIsTakenBack()
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
         await TurnAsync(shop, new FakeIkas(Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1))));
@@ -1159,6 +1160,31 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         {
             Assert.Empty((await UnresolvedAsync(db, shop)).Items);
             Assert.Equal(InvoicingErrors.NotUnresolved, (await MarkElsewhereAsync(db, shop)).Error);
+        }
+
+        // Pressed by mistake: taken back, the order is on the list again as it was — unissuable, with its reason.
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var undone = await UndoElsewhereAsync(db, shop);
+            Assert.Equal(
+                (InvoiceStatus.Unissuable, "Invoicing.Invoice.UnsupportedCurrency"),
+                (undone.Value.Status, undone.Value.ErrorCode)
+            );
+        }
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal("dollars", Assert.Single((await UnresolvedAsync(db, shop)).Items).OrderId);
+            Assert.Equal(InvoicingErrors.NotInvoicedElsewhere, (await UndoElsewhereAsync(db, shop)).Error);
+        }
+
+        // Marked again, and the invoice cut elsewhere is recorded in ikas since: it was invoiced, so it stays off the list.
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(InvoiceStatus.InvoicedElsewhere, (await MarkElsewhereAsync(db, shop)).Value.Status);
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal(InvoicingErrors.InvoicedInIkas, (await UndoElsewhereAsync(db, shop, invoicedInIkas: true)).Error);
+            Assert.Empty((await UnresolvedAsync(db, shop)).Items);
         }
 
         static async Task<PaginatedList<UnresolvedOrderInvoiceDto>> UnresolvedAsync(
@@ -1180,6 +1206,22 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 db,
                 shop
             ).Handle(new MarkOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
+        }
+
+        static Task<Result<InvoiceStateDto>> UndoElsewhereAsync(
+            ApplicationDbContext db,
+            FakeCurrentUser shop,
+            bool invoicedInIkas = false
+        )
+        {
+            var ikas = new FakeIkas(
+                Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1), invoiceCount: invoicedInIkas ? 1 : 0)
+            );
+            return new UndoOrderInvoicedElsewhereCommandHandler(
+                Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
+                db,
+                shop
+            ).Handle(new UndoOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
         }
     }
 

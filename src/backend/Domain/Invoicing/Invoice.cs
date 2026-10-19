@@ -146,6 +146,11 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     public InvoicingMode Mode { get; private set; }
 
+    /// <summary>
+    /// e-Arşiv or e-Fatura, as the invoice was drawn. Means nothing on a row never figured and sent from here
+    /// (<see cref="InvoiceStatus.Unissuable"/>, which stores e-Arşiv only because the column takes a value, or
+    /// <see cref="InvoiceStatus.InvoicedElsewhere"/>): no screen names it there, and no filter reads it.
+    /// </summary>
     public InvoiceKind Kind { get; private set; }
 
     /// <summary>
@@ -238,6 +243,13 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>When the invoice was recorded on the order in the channel (ikas). Live invoices only.</summary>
     public DateTimeOffset? ChannelRecordedAt { get; private set; }
+
+    /// <summary>
+    /// What the row was — refused or unissuable — before the owner said the order was invoiced elsewhere, so a press made
+    /// by mistake puts it back as it was (<see cref="UndoInvoicedElsewhere"/>). Set exactly while the row is
+    /// <see cref="InvoiceStatus.InvoicedElsewhere"/>; the table checks it.
+    /// </summary>
+    public InvoiceStatus? StatusBeforeElsewhere { get; private set; }
 
     public byte[] RowVersion { get; set; } = [];
 
@@ -365,11 +377,28 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>PayFlex, or ikas, was asked what became of the invoice — whatever it answered.</summary>
     public void MarkChecked(DateTimeOffset at) => CheckedAt = at;
 
-    /// <summary>The owner invoiced the order elsewhere — off the list of orders left without an invoice, for good.</summary>
+    /// <summary>
+    /// The owner invoiced the order elsewhere — off the list of orders left without an invoice, and never invoiced from
+    /// here while it stays so.
+    /// </summary>
     public void MarkInvoicedElsewhere()
     {
         EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable);
+        StatusBeforeElsewhere = Status;
         Status = InvoiceStatus.InvoicedElsewhere;
+    }
+
+    /// <summary>
+    /// The mark was a mistake: the order is back on the list of orders left without an invoice, refused or unissuable as
+    /// it was, with what PayFlex said or why it could not be invoiced. Nothing left the shop when it was marked, so
+    /// nothing is taken back anywhere else.
+    /// </summary>
+    public void UndoInvoicedElsewhere()
+    {
+        EnsureStatus(InvoiceStatus.InvoicedElsewhere);
+        Status = StatusBeforeElsewhere
+            ?? throw new InvalidOperationException("An invoice marked as invoiced elsewhere keeps what it was before.");
+        StatusBeforeElsewhere = null;
     }
 
     /// <summary>Refused or unissuable: the order still has no invoice, and the owner has something to do.</summary>

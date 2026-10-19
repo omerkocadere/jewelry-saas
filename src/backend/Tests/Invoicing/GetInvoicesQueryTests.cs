@@ -152,6 +152,33 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// An unissuable row stores e-Arşiv only because the column takes a value, and one invoiced elsewhere keeps the kind of
+    /// an attempt that never became the invoice: neither is an invoice of that kind, so neither filter brings it back.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASaleNeverSentFromHere_IsInNeitherKind_ButStaysListed()
+    {
+        await SeedAsync(Claim("o-archive", 1_000m));
+        await SeedAsync(
+            Invoice.Unissuable(Order("o-unissuable"), InvoicingMode.Simulation, InvoiceOrigin.Automatic, InvoicingErrors.NothingToInvoice, Now),
+            issue: false
+        );
+
+        var elsewhere = Claim("o-elsewhere", 2_000m, kind: InvoiceKind.EInvoice);
+        elsewhere.MarkFailed(code: null, reason: null);
+        elsewhere.MarkInvoicedElsewhere();
+        await SeedAsync(elsewhere, issue: false);
+
+        var archives = await ReadAsync(new GetInvoicesQuery { Kind = InvoiceKind.EArchive });
+        var eInvoices = await ReadAsync(new GetInvoicesQuery { Kind = InvoiceKind.EInvoice });
+        var all = await ReadAsync();
+
+        Assert.Equal(["o-archive"], archives.Select(r => r.SourceNumber));
+        Assert.Empty(eInvoices);
+        Assert.Equal(3, all.Count);
+    }
+
+    /// <summary>
     /// A day is the shop's, in Istanbul (UTC+3): the automatic run claims online orders' invoices around the clock, and
     /// one claimed at half past midnight belongs to the day the list prints it under, not to the UTC day before.
     /// </summary>

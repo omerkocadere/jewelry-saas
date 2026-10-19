@@ -6,7 +6,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 
 /// <summary>
 /// The owner invoiced an order elsewhere — one refused by PayFlex, or not invoiceable here — and takes it off the list
-/// of orders left without an invoice. Final: the order is not invoiced from here again.
+/// of orders left without an invoice. The order is not invoiced from here while it stays so; a mark made by mistake is
+/// taken back by <see cref="UndoInvoicedElsewhere.UndoOrderInvoicedElsewhereCommand"/>.
 /// </summary>
 public sealed record MarkOrderInvoicedElsewhereCommand(string OrderId) : ICommand<InvoiceStateDto>, ITenantScoped;
 

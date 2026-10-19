@@ -13,8 +13,8 @@
       </div>
       <div class="text-muted-color">
         <!-- A sale never sent from here has no kind of invoice to name. -->
-        @if (figured()) {
-          {{ t('invoicing.kind.' + current.kind) }}
+        @if (kind(); as kind) {
+          {{ kind }}
           @if (current.issuedAt) {
             · {{ current.issuedAt | date: 'dd.MM.yyyy HH:mm' }}
           }

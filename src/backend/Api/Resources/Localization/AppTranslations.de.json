@@ -512,6 +512,7 @@
   "Invoicing.Invoice.NothingToInvoice": "Es gibt nichts in Rechnung zu stellen: Der Betrag ist null.",
   "Invoicing.Invoice.NotFound": "Dafür gibt es keine Rechnung von KuyumSmart.",
   "Invoicing.Order.NotUnresolved": "Nur eine Bestellung ohne Rechnung kann als anderswo abgerechnet markiert werden.",
+  "Invoicing.Order.NotInvoicedElsewhere": "Diese Bestellung ist nicht als anderswo abgerechnet markiert; es gibt keine Markierung zum Zurücknehmen.",
   "Invoicing.Sale.Cancelled": "Für einen stornierten Beleg wird keine Rechnung ausgestellt.",
   "Invoicing.Sale.CounterpartyRequired": "Für einen Beleg ohne Kunden wird keine Rechnung ausgestellt. Eine Rechnung wird an einen Kunden ausgestellt.",
   "Invoicing.Sale.NotASale": "Hier wird nur ein reiner Verkauf in Rechnung gestellt. Bei diesem Beleg wurde auch Ware vom Kunden angenommen (Ankauf oder Tausch).",

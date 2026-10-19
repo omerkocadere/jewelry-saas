@@ -1,7 +1,8 @@
 # Azure test site
 
 The Azure Web App `kuyumsmart` (resource group `kuyum-smart`, plan `kuyumsmart-plan`, **F1 Free**, Windows) is
-what `.github/workflows/kuyumsmart.yml` deploys on every push to `main`. It is a **test site**. Prod is the
+what `.github/workflows/kuyumsmart.yml` deploys on every push to `main` that changes `src/**`, or when the workflow is
+run by hand. It is a **test site**. Prod is the
 self-hosted IIS server (`app.kuyumsmart.com.tr`); the other test site is the hand-uploaded `Development` package
 (`Manage-KuyumSmart.ps1` choice 5). Do not mix the three up.
 

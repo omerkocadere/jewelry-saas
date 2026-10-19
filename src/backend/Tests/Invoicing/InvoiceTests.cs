@@ -277,7 +277,7 @@ public class InvoiceTests
     }
 
     [Fact]
-    public void InvoicedElsewhere_IsOnlyForAnOrderLeftWithoutOne_AndIsFinal()
+    public void InvoicedElsewhere_IsOnlyForAnOrderLeftWithoutOne()
     {
         var refused = Claim();
         refused.MarkFailed("1200", "Alıcı hatalı");
@@ -288,6 +288,35 @@ public class InvoiceTests
         Assert.False(refused.IsUnresolved);
         Assert.Throws<InvalidOperationException>(refused.MarkInvoicedElsewhere);
         Assert.Throws<InvalidOperationException>(Claim().MarkInvoicedElsewhere);
+    }
+
+    [Fact]
+    public void AMarkMadeByMistake_IsTakenBack_AsTheRowWas()
+    {
+        var refused = Claim();
+        refused.MarkFailed("1200", "Alıcı hatalı");
+        var unissuable = Invoice.Unissuable(
+            TheOrder,
+            InvoicingMode.Simulation,
+            InvoiceOrigin.Automatic,
+            InvoicingErrors.UnsupportedCurrency("USD"),
+            Now
+        );
+
+        refused.MarkInvoicedElsewhere();
+        unissuable.MarkInvoicedElsewhere();
+        refused.UndoInvoicedElsewhere();
+        unissuable.UndoInvoicedElsewhere();
+
+        // Back on the list with what PayFlex said, or why it could not be invoiced — and nothing left to take back.
+        Assert.Equal((InvoiceStatus.Failed, "1200", null), (refused.Status, refused.ErrorCode, refused.StatusBeforeElsewhere));
+        Assert.Equal(
+            (InvoiceStatus.Unissuable, "Invoicing.Invoice.UnsupportedCurrency"),
+            (unissuable.Status, unissuable.ErrorCode)
+        );
+        Assert.True(refused.IsUnresolved && unissuable.IsUnresolved);
+        Assert.Throws<InvalidOperationException>(refused.UndoInvoicedElsewhere);
+        Assert.Throws<InvalidOperationException>(Claim().UndoInvoicedElsewhere);
     }
 
     [Fact]

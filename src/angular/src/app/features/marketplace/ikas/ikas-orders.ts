@@ -60,7 +60,12 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
-import { invoiceTag, notLiveSeverity, type InvoiceTag } from '@shared/invoicing/invoice-labels';
+import {
+  invoiceKindText,
+  invoiceTag,
+  notLiveSeverity,
+  type InvoiceTag,
+} from '@shared/invoicing/invoice-labels';
 import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
 import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
@@ -100,7 +105,10 @@ interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
   readonly invoiceTag: InvoiceTag | null;
-  /** Whether that invoice is an e-Arşiv or an e-Fatura, in words; null while the order has none. */
+  /**
+   * Whether that invoice is an e-Arşiv or an e-Fatura, in words; null while the order has none, and for one
+   * never sent from here (unissuable, or invoiced elsewhere), which has no kind to name.
+   */
   readonly invoiceKind: string | null;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
@@ -397,7 +405,7 @@ export class IkasOrders {
         order,
         ...orderTags(order, this.t),
         invoiceTag: invoiceTag(order.invoice ?? null, this.t),
-        invoiceKind: order.invoice ? this.t(`invoicing.kind.${order.invoice.kind}`) : null,
+        invoiceKind: invoiceKindText(order.invoice, this.t),
         hint: hintOf(order),
       };
     });

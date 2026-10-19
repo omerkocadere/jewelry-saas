@@ -176,6 +176,12 @@ public static class InvoicingErrors
         "Only an order left without an invoice can be marked as invoiced elsewhere."
     );
 
+    /// <summary>Only an order marked as invoiced elsewhere has that mark to take back.</summary>
+    public static readonly Error NotInvoicedElsewhere = Error.Conflict(
+        "Invoicing.Order.NotInvoicedElsewhere",
+        "Only an order marked as invoiced elsewhere can have that mark taken back."
+    );
+
     // ─── Counter sales ────────────────────────────────────────────────────────
     public static readonly Error SaleCancelled = Error.Conflict(
         "Invoicing.Sale.Cancelled",

@@ -512,6 +512,7 @@
   "Invoicing.Invoice.NothingToInvoice": "Faturalanacak tutar yok: toplam sıfır.",
   "Invoicing.Invoice.NotFound": "Bunun için KuyumSmart'tan kesilmiş bir fatura yok.",
   "Invoicing.Order.NotUnresolved": "Yalnız faturası kesilemeyen bir sipariş \"başka yerde kesildi\" olarak işaretlenebilir.",
+  "Invoicing.Order.NotInvoicedElsewhere": "Bu sipariş \"başka yerde kesildi\" olarak işaretli değil; geri alınacak bir işaret yok.",
   "Invoicing.Sale.Cancelled": "İptal edilmiş fişe fatura kesilmez.",
   "Invoicing.Sale.CounterpartyRequired": "Müşterisi olmayan fişe fatura kesilmez. Fatura bir müşteriye kesilir.",
   "Invoicing.Sale.NotASale": "Buradan yalnız satış fişine fatura kesilir. Bu fişte müşteriden ürün de alınmış (alış ya da takas).",

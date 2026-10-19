@@ -1,4 +1,4 @@
-# KuyumSmart — Full Stack Publish Script
+﻿# KuyumSmart — Full Stack Publish Script
 # Builds the Angular frontend and publishes the .NET API.
 # Every path is taken from this script's own folder, so it can be started from anywhere.
 #
@@ -28,7 +28,6 @@
 # window (a double-click, a shortcut): that window would vanish with whatever it last said. From a terminal, from
 # Manage-KuyumSmart.ps1 or from a program it just ends.
 
-#Requires -Version 7.0
 param (
     [string]$OutputPath = "",
     [ValidateSet("Development", "Production")]
@@ -38,6 +37,15 @@ param (
 
 # A window opened for this script alone has its path on its command line; input that is redirected has no one at it.
 $ownWindow = (([Environment]::GetCommandLineArgs() -join " ") -like "*$PSCommandPath*") -and -not [Console]::IsInputRedirected
+
+# PowerShell 7, asked here rather than by #Requires, which refuses before a line runs: a double-clicked Windows
+# PowerShell window would close without a word. The file keeps its UTF-8 BOM for the same reader — without it
+# Windows PowerShell reads the script as ANSI, and an em dash's last byte becomes a quote that breaks the parse.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Write-Host "Publish.ps1 needs PowerShell 7. Start it from pwsh:  pwsh -File `"$PSCommandPath`"" -ForegroundColor Red
+    if ($ownWindow) { Read-Host "Press Enter to close" | Out-Null }
+    exit 1
+}
 
 function Log {
     param ([string]$message)
@@ -224,7 +232,14 @@ try {
     Write-Host "  Output folder : $outputPath" -ForegroundColor White
     Write-Host "  app_offline   : $offlineFile" -ForegroundColor White
     Write-Host "  Duration      : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
-    Write-Host "  Deploy        : app_offline.htm into the site root first, replace the files, then delete it." -ForegroundColor White
+    if ($Environment -eq "Production") {
+        # Production applies no migration at start (DatabaseSeeder): a package built straight from here, not from the
+        # menu that asks about them, would otherwise be uploaded onto a schema it does not match.
+        Write-Host "  Deploy        : app_offline.htm into the site root, apply PROD's new migrations, replace the files, then delete it." -ForegroundColor White
+        Write-Host "  Migrations    : Manage-KuyumSmart.ps1, choice 4 (choice 6 asks once its package is ready)." -ForegroundColor White
+    } else {
+        Write-Host "  Deploy        : app_offline.htm into the site root first, replace the files, then delete it." -ForegroundColor White
+    }
     Write-Host ""
     Unlock-Publish
     Wait-BeforeClose

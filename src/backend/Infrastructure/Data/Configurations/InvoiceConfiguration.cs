@@ -9,6 +9,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     /// <summary>The check that an invoice is for an order or for a fiş — never both, never neither.</summary>
     public const string OneSourceConstraint = "CK_Invoices_OneSource";
 
+    /// <summary>The check that a row marked as invoiced elsewhere — and only such a row — keeps what it was before.</summary>
+    public const string ElsewhereKeepsItsStatusConstraint = "CK_Invoices_ElsewhereKeepsItsStatus";
+
     /// <summary>The foreign key from an invoice to the fiş it is for.</summary>
     public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_SaleDocumentId";
 
@@ -17,12 +20,20 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // One source, written twice — the domain only makes one through InvoiceSource's two factories, and the table
         // refuses a row from anywhere else that names both, or neither.
         builder.ToTable(table =>
+        {
             table.HasCheckConstraint(
                 OneSourceConstraint,
                 "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL)"
                     + " OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)"
-            )
-        );
+            );
+
+            // An undo puts the row back as it was, so the row marked as invoiced elsewhere must know it: refused (4) or
+            // unissuable (5). Any other row has nothing to go back to.
+            table.HasCheckConstraint(
+                ElsewhereKeepsItsStatusConstraint,
+                "([Status] = 6 AND [StatusBeforeElsewhere] IN (4, 5)) OR ([Status] <> 6 AND [StatusBeforeElsewhere] IS NULL)"
+            );
+        });
 
         builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
         builder.Property(i => i.SourceNumber).HasMaxLength(64);

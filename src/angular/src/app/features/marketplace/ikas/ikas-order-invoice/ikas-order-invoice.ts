@@ -42,4 +42,15 @@ export class IkasOrderInvoice {
   protected readonly canMarkElsewhere = computed(
     () => this.invoicing().isOwner() && isUnresolved(this.invoice()?.status),
   );
+
+  /**
+   * Said to be invoiced elsewhere: the owner may take that back, should it have been a mistake — not once ikas
+   * records an invoice on the order, which says it was invoiced (the server refuses it too).
+   */
+  protected readonly canUndoElsewhere = computed(
+    () =>
+      this.invoicing().isOwner() &&
+      this.invoice()?.status === 'InvoicedElsewhere' &&
+      this.order().invoices.length === 0,
+  );
 }

@@ -6,7 +6,13 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
-import { invoiceTag, isNeverArrived, unissuableReason } from '../invoice-labels';
+import {
+  invoiceKindText,
+  invoiceTag,
+  isFigured,
+  isNeverArrived,
+  unissuableReason,
+} from '../invoice-labels';
 
 /**
  * An invoice KuyumSmart issued, as a card: its number, how far it has come, the figures it carries, what
@@ -49,10 +55,10 @@ export class InvoiceState {
   protected readonly statusTag = computed(() => invoiceTag(this.invoice(), this.t));
 
   /** It was figured and sent from here — refused or not — so it has figures and a kind to show. */
-  protected readonly figured = computed(() => {
-    const status = this.invoice().status;
-    return status !== 'Unissuable' && status !== 'InvoicedElsewhere';
-  });
+  protected readonly figured = computed(() => isFigured(this.invoice().status));
+
+  /** e-Arşiv or e-Fatura, by the rule every list names it by; null for a sale never sent from here. */
+  protected readonly kind = computed(() => invoiceKindText(this.invoice(), this.t));
 
   /** On its way at PayFlex: its number is still to come. */
   protected readonly sent = computed(() => {

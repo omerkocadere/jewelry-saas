@@ -31,8 +31,10 @@ export interface OrderInvoicing {
   issue(): void;
   refresh(): Promise<void>;
   download(): Promise<void>;
-  /** The owner invoiced the order elsewhere: off the list of orders left without an invoice, for good. */
+  /** The owner invoiced the order elsewhere: off the list of orders left without an invoice. */
   markInvoicedElsewhere(): void;
+  /** That mark was a mistake: back on the list, refused or unissuable as it was. */
+  undoInvoicedElsewhere(): void;
 }
 
 /**
@@ -145,6 +147,27 @@ export function injectOrderInvoicing(
           severity: 'info',
           acceptLabel: t('invoicing.elsewhere.button'),
           acceptIcon: 'pi pi-check-square',
+        },
+      );
+    },
+
+    // Asked first, though marking again takes it back: an order back on the list can be invoiced from here — and
+    // one refused for the account's fault is retried by the automatic run, which would cut a second invoice for an
+    // order that was invoiced elsewhere. Read again whatever the answer, like the mark: a refusal (taken back from
+    // another tab, recorded in ikas since) leaves a drawer that no longer says what is.
+    undoInvoicedElsewhere(): void {
+      const current = order();
+      if (!current || invoice()?.status !== 'InvoicedElsewhere') return;
+
+      confirm.confirmAction(
+        () => api.undoIkasOrderInvoicedElsewhere(current.id).pipe(finalize(changed)),
+        {
+          header: t('invoicing.elsewhere.undoTitle', { number: current.orderNumber }),
+          message: t('invoicing.elsewhere.undoMessage'),
+          successMessage: t('invoicing.elsewhere.undone'),
+          severity: 'warn',
+          acceptLabel: t('invoicing.elsewhere.undo'),
+          acceptIcon: 'pi pi-undo',
         },
       );
     },

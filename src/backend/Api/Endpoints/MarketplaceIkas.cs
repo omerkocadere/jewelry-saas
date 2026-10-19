@@ -14,6 +14,7 @@ using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -102,6 +103,14 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(UndoIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
         // would both probe through us and trip ikas's error-rate block on the shop's app.
@@ -200,10 +209,18 @@ public class MarketplaceIkas : IEndpointGroup
     }
 
     /// <summary>Mark an ikas order left without an invoice as invoiced elsewhere</summary>
-    /// <remarks>For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.</remarks>
+    /// <remarks>For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list until the mark is taken back.</remarks>
     internal static async Task<IResult> MarkIkasOrderInvoicedElsewhere(ISender sender, string orderId)
     {
         var result = await sender.Send(new MarkOrderInvoicedElsewhereCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Take back an ikas order's invoiced-elsewhere mark</summary>
+    /// <remarks>For a mark made by mistake: the order is back on the list, refused or unissuable as it was. Refused while ikas records an invoice on the order.</remarks>
+    internal static async Task<IResult> UndoIkasOrderInvoicedElsewhere(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new UndoOrderInvoicedElsewhereCommand(orderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

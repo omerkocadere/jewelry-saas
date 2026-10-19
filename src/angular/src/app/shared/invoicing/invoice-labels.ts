@@ -1,6 +1,7 @@
 import { formatPercent } from '@angular/common';
 import type {
   InvoiceFiguresDto,
+  InvoiceKind,
   InvoiceLineDto,
   InvoiceStatus,
   InvoicingMode,
@@ -71,6 +72,22 @@ export function invoiceTag(
   };
 }
 
+/**
+ * It was figured and sent from here — refused or not — so it has figures and a kind to show. An unissuable
+ * row stores e-Arşiv only because the column takes a value, and one invoiced elsewhere was never the invoice.
+ */
+export function isFigured(status: InvoiceStatus | null | undefined): boolean {
+  return !!status && status !== 'Unissuable' && status !== 'InvoicedElsewhere';
+}
+
+/** e-Arşiv or e-Fatura, in words — null for a sale never sent from here, which has no kind to name. */
+export function invoiceKindText(
+  invoice: { status: InvoiceStatus | null; kind: InvoiceKind } | null | undefined,
+  t: TranslateFn,
+): string | null {
+  return invoice && isFigured(invoice.status) ? t(`invoicing.kind.${invoice.kind}`) : null;
+}
+
 /** The invoice left its sale without one — PayFlex refused it, or it cannot be invoiced here. */
 export function isUnresolved(status: InvoiceStatus | null | undefined): boolean {
   return status === 'Failed' || status === 'Unissuable';
@@ -124,7 +141,8 @@ export interface FigureRow {
 
 /**
  * A percentage the way the reader's language writes it — "%12,5", "12.5%", "12,5 %" — never the raw number, which
- * prints "12.5" in all three. The invoice and the share box say it the same way.
+ * prints "12.5" in all three. The share box beside it writes the same decimal ("12,5") but keeps the fixed " %" every
+ * percentage box in the app has, so only the sign's place can differ.
  */
 export function percentText(percent: number, locale: string): string {
   return formatPercent(percent / 100, locale, '1.0-2');

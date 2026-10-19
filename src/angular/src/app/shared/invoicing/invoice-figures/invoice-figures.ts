@@ -11,7 +11,8 @@ import { figureRows } from '../invoice-labels';
  * share is named on the workmanship line it split.
  *
  * <p>The same block for the invoice issued and for the one a preview figures, for an online order and for a
- * fiş alike, so no screen shows a figure the PDF does not.</p>
+ * fiş alike. Every figure is the server's or the sum of two of them — a line's amount and its VAT, the total
+ * less its VAT — so none is worked out here from anything the invoice does not carry.</p>
  *
  * <p><b>The money columns are as wide as the biggest sale needs</b> — a counter sells gold in seven figures —
  * and the table is a container of its own: where it has no room for all five columns (a phone, a dialog) only

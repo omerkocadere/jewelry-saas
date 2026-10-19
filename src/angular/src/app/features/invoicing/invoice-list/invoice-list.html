@@ -134,7 +134,7 @@
                 }
               </span>
               <span class="text-muted-color text-right text-sm whitespace-nowrap">
-                {{ t('invoicing.kind.' + invoice.kind) }}
+                {{ row.kind ?? '—' }}
               </span>
             </button>
           </li>
@@ -200,7 +200,7 @@
             <td class="max-w-64 truncate" [title]="row.sourceLabel + ' · ' + invoice.sourceNumber">
               {{ row.sourceLabel }} · {{ invoice.sourceNumber }}
             </td>
-            <td class="whitespace-nowrap">{{ t('invoicing.kind.' + invoice.kind) }}</td>
+            <td class="whitespace-nowrap">{{ row.kind ?? '—' }}</td>
             <td class="text-right whitespace-nowrap tabular-nums">
               {{ invoice.total | settlement: 'TRY' }}
             </td>

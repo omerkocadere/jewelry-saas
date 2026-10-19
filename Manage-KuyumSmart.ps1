@@ -57,8 +57,6 @@
     Also brings up the local Aspire Dashboard (docker-compose.observability.yml) and points the backend at it.
 #>
 
-# The tabs run in pwsh, and this script leans on PowerShell 7 (ConvertFrom-Json -AsHashtable, -SkipHttpErrorCheck).
-#Requires -Version 7.0
 param(
     [ValidateSet("Local", "Phone", "Prod", "Migrate", "PublishTest", "PublishProd", "Cleanup")]
     [string]$Mode,
@@ -75,6 +73,15 @@ $webPort = 4201
 
 # Opened for this script alone — a double-click, a shortcut: the window would vanish with whatever it last said.
 $ownWindow = ([Environment]::GetCommandLineArgs() -join " ") -like "*$PSCommandPath*"
+
+# The tabs run in pwsh, and this script leans on PowerShell 7 (ConvertFrom-Json -AsHashtable, -SkipHttpErrorCheck).
+# Asked here rather than by #Requires, which refuses before a line runs: a double-clicked Windows PowerShell window
+# would close without a word. Everything above this line must stay valid in Windows PowerShell 5.1.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Write-Host "Manage-KuyumSmart.ps1 needs PowerShell 7. Start it from pwsh:  pwsh -File `"$PSCommandPath`"" -ForegroundColor Red
+    if ($ownWindow) { Read-Host "Press Enter to close" | Out-Null }
+    exit 1
+}
 
 # What PRODUCTION on this machine sets — in the backend's tab only (see the header for why each one).
 $prodEnvironment = [ordered]@{
