@@ -358,6 +358,7 @@
   "Validation.Invoicing.Prefix.CounterRequired": "Der Plan dieses Geschäfts umfasst nur Ladenverkäufe: Geben Sie das e-Arşiv-Präfix für Ladenverkäufe an.",
   "Validation.Invoicing.Prefix.OnlineRequired": "Der Plan dieses Geschäfts umfasst nur Internetverkäufe: Geben Sie das e-Arşiv-Präfix für Internetverkäufe an.",
   "Validation.Invoicing.VatPercent.NotAllowed": "Der MwSt.-Satz muss einer der folgenden sein: {0}.",
+  "Validation.Invoicing.Status.UseIssued": "Ausgestellte Rechnungen werden mit Ausgestellt abgefragt: Das umfasst auch die, die PayFlex noch zustellt.",
   "Validation.VaultTransactions.OrderBy": "Buchungen lassen sich nur nach dem Buchungszeitpunkt sortieren, neueste oder älteste zuerst.",
   "Validation.CurrentAccount.VaultRequired": "Wählen Sie die Kasse oder das Bankkonto, über das das Geld lief.",
   "Validation.User.Role.Invalid": "Rolle muss eine der folgenden sein: {0}.",

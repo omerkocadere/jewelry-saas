@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Invoicing;
+
 namespace KuyumSmart.Application.Invoicing.GetInvoices;
 
 public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQuery>
@@ -12,6 +14,9 @@ public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQue
         RuleFor(x => x.Status)
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
+            // Issued already reads the sent ones: one way to ask, not two that mean almost the same.
+            .Must(status => status != InvoiceStatus.Sent)
+            .WithMessage(localizer["Validation.Invoicing.Status.UseIssued"])
             .WithName(localizer["PropertyName.Status"]);
 
         RuleFor(x => x.Source)

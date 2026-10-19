@@ -136,6 +136,37 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(2, orders.Count);
     }
 
+    /// <summary>
+    /// "Issued" is the one way to ask for an invoice that exists: PayFlex numbered a sent one too, whether or not GİB has
+    /// it yet, so the owner is not made to tell the two apart.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task IssuedReadsSentAndIssued()
+    {
+        var sent = Claim("o-sent", 1_000m, at: Now.AddDays(-2));
+        sent.MarkSent("GIB2026000000002", referenceNumber: 2, viewUrl: null);
+        await SeedAsync(sent, issue: false);
+        await SeedAsync(Claim("o-issued", 2_000m, at: Now.AddDays(-1)));
+        await SeedAsync(Claim("o-pending", 3_000m), issue: false);
+
+        var issued = await ReadAsync(new GetInvoicesQuery { Status = InvoiceStatus.Issued });
+        var pending = await ReadAsync(new GetInvoicesQuery { Status = InvoiceStatus.Pending });
+
+        Assert.Equal(["o-issued", "o-sent"], issued.Select(r => r.SourceNumber));
+        Assert.Equal(["o-pending"], pending.Select(r => r.SourceNumber));
+    }
+
+    /// <summary>"Sent" is not asked for: Issued already reads it, so the contract has one way to ask.</summary>
+    [Fact]
+    public void Sent_IsNotAStatusToAskFor_ButIssuedAndTheOthersAre()
+    {
+        var validator = new GetInvoicesQueryValidator(new FakeLocalizer());
+
+        Assert.False(validator.Validate(new GetInvoicesQuery { Status = InvoiceStatus.Sent }).IsValid);
+        foreach (var status in Enum.GetValues<InvoiceStatus>().Where(s => s != InvoiceStatus.Sent))
+            Assert.True(validator.Validate(new GetInvoicesQuery { Status = status }).IsValid, status.ToString());
+    }
+
     [RequiresDockerFact]
     public async Task TheKindNarrowsTheList_AndLeftOutReadsBoth()
     {

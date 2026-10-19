@@ -162,6 +162,8 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 /// </param>
 /// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it; null when it is not refused, or PayFlex gave none.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
+/// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
+/// <param name="ClosureHandledAt">When the owner marked that closure as dealt with; null until then.</param>
 public sealed record InvoiceStateDto(
     int Id,
     InvoicingMode Mode,
@@ -175,7 +177,9 @@ public sealed record InvoiceStateDto(
     InvoiceFiguresDto Figures,
     string? ErrorCode,
     string? PayFlexCode,
-    string? ErrorMessage
+    string? ErrorMessage,
+    OrderClosure? Closure,
+    DateTimeOffset? ClosureHandledAt
 )
 {
     public static InvoiceStateDto From(Invoice invoice) =>
@@ -194,7 +198,9 @@ public sealed record InvoiceStateDto(
             invoice is { Status: InvoiceStatus.Failed, ErrorCode: { } code } && code != Invoice.NeverArrivedCode
                 ? PayFlexCodes.AsGiven(code)
                 : null,
-            invoice.ErrorMessage
+            invoice.ErrorMessage,
+            invoice.ChannelClosure,
+            invoice.ClosureHandledAt
         );
 }
 
@@ -205,6 +211,7 @@ public sealed record InvoiceStateDto(
 /// <param name="InvoiceNumber">The invoice's own number; null until it has one.</param>
 /// <param name="At">When the invoice was issued, or — one that never was — when it was attempted.</param>
 /// <param name="ErrorCode">Why it has no invoice, when it has none.</param>
+/// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
 public sealed record InvoiceListItemDto(
     int Id,
     InvoiceSourceKind Source,
@@ -219,7 +226,8 @@ public sealed record InvoiceListItemDto(
     bool BuyerIsCompany,
     decimal Total,
     DateTimeOffset At,
-    string? ErrorCode
+    string? ErrorCode,
+    OrderClosure? Closure
 );
 
 /// <summary>An invoice's money as the invoice prints it — its lines — and the rule behind it.</summary>

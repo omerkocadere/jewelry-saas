@@ -23,6 +23,12 @@ public enum OrderClosure
 
 public static class OrderClosures
 {
+    /// <summary>
+    /// The closures that take the whole order — a list rather than a method so a query can ask it of the column
+    /// (<c>Full.Contains(i.ChannelClosure.Value)</c>); EF cannot translate <see cref="IsFull"/>.
+    /// </summary>
+    public static IReadOnlyList<OrderClosure> Full { get; } = [OrderClosure.Cancelled, OrderClosure.Refunded];
+
     /// <summary>The whole order is gone — cancelled or refunded — rather than some of its lines.</summary>
-    public static bool IsFull(this OrderClosure closure) => closure is OrderClosure.Cancelled or OrderClosure.Refunded;
+    public static bool IsFull(this OrderClosure closure) => Full.Contains(closure);
 }

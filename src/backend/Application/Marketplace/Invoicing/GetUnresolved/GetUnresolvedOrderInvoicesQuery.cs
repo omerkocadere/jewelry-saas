@@ -7,7 +7,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 /// <summary>
 /// The shop's online orders left without an invoice in its current mode — refused by PayFlex, or not invoiceable here —
 /// newest first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really invoiced
-/// while the shop was live is not left without one, whatever became of it in the demo or in test.
+/// while the shop was live is not left without one, whatever became of it in the demo or in test. An order the channel
+/// cancelled or refunded in full is not left without one either: it needs no invoice any more.
 /// </summary>
 public sealed record GetUnresolvedOrderInvoicesQuery
     : QueryParamsBase,
@@ -31,6 +32,9 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
         return await invoices
             .Where(i => i.ExternalOrderId != null && i.Mode == mode)
             .Where(i => i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable)
+            // The channel cancelled or refunded the whole order: there is nothing left to invoice, so it needs no answer.
+            // An order closed in part still has lines that stand, and stays.
+            .Where(i => i.ChannelClosure == null || !OrderClosures.Full.Contains(i.ChannelClosure.Value))
             // Its real invoice, if it has one, is what the order's drawer shows (InvoiceQueries): no other row counts then.
             .Where(i =>
                 !standing.Any(real =>

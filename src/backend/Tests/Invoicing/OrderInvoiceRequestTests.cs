@@ -650,6 +650,50 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(1, await check.Invoices.CountAsync());
     }
 
+    /// <summary>
+    /// The channel cancelling or refunding the whole order settles it: there is nothing left to invoice, so it leaves the
+    /// list by itself. An order closed in part still has lines that stand, so it stays.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AFullyClosedOrder_LeavesKesilemeyenler_APartlyClosedOneStays()
+    {
+        var admin = await ShopAsync();
+
+        await using (var db = fixture.CreateContext(admin))
+        {
+            foreach (var (order, closure) in new[]
+            {
+                ("o-cancelled", OrderClosure.Cancelled),
+                ("o-refunded", OrderClosure.Refunded),
+                ("o-partly", OrderClosure.PartiallyCancelled),
+                ("o-partly-refunded", OrderClosure.PartiallyRefunded),
+            })
+            {
+                var invoice = Invoice.Unissuable(
+                    InvoiceSource.Order(admin.TenantId!.Value, MarketplaceChannel.Ikas, order, order),
+                    InvoicingMode.Simulation,
+                    InvoiceOrigin.Automatic,
+                    InvoicingErrors.NothingToInvoice,
+                    Now
+                );
+                invoice.RecordClosure(closure, Now);
+                db.Invoices.Add(invoice);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext(admin);
+        var listed = (
+            await new GetUnresolvedOrderInvoicesQueryHandler(check, admin).Handle(
+                new GetUnresolvedOrderInvoicesQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+
+        Assert.Equal(["o-partly", "o-partly-refunded"], listed.Items.Select(r => r.OrderId).Order());
+    }
+
     [RequiresDockerFact]
     public async Task AnOrderReallyInvoiced_IsNotLeftWithoutAnInvoice_InTheModeThatCouldNotInvoiceIt()
     {

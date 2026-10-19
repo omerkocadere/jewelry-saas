@@ -14,6 +14,10 @@ namespace KuyumSmart.Application.Invoicing.GetInvoices;
 /// </remarks>
 public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<InvoiceListItemDto>>, ITenantScoped
 {
+    /// <summary>
+    /// Issued reads both: PayFlex numbered it, whether or not GİB has it yet. <see cref="InvoiceStatus.Sent"/> is not a
+    /// value to ask for (the validator refuses it), so the contract has one way to ask.
+    /// </summary>
     public InvoiceStatus? Status { get; init; }
 
     /// <summary>A fiş, or an online order; left null both are read.</summary>
@@ -53,7 +57,13 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
         return await context
             .Invoices.AsNoTracking()
             .OnePerSaleIn(mode)
-            .WhereIf(request.Status, i => i.Status == request.Status!.Value)
+            .WhereIf(
+                request.Status,
+                i =>
+                    request.Status == InvoiceStatus.Issued
+                        ? i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued
+                        : i.Status == request.Status!.Value
+            )
             .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
             .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)
             .WhereIf(
@@ -81,7 +91,8 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
                 i.BuyerIsCompany,
                 i.Total,
                 i.IssuedAt ?? i.AttemptedAt,
-                i.ErrorCode
+                i.ErrorCode,
+                i.ChannelClosure
             ))
             .PageByAsync(request, cancellationToken);
     }
