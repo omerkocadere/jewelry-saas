@@ -28,5 +28,7 @@ export interface InvoiceStateDto {
   /** @nullable */
   errorCode: string | null;
   /** @nullable */
+  payFlexCode: string | null;
+  /** @nullable */
   errorMessage: string | null;
 }

@@ -325,7 +325,11 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
                 trackNumber,
                 inquiry.EnvelopeStatus
             );
-            return new PayFlexAnswer(PayFlexOutcome.Unknown, number, Code: $"E{inquiry.EnvelopeStatus}");
+            return new PayFlexAnswer(
+                PayFlexOutcome.Unknown,
+                number,
+                Code: PayFlexCodes.OfEnvelope(inquiry.EnvelopeStatus)
+            );
         }
 
         if (inquiry.InvoiceStatus is 1 or 6 || FailedEnvelope.Contains(inquiry.EnvelopeStatus))
@@ -333,7 +337,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
             return new PayFlexAnswer(
                 PayFlexOutcome.Refused,
                 number,
-                Code: $"E{inquiry.EnvelopeStatus}",
+                Code: PayFlexCodes.OfEnvelope(inquiry.EnvelopeStatus),
                 Reason: inquiry.EnvelopeStatusDescription.TrimToNull() ?? inquiry.InvoiceStatusDescription
             );
         }

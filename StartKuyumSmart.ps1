@@ -293,9 +293,14 @@ function Get-MigrationDigest {
             continue
         }
         $trimmed = $line.Trim()
-        if ($trimmed -eq "BEGIN") { $block = [System.Collections.Generic.List[string]]::new(); continue }
-        if ($null -eq $block) { continue }
-        if ($trimmed -ne "END;") { $block.Add($line); continue }
+        if ($null -eq $block) {
+            if ($trimmed -eq "BEGIN") { $block = [System.Collections.Generic.List[string]]::new(); $depth = 1 }
+            continue
+        }
+        # A migration's own SQL may open blocks of its own: only the END that closes the step's BEGIN ends it.
+        if ($trimmed -match '^BEGIN$') { $depth++ }
+        elseif ($trimmed -match '^END;?$') { $depth-- }
+        if ($depth -gt 0) { $block.Add($line); continue }
 
         # The block's end: the migration's own bookkeeping row says nothing about it.
         $lines = $block

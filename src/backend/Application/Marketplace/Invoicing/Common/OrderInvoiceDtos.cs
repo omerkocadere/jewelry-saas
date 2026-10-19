@@ -15,7 +15,7 @@ public sealed record OrderInvoicePreviewDto(
 
 /// <summary>An online order left without an invoice: refused by PayFlex, or not invoiceable here.</summary>
 /// <param name="OrderId">ikas's id — the drawer opens with it.</param>
-/// <param name="ErrorCode">PayFlex's code for a refusal, or ours for an unissuable order.</param>
+/// <param name="ErrorCode">Why it has no invoice, as KuyumSmart files it (<see cref="InvoiceStateDto.ErrorCode"/>).</param>
 /// <param name="ErrorMessage">PayFlex's own words for a refusal, identity numbers masked.</param>
 /// <param name="Total">What the invoice would have come to. Nothing for an unissuable order, which was never figured.</param>
 /// <param name="At">When it was last tried.</param>

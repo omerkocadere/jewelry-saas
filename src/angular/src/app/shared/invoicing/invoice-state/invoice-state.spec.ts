@@ -1,8 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { InvoiceStateDto } from '@core/api/models';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { InvoiceState } from './invoice-state';
 
@@ -45,18 +48,27 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
       lines: [],
     },
     errorCode: null,
+    payFlexCode: null,
     errorMessage: null,
     ...over,
   };
 }
 
 describe('InvoiceState', () => {
-  beforeEach(() =>
+  beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [providePrimeNG({}), provideTranslocoTesting()],
-    }),
-  );
+      providers: [
+        providePrimeNG({}),
+        // The two sentences that carry a code, spelled out: what they print is what is under test.
+        provideTranslocoTesting({
+          'invoicing.refusedAnswer': 'answer (code {{code}}): {{message}}',
+          'invoicing.refusedAnswerNoCode': 'answer: {{message}}',
+        }),
+      ],
+    });
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+  });
 
   function render(of: Partial<InvoiceStateDto>, canAct = true) {
     const fixture = TestBed.createComponent(HostComponent);
@@ -106,14 +118,16 @@ describe('InvoiceState', () => {
   });
 
   it("passes a refusal on in PayFlex's words, under its code, with what to do about it", () => {
+    // Filed under our own code for a sender-unit refusal; shown under the one PayFlex gave.
     const { el } = render({
       status: 'Failed',
-      errorCode: '1050',
-      errorMessage: 'Kontrol başarısız.',
+      errorCode: '1050-SenderUnit',
+      payFlexCode: '1050',
+      errorMessage: 'Kontrol başarısız. Gönderici Etiketi hatalı girilmiştir.',
     });
 
-    expect(el.textContent).toContain('invoicing.refusedAnswer');
-    expect(el.textContent).not.toContain('invoicing.refusedAnswerNoCode');
+    expect(el.textContent).toContain('answer (code 1050): Kontrol başarısız.');
+    expect(el.textContent).not.toContain('1050-SenderUnit');
     expect(el.textContent).toContain('help');
     expect(el.textContent).toContain('invoicing.accountHelp');
   });
@@ -125,6 +139,7 @@ describe('InvoiceState', () => {
       errorMessage: 'Kontrol başarısız.',
     });
 
-    expect(el.textContent).toContain('invoicing.refusedAnswerNoCode');
+    expect(el.textContent).toContain('answer: Kontrol başarısız.');
+    expect(el.textContent).not.toContain('(code');
   });
 });

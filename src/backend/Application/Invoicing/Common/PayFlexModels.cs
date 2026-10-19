@@ -77,6 +77,24 @@ public static class PayFlexCodes
         && Turkish.IndexOf(reason, SenderUnitWords, CompareOptions.IgnoreCase) >= 0
             ? SenderUnitRefused
             : code;
+
+    /// <summary>
+    /// Our code for an envelope state PayFlex reports by its number (<c>EnvelopeStatus</c>) rather than a code: "E" and
+    /// the number, so it never reads as one of PayFlex's codes.
+    /// </summary>
+    public static string OfEnvelope(int status) => $"{EnvelopeMark}{status}";
+
+    private const string EnvelopeMark = "E";
+
+    /// <summary>
+    /// A refusal's code as PayFlex itself gave it, the one a screen may show as PayFlex's: ours mapped back to its own, an
+    /// envelope state to its number.
+    /// </summary>
+    public static string AsGiven(string code) =>
+        code == SenderUnitRefused ? InvalidField
+        : code.StartsWith(EnvelopeMark, StringComparison.Ordinal) && int.TryParse(code.AsSpan(1), out var status)
+            ? status.ToString(CultureInfo.InvariantCulture)
+        : code;
 }
 
 /// <summary>What became of an invoice at PayFlex, as far as it can tell us.</summary>
@@ -99,7 +117,11 @@ public enum PayFlexOutcome
 }
 
 /// <summary>What PayFlex answered about one invoice — to a send, or to a question about it.</summary>
-/// <param name="Code">PayFlex's response or status code, when it gave one.</param>
+/// <param name="Code">
+/// PayFlex's response code, when it gave one — or ours where its own does not say enough: an envelope state
+/// (<see cref="PayFlexCodes.OfEnvelope"/>), a refusal whose words alone say whose fault it is
+/// (<see cref="PayFlexCodes.OfRefusal"/>). <see cref="PayFlexCodes.AsGiven"/> turns it back into PayFlex's.
+/// </param>
 /// <param name="Reason">PayFlex's own words — may carry the buyer's identity number, so it is masked before it is kept.</param>
 public sealed record PayFlexAnswer(
     PayFlexOutcome Outcome,

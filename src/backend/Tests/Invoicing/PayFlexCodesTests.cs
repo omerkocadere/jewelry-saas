@@ -36,4 +36,18 @@ public class PayFlexCodesTests
     [Fact]
     public void AnEnvelopeTheSenderUnitMayNotSend_IsTheAccountsFault() =>
         Assert.Contains(PayFlexCodes.SenderPermissionMissing, PayFlexCodes.AccountFault);
+
+    [Fact]
+    public void AnEnvelopeState_IsFiledUnderOurMark_AndShownAsItsNumber()
+    {
+        Assert.Equal(PayFlexCodes.SenderPermissionMissing, PayFlexCodes.OfEnvelope(26));
+        Assert.Equal("26", PayFlexCodes.AsGiven(PayFlexCodes.OfEnvelope(26)));
+    }
+
+    [Theory]
+    [InlineData(PayFlexCodes.SenderUnitRefused, "1050")]
+    [InlineData("1375", "1375")]
+    [InlineData("E", "E")]
+    public void ACode_IsShownAsPayFlexGaveIt(string filed, string shown) =>
+        Assert.Equal(shown, PayFlexCodes.AsGiven(filed));
 }

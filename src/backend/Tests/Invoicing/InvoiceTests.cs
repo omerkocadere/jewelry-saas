@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -78,6 +79,42 @@ public class InvoiceTests
         // The screens keep the number they have always shown; the invoice itself says whose number it is.
         Assert.Equal(("ikas-1001", "1001"), (order.NumberOnInvoice, order.SourceNumber));
         Assert.Equal(("2026-00042", "2026-00042"), (fis.NumberOnInvoice, fis.SourceNumber));
+    }
+
+    [Theory]
+    [InlineData("1050-SenderUnit", "1050")]
+    [InlineData("E26", "26")]
+    [InlineData("1375", "1375")]
+    public void ARefusedInvoice_ShowsTheCodePayFlexGave_ThoughFiledUnderOurs(string filed, string shown)
+    {
+        var invoice = Claim();
+        invoice.MarkFailed(filed, "Kontrol başarısız.");
+
+        var dto = InvoiceStateDto.From(invoice);
+
+        // The screens decide by the filed code; the one they show as PayFlex's is PayFlex's own.
+        Assert.Equal((filed, shown), (dto.ErrorCode, dto.PayFlexCode));
+    }
+
+    [Fact]
+    public void NoInvoice_ShowsACodePayFlexNeverGave()
+    {
+        var neverArrived = Claim();
+        neverArrived.MarkNeverArrived();
+        var refusedWithoutCode = Claim();
+        refusedWithoutCode.MarkFailed(null, "Kontrol başarısız.");
+        var unissuable = Invoice.Unissuable(
+            TheOrder,
+            InvoicingMode.PayFlexTest,
+            InvoiceOrigin.Automatic,
+            InvoicingErrors.UnsupportedCurrency("USD"),
+            Now
+        );
+
+        Assert.All(
+            new[] { neverArrived, refusedWithoutCode, unissuable, Claim() },
+            invoice => Assert.Null(InvoiceStateDto.From(invoice).PayFlexCode)
+        );
     }
 
     [Fact]

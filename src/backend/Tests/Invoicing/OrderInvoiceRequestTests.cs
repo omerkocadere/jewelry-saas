@@ -1456,6 +1456,54 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task AnInvoiceRefusedOnItsWayForTheAccount_HaltsTheShop_AndGoesAgainOnceFixed()
+    {
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            s => s.SetAutoIssue(true, Now.AddHours(-5)),
+            await TenantAsync()
+        );
+        var owner = await OwnerAsync(shop);
+        var ikas = new FakeIkas(Order("first", orderedAt: Now.AddHours(-3)));
+        var payFlex = new FakePayFlex();
+
+        await TurnAsync(shop, ikas, payFlex);
+        Assert.Single(payFlex.Sent);
+
+        // Taken in, then refused at the envelope: the sender unit may not send it. No invoice of the shop's fares better.
+        payFlex.InquiryAnswer = new PayFlexAnswer(
+            PayFlexOutcome.Refused,
+            Code: PayFlexCodes.SenderPermissionMissing,
+            Reason: "Gönderici Birim Yetkisi Yok"
+        );
+        await TurnAsync(shop, ikas, payFlex, at: Now.AddMinutes(10));
+        await TurnAsync(shop, ikas, payFlex, at: Now.AddMinutes(20));
+
+        // Halted as one refused at the send is, and not sent again while the account stays as it is.
+        Assert.Single(payFlex.Sent);
+        Assert.Equal(AutoIssueHalt.PayFlexAccount, (await SettingsOfAsync(shop)).AutoIssueHalt);
+        var told = Assert.Single(await NotificationsOfAsync(owner));
+        Assert.Equal(NotificationType.AutoInvoicingHalted, told.Type);
+
+        // The account is saved again: the order goes again.
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var settings = await db.InvoicingSettings.SingleAsync();
+            settings.SetPayFlexAccount(
+                Account(),
+                Protector.Protect("secret", InvoicingSettings.SecretPurpose(shop.TenantId!.Value)),
+                Now
+            );
+            await db.SaveChangesAsync();
+        }
+        await TurnAsync(shop, ikas, payFlex, at: Now.AddMinutes(30));
+
+        Assert.Equal(2, payFlex.Sent.Count);
+        await using var check = fixture.CreateContext(shop);
+        Assert.Equal(2, (await check.Invoices.SingleAsync()).Attempt);
+    }
+
+    [RequiresDockerFact]
     public async Task AnUnsettledInvoice_IsAskedEveryTurnForADay_ThenHourly()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest);

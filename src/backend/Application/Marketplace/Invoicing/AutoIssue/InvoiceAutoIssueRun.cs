@@ -274,7 +274,8 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// Asks after the shop's unsettled invoices due a question, longest-unasked first — and records delivered live ones
-    /// in ikas. One refused on its way is the owner's to hear of, as one refused at the send is.
+    /// in ikas. One refused on its way is the owner's to hear of, as one refused at the send is — unless the refusal blamed
+    /// the account (<see cref="PayFlexCodes.AccountFault"/>): that halts the shop, as at the send.
     /// </summary>
     /// <returns>
     /// False when the turn ends there: PayFlex or ikas did not answer, or the shop's account or ikas connection does not
@@ -309,7 +310,17 @@ public sealed class InvoiceAutoIssueRun(
 
             var (current, channelError) = refreshed.Value;
             if (invoice.Status is InvoiceStatus.Pending or InvoiceStatus.Sent && current.Status == InvoiceStatus.Failed)
+            {
+                // Refused for the account on its way — the sender unit may not send it: the shop stops as for one
+                // refused at the send, and the order goes again once the account is fixed, so it is not told as lost.
+                if (current.ErrorCode is { } code && PayFlexCodes.AccountFault.Contains(code))
+                {
+                    await HaltAsync(tenantId, AutoIssueHalt.PayFlexAccount, cancellationToken);
+                    return false;
+                }
+
                 await notifier.NotInvoicedAsync(tenantId, current, cancellationToken);
+            }
 
             // Not recorded in ikas over something of the shop's rather than the invoice's: the next invoice would only
             // be refused the same way, and a refused call counts toward the rate at which ikas locks the app out.

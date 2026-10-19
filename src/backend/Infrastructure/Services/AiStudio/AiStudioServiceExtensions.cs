@@ -29,10 +29,11 @@ internal static class AiStudioServiceExtensions
         // Hangfire jobs are registered by their own type: Hangfire reads their filter attributes off that type.
         services.AddScoped<CreditExpirySweeper>();
 
-        // Always on, not config-gated: it closes the one window Hangfire cannot. A job row and its queue entry
+        // Must always run on the server: it closes the one window Hangfire cannot. A job row and its queue entry
         // are two separate writes, so a process death between them leaves a job nothing would ever pick up
-        // again — see AiStudioJobSweeper. Registered here rather than beside the other hosted service in
-        // DependencyInjection because this one is AI Studio's, and AI Studio's wiring lives in this file.
+        // again — see AiStudioJobSweeper. Only a second process on the same database leaves it to the server
+        // (BackgroundWork). Registered here rather than beside the other hosted service in DependencyInjection
+        // because this one is AI Studio's, and AI Studio's wiring lives in this file.
         if (BackgroundWork.IsEnabled(configuration))
             services.AddHostedService<AiStudioJobSweeper>();
 
