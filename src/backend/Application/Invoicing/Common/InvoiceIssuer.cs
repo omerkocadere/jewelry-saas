@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
@@ -75,10 +76,11 @@ public sealed class InvoiceIssuer(
         InvoiceSource source,
         InvoicingMode mode,
         CancellationToken cancellationToken
-    ) =>
-        await FindAsync(source, mode, cancellationToken) is { IsUnresolved: false } settled
-            ? Result.Failure(Settled(settled))
-            : Result.Success();
+    )
+    {
+        var found = await FindAsync(source, mode, cancellationToken);
+        return IsSettled(found) ? Result.Failure(Settled(found)) : Result.Success();
+    }
 
     /// <summary>
     /// Invoices <paramref name="source"/> in the shop's mode. A refusal comes back as an error and is kept on the row. No
@@ -101,9 +103,10 @@ public sealed class InvoiceIssuer(
         if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<Invoice>(locked.Error);
 
-        // Left unresolved, the row found is this mode's own: another mode's is found only while it stands.
+        // A row that may be issued again — refused, unissuable, or held by the owner — is this mode's own: another mode's
+        // is found only while it stands.
         var existing = await FindAsync(source, settings.Mode, cancellationToken);
-        if (existing is { IsUnresolved: false })
+        if (IsSettled(existing))
             return Result.Failure<Invoice>(Settled(existing));
 
         var figured = figure();
@@ -465,6 +468,13 @@ public sealed class InvoiceIssuer(
 
     private static LogLevel RefusalLevel(Invoice invoice) =>
         invoice.ErrorCode is { } code && PayFlexCodes.AccountFault.Contains(code) ? LogLevel.Error : LogLevel.Warning;
+
+    /// <summary>
+    /// Whether the sale has an invoice row that stands: issued, on its way, or marked as invoiced elsewhere. A refused
+    /// row, an unissuable one and one the owner has held all may be issued — the owner's button is theirs to press.
+    /// </summary>
+    private static bool IsSettled([NotNullWhen(true)] Invoice? invoice) =>
+        invoice is not null && !invoice.Status.MayBeIssued();
 
     /// <summary>Why a sale with an invoice row, not refused, gets no other.</summary>
     private static Error Settled(Invoice invoice) =>

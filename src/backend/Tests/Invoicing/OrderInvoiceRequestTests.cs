@@ -1226,6 +1226,63 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task AHeldOrder_IsIssuedByHand_AndARefusalPutsItBackOnTheList()
+    {
+        // Held, the order is off the list, but nothing about the row says it was settled: the owner's own button issues it.
+        var demo = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        await HoldAsync(demo);
+        await using (var db = fixture.CreateContext(demo))
+        {
+            Assert.Empty((await UnresolvedAsync(db, demo)).Items);
+
+            var issued = await IssueAsync(db, demo, new FakeIkas(Order("held")), orderId: "held");
+            Assert.True(issued.IsSuccess, issued.IsFailure ? issued.Error.Code : null);
+            Assert.Equal(InvoiceStatus.Issued, issued.Value.Status);
+        }
+
+        // Refused by PayFlex, it is a failed invoice like any other: on the list again, to be tried once more.
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        await HoldAsync(shop);
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Refused, Code: "1200", Reason: "Alıcı hatalı"),
+        };
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var refused = await IssueAsync(db, shop, new FakeIkas(Order("held")), payFlex, orderId: "held");
+            Assert.Equal("Invoicing.PayFlex.Rejected", refused.Error.Code);
+        }
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal(InvoiceStatus.Failed, (await db.Invoices.SingleAsync()).Status);
+            Assert.Equal("held", Assert.Single((await UnresolvedAsync(db, shop)).Items).OrderId);
+        }
+
+        // An order is held after the automatic run has recorded it as it stood: here, as a dollar order it cannot invoice.
+        async Task HoldAsync(FakeCurrentUser forShop)
+        {
+            await TurnAsync(forShop, new FakeIkas(Order("held", currency: "USD", orderedAt: Now.AddHours(-1))));
+
+            await using var db = fixture.CreateContext(forShop);
+            var row = await db.Invoices.SingleAsync();
+            row.Defer();
+            await db.SaveChangesAsync();
+        }
+
+        static async Task<PaginatedList<UnresolvedOrderInvoiceDto>> UnresolvedAsync(
+            ApplicationDbContext db,
+            FakeCurrentUser forShop
+        ) =>
+            (
+                await new GetUnresolvedOrderInvoicesQueryHandler(db, forShop).Handle(
+                    new GetUnresolvedOrderInvoicesQuery(),
+                    CancellationToken.None
+                )
+            ).Value;
+    }
+
+    [RequiresDockerFact]
     public async Task ALiveInvoiceIkasAlreadyHas_IsNotWrittenAgain()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexLive);
