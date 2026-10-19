@@ -1,44 +1,83 @@
 @let f = figures();
-<dl class="flex flex-col gap-1 text-sm">
-  <!-- By position: a standard invoice has a line per thing sold, and two of them may be alike in every way.
-       A thing sold is named as the invoice names it, and so is an exempt invoice's product, which its two lines
-       are named for; the metal and the workmanship of a special-base one are in the reader's language. -->
-  @for (line of f.lines; track $index) {
-    <div class="flex justify-between gap-3">
-      <dt class="min-w-0">
-        <span class="wrap-break-word">
-          {{
-            line.kind === 'Goods' || f.scheme === 'GoldExempt'
-              ? line.name
-              : t('invoicing.line.' + line.kind)
-          }}
-        </span>
-        <span class="text-muted-color whitespace-nowrap">
-          · {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}
-        </span>
-      </dt>
-      <dd class="shrink-0 tabular-nums">
-        {{ line.amount | currency: currency() : 'symbol-narrow' }}
-      </dd>
-    </div>
-  }
-  <div class="flex justify-between gap-3">
-    <dt class="text-muted-color">{{ t('invoicing.vat') }}</dt>
-    <dd class="tabular-nums">{{ f.vat | currency: currency() : 'symbol-narrow' }}</dd>
-  </div>
-  <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
-    <dt>{{ t('invoicing.total') }}</dt>
-    <dd class="tabular-nums">{{ f.total | currency: currency() : 'symbol-narrow' }}</dd>
-  </div>
-</dl>
-<!-- Only an invoice split by a share has one to state; a standard invoice taxes every line whole. -->
-@if (f.laborSharePercent !== null) {
-  <p class="text-muted-color text-sm">
-    {{
-      t('invoicing.laborShare', {
-        percent: f.laborSharePercent,
-        amount: (f.laborGross | currency: currency() : 'symbol-narrow'),
-      })
-    }}
-  </p>
-}
+<!-- A container of its own: whether the rate and the VAT get columns of their own follows the room this table has,
+     and the viewport says neither (a drawer on a desk, a dialog on a phone). Below it both sit under the name, so a
+     long product name keeps a line of its own to break on instead of being squeezed between four figures. -->
+<div class="@container min-w-0">
+  <p-table [value]="f.lines" size="small" [tableStyle]="{ 'table-layout': 'fixed' }">
+    <ng-template #header>
+      <tr>
+        <th scope="col">{{ t('invoicing.column.item') }}</th>
+        <th scope="col" class="hidden @min-[28rem]:table-cell w-24 text-right">
+          {{ t('invoicing.column.rate') }}
+        </th>
+        <th scope="col" class="w-24 text-right">{{ t('invoicing.column.net') }}</th>
+        <th scope="col" class="hidden @min-[28rem]:table-cell w-20 text-right">
+          {{ t('invoicing.vat') }}
+        </th>
+        <th scope="col" class="w-24 text-right">{{ t('invoicing.column.gross') }}</th>
+      </tr>
+    </ng-template>
+
+    <!-- By position: a standard invoice has a line per thing sold, and two of them may be alike in every way.
+         A thing sold is named as the invoice names it, and so is an exempt invoice's product, which its two lines
+         are named for; the metal and the workmanship of a special-base one are in the reader's language. -->
+    <ng-template #body let-line>
+      <tr>
+        <td class="min-w-0">
+          <div class="wrap-break-word text-color">
+            {{
+              line.kind === 'Goods' || f.scheme === 'GoldExempt'
+                ? line.name
+                : t('invoicing.line.' + line.kind)
+            }}
+            <!-- The share the split was made by: only an invoice split by one has it, and it is the workmanship
+                 line's — its gross is the figure this row ends on. -->
+            @if (line.kind === 'Labor' && f.laborSharePercent !== null) {
+              <span class="text-muted-color whitespace-nowrap">
+                ({{ t('invoicing.laborShare', { percent: f.laborSharePercent }) }})
+              </span>
+            }
+          </div>
+          <!-- What the hidden rate and VAT columns say, where they are hidden. -->
+          <div class="text-sm text-muted-color tabular-nums @min-[28rem]:hidden">
+            {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}:
+            {{ line.vat | currency: currency() : 'symbol-narrow' }}
+          </div>
+        </td>
+        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums">
+          {{ t('invoicing.rate', { rate: line.vatPercent }) }}
+        </td>
+        <td class="text-right tabular-nums whitespace-nowrap">
+          {{ line.amount | currency: currency() : 'symbol-narrow' }}
+        </td>
+        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums whitespace-nowrap">
+          {{ line.vat | currency: currency() : 'symbol-narrow' }}
+        </td>
+        <td class="text-right tabular-nums whitespace-nowrap">
+          {{ gross(line) | currency: currency() : 'symbol-narrow' }}
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #footer>
+      <tr class="font-semibold">
+        <td>
+          {{ t('invoicing.total') }}
+          <div class="text-sm font-normal text-muted-color tabular-nums @min-[28rem]:hidden">
+            {{ t('invoicing.vat') }}: {{ f.vat | currency: currency() : 'symbol-narrow' }}
+          </div>
+        </td>
+        <td class="hidden @min-[28rem]:table-cell"></td>
+        <td class="text-right tabular-nums whitespace-nowrap">
+          {{ net() | currency: currency() : 'symbol-narrow' }}
+        </td>
+        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums whitespace-nowrap">
+          {{ f.vat | currency: currency() : 'symbol-narrow' }}
+        </td>
+        <td class="text-right tabular-nums whitespace-nowrap">
+          {{ f.total | currency: currency() : 'symbol-narrow' }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
