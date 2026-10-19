@@ -39,6 +39,17 @@ public interface IIkasClient
     );
 
     /// <summary>
+    /// Every order changed in ikas since <paramref name="since"/>, paid or not, with the state of its lines — what the
+    /// closure sweep asks to find an order the channel cancelled or refunded. Not filtered by payment: ikas leaves a
+    /// refunded order <c>OVER_PAID</c>, so the payment says nothing about a closure.
+    /// </summary>
+    Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// How many orders each period holds — one count per period, in the order asked, each the list that period opens.
     /// One call for every period; a search of several words, which ikas cannot count, reads its matches once across
     /// every period instead — a count of its words and up to ten pages — and counts them here.

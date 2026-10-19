@@ -130,6 +130,36 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         return rows;
     }
 
+    public async Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = new List<IkasOrderClosureSnapshot>();
+        var page = 0;
+        var more = true;
+        while (more)
+        {
+            page++;
+            var result = await api.QueryAsync<ListOrderData>(
+                credentials,
+                IkasGraphQlDocuments.ListOrdersChangedSince,
+                IkasVariables.ChangedSince(since, page),
+                "listOrdersChangedSince",
+                cancellationToken
+            );
+            if (result.IsFailure)
+                return Result.Failure<IReadOnlyList<IkasOrderClosureSnapshot>>(result.Error);
+
+            var read = result.Value.ListOrder?.Data ?? [];
+            rows.AddRange(read.Select(IkasOrderMapper.ToClosureSnapshot));
+            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
+        }
+
+        return rows;
+    }
+
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
         IkasCredentials credentials,
         IkasOrderCountSearch search,

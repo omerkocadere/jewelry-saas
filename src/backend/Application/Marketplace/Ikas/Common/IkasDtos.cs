@@ -44,6 +44,25 @@ public sealed record IkasOrderChange(
     int InvoiceCount
 );
 
+/// <summary>
+/// An order as the closure rules read it: only what says whether the channel cancelled or refunded it — its own
+/// status, where its parcel is, and each line's state. Not the payment: ikas leaves a refunded order <c>OVER_PAID</c>.
+/// </summary>
+/// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
+/// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="CancelledAt">When ikas recorded the order as cancelled, if it did.</param>
+public sealed record IkasOrderClosureSnapshot(
+    string Id,
+    string Status,
+    string? PackageStatus,
+    DateTimeOffset? CancelledAt,
+    IReadOnlyList<IkasLineState> Lines
+);
+
+/// <summary>One line of an <see cref="IkasOrderClosureSnapshot"/>.</summary>
+/// <param name="Status">ikas <c>OrderLineItemStatusEnum</c> — <c>CANCELLED</c> and <c>REFUNDED</c> close a line.</param>
+public sealed record IkasLineState(string Status, decimal Quantity);
+
 /// <summary>One order on the list: what a person scanning a phone needs to pick it out.</summary>
 /// <remarks>
 /// Statuses are ikas's own enum names as strings, so a value ikas adds tomorrow still arrives — the screen

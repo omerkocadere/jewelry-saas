@@ -79,6 +79,34 @@ internal static class IkasGraphQlDocuments
         """;
 
     /// <summary>
+    /// The closure sweep's read: every order changed since a moment, paid or not, with each line's status — whether the
+    /// channel cancelled or refunded it. No payment filter (a refund leaves the payment <c>OVER_PAID</c>) and, like the
+    /// invoicing run's, no customer and no address.
+    /// </summary>
+    public const string ListOrdersChangedSince = """
+        query ListOrdersChangedSince(
+          $pagination: PaginationInput
+          $updatedAt: DateFilterInput
+          $sort: String
+        ) {
+          listOrder(
+            pagination: $pagination
+            updatedAt: $updatedAt
+            sort: $sort
+          ) {
+            count
+            data {
+              id
+              status
+              orderPackageStatus
+              cancelledAt
+              orderLineItems { status quantity }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
     /// How many orders each of <paramref name="periods"/> periods holds, in one call: an aliased <c>listOrder</c> per
     /// period (<c>p0</c>, <c>p1</c>, …), each asking for its count and nothing else. Only the aliases vary — every value,
     /// the periods included, travels as a variable.

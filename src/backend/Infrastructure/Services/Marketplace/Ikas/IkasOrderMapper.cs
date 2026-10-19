@@ -36,6 +36,15 @@ internal static class IkasOrderMapper
             order.Invoices?.Count ?? 0
         );
 
+    public static IkasOrderClosureSnapshot ToClosureSnapshot(WireOrder order) =>
+        new(
+            order.Id,
+            order.Status ?? "UNKNOWN",
+            order.OrderPackageStatus,
+            Instant(order.CancelledAt),
+            [.. (order.OrderLineItems ?? []).Select(line => new IkasLineState(line.Status ?? "UNKNOWN", line.Quantity ?? 0))]
+        );
+
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
         new(
             order.Id,

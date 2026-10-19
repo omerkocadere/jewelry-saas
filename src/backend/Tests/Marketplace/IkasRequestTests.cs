@@ -275,6 +275,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
             CancellationToken cancellationToken
         ) =>
             throw new NotSupportedException();
+
+        public Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+            IkasCredentials credentials,
+            DateTimeOffset since,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(Result.Success<IReadOnlyList<IkasOrderClosureSnapshot>>([]));
     }
 
     private async Task<Result<IkasConnectionDto>> ConnectAsync(FakeCurrentUser admin, FakeIkas ikas, string secret = "s_secret")

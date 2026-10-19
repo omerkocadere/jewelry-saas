@@ -111,6 +111,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             );
         }
 
+        public Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+            IkasCredentials credentials,
+            DateTimeOffset since,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(Result.Success<IReadOnlyList<IkasOrderClosureSnapshot>>([]));
+
         public Task<Result<IkasOrderList>> ListOrdersAsync(
             IkasCredentials credentials,
             IkasOrderSearch search,

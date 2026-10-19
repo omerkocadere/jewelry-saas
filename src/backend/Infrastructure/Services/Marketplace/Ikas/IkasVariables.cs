@@ -32,6 +32,15 @@ internal static class IkasVariables
             sort = "-orderedAt",
         };
 
+    /// <summary>A page of every order changed at or after <paramref name="since"/>, the most recently changed first.</summary>
+    public static object ChangedSince(DateTimeOffset since, int page) =>
+        new
+        {
+            pagination = new { page, limit = PageLimit },
+            updatedAt = new { gte = since.ToUnixTimeMilliseconds() },
+            sort = "-updatedAt",
+        };
+
     /// <summary>Half-open: [gte, lt). ikas timestamps are epoch milliseconds.</summary>
     public static object OrderedAt(IkasOrderPeriod period) =>
         new { gte = period.From.ToUnixTimeMilliseconds(), lt = period.To.ToUnixTimeMilliseconds() };

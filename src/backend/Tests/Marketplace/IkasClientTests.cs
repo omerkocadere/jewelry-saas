@@ -1252,4 +1252,76 @@ public class IkasClientTests
         Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
         Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
     }
+
+    // ─── the closure sweep's read ─────────────────────────────────────────────
+
+    private static string ChangedPage(int count, params (string Id, string Status, long? CancelledAt, (string Status, int Quantity)[] Lines)[] orders)
+    {
+        var data = orders.Select(o => new
+        {
+            id = o.Id,
+            status = o.Status,
+            orderPackageStatus = "UNFULFILLED",
+            cancelledAt = o.CancelledAt,
+            orderLineItems = o.Lines.Select(l => new { status = l.Status, quantity = l.Quantity }),
+        });
+        return JsonSerializer.Serialize(new { data = new { listOrder = new { count, data } } });
+    }
+
+    [Fact]
+    public async Task TheChangedOrdersRead_AsksByUpdatedAt_AndNeverByPayment()
+    {
+        var since = new DateTimeOffset(2026, 10, 19, 8, 0, 0, TimeSpan.Zero);
+        var wire = Answering(_ => Json(ChangedPage(0)));
+
+        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, since, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var (_, body) = wire.LastGraphQl;
+        var variables = Variables(body!);
+        Assert.Equal(since.ToUnixTimeMilliseconds(), variables.GetProperty("updatedAt").GetProperty("gte").GetInt64());
+        Assert.Equal("-updatedAt", variables.GetProperty("sort").GetString());
+        // A refund leaves the payment OVER_PAID, so a paid-only filter would never see one.
+        Assert.False(variables.TryGetProperty("orderPaymentStatus", out _));
+        Assert.DoesNotContain("orderPaymentStatus", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
+        Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
+        Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheChangedOrdersRead_ConcatenatesPages_AndMapsTheLineStatuses()
+    {
+        var firstPage = Enumerable
+            .Range(0, IkasVariables.PageLimit)
+            .Select(i => ($"o-{i}", "CREATED", (long?)null, new[] { ("DELIVERED", 1) }))
+            .ToArray();
+        var cancelledAt = new DateTimeOffset(2026, 10, 20, 9, 30, 0, TimeSpan.Zero);
+        var wire = Answering(body =>
+            AskedPage(body) == 1
+                ? Json(ChangedPage(IkasVariables.PageLimit + 2, firstPage))
+                : Json(
+                    ChangedPage(
+                        IkasVariables.PageLimit + 2,
+                        ("o-refunded", "PARTIALLY_REFUNDED", null, [("REFUNDED", 1), ("DELIVERED", 2)]),
+                        ("o-cancelled", "CANCELLED", cancelledAt.ToUnixTimeMilliseconds(), [])
+                    )
+                )
+        );
+
+        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+
+        Assert.Equal(2, wire.GraphQlCalls);
+        Assert.Equal([1, 2], wire.Calls.Where(c => c.Request.RequestUri!.AbsoluteUri == GraphQlUrl).Select(c => AskedPage(c.Body)));
+        Assert.Equal(IkasVariables.PageLimit + 2, result.Value.Count);
+
+        var refunded = result.Value[IkasVariables.PageLimit];
+        Assert.Equal("o-refunded", refunded.Id);
+        Assert.Equal("PARTIALLY_REFUNDED", refunded.Status);
+        Assert.Equal("UNFULFILLED", refunded.PackageStatus);
+        Assert.Equal([("REFUNDED", 1m), ("DELIVERED", 2m)], refunded.Lines.Select(l => (l.Status, l.Quantity)));
+
+        var cancelled = result.Value[IkasVariables.PageLimit + 1];
+        Assert.Equal(cancelledAt, cancelled.CancelledAt);
+        Assert.Empty(cancelled.Lines);
+    }
 }

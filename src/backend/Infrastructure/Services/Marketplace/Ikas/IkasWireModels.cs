@@ -78,7 +78,14 @@ internal sealed record WireAddress(
     WireNamed? Country
 );
 
-internal sealed record WireLine(string? Id, decimal? Quantity, decimal? Price, decimal? DiscountPrice, WireVariant? Variant);
+internal sealed record WireLine(
+    string? Id,
+    decimal? Quantity,
+    decimal? Price,
+    decimal? DiscountPrice,
+    WireVariant? Variant,
+    string? Status = null
+);
 
 internal sealed record WireVariant(string? Name, string? Sku);
 
