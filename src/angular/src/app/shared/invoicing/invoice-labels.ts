@@ -5,6 +5,7 @@ import type {
   InvoiceLineDto,
   InvoiceStatus,
   InvoicingMode,
+  OrderClosure,
 } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
@@ -27,6 +28,7 @@ const INVOICE_STATUS: Record<InvoiceStatus, TagSeverity> = {
   Failed: 'danger',
   Unissuable: 'danger',
   InvoicedElsewhere: 'secondary',
+  Deferred: 'secondary',
 };
 
 /**
@@ -54,15 +56,37 @@ export function invoicingModeTag(
   return severity ? { label: t(`invoicing.modeShort.${mode}`), severity } : null;
 }
 
+/** The channel closed the whole order, not a part of it — nothing of it is left to invoice. */
+function isFullClosure(
+  closure: OrderClosure | null | undefined,
+): closure is 'Cancelled' | 'Refunded' {
+  return closure === 'Cancelled' || closure === 'Refunded';
+}
+
 /**
  * An invoice as a tag. A demo or a test invoice says so in the same tag: a list where a demo invoice reads
  * "Kesildi" alone would be a list that lies.
+ *
+ * <p>An order with no invoice that the channel cancelled or refunded in full needs none, and says so in
+ * place of the status that asks the owner for one — there is no invoice, so no mode to badge either. A part
+ * closed order keeps its status, and so does an issued invoice: that one is warned about, not renamed.</p>
  */
 export function invoiceTag(
-  invoice: { status: InvoiceStatus | null; mode: InvoicingMode } | null,
+  invoice: {
+    status: InvoiceStatus | null;
+    mode: InvoicingMode;
+    closure?: OrderClosure | null;
+  } | null,
   t: TranslateFn,
 ): InvoiceTag | null {
   if (!invoice?.status) return null;
+
+  if (mayBeIssued(invoice.status) && isFullClosure(invoice.closure)) {
+    return {
+      label: t(`invoicing.noInvoiceNeeded.${invoice.closure}`),
+      severity: 'secondary',
+    };
+  }
 
   const status = t(`invoicing.status.${invoice.status}`);
   const mode = invoicingModeTag(invoice.mode, t);
@@ -75,22 +99,85 @@ export function invoiceTag(
 /**
  * It was figured and sent from here — refused or not — so it has figures and a kind to show. An unissuable
  * row stores e-Arşiv only because the column takes a value, and one invoiced elsewhere was never the invoice.
+ *
+ * <p>A held order is either: held after a refusal it still carries what was figured, held after
+ * "unissuable" it carries nothing. The row says which, not a remembered earlier status — so the caller
+ * says whether it carries figures.</p>
  */
-export function isFigured(status: InvoiceStatus | null | undefined): boolean {
+export function isFigured(
+  status: InvoiceStatus | null | undefined,
+  carriesFigures = true,
+): boolean {
+  if (status === 'Deferred') return carriesFigures;
   return !!status && status !== 'Unissuable' && status !== 'InvoicedElsewhere';
+}
+
+/**
+ * An invoice figured — it has lines to show. A list row has only the total, which a figured invoice
+ * never has at nil: nothing to invoice is "unissuable".
+ */
+function carriesFigures(invoice: {
+  total?: number;
+  figures?: { lines: readonly unknown[] };
+}): boolean {
+  return invoice.figures ? invoice.figures.lines.length > 0 : (invoice.total ?? 1) > 0;
 }
 
 /** e-Arşiv or e-Fatura, in words — null for a sale never sent from here, which has no kind to name. */
 export function invoiceKindText(
-  invoice: { status: InvoiceStatus | null; kind: InvoiceKind } | null | undefined,
+  invoice:
+    | {
+        status: InvoiceStatus | null;
+        kind: InvoiceKind;
+        total?: number;
+        figures?: { lines: readonly unknown[] };
+      }
+    | null
+    | undefined,
   t: TranslateFn,
 ): string | null {
-  return invoice && isFigured(invoice.status) ? t(`invoicing.kind.${invoice.kind}`) : null;
+  return invoice && isFigured(invoice.status, carriesFigures(invoice))
+    ? t(`invoicing.kind.${invoice.kind}`)
+    : null;
 }
 
-/** The invoice left its sale without one — PayFlex refused it, or it cannot be invoiced here. */
+/**
+ * The invoice left its sale without one and the owner has something to do — PayFlex refused it, or it
+ * cannot be invoiced here. The lists, the bell and a fiş's badge ask this; an order held for now is not one.
+ */
 export function isUnresolved(status: InvoiceStatus | null | undefined): boolean {
   return status === 'Failed' || status === 'Unissuable';
+}
+
+/**
+ * The order has no invoice and one may still be issued from here: the unresolved, and the held. The issuing
+ * paths of an online order ask this; a fiş never holds an invoice, so its screens keep {@link isUnresolved}.
+ */
+export function mayBeIssued(status: InvoiceStatus | null | undefined): boolean {
+  return isUnresolved(status) || status === 'Deferred';
+}
+
+/** The channel closed the order, all or in part, in words. */
+export function closureText(closure: OrderClosure, t: TranslateFn): string {
+  return t(`invoicing.closure.${closure}`);
+}
+
+/**
+ * The channel closed an order whose invoice stands and the owner has not yet said it is dealt with — the
+ * invoice exists at PayFlex, so a cancellation or refund may want a document the shop writes by hand.
+ */
+export function hasOpenClosure(
+  invoice: {
+    status: InvoiceStatus | null;
+    closure?: OrderClosure | null;
+    closureHandledAt?: string | null;
+  } | null,
+): boolean {
+  return (
+    !!invoice?.closure &&
+    !invoice.closureHandledAt &&
+    (invoice.status === 'Issued' || invoice.status === 'Sent')
+  );
 }
 
 /**

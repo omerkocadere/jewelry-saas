@@ -108,10 +108,14 @@ export class InvoiceList {
 
   protected readonly isCustom = computed(() => this.preset() === 'custom');
 
+  /**
+   * "Kesildi" once: `Sent` and `Issued` read alike, and choosing `Issued` lists both — the server refuses `Sent`
+   * as a filter, so it is not offered.
+   */
   protected readonly statusOptions = computed(() =>
     labelledOptions(
       this.t,
-      ['Issued', 'Sent', 'Pending', 'Failed', 'Unissuable', 'InvoicedElsewhere'] as const,
+      ['Issued', 'Pending', 'Failed', 'Unissuable', 'Deferred', 'InvoicedElsewhere'] as const,
       'invoicing.status',
     ),
   );

@@ -101,6 +101,15 @@ function readingOf({ type, payload, referenceId }: NotificationDto, t: Translate
             ? [['/sales', String(payload.saleDocumentId)]]
             : [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
       };
+    case 'InvoicedOrderClosed':
+      return {
+        title,
+        icon: 'pi pi-exclamation-triangle text-accent-warn',
+        detail: `#${payload.number} · ${t(`invoicing.closure.what.${payload.closure}`)}`,
+        actor: null,
+        // The order's drawer carries the whole warning and the way to clear it.
+        target: [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
+      };
     case 'AutoInvoicingHalted':
       return {
         title,

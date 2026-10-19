@@ -10,6 +10,7 @@ import type { InvoiceOrigin } from './invoiceOrigin';
 import type { InvoiceSourceKind } from './invoiceSourceKind';
 import type { InvoiceStatus } from './invoiceStatus';
 import type { InvoicingMode } from './invoicingMode';
+import type { OrderClosure } from './orderClosure';
 
 export interface InvoiceListItemDto {
   id: number;
@@ -30,4 +31,5 @@ export interface InvoiceListItemDto {
   at: string;
   /** @nullable */
   errorCode: string | null;
+  closure: null | OrderClosure;
 }

@@ -20,4 +20,5 @@ export const NotificationType = {
   VaultTransferCancelled: 'VaultTransferCancelled',
   ComplianceReviewRequested: 'ComplianceReviewRequested',
   ComplianceListUnavailable: 'ComplianceListUnavailable',
+  InvoicedOrderClosed: 'InvoicedOrderClosed',
 } as const;

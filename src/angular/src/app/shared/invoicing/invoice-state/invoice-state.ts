@@ -9,6 +9,7 @@ import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import {
   invoiceKindText,
   invoiceTag,
+  hasOpenClosure,
   isFigured,
   isNeverArrived,
   unissuableReason,
@@ -41,7 +42,10 @@ export class InvoiceState {
    */
   readonly failedHelp = input.required<string>();
 
-  /** The reader may ask PayFlex after the invoice — whoever issues it. */
+  /**
+   * The reader may ask PayFlex after the invoice — whoever issues it — and is told when ikas cancelled or
+   * refunded the order it was issued for.
+   */
   readonly canAct = input(false, { transform: booleanAttribute });
   readonly refreshing = input(false);
   readonly downloading = input(false);
@@ -55,10 +59,23 @@ export class InvoiceState {
   protected readonly statusTag = computed(() => invoiceTag(this.invoice(), this.t));
 
   /** It was figured and sent from here — refused or not — so it has figures and a kind to show. */
-  protected readonly figured = computed(() => isFigured(this.invoice().status));
+  protected readonly figured = computed(() =>
+    isFigured(this.invoice().status, this.invoice().figures.lines.length > 0),
+  );
 
   /** e-Arşiv or e-Fatura, by the rule every list names it by; null for a sale never sent from here. */
   protected readonly kind = computed(() => invoiceKindText(this.invoice(), this.t));
+
+  /**
+   * ikas cancelled or refunded the order after this invoice was issued, and the owner has not yet said it is
+   * dealt with. Only the one who issues is told: the caller projects the button that clears it.
+   */
+  protected readonly closureWarning = computed(() => {
+    const invoice = this.invoice();
+    return this.canAct() && hasOpenClosure(invoice) && invoice.closure
+      ? this.t(`invoicing.closure.what.${invoice.closure}`)
+      : null;
+  });
 
   /** On its way at PayFlex: its number is still to come. */
   protected readonly sent = computed(() => {

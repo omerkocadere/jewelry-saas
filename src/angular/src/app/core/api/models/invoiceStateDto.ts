@@ -10,6 +10,7 @@ import type { InvoiceKind } from './invoiceKind';
 import type { InvoiceOrigin } from './invoiceOrigin';
 import type { InvoiceStatus } from './invoiceStatus';
 import type { InvoicingMode } from './invoicingMode';
+import type { OrderClosure } from './orderClosure';
 
 export interface InvoiceStateDto {
   id: number;
@@ -31,4 +32,7 @@ export interface InvoiceStateDto {
   payFlexCode: string | null;
   /** @nullable */
   errorMessage: string | null;
+  closure: null | OrderClosure;
+  /** @nullable */
+  closureHandledAt: string | null;
 }

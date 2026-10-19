@@ -4,12 +4,14 @@ import localeTr from '@angular/common/locales/tr';
 import type { InvoiceFiguresDto, InvoiceLineDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
+  closureText,
   figureRows,
   invoiceKindText,
   invoiceTag,
   invoicingModeTag,
   isNeverArrived,
   isUnresolved,
+  mayBeIssued,
   percentText,
   saleRefusalReason,
   unissuableReason,
@@ -90,6 +92,68 @@ describe('invoice labels', () => {
     expect(isUnresolved('Pending')).toBe(false);
     expect(isUnresolved(null)).toBe(false);
     expect(isUnresolved(undefined)).toBe(false);
+  });
+
+  it('may still be issued from here when it has no invoice: refused, unissuable or held — and no other', () => {
+    expect(mayBeIssued('Failed')).toBe(true);
+    expect(mayBeIssued('Unissuable')).toBe(true);
+    expect(mayBeIssued('Deferred')).toBe(true);
+    expect(mayBeIssued('Pending')).toBe(false);
+    expect(mayBeIssued('Sent')).toBe(false);
+    expect(mayBeIssued('Issued')).toBe(false);
+    expect(mayBeIssued('InvoicedElsewhere')).toBe(false);
+    expect(mayBeIssued(null)).toBe(false);
+    expect(mayBeIssued(undefined)).toBe(false);
+  });
+
+  it('does not ask the owner anything of a held invoice — it is not unresolved', () => {
+    expect(isUnresolved('Deferred')).toBe(false);
+  });
+
+  it('colours a held invoice quiet grey', () => {
+    expect(invoiceTag({ status: 'Deferred', mode: 'PayFlexLive' }, t)).toEqual({
+      label: '«invoicing.status.Deferred»',
+      severity: 'secondary',
+    });
+  });
+
+  it('says an order cancelled or refunded in full needs no invoice, wherever it has none', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      expect(invoiceTag({ status, mode: 'Simulation', closure: 'Cancelled' }, t)).toEqual({
+        label: '«invoicing.noInvoiceNeeded.Cancelled»',
+        severity: 'secondary',
+      });
+    }
+    expect(
+      invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: 'Refunded' }, t)?.label,
+    ).toBe('«invoicing.noInvoiceNeeded.Refunded»');
+  });
+
+  it('keeps a part-closed order’s status — part of it still needs its invoice — and an issued invoice’s', () => {
+    expect(
+      invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: 'PartiallyRefunded' }, t)?.label,
+    ).toBe('«invoicing.status.Failed»');
+    expect(
+      invoiceTag({ status: 'Issued', mode: 'PayFlexLive', closure: 'Cancelled' }, t)?.label,
+    ).toBe('«invoicing.status.Issued»');
+    expect(invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: null }, t)?.label).toBe(
+      '«invoicing.status.Failed»',
+    );
+  });
+
+  it('names a closure in words', () => {
+    expect(closureText('PartiallyRefunded', t)).toBe('«invoicing.closure.PartiallyRefunded»');
+  });
+
+  it('names the kind of a held invoice only while it carries figures', () => {
+    expect(invoiceKindText({ status: 'Deferred', kind: 'EArchive', total: 100 }, t)).toBe(
+      '«invoicing.kind.EArchive»',
+    );
+    // Held after "unissuable": nothing was figured, and the kind is the column's filler.
+    expect(invoiceKindText({ status: 'Deferred', kind: 'EArchive', total: 0 }, t)).toBeNull();
+    expect(
+      invoiceKindText({ status: 'Deferred', kind: 'EArchive', figures: { lines: [] } }, t),
+    ).toBeNull();
   });
 
   it('names the kind of an invoice sent from here — refused or not — and of nothing else', () => {

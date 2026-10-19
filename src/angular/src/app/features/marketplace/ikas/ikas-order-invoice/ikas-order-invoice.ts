@@ -2,7 +2,12 @@ import { Component, computed, input } from '@angular/core';
 import type { IkasOrderDetailDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InvoiceFigures } from '@shared/invoicing/invoice-figures/invoice-figures';
-import { invoicingModeTag, isUnresolved } from '@shared/invoicing/invoice-labels';
+import {
+  hasOpenClosure,
+  invoicingModeTag,
+  isUnresolved,
+  mayBeIssued,
+} from '@shared/invoicing/invoice-labels';
 import { InvoiceState } from '@shared/invoicing/invoice-state/invoice-state';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
@@ -40,7 +45,26 @@ export class IkasOrderInvoice {
 
   /** Ours left the order without an invoice: the owner retries it, or says it was invoiced elsewhere. */
   protected readonly canMarkElsewhere = computed(
+    () => this.invoicing().isOwner() && mayBeIssued(this.invoice()?.status),
+  );
+
+  /** Refused or unissuable: the owner may stop it being asked after, for now. A held order is already so. */
+  protected readonly canDefer = computed(
     () => this.invoicing().isOwner() && isUnresolved(this.invoice()?.status),
+  );
+
+  /** The order was cancelled or refunded in ikas after its invoice was issued: the owner says when it is dealt with. */
+  protected readonly canHandleClosure = computed(
+    () => this.invoicing().isOwner() && hasOpenClosure(this.invoice()),
+  );
+
+  /** Any button of the order's own for the invoice card's row of actions. */
+  protected readonly hasExtraActions = computed(
+    () =>
+      this.canMarkElsewhere() ||
+      this.canDefer() ||
+      this.canHandleClosure() ||
+      this.canUndoElsewhere(),
   );
 
   /**

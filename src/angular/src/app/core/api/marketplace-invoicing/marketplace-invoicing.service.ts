@@ -13,8 +13,10 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  GetClosedOrderInvoicesParams,
   GetUnresolvedOrderInvoicesParams,
   InvoicingSettingsDto,
+  PaginatedListOfClosedOrderInvoiceDto,
   PaginatedListOfUnresolvedOrderInvoiceDto,
   SetInvoiceAutoIssueCommand,
 } from '../models';
@@ -170,6 +172,50 @@ export class MarketplaceInvoicingService {
     }
 
     return this.http.get<TData>(`/api/marketplace/invoicing/unresolved`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The "İptal / İade" list: invoices still to be answered for, in the shop's current mode — newest closure first, until the owner presses "Hallettim".
+   * @summary List the online orders ikas cancelled or refunded after their invoice was sent
+   */
+  getClosedOrderInvoices<TData = PaginatedListOfClosedOrderInvoiceDto>(
+    params?: GetClosedOrderInvoicesParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getClosedOrderInvoices<TData = PaginatedListOfClosedOrderInvoiceDto>(
+    params?: GetClosedOrderInvoicesParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getClosedOrderInvoices<TData = PaginatedListOfClosedOrderInvoiceDto>(
+    params?: GetClosedOrderInvoicesParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getClosedOrderInvoices<TData = PaginatedListOfClosedOrderInvoiceDto>(
+    params?: GetClosedOrderInvoicesParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/marketplace/invoicing/closed`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/marketplace/invoicing/closed`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/marketplace/invoicing/closed`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

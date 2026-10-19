@@ -8,7 +8,7 @@ import { problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { isUnresolved } from '@shared/invoicing/invoice-labels';
+import { hasOpenClosure, isUnresolved, mayBeIssued } from '@shared/invoicing/invoice-labels';
 import { finalize, lastValueFrom } from 'rxjs';
 
 /** Everything the order drawer shows and does about the order's invoice from KuyumSmart. */
@@ -22,12 +22,14 @@ export interface OrderInvoicing {
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
   readonly previewRefusal: Signal<string | null>;
-  /** An invoice may still come from here, for the owner: ikas has none, and ours is absent or was refused. */
+  /** An invoice may still come from here, for the owner: ikas has none, and ours is absent, refused or held. */
   readonly issuable: Signal<boolean>;
   /** The button may be offered: the owner, an order with no invoice anywhere (or ours refused), a preview in hand. */
   readonly canIssue: Signal<boolean>;
   readonly refreshing: Signal<boolean>;
   readonly downloading: Signal<boolean>;
+  /** The owner's "Hallettim" is on its way. */
+  readonly handlingClosure: Signal<boolean>;
   issue(): void;
   refresh(): Promise<void>;
   download(): Promise<void>;
@@ -35,6 +37,10 @@ export interface OrderInvoicing {
   markInvoicedElsewhere(): void;
   /** That mark was a mistake: back on the list, refused or unissuable as it was. */
   undoInvoicedElsewhere(): void;
+  /** The owner holds an order left without an invoice: off the list, out of the automatic run, issuable by hand. */
+  defer(): void;
+  /** The owner has dealt with a cancellation or refund of an invoiced order; the warning goes. */
+  handleClosure(): void;
 }
 
 /**
@@ -64,12 +70,12 @@ export function injectOrderInvoicing(
 
   const invoice = computed(() => order()?.invoice ?? null);
 
-  /** An invoice could still be issued here — ikas has none, and ours is absent or was refused. */
+  /** An invoice could still be issued here — ikas has none, and ours is absent, refused or held. */
   const issuable = computed(() => {
     const current = order();
     const ours = invoice();
     return (
-      isOwner() && !!current && current.invoices.length === 0 && (!ours || isUnresolved(ours.status))
+      isOwner() && !!current && current.invoices.length === 0 && (!ours || mayBeIssued(ours.status))
     );
   });
 
@@ -93,6 +99,7 @@ export function injectOrderInvoicing(
 
   const refreshing = signal(false);
   const downloading = signal(false);
+  const handlingClosure = signal(false);
 
   return {
     isOwner,
@@ -104,6 +111,7 @@ export function injectOrderInvoicing(
     canIssue: computed(() => issuable() && previewResource.hasValue()),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),
+    handlingClosure: handlingClosure.asReadonly(),
 
     issue(): void {
       const current = order();
@@ -136,7 +144,7 @@ export function injectOrderInvoicing(
 
     markInvoicedElsewhere(): void {
       const current = order();
-      if (!current || !isUnresolved(invoice()?.status)) return;
+      if (!current || !mayBeIssued(invoice()?.status)) return;
 
       confirm.confirmAction(
         () => api.markIkasOrderInvoicedElsewhere(current.id).pipe(finalize(changed)),
@@ -148,6 +156,34 @@ export function injectOrderInvoicing(
           acceptLabel: t('invoicing.elsewhere.button'),
           acceptIcon: 'pi pi-check-square',
         },
+      );
+    },
+
+    // Asked first, though "Faturayı kes" takes it back: the order leaves the list and the automatic run, and the
+    // owner should know both before the row says "Şimdilik kesme". Read again whatever the answer, like the mark: a
+    // 409 (it was issued or marked from another tab) leaves a drawer that no longer says what is.
+    defer(): void {
+      const current = order();
+      if (!current || !isUnresolved(invoice()?.status)) return;
+
+      confirm.confirmAction(() => api.deferIkasOrderInvoice(current.id).pipe(finalize(changed)), {
+        header: t('invoicing.defer.title', { number: current.orderNumber }),
+        message: t('invoicing.defer.message'),
+        successMessage: t('invoicing.defer.done'),
+        severity: 'info',
+        acceptLabel: t('invoicing.defer.button'),
+        acceptIcon: 'pi pi-pause',
+      });
+    },
+
+    // Not asked: it hides a warning and nothing else, and the owner pressed it to be rid of it. Read again whatever
+    // the answer — a 409 means it was handled from another tab, which the drawer should then say.
+    handleClosure(): void {
+      const current = order();
+      if (!current || handlingClosure() || !hasOpenClosure(invoice())) return;
+
+      void runBusy(handlingClosure, () =>
+        lastValueFrom(api.handleIkasOrderClosure(current.id)).finally(changed),
       );
     },
 

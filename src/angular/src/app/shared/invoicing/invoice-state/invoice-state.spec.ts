@@ -49,6 +49,8 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
     errorCode: null,
     payFlexCode: null,
     errorMessage: null,
+    closure: null,
+    closureHandledAt: null,
     ...over,
   };
 }
@@ -129,6 +131,31 @@ describe('InvoiceState', () => {
     expect(el.textContent).not.toContain('1050-SenderUnit');
     expect(el.textContent).toContain('help');
     expect(el.textContent).toContain('invoicing.accountHelp');
+  });
+
+  it('draws the figures of an order held after a refusal, and none for one held as unissuable', () => {
+    const line = { kind: 'Goods', name: 'Ring', amount: 100, vatPercent: 20, vat: 20 } as const;
+    const figures = { ...invoice().figures, total: 120, lines: [line] };
+
+    expect(
+      render({ status: 'Deferred', figures }).el.querySelector('app-invoice-figures'),
+    ).not.toBeNull();
+    expect(render({ status: 'Deferred' }).el.querySelector('app-invoice-figures')).toBeNull();
+  });
+
+  it('warns whoever may act that ikas closed an order whose invoice stands — until it is dealt with', () => {
+    const open = render({ status: 'Issued', closure: 'PartiallyRefunded' });
+    expect(open.el.textContent).toContain('invoicing.closure.warning');
+
+    const handled = render({
+      status: 'Issued',
+      closure: 'PartiallyRefunded',
+      closureHandledAt: '2026-10-20T10:00:00Z',
+    });
+    expect(handled.el.textContent).not.toContain('invoicing.closure.warning');
+
+    const reader = render({ status: 'Issued', closure: 'PartiallyRefunded' }, false);
+    expect(reader.el.textContent).not.toContain('invoicing.closure.warning');
   });
 
   it('names no code PayFlex never gave', () => {

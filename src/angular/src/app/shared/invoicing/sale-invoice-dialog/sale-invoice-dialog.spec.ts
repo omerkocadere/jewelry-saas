@@ -82,6 +82,8 @@ const invoice = (over: Partial<InvoiceStateDto> = {}): InvoiceStateDto => ({
   errorCode: null,
   payFlexCode: null,
   errorMessage: null,
+  closure: null,
+  closureHandledAt: null,
   ...over,
 });
 

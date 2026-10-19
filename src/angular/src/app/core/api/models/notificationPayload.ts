@@ -8,6 +8,7 @@
 import type { NotificationPayloadAutoInvoicingHaltedPayload } from './notificationPayloadAutoInvoicingHaltedPayload';
 import type { NotificationPayloadComplianceListUnavailablePayload } from './notificationPayloadComplianceListUnavailablePayload';
 import type { NotificationPayloadComplianceReviewPayload } from './notificationPayloadComplianceReviewPayload';
+import type { NotificationPayloadInvoicedOrderClosedPayload } from './notificationPayloadInvoicedOrderClosedPayload';
 import type { NotificationPayloadInvoiceNotIssuedPayload } from './notificationPayloadInvoiceNotIssuedPayload';
 import type { NotificationPayloadTransferNotificationPayload } from './notificationPayloadTransferNotificationPayload';
 import type { NotificationPayloadVaultTransferNotificationPayload } from './notificationPayloadVaultTransferNotificationPayload';
@@ -18,4 +19,5 @@ export type NotificationPayload =
   | NotificationPayloadInvoiceNotIssuedPayload
   | NotificationPayloadAutoInvoicingHaltedPayload
   | NotificationPayloadComplianceReviewPayload
-  | NotificationPayloadComplianceListUnavailablePayload;
+  | NotificationPayloadComplianceListUnavailablePayload
+  | NotificationPayloadInvoicedOrderClosedPayload;

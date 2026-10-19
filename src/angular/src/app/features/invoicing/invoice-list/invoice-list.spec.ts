@@ -70,8 +70,21 @@ describe('InvoiceList', () => {
       await vi.advanceTimersByTimeAsync(600);
       fixture.detectChanges();
     };
-    return { filters, settle };
+    const component = fixture.componentInstance as unknown as {
+      statusOptions: () => { value: string }[];
+    };
+    return { filters, settle, options: component.statusOptions().map((o) => o.value) };
   }
+
+  it('offers one "Kesildi" — sent and issued are the same to the owner — and the held orders', async () => {
+    const { options } = await render();
+
+    expect(options).toContain('Issued');
+    expect(options).toContain('Deferred');
+    // The server refuses `Sent`: choosing Issued already lists both.
+    expect(options).not.toContain('Sent');
+    expect(options.filter((status) => status === 'Issued')).toHaveLength(1);
+  });
 
   it('reads both kinds until one is picked, then asks for that kind alone — and for both again once cleared', async () => {
     const { filters, settle } = await render();

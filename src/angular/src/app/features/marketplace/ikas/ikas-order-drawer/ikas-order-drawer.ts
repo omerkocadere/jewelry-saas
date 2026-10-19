@@ -14,7 +14,7 @@ import {
   injectModalHistory,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { invoiceTag, isUnresolved } from '@shared/invoicing/invoice-labels';
+import { invoiceTag, mayBeIssued } from '@shared/invoicing/invoice-labels';
 import { PhonePipe } from '@shared/phone';
 import { LoadError } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
@@ -139,7 +139,7 @@ export class IkasOrderDrawer {
 
   /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
   protected readonly issueLabel = computed(() => {
-    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('invoicing.retryIssue');
+    if (mayBeIssued(this.invoicing.invoice()?.status)) return this.t('invoicing.retryIssue');
     const mode = this.invoicing.preview()?.mode ?? 'Simulation';
     return this.t(`invoicing.issue.action.${mode}`);
   });

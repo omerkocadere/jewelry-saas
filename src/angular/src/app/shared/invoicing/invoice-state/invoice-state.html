@@ -80,6 +80,14 @@
     }
   }
 
+  <!-- The invoice stands at PayFlex, but the sale it was for does not: a cancellation or a refund may want a
+       document, and which one is the accountant's to say. -->
+  @if (closureWarning(); as what) {
+    <p-message severity="warn" size="small">{{
+      t('invoicing.closure.warning', { what })
+    }}</p-message>
+  }
+
   @if (hasActions()) {
     <div class="flex flex-wrap gap-2">
       @if (hasFile()) {

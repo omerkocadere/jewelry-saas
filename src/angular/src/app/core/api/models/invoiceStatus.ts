@@ -15,4 +15,5 @@ export const InvoiceStatus = {
   Failed: 'Failed',
   Unissuable: 'Unissuable',
   InvoicedElsewhere: 'InvoicedElsewhere',
+  Deferred: 'Deferred',
 } as const;
