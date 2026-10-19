@@ -10,7 +10,9 @@ using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.DeferOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.GetClosedOrderInvoices;
 using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
+using KuyumSmart.Application.Marketplace.Invoicing.HandleOrderClosure;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
@@ -1785,10 +1787,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         FakeCurrentUser shop,
         string orderId,
         InvoicingMode mode = InvoicingMode.PayFlexTest,
-        DateTimeOffset? attemptedAt = null
+        DateTimeOffset? attemptedAt = null,
+        string number = "4346"
     ) =>
         Invoice.Claim(
-            InvoiceSource.Order(shop.TenantId!.Value, MarketplaceChannel.Ikas, orderId, "4346"),
+            InvoiceSource.Order(shop.TenantId!.Value, MarketplaceChannel.Ikas, orderId, number),
             mode,
             new InvoiceAttempt(
                 InvoiceKind.EArchive,
@@ -2054,6 +2057,262 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         Assert.False(result.IsValid);
+    }
+
+    // ── "İptal / İade" and "Hallettim", and the filters of both tabs ─────────────────────────────────────────────
+
+    /// <summary>An order invoice delivered under a number, and the channel's word that it closed the order at <paramref name="closedAt"/>.</summary>
+    private static Invoice ClosedRow(
+        FakeCurrentUser shop,
+        string orderId,
+        string number,
+        OrderClosure closure,
+        DateTimeOffset closedAt,
+        InvoicingMode mode = InvoicingMode.PayFlexTest
+    )
+    {
+        var invoice = Delivered(OrderRow(shop, orderId, mode, number: number));
+        invoice.RecordClosure(closure, closedAt);
+        return invoice;
+    }
+
+    private static async Task<PaginatedList<ClosedOrderInvoiceDto>> ClosedAsync(
+        ApplicationDbContext db,
+        FakeCurrentUser shop,
+        GetClosedOrderInvoicesQuery? query = null
+    ) =>
+        (
+            await new GetClosedOrderInvoicesQueryHandler(db, shop).Handle(
+                query ?? new GetClosedOrderInvoicesQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+
+    private static Task<Result<InvoiceStateDto>> HandleClosureAsync(
+        ApplicationDbContext db,
+        FakeCurrentUser shop,
+        string orderId
+    )
+    {
+        var ikas = new FakeIkas();
+        return new HandleOrderClosureCommandHandler(
+            Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
+            db,
+            shop,
+            new FixedTimeProvider(Now)
+        ).Handle(new HandleOrderClosureCommand(orderId), CancellationToken.None);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheClosedTab_ListsUnhandledIssuedInvoices_UntilHallettim()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+
+        // The refund of an issued invoice is the owner's to answer for; the cancellation of a refused one is not — there is
+        // no invoice at GİB for it to contradict.
+        var refused = OrderRow(shop, "refused", number: "1430");
+        refused.MarkFailed("1200", "Alıcı hatalı");
+        refused.RecordClosure(OrderClosure.Cancelled, Now);
+        await SeedAsync(ClosedRow(shop, "refunded", "4346", OrderClosure.Refunded, Now), refused);
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var row = Assert.Single((await ClosedAsync(db, shop)).Items);
+            Assert.Equal(("refunded", "4346", OrderClosure.Refunded), (row.OrderId, row.OrderNumber, row.Closure));
+            Assert.Equal(
+                (InvoiceStatus.Issued, "KGA2026000000001", Now),
+                (row.Status, row.InvoiceNumber, row.NoticedAt)
+            );
+            Assert.Equal(10_000m, row.Total);
+
+            var handled = await HandleClosureAsync(db, shop, "refunded");
+            Assert.Equal(Now, handled.Value.ClosureHandledAt);
+        }
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Empty((await ClosedAsync(db, shop)).Items);
+            Assert.Equal(InvoicingErrors.NoClosureToHandle, (await HandleClosureAsync(db, shop, "refunded")).Error);
+            Assert.Equal(InvoicingErrors.NoClosureToHandle, (await HandleClosureAsync(db, shop, "refused")).Error);
+            Assert.Equal(InvoicingErrors.NotInvoiced, (await HandleClosureAsync(db, shop, "unknown")).Error);
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task TheClosedTab_NarrowsByKindPeriodAndNumber()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+
+        // 01:30 on the 30th in Istanbul is still the 29th in UTC: the period is the shop's days.
+        var thirtieth = new DateTimeOffset(2026, 9, 29, 22, 30, 0, TimeSpan.Zero);
+        await SeedAsync(
+            ClosedRow(shop, "a", "4346", OrderClosure.Refunded, thirtieth),
+            ClosedRow(
+                shop,
+                "b",
+                "1430",
+                OrderClosure.Cancelled,
+                new DateTimeOffset(2026, 10, 2, 9, 0, 0, TimeSpan.Zero)
+            ),
+            ClosedRow(
+                shop,
+                "c",
+                "4399",
+                OrderClosure.PartiallyRefunded,
+                new DateTimeOffset(2026, 10, 5, 9, 0, 0, TimeSpan.Zero)
+            )
+        );
+
+        await using var db = fixture.CreateContext(shop);
+
+        // Newest closure first.
+        Assert.Equal(["c", "b", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery()));
+
+        Assert.Equal(["b"], await OrdersOf(new GetClosedOrderInvoicesQuery { Closure = OrderClosure.Cancelled }));
+        Assert.Equal(["c", "b"], await OrdersOf(new GetClosedOrderInvoicesQuery { From = new DateOnly(2026, 10, 1) }));
+        Assert.Equal(["a"], await OrdersOf(new GetClosedOrderInvoicesQuery { To = new DateOnly(2026, 9, 30) }));
+        Assert.Equal(
+            ["a"],
+            await OrdersOf(
+                new GetClosedOrderInvoicesQuery { From = new DateOnly(2026, 9, 30), To = new DateOnly(2026, 9, 30) }
+            )
+        );
+        Assert.Empty(
+            await OrdersOf(
+                new GetClosedOrderInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) }
+            )
+        );
+
+        // A prefix of the order number, not any part of it: 43 finds 4346 and 4399, never 1430, and 46 finds nothing.
+        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "43" }));
+        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "  43 " }));
+        Assert.Empty(await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "46" }));
+
+        Assert.Equal(
+            ["a"],
+            await OrdersOf(
+                new GetClosedOrderInvoicesQuery
+                {
+                    Closure = OrderClosure.Refunded,
+                    Search = "43",
+                    To = new DateOnly(2026, 10, 1),
+                }
+            )
+        );
+
+        async Task<string[]> OrdersOf(GetClosedOrderInvoicesQuery query) =>
+            [.. (await ClosedAsync(db, shop, query)).Items.Select(r => r.OrderId)];
+    }
+
+    [RequiresDockerFact]
+    public async Task TheClosedTab_ReadsTheRowsThatStandInTheShopsMode()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+        await SeedAsync(
+            // A demo's invoice is nothing once the shop invoices for real: its closure is no one's to answer for.
+            ClosedRow(shop, "demo", "1", OrderClosure.Cancelled, Now, InvoicingMode.Simulation),
+            // A live invoice is a legal document in every mode.
+            ClosedRow(shop, "live", "2", OrderClosure.Refunded, Now, InvoicingMode.PayFlexLive),
+            // The order has both: its real invoice alone stands for it, once.
+            ClosedRow(shop, "both", "3", OrderClosure.Refunded, Now),
+            ClosedRow(shop, "both", "3", OrderClosure.Refunded, Now, InvoicingMode.PayFlexLive)
+        );
+
+        await using var db = fixture.CreateContext(shop);
+        var rows = (await ClosedAsync(db, shop)).Items;
+
+        Assert.Equal(["both", "live"], rows.Select(r => r.OrderId).Order());
+    }
+
+    [RequiresDockerFact]
+    public async Task KesilemeyenlerNarrowsByStatusPeriodAndNumber()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+
+        var thirtieth = new DateTimeOffset(2026, 9, 29, 22, 30, 0, TimeSpan.Zero);
+        var refused = OrderRow(shop, "a", attemptedAt: thirtieth, number: "4346");
+        refused.MarkFailed("1200", "Alıcı hatalı");
+        await SeedAsync(
+            refused,
+            Unissuable(shop, "b", "1430", new DateTimeOffset(2026, 10, 2, 9, 0, 0, TimeSpan.Zero)),
+            Unissuable(shop, "c", "4399", new DateTimeOffset(2026, 10, 5, 9, 0, 0, TimeSpan.Zero))
+        );
+
+        await using var db = fixture.CreateContext(shop);
+
+        Assert.Equal(["a", "b", "c"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery()));
+
+        Assert.Equal(["a"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Status = InvoiceStatus.Failed }));
+        Assert.Equal(
+            ["b", "c"],
+            await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Status = InvoiceStatus.Unissuable })
+        );
+        Assert.Equal(
+            ["b", "c"],
+            await OrdersOf(new GetUnresolvedOrderInvoicesQuery { From = new DateOnly(2026, 10, 1) })
+        );
+        Assert.Equal(["a"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery { To = new DateOnly(2026, 9, 30) }));
+        Assert.Empty(
+            await OrdersOf(
+                new GetUnresolvedOrderInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) }
+            )
+        );
+        Assert.Equal(["a", "c"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Search = "43" }));
+        Assert.Empty(await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Search = "46" }));
+        Assert.Equal(
+            ["c"],
+            await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Status = InvoiceStatus.Unissuable, Search = "43" })
+        );
+
+        async Task<string[]> OrdersOf(GetUnresolvedOrderInvoicesQuery query) =>
+            [
+                .. (await new GetUnresolvedOrderInvoicesQueryHandler(db, shop).Handle(query, CancellationToken.None))
+                    .Value.Items.Select(r => r.OrderId)
+                    .Order(),
+            ];
+
+        static Invoice Unissuable(FakeCurrentUser forShop, string orderId, string number, DateTimeOffset at) =>
+            Invoice.Unissuable(
+                InvoiceSource.Order(forShop.TenantId!.Value, MarketplaceChannel.Ikas, orderId, number),
+                InvoicingMode.PayFlexTest,
+                InvoiceOrigin.Automatic,
+                InvoicingErrors.NothingToInvoice,
+                at
+            );
+    }
+
+    [Fact]
+    public void KesilemeyenlerAsksOnlyForTheStatusesItHolds()
+    {
+        var validator = new GetUnresolvedOrderInvoicesQueryValidator(new FakeLocalizer());
+
+        foreach (var status in Enum.GetValues<InvoiceStatus>())
+        {
+            var held = status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
+            Assert.Equal(held, validator.Validate(new GetUnresolvedOrderInvoicesQuery { Status = status }).IsValid);
+        }
+
+        Assert.True(validator.Validate(new GetUnresolvedOrderInvoicesQuery()).IsValid);
+    }
+
+    [Fact]
+    public void BothTabsRefuseABackwardsPeriodAndANumberLongerThanAnyHas()
+    {
+        var from = new DateOnly(2026, 10, 2);
+        var to = new DateOnly(2026, 10, 1);
+        var tooLong = new string('4', 65);
+
+        var unresolved = new GetUnresolvedOrderInvoicesQueryValidator(new FakeLocalizer());
+        Assert.False(unresolved.Validate(new GetUnresolvedOrderInvoicesQuery { From = from, To = to }).IsValid);
+        Assert.False(unresolved.Validate(new GetUnresolvedOrderInvoicesQuery { Search = tooLong }).IsValid);
+
+        var closed = new GetClosedOrderInvoicesQueryValidator(new FakeLocalizer());
+        Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { From = from, To = to }).IsValid);
+        Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { Search = tooLong }).IsValid);
+        Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { Closure = (OrderClosure)99 }).IsValid);
+        Assert.True(
+            closed.Validate(new GetClosedOrderInvoicesQuery { Closure = OrderClosure.Refunded, Search = "43" }).IsValid
+        );
     }
 
     // ── A fiş's invoice: the same issuer, another source ──────────────────────────────────────────────────────────

@@ -182,6 +182,12 @@ public static class InvoicingErrors
         "Only an order left without an invoice can be held."
     );
 
+    /// <summary>"Hallettim" is for an order ikas cancelled or refunded whose sent invoice is still to be answered for, and no other.</summary>
+    public static readonly Error NoClosureToHandle = Error.Conflict(
+        "Invoicing.Order.NoClosureToHandle",
+        "This order has no cancellation or refund warning to close."
+    );
+
     /// <summary>Only an order marked as invoiced elsewhere has that mark to take back.</summary>
     public static readonly Error NotInvoicedElsewhere = Error.Conflict(
         "Invoicing.Order.NotInvoicedElsewhere",

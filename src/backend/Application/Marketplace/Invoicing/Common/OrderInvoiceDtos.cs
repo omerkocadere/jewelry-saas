@@ -30,3 +30,21 @@ public sealed record UnresolvedOrderInvoiceDto(
     decimal Total,
     DateTimeOffset At
 );
+
+/// <summary>An online order ikas cancelled or refunded after its invoice was sent — the owner still answers for the invoice.</summary>
+/// <param name="OrderId">ikas's id — the drawer opens with it.</param>
+/// <param name="Status">Sent (still being delivered) or Issued.</param>
+/// <param name="InvoiceNumber">The invoice's number, once PayFlex has given it.</param>
+/// <param name="Closure">What ikas says became of the order, all of it or part.</param>
+/// <param name="NoticedAt">When the closure was noticed here — the one recorded now.</param>
+/// <param name="Total">What the invoice came to.</param>
+public sealed record ClosedOrderInvoiceDto(
+    int Id,
+    string OrderId,
+    string OrderNumber,
+    InvoiceStatus Status,
+    string? InvoiceNumber,
+    OrderClosure Closure,
+    DateTimeOffset NoticedAt,
+    decimal Total
+);

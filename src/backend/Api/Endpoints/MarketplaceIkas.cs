@@ -11,6 +11,7 @@ using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 using KuyumSmart.Application.Marketplace.Invoicing.DeferOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
+using KuyumSmart.Application.Marketplace.Invoicing.HandleOrderClosure;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
@@ -100,6 +101,13 @@ public class MarketplaceIkas : IEndpointGroup
 
         owner
             .MapPost(DeferIkasOrderInvoice, "orders/{orderId}/invoice/defer")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapPost(HandleIkasOrderClosure, "orders/{orderId}/invoice/closure/handled")
             .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -221,6 +229,14 @@ public class MarketplaceIkas : IEndpointGroup
     internal static async Task<IResult> DeferIkasOrderInvoice(ISender sender, string orderId)
     {
         var result = await sender.Send(new DeferOrderInvoiceCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Close the cancellation or refund warning of an ikas order</summary>
+    /// <remarks>For "Hallettim": the owner answered for the invoice ikas's cancellation or refund left standing — a credit note, or nothing to do. Takes the order off the "İptal / İade" list; the invoice itself is not touched.</remarks>
+    internal static async Task<IResult> HandleIkasOrderClosure(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new HandleOrderClosureCommand(orderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

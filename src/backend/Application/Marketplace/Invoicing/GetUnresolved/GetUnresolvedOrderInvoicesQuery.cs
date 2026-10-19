@@ -13,7 +13,20 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 public sealed record GetUnresolvedOrderInvoicesQuery
     : QueryParamsBase,
         IQuery<PaginatedList<UnresolvedOrderInvoiceDto>>,
-        ITenantScoped;
+        ITenantScoped
+{
+    /// <summary>Refused by PayFlex (<see cref="InvoiceStatus.Failed"/>) or not invoiceable here (<see cref="InvoiceStatus.Unissuable"/>); left null both are read.</summary>
+    public InvoiceStatus? Status { get; init; }
+
+    /// <summary>First day, by when the order was last tried — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
+    public DateOnly? From { get; init; }
+
+    /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
+    public DateOnly? To { get; init; }
+
+    /// <summary>The start of an order's number, as the shop reads it.</summary>
+    public string? Search { get; init; }
+}
 
 internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetUnresolvedOrderInvoicesQuery, PaginatedList<UnresolvedOrderInvoiceDto>>
@@ -25,6 +38,11 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
     {
         var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
+        // Days in, instants out, cut at the shop's midnight as GetInvoicesQuery does. The validator keeps both ends
+        // inside the calendar, so the day after never overflows.
+        var fromUtc = request.From?.AtShopMidnight();
+        var toExclusiveUtc = request.To?.AddDays(1).AtShopMidnight();
+
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
         // Orders only: a fiş left without an invoice is seen on the fiş, and the rows here open an order's drawer.
         var invoices = context.Invoices.AsNoTracking();
@@ -32,6 +50,11 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
         return await invoices
             .Where(i => i.ExternalOrderId != null && i.Mode == mode)
             .Where(i => i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable)
+            .WhereIf(request.Status, i => i.Status == request.Status!.Value)
+            // By when it was last tried, the day GetInvoicesQuery files an attempt under.
+            .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
+            .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
+            .WithNumberStartingWith(request.Search)
             // The channel cancelled or refunded the whole order: there is nothing left to invoice, so it needs no answer.
             // An order closed in part still has lines that stand, and stays.
             .Where(i => i.ChannelClosure == null || !OrderClosures.Full.Contains(i.ChannelClosure.Value))
