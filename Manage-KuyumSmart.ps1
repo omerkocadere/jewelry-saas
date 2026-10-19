@@ -57,7 +57,7 @@
     Also brings up the local Aspire Dashboard (docker-compose.observability.yml) and points the backend at it.
 #>
 
-# The tabs run in pwsh, and this script leans on PowerShell 7 and .NET 10 (Process.Kill with the process tree).
+# The tabs run in pwsh, and this script leans on PowerShell 7 (ConvertFrom-Json -AsHashtable, -SkipHttpErrorCheck).
 #Requires -Version 7.0
 param(
     [ValidateSet("Local", "Phone", "Prod", "Migrate", "PublishTest", "PublishProd", "Cleanup")]
@@ -114,16 +114,24 @@ function Write-BoxBottom {
     Write-Host ("  ╰" + ("─" * ($boxWidth - 2)) + "╯") -ForegroundColor $Color
 }
 
+# Text/colour pairs written on the current line, no newline; returns how many characters that was. The one place that
+# knows how a pair list is laid out: boxes, report lines and the live line all go through it.
+function Write-Segments {
+    param([string[]]$Parts)
+    $length = 0
+    for ($i = 0; $i -lt $Parts.Count; $i += 2) {
+        Write-Host $Parts[$i] -ForegroundColor $Parts[$i + 1] -NoNewline
+        $length += $Parts[$i].Length
+    }
+    $length
+}
+
 # One row of a box, from text/colour pairs: Write-BoxRow -Border Red -Parts "1  ", "White", "PROD", "Red"
 function Write-BoxRow {
     param([string]$Border = "DarkGray", [string[]]$Parts = @())
-    $text = ""
     Write-Host "  │ " -ForegroundColor $Border -NoNewline
-    for ($i = 0; $i -lt $Parts.Count; $i += 2) {
-        Write-Host $Parts[$i] -ForegroundColor $Parts[$i + 1] -NoNewline
-        $text += $Parts[$i]
-    }
-    Write-Host (" " * [Math]::Max(0, $boxWidth - 4 - $text.Length)) -NoNewline
+    $length = Write-Segments $Parts
+    Write-Host (" " * [Math]::Max(0, $boxWidth - 4 - $length)) -NoNewline
     Write-Host " │" -ForegroundColor $Border
 }
 
@@ -138,9 +146,8 @@ function Write-Step {
 function Write-Parts {
     param([string[]]$Parts)
     Write-Host "  " -NoNewline
-    for ($i = 0; $i -lt $Parts.Count; $i += 2) {
-        Write-Host $Parts[$i] -ForegroundColor $Parts[$i + 1] -NoNewline:($i + 2 -lt $Parts.Count)
-    }
+    [void](Write-Segments $Parts)
+    Write-Host ""
 }
 
 # A label and a path: the folders recede, the last part — the thing to pick up — stands out.
@@ -149,16 +156,21 @@ function Write-LabeledPath {
     Write-Parts "    ", "Gray", $Label, "Gray", ((Split-Path $Path -Parent) + "\"), "DarkGray", (Split-Path $Path -Leaf), $LeafColor
 }
 
-$script:menuLoop = $false
 $script:lastExit = 0
-$script:launch = $null   # what 1-3 started from the menu, while it runs: its parts, for S and K
+$script:launchParts = $null   # what 1-3 started from the menu, while it runs: the parts S reports on
+$script:canCancel = -not [Console]::IsInputRedirected   # Esc can only be read from a keyboard
+$clearWords = "clr", "cls", "clear"
+
+# What ends an action and sends control back to the menu loop.
+class MenuAbort : System.Exception { }
 
 # Whatever ended — an action done, a refusal, an error — a menu this script shows is asked again: the next choice is one
 # number away, so there is no "Enter to close". Run with -Mode, the one run is all there is.
 function Exit-Script {
     param([int]$Code)
     $script:lastExit = $Code
-    if ($script:menuLoop) { throw "KuyumSmart.BackToMenu" }
+    Write-Host ""
+    if ($script:menuLoop) { throw [MenuAbort]::new() }
     if ($ownWindow) { Read-Host "  Kapatmak için Enter" | Out-Null }
     exit $Code
 }
@@ -167,7 +179,6 @@ function Stop-WithError {
     param([string[]]$Lines)
     Write-Host ""
     foreach ($line in $Lines) { Write-Host "  $line" -ForegroundColor Red }
-    Write-Host ""
     Exit-Script 1
 }
 
@@ -198,22 +209,25 @@ function Show-Menu {
 }
 
 # The mode chosen, or $null for Q. The first time the menu is drawn and Enter means 1; asked again after an action it is
-# not drawn over the result above it — M (or Enter) draws it — and Enter starts nothing. While something started by 1-3 is
-# running, S and K answer "Status" and "CloseAll" for the caller.
+# not drawn over the result above it — M (or Enter) draws it — and Enter starts nothing. S (status of what 1-3 started)
+# and K (close the tabs this window opened) are answered here, and offered only while there is something to show or close.
 function Read-Mode {
     param([switch]$Again)
     if (-not $Again) { Show-Menu }
     while ($true) {
-        $running = if ($Again -and $script:launch) { " · S = durum · K = hepsini kapat" } else { "" }
+        $keys = @()
+        if ($script:launchParts) { $keys += "S = durum" }
+        if ($script:started.Count -gt 0) { $keys += "K = hepsini kapat" }
+        $running = if ($keys) { " · " + ($keys -join " · ") } else { "" }
         $prompt = if ($Again) { "  Seçim [1-$($modes.Count)$running · M = menü · clr = temizle · Q = çık]" } else { "  Seçim [1-$($modes.Count), Enter = 1, clr = temizle, Q = çık]" }
         $answer = Read-Host $prompt
         if ($null -eq $answer) { if ($Again) { return $null } else { exit 1 } }
         $answer = $answer.Trim()
         if ($answer -ieq "q") { return $null }
         # clr / cls / clear: a clean screen with the menu on it.
-        if ($answer -in "clr", "cls", "clear") { Clear-Screen; Show-Menu; continue }
-        if ($Again -and $script:launch -and $answer -in "s", "durum") { return "Status" }
-        if ($Again -and $script:launch -and $answer -in "k", "kapat") { return "CloseAll" }
+        if ($answer -in $clearWords) { Clear-Screen; Show-Menu; continue }
+        if ($script:launchParts -and $answer -in "s", "durum") { Show-Status $script:launchParts; Write-Host ""; continue }
+        if ($script:started.Count -gt 0 -and $answer -in "k", "kapat") { Close-Started; Write-Host ""; continue }
         if ($Again -and ($answer -eq "" -or $answer -in "m", "menu", "menü")) { Show-Menu; continue }
         if ($answer -eq "") { $answer = "1" }
         $chosen = $modes.Keys | Where-Object { $modes[$_].Key -eq $answer }
@@ -241,7 +255,30 @@ function Confirm-Prod {
 
 # ─── Ports, leftovers ─────────────────────────────────────────────────────────
 
-function Test-Port { param([int]$Port) [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) }
+# The listener table straight from .NET: the Get-NetTCPConnection cmdlet answers the same question through CIM, slower, and
+# this one runs every second while a launch waits.
+function Test-Port {
+    param([int]$Port)
+    [bool]([System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq $Port)
+}
+
+# Polls $Condition every 200 ms until it holds or $Seconds pass; says whether it held.
+function Wait-Until {
+    param([scriptblock]$Condition, [double]$Seconds = 5)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while (-not (& $Condition)) {
+        if ((Get-Date) -ge $deadline) { return $false }
+        Start-Sleep -Milliseconds 200
+    }
+    $true
+}
+
+# This script's folder under the temp directory — tab flags, status files, ready times, migration SQL — made on first use.
+function Get-WorkFolder {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart"
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $folder
+}
 
 function Format-Age {
     param([datetime]$Since)
@@ -258,24 +295,41 @@ function Get-Leftovers {
     $processes = @{}
     foreach ($p in Get-CimInstance Win32_Process) { $processes[[int]$p.ProcessId] = $p }
     $repo = $PSScriptRoot.TrimEnd('\')
+
+    # What each shell was told to run (an encoded command decoded) and, for the tabs this script opens, the flag file that
+    # closes them (see Start-Tab).
+    $commands = @{}
+    $tabs = @{}
+    foreach ($p in $processes.Values) {
+        if ($p.Name -notin "pwsh.exe", "powershell.exe") { continue }
+        $commands[[int]$p.ProcessId] = Get-ShellCommandText $p.CommandLine
+        $flag = Get-TabFlag $commands[[int]$p.ProcessId]
+        if ($flag) { $tabs[[int]$p.ProcessId] = $flag }
+    }
+
     $roots = @{}
     $add = {
         param($Process, [string]$What, $Port)
+        $id = [int]$Process.ProcessId
         # Found twice — by its port and by its script — it stays the port's entry: only that one says which port it holds.
-        if ($roots.ContainsKey([int]$Process.ProcessId) -and $roots[[int]$Process.ProcessId].Port) { return }
+        if ($roots.ContainsKey($id) -and $roots[$id].Port) { return }
         $age = if ($Process.CreationDate) { Format-Age $Process.CreationDate } else { "" }
-        $roots[[int]$Process.ProcessId] = [pscustomobject]@{ Pid = [int]$Process.ProcessId; What = $What; Port = $Port; Age = $age }
+        # Inside one of this script's tabs it is closed through that tab, so the tab goes with it (see Stop-Leftovers).
+        $shell = Get-AncestorIds $processes $id | Where-Object { $tabs.ContainsKey($_) } | Select-Object -First 1
+        $flag = if ($shell) { $tabs[$shell] }
+        $roots[$id] = [pscustomobject]@{ Pid = $id; What = $What; Port = $Port; Age = $age; Shell = $shell; Flag = $flag }
     }
 
     # A server on a port this project uses. A `dotnet watch` above it goes with it, or it would start the server again.
+    $listeners = @(Get-NetTCPConnection -LocalPort $apiPort, $webPort -State Listen -ErrorAction SilentlyContinue)
     foreach ($server in @(@{ Port = $apiPort; What = "Backend" }, @{ Port = $webPort; What = "Angular" })) {
-        $listener = Get-NetTCPConnection -LocalPort $server.Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+        $listener = $listeners | Where-Object LocalPort -eq $server.Port | Select-Object -First 1
         $owner = if ($listener) { $processes[[int]$listener.OwningProcess] }
         if (-not $owner) { continue }
         $root = $owner
-        for ($level = 0; $level -lt 4; $level++) {
-            $parent = $processes[[int]$root.ParentProcessId]
-            if ($parent -and $parent.Name -eq "dotnet.exe" -and $parent.CommandLine -match '\b(watch|run|exec)\b') { $root = $parent } else { break }
+        foreach ($id in @(Get-AncestorIds $processes $owner.ProcessId | Select-Object -Skip 1 -First 4)) {
+            $parent = $processes[$id]
+            if ($parent.Name -eq "dotnet.exe" -and $parent.CommandLine -match '\b(watch|run|exec)\b') { $root = $parent } else { break }
         }
         $how = if ($root.ProcessId -ne $owner.ProcessId) { "dotnet watch" } else { $owner.Name -replace '\.exe$', '' }
         & $add $root "$($server.What) · $how" $server.Port
@@ -285,11 +339,7 @@ function Get-Leftovers {
         $line = "$($p.CommandLine)"
         # A publish: its tab (the script is inside the encoded command) or a run from a terminal.
         if ($p.Name -in "pwsh.exe", "powershell.exe") {
-            $text = $line
-            if ($line -match '-EncodedCommand\s+(\S+)') {
-                try { $text += " " + [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) } catch { }
-            }
-            if ($text -match 'Publish\.ps1') { & $add $p "Yayın paketi" $null }
+            if ($commands[[int]$p.ProcessId] -match 'Publish\.ps1') { & $add $p "Yayın paketi" $null }
         }
         elseif ($p.Name -eq "cloudflared.exe" -and $line -match 'tunnel\s+run\s+kuyumsmart') { & $add $p "Cloudflare tüneli" $null }
         # npm's shim quotes the script path: `node "…\ng.js" serve`.
@@ -299,66 +349,75 @@ function Get-Leftovers {
     }
 
     # Never this window or what hosts it; and what sits under another found item goes with that one.
-    $own = [System.Collections.Generic.HashSet[int]]::new()
-    $id = $PID
-    while ($id -and $processes.ContainsKey($id) -and $own.Add($id)) { $id = [int]$processes[$id].ParentProcessId }
+    $own = @(Get-AncestorIds $processes $PID)
     foreach ($id in @($roots.Keys)) {
-        $drop = $own.Contains($id)
-        $up = [int]$processes[$id].ParentProcessId
-        $depth = 0
-        while (-not $drop -and $up -and $processes.ContainsKey($up) -and $depth -lt 25) {
-            if ($roots.ContainsKey($up)) { $drop = $true }
-            $up = [int]$processes[$up].ParentProcessId
-            $depth++
-        }
-        if ($drop) { $roots.Remove($id) }
+        $above = @(Get-AncestorIds $processes $id | Select-Object -Skip 1)
+        if ($id -in $own -or @($above | Where-Object { $roots.ContainsKey($_) }).Count -gt 0) { $roots.Remove($id) }
     }
     @($roots.Values | Sort-Object Pid)
 }
 
-# A process and everything under it (npm → node, dotnet watch → dotnet): taskkill /T, which "ends the specified
-# process and any child processes started by it" (taskkill docs). Not Process.Kill($true): on a pwsh → npm → cmd → node
-# tree, the shape of an `npm start` tab, it left the last node running (an `ng serve` that kept port 4201) — found when
-# K closed a tab and the dev server stayed up. One that is already gone is not an error; the callers that care look
-# again afterwards.
-function Stop-ProcessTree {
-    param([int]$ProcessId)
-    taskkill /PID $ProcessId /T /F 2>&1 | Out-Null
+# The ids from a process up to the top of its tree, itself first. Bounded: a process id can be reused, so a loop is possible.
+function Get-AncestorIds {
+    param([hashtable]$Processes, [int]$Id)
+    $ids = [System.Collections.Generic.List[int]]::new()
+    while ($Id -and $Processes.ContainsKey($Id) -and -not $ids.Contains($Id) -and $ids.Count -lt 25) {
+        $ids.Add($Id)
+        $Id = [int]$Processes[$Id].ParentProcessId
+    }
+    $ids
 }
 
-function Stop-Leftover {
+# Processes and everything under them (npm → node, dotnet watch → dotnet): taskkill /T, which "ends the specified
+# process and any child processes started by it" (taskkill docs); several /PID in one call end them in one go. Not
+# Process.Kill($true): on a pwsh → npm → cmd → node tree, the shape of an `npm start` tab, it left the last node running
+# (an `ng serve` that kept port 4201) — found when K closed a tab and the dev server stayed up. One that is already gone is
+# not an error; the callers that care look again afterwards.
+function Stop-ProcessTree {
+    param([int[]]$ProcessId)
+    if (-not $ProcessId) { return }
+    $targets = foreach ($id in $ProcessId) { "/PID"; $id }
+    taskkill @targets /T /F 2>&1 | Out-Null
+}
+
+# Closes what Get-Leftovers found: a server inside one of this script's tabs through its tab, so the tab goes with it
+# instead of staying open on a note nobody can act on (see Close-Shells); the rest by process tree.
+function Stop-Leftovers {
     param([object[]]$Items)
-    foreach ($item in $Items) { Stop-ProcessTree $item.Pid }
+    $inTabs = @($Items | Where-Object Shell | Group-Object Shell |
+        ForEach-Object { [pscustomobject]@{ ProcessId = [int]$_.Name; Flag = $_.Group[0].Flag } })
+    Close-Shells $inTabs
+    Stop-ProcessTree @($Items | Where-Object { -not $_.Shell } | ForEach-Object { $_.Pid })
 }
 
 # Gets the ports free, or says why not. What holds one is named and closing it is one answer away — never on its own,
 # since it may be work in progress. A server already on a port would make the new one fail in its tab, out of sight —
-# or, for a build, lock its files. Returns "free", "refused", or — with -AllowSkip, which adds "S = go on without" —
-# "skipped".
+# or, for a build, lock its files. Says whether they are free; -AllowSkip changes the question — Enter looks again, and
+# "S = go on without" gives up on the ports.
 function Request-FreePorts {
     param([int[]]$Ports, [switch]$AllowSkip)
     while ($true) {
-        if (-not ($Ports | Where-Object { Test-Port $_ })) { return "free" }
+        if (-not ($Ports | Where-Object { Test-Port $_ })) { return $true }
         $busy = @(Get-Leftovers | Where-Object { $_.Port -in $Ports })
-        if ($busy.Count -eq 0) { return "free" }
+        if ($busy.Count -eq 0) { return $true }
         Write-Host ""
         foreach ($item in $busy) {
             Write-Parts "! ", "Yellow", "Port $($item.Port) kullanımda  ", "White", $item.What, "Yellow", "  PID $($item.Pid) · $($item.Age)", "DarkGray"
         }
         $question = if ($AllowSkip) { "  e = kapat · Enter = ben kapatırım, yeniden bakın · S = bakmadan geç" } else { "  Kapatılsın mı?  e = kapat · Enter = hayır" }
         $answer = Read-Host $question
-        if ($null -eq $answer) { return $(if ($AllowSkip) { "skipped" } else { "refused" }) }
+        if ($null -eq $answer) { return $false }
         switch ($answer.Trim().ToLowerInvariant()) {
-            "e" { Stop-Leftover $busy; Start-Sleep -Seconds 1 }
-            "s" { if ($AllowSkip) { return "skipped" } else { return "refused" } }
-            default { if (-not $AllowSkip) { return "refused" } }
+            "e" { Stop-Leftovers $busy; [void](Wait-Until { -not ($Ports | Where-Object { Test-Port $_ }) }) }
+            "s" { return $false }
+            default { if (-not $AllowSkip) { return $false } }
         }
     }
 }
 
 function Assert-PortsFree {
     param([int[]]$Ports)
-    if ((Request-FreePorts $Ports) -ne "free") {
+    if (-not (Request-FreePorts $Ports)) {
         Stop-WithError "Port boş değil — önce onu kapatın. Menüden 7, açık kalanların hepsini bulup kapatır."
     }
 }
@@ -370,7 +429,6 @@ function Invoke-Cleanup {
     $found = @(Get-Leftovers)
     if ($found.Count -eq 0) {
         Write-Parts "✓ ", "Green", "Açık kalan yok", "Green", ": backend, Angular, tünel ve yayın kapalı.", "White"
-        Write-Host ""
         Exit-Script 0
     }
     Write-Host ""
@@ -390,21 +448,17 @@ function Invoke-Cleanup {
     Write-Host ""
     if ($chosen.Count -eq 0) {
         Write-Step "Hiçbir şey kapatılmadı."
-        Write-Host ""
         Exit-Script 0
     }
-    Stop-Leftover $chosen
-    Start-Sleep -Seconds 1
+    Stop-Leftovers $chosen
+    [void](Wait-Until { -not ($chosen | Where-Object { Get-Process -Id $_.Pid -ErrorAction SilentlyContinue }) })
     $alive = @($chosen | Where-Object { Get-Process -Id $_.Pid -ErrorAction SilentlyContinue })
     if ($alive.Count -lt $chosen.Count) {
         Write-Parts "✓ ", "Green", "Kapatıldı", "Green", ": ", "White", "$($chosen.Count - $alive.Count)", "Cyan", " süreç ağacı.", "White"
     }
     foreach ($item in $alive) { Write-Parts "✗ ", "Red", "Kapanmadı: ", "Red", "$($item.What)  PID $($item.Pid)", "White" }
-    Write-Host ""
     Exit-Script $(if ($alive.Count -gt 0) { 1 } else { 0 })
 }
-
-$script:built = $false
 
 # The RFID app's endpoint: a COPY_ONLY backup of the PROD database, opened as KuyumSmartBackup. Its token lives in
 # src/backend/Api/.env as PROD_BACKUP_TOKEN, never here.
@@ -426,7 +480,7 @@ function Invoke-ProdBackup {
     if (-not $token) { Stop-WithError "src/backend/Api/.env içinde PROD_BACKUP_TOKEN yok: yedek alınamaz, migration uygulanmadı." }
     Write-Step "PROD veritabanının yedeği alınıyor (KuyumSmartBackup)…"
     $uri = "$backupEndpoint`?token=$([uri]::EscapeDataString($token))&type=backup"
-    try { $answer = Invoke-RestMethod $uri -TimeoutSec 900 -UseBasicParsing }
+    try { $answer = Invoke-RestMethod $uri -TimeoutSec 900 }
     catch { Stop-WithError @("Yedek alınamadı, migration uygulanmadı:", $_.Exception.Message) }
     if ($answer.success -ne $true) {
         Stop-WithError @("Yedek alınamadı, migration uygulanmadı. Endpoint'in cevabı:", "$($answer.message) $($answer.error)".Trim())
@@ -435,7 +489,8 @@ function Invoke-ProdBackup {
 }
 
 # `dotnet ef` against the PROD database: the production settings for this one call, put back afterwards. The first
-# call builds; the rest reuse that build.
+# call of a menu action builds; the rest of that action reuses the build ($script:built is cleared before each action,
+# so code edited in between is built again).
 function Invoke-ProdEf {
     param([string[]]$Arguments)
     $saved = @{}
@@ -549,8 +604,7 @@ function Get-MigrationDigest {
 
 # ─── Tabs and the status they report ──────────────────────────────────────────
 
-$script:started = @()
-$script:tabFlags = @{}   # a started tab's encoded command → the flag file that tells its shell to exit
+$script:started = @()   # the encoded commands of the tabs this window opened and has not closed
 
 # Windows Terminal puts a new tab in front of the one that opened it and has no "open in the background". So this
 # window's own tab is found once, through UI Automation, by a title nothing else has, and each new tab is followed by
@@ -604,22 +658,38 @@ function Get-HomeTabIndex {
     -1
 }
 
-# A Windows Terminal tab running $Command. Encoded, so wt never reads a ';' in it as its own separator — and the
-# encoded text is how this window finds the tab again to close it. After the command the shell waits for a flag file and
-# then exits with 0 (see Stop-Tabs for why): a command that ends or crashes by itself leaves the tab open with its output
-# and a one-line note, until this window closes it.
+# What a shell was told to run: its command line with an encoded command decoded.
+function Get-ShellCommandText {
+    param([string]$CommandLine)
+    $text = "$CommandLine"
+    if ($text -match '-EncodedCommand\s+(\S+)') {
+        try { $text += " " + [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) } catch { }
+    }
+    $text
+}
+
+# The flag file a tab's shell waits for (Start-Tab appends the wait to every tab's command), read back out of what it
+# was told to run — or nothing when the shell is not one of this script's tabs. The flag file is the mark of a tab, so
+# a tab can be found and closed by a later run of this script too (see Get-Leftovers).
+function Get-TabFlag {
+    param([string]$CommandText)
+    # Start-Tab doubles a quote inside the path (a user name like O'Brien), so a doubled quote is part of the match.
+    if ($CommandText -match "-LiteralPath '((?:[^']|'')*tab-close-[0-9a-f]{32}\.flag)'") { $Matches[1].Replace("''", "'") }
+}
+
+# A Windows Terminal tab running $Command; returns its encoded command, which names the tab to Stop-Tabs. Encoded, so wt
+# never reads a ';' in it as its own separator. After the command the shell waits for a flag file and then exits with 0
+# (see Close-Shells for why): a command that ends or crashes by itself leaves the tab open with its output and a one-line
+# note, until this window closes it.
 function Start-Tab {
     param([string]$Title, [string]$Directory, [string]$Command, [string]$TabColor)
     Initialize-HomeTab
-    $folder = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart"
-    New-Item -ItemType Directory -Force $folder | Out-Null
-    $flag = Join-Path $folder "tab-close-$([guid]::NewGuid().ToString('N')).flag"
+    $flag = Join-Path (Get-WorkFolder) "tab-close-$([guid]::NewGuid().ToString('N')).flag"
     $quoted = $flag.Replace("'", "''")
     $Command += "`nif (-not (Test-Path -LiteralPath '$quoted')) { Write-Host ''; Write-Host '[bitti — bu sekme menüdeki K ile kapanır; Ctrl+C ile kendin kullanabilirsin]' -ForegroundColor DarkGray }" +
         "`nwhile (-not (Test-Path -LiteralPath '$quoted')) { Start-Sleep -Milliseconds 500 }" +
         "`nexit 0"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
-    $script:tabFlags[$encoded] = $flag
     $wtArgs = @("-w", "0", "new-tab", "-d", $Directory, "--title", $Title, "--suppressApplicationTitle")
     if ($TabColor) { $wtArgs += @("--tabColor", $TabColor) }
     $wtArgs += @("pwsh", "-NoExit", "-EncodedCommand", $encoded)
@@ -630,120 +700,126 @@ function Start-Tab {
     if ($homeIndex -ge 0) { $wtArgs += @(";", "focus-tab", "-t", "$homeIndex") }
     wt @wtArgs
     $script:started += $encoded
+    $encoded
 }
 
-# The tabs this window started — or, with $Encoded, only those of the given commands.
-function Get-StartedTabs {
-    param([string[]]$Encoded = $script:started)
-    # Nothing to look for finds nothing: an empty or $null entry would make "**" match every pwsh on the machine.
+# The shells of the tabs started with these commands, as { ProcessId, Flag }. A tab Terminal has not got to yet has no
+# shell: with -Await, which the callers that close a just-opened tab pass, a missing one is looked for again for up to
+# 3 seconds.
+function Find-TabShells {
+    param([string[]]$Encoded, [switch]$Await)
+    # Nothing to look for finds nothing.
     $Encoded = @($Encoded | Where-Object { $_ })
     if ($Encoded.Count -eq 0) { return }
-    Get-CimInstance Win32_Process -Filter "Name='pwsh.exe'" |
-        Where-Object { $commandLine = $_.CommandLine; $Encoded | Where-Object { $commandLine -like "*$_*" } }
+    $deadline = (Get-Date).AddSeconds(3)
+    while ($true) {
+        $found = @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe'" | ForEach-Object {
+            $commandLine = $_.CommandLine
+            if ($commandLine -and ($Encoded | Where-Object { $commandLine.Contains($_) })) {
+                [pscustomobject]@{ ProcessId = [int]$_.ProcessId; Flag = Get-TabFlag (Get-ShellCommandText $commandLine) }
+            }
+        })
+        if ($found.Count -ge $Encoded.Count -or -not $Await -or (Get-Date) -ge $deadline) { return $found }
+        Start-Sleep -Milliseconds 250
+    }
 }
 
-# Closes the tabs this window started — or only the given ones — the way Terminal wants. A shell killed from outside leaves
-# its tab open with a non-zero exit code and a notice (`closeOnExit` "graceful", Windows Terminal profile docs). So what
-# runs under each shell is ended, its flag file is laid, and the shell, which is waiting for that file (Start-Tab), exits
-# with 0 by itself and Terminal closes the tab. A shell still there after a few seconds is ended too. Returns how many
-# tabs it found.
+# Closes tab shells ({ ProcessId, Flag }) the way Terminal wants. A shell killed from outside leaves its tab open with a
+# non-zero exit code and a notice (`closeOnExit` "graceful", Windows Terminal profile docs). So what runs under each shell
+# is ended, its flag file is laid, and the shell, which is waiting for that file (Start-Tab), exits with 0 by itself and
+# Terminal closes the tab. A shell still there after a few seconds is ended too.
+function Close-Shells {
+    param([object[]]$Shells)
+    $Shells = @($Shells)
+    if ($Shells.Count -eq 0) { return }
+    # A flag that cannot be laid leaves nothing to wait for: that shell is ended below.
+    $waiting = @($Shells | Where-Object { try { [IO.File]::WriteAllText($_.Flag, ""); $true } catch { $false } })
+    # What runs under the shells is ended twice: a shell closed right after it opened has not started its command at the
+    # first look, and the command would keep the shell from ever seeing the flag.
+    foreach ($seconds in 1.5, 3.5) {
+        $everything = Get-CimInstance Win32_Process
+        $below = foreach ($shell in $Shells) {
+            $id = $shell.ProcessId
+            $everything | Where-Object { $_.ParentProcessId -eq $id -and $_.Name -notin "conhost.exe", "OpenConsole.exe" } | ForEach-Object { $_.ProcessId }
+        }
+        Stop-ProcessTree @($below)
+        if (Wait-Until { -not ($waiting | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }) } -Seconds $seconds) { break }
+    }
+    Stop-ProcessTree @($Shells | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } | ForEach-Object { $_.ProcessId })
+    foreach ($shell in $waiting) { Remove-Item -LiteralPath $shell.Flag -ErrorAction SilentlyContinue }
+}
+
+# Closes the tabs this window started — or only the given ones — and returns how many it found. -Await is for a tab opened
+# a moment ago (see Find-TabShells).
 function Stop-Tabs {
-    param([string[]]$Encoded = $script:started)
-    $Encoded = @($Encoded | Where-Object { $_ })
-    $tabs = @(Get-StartedTabs $Encoded)
-    if ($tabs.Count -eq 0) { return 0 }
-    $everything = Get-CimInstance Win32_Process
-    foreach ($tab in $tabs) {
-        foreach ($key in @($script:tabFlags.Keys)) {
-            if ($tab.CommandLine -like "*$key*") { [IO.File]::WriteAllText($script:tabFlags[$key], "") }
-        }
-        foreach ($child in @($everything | Where-Object { $_.ParentProcessId -eq $tab.ProcessId -and $_.Name -notin "conhost.exe", "OpenConsole.exe" })) {
-            Stop-ProcessTree $child.ProcessId
-        }
-    }
-    $deadline = (Get-Date).AddSeconds(5)
-    while ((Get-Date) -lt $deadline -and @($tabs | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }).Count -gt 0) {
-        Start-Sleep -Milliseconds 200
-    }
-    foreach ($tab in $tabs) {
-        if (Get-Process -Id $tab.ProcessId -ErrorAction SilentlyContinue) { Stop-ProcessTree $tab.ProcessId }
-    }
-    foreach ($key in @($Encoded)) {
-        if ($script:tabFlags.ContainsKey($key)) { Remove-Item -LiteralPath $script:tabFlags[$key] -ErrorAction SilentlyContinue }
-    }
-    $tabs.Count
+    param([string[]]$Encoded = $script:started, [switch]$Await)
+    $shells = @(Find-TabShells $Encoded -Await:$Await)
+    Close-Shells $shells
+    $script:started = @($script:started | Where-Object { $_ -notin $Encoded })
+    $shells.Count
+}
+
+# K: closes every tab this window opened.
+function Close-Started {
+    $closed = Stop-Tabs
+    Write-Step "$closed sekme kapatıldı." -Mark "✓" -Color Green
+    $script:launchParts = $null
 }
 
 function Test-Tunnel {
-    try {
-        Invoke-WebRequest "https://api.kuyumsmart.com/healthz" -UseBasicParsing -TimeoutSec 5 | Out-Null
-        $true
-    }
-    catch {
-        # Any answer from the backend means the tunnel is up; 530 is Cloudflare saying it reaches nothing.
-        $code = 0
-        if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-        $code -gt 0 -and $code -ne 530
-    }
+    # Any answer from the backend means the tunnel is up; 530 is Cloudflare saying it reaches nothing. No answer at all
+    # throws.
+    try { (Invoke-WebRequest "https://api.kuyumsmart.com/healthz" -SkipHttpErrorCheck -TimeoutSec 5).StatusCode -ne 530 }
+    catch { $false }
 }
 
 # How long each part took to answer the last time it did, per mode ("Local|Backend" → seconds): the wait shows it as the
 # time to expect. Kept in the temp folder; a missing or unreadable file just means no estimate.
 function Get-ReadyTimes {
-    $file = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart\ready-times.json"
+    $file = Join-Path (Get-WorkFolder) "ready-times.json"
     try { $times = Get-Content $file -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable } catch { $times = $null }
     if ($times -is [hashtable]) { $times } else { @{} }
 }
 
-function Save-ReadyTime {
-    param([string]$Key, [int]$Seconds)
-    $times = Get-ReadyTimes
-    $times[$Key] = $Seconds
-    $folder = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart"
-    try {
-        New-Item -ItemType Directory -Force $folder | Out-Null
-        $times | ConvertTo-Json | Set-Content (Join-Path $folder "ready-times.json") -Encoding utf8
-    }
+function Save-ReadyTimes {
+    param([hashtable]$Times)
+    try { $Times | ConvertTo-Json | Set-Content (Join-Path (Get-WorkFolder) "ready-times.json") -Encoding utf8 }
     catch { }
 }
 
 # Waits for every part to answer, with a line that counts the time and a permanent line for each part as it comes up.
 # Returns $true when Esc ended the wait, $false otherwise.
 function Wait-Ready {
-    param([object[]]$Parts, [string]$Mode, [int]$Minutes = 4)
+    param([object[]]$Parts, [string]$Mode)
+    $limitMinutes = 4
     $start = Get-Date
     $waiting = [System.Collections.ArrayList]@($Parts)
     $times = Get-ReadyTimes
-    $hint = if ([Console]::IsInputRedirected) { "" } else { "   Esc = iptal" }
+    $hint = if ($script:canCancel) { "   Esc = iptal" } else { "" }
     $live = $false
-    while ($waiting.Count -gt 0 -and ((Get-Date) - $start).TotalMinutes -lt $Minutes) {
+    while ($true) {
         foreach ($part in @($waiting)) {
             if (& $part.Ready) {
-                $name = $part.Name.Trim()
                 if ($live) { Clear-LiveLine; $live = $false }
-                Write-Parts "✓ ", "Green", "$name hazır", "White", "  $($part.Where)", "DarkGray", "  $(Format-Took ((Get-Date) - $start))", "Cyan"
-                Save-ReadyTime "$Mode|$name" ([int]((Get-Date) - $start).TotalSeconds)
+                $took = (Get-Date) - $start
+                Write-Parts "✓ ", "Green", "$($part.Name) hazır", "White", "  $($part.Where)", "DarkGray", "  $(Format-Took $took)", "Cyan"
+                $times["$Mode|$($part.Name)"] = [int]$took.TotalSeconds
+                Save-ReadyTimes $times
                 $waiting.Remove($part)
             }
         }
-        if ($waiting.Count -eq 0) { break }
-        # A second of waiting, the line redrawn twice in it, that answers Esc within a tenth of a second. The estimate is
-        # the slowest of the parts still to come, as they took last time.
-        $expected = ($waiting | ForEach-Object { $times["$Mode|$($_.Name.Trim())"] } | Where-Object { $_ } | Measure-Object -Maximum).Maximum
-        for ($wait = 0; $wait -lt 10; $wait++) {
-            if ($wait % 5 -eq 0) {
-                $line = @("› ", "Yellow", "$(($waiting | ForEach-Object { $_.Name.Trim() }) -join ', ') bekleniyor", "White", "  $(Format-Took ((Get-Date) - $start))", "Yellow")
-                if ($expected) { $line += " / ~$(Format-Took ([TimeSpan]::FromSeconds($expected)))", "DarkGray" }
-                Write-LiveLine ($line + $hint + "DarkGray")
-                $live = $true
-            }
-            Start-Sleep -Milliseconds 100
-            if (Test-CancelKey) { Clear-LiveLine; return $true }
-        }
+        if ($waiting.Count -eq 0 -or ((Get-Date) - $start).TotalMinutes -ge $limitMinutes) { break }
+        # The estimate is the slowest of the parts still to come, as they took last time.
+        $expected = ($waiting | ForEach-Object { $times["$Mode|$($_.Name)"] } | Where-Object { $_ } | Measure-Object -Maximum).Maximum
+        $line = @("› ", "Yellow", "$(($waiting | ForEach-Object { $_.Name }) -join ', ') bekleniyor", "White", "  $(Format-Took ((Get-Date) - $start))", "Yellow")
+        if ($expected) { $line += " / ~$(Format-Took ([TimeSpan]::FromSeconds($expected)))", "DarkGray" }
+        Write-LiveLine ($line + $hint + "DarkGray")
+        $live = $true
+        if (Wait-Tick) { Clear-LiveLine; return $true }
     }
     if ($live) { Clear-LiveLine }
     foreach ($part in $waiting) {
-        Write-Step "$($part.Name.Trim()) $Minutes dakikada açılmadı — '$($part.Tab)' sekmesine bakın." -Mark "✗" -Color Red
+        Write-Step "$($part.Name) $limitMinutes dakikada açılmadı — '$($part.Tab)' sekmesine bakın." -Mark "✗" -Color Red
     }
     $false
 }
@@ -751,8 +827,9 @@ function Wait-Ready {
 function Show-Status {
     param([object[]]$Parts)
     foreach ($part in $Parts) {
-        if (& $part.Ready) { Write-Step "$($part.Name) çalışıyor  $($part.Where)" -Mark "✓" -Color Green }
-        else { Write-Step "$($part.Name) çalışmıyor — '$($part.Tab)' sekmesine bakın." -Mark "✗" -Color Red }
+        $name = $part.Name.PadRight(8)
+        if (& $part.Ready) { Write-Step "$name çalışıyor  $($part.Where)" -Mark "✓" -Color Green }
+        else { Write-Step "$name çalışmıyor — '$($part.Tab)' sekmesine bakın." -Mark "✗" -Color Red }
     }
 }
 
@@ -851,20 +928,21 @@ function Invoke-ProdMigration {
     Assert-PortsFree @($apiPort)
     $plan = Show-ProdMigrationPlan
     if ($plan) { Invoke-ProdMigrationApply $plan }
-    Write-Host ""
     Exit-Script 0
 }
 
 # ─── 5 / 6 · Publish package ──────────────────────────────────────────────────
 
-# The steps Publish.ps1 reports in its status file, as each reads while it runs and once it is done.
+# The steps Publish.ps1 reports in its status file (its Set-Status calls: angular, dotnet|<folder>, extras, then done|… or
+# failed|…), as each reads while it runs and once it is done.
 $publishSteps = [ordered]@{
     angular = @{ Doing = "Angular derleniyor"; Done = "Angular derlendi" }
     dotnet  = @{ Doing = ".NET yayınlanıyor"; Done = ".NET yayınlandı" }
     extras  = @{ Doing = ".env ve app_offline.htm yazılıyor"; Done = ".env ve app_offline.htm hazır" }
 }
 
-# Publish.ps1 holds this named lock while it runs, wherever it was started from.
+# Publish.ps1 holds this named lock while it runs, wherever it was started from (the name is the same there). It would
+# refuse a second run itself, in its tab; asking first says so here, before a tab is opened.
 function Test-PublishRunning {
     $lock = $null
     if ([System.Threading.Mutex]::TryOpenExisting("Global\KuyumSmart.Publish", [ref]$lock)) { $lock.Dispose(); return $true }
@@ -875,118 +953,118 @@ function Format-Took { param([TimeSpan]$Span) "{0}:{1:00}" -f [int][Math]::Floor
 
 # One line of live progress, from text/colour pairs. Without -Final it stays open, and the next call rewrites it in place;
 # Clear-LiveLine wipes it. Used by the publish steps and by the wait for a launch.
+$liveWidth = 80
+
 function Write-LiveLine {
     param([string[]]$Parts, [switch]$Final)
     Write-Host "`r  " -NoNewline
-    $length = 0
-    for ($i = 0; $i -lt $Parts.Count; $i += 2) {
-        Write-Host $Parts[$i] -ForegroundColor $Parts[$i + 1] -NoNewline
-        $length += $Parts[$i].Length
-    }
-    Write-Host (" " * [Math]::Max(0, 80 - $length)) -NoNewline:(-not $Final)
+    $length = Write-Segments $Parts
+    Write-Host (" " * [Math]::Max(0, $liveWidth - $length)) -NoNewline:(-not $Final)
 }
 
-function Clear-LiveLine { Write-Host ("`r" + (" " * 80) + "`r") -NoNewline }
+function Clear-LiveLine { Write-Host ("`r" + (" " * $liveWidth) + "`r") -NoNewline }
 
 # True once Esc is pressed. Nothing to read when the input is redirected (a test, a pipe).
 function Test-CancelKey {
-    if ([Console]::IsInputRedirected) { return $false }
+    if (-not $script:canCancel) { return $false }
     while ([Console]::KeyAvailable) {
         if ([Console]::ReadKey($true).Key -eq [ConsoleKey]::Escape) { return $true }
     }
     $false
 }
 
-# Ends a publish that is still running — its tab's whole process tree, npm, node and dotnet included — and empties the
-# package it left half made. Only a folder Publish.ps1 marked unfinished is touched. Returns "none" (nothing to empty),
-# "emptied" or "stuck" (something still holds a file in it).
-function Stop-PublishRun {
-    param([string]$PackageFolder, [string[]]$Tabs)
-    # Only the publish tab: tabs of a dev server started earlier from this window are not this run's to close.
-    [void](Stop-Tabs $Tabs)
-    if (-not $PackageFolder -or -not (Test-Path (Join-Path $PackageFolder ".publish-incomplete"))) { return "none" }
-    # The killed tree lets go of its files a moment later.
-    for ($try = 0; $try -lt 6; $try++) {
-        try {
-            Get-ChildItem $PackageFolder -Force | Remove-Item -Recurse -Force -ErrorAction Stop
-            return "emptied"
-        }
-        catch { Start-Sleep -Milliseconds 500 }
+# One second of waiting that answers Esc within a tenth of it. True when Esc was pressed.
+function Wait-Tick {
+    for ($tenth = 0; $tenth -lt 10; $tenth++) {
+        Start-Sleep -Milliseconds 100
+        if (Test-CancelKey) { return $true }
     }
-    "stuck"
+    $false
 }
 
-# Follows Publish.ps1 through its status file until it says done or failed. The build's own output stays in its tab.
-# $State is the caller's: Folder (the package, once the .NET step names it) and Settled (the run ended by itself or was
-# already ended here), so a caller that is interrupted knows whether a build is still going.
+# Ends a publish that is still running — its tab's whole process tree, npm, node and dotnet included — and empties the
+# package it left half made. Only a folder Publish.ps1 marked unfinished (its .publish-incomplete marker, the same name
+# there) is touched. Returns "none" (nothing to empty), "emptied" or "stuck" (something still holds a file in it).
+function Stop-PublishRun {
+    param([string]$PackageFolder, [string[]]$Tabs)
+    # Only the publish tab: tabs of a dev server started earlier from this window are not this run's to close. It may have
+    # been opened a moment ago, so its shell is waited for.
+    [void](Stop-Tabs $Tabs -Await)
+    if (-not $PackageFolder -or -not (Test-Path (Join-Path $PackageFolder ".publish-incomplete"))) { return "none" }
+    # The killed tree lets go of its files a moment later.
+    $emptied = Wait-Until {
+        try { Get-ChildItem $PackageFolder -Force | Remove-Item -Recurse -Force -ErrorAction Stop; $true } catch { $false }
+    } -Seconds 3
+    if ($emptied) { "emptied" } else { "stuck" }
+}
+
+# The lines Publish.ps1 has written to its status file so far.
+function Read-PublishStatus {
+    param([string]$StatusFile)
+    @(try { Get-Content $StatusFile -ErrorAction Stop } catch { })
+}
+
+# The package folder Publish.ps1 named when its .NET step began, or nothing if it had not got that far.
+function Get-PublishFolder {
+    param([string]$StatusFile)
+    $line = Read-PublishStatus $StatusFile | Where-Object { $_ -like 'dotnet|*' } | Select-Object -Last 1
+    if ($line) { $line.Substring('dotnet|'.Length) }
+}
+
+# Follows Publish.ps1 through its status file until it says done or failed — or until it has to be given up on: Esc, its tab
+# gone, 30 minutes. It only watches; ending a build that may still be going is the caller's (Stop-PublishRun). The build's
+# own output stays in its tab. Returns Ok and Took, Folder and Offline when done, Message when not, and Stopped (Cancelled)
+# when the build may still be going.
 function Wait-Publish {
-    param([string]$StatusFile, [hashtable]$State)
+    param([string]$StatusFile, [string[]]$Tabs)
     $started = Get-Date
     $stepStarted = $started
     $current = $null
     $seen = 0
     $tick = 0
-    $canCancel = -not [Console]::IsInputRedirected
-    # The step that was running when it all stopped is closed as failed, so no line is left open.
-    $failStep = {
-        if ($current) { Write-LiveLine "✗ ", "Red", ($publishSteps[$current].Doing), "Red", "  $(Format-Took ((Get-Date) - $stepStarted))", "DarkGray" -Final }
-    }
-    while ($true) {
-        $lines = @(try { Get-Content $StatusFile -ErrorAction Stop } catch { })
-        while ($seen -lt $lines.Count) {
+    $shell = $null   # the publish tab's shell, once found: it is what tells that the tab is still there
+    $hint = if ($script:canCancel) { "   Esc = iptal" } else { "" }
+    $end = $null
+    while (-not $end) {
+        $lines = @(Read-PublishStatus $StatusFile)   # @(): a single line would come back as a string, not an array
+        while ($seen -lt $lines.Count -and -not $end) {
             $kind, $detail = $lines[$seen] -split '\|', 2
             $seen++
-            $took = Format-Took ((Get-Date) - $stepStarted)
             switch ($kind) {
                 { $publishSteps.Contains($_) } {
-                    if ($current) { Write-LiveLine "✓ ", "Green", ($publishSteps[$current].Done), "White", "  $took", "Cyan" -Final }
+                    if ($current) { Write-LiveLine "✓ ", "Green", $publishSteps[$current].Done, "White", "  $(Format-Took ((Get-Date) - $stepStarted))", "Cyan" -Final }
                     $current = $kind
                     $stepStarted = Get-Date
-                    if ($kind -eq "dotnet") { $State.Folder = $detail }
                 }
-                "done" {
-                    if ($current) { Write-LiveLine "✓ ", "Green", ($publishSteps[$current].Done), "White", "  $took", "Cyan" -Final }
-                    $paths = $detail -split '\|', 2
-                    $State.Settled = $true
-                    return [pscustomobject]@{ Ok = $true; Folder = $paths[0]; Offline = $paths[1]; Took = Format-Took ((Get-Date) - $started) }
-                }
-                "failed" {
-                    & $failStep
-                    $State.Settled = $true
-                    return [pscustomobject]@{ Ok = $false; Message = $detail }
-                }
+                "done" { $paths = $detail -split '\|', 2; $end = @{ Ok = $true; Folder = $paths[0]; Offline = $paths[1] } }
+                "failed" { $end = @{ Ok = $false; Message = $detail } }
             }
         }
+        if ($end) { break }
         if ($current) {
-            Write-LiveLine "› ", "Yellow", "$($publishSteps[$current].Doing)…", "Yellow", "  $(Format-Took ((Get-Date) - $stepStarted))", "DarkGray", $(if ($canCancel) { "   Esc = iptal" } else { "" }), "DarkGray"
+            Write-LiveLine "› ", "Yellow", "$($publishSteps[$current].Doing)…", "Yellow", "  $(Format-Took ((Get-Date) - $stepStarted))", "DarkGray", $hint, "DarkGray"
         }
 
-        # The tab stays open when the build is over, so a tab that is gone without a word was closed or crashed.
+        # The tab stays open when the build is over, so a tab that is gone without a word was closed or crashed. Its shell is
+        # looked for, every third second (the lookup is a WMI query), until it shows; one that never shows in 20 seconds
+        # counts as gone.
         $tick++
         $elapsed = (Get-Date) - $started
-        if ($tick % 5 -eq 0 -and $elapsed.TotalSeconds -gt 20 -and @(Get-StartedTabs $State.Tabs).Count -eq 0) {
-            & $failStep
-            $State.Settled = $true
-            return [pscustomobject]@{ Ok = $false; Message = "Sekme kapandı, yayın paketi tamamlanmadı."; Cleanup = (Stop-PublishRun $State.Folder $State.Tabs); Folder = $State.Folder }
-        }
-        if ($elapsed.TotalMinutes -gt 30) {
-            & $failStep
-            $State.Settled = $true
-            return [pscustomobject]@{ Ok = $false; Message = "30 dakikada bitmedi."; Cleanup = (Stop-PublishRun $State.Folder $State.Tabs); Folder = $State.Folder }
-        }
-
-        # A second's wait that answers Esc within a tenth of it.
-        $cancelled = $false
-        for ($wait = 0; $wait -lt 10 -and -not $cancelled; $wait++) {
-            Start-Sleep -Milliseconds 100
-            $cancelled = Test-CancelKey
-        }
-        if ($cancelled) {
-            & $failStep
-            $State.Settled = $true
-            return [pscustomobject]@{ Ok = $false; Cancelled = $true; Message = "İptal edildi."; Cleanup = (Stop-PublishRun $State.Folder $State.Tabs); Folder = $State.Folder }
-        }
+        if (-not $shell -and $tick % 3 -eq 1) { $shell = Find-TabShells $Tabs | Select-Object -First 1 }
+        $gone = if ($shell) { -not (Get-Process -Id $shell.ProcessId -ErrorAction SilentlyContinue) } else { $elapsed.TotalSeconds -gt 20 }
+        if ($gone) { $end = @{ Ok = $false; Stopped = $true; Message = "Sekme kapandı, yayın paketi tamamlanmadı." } }
+        elseif ($elapsed.TotalMinutes -gt 30) { $end = @{ Ok = $false; Stopped = $true; Message = "30 dakikada bitmedi." } }
+        elseif (Wait-Tick) { $end = @{ Ok = $false; Stopped = $true; Cancelled = $true; Message = "İptal edildi." } }
     }
+
+    # The step that was open when it ended is closed here, so no line is left open.
+    if ($current) {
+        $span = Format-Took ((Get-Date) - $stepStarted)
+        if ($end.Ok) { Write-LiveLine "✓ ", "Green", $publishSteps[$current].Done, "White", "  $span", "Cyan" -Final }
+        else { Write-LiveLine "✗ ", "Red", $publishSteps[$current].Doing, "Red", "  $span", "DarkGray" -Final }
+    }
+    $end.Took = Format-Took ((Get-Date) - $started)
+    [pscustomobject]$end
 }
 
 # After a PROD package: look at what PROD lacks and offer to apply it here — what 4 does, without leaving this window.
@@ -995,7 +1073,7 @@ function Invoke-PostPublishMigrations {
     Write-Host ""
     Write-Parts "› ", "DarkGray", "PROD", "Red", " veritabanında eksik migration var mı bakılıyor…", "White"
     # The look builds the backend into its bin, which a running backend holds (as in 4).
-    if ((Request-FreePorts @($apiPort) -AllowSkip) -ne "free") {
+    if (-not (Request-FreePorts @($apiPort) -AllowSkip)) {
         Write-Step "Migration'a BAKILMADI — gerekirse menüden 4." -Mark "✗" -Color Yellow
         return
     }
@@ -1016,24 +1094,25 @@ function Invoke-Publish {
     if (Test-PublishRunning) {
         Stop-WithError "Başka bir yayın paketi hazırlanıyor — ikisi aynı klasörlere derler. Biri bitince tekrar deneyin."
     }
-    $folder = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart"
-    New-Item -ItemType Directory -Force $folder | Out-Null
-    $statusFile = Join-Path $folder "publish-status-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
-    [IO.File]::WriteAllText($statusFile, "")
+    # Publish.ps1 creates the file with its first status line.
+    $statusFile = Join-Path (Get-WorkFolder) "publish-status-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
     $tab = "Yayın paketi"
     $publishScript = Join-Path $PSScriptRoot "Publish.ps1"
 
     Write-Host ""
     Write-Step "Derleme '$tab' sekmesinde; ayrıntısı orada, burada adımlar:"
     Write-Host ""
-    $firstTab = $script:started.Count   # the tab opened next is this publish's
-    Start-Tab $tab $PSScriptRoot "& '$publishScript' -Environment $Environment -StatusFile '$statusFile'" $tabColors.Publish
-    # Whatever ends this wait without an answer — Ctrl+C — takes the build with it: a tab left building unseen would hold
-    # the publish lock and the folders.
-    $state = @{ Folder = $null; Settled = $false; Tabs = @($script:started | Select-Object -Skip $firstTab) }
-    try { $result = Wait-Publish $statusFile $state }
+    $tabs = @()
+    $result = $null
+    try {
+        $tabs += Start-Tab $tab $PSScriptRoot "& '$publishScript' -Environment $Environment -StatusFile '$statusFile'" $tabColors.Publish
+        $result = Wait-Publish $statusFile $tabs
+    }
     finally {
-        if (-not $state.Settled) { [void](Stop-PublishRun $state.Folder $state.Tabs) }
+        # Whatever ends the wait short of Publish.ps1's own word — Esc, the tab gone, the clock, Ctrl+C — takes the build with
+        # it: a tab left building unseen would hold the publish lock and the folders.
+        $package = Get-PublishFolder $statusFile
+        if (-not $result -or $result.Stopped) { $cleanup = Stop-PublishRun $package $tabs }
         Remove-Item $statusFile -ErrorAction SilentlyContinue
     }
 
@@ -1041,12 +1120,11 @@ function Invoke-Publish {
     if (-not $result.Ok) {
         if ($result.Cancelled) { Write-Parts "! ", "Yellow", "Yayın paketi iptal edildi", "Yellow" }
         else { Write-Step "Yayın paketi hazırlanamadı: $($result.Message)" -Mark "✗" -Color Red }
-        switch ($result.Cleanup) {
-            "emptied" { Write-Step "Yarım kalan paket klasörü boşaltıldı: $($result.Folder)" }
-            "stuck" { Write-Step "Yarım kalan paket klasörü boşaltılamadı, bir şey tutuyor: $($result.Folder) — kullanmayın, elle boşaltın." -Mark "!" -Color Yellow }
+        switch ($cleanup) {
+            "emptied" { Write-Step "Yarım kalan paket klasörü boşaltıldı: $package" }
+            "stuck" { Write-Step "Yarım kalan paket klasörü boşaltılamadı, bir şey tutuyor: $package — kullanmayın, elle boşaltın." -Mark "!" -Color Yellow }
         }
-        if (@(Get-StartedTabs $state.Tabs).Count -gt 0) { Write-Step "Çıktının tamamı '$tab' sekmesinde." }
-        Write-Host ""
+        if (@(Find-TabShells $tabs).Count -gt 0) { Write-Step "Çıktının tamamı '$tab' sekmesinde." }
         Exit-Script 1
     }
     Write-Parts "✓ ", "Green", "Yayın paketi hazır", "Green", " · ", "DarkGray", $result.Took, "Cyan"
@@ -1056,7 +1134,6 @@ function Invoke-Publish {
 
     if ($Environment -eq "Production") { Invoke-PostPublishMigrations $result.Offline }
     else { Write-Step "Migration: test sitesi (Development) ilk açılışta kendisi uygular." }
-    Write-Host ""
     Exit-Script 0
 }
 
@@ -1096,92 +1173,83 @@ function Invoke-Launch {
         $backendSetup += "`$env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4318'"
     }
 
-    $firstTab = $script:started.Count   # the tabs from here on are this run's
     $apiTab = if ($prod) { "WebApi · PROD" } else { "WebApi" }
+    $apiRun = if ($prod) { "dotnet run --no-build --no-launch-profile" } else { "dotnet watch" }
     if ($prod) {
         $backendSetup += $prodEnvironment.Keys | ForEach-Object { "`$env:$_ = '$($prodEnvironment[$_])'" }
         $backendSetup += "Write-Host 'PROD — aşağıda Hosting environment: Production yazmalı' -ForegroundColor Red"
-        Start-Tab $apiTab $apiPath (($backendSetup + "dotnet run --no-build --no-launch-profile") -join "`n") $tabColors.Prod
     }
-    else {
-        Start-Tab $apiTab $apiPath (($backendSetup + "dotnet watch") -join "`n") $tabColors.Backend
-    }
-    Start-Sleep -Milliseconds 500
-
     $parts = @(
-        [pscustomobject]@{ Name = "Backend "; Where = "http://localhost:$apiPort"; Tab = $apiTab; Ready = { Test-Port $apiPort } },
+        [pscustomobject]@{ Name = "Backend"; Where = "http://localhost:$apiPort"; Tab = $apiTab; Ready = { Test-Port $apiPort } },
         [pscustomobject]@{ Name = "Frontend"; Where = "http://localhost:$webPort"; Tab = "Angular"; Ready = { Test-Port $webPort } }
     )
     if ($Mode -eq "Phone") {
-        Start-Tab "Angular" $angularPath "npm start" $tabColors.Frontend
-        Start-Sleep -Milliseconds 500
-        Start-Tab "Cloudflare Tunnel" $PSScriptRoot "cloudflared tunnel run kuyumsmart" $tabColors.Tunnel
-        $parts += [pscustomobject]@{ Name = "Tünel   "; Where = "https://frontend.kuyumsmart.com"; Tab = "Cloudflare Tunnel"; Ready = { Test-Tunnel } }
-    }
-    else {
-        Start-Tab "Angular" $angularPath "npm run start:local" $tabColors.Frontend
+        $parts += [pscustomobject]@{ Name = "Tünel"; Where = "https://frontend.kuyumsmart.com"; Tab = "Cloudflare Tunnel"; Ready = { Test-Tunnel } }
     }
 
     $environmentLine = if ($prod) { "Production · PROD veritabanı" } else { "Development · test veritabanı" }
-    Write-Host ""
-    Write-BoxTop "KuyumSmart · $(Get-FullTitle $Mode)" -Color $m.Color
-    Write-BoxRow -Border $m.Color
-    Write-BoxRow -Border $m.Color -Parts "Ortam     ", "Gray", $environmentLine, $(if ($prod) { "Red" } else { "Cyan" })
-    Write-BoxRow -Border $m.Color -Parts "Frontend  ", "Gray", "http://localhost:$webPort", "White"
-    Write-BoxRow -Border $m.Color -Parts "API       ", "Gray", "http://localhost:$apiPort", "White"
-    if ($Mode -eq "Phone") {
-        Write-BoxRow -Border $m.Color -Parts "Telefon   ", "Gray", "https://frontend.kuyumsmart.com", "White"
-        Write-BoxRow -Border $m.Color -Parts "Tünel API ", "Gray", "https://api.kuyumsmart.com", "White"
-    }
-    if ($WithObservability) {
-        Write-BoxRow -Border $m.Color -Parts "Gözlem    ", "Gray", "http://localhost:18888", "White"
-    }
-    if ($prod) {
-        Write-BoxRow -Border $m.Color
-        Write-BoxRow -Border $m.Color -Parts "Kesilen fatura gerçektir. Arka plan işleri prod sunucusunda.", "Yellow"
-    }
-    Write-BoxRow -Border $m.Color
-    Write-BoxBottom -Color $m.Color
-    Write-Host ""
 
-    # Esc ends the wait and closes what this run opened — only that, not tabs of an earlier run. Ctrl+C does the same: a
-    # tab left starting unseen would hold ports 5122/4201.
-    $finished = $false
+    # Esc ends the wait and closes what this run opened — only that, not tabs of an earlier run. Ctrl+C does the same, from
+    # the first tab on: a tab left starting unseen would hold ports 5122/4201. $cancelled stays $null when the wait is
+    # interrupted.
+    $tabs = @()
+    $cancelled = $null
     try {
-        if (Wait-Ready $parts $Mode) {
-            $closed = Stop-Tabs @($script:started | Select-Object -Skip $firstTab)
-            Write-Parts "! ", "Yellow", "Açılış iptal edildi", "Yellow", "; $closed sekme kapatıldı.", "White"
-            Write-Host ""
-            $finished = $true
-            return
+        $tabs += Start-Tab $apiTab $apiPath (($backendSetup + $apiRun) -join "`n") $(if ($prod) { $tabColors.Prod } else { $tabColors.Backend })
+        Start-Sleep -Milliseconds 500
+        $tabs += Start-Tab "Angular" $angularPath $(if ($Mode -eq "Phone") { "npm start" } else { "npm run start:local" }) $tabColors.Frontend
+        if ($Mode -eq "Phone") {
+            Start-Sleep -Milliseconds 500
+            $tabs += Start-Tab "Cloudflare Tunnel" $PSScriptRoot "cloudflared tunnel run kuyumsmart" $tabColors.Tunnel
         }
-        $finished = $true
+
+        Write-Host ""
+        Write-BoxTop "KuyumSmart · $(Get-FullTitle $Mode)" -Color $m.Color
+        Write-BoxRow -Border $m.Color
+        Write-BoxRow -Border $m.Color -Parts "Ortam     ", "Gray", $environmentLine, $(if ($prod) { "Red" } else { "Cyan" })
+        Write-BoxRow -Border $m.Color -Parts "Frontend  ", "Gray", "http://localhost:$webPort", "White"
+        Write-BoxRow -Border $m.Color -Parts "API       ", "Gray", "http://localhost:$apiPort", "White"
+        if ($Mode -eq "Phone") {
+            Write-BoxRow -Border $m.Color -Parts "Telefon   ", "Gray", "https://frontend.kuyumsmart.com", "White"
+            Write-BoxRow -Border $m.Color -Parts "Tünel API ", "Gray", "https://api.kuyumsmart.com", "White"
+        }
+        if ($WithObservability) {
+            Write-BoxRow -Border $m.Color -Parts "Gözlem    ", "Gray", "http://localhost:18888", "White"
+        }
+        if ($prod) {
+            Write-BoxRow -Border $m.Color
+            Write-BoxRow -Border $m.Color -Parts "Kesilen fatura gerçektir. Arka plan işleri prod sunucusunda.", "Yellow"
+        }
+        Write-BoxRow -Border $m.Color
+        Write-BoxBottom -Color $m.Color
+        Write-Host ""
+
+        $cancelled = Wait-Ready $parts $Mode
     }
     finally {
-        if (-not $finished) { [void](Stop-Tabs @($script:started | Select-Object -Skip $firstTab)) }
+        if ($cancelled -ne $false) { $closed = Stop-Tabs $tabs -Await }
     }
-
-    # Started from the menu, this window goes straight back to it — the next choice is one number away; S shows the status
-    # again and K closes what was opened (Read-Mode offers both while something is running). With -Mode there is no menu,
-    # so this window stays as the control window until K.
-    if ($script:menuLoop) {
-        $script:launch = @{ Parts = $parts }
+    if ($cancelled) {
+        Write-Parts "! ", "Yellow", "Açılış iptal edildi", "Yellow", "; $closed sekme kapatıldı.", "White"
         Write-Host ""
         return
     }
+
+    # Started from the menu, this window goes straight back to it — the next choice is one number away; S shows the status
+    # again and K closes what was opened (Read-Mode offers both while there is something to show or close). With -Mode there
+    # is no menu, so this window stays as the control window until K.
     Write-Host ""
+    if ($script:menuLoop) {
+        $script:launchParts = $parts
+        return
+    }
     while ($true) {
         $answer = Read-Host "  K = hepsini kapat · clr = temizle · Enter = durum"
         if ($null -eq $answer) { return }
-        switch ($answer.Trim().ToLowerInvariant()) {
-            "k" {
-                $closed = Stop-Tabs
-                Write-Step "$closed sekme kapatıldı." -Mark "✓" -Color Green
-                return
-            }
-            { $_ -in "clr", "cls", "clear" } { Clear-Screen; Show-Status $parts }
-            default { Show-Status $parts }
-        }
+        $answer = $answer.Trim()
+        if ($answer -in "k", "kapat") { Close-Started; return }
+        if ($answer -in $clearWords) { Clear-Screen }
+        Show-Status $parts
     }
 }
 
@@ -1190,19 +1258,13 @@ function Invoke-Launch {
 $script:menuLoop = -not $Mode
 $again = $false
 do {
+    $script:built = $false
+    $script:lastExit = 0
     if ($script:menuLoop) {
         $Host.UI.RawUI.WindowTitle = "KuyumSmart"
         $choice = Read-Mode -Again:$again
         if (-not $choice) { break }
         $again = $true
-        if ($choice -eq "Status") { Show-Status $script:launch.Parts; Write-Host ""; continue }
-        if ($choice -eq "CloseAll") {
-            $closed = Stop-Tabs
-            Write-Step "$closed sekme kapatıldı." -Mark "✓" -Color Green
-            Write-Host ""
-            $script:launch = $null
-            continue
-        }
         $Mode = $choice
     }
     $m = $modes[$Mode]
@@ -1213,8 +1275,6 @@ do {
         elseif ($m.Publish) { Invoke-Publish $m.Publish }
         else { Invoke-Launch $Mode }
     }
-    catch {
-        if ($_.Exception.Message -ne "KuyumSmart.BackToMenu") { throw }
-    }
+    catch [MenuAbort] { }
 } while ($script:menuLoop)
 exit $script:lastExit

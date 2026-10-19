@@ -1,6 +1,6 @@
 # KuyumSmart — Full Stack Publish Script
 # Builds the Angular frontend and publishes the .NET API.
-# Run from repo root (the directory that contains angular/ and backend/).
+# Every path is taken from this script's own folder, so it can be started from anywhere.
 #
 # Manage-KuyumSmart.ps1 runs this from its menu (choices 5 and 6), in a tab of its own, and shows each step. It passes
 # -Environment and -StatusFile itself.
@@ -12,10 +12,12 @@
 #   -OutputPath      Default: Desktop\KuyumSmart-publish-DEV-yyyyMMdd (Development) or KuyumSmart-publish-yyyyMMdd.
 #   -StatusFile      A file this script appends one line to as each step starts (angular, dotnet|<folder>, extras)
 #                    and one when it ends (done|<folder>|<app_offline.htm> or failed|<message>), for a caller that
-#                    shows the progress.
+#                    shows the progress. Every run ends with one of the two, even when it is stopped. Manage-KuyumSmart.ps1
+#                    reads these words (its $publishSteps and Wait-Publish): change them together.
 #
 # While the package is being built its folder holds a .publish-incomplete marker, removed once the package is whole.
-# A folder that still has it was stopped half way: the next publish empties it, and so does the menu that cancels.
+# A folder that still has it was stopped half way: the next publish empties it, and so does the menu that cancels
+# (Manage-KuyumSmart.ps1's Stop-PublishRun looks for the same marker name).
 #
 # Beside the publish folder it also leaves app_offline.htm (from tools\app_offline.htm): the same page for either
 # environment, outside the folder so it is never uploaded with the package.
@@ -41,13 +43,31 @@ function Log {
     Write-Host "[$timestamp] $message" -ForegroundColor Cyan
 }
 
+$script:finalWritten = $false
+
 function Set-Status {
     param ([string]$line)
+    if ($line -match '^(done|failed)\|') { $script:finalWritten = $true }
     if ($StatusFile) { Add-Content -Path $StatusFile -Value $line -Encoding utf8 -ErrorAction SilentlyContinue }
 }
 
 function Wait-BeforeClose {
     if ($ownWindow) { Read-Host "Press Enter to close" | Out-Null }
+}
+
+# Two publishes would build into the same obj\ and wwwroot. The lock is let go as soon as the build is over — before
+# anyone is asked to press Enter — and in the `finally` below, not left to the process ending: the tab or terminal that
+# ran this stays open afterwards. "Global\": without a prefix a named mutex is shared only within one logon session, and
+# a publish started from another (a remote desktop) would not see it. Manage-KuyumSmart.ps1's Test-PublishRunning opens
+# the same name.
+$publishLock = [System.Threading.Mutex]::new($false, "Global\KuyumSmart.Publish")
+$script:lockHeld = $false
+
+function Unlock-Publish {
+    if (-not $script:lockHeld) { return }
+    $script:lockHeld = $false
+    $publishLock.ReleaseMutex()
+    $publishLock.Dispose()
 }
 
 function Fail {
@@ -56,16 +76,13 @@ function Fail {
     Write-Host "[$timestamp] ERROR: $message" -ForegroundColor Red
     Write-Host ""
     Set-Status ("failed|" + ($message -replace '\s+', ' '))
+    Unlock-Publish
     Wait-BeforeClose
     exit 1
 }
 
-# Two publishes would build into the same obj\ and wwwroot. The lock is let go in the `finally` below, not left to
-# the process ending: the tab or terminal that ran this stays open afterwards. "Global\": without a prefix a named
-# mutex is shared only within one logon session, and a publish started from another (a remote desktop) would not see it.
-$publishLock = [System.Threading.Mutex]::new($false, "Global\KuyumSmart.Publish")
-$lockHeld = try { $publishLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
-if (-not $lockHeld) {
+$script:lockHeld = try { $publishLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
+if (-not $script:lockHeld) {
     $publishLock.Dispose()
     Fail "Another publish is already running; two at once build into the same folders. Wait for it to finish."
 }
@@ -175,10 +192,13 @@ try {
     Write-Host "  Duration      : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
     Write-Host "  Deploy        : app_offline.htm into the site root first, replace the files, then delete it." -ForegroundColor White
     Write-Host ""
+    Unlock-Publish
     Wait-BeforeClose
     exit 0
 }
 finally {
-    $publishLock.ReleaseMutex()
-    $publishLock.Dispose()
+    # A run that ends without a word of its own — Ctrl+C, an error nothing caught — still says so: a caller following the
+    # status file would otherwise wait on a tab that has gone quiet.
+    if (-not $script:finalWritten) { Set-Status "failed|stopped before the package was whole" }
+    Unlock-Publish
 }

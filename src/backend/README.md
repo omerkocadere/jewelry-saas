@@ -101,7 +101,7 @@ Notes:
 ## Running Against the Prod Database
 
 Use **`.\Manage-KuyumSmart.ps1`, choice 3** (above). Never point `ConnectionStrings__TestConnection` at the prod
-server and run the Development backend — an older version of this file suggested it. A Development run
+server and run the Development backend: a Development run
 applies the local tree's pending migrations when it starts, with no backup and no `app_offline.htm`
 (`DatabaseSeeder`), and it runs the background jobs and sweeps with the local build next to the prod server's
 own (`BackgroundWork:Enabled` defaults to true). Choice 3 runs as Production instead: it applies no migration,

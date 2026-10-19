@@ -114,14 +114,11 @@ dotnet ef database update  --project src/backend/Infrastructure --startup-projec
 its package is ready.** Both list what PROD lacks, flag any step that can lose data, and apply after you
 type "PROD". Release order: `app_offline.htm` in → migrations → new files → `app_offline.htm` out.
 
-**Publish** → `Manage-KuyumSmart.ps1` choice 5 (test site, `Development`) or 6 (prod, `Production`), which
-run `.\Publish.ps1` with that `-Environment` in a tab of their own and show each step. It builds the
-frontend and API into `Desktop\KuyumSmart-publish-yyyyMMdd` (`-DEV-` for 5), writes
-`app_offline.htm` (from `tools/app_offline.htm`) beside it, never inside it, and uploads
-nothing. One publish runs at a time; Esc cancels it and empties the half-made package. Run directly,
-`-Environment Production` is the default. **Choice 7 closes what a run left going** (ports 5122/4201, the
-tunnel, a publish), found by port or script and confirmed first — never kill by process name: another
-tool's `node`/`dotnet` (the Angular CLI's `ng.js mcp`) would go with it.
+**Publish** → `Manage-KuyumSmart.ps1` choice 5 (test site, `Development`) or 6 (prod, `Production`); it
+uploads nothing and writes `app_offline.htm` beside the package, never inside it. How it works:
+`src/backend/README.md` → Publish. **Never kill by process name** — another tool's `node`/`dotnet` (the
+Angular CLI's `ng.js mcp`) would go with it; choice 7 closes what a run left going, found by port or script
+and confirmed first.
 
 ---
 
