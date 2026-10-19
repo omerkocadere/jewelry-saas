@@ -80,7 +80,7 @@ Ordered — don't skip or reorder. Layer detail lives in the rules files.
 ## Commands
 
 ```powershell
-.\StartKuyumSmart.ps1                  # asks: 1 this machine · 2 + phone (tunnel) · 3 PROD here · 4 PROD migrations
+.\Manage-KuyumSmart.ps1                # asks: 1 this machine · 2 + phone (tunnel) · 3 PROD here · 4 PROD migrations · 5/6 publish test/prod · 7 close leftovers
 cd src/backend/Api && dotnet run       # backend → http://localhost:5122 (launch profile = Development)
 cd src/angular && npm start            # frontend → http://localhost:4201, API via the tunnel
 cd src/angular && npm run start:local  # same, API at http://localhost:5122 directly
@@ -110,13 +110,18 @@ dotnet ef migrations remove --project src/backend/Infrastructure --startup-proje
 dotnet ef database update  --project src/backend/Infrastructure --startup-project src/backend/Api
 ```
 
-**PROD gets migrations only through `StartKuyumSmart.ps1` choice 4.** It lists what PROD lacks,
-flags any step that can lose data, and applies after you type "PROD". Release order:
-`app_offline.htm` in → choice 4 → new files → `app_offline.htm` out.
+**PROD gets migrations only through `Manage-KuyumSmart.ps1`: choice 4, or the question choice 6 asks once
+its package is ready.** Both list what PROD lacks, flag any step that can lose data, and apply after you
+type "PROD". Release order: `app_offline.htm` in → migrations → new files → `app_offline.htm` out.
 
-**Publish** → `.\Publish.ps1` builds the frontend and API into
-`Desktop\KuyumSmart-publish-yyyyMMdd`. `-Environment Production` is the default;
-`-Environment Development` is for the test site.
+**Publish** → `Manage-KuyumSmart.ps1` choice 5 (test site, `Development`) or 6 (prod, `Production`), which
+run `.\Publish.ps1` with that `-Environment` in a tab of their own and show each step. It builds the
+frontend and API into `Desktop\KuyumSmart-publish-yyyyMMdd` (`-DEV-` for 5), writes
+`app_offline.htm` (from `tools/app_offline.htm`) beside it, never inside it, and uploads
+nothing. One publish runs at a time; Esc cancels it and empties the half-made package. Run directly,
+`-Environment Production` is the default. **Choice 7 closes what a run left going** (ports 5122/4201, the
+tunnel, a publish), found by port or script and confirmed first — never kill by process name: another
+tool's `node`/`dotnet` (the Angular CLI's `ng.js mcp`) would go with it.
 
 ---
 
@@ -152,4 +157,6 @@ The three tenant accounts share `KUYUMSMART_SHARED_PASSWORD`.
 Tenant-isolation tests need a second *tenant* account; a SuperAdmin does not stand in for one.
 
 **Prod** → `app.kuyumsmart.com.tr`, a self-hosted Windows server, IIS in-process (ASP.NET Core serves
-`wwwroot`), Cloudflare DNS-only. The Azure Web App the CI deploys to is a test site, not prod.
+`wwwroot`), Cloudflare DNS-only. The Azure Web App the CI deploys to is a test site, not prod: it runs as `Staging` on
+`KuyumSmartTest`, with background work off (`docs/platform/AZURE-TEST-SITE.md`). It is not the
+hand-uploaded `Development` package that `Manage-KuyumSmart.ps1` choice 5 builds.
