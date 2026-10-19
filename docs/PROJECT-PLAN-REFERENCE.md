@@ -22,6 +22,7 @@ specialist docs — this file points, it does not restate them.
 | Price screens (TV)    | [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md)                                                           |
 | Pricing               | [PRICING-MODES.md](PRICING-MODES.md) · [EXCHANGE-RATE-CONTRACT.md](exchange-rates/EXCHANGE-RATE-CONTRACT.md) |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
+| Rate limiting         | [RATE-LIMITING.md](platform/RATE-LIMITING.md)                                                                |
 | Realtime              | [SSE-SCALING.md](platform/SSE-SCALING.md)                                                                    |
 
 ## Terminology

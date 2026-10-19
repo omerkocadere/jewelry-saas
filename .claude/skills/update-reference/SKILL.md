@@ -81,6 +81,7 @@ are not references — propose deleting them.
 | `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
 | `platform/PWA-SETUP.md` | Manifest, icons, service worker policy, the static files' cache headers |
 | `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |
+| `platform/RATE-LIMITING.md` | Global budget, named `RateLimitPolicies`, partitions, when an endpoint needs one |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |

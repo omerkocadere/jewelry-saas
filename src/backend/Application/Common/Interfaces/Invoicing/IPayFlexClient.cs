@@ -9,8 +9,9 @@ namespace KuyumSmart.Application.Common.Interfaces.Invoicing;
 /// <remarks>
 /// <para><b>Sending is never retried here.</b> A send that times out may have issued the invoice: the answer is
 /// <see cref="PayFlexOutcome.Unknown"/>, and the next step is <see cref="InquireAsync"/>, not another send.</para>
-/// <para>Nothing sent or received is logged beyond the operation and PayFlex's code: the body carries the password and
-/// the buyer's identity.</para>
+/// <para>The client logs nothing sent or received beyond the operation and PayFlex's code: the body carries the password
+/// and the buyer's identity. A refusal's reason is logged once, identity numbers masked, by the issuer that records
+/// it.</para>
 /// </remarks>
 public interface IPayFlexClient
 {

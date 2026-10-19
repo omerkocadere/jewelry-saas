@@ -6,6 +6,20 @@ public enum MarketplaceChannel
     Ikas = 1,
 }
 
+public static class MarketplaceChannelExtensions
+{
+    /// <summary>
+    /// The channel as an invoice names it before an order's number. Stated, not read off the member's name: renaming
+    /// the member must not change what a legal document says.
+    /// </summary>
+    public static string InvoiceToken(this MarketplaceChannel channel) =>
+        channel switch
+        {
+            MarketplaceChannel.Ikas => "ikas",
+            _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, null),
+        };
+}
+
 /// <summary>
 /// A shop's credentials for one online channel — the only thing about that channel we keep. Its orders are
 /// read live from the channel and never copied here: they carry customers' names, addresses and TCKN, and a

@@ -92,7 +92,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                                 invoice.Source == InvoiceSourceKind.ChannelOrder
                                     ? ("Sipariş No", "Sipariş Tarihi")
                                     : ("Fiş No", "Satış Tarihi");
-                            info.Item().Element(c => Fact(c, number, invoice.SourceNumber));
+                            info.Item().Element(c => Fact(c, number, invoice.NumberOnInvoice));
                             info.Item()
                                 .Element(c => Fact(c, date, invoice.SoldAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
                         });

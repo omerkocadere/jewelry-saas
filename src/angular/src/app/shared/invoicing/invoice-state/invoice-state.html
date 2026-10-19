@@ -43,13 +43,24 @@
           {{ t('invoicing.neverArrived') }}
         } @else {
           <div class="flex flex-col gap-1">
-            <span>
-              {{ t('invoicing.refused') }}
-              @if (current.errorMessage) {
-                {{ current.errorMessage }}
-              }
-            </span>
+            <span class="font-semibold">{{ t('invoicing.refused') }}</span>
+            <!-- PayFlex's own words, under the code PayFlex gave when it gave one — never one of ours. -->
+            @if (current.errorMessage) {
+              <span>
+                @if (current.payFlexCode) {
+                  {{
+                    t('invoicing.refusedAnswer', {
+                      code: current.payFlexCode,
+                      message: current.errorMessage,
+                    })
+                  }}
+                } @else {
+                  {{ t('invoicing.refusedAnswerNoCode', { message: current.errorMessage }) }}
+                }
+              </span>
+            }
             <span>{{ failedHelp() }}</span>
+            <span>{{ t('invoicing.accountHelp') }}</span>
           </div>
         }
       </p-message>

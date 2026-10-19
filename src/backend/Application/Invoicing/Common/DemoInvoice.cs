@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>A demo invoice as it is drawn: what was issued, and the buyer read from where the sale was made just now.</summary>
 /// <param name="Source">Where the sale was made: the drawing names an order, or a fiş.</param>
-/// <param name="SourceNumber">The order's number, or the fiş's.</param>
+/// <param name="NumberOnInvoice">The sale as the invoice names it: an order by its channel and number, a fiş by its number.</param>
 /// <param name="SoldAt">When the order was placed, or the fiş rung up.</param>
 /// <param name="Carrier">Who carried an online order's goods; empty for a sale handed over at the counter.</param>
 /// <param name="Plan">The figures as they were issued, and what was sold.</param>
@@ -13,7 +13,7 @@ public sealed record DemoInvoice(
     DateTimeOffset IssuedAt,
     InvoiceKind Kind,
     InvoiceSourceKind Source,
-    string SourceNumber,
+    string NumberOnInvoice,
     DateTimeOffset SoldAt,
     SellerIdentity Seller,
     ShippingCarrier Carrier,

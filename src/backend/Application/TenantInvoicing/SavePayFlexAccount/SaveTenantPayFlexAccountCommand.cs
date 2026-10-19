@@ -14,7 +14,8 @@ namespace KuyumSmart.Application.TenantInvoicing.SavePayFlexAccount;
 /// <param name="OnlineEArchivePrefix">The three characters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Empty for a shop with no online orders.</param>
 /// <param name="CounterEArchivePrefix">The three characters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Empty for a shop that invoices no fiş.</param>
 /// <param name="EInvoicePrefix">The three characters e-Fatura invoice numbers start with.</param>
-/// <param name="SenderAlias">The shop's e-Fatura sender unit (<i>gönderici birim</i>).</param>
+/// <param name="EInvoiceSenderAlias">The sender unit (<i>gönderici birim</i>) e-Fatura invoices go out under.</param>
+/// <param name="EArchiveSenderAlias">The sender unit e-Arşiv invoices go out under. Not the e-Fatura one: PayFlex refuses an invoice sent under the other kind's.</param>
 /// <remarks>At least one of the two e-Arşiv prefixes is needed: an account with neither could invoice nobody but a registered company.</remarks>
 public sealed record SaveTenantPayFlexAccountCommand(
     [property: JsonIgnore] int TenantId,
@@ -25,7 +26,8 @@ public sealed record SaveTenantPayFlexAccountCommand(
     string? OnlineEArchivePrefix,
     string? CounterEArchivePrefix,
     string EInvoicePrefix,
-    string SenderAlias
+    string EInvoiceSenderAlias,
+    string EArchiveSenderAlias
 ) : ICommand<TenantInvoicingDto>;
 
 internal sealed class SaveTenantPayFlexAccountCommandHandler(
@@ -84,7 +86,8 @@ internal sealed class SaveTenantPayFlexAccountCommandHandler(
             prefixes.OnlineEArchive,
             prefixes.CounterEArchive,
             prefixes.EInvoice,
-            request.SenderAlias.Trim()
+            request.EInvoiceSenderAlias.Trim(),
+            request.EArchiveSenderAlias.Trim()
         );
 
         return await tenants.ChangeAsync(

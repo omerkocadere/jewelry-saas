@@ -81,6 +81,7 @@ const invoice = (over: Partial<InvoiceStateDto> = {}): InvoiceStateDto => ({
   issuedAt: '2026-10-03T10:00:00Z',
   figures: figuresAt(20, 20),
   errorCode: null,
+  payFlexCode: null,
   errorMessage: null,
   ...over,
 });

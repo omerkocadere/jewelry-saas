@@ -59,7 +59,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
     private static SaveTenantPayFlexAccountCommand Save(
         int tenantId,
         PayFlexEnvironment environment = PayFlexEnvironment.Test
-    ) => new(tenantId, environment, 1000, "DevTest", "s3cret", "ARI", "KGA", "KGF", "defaultgb");
+    ) => new(tenantId, environment, 1000, "DevTest", "s3cret", "ARI", "KGA", "KGF", "defaultgb", "defaultea");
 
     /// <summary>A shop with the settings its owner would have saved — the seller and the rule, in the demo.</summary>
     private static async Task<Tenant> ShopAsync(ApplicationDbContext db, string name, bool withSettings = true)

@@ -39,7 +39,10 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     }
 
     private PayFlexClient Client() =>
-        new(new PayFlexChannels(Microsoft.Extensions.Options.Options.Create(new InvoicingOptions())), new OutputLogger(output));
+        new(
+            new PayFlexChannels(Microsoft.Extensions.Options.Options.Create(new InvoicingOptions())),
+            new OutputLogger(output)
+        );
 
     /// <summary>The client's own log lines — the operation and PayFlex's code, never a body — in the test's output.</summary>
     private sealed class OutputLogger(ITestOutputHelper output) : Microsoft.Extensions.Logging.ILogger<PayFlexClient>
@@ -59,25 +62,35 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     }
 
     /// <summary>An e-Arşiv prefix for internet sales — in the test institution, ARI. Its KGA is for normal sales.</summary>
-    private static readonly string EArchivePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EARCHIVE_PREFIX") ?? "ARI";
+    private static readonly string EArchivePrefix =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EARCHIVE_PREFIX") ?? "ARI";
 
     /// <summary>An e-Arşiv prefix for normal sales — what a fiş rung up at the counter is numbered from. In the test institution, KGA.</summary>
-    private static readonly string CounterEArchivePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_COUNTER_EARCHIVE_PREFIX") ?? "KGA";
+    private static readonly string CounterEArchivePrefix =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_COUNTER_EARCHIVE_PREFIX") ?? "KGA";
 
-    private static readonly string EInvoicePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EINVOICE_PREFIX") ?? "KGF";
+    private static readonly string EInvoicePrefix =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EINVOICE_PREFIX") ?? "KGF";
 
     /// <summary>The account's prefixes as a shop selling both ways would save them.</summary>
     private static PayFlexPrefixes Prefixes(string? online = null, string? counter = null, string? eInvoice = null) =>
         new(online ?? EArchivePrefix, counter, eInvoice ?? EInvoicePrefix);
 
-    private static readonly string SenderAlias = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_SENDER_ALIAS") ?? "defaultgb";
+    private static readonly string SenderAlias =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_SENDER_ALIAS") ?? "defaultgb";
 
-    private static readonly string SellerTaxNumber = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_SELLER_VKN") ?? "1234567890";
+    /// <summary>The sender unit of the test institution's e-Arşiv invoices — what its own e-Arşiv invoices carry.</summary>
+    private static readonly string EArchiveSenderAlias =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EARCHIVE_SENDER_ALIAS") ?? "earchive";
+
+    private static readonly string SellerTaxNumber =
+        System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_SELLER_VKN") ?? "1234567890";
 
     [RequiresPayFlexTestFact]
     public async Task TheAccountAndItsPrefixes_CheckOut()
     {
-        var verified = await Client().VerifyAsync(Credentials!, Prefixes(counter: CounterEArchivePrefix), CancellationToken.None);
+        var verified = await Client()
+            .VerifyAsync(Credentials!, Prefixes(counter: CounterEArchivePrefix), CancellationToken.None);
 
         output.WriteLine($"verify: {(verified.IsSuccess ? "ok" : verified.Error.Code)}");
         Assert.True(verified.IsSuccess);
@@ -86,7 +99,12 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task AShopThatOnlySellsOverTheCounter_NeedsNoInternetPrefix()
     {
-        var verified = await Client().VerifyAsync(Credentials!, new PayFlexPrefixes(null, CounterEArchivePrefix, EInvoicePrefix), CancellationToken.None);
+        var verified = await Client()
+            .VerifyAsync(
+                Credentials!,
+                new PayFlexPrefixes(null, CounterEArchivePrefix, EInvoicePrefix),
+                CancellationToken.None
+            );
 
         output.WriteLine($"counter only: {(verified.IsSuccess ? "ok" : verified.Error.Code)}");
         Assert.True(verified.IsSuccess);
@@ -95,7 +113,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task AnInternetSalePrefix_IsNoUseAtTheCounter()
     {
-        var verified = await Client().VerifyAsync(Credentials!, Prefixes(counter: EArchivePrefix), CancellationToken.None);
+        var verified = await Client()
+            .VerifyAsync(Credentials!, Prefixes(counter: EArchivePrefix), CancellationToken.None);
 
         output.WriteLine($"internet prefix at the counter: {verified.Error.Code}");
         Assert.Equal("Invoicing.PayFlex.PrefixNotForCounterSales", verified.Error.Code);
@@ -124,7 +143,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task ANormalSalePrefix_IsNoUseForOnlineOrders()
     {
-        var verified = await Client().VerifyAsync(Credentials!, Prefixes(online: CounterEArchivePrefix), CancellationToken.None);
+        var verified = await Client()
+            .VerifyAsync(Credentials!, Prefixes(online: CounterEArchivePrefix), CancellationToken.None);
 
         output.WriteLine($"normal-sale prefix: {verified.Error.Code}");
         Assert.Equal("Invoicing.PayFlex.PrefixNotForInternetSales", verified.Error.Code);
@@ -133,7 +153,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task AnEArchivePrefix_IsNoEInvoicePrefix()
     {
-        var verified = await Client().VerifyAsync(Credentials!, Prefixes(eInvoice: EArchivePrefix), CancellationToken.None);
+        var verified = await Client()
+            .VerifyAsync(Credentials!, Prefixes(eInvoice: EArchivePrefix), CancellationToken.None);
 
         Assert.Equal("Invoicing.PayFlex.PrefixNotEInvoice", verified.Error.Code);
     }
@@ -144,7 +165,15 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
         var client = Client();
         var order = Order(id: $"test-{Guid.NewGuid():N}");
         var settings = Settings();
-        settings.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller with { TaxNumber = SellerTaxNumber }, Carrier);
+        settings.UpdateRule(
+            20m,
+            TaxSchemes.DefaultOnlineItemName,
+            Seller with
+            {
+                TaxNumber = SellerTaxNumber,
+            },
+            Carrier
+        );
         var draft = OrderInvoiceDraft.Prepare(settings, order).Value;
         var claimed = Invoice.Claim(
             InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
@@ -160,17 +189,30 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
                 DateTimeOffset.UtcNow
             )
         );
-        var account = new PayFlexAccount(PayFlexEnvironment.Test, Credentials.InstitutionId, Credentials.Username, EArchivePrefix, null, EInvoicePrefix, SenderAlias);
+        var account = new PayFlexAccount(
+            PayFlexEnvironment.Test,
+            Credentials.InstitutionId,
+            Credentials.Username,
+            EArchivePrefix,
+            null,
+            EInvoicePrefix,
+            SenderAlias,
+            EArchiveSenderAlias
+        );
         var invoice = PayFlexInvoiceComposer.Compose(claimed, draft.Invoice, account, null, DateTimeOffset.UtcNow);
 
         var sent = await client.SendAsync(Credentials, invoice, CancellationToken.None);
         Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Code : null);
-        output.WriteLine($"send: {sent.Value.Outcome} code={sent.Value.Code} number={sent.Value.InvoiceNumber} ref={sent.Value.ReferenceNumber} url={sent.Value.ViewUrl} reason={sent.Value.Reason}");
+        output.WriteLine(
+            $"send: {sent.Value.Outcome} code={sent.Value.Code} number={sent.Value.InvoiceNumber} ref={sent.Value.ReferenceNumber} url={sent.Value.ViewUrl} reason={sent.Value.Reason}"
+        );
         Assert.Equal(PayFlexOutcome.Accepted, sent.Value.Outcome);
 
         var asked = await client.InquireAsync(Credentials, invoice.TrackNumber, CancellationToken.None);
         Assert.True(asked.IsSuccess, asked.IsFailure ? asked.Error.Code : null);
-        output.WriteLine($"inquiry: {asked.Value.Outcome} code={asked.Value.Code} number={asked.Value.InvoiceNumber} url={asked.Value.ViewUrl} reason={asked.Value.Reason}");
+        output.WriteLine(
+            $"inquiry: {asked.Value.Outcome} code={asked.Value.Code} number={asked.Value.InvoiceNumber} url={asked.Value.ViewUrl} reason={asked.Value.Reason}"
+        );
         Assert.NotEqual(PayFlexOutcome.NotFound, asked.Value.Outcome);
         Assert.NotEqual(PayFlexOutcome.Refused, asked.Value.Outcome);
 
@@ -244,7 +286,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
             OnlineEArchivePrefix: null,
             CounterEArchivePrefix,
             EInvoicePrefix,
-            SenderAlias
+            SenderAlias,
+            EArchiveSenderAlias
         );
         var invoice = PayFlexInvoiceComposer.Compose(claimed, draft, account, null, now);
 
@@ -346,7 +389,9 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     {
         var mailbox = await Client().FindEInvoiceMailboxAsync(Credentials!, SellerTaxNumber, CancellationToken.None);
 
-        output.WriteLine($"mailbox for the seller's own VKN: {(mailbox.IsSuccess ? mailbox.Value ?? "none" : mailbox.Error.Code)}");
+        output.WriteLine(
+            $"mailbox for the seller's own VKN: {(mailbox.IsSuccess ? mailbox.Value ?? "none" : mailbox.Error.Code)}"
+        );
         Assert.True(mailbox.IsSuccess);
     }
 }

@@ -99,6 +99,14 @@ Notes:
   values in `appsettings.json` (PayFlex URLs, timeout, the automatic run's switch and its worker count,
   `AutoIssueWorkers`) need no override.
 
+- **`.\StartKuyumSmart.ps1`** (repo root), choice 4, applies the prod database's missing migrations: it says what
+  each does, flags any step that can lose data, and applies on "PROD".
+- **`.\StartKuyumSmart.ps1`**, choice 3, runs the backend on this machine as Production — against the
+  **prod database**, with "Gerçek fatura" unlocked, so what it issues is real; it asks for "PROD" first, and its
+  header says why each setting is there. It takes no background work (`BackgroundWork__Enabled=false`: no Hangfire queue, no sweep — the prod server's), and
+  refuses to start while the prod database lacks a migration. The frontend for it is `npm run start:local` (4201,
+  straight to localhost:5122) — never an edited `environment.ts`.
+
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.
 

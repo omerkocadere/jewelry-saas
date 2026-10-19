@@ -55,10 +55,23 @@ public class PayFlexInvoiceComposerTests
     );
 
     /// <summary>A fiş rung up at the counter, on its way to PayFlex: no order behind it, nothing shipped, no site.</summary>
-    private static PayFlexInvoice ComposeCounterSale(InvoiceKind kind = InvoiceKind.EArchive, InvoiceBuyer? buyer = null, string? mailbox = null)
+    private static PayFlexInvoice ComposeCounterSale(
+        InvoiceKind kind = InvoiceKind.EArchive,
+        InvoiceBuyer? buyer = null,
+        string? mailbox = null
+    )
     {
         var draft = new InvoiceDraft(
-            SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, [new InvoicedItem { Name = "Bilezik", Quantity = 1m }]).Value,
+            SpecialBasePlan
+                .Create(
+                    TaxScheme.GoldSpecialBase,
+                    10_000m,
+                    "TRY",
+                    20m,
+                    20m,
+                    [new InvoicedItem { Name = "Bilezik", Quantity = 1m }]
+                )
+                .Value,
             buyer ?? CounterBuyer,
             SoldAt: Now.AddMinutes(-5),
             Payment: null
@@ -66,7 +79,19 @@ public class PayFlexInvoiceComposerTests
         var invoice = Invoice.Claim(
             InvoiceSource.Sale(1, 42, "2026-00042"),
             InvoicingMode.PayFlexTest,
-            new InvoiceAttempt(kind, draft.Buyer.IsCompany, InvoiceOrigin.Manual, draft.Plan, Seller with { WebAddress = "" }, new ShippingCarrier(), 4242, Now)
+            new InvoiceAttempt(
+                kind,
+                draft.Buyer.IsCompany,
+                InvoiceOrigin.Manual,
+                draft.Plan,
+                Seller with
+                {
+                    WebAddress = "",
+                },
+                new ShippingCarrier(),
+                4242,
+                Now
+            )
         );
 
         return PayFlexInvoiceComposer.Compose(invoice, draft, Account(PayFlexEnvironment.Test), mailbox, Now);
@@ -88,7 +113,10 @@ public class PayFlexInvoiceComposerTests
     [Fact]
     public void ATestInvoice_ToACompany_KeepsTheCompany_ButMailsNobody()
     {
-        var invoice = Compose(PayFlexEnvironment.Test, Order(billing: Address(company: "Parlak AŞ", taxNumber: "9876543210")));
+        var invoice = Compose(
+            PayFlexEnvironment.Test,
+            Order(billing: Address(company: "Parlak AŞ", taxNumber: "9876543210"))
+        );
 
         Assert.Equal("9876543210", invoice.Buyer.IdentityNumber);
         Assert.Equal("Parlak AŞ", invoice.Buyer.Title);
@@ -99,7 +127,10 @@ public class PayFlexInvoiceComposerTests
     public void ATestInvoice_ToASoleTrader_NamesNoRealPersonEither()
     {
         // The TCKN a sole trader is taxed under is personal data, whatever title it bills under.
-        var invoice = Compose(PayFlexEnvironment.Test, Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556")));
+        var invoice = Compose(
+            PayFlexEnvironment.Test,
+            Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556"))
+        );
 
         Assert.Equal(InvoiceBuyer.UnidentifiedPerson, invoice.Buyer.IdentityNumber);
         Assert.False(invoice.Buyer.IsCompany);
@@ -150,7 +181,10 @@ public class PayFlexInvoiceComposerTests
 
         var invoice = Compose(PayFlexEnvironment.Test, order);
 
-        Assert.Equal((InvoiceSourceKind.ChannelOrder, "1001", Now.AddHours(-3)), (invoice.Source, invoice.SourceNumber, invoice.SoldAt));
+        Assert.Equal(
+            (InvoiceSourceKind.ChannelOrder, "ikas-1001", Now.AddHours(-3)),
+            (invoice.Source, invoice.NumberOnInvoice, invoice.SoldAt)
+        );
         Assert.Equal(Carrier, invoice.OnlineSale!.Carrier);
         Assert.Equal(Now.AddHours(-3), invoice.OnlineSale.PaymentDate);
     }
@@ -162,7 +196,10 @@ public class PayFlexInvoiceComposerTests
 
         Assert.Equal("KGA", invoice.Prefix);
         Assert.Null(invoice.OnlineSale);
-        Assert.Equal((InvoiceSourceKind.SaleDocument, "2026-00042", Now.AddMinutes(-5)), (invoice.Source, invoice.SourceNumber, invoice.SoldAt));
+        Assert.Equal(
+            (InvoiceSourceKind.SaleDocument, "2026-00042", Now.AddMinutes(-5)),
+            (invoice.Source, invoice.NumberOnInvoice, invoice.SoldAt)
+        );
         // A test invoice names no real person, wherever the sale was made.
         Assert.Equal(InvoiceBuyer.UnidentifiedPerson, invoice.Buyer.IdentityNumber);
     }

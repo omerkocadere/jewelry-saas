@@ -67,10 +67,12 @@ public static class DependencyInjection
         services.AddSingleton<RateLocks>();
 
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
-        // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned
-        // QR sessions would otherwise permanently block their store. Note: BusinessMetricsService is registered
+        // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run on the server
+        // — orphaned QR sessions would otherwise permanently block their store; only a second process on the same
+        // database leaves it to the server (BackgroundWork). Note: BusinessMetricsService is registered
         // conditionally inside OpenTelemetryExtensions, only when OTel is enabled.
-        services.AddHostedService<QrScanAutoCancelService>();
+        if (BackgroundWork.IsEnabled(configuration))
+            services.AddHostedService<QrScanAutoCancelService>();
 
         // Stands in for the price feed until the real one exists. Guards itself on Development AND
         // ExchangeRate:UseDevFeed, so registering it unconditionally here is safe.

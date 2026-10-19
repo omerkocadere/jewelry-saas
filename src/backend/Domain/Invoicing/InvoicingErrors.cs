@@ -97,6 +97,14 @@ public static class InvoicingErrors
         "PayFlex no longer accepts the saved account. Save it again."
     );
 
+    /// <summary>PayFlex refused the account's sender unit for this kind of invoice — the account's fault, not the sale's.</summary>
+    public static Error PayFlexSenderUnitRejected(string senderUnit) =>
+        Error.Conflict(
+            "Invoicing.PayFlex.SenderUnitRejected",
+            "PayFlex does not accept the sender unit '{0}' for this kind of invoice.",
+            senderUnit
+        );
+
     /// <summary>The saved password will not open under this server's key — a database restored from elsewhere.</summary>
     public static readonly Error PayFlexCredentialsUnreadable = Error.Conflict(
         "Invoicing.PayFlex.CredentialsUnreadable",

@@ -154,8 +154,13 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
         new() { Title = Title?.Trim() ?? string.Empty, TaxNumber = TaxNumber?.Trim() ?? string.Empty };
 }
 
-/// <summary>An order's invoice from KuyumSmart, in the shop's current mode.</summary>
-/// <param name="ErrorCode">Why it has no invoice, when it has none: PayFlex's code, or ours for an unissuable order.</param>
+/// <summary>A sale's invoice from KuyumSmart, in the shop's current mode.</summary>
+/// <param name="ErrorCode">
+/// Why it has no invoice, when it has none, as KuyumSmart files it — the screens decide by it: a refusal under PayFlex's
+/// code or ours for it (<see cref="PayFlexAnswer.Code"/>), an attempt that never arrived, or an order that cannot be
+/// invoiced here. Never shown as PayFlex's.
+/// </param>
+/// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it; null when it is not refused, or PayFlex gave none.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
 public sealed record InvoiceStateDto(
     int Id,
@@ -169,6 +174,7 @@ public sealed record InvoiceStateDto(
     DateTimeOffset? IssuedAt,
     InvoiceFiguresDto Figures,
     string? ErrorCode,
+    string? PayFlexCode,
     string? ErrorMessage
 )
 {
@@ -185,6 +191,9 @@ public sealed record InvoiceStateDto(
             invoice.IssuedAt,
             InvoiceFiguresDto.Of(invoice.Plan),
             invoice.ErrorCode,
+            invoice is { Status: InvoiceStatus.Failed, ErrorCode: { } code } && code != Invoice.NeverArrivedCode
+                ? PayFlexCodes.AsGiven(code)
+                : null,
             invoice.ErrorMessage
         );
 }

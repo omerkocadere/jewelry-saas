@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
 /// Which e-Arşiv prefix a shop's PayFlex account cannot be saved without — its plan's to say, and the server's to
-/// hold it to.
+/// hold it to — and that each kind of invoice has its own sender unit, never blank.
 /// </summary>
 /// <remarks>
 /// <para>The rule this pins lived in the platform's form alone: a box for each way the shop sells, and a one-way shop's
@@ -45,7 +45,18 @@ public class PayFlexAccountPrefixRuleTests
 
     /// <summary>The account as the admin would save it, with these two e-Arşiv prefixes.</summary>
     private static SaveTenantPayFlexAccountCommand Saved(string? counter, string? online) =>
-        new(TenantId: 7, PayFlexEnvironment.Test, 1000, "DevTest", "s3cret", online, counter, "KGF", "defaultgb");
+        new(
+            TenantId: 7,
+            PayFlexEnvironment.Test,
+            1000,
+            "DevTest",
+            "s3cret",
+            online,
+            counter,
+            "KGF",
+            "defaultgb",
+            "defaultea"
+        );
 
     [Fact]
     public async Task AShopThatSellsOnlyOverTheCounter_MustGiveTheCountersPrefix()
@@ -108,5 +119,26 @@ public class PayFlexAccountPrefixRuleTests
         var misspelt = await ValidatorFor(TenantModules.Core).TestValidateAsync(Saved(counter: "KG", online: null));
 
         misspelt.ShouldHaveValidationErrorFor(Counter).WithErrorMessage("Validation.Invoicing.Prefix.Invalid");
+    }
+
+    [Theory]
+    [InlineData("", "defaultea", nameof(SaveTenantPayFlexAccountCommand.EInvoiceSenderAlias))]
+    [InlineData("defaultgb", " ", nameof(SaveTenantPayFlexAccountCommand.EArchiveSenderAlias))]
+    public async Task EachKindOfInvoice_NeedsItsOwnSenderUnit_NeverBlank(
+        string eInvoice,
+        string eArchive,
+        string refused
+    )
+    {
+        var command = Saved(counter: "KGA", online: "ARI") with
+        {
+            EInvoiceSenderAlias = eInvoice,
+            EArchiveSenderAlias = eArchive,
+        };
+
+        var result = await ValidatorFor(TenantModules.Core | TenantModules.Marketplace).TestValidateAsync(command);
+
+        // The rest of the command is valid, so the blank unit is the one thing refused.
+        Assert.Equal(refused, Assert.Single(result.Errors).PropertyName);
     }
 }

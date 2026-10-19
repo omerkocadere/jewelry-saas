@@ -13,10 +13,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         builder.Property(s => s.OnlineItemName).HasMaxLength(100);
 
         // The seller block as columns on the row: it is always there (empty until saved), and the screens edit it.
-        builder.ComplexProperty(
-            s => s.Seller,
-            seller => ConfigureSeller(seller)
-        );
+        builder.ComplexProperty(s => s.Seller, seller => ConfigureSeller(seller));
 
         builder.ComplexProperty(s => s.Carrier, carrier => ConfigureCarrier(carrier));
 
@@ -28,10 +25,19 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
                 account.Property(a => a.Environment).HasColumnName("PayFlexEnvironment");
                 account.Property(a => a.InstitutionId).HasColumnName("PayFlexInstitutionId");
                 account.Property(a => a.Username).HasColumnName("PayFlexUsername").HasMaxLength(100);
-                account.Property(a => a.OnlineEArchivePrefix).HasColumnName("OnlineEArchivePrefix").HasMaxLength(3).IsFixedLength();
-                account.Property(a => a.CounterEArchivePrefix).HasColumnName("CounterEArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account
+                    .Property(a => a.OnlineEArchivePrefix)
+                    .HasColumnName("OnlineEArchivePrefix")
+                    .HasMaxLength(3)
+                    .IsFixedLength();
+                account
+                    .Property(a => a.CounterEArchivePrefix)
+                    .HasColumnName("CounterEArchivePrefix")
+                    .HasMaxLength(3)
+                    .IsFixedLength();
                 account.Property(a => a.EInvoicePrefix).HasColumnName("EInvoicePrefix").HasMaxLength(3).IsFixedLength();
-                account.Property(a => a.SenderAlias).HasColumnName("SenderAlias").HasMaxLength(200);
+                account.Property(a => a.EInvoiceSenderAlias).HasColumnName("EInvoiceSenderAlias").HasMaxLength(200);
+                account.Property(a => a.EArchiveSenderAlias).HasColumnName("EArchiveSenderAlias").HasMaxLength(200);
             }
         );
 

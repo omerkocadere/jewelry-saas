@@ -17,5 +17,6 @@ export interface SaveTenantPayFlexAccountCommand {
   /** @nullable */
   counterEArchivePrefix: string | null;
   eInvoicePrefix: string;
-  senderAlias: string;
+  eInvoiceSenderAlias: string;
+  eArchiveSenderAlias: string;
 }

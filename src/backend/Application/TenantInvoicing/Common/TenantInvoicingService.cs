@@ -89,7 +89,8 @@ public sealed class TenantInvoicingService(
                     account.OnlineEArchivePrefix,
                     account.CounterEArchivePrefix,
                     account.EInvoicePrefix,
-                    account.SenderAlias,
+                    account.EInvoiceSenderAlias,
+                    account.EArchiveSenderAlias,
                     row.PayFlexVerifiedAt,
                     RequiresResave: !passwordOpens
                 )
