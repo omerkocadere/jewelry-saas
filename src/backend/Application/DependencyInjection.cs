@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();
+        services.AddScoped<Marketplace.Invoicing.Closures.OrderClosureCheck>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();
 
         return services;

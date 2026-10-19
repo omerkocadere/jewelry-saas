@@ -28,6 +28,7 @@ namespace KuyumSmart.Application.Notifications.Common;
 [JsonDerivedType(typeof(AutoInvoicingHaltedPayload), "AutoInvoicingHalted")]
 [JsonDerivedType(typeof(ComplianceReviewPayload), "ComplianceReview")]
 [JsonDerivedType(typeof(ComplianceListUnavailablePayload), "ComplianceListUnavailable")]
+[JsonDerivedType(typeof(InvoicedOrderClosedPayload), "InvoicedOrderClosed")]
 public abstract record NotificationPayload;
 
 /// <summary>
@@ -69,6 +70,7 @@ public static class NotificationPayloads
             NotificationType.AutoInvoicingHalted => typeof(AutoInvoicingHaltedPayload),
             NotificationType.ComplianceReviewRequested => typeof(ComplianceReviewPayload),
             NotificationType.ComplianceListUnavailable => typeof(ComplianceListUnavailablePayload),
+            NotificationType.InvoicedOrderClosed => typeof(InvoicedOrderClosedPayload),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(type),
                 type,

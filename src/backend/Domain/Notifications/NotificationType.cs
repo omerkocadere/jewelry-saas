@@ -31,4 +31,10 @@ public enum NotificationType
 
     /// <summary>MASAK could not be reached; sales went on against the last list held.</summary>
     ComplianceListUnavailable,
+
+    /// <summary>
+    /// ikas cancelled or refunded an order, all or part of it, whose invoice already stands at PayFlex. Told once for
+    /// each closure; nothing is done to the invoice.
+    /// </summary>
+    InvoicedOrderClosed,
 }

@@ -1,7 +1,9 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Subscriptions;
@@ -9,8 +11,9 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 
 /// <summary>
-/// One shop's turn of the automatic run: its unsettled invoices asked after, then its newly paid orders invoiced, one at
-/// a time. The job runs it under the shop's own lock, so no shop is ever in two turns at once.
+/// One shop's turn of the automatic run: its unsettled invoices asked after, its orders ikas cancelled or refunded
+/// noticed (<see cref="OrderClosureCheck"/>), then its newly paid orders invoiced, one at a time. The job runs it under
+/// the shop's own lock, so no shop is ever in two turns at once.
 /// </summary>
 /// <remarks>
 /// <para><b>Which orders.</b> Paid in ikas and changed since the shop's checkpoint
@@ -42,6 +45,9 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// subscription does not let it act, has nothing new invoiced — the middleware that checks a request never sees this run
 /// — but what it already sent PayFlex is still asked after and recorded: those invoices exist, whatever became of its
 /// plan. A deleted shop has no turn at all; its settings went with it.</para>
+/// <para><b>Closures are every shop's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
+/// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
+/// the plan — and nothing it meets ends the turn: the issuing after it goes on.</para>
 /// </remarks>
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
@@ -52,6 +58,7 @@ public sealed class InvoiceAutoIssueRun(
     IIkasClient ikas,
     ISubscriptionStatusService subscriptions,
     InvoicingNotifier notifier,
+    OrderClosureCheck closures,
     TimeProvider timeProvider,
     ILogger<InvoiceAutoIssueRun> logger
 )
@@ -90,12 +97,14 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>
-    /// The shops the run has work for: automatic invoicing on and not halted, or an unsettled invoice due a question. A
-    /// halted shop waits for its owner; its turn would only settle, which the second list already brings it for.
+    /// The shops the run has work for: automatic invoicing on and not halted, an unsettled invoice due a question, or an
+    /// order invoice ikas may yet cancel or refund. A halted shop waits for its owner; its turn would only settle and
+    /// check closures, which the other two lists already bring it for.
     /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
         var shops = context.InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant]);
+        var invoices = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]);
         var automatic = await shops
             .Where(s => s.AutoIssueEnabled && s.AutoIssueHalt == null)
             .Select(s => s.TenantId)
@@ -104,17 +113,60 @@ public sealed class InvoiceAutoIssueRun(
         // Only a shop with settings has a turn to take (RunAsync). A deleted shop's settings go with it while its invoices
         // stay; sent for on their account, it would be dispatched every five minutes for ever, to do nothing.
         var withSettings = shops.Select(s => s.TenantId);
-        var unsettled = await Due(
-                Unsettled(context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant])),
-                timeProvider.GetUtcNow(),
-                issuer.ArrivalGrace
-            )
+        var unsettled = await Due(Unsettled(invoices), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .Select(i => i.TenantId)
             .Where(tenantId => withSettings.Contains(tenantId))
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        return [.. automatic.Union(unsettled).Order()];
+        return
+        [
+            .. automatic
+                .Union(unsettled)
+                .Union(await WatchingClosuresAsync(shops, invoices, cancellationToken))
+                .Order(),
+        ];
+    }
+
+    /// <summary>
+    /// The shops the closure check has something to watch for (<see cref="OrderClosureCheck.Watched"/>) — automatic
+    /// invoicing on or off — and an ikas connection to ask. A shop halted over that connection is left out: asked again,
+    /// a revoked app only feeds the error rate at which ikas locks it out, and connecting again lifts the halt.
+    /// </summary>
+    /// <remarks>
+    /// Mode by mode, because a row is watched as it stands in its own shop's mode — the one rule
+    /// (<see cref="InvoiceQueries.StandingIn"/>) taking that mode as a value, not a column. Each a semi-join from the
+    /// shops: it stops at a shop's first such row rather than reading every order invoice there is, every five minutes.
+    /// </remarks>
+    private async Task<List<int>> WatchingClosuresAsync(
+        IQueryable<InvoicingSettings> shops,
+        IQueryable<Invoice> invoices,
+        CancellationToken cancellationToken
+    )
+    {
+        var connected = context
+            .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(c => c.Channel == MarketplaceChannel.Ikas)
+            .Select(c => c.TenantId);
+
+        var watching = new List<int>();
+        foreach (var mode in Enum.GetValues<InvoicingMode>())
+        {
+            var watched = OrderClosureCheck.Watched(invoices, mode);
+            watching.AddRange(
+                await shops
+                    .Where(s =>
+                        s.Mode == mode
+                        && s.AutoIssueHalt != AutoIssueHalt.IkasConnection
+                        && connected.Contains(s.TenantId)
+                        && watched.Any(i => i.TenantId == s.TenantId)
+                    )
+                    .Select(s => s.TenantId)
+                    .ToListAsync(cancellationToken)
+            );
+        }
+
+        return watching;
     }
 
     /// <summary>The shop's turn. A shop's own trouble ends its turn, never the job.</summary>
@@ -128,9 +180,15 @@ public sealed class InvoiceAutoIssueRun(
         if (!await SettleAsync(tenantId, settings, cancellationToken))
             return;
 
+        // After the settling, so an invoice just found delivered is warned of in this turn; before the issuing, which only
+        // a shop that switched it on has, while every shop with an invoice standing has to hear of its order closing.
+        var subscription = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
+        if (subscription.EffectiveModules().Contains(TenantModules.Marketplace))
+            await closures.RunAsync(tenantId, settings, cancellationToken);
+
         if (settings is not { AutoIssueEnabled: true, AutoIssueSince: { } since, AutoIssueHalt: null })
             return;
-        if (!await MayActAsync(tenantId, settings, cancellationToken))
+        if (!MayAct(tenantId, settings, subscription))
             return;
 
         await IssueAsync(tenantId, settings, since, cancellationToken);
@@ -428,12 +486,11 @@ public sealed class InvoiceAutoIssueRun(
     private static Next NextAfter(Error error) => AfterOrderFailure.GetValueOrDefault(error.Code, Next.Stop);
 
     /// <summary>The shop's plan has the online orders, its subscription lets it act, and this server allows its mode.</summary>
-    private async Task<bool> MayActAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
+    private bool MayAct(int tenantId, InvoicingSettings settings, SubscriptionStatusDto subscription)
     {
-        var status = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
         if (
-            status.EffectiveAccessLevel() != AccessLevel.Full
-            || !status.EffectiveModules().Contains(TenantModules.Marketplace)
+            subscription.EffectiveAccessLevel() != AccessLevel.Full
+            || !subscription.EffectiveModules().Contains(TenantModules.Marketplace)
         )
             return false;
 

@@ -192,6 +192,7 @@ public class OpenApiContractTests
                 "AutoInvoicingHalted",
                 "ComplianceListUnavailable",
                 "ComplianceReview",
+                "InvoicedOrderClosed",
                 "InvoiceNotIssued",
                 "Transfer",
                 "VaultTransfer",
