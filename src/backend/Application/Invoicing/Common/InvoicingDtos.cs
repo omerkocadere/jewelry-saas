@@ -226,13 +226,11 @@ public sealed record InvoiceListItemDto(
 /// <param name="Scheme">How it is taxed: by the special base of gold or of silver, or on all of it.</param>
 /// <param name="Total">What the customer paid, VAT included — the invoice's total.</param>
 /// <param name="LaborSharePercent">The share of the total that is workmanship. Null on a standard invoice, which has no such split.</param>
-/// <param name="LaborGross">That share: the workmanship line and its VAT. Null on a standard invoice.</param>
 /// <param name="VatPercent">The rate the taxed part carries.</param>
 public sealed record InvoiceFiguresDto(
     TaxScheme Scheme,
     decimal Total,
     decimal? LaborSharePercent,
-    decimal? LaborGross,
     decimal VatPercent,
     decimal Vat,
     IReadOnlyList<InvoiceLineDto> Lines
@@ -245,7 +243,6 @@ public sealed record InvoiceFiguresDto(
             plan.Scheme,
             plan.Total,
             special?.LaborSharePercent,
-            special?.LaborGross,
             plan.VatPercent,
             plan.Vat,
             [.. plan.Lines.Select(InvoiceLineDto.From)]

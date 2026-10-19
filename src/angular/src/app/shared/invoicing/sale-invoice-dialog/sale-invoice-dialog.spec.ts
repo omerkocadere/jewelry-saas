@@ -45,7 +45,6 @@ const figuresAt = (laborSharePercent: number, vatPercent: number) => ({
   scheme: 'GoldSpecialBase' as const,
   total: 10_000,
   laborSharePercent,
-  laborGross: 100 * laborSharePercent,
   vatPercent,
   vat: 333.33,
   lines: [],

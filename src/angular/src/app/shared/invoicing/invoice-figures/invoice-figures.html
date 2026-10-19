@@ -1,60 +1,62 @@
 @let f = figures();
-<!-- A container of its own: whether the rate and the VAT get columns of their own follows the room this table has,
-     and the viewport says neither (a drawer on a desk, a dialog on a phone). Below it both sit under the name, so a
-     long product name keeps a line of its own to break on instead of being squeezed between four figures. -->
+<!-- The table's own width decides the columns, not the viewport (a drawer on a desk, a dialog on a phone): from 40rem
+     all five fit with a readable name; below it only what the invoice comes to keeps a column and the rate, the
+     amount without VAT and the VAT sit under the name. -->
 <div class="@container min-w-0">
-  <p-table [value]="f.lines" size="small" [tableStyle]="{ 'table-layout': 'fixed' }">
+  <p-table [value]="rows()" size="small" [tableStyle]="{ 'table-layout': 'fixed' }">
     <ng-template #header>
       <tr>
         <th scope="col">{{ t('invoicing.column.item') }}</th>
-        <th scope="col" class="hidden @min-[28rem]:table-cell w-24 text-right">
-          {{ t('invoicing.column.rate') }}
+        <th scope="col" class="hidden @min-[40rem]:table-cell w-24 text-right">
+          {{ t('invoicing.vatRate') }}
         </th>
-        <th scope="col" class="w-24 text-right">{{ t('invoicing.column.net') }}</th>
-        <th scope="col" class="hidden @min-[28rem]:table-cell w-20 text-right">
+        <th scope="col" class="hidden @min-[40rem]:table-cell w-29 text-right">
+          {{ t('invoicing.column.net') }}
+        </th>
+        <th scope="col" class="hidden @min-[40rem]:table-cell w-24 text-right">
           {{ t('invoicing.vat') }}
         </th>
-        <th scope="col" class="w-24 text-right">{{ t('invoicing.column.gross') }}</th>
+        <th scope="col" class="w-29 text-right">{{ t('invoicing.column.gross') }}</th>
       </tr>
     </ng-template>
 
-    <!-- By position: a standard invoice has a line per thing sold, and two of them may be alike in every way.
-         A thing sold is named as the invoice names it, and so is an exempt invoice's product, which its two lines
-         are named for; the metal and the workmanship of a special-base one are in the reader's language. -->
-    <ng-template #body let-line>
+    <ng-template #body let-row>
       <tr>
         <td class="min-w-0">
           <div class="wrap-break-word text-color">
-            {{
-              line.kind === 'Goods' || f.scheme === 'GoldExempt'
-                ? line.name
-                : t('invoicing.line.' + line.kind)
-            }}
-            <!-- The share the split was made by: only an invoice split by one has it, and it is the workmanship
-                 line's — its gross is the figure this row ends on. -->
-            @if (line.kind === 'Labor' && f.laborSharePercent !== null) {
-              <span class="text-muted-color whitespace-nowrap">
-                ({{ t('invoicing.laborShare', { percent: f.laborSharePercent }) }})
-              </span>
+            {{ row.name }}
+            @if (row.note) {
+              <span class="text-muted-color whitespace-nowrap">({{ row.note }})</span>
             }
           </div>
-          <!-- What the hidden rate and VAT columns say, where they are hidden. -->
-          <div class="text-sm text-muted-color tabular-nums @min-[28rem]:hidden">
-            {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}:
-            {{ line.vat | currency: currency() : 'symbol-narrow' }}
+          <!-- What the hidden columns say, where they are hidden. -->
+          <div class="text-sm text-muted-color tabular-nums @min-[40rem]:hidden">
+            <div>
+              {{
+                t('invoicing.netAmount', {
+                  amount: (row.line.amount | currency: currency() : 'symbol-narrow'),
+                })
+              }}
+            </div>
+            <div>
+              {{
+                t('invoicing.vatLine', {
+                  rate: row.rate,
+                  amount: (row.line.vat | currency: currency() : 'symbol-narrow'),
+                })
+              }}
+            </div>
           </div>
         </td>
-        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums">
-          {{ t('invoicing.rate', { rate: line.vatPercent }) }}
+        <td class="hidden @min-[40rem]:table-cell text-right tabular-nums">{{ row.rate }}</td>
+        <td class="hidden @min-[40rem]:table-cell text-right tabular-nums whitespace-nowrap">
+          {{ row.line.amount | currency: currency() : 'symbol-narrow' }}
+        </td>
+        <td class="hidden @min-[40rem]:table-cell text-right tabular-nums whitespace-nowrap">
+          {{ row.line.vat | currency: currency() : 'symbol-narrow' }}
         </td>
         <td class="text-right tabular-nums whitespace-nowrap">
-          {{ line.amount | currency: currency() : 'symbol-narrow' }}
-        </td>
-        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums whitespace-nowrap">
-          {{ line.vat | currency: currency() : 'symbol-narrow' }}
-        </td>
-        <td class="text-right tabular-nums whitespace-nowrap">
-          {{ gross(line) | currency: currency() : 'symbol-narrow' }}
+          {{ gross(row.line) | currency: currency() : 'symbol-narrow' }}
         </td>
       </tr>
     </ng-template>
@@ -63,15 +65,28 @@
       <tr class="font-semibold">
         <td>
           {{ t('invoicing.total') }}
-          <div class="text-sm font-normal text-muted-color tabular-nums @min-[28rem]:hidden">
-            {{ t('invoicing.vat') }}: {{ f.vat | currency: currency() : 'symbol-narrow' }}
+          <div class="text-sm font-normal text-muted-color tabular-nums @min-[40rem]:hidden">
+            <div>
+              {{
+                t('invoicing.netAmount', {
+                  amount: (net() | currency: currency() : 'symbol-narrow'),
+                })
+              }}
+            </div>
+            <div>
+              {{
+                t('invoicing.vatAmount', {
+                  amount: (f.vat | currency: currency() : 'symbol-narrow'),
+                })
+              }}
+            </div>
           </div>
         </td>
-        <td class="hidden @min-[28rem]:table-cell"></td>
-        <td class="text-right tabular-nums whitespace-nowrap">
+        <td class="hidden @min-[40rem]:table-cell"></td>
+        <td class="hidden @min-[40rem]:table-cell text-right tabular-nums whitespace-nowrap">
           {{ net() | currency: currency() : 'symbol-narrow' }}
         </td>
-        <td class="hidden @min-[28rem]:table-cell text-right tabular-nums whitespace-nowrap">
+        <td class="hidden @min-[40rem]:table-cell text-right tabular-nums whitespace-nowrap">
           {{ f.vat | currency: currency() : 'symbol-narrow' }}
         </td>
         <td class="text-right tabular-nums whitespace-nowrap">

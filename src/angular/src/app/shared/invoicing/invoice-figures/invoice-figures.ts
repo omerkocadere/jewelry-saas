@@ -1,8 +1,9 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { InvoiceFiguresDto, InvoiceLineDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { TableModule } from 'primeng/table';
+import { figureRows } from '../invoice-labels';
 
 /**
  * An invoice's money the way the invoice prints it: a `p-table` with a row per line — its rate, its amount
@@ -11,6 +12,11 @@ import { TableModule } from 'primeng/table';
  *
  * <p>The same block for the invoice issued and for the one a preview figures, for an online order and for a
  * fiş alike, so no screen shows a figure the PDF does not.</p>
+ *
+ * <p><b>The money columns are as wide as the biggest sale needs</b> — a counter sells gold in seven figures —
+ * and the table is a container of its own: where it has no room for all five columns (a phone, a dialog) only
+ * what the invoice comes to keeps a column and the rest sits under the name, so a long product name keeps room
+ * to break at a word.</p>
  */
 @Component({
   selector: 'app-invoice-figures',
@@ -19,11 +25,18 @@ import { TableModule } from 'primeng/table';
 })
 export class InvoiceFigures {
   protected readonly t = injectT();
+  private readonly locale = inject(LOCALE_ID);
 
   readonly figures = input.required<InvoiceFiguresDto>();
   readonly currency = input.required<string>();
 
-  /** The lines' amounts together, VAT left out: what the total is once the VAT is taken from it. */
+  /** The rows, worded once per invoice (and per language) rather than at every change detection. */
+  protected readonly rows = computed(() => figureRows(this.figures(), this.t, this.locale));
+
+  /**
+   * The invoice without its VAT: the figure the PDF prints as the amount without VAT, which the server defines as
+   * the total less the VAT (`InvoicePlan.TaxExclusive`) — not a sum the screen makes of its own rows.
+   */
   protected readonly net = computed(() => this.figures().total - this.figures().vat);
 
   protected gross(line: InvoiceLineDto): number {

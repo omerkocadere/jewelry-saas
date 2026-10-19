@@ -1,4 +1,10 @@
-import type { InvoiceStatus, InvoicingMode } from '@core/api/models';
+import { formatPercent } from '@angular/common';
+import type {
+  InvoiceFiguresDto,
+  InvoiceLineDto,
+  InvoiceStatus,
+  InvoicingMode,
+} from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
 
@@ -105,6 +111,54 @@ export function saleRefusalReason(
     default:
       return null;
   }
+}
+
+/** One row of an invoice's figures: the line, and the words and the rate it is printed with. */
+export interface FigureRow {
+  readonly line: InvoiceLineDto;
+  readonly name: string;
+  /** The share the split was made by, on the workmanship line of a split invoice; null on every other row. */
+  readonly note: string | null;
+  readonly rate: string;
+}
+
+/**
+ * A percentage the way the reader's language writes it — "%12,5", "12.5%", "12,5 %" — never the raw number, which
+ * prints "12.5" in all three. The invoice and the share box say it the same way.
+ */
+export function percentText(percent: number, locale: string): string {
+  return formatPercent(percent / 100, locale, '1.0-2');
+}
+
+/**
+ * The rows of an invoice's figures, one per line, in the order the invoice prints them.
+ *
+ * <p>A thing sold is named as the invoice names it, and so is an exempt invoice's product, which its two lines are
+ * named for; the metal and the workmanship of a special-base one are in the reader's language.</p>
+ *
+ * <p>The share is noted on the workmanship line of a split invoice. An exempt invoice names that line for the
+ * product, so the note says what the share is of ("işçilik %30"); on the others the line already says workmanship,
+ * and the note says only that it is a share ("pay %20"). Either way it is labelled — beside the VAT rate column's
+ * "%20" a bare "%20" would be two figures to tell apart.</p>
+ */
+export function figureRows(
+  figures: InvoiceFiguresDto,
+  t: TranslateFn,
+  locale: string,
+): FigureRow[] {
+  const { scheme, laborSharePercent: share } = figures;
+  const exempt = scheme === 'GoldExempt';
+  const noteKey = exempt ? 'invoicing.laborShare' : 'invoicing.share';
+
+  return figures.lines.map((line) => ({
+    line,
+    name: line.kind === 'Goods' || exempt ? line.name : t(`invoicing.line.${line.kind}`),
+    note:
+      line.kind === 'Labor' && share !== null
+        ? t(noteKey, { percent: percentText(share, locale) })
+        : null,
+    rate: percentText(line.vatPercent, locale),
+  }));
 }
 
 /**

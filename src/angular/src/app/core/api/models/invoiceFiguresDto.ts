@@ -13,8 +13,6 @@ export interface InvoiceFiguresDto {
   total: number;
   /** @nullable */
   laborSharePercent: number | null;
-  /** @nullable */
-  laborGross: number | null;
   vatPercent: number;
   vat: number;
   lines: InvoiceLineDto[];

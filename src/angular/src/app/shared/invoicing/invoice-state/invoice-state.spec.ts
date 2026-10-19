@@ -42,7 +42,6 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
       scheme: 'GoldSpecialBase',
       total: 10_000,
       laborSharePercent: 20,
-      laborGross: 2_000,
       vatPercent: 20,
       vat: 333.33,
       lines: [],
