@@ -22,6 +22,8 @@ public sealed partial class CreditExpirySweeper(
     ILogger<CreditExpirySweeper> logger
 )
 {
+    public const string RecurringJobId = "credit-lot-expiry";
+
     private const int MaxConcurrencyRetries = 3;
 
     public async Task SweepAsync(CancellationToken cancellationToken)

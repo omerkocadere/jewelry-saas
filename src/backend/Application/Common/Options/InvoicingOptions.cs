@@ -37,8 +37,8 @@ public sealed class InvoicingOptions
     /// <summary>
     /// How many shops are invoiced at once — the workers of the Hangfire server that serves only the invoicing queue. A
     /// shop's own invoices go one at a time whatever this is (PayFlex numbers them in turn); more workers only let more
-    /// shops run side by side, and every one of them calls PayFlex on the platform's single account, whose limits are
-    /// Innova's to name (docs/marketplace/PAYFLEX-EINVOICE-NOTES.md §9.1). Read at startup.
+    /// shops run side by side, and each shop's account, its own at PayFlex, is served by the same PayFlex service, whose
+    /// limits are Innova's to name (docs/marketplace/PAYFLEX-EINVOICE-NOTES.md §9.1). Read at startup.
     /// </summary>
     [Range(1, 20)]
     public int AutoIssueWorkers { get; init; } = 4;
