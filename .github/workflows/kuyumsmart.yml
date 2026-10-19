@@ -95,6 +95,10 @@ jobs:
     needs: [build, test]
     permissions:
       id-token: write
+    # Two deploys at once would let one step below delete the other's upload; the second waits.
+    concurrency:
+      group: azure-deploy
+      cancel-in-progress: false
 
     steps:
       - name: Download artifact from build job
@@ -109,6 +113,25 @@ jobs:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_615759B166884722A725F7E88E2FCDEC }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_D5A33C6A168E45E68FD5F0DAF9DFF36F }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_44E1F87CB11A47E3AB17B8747041242D }}
+
+      # The F1 plan's local temp volume (C:\local) is small, and Kudu leaves every deploy's zip (~100 MB)
+      # and its extracted copy (~230 MB) behind in C:\local\Temp\zipdeploy. A few deploys later the next
+      # upload fails with "There is not enough space on the disk", which the action only reports as a
+      # bare "Internal Server Error (CODE: 500)". Empty the folder first. Best effort: a failed cleanup
+      # must not stop the deploy.
+      - name: Free the worker's temp space
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $token = az account get-access-token --resource https://management.azure.com --query accessToken -o tsv
+          $script = 'Remove-Item C:\local\Temp\zipdeploy\* -Recurse -Force -ErrorAction SilentlyContinue'
+          $body = @{
+            command = 'powershell -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+            dir = 'C:\local'
+          } | ConvertTo-Json
+          $r = Invoke-RestMethod -Method Post -Uri 'https://kuyumsmart.scm.azurewebsites.net/api/command' `
+            -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $body
+          if ($r.ExitCode -ne 0) { throw "Kudu cleanup exited with $($r.ExitCode)" }
 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
