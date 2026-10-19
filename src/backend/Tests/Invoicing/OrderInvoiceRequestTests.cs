@@ -2281,6 +2281,45 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             );
     }
 
+    [RequiresDockerFact]
+    public async Task Kesilemeyenler_FiltersShowsAndOrdersByTheLastAttempt()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest);
+
+        // The row made first is the one tried last, as after a retry: a retry moves the attempt, not the row's making.
+        var retried = new DateTimeOffset(2026, 10, 10, 9, 0, 0, TimeSpan.Zero);
+        var older = new DateTimeOffset(2026, 10, 5, 9, 0, 0, TimeSpan.Zero);
+        await SeedAsync(Unissuable("retried", retried));
+        await SeedAsync(Unissuable("older", older));
+
+        await using var db = fixture.CreateContext(shop);
+        var handler = new GetUnresolvedOrderInvoicesQueryHandler(db, shop);
+
+        var all = (await handler.Handle(new GetUnresolvedOrderInvoicesQuery(), CancellationToken.None)).Value.Items;
+        Assert.Equal(["retried", "older"], all.Select(r => r.OrderId));
+        Assert.Equal([retried, older], all.Select(r => r.At));
+
+        var tenth = new DateOnly(2026, 10, 10);
+        var found = (
+            await handler.Handle(
+                new GetUnresolvedOrderInvoicesQuery { From = tenth, To = tenth },
+                CancellationToken.None
+            )
+        )
+            .Value
+            .Items;
+        Assert.Equal("retried", Assert.Single(found).OrderId);
+
+        Invoice Unissuable(string orderId, DateTimeOffset at) =>
+            Invoice.Unissuable(
+                InvoiceSource.Order(shop.TenantId!.Value, MarketplaceChannel.Ikas, orderId, orderId),
+                InvoicingMode.PayFlexTest,
+                InvoiceOrigin.Automatic,
+                InvoicingErrors.NothingToInvoice,
+                at
+            );
+    }
+
     [Fact]
     public void KesilemeyenlerAsksOnlyForTheStatusesItHolds()
     {

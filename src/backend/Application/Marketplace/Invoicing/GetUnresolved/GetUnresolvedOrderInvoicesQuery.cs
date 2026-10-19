@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 
 /// <summary>
 /// The shop's online orders left without an invoice in its current mode — refused by PayFlex, or not invoiceable here —
-/// newest first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really invoiced
+/// newest attempt first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really invoiced
 /// while the shop was live is not left without one, whatever became of it in the demo or in test. An order the channel
 /// cancelled or refunded in full is not left without one either: it needs no invoice any more.
 /// </summary>
@@ -51,7 +51,8 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
             .Where(i => i.ExternalOrderId != null && i.Mode == mode)
             .Where(i => i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable)
             .WhereIf(request.Status, i => i.Status == request.Status!.Value)
-            // By when it was last tried, the day GetInvoicesQuery files an attempt under.
+            // One clock for the period, the date a row shows and the order: the last attempt, which a retry moves. The
+            // day GetInvoicesQuery files an attempt under, too.
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
             .WithNumberStartingWith(request.Search)
@@ -64,7 +65,7 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
                     real.Id != i.Id && real.Channel == i.Channel && real.ExternalOrderId == i.ExternalOrderId
                 )
             )
-            .OrderByDescending(i => i.Created)
+            .OrderByDescending(i => i.AttemptedAt)
             .ThenByDescending(i => i.Id)
             .Select(i => new UnresolvedOrderInvoiceDto(
                 i.Id,
@@ -75,7 +76,7 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
                 i.ErrorCode,
                 i.ErrorMessage,
                 i.Total,
-                i.LastModified ?? i.Created
+                i.AttemptedAt
             ))
             .PageByAsync(request, cancellationToken);
     }

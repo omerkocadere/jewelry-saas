@@ -18,7 +18,7 @@ public sealed record OrderInvoicePreviewDto(
 /// <param name="ErrorCode">Why it has no invoice, as KuyumSmart files it (<see cref="InvoiceStateDto.ErrorCode"/>).</param>
 /// <param name="ErrorMessage">PayFlex's own words for a refusal, identity numbers masked.</param>
 /// <param name="Total">What the invoice would have come to. Nothing for an unissuable order, which was never figured.</param>
-/// <param name="At">When it was last tried.</param>
+/// <param name="At">When it was last tried — the date the list is filtered and ordered by.</param>
 public sealed record UnresolvedOrderInvoiceDto(
     int Id,
     string OrderId,
