@@ -1160,7 +1160,7 @@
   "invoicing.help.Unissuable.currency": "Dövizli siparişler buradan faturalanamaz. Faturasını başka yerde kesip \"Başka yerde kestim\"e basın.",
   "invoicing.help.Unissuable.nothing": "Siparişin tutarı sıfır, faturalanacak bir şey yok. Gerekirse başka yerde kesip \"Başka yerde kestim\"e basın.",
   "invoicing.help.Unissuable.other": "Bu sipariş buradan faturalanamıyor. Faturasını başka yerde kesip \"Başka yerde kestim\"e basın.",
-  "invoicing.help.InvoicedElsewhere": "Faturası başka yerde kesildi olarak işaretlendi; buradan kesilmez. Yanlışlıkla işaretlendiyse \"Geri al\" ile listeye döner.",
+  "invoicing.help.InvoicedElsewhere": "Faturası başka yerde kesildi olarak işaretlendi; buradan kesilmez. Yanlışlıkla işaretlendiyse \"Geri al\" ile siparişi eski haline döndürürsün.",
   "invoicing.elsewhere.button": "Başka yerde kestim",
   "invoicing.elsewhere.title": "#{{number}} başka yerde mi faturalandı?",
   "invoicing.elsewhere.message": "Sipariş buradan faturalanmaz. Yanlışlıkla işaretlersen siparişin fatura bölümünden geri alabilirsin.",

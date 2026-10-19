@@ -1160,7 +1160,7 @@
   "invoicing.help.Unissuable.currency": "Bestellungen in Fremdwährung können hier nicht abgerechnet werden. Rechnen Sie sie anderswo ab und tippen Sie auf „Anderswo abgerechnet“.",
   "invoicing.help.Unissuable.nothing": "Der Bestellbetrag ist null, es gibt nichts abzurechnen. Falls nötig, rechnen Sie anderswo ab und tippen Sie auf „Anderswo abgerechnet“.",
   "invoicing.help.Unissuable.other": "Diese Bestellung kann hier nicht abgerechnet werden. Rechnen Sie sie anderswo ab und tippen Sie auf „Anderswo abgerechnet“.",
-  "invoicing.help.InvoicedElsewhere": "Als anderswo abgerechnet markiert: Hier wird sie nicht abgerechnet. War das ein Versehen, bringt „Rückgängig“ sie zurück auf die Liste.",
+  "invoicing.help.InvoicedElsewhere": "Als anderswo abgerechnet markiert: Hier wird sie nicht abgerechnet. War das ein Versehen, setzt „Rückgängig“ die Bestellung wieder wie vorher.",
   "invoicing.elsewhere.button": "Anderswo abgerechnet",
   "invoicing.elsewhere.title": "Wurde #{{number}} anderswo abgerechnet?",
   "invoicing.elsewhere.message": "Die Bestellung wird hier nicht abgerechnet. Ein Versehen machen Sie im Rechnungsbereich der Bestellung rückgängig.",
