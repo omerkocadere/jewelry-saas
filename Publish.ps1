@@ -16,7 +16,7 @@
 #                    reads these words (its $publishSteps and Wait-Publish): change them together.
 #
 # While the package is being built its folder holds a .publish-incomplete marker, removed once the package is whole.
-# A folder that still has it was stopped half way: the next publish empties it, and so does the menu that cancels
+# A folder that still has it was stopped half way: the next publish empties it, and the menu that cancels deletes it
 # (Manage-KuyumSmart.ps1's Stop-PublishRun looks for the same marker name).
 #
 # Beside the publish folder it also leaves app_offline.htm (from tools\app_offline.htm): the same page for either
@@ -135,7 +135,7 @@ try {
         }
     }
     # From here until the package is whole, the folder says so: whoever stops this build half way — it, or the menu
-    # that cancels it — knows the folder is its own to empty, and a package is never taken for finished.
+    # that cancels it — knows the folder is its own to clear, and a package is never taken for finished.
     New-Item -ItemType Directory -Force $outputPath | Out-Null
     Set-Content -Path $incompleteMarker -Value "Unfinished publish. Safe to delete; the next publish clears it." -Encoding utf8
 

@@ -33,8 +33,8 @@
        is ready it looks at the PROD database the way 4 does and shows what is missing; applying is one question away:
        answer "e" once app_offline.htm is in the site, then "PROD" and the backup go exactly as in 4. Like 4, it needs
        port 5122 free for that look. Only one publish runs at a time.
-       Esc during a build cancels it: the tab's whole process tree ends and the half-made package folder is emptied
-       (Publish.ps1 marks a folder .publish-incomplete until the package is whole, so only its own is ever emptied).
+       Esc during a build cancels it: the tab's whole process tree ends and the half-made package folder is deleted
+       (Publish.ps1 marks a folder .publish-incomplete until the package is whole, so only its own is ever deleted).
        Ctrl+C in this window does the same, so no build is left running unseen.
     7  Cleanup — closes what a run left going: the server on 5122 (with its `dotnet watch`), the one on 4201, the
        tunnel, a publish still running. It finds each by what it does, a port or a script, and never by process name
@@ -982,20 +982,21 @@ function Wait-Tick {
     $false
 }
 
-# Ends a publish that is still running — its tab's whole process tree, npm, node and dotnet included — and empties the
-# package it left half made. Only a folder Publish.ps1 marked unfinished (its .publish-incomplete marker, the same name
-# there) is touched. Returns "none" (nothing to empty), "emptied" or "stuck" (something still holds a file in it).
+# Ends a publish that is still running — its tab's whole process tree, npm, node and dotnet included — and removes the
+# package folder it left half made. Only a folder Publish.ps1 marked unfinished (its .publish-incomplete marker, the same
+# name there) is touched. Returns "none" (nothing to remove), "removed" or "stuck" (something still holds the folder).
 function Stop-PublishRun {
     param([string]$PackageFolder, [string[]]$Tabs)
     # Only the publish tab: tabs of a dev server started earlier from this window are not this run's to close. It may have
     # been opened a moment ago, so its shell is waited for.
     [void](Stop-Tabs $Tabs -Await)
     if (-not $PackageFolder -or -not (Test-Path (Join-Path $PackageFolder ".publish-incomplete"))) { return "none" }
-    # The killed tree lets go of its files a moment later.
-    $emptied = Wait-Until {
-        try { Get-ChildItem $PackageFolder -Force | Remove-Item -Recurse -Force -ErrorAction Stop; $true } catch { $false }
+    # The killed tree lets go of its files a moment later. A half package is of no use, so the folder goes too — an empty
+    # folder left on the Desktop would only look like a package.
+    $removed = Wait-Until {
+        try { Remove-Item $PackageFolder -Recurse -Force -ErrorAction Stop; $true } catch { -not (Test-Path $PackageFolder) }
     } -Seconds 3
-    if ($emptied) { "emptied" } else { "stuck" }
+    if ($removed) { "removed" } else { "stuck" }
 }
 
 # The lines Publish.ps1 has written to its status file so far.
@@ -1121,8 +1122,8 @@ function Invoke-Publish {
         if ($result.Cancelled) { Write-Parts "! ", "Yellow", "Yayın paketi iptal edildi", "Yellow" }
         else { Write-Step "Yayın paketi hazırlanamadı: $($result.Message)" -Mark "✗" -Color Red }
         switch ($cleanup) {
-            "emptied" { Write-Step "Yarım kalan paket klasörü boşaltıldı: $package" }
-            "stuck" { Write-Step "Yarım kalan paket klasörü boşaltılamadı, bir şey tutuyor: $package — kullanmayın, elle boşaltın." -Mark "!" -Color Yellow }
+            "removed" { Write-Step "Yarım kalan paket klasörü silindi: $package" }
+            "stuck" { Write-Step "Yarım kalan paket klasörü silinemedi, bir şey tutuyor: $package — kullanmayın, elle silin." -Mark "!" -Color Yellow }
         }
         if (@(Find-TabShells $tabs).Count -gt 0) { Write-Step "Çıktının tamamı '$tab' sekmesinde." }
         Exit-Script 1

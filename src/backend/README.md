@@ -117,7 +117,7 @@ From the repo root, **`.\Manage-KuyumSmart.ps1`** choice 5 (test site, `Developm
 copies `.env` with that environment's `ASPNETCORE_ENVIRONMENT`, and writes `app_offline.htm` beside the package,
 never inside it. Nothing is uploaded.
 
-From the menu it runs in a tab of its own and shows each step; Esc cancels it and empties the half-made package
+From the menu it runs in a tab of its own and shows each step; Esc cancels it and deletes the half-made package
 folder. One publish runs at a time. Run directly, it waits for Enter before closing only when it opened its own
 window (a double-click).
 
