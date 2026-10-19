@@ -10,6 +10,8 @@
 #                    upload names its environment instead of leaving it to the host's default; Development for the
 #                    test site. The repo's .env is never touched.
 #   -OutputPath      Default: Desktop\KuyumSmart-publish-DEV-yyyyMMdd (Development) or KuyumSmart-publish-yyyyMMdd.
+#                    A relative path is taken from where it is run. The folder is emptied before the build, so it must be
+#                    new, empty or an earlier package of this script; any other non-empty folder is refused.
 #   -StatusFile      A file this script appends one line to as each step starts (angular, dotnet|<folder>, extras)
 #                    and one when it ends (done|<folder>|<app_offline.htm> or failed|<message>), for a caller that
 #                    shows the progress. Every run ends with one of the two, even when it is stopped. Manage-KuyumSmart.ps1
@@ -60,7 +62,7 @@ function Wait-BeforeClose {
 # ran this stays open afterwards. "Global\": without a prefix a named mutex is shared only within one logon session, and
 # a publish started from another (a remote desktop) would not see it. Manage-KuyumSmart.ps1's Test-PublishRunning opens
 # the same name.
-$publishLock = [System.Threading.Mutex]::new($false, "Global\KuyumSmart.Publish")
+$publishLock = $null
 $script:lockHeld = $false
 
 function Unlock-Publish {
@@ -81,7 +83,14 @@ function Fail {
     exit 1
 }
 
-$script:lockHeld = try { $publishLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
+try {
+    $publishLock = [System.Threading.Mutex]::new($false, "Global\KuyumSmart.Publish")
+    $script:lockHeld = try { $publishLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
+}
+catch {
+    # A lock made by an elevated process cannot be opened from a normal one: say so instead of dying without a word.
+    Fail "Could not take the publish lock — is a publish running as administrator? $($_.Exception.Message)"
+}
 if (-not $script:lockHeld) {
     $publishLock.Dispose()
     Fail "Another publish is already running; two at once build into the same folders. Wait for it to finish."
@@ -96,6 +105,18 @@ try {
     $envTag      = if ($Environment -eq "Development") { "-DEV" } else { "" }
     $folderName  = "KuyumSmart-publish$envTag-$($startTime.ToString('yyyyMMdd'))"
     $outputPath  = if ($OutputPath) { $OutputPath } else { Join-Path ([Environment]::GetFolderPath("Desktop")) $folderName }
+    # One absolute path for everything below: `dotnet publish` runs from the repo root, the rest from the caller's folder,
+    # so a relative path would split the package between the two.
+    $outputPath  = [IO.Path]::TrimEndingDirectorySeparator($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($outputPath))
+    if (-not (Split-Path $outputPath -Parent)) { Fail "-OutputPath cannot be a drive root: $outputPath" }
+
+    # The folder is emptied before every build and deleted when a build is cancelled, so it must be one this script made:
+    # an earlier package, an unfinished one (the marker), or an empty or new folder — never somebody's Desktop.
+    $incompleteMarker = Join-Path $outputPath ".publish-incomplete"
+    $isPackage = (Test-Path (Join-Path $outputPath "KuyumSmart.Api.dll")) -or (Test-Path $incompleteMarker)
+    if ((Test-Path $outputPath) -and -not $isPackage -and (Get-ChildItem -Path $outputPath -Force | Select-Object -First 1)) {
+        Fail "$outputPath is not empty and holds no earlier package of this script, so it would not be cleared or deleted. Give an empty or a new folder."
+    }
 
     # ── Step 1: Angular build ────────────────────────────────────────────────────
     Set-Status "angular"
@@ -118,26 +139,29 @@ try {
     # Pinned to win-x64, the RID the IIS server runs. Native libraries then land flat beside KuyumSmart.Api.dll
     # instead of under runtimes\<rid>\native among nine other RIDs' files — a third of the files to upload.
     # Framework-dependent: the server keeps its own .NET runtime.
+    # From here until the package is whole, the folder says so — before anything in it is touched, so a build stopped
+    # while it is still clearing the old package leaves a folder that is marked too: whoever stops this build half way
+    # (it, or the menu that cancels it) knows the folder is its own to clear, and a package is never taken for finished.
+    try {
+        New-Item -ItemType Directory -Force $outputPath -ErrorAction Stop | Out-Null
+        Set-Content -Path $incompleteMarker -Value "Unfinished publish. Safe to delete; the next publish clears it." -Encoding utf8 -ErrorAction Stop
+    } catch {
+        Fail "Could not prepare $outputPath. $($_.Exception.Message)"
+    }
     Set-Status "dotnet|$outputPath"
     Log "Publishing .NET API (Release, win-x64)..."
 
     # A publish never removes what an earlier one left in the folder, so the upload would carry stale
-    # assemblies. Clear the previous output — only a folder that already holds a publish, or one this script
-    # marked unfinished (a build that was cancelled or failed half way). A file still open elsewhere (FileZilla,
-    # Explorer) survives the delete, and publishing on top of it would upload exactly the stale files this step
-    # exists to remove, so a failed delete stops the script.
-    $incompleteMarker = Join-Path $outputPath ".publish-incomplete"
-    if ((Test-Path (Join-Path $outputPath "KuyumSmart.Api.dll")) -or (Test-Path $incompleteMarker)) {
+    # assemblies. Clear the previous output (the marker stays). A file still open elsewhere (FileZilla, Explorer)
+    # survives the delete, and publishing on top of it would upload exactly the stale files this step exists to
+    # remove, so a failed delete stops the script.
+    if ($isPackage) {
         try {
-            Get-ChildItem -Path $outputPath -Force | Remove-Item -Recurse -Force -ErrorAction Stop
+            Get-ChildItem -Path $outputPath -Force | Where-Object { $_.Name -ne ".publish-incomplete" } | Remove-Item -Recurse -Force -ErrorAction Stop
         } catch {
             Fail "Could not clear the previous output in $outputPath — close whatever holds it open and run again. $($_.Exception.Message)"
         }
     }
-    # From here until the package is whole, the folder says so: whoever stops this build half way — it, or the menu
-    # that cancels it — knows the folder is its own to clear, and a package is never taken for finished.
-    New-Item -ItemType Directory -Force $outputPath | Out-Null
-    Set-Content -Path $incompleteMarker -Value "Unfinished publish. Safe to delete; the next publish clears it." -Encoding utf8
 
     Push-Location $scriptDir
 
@@ -152,11 +176,21 @@ try {
     $envDest   = Join-Path $outputPath ".env"
 
     if (Test-Path $envSource) {
-        Copy-Item -Path $envSource -Destination $envDest -Force
-        Log ".env copied to publish folder."
-        # NoClobber in Program.cs: a real OS/IIS variable still wins, otherwise this line picks the environment.
-        # The leading newline guards a source .env that does not end with one.
-        Add-Content -Path $envDest -Value "`nASPNETCORE_ENVIRONMENT=$Environment" -Encoding utf8
+        # What the server never reads stays out of the package: the token that lets the menu back PROD up belongs to this
+        # machine alone, and a package for the test site must not carry the PROD connection string or PROD's captcha
+        # secret (the backend takes each only under Production).
+        $leftOut = @("PROD_BACKUP_TOKEN")
+        if ($Environment -ne "Production") { $leftOut += "ConnectionStrings__ProdConnection", "Turnstile__ProdSecretKey" }
+        $leftOutLine = "^\s*(export\s+)?(" + (($leftOut | ForEach-Object { [regex]::Escape($_) }) -join "|") + ")\s*="
+        try {
+            Get-Content -Path $envSource -ErrorAction Stop | Where-Object { $_ -notmatch $leftOutLine } |
+                Set-Content -Path $envDest -Encoding utf8 -ErrorAction Stop
+            # NoClobber in Program.cs: a real OS/IIS variable still wins, otherwise this line picks the environment.
+            Add-Content -Path $envDest -Value "ASPNETCORE_ENVIRONMENT=$Environment" -Encoding utf8 -ErrorAction Stop
+        } catch {
+            Fail "Could not write the package's .env. $($_.Exception.Message)"
+        }
+        Log ".env copied to publish folder, without: $($leftOut -join ', ')."
         Log "ASPNETCORE_ENVIRONMENT=$Environment appended to the published .env."
     } else {
         Write-Host "  [WARN] .env not found at: $envSource — skipped." -ForegroundColor Yellow
@@ -171,7 +205,7 @@ try {
     # The same page whatever the environment, so one file serves both and each publish writes it again.
     $offlineSource = Join-Path $scriptDir "tools\app_offline.htm"
     if (!(Test-Path $offlineSource)) { Fail "tools\app_offline.htm not found." }
-    $offlineFile = Join-Path (Split-Path $outputPath.TrimEnd('\', '/') -Parent) "app_offline.htm"
+    $offlineFile = Join-Path (Split-Path $outputPath -Parent) "app_offline.htm"
     try {
         Copy-Item -Path $offlineSource -Destination $offlineFile -Force -ErrorAction Stop
     } catch {

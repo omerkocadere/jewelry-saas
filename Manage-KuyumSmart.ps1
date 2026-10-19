@@ -339,13 +339,16 @@ function Get-Leftovers {
         $line = "$($p.CommandLine)"
         # A publish: its tab (the script is inside the encoded command) or a run from a terminal.
         if ($p.Name -in "pwsh.exe", "powershell.exe") {
-            if ($commands[[int]$p.ProcessId] -match 'Publish\.ps1') { & $add $p "Yayın paketi" $null }
+            # This repo's Publish.ps1 by its full path — not any shell that merely mentions the name.
+            if ($commands[[int]$p.ProcessId].Replace('/', '\') -match [regex]::Escape("$repo\Publish.ps1")) { & $add $p "Yayın paketi" $null }
         }
         elseif ($p.Name -eq "cloudflared.exe" -and $line -match 'tunnel\s+run\s+kuyumsmart') { & $add $p "Cloudflare tüneli" $null }
         # npm's shim quotes the script path: `node "…\ng.js" serve`.
         elseif ($p.Name -eq "node.exe" -and $line -match 'ng\.js"?\s+(serve|build)' -and $line -notmatch 'mcp' -and
             $line.Replace('/', '\').IndexOf($repo, [StringComparison]::OrdinalIgnoreCase) -ge 0) { & $add $p "Angular derlemesi" $null }
-        elseif ($p.Name -eq "dotnet.exe" -and $line.Replace('/', '\') -match 'publish\s+src\\backend\\Api') { & $add $p "dotnet publish" $null }
+        # Publish.ps1's own `dotnet publish` (its exact flags). A process's folder is not known here, so a publish of
+        # some other checkout cannot be told apart by its path; the flags at least keep a hand-typed one out.
+        elseif ($p.Name -eq "dotnet.exe" -and $line.Replace('/', '\') -match 'publish\s+src\\backend\\Api' -and $line -match '--runtime\s+win-x64') { & $add $p "dotnet publish" $null }
     }
 
     # Never this window or what hosts it; and what sits under another found item goes with that one.
@@ -441,7 +444,7 @@ function Invoke-Cleanup {
     $answer = Read-Host "  Kapatılsın mı?  e = hepsi · numara = biri (örn. 1,3) · Enter = hayır"
     $chosen = @()
     if ($null -ne $answer -and $answer.Trim() -ieq "e") { $chosen = $found }
-    elseif ($null -ne $answer -and $answer -match '^\s*\d+([,\s]+\d+)*\s*$') {
+    elseif ($null -ne $answer -and $answer -match '^\s*\d{1,4}([,\s]+\d{1,4})*\s*$') {   # four digits: [int] must not overflow
         $numbers = @($answer -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
         $chosen = @($numbers | Where-Object { $_ -ge 1 -and $_ -le $found.Count } | ForEach-Object { $found[$_ - 1] })
     }
@@ -457,7 +460,15 @@ function Invoke-Cleanup {
         Write-Parts "✓ ", "Green", "Kapatıldı", "Green", ": ", "White", "$($chosen.Count - $alive.Count)", "Cyan", " süreç ağacı.", "White"
     }
     foreach ($item in $alive) { Write-Parts "✗ ", "Red", "Kapanmadı: ", "Red", "$($item.What)  PID $($item.Pid)", "White" }
+    Remove-ClosedTabs
     Exit-Script $(if ($alive.Count -gt 0) { 1 } else { 0 })
+}
+
+# What this window opened and 7 (or the user) has since closed is no longer its to show or close: S and K go by these.
+function Remove-ClosedTabs {
+    $commandLines = @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe'" | ForEach-Object { $_.CommandLine } | Where-Object { $_ })
+    $script:started = @($script:started | Where-Object { $encoded = $_; $commandLines | Where-Object { $_.Contains($encoded) } })
+    if ($script:started.Count -eq 0) { $script:launchParts = $null }
 }
 
 # The RFID app's endpoint: a COPY_ONLY backup of the PROD database, opened as KuyumSmartBackup. Its token lives in
@@ -527,11 +538,17 @@ function Get-ProdMigrations {
         $listed.Output | Where-Object { $_ -notmatch "warning NU\d+" } | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
         Stop-WithError "PROD veritabanına ulaşılamadı ya da migration'ları okunamadı — yukarıya bakın."
     }
-    foreach ($line in $listed.Output) {
-        if ($line -match '^\s*(\d{14}_\S+)(\s+\(Pending\))?\s*$') {
-            [pscustomobject]@{ Name = $Matches[1]; Pending = [bool]$Matches[2] }
-        }
+    $migrations = @(foreach ($line in $listed.Output) {
+            if ($line -match '^\s*(\d{14}_\S+)(\s+\(Pending\))?\s*$') {
+                [pscustomobject]@{ Name = $Matches[1]; Pending = [bool]$Matches[2] }
+            }
+        })
+    # This build always has migrations: a list with none in it was not understood, and "nothing is pending" would be a lie.
+    if ($migrations.Count -eq 0) {
+        $listed.Output | Where-Object { $_ -notmatch "warning NU\d+" } | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+        Stop-WithError "Migration listesinde hiç migration okunamadı — yukarıya bakın; PROD'un güncel olduğu söylenemez."
     }
+    $migrations
 }
 
 # What each migration in an EF script does, in a phrase, and every step that can lose data — so nobody has to read
@@ -690,6 +707,9 @@ function Start-Tab {
         "`nwhile (-not (Test-Path -LiteralPath '$quoted')) { Start-Sleep -Milliseconds 500 }" +
         "`nexit 0"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
+    # -w 0 is "the most recently used window" (wt docs): this one, since the key that started this was just pressed here.
+    # Windows Terminal gives a process no handle for its own window, so there is nothing better to target; with two
+    # windows and the other used in between, the tabs open there.
     $wtArgs = @("-w", "0", "new-tab", "-d", $Directory, "--title", $Title, "--suppressApplicationTitle")
     if ($TabColor) { $wtArgs += @("--tabColor", $TabColor) }
     $wtArgs += @("pwsh", "-NoExit", "-EncodedCommand", $encoded)
@@ -853,18 +873,24 @@ function Show-ProdMigrationPlan {
             "Önce migration'ı ekleyin (dotnet ef migrations add …), sonra tekrar deneyin.")
     }
 
-    # Idempotent from the last applied one: it skips whatever is already there, whatever happens meanwhile.
-    $lastApplied = @($migrations | Where-Object { -not $_.Pending } | Select-Object -Last 1)
-    $from = if ($lastApplied) { $lastApplied[0].Name } else { "0" }
-    $folder = Join-Path ([IO.Path]::GetTempPath()) "KuyumSmart"
-    New-Item -ItemType Directory -Force $folder | Out-Null
-    $sqlPath = Join-Path $folder "prod-migration-$(Get-Date -Format 'yyyyMMdd-HHmmss').sql"
+    # Idempotent, from the migration just before the FIRST pending one — not from the newest applied one: `database update`
+    # applies every pending migration, and one merged later with an older id than what PROD already has would otherwise
+    # be left out of the script and never reviewed. The idempotent script skips whatever is already there.
+    $firstPending = [array]::IndexOf(@($migrations.Name), $pending[0].Name)
+    $from = if ($firstPending -gt 0) { $migrations[$firstPending - 1].Name } else { "0" }
+    $sqlPath = Join-Path (Get-WorkFolder) "prod-migration-$(Get-Date -Format 'yyyyMMdd-HHmmss').sql"
     $generated = Invoke-ProdEf @("migrations", "script", $from, "--idempotent", "--output", $sqlPath)
     if ($generated.ExitCode -ne 0 -or -not (Test-Path $sqlPath)) {
         $generated.Output | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
         Stop-WithError "Migration SQL'i üretilemedi — yukarıya bakın."
     }
     $digest = Get-MigrationDigest $sqlPath
+    # What is applied is not shown or flagged; what is pending but not in the script was not reviewed, and is not applied.
+    $notInScript = @($pending | Where-Object { -not $digest.Migrations.Contains($_.Name) })
+    if ($notInScript.Count -gt 0) {
+        Stop-WithError (@("Şu migration'lar üretilen SQL'de yok, gözden geçirilemedi; uygulanmadı:") + ($notInScript | ForEach-Object { "  · $($_.Name)" }))
+    }
+    $flagged = @($digest.Flagged | Where-Object { $_.Migration -in $pending.Name })
 
     Write-Host ""
     Write-BoxTop "PROD'a uygulanacak · $($pending.Count) migration" -Color Yellow
@@ -876,22 +902,22 @@ function Show-ProdMigrationPlan {
         Write-BoxRow -Border Yellow -Parts "  ", "Gray", $summary, "Gray"
     }
     Write-BoxRow -Border Yellow
-    if ($digest.Flagged.Count -eq 0) {
+    if ($flagged.Count -eq 0) {
         Write-BoxRow -Border Yellow -Parts "✓ ", "Green", "Veri silebilecek adım yok.", "Green"
     }
     else {
         Write-BoxRow -Border Yellow -Parts "⚠ ", "Red", "Veri silebilecek adımlar — bunlara bakın:", "Red"
-        foreach ($group in $digest.Flagged | Group-Object Migration, What) {
+        foreach ($group in $flagged | Group-Object Migration, What) {
             $first = $group.Group[0]
             Write-BoxRow -Border Yellow -Parts "  ", "Gray", "$($group.Count) $($first.What) · $($first.Migration)", "Red"
         }
     }
     Write-BoxRow -Border Yellow
     Write-BoxBottom -Color Yellow
-    foreach ($danger in $digest.Flagged) { Write-Host "    $($danger.Sql)" -ForegroundColor DarkRed }
+    foreach ($danger in $flagged) { Write-Host "    $($danger.Sql)" -ForegroundColor DarkRed }
     Write-Step "SQL'in tamamı: $sqlPath"
     Write-Step "Yayınla birlikteyse sıra: app_offline.htm → bu adım → yeni dosyalar → app_offline.htm'yi sil"
-    [pscustomobject]@{ Pending = $pending; Flagged = $digest.Flagged }
+    [pscustomobject]@{ Pending = $pending; Flagged = $flagged }
 }
 
 # Applies what Show-ProdMigrationPlan showed: asks for "PROD", has the RFID app back PROD up, and runs the migrations
@@ -1088,6 +1114,23 @@ function Invoke-PostPublishMigrations {
     else { Write-Step "Uygulanmadı — hazır olunca menüden 4." }
 }
 
+# A package for PROD is built from this working tree as it stands, so whatever is uncommitted goes into it — other
+# sessions' half-done work too, since they all share this tree. Asked, not refused: the owner may mean it.
+function Confirm-CleanTree {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
+    $changes = @(git -C $PSScriptRoot status --porcelain 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $changes.Count -eq 0) { return }
+    Write-Host ""
+    Write-Parts "! ", "Yellow", "Çalışma ağacında commit edilmemiş $($changes.Count) dosya var", "White", ": PROD paketine bunlar da girer.", "White"
+    $changes | Select-Object -First 6 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+    if ($changes.Count -gt 6) { Write-Host "    … ve $($changes.Count - 6) dosya daha" -ForegroundColor DarkGray }
+    $answer = Read-Host "  Yine de PROD paketi hazırlansın mı?  e = hazırla · Enter = hayır"
+    if ($null -eq $answer -or $answer.Trim() -ne "e") {
+        Write-Step "Vazgeçildi — önce commit edin ya da yarım işlerin bitmesini bekleyin."
+        Exit-Script 1
+    }
+}
+
 # Publish.ps1 does the work in a tab of its own; the choice only picks its -Environment. The tab stays open when it is
 # over, so a failure can be read there.
 function Invoke-Publish {
@@ -1095,10 +1138,14 @@ function Invoke-Publish {
     if (Test-PublishRunning) {
         Stop-WithError "Başka bir yayın paketi hazırlanıyor — ikisi aynı klasörlere derler. Biri bitince tekrar deneyin."
     }
+    if ($Environment -eq "Production") { Confirm-CleanTree }
     # Publish.ps1 creates the file with its first status line.
     $statusFile = Join-Path (Get-WorkFolder) "publish-status-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
     $tab = "Yayın paketi"
     $publishScript = Join-Path $PSScriptRoot "Publish.ps1"
+    # Both paths go inside single quotes in the tab's command: a quote in one (a profile named O'Brien) is doubled.
+    $quotedScript = $publishScript.Replace("'", "''")
+    $quotedStatus = $statusFile.Replace("'", "''")
 
     Write-Host ""
     Write-Step "Derleme '$tab' sekmesinde; ayrıntısı orada, burada adımlar:"
@@ -1106,7 +1153,7 @@ function Invoke-Publish {
     $tabs = @()
     $result = $null
     try {
-        $tabs += Start-Tab $tab $PSScriptRoot "& '$publishScript' -Environment $Environment -StatusFile '$statusFile'" $tabColors.Publish
+        $tabs += Start-Tab $tab $PSScriptRoot "& '$quotedScript' -Environment $Environment -StatusFile '$quotedStatus'" $tabColors.Publish
         $result = Wait-Publish $statusFile $tabs
     }
     finally {
@@ -1164,7 +1211,11 @@ function Invoke-Launch {
     if (-not (Test-Path (Join-Path $angularPath "node_modules"))) {
         Write-Step "node_modules yok, npm install çalışıyor…"
         Push-Location $angularPath
-        try { npm install } finally { Pop-Location }
+        try {
+            npm install
+            if ($LASTEXITCODE -ne 0) { Stop-WithError "npm install bitmedi (çıkış kodu $LASTEXITCODE) — yukarıya bakın; sunucular açılmadı." }
+        }
+        finally { Pop-Location }
     }
 
     $backendSetup = @()
@@ -1277,5 +1328,14 @@ do {
         else { Invoke-Launch $Mode }
     }
     catch [MenuAbort] { }
+    catch {
+        # Anything else that goes wrong in an action is said, and the menu is asked again: ending here would leave the
+        # tabs this window opened with no way to close them. With -Mode there is no menu to go back to.
+        if (-not $script:menuLoop) { throw }
+        Write-Host ""
+        Write-Host "  ✗ Beklenmeyen hata: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ""
+        $script:lastExit = 1
+    }
 } while ($script:menuLoop)
 exit $script:lastExit

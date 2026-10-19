@@ -114,7 +114,8 @@ refuses to start while the prod database lacks one, and takes no background work
 From the repo root, **`.\Manage-KuyumSmart.ps1`** choice 5 (test site, `Development`) or 6 (prod,
 `Production`) — or `.\Publish.ps1 -Environment Development|Production` directly. It builds the Angular frontend
 (into `src/backend/Api/wwwroot`), publishes the .NET API for win-x64 into `Desktop\KuyumSmart-publish[-DEV]-yyyyMMdd`,
-copies `.env` with that environment's `ASPNETCORE_ENVIRONMENT`, and writes `app_offline.htm` beside the package,
+copies `.env` with that environment's `ASPNETCORE_ENVIRONMENT` (without `PROD_BACKUP_TOKEN`, and for the test site also without the PROD
+connection string and PROD captcha secret), and writes `app_offline.htm` beside the package,
 never inside it. Nothing is uploaded.
 
 From the menu it runs in a tab of its own and shows each step; Esc cancels it and deletes the half-made package
