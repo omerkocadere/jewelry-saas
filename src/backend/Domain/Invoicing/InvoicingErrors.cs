@@ -176,6 +176,12 @@ public static class InvoicingErrors
         "Only an order left without an invoice can be marked as invoiced elsewhere."
     );
 
+    /// <summary>"Şimdilik kesme" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
+    public static readonly Error NotDeferrable = Error.Conflict(
+        "Invoicing.Order.NotDeferrable",
+        "Only an order left without an invoice can be held."
+    );
+
     /// <summary>Only an order marked as invoiced elsewhere has that mark to take back.</summary>
     public static readonly Error NotInvoicedElsewhere = Error.Conflict(
         "Invoicing.Order.NotInvoicedElsewhere",

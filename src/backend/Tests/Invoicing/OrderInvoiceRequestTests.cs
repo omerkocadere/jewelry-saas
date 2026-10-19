@@ -8,6 +8,7 @@ using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.DeferOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
@@ -1222,6 +1223,62 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 db,
                 shop
             ).Handle(new UndoOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AHeldOrder_LeavesTheList_AndTheRunNeverTriesIt()
+    {
+        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        await TurnAsync(shop, new FakeIkas(Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1))));
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal("dollars", Assert.Single((await UnresolvedAsync(db, shop)).Items).OrderId);
+
+            var held = await DeferAsync(db, shop);
+            Assert.Equal(InvoiceStatus.Deferred, held.Value.Status);
+        }
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Empty((await UnresolvedAsync(db, shop)).Items);
+            Assert.Equal(InvoicingErrors.NotDeferrable, (await DeferAsync(db, shop)).Error);
+        }
+
+        // The order is a lira order in ikas now, one the run would invoice. Held, it is left alone all the same.
+        var payFlex = new FakePayFlex();
+        await TurnAsync(shop, new FakeIkas(Order("dollars", orderedAt: Now.AddHours(-1))), payFlex);
+
+        Assert.Empty(payFlex.Sent);
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal(InvoiceStatus.Deferred, (await db.Invoices.SingleAsync()).Status);
+            Assert.Empty((await UnresolvedAsync(db, shop)).Items);
+        }
+
+        // An order nobody recorded has nothing to hold.
+        await using (var db = fixture.CreateContext(shop))
+            Assert.Equal(InvoicingErrors.NotInvoiced, (await DeferAsync(db, shop, "unknown")).Error);
+
+        static async Task<PaginatedList<UnresolvedOrderInvoiceDto>> UnresolvedAsync(
+            ApplicationDbContext db,
+            FakeCurrentUser shop
+        ) =>
+            (
+                await new GetUnresolvedOrderInvoicesQueryHandler(db, shop).Handle(
+                    new GetUnresolvedOrderInvoicesQuery(),
+                    CancellationToken.None
+                )
+            ).Value;
+
+        static Task<Result<InvoiceStateDto>> DeferAsync(ApplicationDbContext db, FakeCurrentUser shop, string orderId = "dollars")
+        {
+            var ikas = new FakeIkas();
+            return new DeferOrderInvoiceCommandHandler(Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas), db, shop).Handle(
+                new DeferOrderInvoiceCommand(orderId),
+                CancellationToken.None
+            );
         }
     }
 

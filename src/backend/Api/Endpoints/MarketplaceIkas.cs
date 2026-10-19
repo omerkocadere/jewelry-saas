@@ -9,6 +9,7 @@ using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
+using KuyumSmart.Application.Marketplace.Invoicing.DeferOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
@@ -96,6 +97,13 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        owner
+            .MapPost(DeferIkasOrderInvoice, "orders/{orderId}/invoice/defer")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner
             .MapPost(MarkIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
@@ -205,6 +213,14 @@ public class MarketplaceIkas : IEndpointGroup
     internal static async Task<IResult> RefreshIkasOrderInvoice(ISender sender, string orderId)
     {
         var result = await sender.Send(new RefreshOrderInvoiceCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Hold an ikas order left without an invoice</summary>
+    /// <remarks>For "Şimdilik kesme": takes the order off the list without settling it. The automatic run does not try it again; the owner can still issue it by hand.</remarks>
+    internal static async Task<IResult> DeferIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new DeferOrderInvoiceCommand(orderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
