@@ -48,6 +48,13 @@ public enum InvoiceStatus
 
     /// <summary>The owner invoiced it elsewhere and said so: off the list of orders left without an invoice.</summary>
     InvoicedElsewhere = 6,
+
+    /// <summary>
+    /// The owner held an unresolved order invoice for now: off the list of orders left without an invoice and out of the
+    /// automatic run, yet still invoiceable by hand — unlike <see cref="InvoicedElsewhere"/>, which says it needs none.
+    /// Refused again, it is unresolved again.
+    /// </summary>
+    Deferred = 7,
 }
 
 /// <summary>What an invoice's status says of the sale it is for.</summary>
@@ -64,6 +71,17 @@ public static class InvoiceStatuses
     /// </remarks>
     public static bool IsUnresolved(this InvoiceStatus status) =>
         status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
+
+    /// <summary>
+    /// Another attempt at invoicing the sale may be made: it has no invoice, and the owner has not said it needs none.
+    /// Unresolved ones, and the one the owner held for now.
+    /// </summary>
+    /// <remarks>
+    /// Not <see cref="IsUnresolved"/>: a held invoice is off the owner's to-do list, but nothing stops it being issued by
+    /// hand — and the paths that issue must agree on that, which is why it is said once, here.
+    /// </remarks>
+    public static bool MayBeIssued(this InvoiceStatus status) =>
+        status is InvoiceStatus.Failed or InvoiceStatus.Unissuable or InvoiceStatus.Deferred;
 }
 
 /// <summary>One attempt at invoicing a sale: what goes out, and through which PayFlex account.</summary>
@@ -251,6 +269,23 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public InvoiceStatus? StatusBeforeElsewhere { get; private set; }
 
+    /// <summary>
+    /// What the channel last said became of the order — cancelled or refunded, all or in part. Recorded whatever the
+    /// invoice's status, because the order is the channel's to change at any time; only an invoice that exists
+    /// (<see cref="InvoiceStatus.Sent"/> or <see cref="InvoiceStatus.Issued"/>) is warned of or listed for it. Null for a
+    /// fiş, and for an order the channel has not closed.
+    /// </summary>
+    public OrderClosure? ChannelClosure { get; private set; }
+
+    /// <summary>When the channel closed the order (as of the closure now recorded) — the moment it was noticed here.</summary>
+    public DateTimeOffset? ChannelClosedAt { get; private set; }
+
+    /// <summary>When the owner was told of the closure now recorded. Null until they are, and again when it changes.</summary>
+    public DateTimeOffset? ClosureNotifiedAt { get; private set; }
+
+    /// <summary>When the owner marked the closure now recorded as dealt with. Null until then, and again when it changes.</summary>
+    public DateTimeOffset? ClosureHandledAt { get; private set; }
+
     public byte[] RowVersion { get; set; } = [];
 
     private Invoice() { }
@@ -301,12 +336,15 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
             Mode = mode,
         };
 
-    /// <summary>Another attempt after PayFlex refused this one for good — re-figured, with a new track number.</summary>
+    /// <summary>
+    /// Another attempt after PayFlex refused this one for good, or the order could not be invoiced, or the owner held it
+    /// — re-figured, with a new track number.
+    /// </summary>
     public void Retry(InvoiceAttempt attempt)
     {
-        if (!IsUnresolved)
+        if (!Status.MayBeIssued())
             throw new InvalidOperationException(
-                $"Only a refused or unissuable invoice is attempted again; this one is {Status}."
+                $"Only a refused, unissuable or held invoice is attempted again; this one is {Status}."
             );
 
         Begin(attempt);
@@ -383,15 +421,24 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public void MarkInvoicedElsewhere()
     {
-        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable);
+        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable, InvoiceStatus.Deferred);
         StatusBeforeElsewhere = Status;
         Status = InvoiceStatus.InvoicedElsewhere;
     }
 
     /// <summary>
-    /// The mark was a mistake: the order is back on the list of orders left without an invoice, refused or unissuable as
-    /// it was, with what PayFlex said or why it could not be invoiced. Nothing left the shop when it was marked, so
-    /// nothing is taken back anywhere else.
+    /// The owner holds an order left without an invoice for now: off the list and out of the automatic run, but still
+    /// invoiceable by hand. What PayFlex said, or why it could not be invoiced, stays on the row.
+    /// </summary>
+    public void Defer()
+    {
+        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable);
+        Status = InvoiceStatus.Deferred;
+    }
+
+    /// <summary>
+    /// The mark was a mistake: the order is back where it was — refused, unissuable or held — with what PayFlex said or
+    /// why it could not be invoiced. Nothing left the shop when it was marked, so nothing is taken back anywhere else.
     /// </summary>
     public void UndoInvoicedElsewhere()
     {
@@ -403,6 +450,51 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Refused or unissuable: the order still has no invoice, and the owner has something to do.</summary>
     public bool IsUnresolved => Status.IsUnresolved();
+
+    /// <summary>
+    /// The channel says the order was cancelled or refunded, all or in part.
+    /// </summary>
+    /// <returns>
+    /// True when this is news — no closure was recorded, or a different one — and the owner is to be told afresh: the
+    /// closure's moment is <paramref name="at"/>, and the warning and the hand-off start over. False when the same closure
+    /// is already recorded, so asking the channel again every turn changes nothing.
+    /// </returns>
+    public bool RecordClosure(OrderClosure closure, DateTimeOffset at)
+    {
+        if (ChannelClosure == closure)
+            return false;
+
+        ChannelClosure = closure;
+        ChannelClosedAt = at;
+        ClosureNotifiedAt = null;
+        ClosureHandledAt = null;
+        return true;
+    }
+
+    /// <summary>The owner was told of the closure now recorded.</summary>
+    public void MarkClosureNotified(DateTimeOffset at) => ClosureNotifiedAt = at;
+
+    /// <summary>The owner dealt with the closure now recorded — a credit note issued, or nothing to do.</summary>
+    /// <exception cref="InvalidOperationException">There is no closure of an issued invoice to deal with.</exception>
+    public void MarkClosureHandled(DateTimeOffset at)
+    {
+        if (!InClosureTab)
+            throw new InvalidOperationException("Only the closure of an invoice that was sent is dealt with.");
+
+        ClosureHandledAt = at;
+    }
+
+    /// <summary>The channel closed the order of an invoice that exists, and the owner has not been told yet.</summary>
+    public bool NeedsClosureWarning => HasClosedInvoice && ClosureNotifiedAt is null;
+
+    /// <summary>The channel closed the order of an invoice that exists, and the owner has not dealt with it yet.</summary>
+    public bool InClosureTab => HasClosedInvoice && ClosureHandledAt is null;
+
+    /// <summary>
+    /// A closure with an invoice to answer for: one still being delivered or delivered. A refused, held or unissuable
+    /// order has no invoice, so nothing stands at GİB for the closure to contradict.
+    /// </summary>
+    private bool HasClosedInvoice => ChannelClosure is not null && Status is InvoiceStatus.Sent or InvoiceStatus.Issued;
 
     /// <summary>The invoice was recorded on the order in the channel.</summary>
     /// <exception cref="InvalidOperationException">The invoice is for a fiş: there is no channel to record it in.</exception>

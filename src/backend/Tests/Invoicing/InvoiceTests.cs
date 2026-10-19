@@ -320,6 +320,96 @@ public class InvoiceTests
     }
 
     [Fact]
+    public void AnUnresolvedOrderInvoice_IsHeld_AndMayStillBeIssued()
+    {
+        var invoice = Claim();
+        invoice.MarkFailed("1200", "Alıcı hatalı");
+
+        invoice.Defer();
+
+        // Held is off the owner's to-do list (not unresolved), yet an attempt may still be made on it.
+        Assert.Equal(InvoiceStatus.Deferred, invoice.Status);
+        Assert.False(invoice.IsUnresolved);
+        Assert.True(invoice.Status.MayBeIssued());
+
+        invoice.Retry(Attempt());
+
+        Assert.Equal((InvoiceStatus.Pending, 2), (invoice.Status, invoice.Attempt));
+    }
+
+    [Fact]
+    public void OnlyAnUnresolvedInvoice_IsHeld()
+    {
+        Assert.Throws<InvalidOperationException>(Claim().Defer);
+
+        var held = Claim();
+        held.MarkFailed("1200", "Alıcı hatalı");
+        held.Defer();
+        Assert.Throws<InvalidOperationException>(held.Defer);
+    }
+
+    [Fact]
+    public void AHeldInvoice_MarkedElsewhere_ComesBackHeld()
+    {
+        var invoice = Claim();
+        invoice.MarkFailed("1200", "Alıcı hatalı");
+        invoice.Defer();
+
+        invoice.MarkInvoicedElsewhere();
+        Assert.Equal((InvoiceStatus.InvoicedElsewhere, InvoiceStatus.Deferred), (invoice.Status, invoice.StatusBeforeElsewhere));
+
+        invoice.UndoInvoicedElsewhere();
+        Assert.Equal((InvoiceStatus.Deferred, (InvoiceStatus?)null), (invoice.Status, invoice.StatusBeforeElsewhere));
+    }
+
+    [Fact]
+    public void AClosureIsRecordedOnce_AndAChangeWarnsAgain()
+    {
+        var invoice = Claim();
+        invoice.MarkIssued(Now, "KGA1", null);
+        var (t1, t2, t3) = (Now.AddHours(1), Now.AddHours(2), Now.AddHours(3));
+
+        Assert.True(invoice.RecordClosure(OrderClosure.PartiallyRefunded, t1));
+        Assert.True(invoice.NeedsClosureWarning);
+        Assert.Equal((OrderClosure.PartiallyRefunded, t1), (invoice.ChannelClosure, invoice.ChannelClosedAt));
+
+        invoice.MarkClosureNotified(t1);
+        Assert.False(invoice.RecordClosure(OrderClosure.PartiallyRefunded, t2));
+        Assert.False(invoice.NeedsClosureWarning);
+        Assert.Equal(t1, invoice.ChannelClosedAt);
+
+        invoice.MarkClosureHandled(t2);
+        Assert.False(invoice.InClosureTab);
+
+        Assert.True(invoice.RecordClosure(OrderClosure.Refunded, t3));
+        Assert.Equal(t3, invoice.ChannelClosedAt);
+        Assert.Null(invoice.ClosureNotifiedAt);
+        Assert.Null(invoice.ClosureHandledAt);
+        Assert.True(invoice.NeedsClosureWarning);
+        Assert.True(invoice.InClosureTab);
+    }
+
+    [Fact]
+    public void AClosureOnAnInvoiceThatIsNotIssued_WarnsNobody()
+    {
+        var invoice = Claim();
+        invoice.MarkFailed("1200", "Alıcı hatalı");
+
+        invoice.RecordClosure(OrderClosure.Cancelled, Now);
+
+        Assert.False(invoice.NeedsClosureWarning);
+        Assert.False(invoice.InClosureTab);
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkClosureHandled(Now));
+    }
+
+    [Theory]
+    [InlineData(OrderClosure.Cancelled, true)]
+    [InlineData(OrderClosure.Refunded, true)]
+    [InlineData(OrderClosure.PartiallyCancelled, false)]
+    [InlineData(OrderClosure.PartiallyRefunded, false)]
+    public void OnlyAWholeOrderClosure_IsFull(OrderClosure closure, bool full) => Assert.Equal(full, closure.IsFull());
+
+    [Fact]
     public void OnlyTheDemo_IssuesByItself() =>
         Assert.Throws<InvalidOperationException>(() => Claim(InvoicingMode.PayFlexTest).IssueAsDemo(Now, 2026));
 
