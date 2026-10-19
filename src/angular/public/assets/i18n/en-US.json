@@ -1113,6 +1113,7 @@
   "invoices.subtitle": "The invoices the shop drew: how much, how far each has come, and which sale it is for",
   "invoices.status": "Status",
   "invoices.sourceLabel": "Sold through",
+  "invoices.kindLabel": "Invoice type",
   "invoices.source.SaleDocument": "Counter sale",
   "invoices.source.ChannelOrder": "Online order",
   "invoices.from": "From",

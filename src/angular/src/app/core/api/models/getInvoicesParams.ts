@@ -5,12 +5,14 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { InvoiceKind } from './invoiceKind';
 import type { InvoiceSourceKind } from './invoiceSourceKind';
 import type { InvoiceStatus } from './invoiceStatus';
 
 export type GetInvoicesParams = {
   Status?: InvoiceStatus;
   Source?: InvoiceSourceKind;
+  Kind?: InvoiceKind;
   From?: string;
   To?: string;
   PageNumber?: number;

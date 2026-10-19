@@ -199,6 +199,7 @@
   "PropertyName.Direction": "Debit / Credit",
   "PropertyName.CreditLimit": "Credit Limit",
   "PropertyName.Kind": "Valuable Type",
+  "PropertyName.InvoiceKind": "Invoice type",
   "PropertyName.Quantity": "Quantity",
   "PropertyName.MovementType": "Movement Type",
   "PropertyName.Person": "Person",

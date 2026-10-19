@@ -199,6 +199,7 @@
   "PropertyName.Direction": "Borç / Alacak",
   "PropertyName.CreditLimit": "Risk Limiti",
   "PropertyName.Kind": "Kıymet Tipi",
+  "PropertyName.InvoiceKind": "Fatura türü",
   "PropertyName.Quantity": "Miktar",
   "PropertyName.MovementType": "Hareket Tipi",
   "PropertyName.Person": "Kişi",

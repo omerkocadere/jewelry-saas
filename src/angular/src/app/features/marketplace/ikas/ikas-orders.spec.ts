@@ -243,10 +243,15 @@ describe('IkasOrders', () => {
     };
     const { fixture, settle } = await render();
     const page = fixture.componentInstance as unknown as {
-      rows: () => { order: { id: string }; invoiceTag: { severity: string } | null }[];
+      rows: () => {
+        order: { id: string };
+        invoiceTag: { severity: string } | null;
+        invoiceKind: string | null;
+      }[];
       invoiceMoved(move: OrderInvoiceMove): void;
     };
     expect(page.rows()[0].invoiceTag).toBeNull();
+    expect(page.rows()[0].invoiceKind).toBeNull();
     const askedBefore = asked.length;
 
     // A phone's list is pages 1..N: asking again for the last of them would not reach this row.
@@ -254,12 +259,14 @@ describe('IkasOrders', () => {
       orderId: 'o-7',
       order: {
         invoices: [],
-        invoice: { status: 'Issued', mode: 'Simulation' },
+        invoice: { status: 'Issued', mode: 'Simulation', kind: 'EInvoice' },
       } as unknown as IkasOrderDetailDto,
     });
     await settle();
 
     expect(page.rows()[0].invoiceTag?.severity).toBe('success');
+    // Said beside the tag, as the invoice was drawn: e-Fatura here, not the e-Arşiv most orders get.
+    expect(page.rows()[0].invoiceKind).toBe('invoicing.kind.EInvoice');
     expect(asked.length).toBe(askedBefore);
   });
 

@@ -41,13 +41,19 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static InvoiceSource Order(string id) => InvoiceSource.Order(Tenant, MarketplaceChannel.Ikas, id, id);
 
-    private static Invoice Claim(string order, decimal total, InvoicingMode mode = InvoicingMode.Simulation, DateTimeOffset? at = null) =>
+    private static Invoice Claim(
+        string order,
+        decimal total,
+        InvoicingMode mode = InvoicingMode.Simulation,
+        DateTimeOffset? at = null,
+        InvoiceKind kind = InvoiceKind.EArchive
+    ) =>
         Invoice.Claim(
             Order(order),
             mode,
             new InvoiceAttempt(
-                InvoiceKind.EArchive,
-                BuyerIsCompany: false,
+                kind,
+                BuyerIsCompany: kind == InvoiceKind.EInvoice,
                 InvoiceOrigin.Manual,
                 SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", 20m, 20m, []).Value,
                 Seller,
@@ -128,6 +134,21 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(["o-pending"], pending.Select(r => r.SourceNumber));
         Assert.Empty(fisler);
         Assert.Equal(2, orders.Count);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheKindNarrowsTheList_AndLeftOutReadsBoth()
+    {
+        await SeedAsync(Claim("o-archive", 1_000m));
+        await SeedAsync(Claim("o-einvoice", 2_000m, kind: InvoiceKind.EInvoice));
+
+        var archives = await ReadAsync(new GetInvoicesQuery { Kind = InvoiceKind.EArchive });
+        var eInvoices = await ReadAsync(new GetInvoicesQuery { Kind = InvoiceKind.EInvoice });
+        var both = await ReadAsync();
+
+        Assert.Equal(["o-archive"], archives.Select(r => r.SourceNumber));
+        Assert.Equal(["o-einvoice"], eInvoices.Select(r => r.SourceNumber));
+        Assert.Equal(2, both.Count);
     }
 
     /// <summary>

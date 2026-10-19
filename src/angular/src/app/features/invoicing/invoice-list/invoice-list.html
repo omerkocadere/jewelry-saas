@@ -1,8 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('invoices.title')" [subtitle]="t('invoices.subtitle')" tagline />
 
-  <!-- Everything sits inside the panel, so a folded list is the list: the period, the status and the
-       source open together from its header, on one row where there is room. The period is the list's
+  <!-- Everything sits inside the panel, so a folded list is the list: the period, the status, the
+       source and the kind open together from its header, on one row where there is room. The period is the list's
        tab and not a filter — the badge does not count it and "clear" leaves it. -->
   <app-filter-panel>
     <form
@@ -48,6 +48,20 @@
           <label for="invoiceSource">{{ t('invoices.sourceLabel') }}</label>
         </p-floatlabel>
       }
+
+      <!-- Asked of every shop: the counter's fişler and the online orders both go out as either. -->
+      <p-floatlabel variant="on" class="sm:w-52">
+        <p-select
+          inputId="invoiceKind"
+          [formField]="filterForm.kind"
+          [options]="kindOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="invoiceKind">{{ t('invoices.kindLabel') }}</label>
+      </p-floatlabel>
 
       @if (isCustom()) {
         <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by

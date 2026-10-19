@@ -199,6 +199,7 @@
   "PropertyName.Direction": "Soll / Haben",
   "PropertyName.CreditLimit": "Kreditlimit",
   "PropertyName.Kind": "Wertart",
+  "PropertyName.InvoiceKind": "Rechnungsart",
   "PropertyName.Quantity": "Menge",
   "PropertyName.MovementType": "Bewegungsart",
   "PropertyName.Person": "Person",

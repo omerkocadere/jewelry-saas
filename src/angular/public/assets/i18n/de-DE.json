@@ -1113,6 +1113,7 @@
   "invoices.subtitle": "Die Rechnungen des Geschäfts: Betrag, Stand und zu welchem Verkauf sie gehören",
   "invoices.status": "Status",
   "invoices.sourceLabel": "Verkaufsart",
+  "invoices.kindLabel": "Rechnungsart",
   "invoices.source.SaleDocument": "Ladenverkauf",
   "invoices.source.ChannelOrder": "Online-Bestellung",
   "invoices.from": "Von",

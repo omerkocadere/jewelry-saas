@@ -4,6 +4,7 @@ import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
   GetInvoicesParams,
+  InvoiceKind,
   InvoiceListItemDto,
   InvoiceSourceKind,
   InvoiceStatus,
@@ -80,6 +81,7 @@ export class InvoiceList {
     return {
       status: null as InvoiceStatus | null,
       source: null as InvoiceSourceKind | null,
+      kind: null as InvoiceKind | null,
       from: null as Date | null,
       to: null as Date | null,
     };
@@ -121,6 +123,10 @@ export class InvoiceList {
     labelledOptions(this.t, ['SaleDocument', 'ChannelOrder'] as const, 'invoices.source'),
   );
 
+  protected readonly kindOptions = computed(() =>
+    labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
+  );
+
   constructor() {
     // Accumulate only on the phone: the cards scroll, the desk table pages.
     this.invoices
@@ -132,6 +138,7 @@ export class InvoiceList {
           ...page,
           Status: f.status ?? undefined,
           Source: f.source ?? undefined,
+          Kind: f.kind ?? undefined,
           ...presetWindow(this.preset(), f.from, f.to),
         }),
         // Suppressed because the template shows the failure inline with its retry — otherwise one

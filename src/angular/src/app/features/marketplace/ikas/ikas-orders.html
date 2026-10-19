@@ -443,11 +443,17 @@
                       {{ t('marketplace.ikas.invoiced') }}
                     </span>
                   } @else if (row.invoiceTag; as tag) {
-                    <p-tag
-                      [value]="tag.label"
-                      [severity]="tag.severity"
-                      class="whitespace-nowrap"
-                    />
+                    <!-- Whose invoice it is — e-Arşiv or e-Fatura — beside how far it has come. -->
+                    <span class="inline-flex items-center gap-2">
+                      <p-tag
+                        [value]="tag.label"
+                        [severity]="tag.severity"
+                        class="whitespace-nowrap"
+                      />
+                      @if (row.invoiceKind; as kind) {
+                        <span class="text-muted-color text-sm">{{ kind }}</span>
+                      }
+                    </span>
                   } @else {
                     <span class="text-muted-color" aria-hidden="true">—</span>
                     <span class="sr-only">{{ t('marketplace.ikas.notInvoiced') }}</span>

@@ -1113,6 +1113,7 @@
   "invoices.subtitle": "Mağazanın kestiği faturalar: kaç para, ne durumda, hangi satış için",
   "invoices.status": "Durum",
   "invoices.sourceLabel": "Satış türü",
+  "invoices.kindLabel": "Fatura türü",
   "invoices.source.SaleDocument": "Satış fişi",
   "invoices.source.ChannelOrder": "Online sipariş",
   "invoices.from": "Başlangıç",

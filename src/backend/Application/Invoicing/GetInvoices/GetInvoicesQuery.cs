@@ -19,6 +19,9 @@ public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<In
     /// <summary>A fiş, or an online order; left null both are read.</summary>
     public InvoiceSourceKind? Source { get; init; }
 
+    /// <summary>e-Arşiv or e-Fatura, as the invoice was drawn; left null both are read.</summary>
+    public InvoiceKind? Kind { get; init; }
+
     /// <summary>First day, by when the attempt was made — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
     public DateOnly? From { get; init; }
 
@@ -50,6 +53,7 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
             .WhereIf(request.Status, i => i.Status == request.Status!.Value)
             .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
             .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)
+            .WhereIf(request.Kind, i => i.Kind == request.Kind!.Value)
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
             .OrderByDescending(i => i.AttemptedAt)

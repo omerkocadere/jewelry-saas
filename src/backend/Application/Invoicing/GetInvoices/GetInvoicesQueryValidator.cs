@@ -7,8 +7,8 @@ public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQue
         this.ApplyPagingRules(localizer);
         this.ApplyDateRangeRules(x => x.From, x => x.To, localizer);
 
-        // A status or a source the enum does not hold matches nothing, and an empty list would read as "none" rather
-        // than "asked wrongly".
+        // A status, a source or a kind the enum does not hold matches nothing, and an empty list would read as "none"
+        // rather than "asked wrongly".
         RuleFor(x => x.Status)
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
@@ -18,5 +18,10 @@ public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQue
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
             .WithName(localizer["PropertyName.Source"]);
+
+        RuleFor(x => x.Kind)
+            .IsInEnum()
+            .WithMessage(localizer["Validation.Enum.Invalid"])
+            .WithName(localizer["PropertyName.InvoiceKind"]);
     }
 }

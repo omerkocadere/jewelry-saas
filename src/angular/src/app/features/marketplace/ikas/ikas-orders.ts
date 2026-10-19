@@ -100,6 +100,8 @@ interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
   readonly invoiceTag: InvoiceTag | null;
+  /** Whether that invoice is an e-Arşiv or an e-Fatura, in words; null while the order has none. */
+  readonly invoiceKind: string | null;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
 }
@@ -395,6 +397,7 @@ export class IkasOrders {
         order,
         ...orderTags(order, this.t),
         invoiceTag: invoiceTag(order.invoice ?? null, this.t),
+        invoiceKind: order.invoice ? this.t(`invoicing.kind.${order.invoice.kind}`) : null,
         hint: hintOf(order),
       };
     });
