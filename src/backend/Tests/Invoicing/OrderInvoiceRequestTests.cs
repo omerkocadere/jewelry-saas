@@ -967,6 +967,29 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task TheAutomaticRun_SkipsAnOrderWithALineIkasClosed_AndRecordsNothing()
+    {
+        // Both orders still read CREATED and paid, as ikas leaves them after a line is cancelled or refunded.
+        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        var ikas = new FakeIkas(
+            Order("line-cancelled", orderedAt: Now.AddHours(-2)) with
+            {
+                Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "CANCELLED")],
+            },
+            Order("line-refunded", orderedAt: Now.AddHours(-1)) with
+            {
+                Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "REFUNDED")],
+            }
+        );
+
+        await TurnAsync(shop, ikas);
+
+        await using var check = fixture.CreateContext(shop);
+        Assert.False(await check.Invoices.AnyAsync());
+        Assert.NotNull((await SettingsOfAsync(shop)).AutoIssueCheckedUntil);
+    }
+
+    [RequiresDockerFact]
     public async Task TheAutomaticRun_LeavesASuspendedShopAlone()
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-2)));

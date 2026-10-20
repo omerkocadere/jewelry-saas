@@ -233,7 +233,8 @@ public sealed record IkasInvoiceFile(byte[] Content, string FileName);
 
 /// <summary>An order as it is invoiced — what an invoice is figured from and addressed to.</summary>
 /// <remarks>
-/// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products.
+/// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products,
+/// and say whether ikas cancelled or refunded any of them.
 /// </remarks>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas — an invoice cut elsewhere, when we did not write it.</param>
 public sealed record IkasInvoiceSource(
@@ -255,7 +256,11 @@ public sealed record IkasInvoiceSource(
 );
 
 /// <summary>One product line as the invoice's note names it.</summary>
-public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity);
+/// <param name="Status">
+/// ikas <c>OrderLineItemStatusEnum</c>. A line cancel leaves the order <c>CREATED</c> and its total as it was, so a
+/// cancelled or refunded line is what keeps the order from being invoiced in full.
+/// </param>
+public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity, string Status);
 
 /// <summary>An invoice issued for an order, on its way to be recorded on it in ikas.</summary>
 /// <param name="IsCompany">The buyer is a company — ikas records the invoice as COMPANY, else INDIVIDUAL.</param>

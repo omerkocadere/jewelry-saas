@@ -109,14 +109,15 @@ internal static class IkasOrderMapper
     }
 
     /// <summary>
-    /// The products as the invoice's note names them — no money: the invoice is figured on the order's total alone
-    /// (<c>SpecialBasePlan</c>), never line by line.
+    /// The products as the invoice's note names them, and the state each is in — no money: the invoice is figured on the
+    /// order's total alone (<c>SpecialBasePlan</c>), never line by line.
     /// </summary>
     private static IReadOnlyList<IkasInvoiceSourceLine> InvoiceLines(WireOrder order) =>
         [
             .. (order.OrderLineItems ?? []).Select(line => new IkasInvoiceSourceLine(
                 line.Variant?.Name.TrimToNull() ?? "-",
-                line.Quantity is > 0 ? line.Quantity.Value : 1
+                line.Quantity is > 0 ? line.Quantity.Value : 1,
+                line.Status ?? "UNKNOWN"
             )),
         ];
 

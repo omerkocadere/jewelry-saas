@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -62,11 +63,19 @@ public sealed record OrderInvoiceDraft(
     public static InvoiceSource SourceOf(int tenantId, IkasInvoiceSource order) =>
         InvoiceSource.Order(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
-    /// <summary>Cancelled, refunded, or asked to be — never invoiced, by the button or by the run.</summary>
+    /// <summary>
+    /// Cancelled, refunded, or asked to be — never invoiced, by the button or by the run. Nor is an order with a line
+    /// ikas cancelled or refunded: ikas leaves such an order <c>CREATED</c> and its total as it was, so its invoice would
+    /// carry what the buyer no longer has.
+    /// </summary>
     public static bool IsClosed(IkasInvoiceSource order) =>
-        order.CancelledAt is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus);
+        order.CancelledAt is not null
+        || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus)
+        || order.Lines.Any(line => OrderClosureRules.IsLineClosed(line.Status));
 
-    /// <summary>The same, from what a list row carries.</summary>
+    /// <summary>
+    /// The same, from what a list row carries — which has no lines: an order it lets through is refused once read whole.
+    /// </summary>
     public static bool IsClosed(string status, string? packageStatus, string? paymentStatus) =>
         IkasPackageStatuses.Closed.Contains(status)
         || (packageStatus is { } parcel && IkasPackageStatuses.Closed.Contains(parcel))

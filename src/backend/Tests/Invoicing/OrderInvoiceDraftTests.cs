@@ -39,6 +39,20 @@ public class OrderInvoiceDraftTests
             OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
         );
 
+    [Theory]
+    [InlineData("CANCELLED")]
+    [InlineData("REFUNDED")]
+    public void AnOrderWithALineIkasClosed_IsNotInvoiced_ThoughTheOrderStillLooksOpen(string lineStatus)
+    {
+        // ikas leaves a line cancel at CREATED and the order's total as it was: invoiced, the closed line would be on it.
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, lineStatus)],
+        };
+
+        Assert.Equal(InvoicingErrors.OrderCancelled, OrderInvoiceDraft.Prepare(Settings(), order).Error);
+    }
+
     [Fact]
     public void AnOrderIkasCancelledButStillWaitingForPayment_IsNotInvoiced() =>
         Assert.Equal(
@@ -126,7 +140,7 @@ public class OrderInvoiceDraftTests
     {
         var order = Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m), new IkasInvoiceSourceLine("Kolye", 1m)],
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "DELIVERED")],
         };
         var settings = Settings();
         settings.UpdateRule(20m, "  Özel tasarım takı ", Seller, Carrier);

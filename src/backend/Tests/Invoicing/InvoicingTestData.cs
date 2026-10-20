@@ -89,7 +89,7 @@ internal static class InvoicingTestData
             new IkasCustomerDto("Ayşe Yılmaz", "ayse@example.com", "05320000000"),
             billing ?? Address(),
             null,
-            [new IkasInvoiceSourceLine("14 Ayar Bileklik", 1m)],
+            [new IkasInvoiceSourceLine("14 Ayar Bileklik", 1m, "DELIVERED")],
             payments ?? [new IkasPaymentDto("CREDIT_CARD", "iyzico", total)],
             invoiceCount
         );
