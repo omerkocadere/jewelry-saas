@@ -19,7 +19,7 @@
     <ng-template #header>
       <span
         class="flex flex-wrap items-center gap-2 flex-1 min-w-0"
-        [class]="barInline() ? '@4xl:flex-none' : ''"
+        [class]="barInline() ? '@2xl:flex-none' : ''"
       >
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
@@ -52,7 +52,10 @@
            `order-last` + `basis-full` put it on a line of its own under the title and the actions,
            unless `barInline` lets it back into the header's line, right after the count (which then
            stops growing, and the bar's auto end margin keeps the buttons at the far end), once the
-           card is 56rem wide. A tap inside it must not reach the header's toggle.
+           card is 42rem wide. The bar asks for 13rem there and grows to 20rem: measured, the title,
+           the count, a badge and the three buttons take ~350 px, the fiş list's export ~120 px more —
+           a fixed 18rem bar beside them needed the card at ~720 px, and the old 56rem threshold sent
+           it under at 864. A tap inside it must not reach the header's toggle.
            `empty:hidden` so a screen that projects nothing here keeps the header it always had. A
            `fieldset`, because that is what it is — the controls a list is narrowed by, grouped. Its
            `group` role is spelled out: the template linter reads only an explicit role, and a group
@@ -61,7 +64,7 @@
       <fieldset
         role="group"
         class="order-last min-w-0 basis-full cursor-auto empty:hidden"
-        [class]="barInline() ? '@4xl:order-0 @4xl:basis-72 @4xl:me-auto' : ''"
+        [class]="barInline() ? '@2xl:order-0 @2xl:basis-52 @2xl:grow @2xl:max-w-80 @2xl:me-auto' : ''"
         [attr.aria-label]="t('common.filters')"
         (click)="$event.stopPropagation()"
         (keydown)="$event.stopPropagation()"
