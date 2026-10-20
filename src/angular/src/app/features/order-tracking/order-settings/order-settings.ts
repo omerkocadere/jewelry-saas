@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -53,7 +53,7 @@ type Tab = (typeof TABS)[number];
       @if (failed()) {
         <app-load-error [message]="t('orderTracking.settings.loadFailed')" (retry)="reload()" />
       } @else if (setup(); as setup) {
-        <p-tabs [value]="tab()" (valueChange)="tab.set($any($event))" scrollable>
+        <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))" scrollable>
           <p-tablist>
             @for (key of tabs; track key) {
               <p-tab [value]="key">{{ t('orderTracking.settings.tab.' + key) }}</p-tab>
@@ -61,7 +61,7 @@ type Tab = (typeof TABS)[number];
           </p-tablist>
           <p-tabpanels>
             <p-tabpanel value="catalog">
-              @if (tab() === 'catalog') {
+              @if (activeTab() === 'catalog') {
                 <app-catalog-tab [setup]="setup" />
               }
             </p-tabpanel>
@@ -92,7 +92,12 @@ export class OrderSettings {
   private readonly api = inject(OrderTrackingService);
   protected readonly t = injectT();
   protected readonly tabs = TABS;
-  protected readonly tab = signal<Tab>('catalog');
+  /** `?tab=kinds` opens on that tab — the list's empty filters link straight to where they are set up. */
+  readonly tab = input<string>();
+  protected readonly activeTab = linkedSignal<Tab>(() => {
+    const asked = this.tab();
+    return TABS.find((key) => key === asked) ?? 'catalog';
+  });
 
   private readonly setupResource = rxResource({
     // Suppressed: the page draws its own failure, with a retry.

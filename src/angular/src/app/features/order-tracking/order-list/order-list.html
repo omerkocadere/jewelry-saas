@@ -118,7 +118,14 @@
         [ariaLabel]="t('orderTracking.field.productKind')"
         [showClear]="true"
         fluid
-      />
+      >
+        <ng-template #empty>
+          <ng-container
+            [ngTemplateOutlet]="notSetUp"
+            [ngTemplateOutletContext]="{ $implicit: 'kinds', tab: 'kinds' }"
+          />
+        </ng-template>
+      </p-select>
       <p-select
         [formField]="filterForm.productGroupId"
         [options]="groupOptions()"
@@ -129,7 +136,17 @@
         [showClear]="true"
         [filter]="true"
         fluid
-      />
+      >
+        <ng-template #empty>
+          <ng-container
+            [ngTemplateOutlet]="notSetUp"
+            [ngTemplateOutletContext]="{
+              $implicit: anyGroup() ? 'kindHasNoGroups' : 'groups',
+              tab: 'kinds',
+            }"
+          />
+        </ng-template>
+      </p-select>
       <p-select
         [formField]="filterForm.fulfilment"
         [options]="fulfilmentOptions()"
@@ -149,7 +166,19 @@
         [ariaLabel]="t('orderTracking.field.stage')"
         [showClear]="true"
         fluid
-      />
+      >
+        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. -->
+        <ng-template #footer>
+          @if (!anyStage()) {
+            <div class="px-3 pb-2">
+              <ng-container
+                [ngTemplateOutlet]="notSetUp"
+                [ngTemplateOutletContext]="{ $implicit: 'stages', tab: 'stages' }"
+              />
+            </div>
+          }
+        </ng-template>
+      </p-select>
       <p-select
         [formField]="filterForm.channel"
         [options]="channelOptions()"
@@ -170,6 +199,22 @@
       </div>
     </div>
   </app-filter-panel>
+
+  <!-- A filter with nothing to choose from: the shop has not set the list up yet. The owner is shown where;
+       a member of staff only that it is not set up, since the settings are the owner's. -->
+  <ng-template #notSetUp let-what let-tab="tab">
+    <span class="flex flex-col gap-1 text-sm">
+      <span class="text-muted-color">{{ t('orderTracking.list.notSetUp.' + what) }}</span>
+      @if (isOwner()) {
+        <a
+          routerLink="/order-tracking/settings"
+          [queryParams]="{ tab }"
+          class="text-primary font-medium hover:underline"
+          >{{ t('orderTracking.list.setUpLink') }}</a
+        >
+      }
+    </span>
+  </ng-template>
 
   <ng-template #thumb let-line>
     @if (line?.thumbnailUrl) {

@@ -136,6 +136,13 @@ export class OrderList {
       .filter((kind) => kindId === null || kind.id === kindId)
       .flatMap((kind) => kind.groups);
   });
+  /** Whether the shop has set up any group at all — an empty group list then says why it is empty. */
+  protected readonly anyGroup = computed(() =>
+    (this.setup()?.kinds ?? []).some((kind) => kind.groups.length > 0),
+  );
+  protected readonly anyStage = computed(() =>
+    (this.setup()?.stages ?? []).some((stage) => stage.isActive),
+  );
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
