@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
   booleanAttribute,
   Component,
@@ -23,7 +23,16 @@ import { ExportButton } from '../export-button/export-button';
 // re-export would ride along in each of their chunks unused.
 @Component({
   selector: 'app-filter-panel',
-  imports: [Badge, Panel, ButtonDirective, Card, Tooltip, DecimalPipe, ExportButton],
+  imports: [
+    Badge,
+    Panel,
+    ButtonDirective,
+    Card,
+    Tooltip,
+    DecimalPipe,
+    NgTemplateOutlet,
+    ExportButton,
+  ],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
