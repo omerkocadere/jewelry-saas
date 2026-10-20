@@ -31,8 +31,14 @@ public sealed record OrderInvoiceDraft(
         if (settings.CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return Result.Failure<OrderInvoiceDraft>(notReady.Error);
 
+        // Refused either way; which refusal decides what becomes of the order. The part of an order that stands still
+        // needs its invoice — from elsewhere — so the owner has to hear of it, while an order gone whole needs none.
         if (IsClosed(order))
-            return Result.Failure<OrderInvoiceDraft>(InvoicingErrors.OrderCancelled);
+            return Result.Failure<OrderInvoiceDraft>(
+                OrderClosureRules.Of(order) is { } closure && !closure.IsFull()
+                    ? InvoicingErrors.OrderPartlyClosed
+                    : InvoicingErrors.OrderCancelled
+            );
 
         // An invoice recorded in ikas that we did not write is one cut elsewhere: ours would be the second.
         if (order.InvoiceCount > 0)
@@ -64,14 +70,13 @@ public sealed record OrderInvoiceDraft(
         InvoiceSource.Order(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
     /// <summary>
-    /// Cancelled, refunded, or asked to be — never invoiced, by the button or by the run. Nor is an order with a line
-    /// ikas cancelled or refunded: ikas leaves such an order <c>CREATED</c> and its total as it was, so its invoice would
-    /// carry what the buyer no longer has.
+    /// Cancelled, refunded, or asked to be — never invoiced from here, by the button or by the run. Nor is an order closed
+    /// in part, down to a single line: ikas leaves a line cancel <c>CREATED</c> and the order's total as it was, so its
+    /// invoice would carry what the buyer no longer has. What closed is read by the closure check's own rule
+    /// (<see cref="OrderClosureRules"/>), so the refusal and the warning never disagree on whole or part.
     /// </summary>
     public static bool IsClosed(IkasInvoiceSource order) =>
-        order.CancelledAt is not null
-        || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus)
-        || order.Lines.Any(line => OrderClosureRules.IsLineClosed(line.Status));
+        OrderClosureRules.Of(order) is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus);
 
     /// <summary>
     /// The same, from what a list row carries — which has no lines: an order it lets through is refused once read whole.

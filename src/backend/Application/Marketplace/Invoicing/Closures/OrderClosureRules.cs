@@ -54,10 +54,22 @@ public static class OrderClosureRules
     }
 
     /// <summary>
-    /// ikas cancelled or refunded the line. Said once: the closure check counts these lines, and an order holding one is
-    /// never invoiced (<see cref="Common.OrderInvoiceDraft.IsClosed(IkasInvoiceSource)"/>).
+    /// The same of an order read whole to be invoiced — which is refused an invoice whenever this finds anything closed
+    /// (<see cref="Common.OrderInvoiceDraft.IsClosed(IkasInvoiceSource)"/>).
     /// </summary>
-    public static bool IsLineClosed(string lineStatus) => Is(lineStatus, Cancelled) || Is(lineStatus, Refunded);
+    public static OrderClosure? Of(IkasInvoiceSource order) =>
+        Of(
+            new IkasOrderClosureSnapshot(
+                order.Id,
+                order.Status,
+                order.PackageStatus,
+                order.CancelledAt,
+                [.. order.Lines.Select(l => new IkasLineState(l.Status, l.Quantity))]
+            )
+        );
+
+    /// <summary>ikas cancelled or refunded the line.</summary>
+    private static bool IsLineClosed(string lineStatus) => Is(lineStatus, Cancelled) || Is(lineStatus, Refunded);
 
     private static bool Is(string? status, string expected) => string.Equals(status, expected, StringComparison.Ordinal);
 }

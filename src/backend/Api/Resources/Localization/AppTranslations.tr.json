@@ -511,6 +511,7 @@
   "Invoicing.Invoice.InProgress": "Faturası kesiliyor. Durumunu birazdan kontrol edin.",
   "Invoicing.Order.InvoicedInIkas": "ikas'ta bu sipariş için zaten bir fatura kayıtlı.",
   "Invoicing.Order.Cancelled": "İptal veya iade edilmiş sipariş faturalanmaz.",
+  "Invoicing.Order.PartlyClosed": "Bu siparişin bir kısmı iptal veya iade edildi; kalan kısmın faturası buradan kesilmez. Faturayı başka yerde kesip \"Başka yerde kestim\"e basın.",
   "Invoicing.Invoice.UnsupportedCurrency": "Yalnızca Türk lirası satışlar faturalanır; bu satış {0}.",
   "Invoicing.Invoice.NothingToInvoice": "Faturalanacak tutar yok: toplam sıfır.",
   "Invoicing.Invoice.NotFound": "Bunun için KuyumSmart'tan kesilmiş bir fatura yok.",

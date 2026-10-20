@@ -165,9 +165,19 @@ public static class InvoicingErrors
         "ikas already records an invoice on this order."
     );
 
+    /// <summary>ikas cancelled or refunded the whole order, or is asked to: there is nothing to invoice.</summary>
     public static readonly Error OrderCancelled = Error.Conflict(
         "Invoicing.Order.Cancelled",
         "A cancelled or refunded order is not invoiced."
+    );
+
+    /// <summary>
+    /// ikas cancelled or refunded part of the order. The rest still needs its invoice, but not from here: ikas leaves the
+    /// total as it was, and how its shipping and discounts fall on the lines that stand is not ours to guess.
+    /// </summary>
+    public static readonly Error OrderPartlyClosed = Error.Conflict(
+        "Invoicing.Order.PartlyClosed",
+        "Part of this order was cancelled or refunded; the rest is not invoiced from here. Invoice it elsewhere and mark it so."
     );
 
     /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>

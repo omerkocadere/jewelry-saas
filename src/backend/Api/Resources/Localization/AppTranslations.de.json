@@ -511,6 +511,7 @@
   "Invoicing.Invoice.InProgress": "Die Rechnung wird gerade ausgestellt. Prüfen Sie den Status gleich.",
   "Invoicing.Order.InvoicedInIkas": "ikas verzeichnet für diese Bestellung bereits eine Rechnung.",
   "Invoicing.Order.Cancelled": "Eine stornierte oder erstattete Bestellung wird nicht in Rechnung gestellt.",
+  "Invoicing.Order.PartlyClosed": "Ein Teil dieser Bestellung wurde storniert oder erstattet; der Rest wird hier nicht abgerechnet. Rechnen Sie ihn anderswo ab und tippen Sie auf „Anderswo abgerechnet“.",
   "Invoicing.Invoice.UnsupportedCurrency": "Nur Verkäufe in Türkischen Lira werden in Rechnung gestellt; dieser ist in {0}.",
   "Invoicing.Invoice.NothingToInvoice": "Es gibt nichts in Rechnung zu stellen: Der Betrag ist null.",
   "Invoicing.Invoice.NotFound": "Dafür gibt es keine Rechnung von KuyumSmart.",

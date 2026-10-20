@@ -36,8 +36,9 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// invoiced or a delivered invoice being recorded in ikas that found it — and an owner whose run is on is told once.
 /// Retrying a revoked ikas app every turn would only feed the error rate at which ikas locks the app out, so nothing is
 /// recorded in ikas for a shop halted over its connection until it is connected again. An order that cannot be invoiced
-/// here — another currency, nothing to invoice — is recorded as such, and the owner is told; so is an invoice PayFlex
-/// accepted and then refused on its way, at GİB or by the buyer.</para>
+/// here — another currency, nothing to invoice, part of it cancelled or refunded in ikas — is recorded as such, and the
+/// owner is told; so is an invoice PayFlex accepted and then refused on its way, at GİB or by the buyer. An order ikas
+/// cancelled or refunded whole needs no invoice anywhere, and is passed over.</para>
 /// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="Invoice.CheckedAt"/>), every
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
@@ -484,6 +485,8 @@ public sealed class InvoiceAutoIssueRun(
     )
     {
         [InvoicingErrors.OrderCancelled.Code] = Next.Skip,
+        // The part that stands still needs an invoice, cut elsewhere: skipped, a paid order would go without one unseen.
+        [InvoicingErrors.OrderPartlyClosed.Code] = Next.RecordUnissuable,
         [InvoicingErrors.InvoicedInIkas.Code] = Next.Skip,
         [InvoicingErrors.AlreadyInvoiced.Code] = Next.Skip,
         [InvoicingErrors.InProgress.Code] = Next.Skip,

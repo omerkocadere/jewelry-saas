@@ -31,11 +31,19 @@ public class OrderInvoiceDraftTests
     [Theory]
     [InlineData("CANCELLED", null, "PAID")]
     [InlineData("CREATED", "REFUND_REQUESTED", "PAID")]
-    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID")]
     [InlineData("CREATED", "DELIVERED", "REFUNDED")]
     public void ACancelledOrRefundedOrder_IsNotInvoiced(string status, string? parcel, string payment) =>
         Assert.Equal(
             InvoicingErrors.OrderCancelled,
+            OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
+        );
+
+    [Theory]
+    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID")]
+    [InlineData("PARTIALLY_REFUNDED", "PARTIALLY_REFUNDED", "OVER_PAID")]
+    public void AnOrderClosedInPart_IsNotInvoiced_AndSaysItIsOnlyPartly(string status, string parcel, string payment) =>
+        Assert.Equal(
+            InvoicingErrors.OrderPartlyClosed,
             OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
         );
 
@@ -48,6 +56,20 @@ public class OrderInvoiceDraftTests
         var order = Order() with
         {
             Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, lineStatus)],
+        };
+
+        Assert.Equal(InvoicingErrors.OrderPartlyClosed, OrderInvoiceDraft.Prepare(Settings(), order).Error);
+    }
+
+    [Theory]
+    [InlineData("CANCELLED")]
+    [InlineData("REFUNDED")]
+    public void AnOrderWithEveryLineIkasClosed_IsClosedWhole(string lineStatus)
+    {
+        // Still CREATED in ikas, but nothing of it stands: no invoice is needed, here or anywhere.
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, lineStatus), new IkasInvoiceSourceLine("Kolye", 2m, lineStatus)],
         };
 
         Assert.Equal(InvoicingErrors.OrderCancelled, OrderInvoiceDraft.Prepare(Settings(), order).Error);

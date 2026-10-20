@@ -511,6 +511,7 @@
   "Invoicing.Invoice.InProgress": "Its invoice is being issued. Check its status shortly.",
   "Invoicing.Order.InvoicedInIkas": "ikas already records an invoice on this order.",
   "Invoicing.Order.Cancelled": "A cancelled or refunded order is not invoiced.",
+  "Invoicing.Order.PartlyClosed": "Part of this order was cancelled or refunded; the rest is not invoiced from here. Invoice it elsewhere and press \"Invoiced elsewhere\".",
   "Invoicing.Invoice.UnsupportedCurrency": "Only sales in Turkish lira are invoiced; this one is in {0}.",
   "Invoicing.Invoice.NothingToInvoice": "There is nothing to invoice: the total is zero.",
   "Invoicing.Invoice.NotFound": "It has no invoice from KuyumSmart.",

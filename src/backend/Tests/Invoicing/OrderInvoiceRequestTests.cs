@@ -982,10 +982,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task TheAutomaticRun_SkipsAnOrderWithALineIkasClosed_AndRecordsNothing()
+    public async Task TheAutomaticRun_RecordsAnOrderClosedInPart_AndTellsTheOwner_ButSkipsOneClosedWhole()
     {
         // Both orders still read CREATED and paid, as ikas leaves them after a line is cancelled or refunded.
-        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
+        var owner = await OwnerAsync(shop);
         var ikas = new FakeIkas(
             Order("line-cancelled", orderedAt: Now.AddHours(-2)) with
             {
@@ -998,9 +999,19 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         await TurnAsync(shop, ikas);
+        await TurnAsync(shop, ikas);
 
+        // The part that stands still needs an invoice from elsewhere: on the list, and the owner told once. The order
+        // refunded whole needs none, and leaves no trace.
         await using var check = fixture.CreateContext(shop);
-        Assert.False(await check.Invoices.AnyAsync());
+        var row = await check.Invoices.SingleAsync();
+        Assert.Equal(
+            ("line-cancelled", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
+            (row.ExternalOrderId, row.Status, row.ErrorCode)
+        );
+        var told = Assert.Single(await NotificationsOfAsync(owner));
+        Assert.Equal(NotificationType.OrderNotInvoiced, told.Type);
+        Assert.Contains("\"orderId\":\"line-cancelled\"", told.Payload);
         Assert.NotNull((await SettingsOfAsync(shop)).AutoIssueCheckedUntil);
     }
 
