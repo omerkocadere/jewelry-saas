@@ -55,7 +55,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   in "N, K, C 6 numara", "unut" in "Unutkan"). It scans one pre-folded column (`TrackedOrder.SearchKey`,
   rebuilt by every change), one shop's orders, open ones by default, after the other filters.
   `OrderSearchText.Compact` folds the term and the key alike: letters and digits only, no marks, so
-  spacing and punctuation never matter.
+  spacing and punctuation never matter — and the column is compared exactly (binary collation), since
+  Turkish case rules have nothing left to match and only slow the scan.
 - **Phones are stored in E.164** (`+905321234567`), from either channel (`AddressParser.NormalizePhone`);
   the search key also holds the national form, so "0532 123" finds it.
 - **Access**: every tenant role reads and enters orders, sets stages, logs calls and shipments; only
