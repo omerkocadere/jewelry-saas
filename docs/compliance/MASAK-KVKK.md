@@ -36,7 +36,7 @@ bırakır.
 | Yükümlülük | Yasal dayanak | KuyumSmart ne yapar |
 |---|---|---|
 | 370.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** (eşik 7.10.2026'dan beri; öncesinde 185.000 TL) | Tedbirler Yön. md. 5/1-b, 5/2; 11845 sayılı CK | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
-| Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok |
+| Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok — yalnız platform bir mağaza için MASAK'ı tümden kapatabilir ([karar](#açık-sorular--sahip-kararı)) |
 | Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Müşteri kartı bağlı fiş kapanırken liste MASAK'tan taze çekilir ve müşteri TC ile (numarasız liste kayıtlarında adla) taranır, arka planda günde bir kez yenilenir; liste değişince cari bakiyesi sıfırdan farklı olan müşteriler en geç bir gün içinde yeniden taranır |
 | Listede olan kişiyle işlem yapılmaz; ona ödeme yalnız banka hesabına | 6415 s.K. md. 10, 13/1, 13/5 | Eşleşmede fiş durur, yetkili inceleme ister |
 | BM Güvenlik Konseyi listesindeki (A bölümü) kişinin işlemini **ertelemek** ve **ivedilikle** MASAK'a bildirmek | MASAK Genel Tebliği Sıra No: 34, md. 3 ve 5 (RG 23.09.2026) | Eşleşmede fiş durur (yukarıdaki satırla aynı engel); A bölümü eşleşmesinde yönetici ekranı "ivedilikle MASAK'a bildirin" der. Bildirimi işletme yapar |
@@ -541,9 +541,8 @@ bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü i
 (yalnız SuperAdmin, *Kiracılar* ekranındaki kalkan düğmesi) o mağaza için kapatır: `TenantSettings.ComplianceEnabled`.
 Kapalıyken eşik üstü satışta ve cari tahsilat/ödemede kimlik ve imza istenmez (`IdentificationGate`), kartlar dondurma
 listesinde taranmaz, kayıt düşülmez, açık bir inceleme de kartı durdurmaz (`FreezeListScreener`), sahibin menüsünde
-"Uyum" satırı görünmez. Varsayılan açıktır; açıkken alınmış kayıtlara dokunulmaz. Bu, yukarıdaki "yönetici bypass'ı yok"
-kuralının bilinçli istisnasıdır: yasal yükümlülük mağazada kalır, yazılım yalnız zorlamayı bırakır — kapatmadan önce
-mağazanın yazılı talebi alınır.
+"Uyum" satırı görünmez. Varsayılan açıktır; açıkken alınmış kayıtlara dokunulmaz. Yasal yükümlülük mağazada kalır,
+yazılım yalnız zorlamayı bırakır — kapatmadan önce mağazanın yazılı talebi alınır. Mağaza sahibi kendi kapatamaz.
 
 **Kararlaştırılanlar (12.10.2026) — dondurma listesi taraması, sistem işleyişi:**
 
