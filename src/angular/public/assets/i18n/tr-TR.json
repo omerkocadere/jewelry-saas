@@ -1186,6 +1186,7 @@
   "invoicing.closure.warning.PayFlexTest": "Bu siparişin test faturası kesilmişti; sipariş ikas'ta {{what}}. Test faturası GİB'e hiç gitmedi, yapman gereken bir şey yok.",
   "invoicing.closure.warning.Simulation": "Bu siparişin demo faturası kesilmişti; sipariş ikas'ta {{what}}. Demo faturası GİB'e hiç gitmedi, yapman gereken bir şey yok.",
   "invoicing.closure.handle": "Hallettim",
+  "invoicing.closure.handleOrder": "Hallettim: sipariş #{{number}}",
   "invoicing.noInvoiceNeeded.Cancelled": "İptal edildi — fatura gerekmez",
   "invoicing.noInvoiceNeeded.Refunded": "İade edildi — fatura gerekmez",
   "invoicing.unresolved.views": "Hangi liste",

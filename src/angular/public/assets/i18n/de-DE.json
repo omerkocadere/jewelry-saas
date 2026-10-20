@@ -1186,6 +1186,7 @@
   "invoicing.closure.warning.PayFlexTest": "Für diese Bestellung wurde eine Testrechnung ausgestellt; in ikas wurde die Bestellung {{what}}. Eine Testrechnung erreicht die GİB nie — es ist nichts zu tun.",
   "invoicing.closure.warning.Simulation": "Für diese Bestellung wurde eine Demorechnung ausgestellt; in ikas wurde die Bestellung {{what}}. Eine Demorechnung erreicht die GİB nie — es ist nichts zu tun.",
   "invoicing.closure.handle": "Erledigt",
+  "invoicing.closure.handleOrder": "Erledigt: Bestellung #{{number}}",
   "invoicing.noInvoiceNeeded.Cancelled": "Storniert — keine Rechnung nötig",
   "invoicing.noInvoiceNeeded.Refunded": "Erstattet — keine Rechnung nötig",
   "invoicing.unresolved.views": "Welche Liste",

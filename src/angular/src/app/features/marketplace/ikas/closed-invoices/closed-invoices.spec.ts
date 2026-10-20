@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type { ClosedOrderInvoiceDto, GetClosedOrderInvoicesParams } from '@core/api/models';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { NavigationStore } from '@core/state';
+import { TranslocoService } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClosedInvoices } from './closed-invoices';
 
@@ -60,7 +62,8 @@ describe('ClosedInvoices', () => {
       imports: [ClosedInvoices],
       providers: [
         providePrimeNG({}),
-        provideTranslocoTesting(),
+        // The one label a row's number goes into, spelled out: telling the rows apart is what is under test.
+        provideTranslocoTesting({ 'invoicing.closure.handleOrder': 'handle #{{number}}' }),
         { provide: NavigationStore, useValue: { isMobile: signal(mobile) } },
         {
           provide: MarketplaceInvoicingService,
@@ -91,6 +94,7 @@ describe('ClosedInvoices', () => {
       ],
     });
 
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
     const fixture = TestBed.createComponent(ClosedInvoices);
     const opened: string[] = [];
     const told: string[] = [];
@@ -193,6 +197,19 @@ describe('ClosedInvoices', () => {
       expect(asked.length).toBe(before + 1);
       expect(told).toEqual(['o-1046']);
       expect(opened).toEqual([]);
+    },
+  );
+
+  it.each([false, true])(
+    'names each "Hallettim" for its order, so a screen reader tells them apart (phone: %s)',
+    async (mobile) => {
+      const { el } = await render({ mobile });
+
+      const names = [...el.querySelectorAll<HTMLElement>('button')]
+        .filter((b) => b.textContent?.includes('invoicing.closure.handle'))
+        .map((b) => b.getAttribute('aria-label'));
+
+      expect(names).toEqual(['handle #1045', 'handle #1046']);
     },
   );
 });

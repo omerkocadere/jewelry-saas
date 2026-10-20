@@ -1186,6 +1186,7 @@
   "invoicing.closure.warning.PayFlexTest": "This order's test invoice was issued; in ikas the order was {{what}}. A test invoice never reaches GİB, so there is nothing to do.",
   "invoicing.closure.warning.Simulation": "This order's demo invoice was issued; in ikas the order was {{what}}. A demo invoice never reaches GİB, so there is nothing to do.",
   "invoicing.closure.handle": "Dealt with",
+  "invoicing.closure.handleOrder": "Dealt with: order #{{number}}",
   "invoicing.noInvoiceNeeded.Cancelled": "Cancelled — no invoice needed",
   "invoicing.noInvoiceNeeded.Refunded": "Refunded — no invoice needed",
   "invoicing.unresolved.views": "Which list",

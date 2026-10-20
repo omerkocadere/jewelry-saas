@@ -146,7 +146,8 @@
 </div>
 
 <!-- "Hallettim": the row's own action, so its click never reaches the row that opens the order. Every row's
-     waits while one is on its way, as the busy tracker holds one at a time. -->
+     waits while one is on its way, as the busy tracker holds one at a time. Its accessible name carries the
+     order's number, beginning with the word it shows: one "Hallettim" per row would read alike out of context. -->
 <ng-template #handleButton let-item>
   <button
     pButton
@@ -154,6 +155,7 @@
     size="small"
     severity="secondary"
     [outlined]="true"
+    [attr.aria-label]="t('invoicing.closure.handleOrder', { number: item.orderNumber })"
     [disabled]="handling.busyId() !== null"
     (click)="$event.stopPropagation(); handle(item)"
   >
