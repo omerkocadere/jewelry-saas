@@ -7,23 +7,25 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 
 /// <summary>The shop's ikas orders placed in the picked days, newest first — read live from ikas.</summary>
 /// <remarks>
-/// Not cached through the pipeline: the owner asked ikas a question and expects today's answer, and the rows carry
+/// <para><b>A search looks for an order, not for days:</b> with one typed, every order the shop has is searched, and
+/// the days are neither needed nor read — the owner's rule (2026-10-20): an order number typed is that order, whenever
+/// it was placed.</para>
+/// <para>Not cached through the pipeline: the owner asked ikas a question and expects today's answer, and the rows carry
 /// customers' personal data we have no reason to keep. The one exception is the ikas client's own: a search's later
 /// pages are cut from the reading its first page made, for a few minutes, in this process only — a search reads up
 /// to ten ikas pages to rank them, and ikas allows an app 50 calls in ten seconds. <c>OrderBy</c> is ignored — ikas
-/// sorts, newest first.
+/// sorts, newest first.</para>
 /// </remarks>
-public sealed record GetIkasOrdersQuery
-    : QueryParamsBase,
-        IQuery<IkasOrderList>,
-        IIkasOrderFilter,
-        ITenantScoped
+public sealed record GetIkasOrdersQuery : QueryParamsBase, IQuery<IkasOrderList>, IIkasOrderFilter, ITenantScoped
 {
-    /// <summary>First day, the shop's calendar day. Required; nullable only for minimal-API binding.</summary>
+    /// <summary>First day, the shop's calendar day. Required but while searching, which reads every day.</summary>
     public DateOnly? From { get; init; }
 
-    /// <summary>Last day, included. Required; nullable only for minimal-API binding.</summary>
+    /// <summary>Last day, included. Required but while searching, which reads every day.</summary>
     public DateOnly? To { get; init; }
+
+    /// <summary>A search is typed: every order the shop has is searched, whatever the days say.</summary>
+    internal bool IsSearch => !string.IsNullOrWhiteSpace(SearchTerm);
 
     /// <summary>ikas <c>OrderPackageStatusEnum</c> — where the parcel is. Null for every status.</summary>
     public string? PackageStatus { get; init; }
@@ -34,13 +36,9 @@ internal sealed class GetIkasOrdersQueryHandler(
     IIkasClient ikas,
     OrderInvoiceStates invoices,
     ICurrentUser currentUser
-)
-    : IQueryHandler<GetIkasOrdersQuery, IkasOrderList>
+) : IQueryHandler<GetIkasOrdersQuery, IkasOrderList>
 {
-    public async Task<Result<IkasOrderList>> Handle(
-        GetIkasOrdersQuery request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<IkasOrderList>> Handle(GetIkasOrdersQuery request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
         var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
@@ -48,7 +46,7 @@ internal sealed class GetIkasOrdersQueryHandler(
             return Result.Failure<IkasOrderList>(credentials.Error);
 
         var search = new IkasOrderSearch(
-            IkasOrderPeriod.OfShopDays(request.From!.Value, request.To!.Value),
+            request.IsSearch ? null : IkasOrderPeriod.OfShopDays(request.From!.Value, request.To!.Value),
             request.PackageStatus,
             request.SearchTerm,
             request.PageNumberValue,

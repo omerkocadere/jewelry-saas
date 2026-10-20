@@ -1400,6 +1400,8 @@
   "marketplace.ikas.noCustomer": "No customer name",
   "marketplace.ikas.noInvoice": "ikas holds no invoice for this order. An invoice issued in another program does not show here.",
   "marketplace.ikas.none": "No orders in this period.",
+  "marketplace.ikas.noMatch": "No orders match this search.",
+  "marketplace.ikas.allDates": "All dates",
   "marketplace.ikas.notCollected": "Not collected",
   "marketplace.ikas.notConnected.owner": "Connect your ikas store to see its orders here. All it takes is the Client ID and Client Secret of the private app you created in the ikas panel.",
   "marketplace.ikas.notConnected.staff": "The ikas store is not connected yet. Your company administrator can connect it.",

@@ -1,11 +1,11 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Connect;
 using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
@@ -28,11 +28,18 @@ public class IkasRequestValidationTests
     private static readonly ConnectIkasCommandValidator Connect = new(new FakeLocalizer());
 
     private static GetIkasOrdersQuery Range(DateOnly? from, DateOnly? to, string? packageStatus = null) =>
-        new() { From = from, To = to, PackageStatus = packageStatus };
+        new()
+        {
+            From = from,
+            To = to,
+            PackageStatus = packageStatus,
+        };
 
     [Fact]
     public void LastThreeDays_IsAValidQuery() =>
-        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30))).ShouldNotHaveAnyValidationErrors();
+        Orders
+            .TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30)))
+            .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
     public void AQueryWithoutARange_IsRefused()
@@ -44,18 +51,42 @@ public class IkasRequestValidationTests
     }
 
     [Fact]
+    public void ASearch_NeedsNoRange_AndAnyRangeSentWithItIsNotJudged()
+    {
+        Orders.TestValidate(new GetIkasOrdersQuery { SearchTerm = "4155" }).ShouldNotHaveAnyValidationErrors();
+        Orders
+            .TestValidate(
+                new GetIkasOrdersQuery
+                {
+                    From = new DateOnly(2026, 9, 30),
+                    To = new DateOnly(2026, 9, 1),
+                    SearchTerm = "4155",
+                }
+            )
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
     public void ABackwardsRange_IsRefused() =>
-        Orders.TestValidate(Range(new DateOnly(2026, 9, 30), new DateOnly(2026, 9, 1))).ShouldHaveValidationErrorFor(x => x.To);
+        Orders
+            .TestValidate(Range(new DateOnly(2026, 9, 30), new DateOnly(2026, 9, 1)))
+            .ShouldHaveValidationErrorFor(x => x.To);
 
     [Fact]
     public void ARangeLongerThanAYear_IsRefused() =>
-        Orders.TestValidate(Range(new DateOnly(2025, 1, 1), new DateOnly(2026, 9, 30))).ShouldHaveValidationErrorFor(x => x.To);
+        Orders
+            .TestValidate(Range(new DateOnly(2025, 1, 1), new DateOnly(2026, 9, 30)))
+            .ShouldHaveValidationErrorFor(x => x.To);
 
     [Fact]
     public void AStatusIkasDoesNotHave_IsRefused_ButItsOwnAreFine()
     {
-        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "SHIPPED")).ShouldHaveValidationErrorFor(x => x.PackageStatus);
-        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "DELIVERED")).ShouldNotHaveAnyValidationErrors();
+        Orders
+            .TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "SHIPPED"))
+            .ShouldHaveValidationErrorFor(x => x.PackageStatus);
+        Orders
+            .TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "DELIVERED"))
+            .ShouldNotHaveAnyValidationErrors();
     }
 
     // ─── the counts beside the period picker ──────────────────────────────────
@@ -70,7 +101,12 @@ public class IkasRequestValidationTests
     public void ThePickersFourPeriods_AreAValidCount() =>
         Counts
             .TestValidate(
-                CountsFor(Days("2026-10-01/2026-10-01"), Days("2026-09-29/2026-10-01"), Days("2026-09-28/2026-10-04"), Days("2026-10-01/2026-10-31"))
+                CountsFor(
+                    Days("2026-10-01/2026-10-01"),
+                    Days("2026-09-29/2026-10-01"),
+                    Days("2026-09-28/2026-10-04"),
+                    Days("2026-10-01/2026-10-31")
+                )
             )
             .ShouldNotHaveAnyValidationErrors();
 
@@ -84,12 +120,16 @@ public class IkasRequestValidationTests
     /// <summary>Each period is one alias in a single ikas query; a long list would be a heavy one.</summary>
     [Fact]
     public void MoreThanSixPeriods_AreRefused() =>
-        Counts.TestValidate(CountsFor([.. Enumerable.Repeat(Days("2026-10-01/2026-10-01"), 7)])).ShouldHaveValidationErrorFor(x => x.Periods);
+        Counts
+            .TestValidate(CountsFor([.. Enumerable.Repeat(Days("2026-10-01/2026-10-01"), 7)]))
+            .ShouldHaveValidationErrorFor(x => x.Periods);
 
     /// <summary>Two words are counted from one fetch across every period, so the periods together obey the list's limit.</summary>
     [Fact]
     public void PeriodsSpanningMoreThanAYear_AreRefused() =>
-        Counts.TestValidate(CountsFor(Days("2025-01-01/2025-01-01"), Days("2026-09-30/2026-09-30"))).ShouldHaveValidationErrorFor(x => x.Periods);
+        Counts
+            .TestValidate(CountsFor(Days("2025-01-01/2025-01-01"), Days("2026-09-30/2026-09-30")))
+            .ShouldHaveValidationErrorFor(x => x.Periods);
 
     /// <summary>
     /// A day no shop has orders on is refused where it enters. The calendar's last day has no "day after" to close the
@@ -123,7 +163,11 @@ public class IkasRequestValidationTests
     public void ACountsStatusOrSearch_FollowsTheListsRules()
     {
         var result = Counts.TestValidate(
-            CountsFor(Days("2026-10-01/2026-10-01")) with { PackageStatus = "SHIPPED", SearchTerm = new string('x', 101) }
+            CountsFor(Days("2026-10-01/2026-10-01")) with
+            {
+                PackageStatus = "SHIPPED",
+                SearchTerm = new string('x', 101),
+            }
         );
 
         result.ShouldHaveValidationErrorFor(x => x.PackageStatus);
@@ -199,7 +243,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
 
         public (IkasCredentials Credentials, IkasOrderSearch Search)? Listed { get; private set; }
 
-        public Task<Result> VerifyCredentialsAsync(string clientId, string clientSecret, CancellationToken cancellationToken)
+        public Task<Result> VerifyCredentialsAsync(
+            string clientId,
+            string clientSecret,
+            CancellationToken cancellationToken
+        )
         {
             Verified = (clientId, clientSecret);
             return Task.FromResult(VerifyAnswer);
@@ -215,7 +263,23 @@ public class IkasRequestTests(SqlServerFixture fixture)
             return Task.FromResult(
                 Result.Success(
                     new IkasOrderList(
-                        [new IkasOrderListItemDto("o-1", "3926", Now, "CREATED", "PAID", "DELIVERED", 1500m, "TRY", "Ayşe Yılmaz", false, 0, null, null)],
+                        [
+                            new IkasOrderListItemDto(
+                                "o-1",
+                                "3926",
+                                Now,
+                                "CREATED",
+                                "PAID",
+                                "DELIVERED",
+                                1500m,
+                                "TRY",
+                                "Ayşe Yılmaz",
+                                false,
+                                0,
+                                null,
+                                null
+                            ),
+                        ],
                         totalCount: 41,
                         search.Page,
                         search.PageSize,
@@ -239,52 +303,58 @@ public class IkasRequestTests(SqlServerFixture fixture)
             Counted = search;
             return Task.FromResult(
                 Result.Success(
-                    new IkasOrderCountsDto([.. search.Periods.Select((_, i) => new IkasPeriodCountDto((i + 1) * 10, AtLeast: ScanLimit is not null))])
+                    new IkasOrderCountsDto([
+                        .. search.Periods.Select(
+                            (_, i) => new IkasPeriodCountDto((i + 1) * 10, AtLeast: ScanLimit is not null)
+                        ),
+                    ])
                 )
             );
         }
 
-        public Task<Result<IkasOrderDetailDto>> GetOrderAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<Result<IkasOrderDetailDto>> GetOrderAsync(
+            IkasCredentials credentials,
+            string orderId,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(
             IkasCredentials credentials,
             string orderId,
             string invoiceId,
             CancellationToken cancellationToken
-        ) =>
-            throw new NotSupportedException();
+        ) => throw new NotSupportedException();
 
         public Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(
             IkasCredentials credentials,
             string orderId,
             CancellationToken cancellationToken
-        ) =>
-            throw new NotSupportedException();
+        ) => throw new NotSupportedException();
 
         public Task<Result> AddOrderInvoiceAsync(
             IkasCredentials credentials,
             IkasOrderInvoiceRecord invoice,
             CancellationToken cancellationToken
-        ) =>
-            throw new NotSupportedException();
+        ) => throw new NotSupportedException();
 
         public Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
             IkasCredentials credentials,
             DateTimeOffset since,
             CancellationToken cancellationToken
-        ) =>
-            throw new NotSupportedException();
+        ) => throw new NotSupportedException();
 
         public Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
             IkasCredentials credentials,
             DateTimeOffset since,
             CancellationToken cancellationToken
-        ) =>
-            Task.FromResult(Result.Success<IReadOnlyList<IkasOrderClosureSnapshot>>([]));
+        ) => Task.FromResult(Result.Success<IReadOnlyList<IkasOrderClosureSnapshot>>([]));
     }
 
-    private async Task<Result<IkasConnectionDto>> ConnectAsync(FakeCurrentUser admin, FakeIkas ikas, string secret = "s_secret")
+    private async Task<Result<IkasConnectionDto>> ConnectAsync(
+        FakeCurrentUser admin,
+        FakeIkas ikas,
+        string secret = "s_secret"
+    )
     {
         await using var db = fixture.CreateContext(admin);
         return await new ConnectIkasCommandHandler(db, admin, ikas, Protector, new FixedTimeProvider(Now)).Handle(
@@ -298,7 +368,10 @@ public class IkasRequestTests(SqlServerFixture fixture)
     {
         var admin = FakeCurrentUser.AShop();
 
-        var result = await ConnectAsync(admin, new FakeIkas { VerifyAnswer = Result.Failure(MarketplaceErrors.InvalidCredentials) });
+        var result = await ConnectAsync(
+            admin,
+            new FakeIkas { VerifyAnswer = Result.Failure(MarketplaceErrors.InvalidCredentials) }
+        );
 
         Assert.Equal(MarketplaceErrors.InvalidCredentials, result.Error);
         await using var db = fixture.CreateContext(admin);
@@ -321,7 +394,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal(Now, row.VerifiedAt);
         Assert.DoesNotContain("s_secret", row.ProtectedClientSecret);
         Assert.True(
-            Protector.TryUnprotect(row.ProtectedClientSecret, MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas), out var secret)
+            Protector.TryUnprotect(
+                row.ProtectedClientSecret,
+                MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas),
+                out var secret
+            )
         );
         Assert.Equal("s_secret", secret);
     }
@@ -336,7 +413,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext(admin);
         var row = await db.MarketplaceConnections.SingleAsync();
-        Protector.TryUnprotect(row.ProtectedClientSecret, MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas), out var secret);
+        Protector.TryUnprotect(
+            row.ProtectedClientSecret,
+            MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas),
+            out var secret
+        );
         Assert.Equal("s_rotated", secret);
     }
 
@@ -375,10 +456,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
             .Options;
         await using var db = new ApplicationDbContext(options, admin);
 
-        var result = await new ConnectIkasCommandHandler(db, admin, new FakeIkas(), Protector, new FixedTimeProvider(Now)).Handle(
-            new ConnectIkasCommand("client-1", "s_secret"),
-            CancellationToken.None
-        );
+        var result = await new ConnectIkasCommandHandler(
+            db,
+            admin,
+            new FakeIkas(),
+            Protector,
+            new FixedTimeProvider(Now)
+        ).Handle(new ConnectIkasCommand("client-1", "s_secret"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         await using var check = fixture.CreateContext(admin);
@@ -387,7 +471,8 @@ public class IkasRequestTests(SqlServerFixture fixture)
     }
 
     /// <summary>Plays the other tab: disconnects the shop in the instant between this handler's read and its update.</summary>
-    private sealed class OtherTabDisconnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin) : SaveChangesInterceptor
+    private sealed class OtherTabDisconnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin)
+        : SaveChangesInterceptor
     {
         private bool _done;
 
@@ -423,10 +508,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
             .Options;
         await using var db = new ApplicationDbContext(options, admin);
 
-        var result = await new ConnectIkasCommandHandler(db, admin, new FakeIkas(), Protector, new FixedTimeProvider(Now)).Handle(
-            new ConnectIkasCommand("client-2", "s_rotated"),
-            CancellationToken.None
-        );
+        var result = await new ConnectIkasCommandHandler(
+            db,
+            admin,
+            new FakeIkas(),
+            Protector,
+            new FixedTimeProvider(Now)
+        ).Handle(new ConnectIkasCommand("client-2", "s_rotated"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         await using var check = fixture.CreateContext(admin);
@@ -467,7 +555,10 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(admin);
 
-        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(
+            new GetIkasConnectionQuery(),
+            CancellationToken.None
+        );
 
         Assert.Equal(IkasConnectionDto.None, result.Value);
     }
@@ -479,13 +570,30 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await using (var seed = fixture.CreateContext(admin))
         {
             // Written under another environment's key — a test database restored from production.
-            seed.MarketplaceConnections.Add(MarketplaceConnection.Create(MarketplaceChannel.Ikas, "client-1", "v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Now));
+            seed.MarketplaceConnections.Add(
+                MarketplaceConnection.Create(
+                    MarketplaceChannel.Ikas,
+                    "client-1",
+                    "v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    Now
+                )
+            );
             await seed.SaveChangesAsync();
         }
 
         await using var db = fixture.CreateContext(admin);
-        var connection = (await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
-        var orders = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas(), new OrderInvoiceStates(db), admin).Handle(
+        var connection = (
+            await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(
+                new GetIkasConnectionQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+        var orders = await new GetIkasOrdersQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            new FakeIkas(),
+            new OrderInvoiceStates(db),
+            admin
+        ).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
             CancellationToken.None
         );
@@ -500,7 +608,12 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(admin);
 
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas(), new OrderInvoiceStates(db), admin).Handle(
+        var result = await new GetIkasOrdersQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            new FakeIkas(),
+            new OrderInvoiceStates(db),
+            admin
+        ).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
             CancellationToken.None
         );
@@ -517,13 +630,17 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas();
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), ikas, new OrderInvoiceStates(db), admin).Handle(
+        var result = await new GetIkasOrdersQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            ikas,
+            new OrderInvoiceStates(db),
+            admin
+        ).Handle(
             new GetIkasOrdersQuery
             {
                 From = new DateOnly(2026, 9, 28),
                 To = new DateOnly(2026, 9, 30),
                 PackageStatus = "DELIVERED",
-                SearchTerm = " 3926 ",
                 PageNumber = 2,
                 PageSize = 20,
             },
@@ -532,12 +649,45 @@ public class IkasRequestTests(SqlServerFixture fixture)
 
         var (credentials, search) = Assert.NotNull(ikas.Listed);
         Assert.Equal("s_secret", credentials.ClientSecret);
-        Assert.Equal(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), search.Period.From.ToUniversalTime());
-        Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), search.Period.To.ToUniversalTime());
-        // As typed: the client folds and splits it (IkasSearchText), so nothing here second-guesses it.
-        Assert.Equal(("DELIVERED", " 3926 ", 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
+        Assert.NotNull(search.Period);
+        var period = search.Period;
+        Assert.Equal(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), period.From.ToUniversalTime());
+        Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), period.To.ToUniversalTime());
+        Assert.Equal(("DELIVERED", null, 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
         Assert.Equal((41, 2, 3), (result.Value.TotalCount, result.Value.PageNumber, result.Value.TotalPages));
         Assert.Null(result.Value.SearchScanLimit);
+    }
+
+    /// <summary>
+    /// A search looks for an order, whenever it was placed: every day is searched, and no days need to be sent — the
+    /// owner typed 4155 with "Son 3 gün" picked and got nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASearch_ReadsEveryDay_WhateverTheDaysSay()
+    {
+        var admin = FakeCurrentUser.AShop();
+        await ConnectAsync(admin, new FakeIkas());
+        var ikas = new FakeIkas();
+
+        await using var db = fixture.CreateContext(admin);
+        var handler = new GetIkasOrdersQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            ikas,
+            new OrderInvoiceStates(db),
+            admin
+        );
+
+        var withDays = new GetIkasOrdersQuery
+        {
+            From = new DateOnly(2026, 9, 28),
+            To = new DateOnly(2026, 9, 30),
+            SearchTerm = " 3926 ",
+        };
+        Assert.True((await handler.Handle(withDays, CancellationToken.None)).IsSuccess);
+        var (_, search) = Assert.NotNull(ikas.Listed);
+        Assert.Null(search.Period);
+        // As typed: the client folds and splits it (IkasSearchText), so nothing here second-guesses it.
+        Assert.Equal(" 3926 ", search.Search);
     }
 
     /// <summary>Where ikas's reading stopped reaches the screen with the page it limits.</summary>
@@ -548,8 +698,18 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await ConnectAsync(admin, new FakeIkas());
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas { ScanLimit = 200 }, new OrderInvoiceStates(db), admin).Handle(
-            new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30), SearchTerm = "ayşe yılmaz" },
+        var result = await new GetIkasOrdersQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            new FakeIkas { ScanLimit = 200 },
+            new OrderInvoiceStates(db),
+            admin
+        ).Handle(
+            new GetIkasOrdersQuery
+            {
+                From = new DateOnly(2026, 9, 28),
+                To = new DateOnly(2026, 9, 30),
+                SearchTerm = "ayşe yılmaz",
+            },
             CancellationToken.None
         );
 
@@ -565,10 +725,18 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas();
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrderCountsQueryHandler(new IkasCredentialsReader(db, Protector), ikas, admin).Handle(
+        var result = await new GetIkasOrderCountsQueryHandler(
+            new IkasCredentialsReader(db, Protector),
+            ikas,
+            admin
+        ).Handle(
             new GetIkasOrderCountsQuery
             {
-                Periods = [DayRange.Parse("2026-09-30/2026-09-30", null), DayRange.Parse("2026-09-28/2026-09-30", null)],
+                Periods =
+                [
+                    DayRange.Parse("2026-09-30/2026-09-30", null),
+                    DayRange.Parse("2026-09-28/2026-09-30", null),
+                ],
                 PackageStatus = "DELIVERED",
                 SearchTerm = " Başak ",
             },
@@ -579,8 +747,14 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.NotNull(counted);
         Assert.Equal(
             [
-                new IkasOrderPeriod(new DateTimeOffset(2026, 9, 29, 21, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)),
-                new IkasOrderPeriod(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)),
+                new IkasOrderPeriod(
+                    new DateTimeOffset(2026, 9, 29, 21, 0, 0, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)
+                ),
+                new IkasOrderPeriod(
+                    new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)
+                ),
             ],
             counted.Periods
         );
@@ -596,7 +770,14 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await ConnectAsync(admin, new FakeIkas());
 
         await using (var db = fixture.CreateContext(admin))
-            Assert.True((await new DisconnectIkasCommandHandler(db).Handle(new DisconnectIkasCommand(), CancellationToken.None)).IsSuccess);
+            Assert.True(
+                (
+                    await new DisconnectIkasCommandHandler(db).Handle(
+                        new DisconnectIkasCommand(),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
 
         await using var check = fixture.CreateContext(admin);
         Assert.False(await check.MarketplaceConnections.AnyAsync());
@@ -611,7 +792,10 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var theirs = FakeCurrentUser.AShop();
 
         await using var db = fixture.CreateContext(theirs);
-        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), theirs).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), theirs).Handle(
+            new GetIkasConnectionQuery(),
+            CancellationToken.None
+        );
 
         Assert.False(result.Value.IsConnected);
     }

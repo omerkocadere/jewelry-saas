@@ -1400,6 +1400,8 @@
   "marketplace.ikas.noCustomer": "Müşteri adı yok",
   "marketplace.ikas.noInvoice": "ikas'ta bu siparişe kayıtlı fatura yok. Başka bir programda kesilen fatura burada görünmez.",
   "marketplace.ikas.none": "Bu aralıkta sipariş yok.",
+  "marketplace.ikas.noMatch": "Bu aramayla eşleşen sipariş yok.",
+  "marketplace.ikas.allDates": "Tüm tarihler",
   "marketplace.ikas.notCollected": "Tahsil edilmedi",
   "marketplace.ikas.notConnected.owner": "Siparişleri burada görmek için ikas mağazanızı bağlayın. ikas panelinde oluşturduğunuz özel uygulamanın Client ID ve Client Secret bilgileri yeterli.",
   "marketplace.ikas.notConnected.staff": "ikas mağazası henüz bağlanmadı. Bağlantıyı firma yöneticiniz yapabilir.",

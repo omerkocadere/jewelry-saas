@@ -1400,6 +1400,8 @@
   "marketplace.ikas.noCustomer": "Kein Kundenname",
   "marketplace.ikas.noInvoice": "ikas hat keine Rechnung zu dieser Bestellung. Eine in einem anderen Programm erstellte Rechnung erscheint hier nicht.",
   "marketplace.ikas.none": "Keine Bestellungen in diesem Zeitraum.",
+  "marketplace.ikas.noMatch": "Keine Bestellung passt zu dieser Suche.",
+  "marketplace.ikas.allDates": "Alle Daten",
   "marketplace.ikas.notCollected": "Nicht eingezogen",
   "marketplace.ikas.notConnected.owner": "Verbinden Sie Ihren ikas-Shop, um seine Bestellungen hier zu sehen. Dafür genügen Client ID und Client Secret der privaten App, die Sie im ikas-Panel angelegt haben.",
   "marketplace.ikas.notConnected.staff": "Der ikas-Shop ist noch nicht verbunden. Ihr Firmenadministrator kann ihn verbinden.",

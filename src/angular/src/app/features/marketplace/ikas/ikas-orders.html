@@ -329,7 +329,10 @@
         }
 
         @if (orders.isEmpty() && orders.hasValue()) {
-          <app-empty-state icon="pi pi-shopping-bag" [message]="t('marketplace.ikas.none')" />
+          <app-empty-state
+            icon="pi pi-shopping-bag"
+            [message]="t(searching() ? 'marketplace.ikas.noMatch' : 'marketplace.ikas.none')"
+          />
         }
 
         @if (orders.hasMore()) {
@@ -479,7 +482,9 @@
                 <td colspan="8">
                   <app-empty-state
                     icon="pi pi-shopping-bag"
-                    [message]="t('marketplace.ikas.none')"
+                    [message]="
+                      t(searching() ? 'marketplace.ikas.noMatch' : 'marketplace.ikas.none')
+                    "
                   />
                 </td>
               </tr>

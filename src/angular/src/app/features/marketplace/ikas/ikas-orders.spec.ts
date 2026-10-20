@@ -38,7 +38,7 @@ const NO_ORDERS = {
 };
 
 /** The form the page edits, as the test drives it. */
-type Field<T> = () => { value: { set(v: T): void } };
+type Field<T> = () => { value: { set(v: T): void }; disabled(): boolean };
 interface Filters {
   period: { preset: Field<string>; range: Field<(Date | null)[] | null> };
   packageStatus: Field<string | null>;
@@ -165,7 +165,7 @@ describe('IkasOrders', () => {
     expect(counted.slice(1)).toEqual([{ Periods: COUNTED_ON_OCT_1, PackageStatus: 'DELIVERED' }]);
   });
 
-  it('asks once for a typed name, not once per key — the list and its counts alike', async () => {
+  it('asks once for a typed name, not once per key — over every day, with no counts for the periods', async () => {
     const { filters, flush, settle } = await render();
 
     for (const typed of ['B', 'Ba', 'Baş', 'Başak']) {
@@ -174,8 +174,25 @@ describe('IkasOrders', () => {
     }
     await settle();
 
-    expect(asked.slice(1)).toEqual([expect.objectContaining({ SearchTerm: 'Başak' })]);
-    expect(counted.slice(1)).toEqual([{ Periods: COUNTED_ON_OCT_1, SearchTerm: 'Başak' }]);
+    expect(asked.slice(1)).toEqual([
+      expect.objectContaining({ SearchTerm: 'Başak', From: undefined, To: undefined }),
+    ]);
+    // The periods are not offered while searching, so nothing is counted for them.
+    expect(counted.slice(1)).toEqual([]);
+    expect(filters.period.preset().disabled()).toBe(true);
+  });
+
+  it('gives the periods back, and counts them again, once the search is cleared', async () => {
+    const { filters, settle } = await render();
+
+    filters.search().value.set('4155');
+    await settle();
+    filters.search().value.set('');
+    await settle();
+
+    expect(asked.at(-1)).toEqual(expect.objectContaining({ From: '2026-09-29', To: '2026-10-01' }));
+    expect(counted).toHaveLength(2);
+    expect(filters.period.preset().disabled()).toBe(false);
   });
 
   it('waits for both ends of a hand-picked range, and keeps the list it has meanwhile', async () => {
@@ -338,9 +355,6 @@ describe('IkasOrders', () => {
     await settle();
 
     expect(el.textContent).toContain('marketplace.ikas.searchTooBroad');
-    // The counts of that search are a floor where the server says so, and a figure where it does not.
-    expect(el.textContent).toContain('61+');
-    expect(el.textContent).not.toContain('7+');
   });
 
   /**
