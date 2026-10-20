@@ -1115,7 +1115,6 @@
   "invoices.sourceLabel": "Verkaufsart",
   "invoices.kindLabel": "Rechnungsart",
   "invoices.search": "Rg.-Nr., z. B. 0009",
-  "invoices.allKinds": "Alle",
   "invoices.source.SaleDocument": "Ladenverkauf",
   "invoices.source.ChannelOrder": "Online-Bestellung",
   "invoices.from": "Von",

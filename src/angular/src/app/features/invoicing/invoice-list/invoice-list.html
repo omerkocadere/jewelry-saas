@@ -1,15 +1,15 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('invoices.title')" [subtitle]="t('invoices.subtitle')" tagline />
 
-  <!-- The number search and the kind stay in the header, in reach while the panel is folded; the period,
-       the status and the source open from it, on one row where there is room. The period is the list's tab
-       and not a filter — the badge does not count it and "clear" leaves it. -->
-  <app-filter-panel>
-    <!-- One row even at 375 px: the box takes what the kind leaves — the kind kept to `w-28`, so the box's
-         example ("…, ör. 0009") is read whole. A number's end is digits, so the phone offers its number
-         pad; a whole number pasted in still finds its invoice. -->
-    <div filterBar class="flex items-center gap-2">
-      <p-iconfield iconPosition="left" class="min-w-0 flex-1 sm:max-w-72">
+  <!-- The number search is the one box that stays in reach while the panel is folded — one control, so on a
+       wide card it sits in the header's line beside the count; the period, the status, the source and the
+       kind open from the panel. The period is the list's tab and not a filter — the badge does not count it
+       and "clear" leaves it. -->
+  <app-filter-panel barInline>
+    <!-- A number's end is digits, so the phone offers its number pad; a whole number pasted in still finds
+         its invoice. -->
+    <div filterBar>
+      <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
           pInputText
@@ -21,20 +21,6 @@
           [attr.aria-label]="t('invoices.search')"
         />
       </p-iconfield>
-
-      <!-- Asked of every shop: the counter's fişler and the online orders both go out as either. "Tümü"
-           is an option and the empty state's text, instead of a clear button: at `w-28` the ✕
-           would cut "e-Arşiv" to "e-Ar…". -->
-      <p-select
-        class="w-28 shrink-0"
-        [formField]="filterForm.kind"
-        [options]="kindOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [ariaLabel]="t('invoices.kindLabel')"
-        [placeholder]="t('invoices.allKinds')"
-        fluid
-      />
     </div>
 
     <form
@@ -80,6 +66,20 @@
           <label for="invoiceSource">{{ t('invoices.sourceLabel') }}</label>
         </p-floatlabel>
       }
+
+      <!-- Asked of every shop: the counter's fişler and the online orders both go out as either. -->
+      <p-floatlabel variant="on" class="sm:w-52">
+        <p-select
+          inputId="invoiceKind"
+          [formField]="filterForm.kind"
+          [options]="kindOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="invoiceKind">{{ t('invoices.kindLabel') }}</label>
+      </p-floatlabel>
 
       @if (isCustom()) {
         <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by

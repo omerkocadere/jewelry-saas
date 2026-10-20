@@ -50,8 +50,8 @@ interface InvoiceRow {
  * <p>Cards on a phone, a table on a desk — the viewport decides, like the fiş list. The period is the
  * list's tab and not a filter: out of {@link criteria}, so a tap asks at once and "clear" leaves it.</p>
  *
- * <p>The number search and the kind sit in the panel's header, in reach while it is folded: they are
- * what an owner looking for one invoice reaches for first. The rest opens with the panel.</p>
+ * <p>The number search sits in the panel's header, in reach while it is folded: it is what an owner
+ * looking for one invoice reaches for first. The rest opens with the panel.</p>
  */
 @Component({
   selector: 'app-invoice-list',
@@ -142,11 +142,9 @@ export class InvoiceList {
     labelledOptions(this.t, ['SaleDocument', 'ChannelOrder'] as const, 'invoices.source'),
   );
 
-  /** "Tümü" first, as null: the way back to both, since the header's picker has no clear button. */
-  protected readonly kindOptions = computed(() => [
-    { value: null, label: this.t('invoices.allKinds') },
-    ...labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
-  ]);
+  protected readonly kindOptions = computed(() =>
+    labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
+  );
 
   constructor() {
     // Accumulate only on the phone: the cards scroll, the desk table pages.
