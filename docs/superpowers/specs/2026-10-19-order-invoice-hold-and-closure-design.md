@@ -35,9 +35,11 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 - No separate tab for held orders (user's decision); they are found through the Faturalar status filter.
 - No filter by our invoice status on the ikas order list itself: that list is paged and counted by ikas, which does not
   know our statuses. Tabs are our own lists and are the only place our statuses become lists on that screen.
-- Not changed: today an order ikas reports as closed in any way (including *partially* cancelled/refunded, and
-  cancel/refund *requests*) is refused an invoice (`OrderInvoiceDraft.IsClosed` → `Invoicing.Order.OrderCancelled`).
-  Invoicing the remaining part of a partially refunded order is a separate piece of work.
+- An order ikas reports as closed in any way (including *partially* cancelled/refunded, and cancel/refund *requests*)
+  is refused an invoice (`OrderInvoiceDraft.IsClosed` → `Invoicing.Order.OrderCancelled`) — and so is an order with
+  any line ikas cancelled or refunded, since a line cancel leaves the order `CREATED` and its total unchanged (the
+  final review found it invoiced in full). Invoicing the remaining part of a partially closed order is a separate
+  piece of work.
 - Fişler, PayFlex-side cancellation, Faturalar-list badges for closed orders.
 
 ## Anti-goals (would make this a failure even if it runs)
