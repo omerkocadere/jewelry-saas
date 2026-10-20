@@ -18,7 +18,7 @@ internal sealed class DeferOrderInvoiceCommandHandler(OrderInvoiceIssuer orders,
         var invoice = await orders.FindInShopModeAsync(currentUser.TenantId!.Value, request.OrderId, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
-        if (!invoice.IsUnresolved)
+        if (!invoice.IsUnresolved || invoice.NeedsNoInvoice)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotDeferrable);
 
         invoice.Defer();

@@ -215,19 +215,28 @@ public sealed class InvoiceIssuer(
     /// Records that <paramref name="source"/> cannot be invoiced as it stands — <paramref name="reason"/> is why — unless
     /// it already has a row. For the automatic run: the sale is not tried again every turn, and the owner sees it.
     /// </summary>
+    /// <param name="closure">
+    /// What the channel already cancelled or refunded of an order, recorded with the refusal as the closure check would
+    /// (<see cref="Invoice.RecordClosure"/>): the check read the order before this row existed, and may never read it
+    /// again. Null for a fiş, and for an order nothing of which was closed.
+    /// </param>
     /// <returns>The row recorded, or null when the sale already had one.</returns>
     public async Task<Invoice?> RecordUnissuableAsync(
         InvoiceSource source,
         InvoicingMode mode,
         InvoiceOrigin origin,
         Error reason,
+        OrderClosure? closure,
         CancellationToken cancellationToken
     )
     {
         if (await FindAsync(source, mode, cancellationToken) is not null)
             return null;
 
-        var row = Invoice.Unissuable(source, mode, origin, reason, timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var row = Invoice.Unissuable(source, mode, origin, reason, now);
+        if (closure is { } closed)
+            row.RecordClosure(closed, now);
         context.Invoices.Add(row);
         try
         {

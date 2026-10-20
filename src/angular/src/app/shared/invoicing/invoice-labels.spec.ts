@@ -158,36 +158,16 @@ describe('invoice labels', () => {
     );
   });
 
-  it('knows an order ikas closed in part — by the closure recorded, or by the refusal it was recorded with', () => {
+  it('knows an order ikas closed in part by the closure recorded on it', () => {
     for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
       expect(isPartlyClosed({ status, closure: 'PartiallyCancelled' })).toBe(true);
     }
-    expect(
-      isPartlyClosed({ status: 'Unissuable', errorCode: 'Invoicing.Order.PartlyClosed' }),
-    ).toBe(true);
-    expect(
-      isPartlyClosed({
-        status: 'Deferred',
-        closure: null,
-        errorCode: 'Invoicing.Order.PartlyClosed',
-      }),
-    ).toBe(true);
     // Closed whole since: none is needed at all, which is another thing to say.
-    expect(
-      isPartlyClosed({
-        status: 'Unissuable',
-        closure: 'Refunded',
-        errorCode: 'Invoicing.Order.PartlyClosed',
-      }),
-    ).toBe(false);
+    expect(isPartlyClosed({ status: 'Unissuable', closure: 'Refunded' })).toBe(false);
     // An invoice that stands is warned about, not refused.
     expect(isPartlyClosed({ status: 'Issued', closure: 'PartiallyRefunded' })).toBe(false);
     expect(isPartlyClosed({ status: 'Failed', closure: null, errorCode: '1200' })).toBe(false);
     expect(isPartlyClosed(null)).toBe(false);
-  });
-
-  it('says why a part-closed order cannot be invoiced here', () => {
-    expect(unissuableReason('Invoicing.Order.PartlyClosed')).toBe('partlyClosed');
   });
 
   it('names a closure in words', () => {
@@ -206,8 +186,12 @@ describe('invoice labels', () => {
   });
 
   it('names the kind of an invoice sent from here — refused or not — and of nothing else', () => {
-    expect(invoiceKindText({ status: 'Issued', kind: 'EInvoice' }, t)).toBe('«invoicing.kind.EInvoice»');
-    expect(invoiceKindText({ status: 'Failed', kind: 'EArchive' }, t)).toBe('«invoicing.kind.EArchive»');
+    expect(invoiceKindText({ status: 'Issued', kind: 'EInvoice' }, t)).toBe(
+      '«invoicing.kind.EInvoice»',
+    );
+    expect(invoiceKindText({ status: 'Failed', kind: 'EArchive' }, t)).toBe(
+      '«invoicing.kind.EArchive»',
+    );
     // An unissuable row stores e-Arşiv only because the column takes a value.
     expect(invoiceKindText({ status: 'Unissuable', kind: 'EArchive' }, t)).toBeNull();
     expect(invoiceKindText({ status: 'InvoicedElsewhere', kind: 'EInvoice' }, t)).toBeNull();

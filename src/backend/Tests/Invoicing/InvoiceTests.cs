@@ -402,6 +402,32 @@ public class InvoiceTests
         Assert.Throws<InvalidOperationException>(() => invoice.MarkClosureHandled(Now));
     }
 
+    [Fact]
+    public void AnOrderClosedWhole_NeedsNoInvoice_OneClosedInPartOrInvoicedStillDoes()
+    {
+        Invoice Unissuable(OrderClosure closure)
+        {
+            var invoice = Invoice.Unissuable(
+                TheOrder,
+                InvoicingMode.PayFlexTest,
+                InvoiceOrigin.Automatic,
+                InvoicingErrors.NothingToInvoice,
+                Now
+            );
+            invoice.RecordClosure(closure, Now);
+            return invoice;
+        }
+
+        Assert.True(Unissuable(OrderClosure.Refunded).NeedsNoInvoice);
+        Assert.False(Unissuable(OrderClosure.PartiallyRefunded).NeedsNoInvoice);
+
+        // An invoice that stands is the closure tab's business, not a missing one.
+        var issued = Claim();
+        issued.MarkIssued(Now, "KGA1", null);
+        issued.RecordClosure(OrderClosure.Cancelled, Now);
+        Assert.False(issued.NeedsNoInvoice);
+    }
+
     [Theory]
     [InlineData(OrderClosure.Cancelled, true)]
     [InlineData(OrderClosure.Refunded, true)]

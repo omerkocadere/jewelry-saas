@@ -100,11 +100,9 @@ export class InvoiceState {
    */
   protected readonly partlyClosedHelp = computed(() => {
     const invoice = this.invoice();
-    if (!isPartlyClosed(invoice)) return null;
-
-    return invoice.closure
+    return isPartlyClosed(invoice)
       ? this.t('invoicing.help.partlyClosed', { what: closureWhat(invoice.closure, this.t) })
-      : this.t('invoicing.help.Unissuable.partlyClosed');
+      : null;
   });
 
   /** On its way at PayFlex: its number is still to come. */

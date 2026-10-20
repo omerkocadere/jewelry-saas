@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -91,5 +92,13 @@ public sealed class OrderInvoiceIssuer(
         InvoiceOrigin origin,
         Error reason,
         CancellationToken cancellationToken
-    ) => issuer.RecordUnissuableAsync(OrderInvoiceDraft.SourceOf(tenantId, order), mode, origin, reason, cancellationToken);
+    ) =>
+        issuer.RecordUnissuableAsync(
+            OrderInvoiceDraft.SourceOf(tenantId, order),
+            mode,
+            origin,
+            reason,
+            OrderClosureRules.Of(order),
+            cancellationToken
+        );
 }

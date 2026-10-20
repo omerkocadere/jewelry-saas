@@ -456,6 +456,12 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public bool IsUnresolved => Status.IsUnresolved();
 
     /// <summary>
+    /// The order has no invoice and the channel cancelled or refunded all of it: none is needed, so nothing that answers
+    /// for a missing one — the hold, "invoiced elsewhere" — applies. An order closed in part still needs its invoice.
+    /// </summary>
+    public bool NeedsNoInvoice => Status.MayBeIssued() && ChannelClosure is { } closure && closure.IsFull();
+
+    /// <summary>
     /// The channel says the order was cancelled or refunded, all or in part. News — no closure was recorded, or a
     /// different one — and the owner is to be told afresh: the closure's moment is <paramref name="at"/>, and the warning
     /// and the hand-off start over. The same closure already recorded changes nothing, so asking the channel again every

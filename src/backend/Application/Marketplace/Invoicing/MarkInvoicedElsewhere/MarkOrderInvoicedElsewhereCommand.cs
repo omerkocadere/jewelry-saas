@@ -19,8 +19,9 @@ internal sealed class MarkOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssue
         var invoice = await orders.FindInShopModeAsync(currentUser.TenantId!.Value, request.OrderId, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
-        // Held is no different: the order still has no invoice, and the one cut elsewhere is what it gets.
-        if (!invoice.Status.MayBeIssued())
+        // Held is no different: the order still has no invoice, and the one cut elsewhere is what it gets. One the channel
+        // closed whole needs none.
+        if (!invoice.Status.MayBeIssued() || invoice.NeedsNoInvoice)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotUnresolved);
 
         invoice.MarkInvoicedElsewhere();

@@ -41,15 +41,6 @@ const PARTLY_REFUNDED: UnresolvedOrderInvoiceDto = {
   closure: 'PartiallyRefunded',
 };
 
-/** Recorded by the automatic run, which met the order already closed in part — before any closure was recorded. */
-const RECORDED_PARTLY_CLOSED: UnresolvedOrderInvoiceDto = {
-  ...UNISSUABLE,
-  id: 14,
-  orderId: 'o-1048',
-  orderNumber: '1048',
-  errorCode: 'Invoicing.Order.PartlyClosed',
-};
-
 /** The form the tab edits, as the test drives it. */
 type Field<T> = () => { value: { set(v: T): void } };
 interface Filters {
@@ -201,14 +192,11 @@ describe('UnresolvedInvoices', () => {
   });
 
   it('says an order ikas closed in part is stuck for that, not for what PayFlex once said', async () => {
-    const { el } = await render({ items: [PARTLY_REFUNDED, RECORDED_PARTLY_CLOSED] });
+    const { el } = await render({ items: [PARTLY_REFUNDED] });
 
-    const [refunded, recorded] = [...el.querySelectorAll('tbody tr')].map(
-      (row) => row.textContent ?? '',
-    );
+    const refunded = el.querySelector('tbody tr')?.textContent ?? '';
     expect(refunded).toContain('invoicing.unresolved.reason.closedInPart');
     expect(refunded).not.toContain('invoicing.unresolved.refusedBecause');
-    expect(recorded).toContain('invoicing.unresolved.reason.partlyClosed');
   });
 
   it('lists them as cards on a phone, and no table', async () => {

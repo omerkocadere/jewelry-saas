@@ -202,10 +202,6 @@ describe('InvoiceState', () => {
       expect(el.textContent).not.toContain('invoicing.accountHelp');
       expect(el.textContent).not.toContain('invoicing.help.Unissuable.currency');
     }
-
-    // Recorded so by the automatic run, before any closure was: the same advice, the closure not named.
-    const recorded = render({ status: 'Deferred', errorCode: 'Invoicing.Order.PartlyClosed' });
-    expect(recorded.el.textContent).toContain('invoicing.help.Unissuable.partlyClosed');
   });
 
   it('names no code PayFlex never gave', () => {

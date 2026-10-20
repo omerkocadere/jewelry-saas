@@ -78,7 +78,6 @@ describe('order invoicing', () => {
       ['held', { status: 'Deferred', closure: null }, true],
       ['closed in full', { status: 'Unissuable', closure: 'Cancelled' }, false],
       ['closed in part', { status: 'Failed', closure: 'PartiallyRefunded' }, false],
-      ['refused for a part closed', { status: 'Unissuable', errorCode: 'Invoicing.Order.PartlyClosed' }, false],
     ])('offers a %s order an invoice from here: %s', (_, ours, issuable) => {
       const order = signal({
         id: 'o-1',

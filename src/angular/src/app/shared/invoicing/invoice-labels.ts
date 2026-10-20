@@ -70,9 +70,6 @@ function isPartialClosure(
   return closure === 'PartiallyCancelled' || closure === 'PartiallyRefunded';
 }
 
-/** The server's refusal of an order ikas closed in part — what a row the automatic run met one with records. */
-const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
-
 /**
  * An invoice as a tag. A demo or a test invoice says so in the same tag: a list where a demo invoice reads
  * "Kesildi" alone would be a list that lies.
@@ -187,22 +184,15 @@ export function needsNoInvoice<
  * never from here: ikas keeps the total as it was, and how the shipping and discounts fall on what stands is not ours
  * to guess. So no retry can work — the owner invoices it elsewhere and says so, or holds it.
  *
- * <p>Known from the closure the check recorded on the row, or — before it has — from the refusal the row was
- * recorded with. A row since closed in full needs no invoice at all, which {@link needsNoInvoice} says.</p>
+ * <p>Known from the closure recorded on the row — by the closure check, or with the automatic run's refusal. A row
+ * since closed in full needs no invoice at all, which {@link needsNoInvoice} says.</p>
  */
-export function isPartlyClosed(
-  invoice: {
-    status: InvoiceStatus | null;
-    closure?: OrderClosure | null;
-    errorCode?: string | null;
-  } | null,
-): boolean {
-  return (
-    !!invoice &&
-    mayBeIssued(invoice.status) &&
-    !isFullClosure(invoice.closure) &&
-    (isPartialClosure(invoice.closure) || invoice.errorCode === PARTLY_CLOSED)
-  );
+export function isPartlyClosed<
+  T extends { status: InvoiceStatus | null; closure?: OrderClosure | null },
+>(
+  invoice: T | null | undefined,
+): invoice is T & { closure: 'PartiallyCancelled' | 'PartiallyRefunded' } {
+  return !!invoice && mayBeIssued(invoice.status) && isPartialClosure(invoice.closure);
 }
 
 /** The channel closed the order, all or in part, in words. */
@@ -221,14 +211,12 @@ export function closureWhat(closure: OrderClosure, t: TranslateFn): string {
  */
 export function unissuableReason(
   errorCode: string | null | undefined,
-): 'currency' | 'nothing' | 'partlyClosed' | 'other' {
+): 'currency' | 'nothing' | 'other' {
   switch (errorCode) {
     case 'Invoicing.Invoice.UnsupportedCurrency':
       return 'currency';
     case 'Invoicing.Invoice.NothingToInvoice':
       return 'nothing';
-    case PARTLY_CLOSED:
-      return 'partlyClosed';
     default:
       return 'other';
   }

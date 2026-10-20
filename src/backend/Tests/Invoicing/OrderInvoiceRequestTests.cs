@@ -724,6 +724,37 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             [("o-partly", OrderClosure.PartiallyCancelled), ("o-partly-refunded", OrderClosure.PartiallyRefunded)],
             listed.Items.Select(r => (r.OrderId, r.Closure)).OrderBy(r => r.OrderId)
         );
+
+        // Needing no invoice, the whole one is neither held nor said to be invoiced elsewhere — whatever a screen opened
+        // before the closure still offers. The one closed in part may be held.
+        var ikas = new FakeIkas();
+        var orders = Orders(Issuer(check, new FakePayFlex(), ikas), check, ikas);
+        Assert.Equal(
+            InvoicingErrors.NotDeferrable,
+            (
+                await new DeferOrderInvoiceCommandHandler(orders, admin).Handle(
+                    new DeferOrderInvoiceCommand("o-cancelled"),
+                    CancellationToken.None
+                )
+            ).Error
+        );
+        Assert.Equal(
+            InvoicingErrors.NotUnresolved,
+            (
+                await new MarkOrderInvoicedElsewhereCommandHandler(orders, admin).Handle(
+                    new MarkOrderInvoicedElsewhereCommand("o-refunded"),
+                    CancellationToken.None
+                )
+            ).Error
+        );
+        Assert.True(
+            (
+                await new DeferOrderInvoiceCommandHandler(orders, admin).Handle(
+                    new DeferOrderInvoiceCommand("o-partly"),
+                    CancellationToken.None
+                )
+            ).IsSuccess
+        );
     }
 
     [RequiresDockerFact]
@@ -1009,9 +1040,15 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         // refunded whole needs none, and leaves no trace.
         await using var check = fixture.CreateContext(shop);
         var row = await check.Invoices.SingleAsync();
+        // What closed is on the row from the refusal: the closure check read the order before the row existed.
         Assert.Equal(
-            ("line-cancelled", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
-            (row.ExternalOrderId, row.Status, row.ErrorCode)
+            (
+                "line-cancelled",
+                InvoiceStatus.Unissuable,
+                InvoicingErrors.OrderPartlyClosed.Code,
+                (OrderClosure?)OrderClosure.PartiallyCancelled
+            ),
+            (row.ExternalOrderId, row.Status, row.ErrorCode, row.ChannelClosure)
         );
         var told = Assert.Single(await NotificationsOfAsync(owner));
         Assert.Equal(NotificationType.OrderNotInvoiced, told.Type);
@@ -1039,11 +1076,12 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var rows = await check.Invoices.OrderBy(i => i.ExternalOrderId).ToListAsync();
         Assert.Equal(
             [
-                ("order-partly", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
-                ("parcel-partly", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
+                ("order-partly", InvoicingErrors.OrderPartlyClosed.Code, (OrderClosure?)OrderClosure.PartiallyRefunded),
+                ("parcel-partly", InvoicingErrors.OrderPartlyClosed.Code, (OrderClosure?)OrderClosure.PartiallyCancelled),
             ],
-            rows.Select(r => (r.ExternalOrderId, r.Status, r.ErrorCode))
+            rows.Select(r => (r.ExternalOrderId, r.ErrorCode, r.ChannelClosure))
         );
+        Assert.All(rows, r => Assert.Equal(InvoiceStatus.Unissuable, r.Status));
     }
 
     [RequiresDockerFact]
