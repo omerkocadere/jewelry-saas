@@ -70,8 +70,8 @@ const LATE_AFTER_DAYS = 3;
  * with or without its marks, a phone, an order number — the server folds them one way
  * (`OrderSearchText`).</p>
  *
- * <p><b>Every filter is in the address</b>, so "open in a new tab" puts the same search beside the list
- * without narrowing it — the shop's Alt+Tab between its main list and a search.</p>
+ * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
+ * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
  *
  * <p><b>New orders ring.</b> A web order the sync takes in, or one a colleague types, refreshes the list
  * and — when the switch is on — plays the till's "cıng" ({@link OrderArrivals}).</p>
@@ -224,12 +224,26 @@ export class OrderList {
     }));
   }
 
-  /** The same list, with everything chosen, in a tab of its own. */
+  /**
+   * Enter on a desk opens the search in a tab of its own; a blank box opens nothing, so a reflex Enter
+   * costs no tab. A phone has no second tab to go to — there it only puts the keyboard away.
+   */
+  protected onSearchEnter(event: Event): void {
+    event.preventDefault();
+    if (this.nav.isMobile()) {
+      (event.target as HTMLElement).blur();
+      return;
+    }
+    if (this.draft().search.trim()) this.openInNewTab();
+  }
+
+  /** The same list, with everything chosen, in a tab of its own — and this one back to the whole list. */
   protected openInNewTab(): void {
     const tree = this.router.createUrlTree(['/order-tracking'], {
       queryParams: this.toAddress(this.view(), this.draft()),
     });
     window.open(this.router.serializeUrl(tree), '_blank', 'noopener');
+    this.draft.update((draft) => ({ ...draft, search: '' }));
   }
 
   protected readonly listFailure = computed(() =>

@@ -73,31 +73,38 @@
     />
   </div>
 
-  <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName">
-    <div filterBar class="flex gap-2 md:items-center">
-      <p-iconfield iconPosition="left" class="min-w-0 flex-1 md:w-96 md:flex-none">
+  <!-- The search is the one box kept in reach while the panel is folded, so on a wide card it sits in the
+       header's line beside the count. On a desk Enter — or the icon at its end — sends the search to a tab of
+       its own and this list lets go of it: the shop's Alt+Tab between its main list and a lookup. A phone has
+       no second tab to go to; there Enter only puts the keyboard away. -->
+  <app-filter-panel barInline [exportFn]="exportFn" [exportFileName]="exportFileName">
+    <div filterBar>
+      <p-iconfield>
         <p-inputicon class="pi pi-search" />
         <input
           pInputText
           type="search"
+          enterkeyhint="search"
           fluid
           [formField]="filterForm.search"
           [placeholder]="t('orderTracking.list.searchPlaceholder')"
           [attr.aria-label]="t('orderTracking.list.searchPlaceholder')"
+          (keydown.enter)="onSearchEnter($event)"
         />
+        @if (!nav.isMobile()) {
+          <p-inputicon>
+            <button
+              type="button"
+              class="text-muted-color hover:text-color cursor-pointer"
+              [attr.aria-label]="t('orderTracking.list.openInNewTab')"
+              [title]="t('orderTracking.list.openInNewTab') + ' (Enter)'"
+              (click)="openInNewTab()"
+            >
+              <i class="pi pi-external-link" aria-hidden="true"></i>
+            </button>
+          </p-inputicon>
+        }
       </p-iconfield>
-      <!-- The same search beside this list, not instead of it. -->
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        [iconOnly]="true"
-        [attr.aria-label]="t('orderTracking.list.openInNewTab')"
-        (click)="openInNewTab()"
-      >
-        <i class="pi pi-external-link" aria-hidden="true"></i>
-      </button>
     </div>
 
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
