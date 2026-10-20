@@ -28,9 +28,13 @@ export const HIGH_LABOR_SHARE = 20;
  * told is `[min]="0"`, which keeps the minus sign out.</p>
  *
  * <p>An empty box passes: whether a share is required is each form's own to say.</p>
+ *
+ * @param noughtAllowed An online order's invoice issued by hand takes 0 too — it then has no
+ *   workmanship line, the whole order being exempt gold (`LaborShareRules.OrderLaborShare`). Nowhere
+ *   else: a fiş's special base is its workmanship, and the shop's own share runs unattended.
  */
-export function laborShareBounds(path: SchemaPath<number | null>): void {
-  atLeast(path, MIN_LABOR_SHARE);
+export function laborShareBounds(path: SchemaPath<number | null>, noughtAllowed = false): void {
+  atLeast(path, noughtAllowed ? 0 : MIN_LABOR_SHARE);
   atMost(path, MAX_LABOR_SHARE);
 }
 
@@ -38,8 +42,9 @@ export function laborShareBounds(path: SchemaPath<number | null>): void {
  * Whether a figure is a share an invoice can carry — {@link laborShareBounds} for a value read
  * outside its form, such as one held back until the typing stops. None typed is none refused.
  */
-export function isLaborShare(share: number | null): boolean {
-  return share === null || (share >= MIN_LABOR_SHARE && share <= MAX_LABOR_SHARE);
+export function isLaborShare(share: number | null, noughtAllowed = false): boolean {
+  const least = noughtAllowed ? 0 : MIN_LABOR_SHARE;
+  return share === null || (share >= least && share <= MAX_LABOR_SHARE);
 }
 
 /**

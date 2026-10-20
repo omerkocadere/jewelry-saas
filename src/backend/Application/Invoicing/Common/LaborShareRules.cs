@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>
 /// What a workmanship share has to be, wherever one is typed: the shop's own, in its settings, and the one given for a
-/// single fiş's invoice.
+/// single fiş's invoice or online order's.
 /// </summary>
 /// <remarks>
 /// One rule for both. A fiş's invoice starts from the shop's share and may be issued at another — so a share the
@@ -37,6 +37,24 @@ internal static class LaborShareRules
         ILocalizer localizer
     ) =>
         rule.GreaterThan(0m)
+            .LessThanOrEqualTo(MaxPercent)
+            .PrecisionScale(5, 2, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.LaborSharePercent"]);
+
+    /// <summary>
+    /// The share the owner gives one online order's invoice by hand: <see cref="LaborShare{T}"/>, but 0 is a share too —
+    /// the invoice then has no workmanship line, and the whole order is the exempt gold.
+    /// </summary>
+    /// <remarks>
+    /// Only here. An order's gold is exempt (230), so an invoice of it alone is still an <c>ISTISNA</c> one; a fiş's is
+    /// a special base (805, 808), which the workmanship <i>is</i>. And the shop's own share stays above 0: the automatic
+    /// run applies it to every order with nobody looking.
+    /// </remarks>
+    public static IRuleBuilderOptions<T, decimal?> OrderLaborShare<T>(
+        this IRuleBuilder<T, decimal?> rule,
+        ILocalizer localizer
+    ) =>
+        rule.GreaterThanOrEqualTo(0m)
             .LessThanOrEqualTo(MaxPercent)
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.LaborSharePercent"]);

@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// The invoice an ikas order would get under the shop's settings — or why it gets none. Figured, not issued: the preview
 /// shows it, and the issuer claims it.
 /// </summary>
-/// <param name="Plan">Gold exempt under 230 at the shop's own share, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from.</param>
+/// <param name="Plan">Gold exempt under 230 at the shop's own share, or the one the owner typed, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from.</param>
 /// <param name="Buyer">The buyer as the order names them. A test invoice replaces a person with a stand-in later.</param>
 /// <param name="IsPaid">ikas reports the payment taken.</param>
 /// <param name="OrderedAt">When the order was placed.</param>
@@ -26,7 +26,15 @@ public sealed record OrderInvoiceDraft(
     /// <summary>The draft as the issuer takes it.</summary>
     public InvoiceDraft Invoice => new(Plan, Buyer, OrderedAt, Payment);
 
-    public static Result<OrderInvoiceDraft> Prepare(InvoicingSettings settings, IkasInvoiceSource order)
+    /// <param name="laborSharePercent">
+    /// The share to invoice it at — the owner's, typed for this order; 0 leaves the workmanship line off. Left empty, the
+    /// shop's own.
+    /// </param>
+    public static Result<OrderInvoiceDraft> Prepare(
+        InvoicingSettings settings,
+        IkasInvoiceSource order,
+        decimal? laborSharePercent = null
+    )
     {
         if (settings.CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return Result.Failure<OrderInvoiceDraft>(notReady.Error);
@@ -40,7 +48,9 @@ public sealed record OrderInvoiceDraft(
         var closure = OrderClosureRules.Of(order);
         if (closure is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus))
             return Result.Failure<OrderInvoiceDraft>(
-                closure is { } some && !some.IsFull() ? InvoicingErrors.OrderPartlyClosed : InvoicingErrors.OrderCancelled
+                closure is { } some && !some.IsFull()
+                    ? InvoicingErrors.OrderPartlyClosed
+                    : InvoicingErrors.OrderCancelled
             );
 
         // An invoice recorded in ikas that we did not write is one cut elsewhere: ours would be the second.
@@ -51,7 +61,7 @@ public sealed record OrderInvoiceDraft(
             TaxScheme.GoldExempt,
             order.TotalFinalPrice,
             order.CurrencyCode,
-            settings.LaborSharePercent!.Value,
+            laborSharePercent ?? settings.LaborSharePercent!.Value,
             TaxSchemes.DefaultVatPercent,
             // One name for the whole order, whatever the buyer chose: the products stay in ikas.
             [new InvoicedItem { Name = settings.OnlineItemName.Trim(), Quantity = 1m }]
@@ -150,6 +160,8 @@ public sealed record OrderInvoiceDraft(
     /// <summary>
     /// How the order was paid, in PayFlex's words. The first payment decides — ikas records one per order but for split
     /// payments, where the card one comes first. Anything this side does not know is DIGER, with ikas's own name for it.
+    /// Paid when ikas saw the payment complete; a card taken at checkout has no such moment of its own, and was paid as the
+    /// order was placed.
     /// </summary>
     public static OnlinePayment PaymentOf(IkasInvoiceSource order)
     {
@@ -165,7 +177,7 @@ public sealed record OrderInvoiceDraft(
 
         return new OnlinePayment(
             type,
-            order.OrderedAt,
+            order.PaidAt ?? order.OrderedAt,
             payment?.GatewayName,
             type == "DIGER" ? payment?.Type ?? "Diğer" : null
         );

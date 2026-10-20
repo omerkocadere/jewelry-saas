@@ -1227,6 +1227,7 @@
   "invoicing.column.net": "KDV hariç",
   "invoicing.column.gross": "KDV dahil",
   "invoicing.unpaid": "Bu siparişin ödemesi henüz alınmamış görünüyor.",
+  "invoicing.noLaborLine": "İşçilik payı %0: faturada işçilik satırı olmaz, siparişin tamamı KDV'den istisna altın satırı olarak kesilir.",
   "invoicing.mayTakeEInvoice": "Alıcının VKN'si ya da TCKN'si var: e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv kesilir.",
   "invoicing.modeHint.Simulation": "Demo modu: fatura yalnız KuyumSmart'ta oluşur, geçersizdir ve hiçbir yere gönderilmez.",
   "invoicing.modeHint.PayFlexTest": "PayFlex test ortamı: fatura GİB'e gitmez; gerçek alıcının bilgileri yerine test alıcısı yazılır.",

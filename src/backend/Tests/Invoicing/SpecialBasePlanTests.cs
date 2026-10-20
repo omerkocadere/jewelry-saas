@@ -121,12 +121,43 @@ public class SpecialBasePlanTests
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(0)] // a special base is the workmanship: none, and there is no such invoice
     [InlineData(100)]
     [InlineData(-5)]
     public void AShareThatIsNotAShare_IsRefused(decimal percent)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", percent, 20m, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", percent, 20m, [])
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SpecialBasePlan.Create(TaxScheme.SilverSpecialBase, 100m, "TRY", percent, 20m, [])
+        );
+    }
+
+    [Fact]
+    public void ExemptGold_AtNoShare_IsTheGoldLineAlone_TheWholeTotalExempt()
+    {
+        var plan = SpecialBasePlan
+            .Create(TaxScheme.GoldExempt, 10_000m, "TRY", 0m, 20m, [Item("Kişiselleştirilebilir takı")])
+            .Value;
+
+        var line = Assert.Single(plan.Lines);
+        Assert.Equal(
+            (InvoiceLineKind.Gold, 10_000m, 0m, 10_000m),
+            (line.Kind, line.Amount, line.Vat, line.TaxableAmount)
+        );
+        Assert.Equal((0m, 0m, 0m), (plan.LaborSharePercent, plan.SpecialBase, plan.Vat));
+        Assert.Equal(10_000m, plan.Total);
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(-5)]
+    public void ExemptGold_RefusesAShareOutsideNoughtToAHundred(decimal percent)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SpecialBasePlan.Create(TaxScheme.GoldExempt, 100m, "TRY", percent, 20m, [Item("Takı")])
+        );
     }
 
     [Fact]
@@ -135,7 +166,10 @@ public class SpecialBasePlanTests
         var plan = SpecialBasePlan.Create(TaxScheme.SilverSpecialBase, 999m, "TRY", 20m, 20m, []).Value;
 
         Assert.Equal(TaxScheme.SilverSpecialBase, plan.Scheme);
-        Assert.Equal([(InvoiceLineKind.Silver, "Gümüş", 799.20m), (InvoiceLineKind.Labor, "İşçilik", 166.50m)], plan.Lines.Select(l => (l.Kind, l.Name, l.Amount)));
+        Assert.Equal(
+            [(InvoiceLineKind.Silver, "Gümüş", 799.20m), (InvoiceLineKind.Labor, "İşçilik", 166.50m)],
+            plan.Lines.Select(l => (l.Kind, l.Name, l.Amount))
+        );
         Assert.Equal("808", TaxScheme.SilverSpecialBase.ReasonCode());
         Assert.Equal("805", TaxScheme.GoldSpecialBase.ReasonCode());
         Assert.Null(TaxScheme.Standard.ReasonCode());
@@ -144,11 +178,23 @@ public class SpecialBasePlanTests
     [Fact]
     public void ExemptGold_IsTheSameFigures_UnderTheProductsNameAnd230()
     {
-        var exempt = SpecialBasePlan.Create(TaxScheme.GoldExempt, 10_000m, "TRY", 20m, 20m, [new InvoicedItem { Name = "Kişiselleştirilebilir takı", Quantity = 1m }]).Value;
+        var exempt = SpecialBasePlan
+            .Create(
+                TaxScheme.GoldExempt,
+                10_000m,
+                "TRY",
+                20m,
+                20m,
+                [new InvoicedItem { Name = "Kişiselleştirilebilir takı", Quantity = 1m }]
+            )
+            .Value;
         var special = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, []).Value;
 
         Assert.Equal(
-            [(InvoiceLineKind.Gold, "Kişiselleştirilebilir takı", 8_000m), (InvoiceLineKind.Labor, "Kişiselleştirilebilir takı işçiliği", 1_666.67m)],
+            [
+                (InvoiceLineKind.Gold, "Kişiselleştirilebilir takı", 8_000m),
+                (InvoiceLineKind.Labor, "Kişiselleştirilebilir takı işçiliği", 1_666.67m),
+            ],
             exempt.Lines.Select(l => (l.Kind, l.Name, l.Amount))
         );
         Assert.Equal(special.Lines.Select(l => l.Amount), exempt.Lines.Select(l => l.Amount));
@@ -165,8 +211,15 @@ public class SpecialBasePlanTests
     public void ExemptGold_NamesOneProduct_NotNoneAndNotMany()
     {
         Assert.Throws<ArgumentException>(() => SpecialBasePlan.Create(TaxScheme.GoldExempt, 100m, "TRY", 20m, 20m, []));
-        Assert.Throws<ArgumentException>(
-            () => SpecialBasePlan.Create(TaxScheme.GoldExempt, 100m, "TRY", 20m, 20m, [new InvoicedItem { Name = "A", Quantity = 1m }, new InvoicedItem { Name = "B", Quantity = 1m }])
+        Assert.Throws<ArgumentException>(() =>
+            SpecialBasePlan.Create(
+                TaxScheme.GoldExempt,
+                100m,
+                "TRY",
+                20m,
+                20m,
+                [new InvoicedItem { Name = "A", Quantity = 1m }, new InvoicedItem { Name = "B", Quantity = 1m }]
+            )
         );
     }
 
@@ -203,7 +256,9 @@ public class SpecialBasePlanTests
     [InlineData(-20)]
     public void ARateTheLawDoesNotHave_IsRefused(decimal vatPercent)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", 20m, vatPercent, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", 20m, vatPercent, [])
+        );
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 using FluentValidation;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Invoicing.UpdateSettings;
+using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 using KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 using KuyumSmart.Domain.Invoicing;
@@ -96,6 +98,27 @@ public class LaborShareRuleTests
         Assert.DoesNotContain(validator.Validate(new PreviewSaleInvoiceQuery(1, 30m, null)).Errors, IsAboutTheShare);
         Assert.Contains(validator.Validate(new PreviewSaleInvoiceQuery(1, 31m, null)).Errors, IsAboutTheShare);
     }
+
+    [Fact]
+    public void AnOnlineOrdersInvoice_TakesNoughtToo_AndRefusesTheRestAsAFisDoes()
+    {
+        var issue = new IssueOrderInvoiceCommandValidator(new FakeLocalizer());
+        var preview = new PreviewOrderInvoiceQueryValidator(new FakeLocalizer());
+
+        foreach (var share in new decimal?[] { null, 0m, 0.01m, 30m })
+        {
+            Assert.DoesNotContain(issue.Validate(Order(share)).Errors, IsAboutTheShare);
+            Assert.DoesNotContain(preview.Validate(new PreviewOrderInvoiceQuery("o-1", share)).Errors, IsAboutTheShare);
+        }
+
+        foreach (var share in new[] { -0.01m, 30.01m, 12.345m })
+        {
+            Assert.Contains(issue.Validate(Order(share)).Errors, IsAboutTheShare);
+            Assert.Contains(preview.Validate(new PreviewOrderInvoiceQuery("o-1", share)).Errors, IsAboutTheShare);
+        }
+    }
+
+    private static IssueOrderInvoiceCommand Order(decimal? share) => new("o-1", InvoicingMode.Simulation, share);
 
     private static bool IsAboutTheShare(FluentValidation.Results.ValidationFailure failure) =>
         failure.PropertyName == nameof(UpdateInvoicingSettingsCommand.LaborSharePercent);

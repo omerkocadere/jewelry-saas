@@ -21,12 +21,26 @@ public class OrderInvoiceDraftTests
     }
 
     [Fact]
+    public void TheOwnersShare_IsTheOneFigured_AndNoughtLeavesTheWorkmanshipOff()
+    {
+        var at15 = OrderInvoiceDraft.Prepare(Settings(), Order(), 15m).Value.Plan;
+        Assert.Equal((15m, 1_250m, 250m), (at15.LaborSharePercent, at15.SpecialBase, at15.Vat));
+
+        var atNought = OrderInvoiceDraft.Prepare(Settings(), Order(), 0m).Value.Plan;
+        Assert.Equal([InvoiceLineKind.Gold], atNought.Lines.Select(l => l.Kind));
+        Assert.Equal((10_000m, 0m), (atNought.Lines[0].Amount, atNought.Vat));
+    }
+
+    [Fact]
     public void AnUnpaidOrder_IsStillFigured_AndSaysSo() =>
         Assert.False(OrderInvoiceDraft.Prepare(Settings(), Order(paymentStatus: "WAITING")).Value.IsPaid);
 
     [Fact]
     public void AShopThatSetNothing_IssuesNothing() =>
-        Assert.Equal(InvoicingErrors.SettingsIncomplete, OrderInvoiceDraft.Prepare(new InvoicingSettings(), Order()).Error);
+        Assert.Equal(
+            InvoicingErrors.SettingsIncomplete,
+            OrderInvoiceDraft.Prepare(new InvoicingSettings(), Order()).Error
+        );
 
     [Theory]
     [InlineData("CANCELLED", null, "PAID")]
@@ -35,7 +49,9 @@ public class OrderInvoiceDraftTests
     public void ACancelledOrRefundedOrder_IsNotInvoiced(string status, string? parcel, string payment) =>
         Assert.Equal(
             InvoicingErrors.OrderCancelled,
-            OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
+            OrderInvoiceDraft
+                .Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment))
+                .Error
         );
 
     [Theory]
@@ -44,7 +60,9 @@ public class OrderInvoiceDraftTests
     public void AnOrderClosedInPart_IsNotInvoiced_AndSaysItIsOnlyPartly(string status, string parcel, string payment) =>
         Assert.Equal(
             InvoicingErrors.OrderPartlyClosed,
-            OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
+            OrderInvoiceDraft
+                .Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment))
+                .Error
         );
 
     [Theory]
@@ -110,7 +128,11 @@ public class OrderInvoiceDraftTests
         // ikas leaves a line cancel at CREATED and the order's total as it was: invoiced, the closed line would be on it.
         var order = Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, lineStatus)],
+            Lines =
+            [
+                new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"),
+                new IkasInvoiceSourceLine("Kolye", 1m, lineStatus),
+            ],
         };
 
         Assert.Equal(InvoicingErrors.OrderPartlyClosed, OrderInvoiceDraft.Prepare(Settings(), order).Error);
@@ -124,7 +146,11 @@ public class OrderInvoiceDraftTests
         // Still CREATED in ikas, but nothing of it stands: no invoice is needed, here or anywhere.
         var order = Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, lineStatus), new IkasInvoiceSourceLine("Kolye", 2m, lineStatus)],
+            Lines =
+            [
+                new IkasInvoiceSourceLine("Yüzük", 1m, lineStatus),
+                new IkasInvoiceSourceLine("Kolye", 2m, lineStatus),
+            ],
         };
 
         Assert.Equal(InvoicingErrors.OrderCancelled, OrderInvoiceDraft.Prepare(Settings(), order).Error);
@@ -139,12 +165,16 @@ public class OrderInvoiceDraftTests
 
     [Fact]
     public void AnOrderWithAnInvoiceInIkas_WasInvoicedElsewhere() =>
-        Assert.Equal(InvoicingErrors.InvoicedInIkas, OrderInvoiceDraft.Prepare(Settings(), Order(invoiceCount: 1)).Error);
+        Assert.Equal(
+            InvoicingErrors.InvoicedInIkas,
+            OrderInvoiceDraft.Prepare(Settings(), Order(invoiceCount: 1)).Error
+        );
 
     [Fact]
     public void ABuyerWithATaxNumber_IsTheCompany()
     {
-        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(company: "Parlak AŞ", taxNumber: "987 654 3210")))
+        var buyer = OrderInvoiceDraft
+            .Prepare(Settings(), Order(billing: Address(company: "Parlak AŞ", taxNumber: "987 654 3210")))
             .Value.Buyer;
 
         Assert.True(buyer.IsCompany);
@@ -157,7 +187,8 @@ public class OrderInvoiceDraftTests
     [Fact]
     public void ASoleTraderBilledUnderATckn_IsTheBusiness_AndThePersonBehindIt()
     {
-        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556")))
+        var buyer = OrderInvoiceDraft
+            .Prepare(Settings(), Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556")))
             .Value.Buyer;
 
         Assert.True(buyer.IsCompany);
@@ -186,13 +217,17 @@ public class OrderInvoiceDraftTests
     public void APersonWithoutAValidTckn_IsGibsUnidentifiedPerson(string? identity) =>
         Assert.Equal(
             InvoiceBuyer.UnidentifiedPerson,
-            OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(identityNumber: identity))).Value.Buyer.IdentityNumber
+            OrderInvoiceDraft
+                .Prepare(Settings(), Order(billing: Address(identityNumber: identity)))
+                .Value.Buyer.IdentityNumber
         );
 
     [Fact]
     public void ABillWithoutAName_TakesTheAccounts_SplitAtItsLastSpace()
     {
-        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(firstName: null, lastName: null))).Value.Buyer;
+        var buyer = OrderInvoiceDraft
+            .Prepare(Settings(), Order(billing: Address(firstName: null, lastName: null)))
+            .Value.Buyer;
 
         Assert.Equal(("Ayşe", "Yılmaz"), (buyer.FirstName, buyer.FamilyName));
     }
@@ -217,7 +252,11 @@ public class OrderInvoiceDraftTests
     {
         var order = Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "DELIVERED")],
+            Lines =
+            [
+                new IkasInvoiceSourceLine("Yüzük", 2m, "DELIVERED"),
+                new IkasInvoiceSourceLine("Kolye", 1m, "DELIVERED"),
+            ],
         };
         var settings = Settings();
         settings.UpdateRule(20m, "  Özel tasarım takı ", Seller, Carrier);
@@ -233,7 +272,25 @@ public class OrderInvoiceDraftTests
     {
         var source = OrderInvoiceDraft.SourceOf(7, Order());
 
-        Assert.Equal((InvoiceSourceKind.ChannelOrder, 7, "o-1", "1001"), (source.Kind, source.TenantId, source.ExternalOrderId, source.Number));
+        Assert.Equal(
+            (InvoiceSourceKind.ChannelOrder, 7, "o-1", "1001"),
+            (source.Kind, source.TenantId, source.ExternalOrderId, source.Number)
+        );
+    }
+
+    [Fact]
+    public void APaymentTakenAfterTheOrder_IsDatedWhenIkasSawItComplete()
+    {
+        // Sun Jewel 4155: ordered 9 October, paid by card on delivery on the 20th.
+        var order = Order(
+            orderedAt: Now.AddDays(-11),
+            paidAt: Now.AddHours(-1),
+            payments: [new IkasPaymentDto("CREDIT_CARD_ON_DELIVERY", null, 10_000m)]
+        );
+
+        var payment = OrderInvoiceDraft.PaymentOf(order);
+
+        Assert.Equal(("KAPIDAODEME", Now.AddHours(-1)), (payment.PaymentType, payment.PaymentDate));
     }
 
     [Theory]

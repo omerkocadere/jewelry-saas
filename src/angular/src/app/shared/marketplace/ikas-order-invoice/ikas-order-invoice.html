@@ -83,8 +83,34 @@
   }
 
   <!-- ── What the invoice would be — the owner's, while one can still be issued. The figures are the
-       server's preview; a refusal is its reason, shown where the figures would be. -->
+       server's preview at the share in the box; a refusal is its reason, or the bound the share
+       crossed, shown where the figures would be. -->
   @if (invoicing().issuable()) {
+    @if (invoicing().shareOpen()) {
+      <form [formRoot]="invoicing().shareForm" class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <!-- `[min]="0"` keeps the minus sign out and is all the box is told: the bounds are the
+               form's, since told them the box moves a typed figure to the bound. -->
+          <p-inputnumber
+            inputId="orderInvoiceLaborShare"
+            [formField]="invoicing().shareForm.laborSharePercent"
+            suffix=" %"
+            [min]="0"
+            [maxFractionDigits]="2"
+            [locale]="locale"
+            fluid
+          />
+          <label for="orderInvoiceLaborShare">{{ t('invoicing.rule.laborShare') }}</label>
+        </p-floatlabel>
+        <app-labor-share-warning [share]="invoicing().shareForm.laborSharePercent().value()" />
+        @if (invoicing().noLaborLine()) {
+          <p-message severity="secondary" size="small" variant="simple">
+            {{ t('invoicing.noLaborLine') }}
+          </p-message>
+        }
+      </form>
+    }
+
     @if (invoicing().previewRefusal(); as refusal) {
       <p-message severity="warn" size="small">{{ refusal }}</p-message>
       @if (invoicing().canMarkPartlyClosed()) {
@@ -104,7 +130,14 @@
         </div>
       }
     } @else if (invoicing().preview(); as preview) {
-      <app-invoice-figures [figures]="preview.figures" [currency]="currency" />
+      <!-- Dimmed while a share just typed is being worked out: what is drawn is the one before it. -->
+      <div
+        class="transition-opacity"
+        [class.opacity-50]="invoicing().previewLoading()"
+        [attr.aria-busy]="invoicing().previewLoading()"
+      >
+        <app-invoice-figures [figures]="preview.figures" [currency]="currency" />
+      </div>
 
       @if (!preview.isPaid) {
         <p-message severity="warn" size="small">{{ t('invoicing.unpaid') }}</p-message>

@@ -23,6 +23,7 @@ import type {
   InvoiceStateDto,
   IssueOrderInvoiceCommand,
   OrderInvoicePreviewDto,
+  PreviewIkasOrderInvoiceParams,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -456,29 +457,37 @@ export class MarketplaceIkasService {
   }
   /**
    * The order's total split into gold and workmanship, the workmanship's special base and VAT, line by line — figured
-   * from the order as ikas has it now. Refused with the reason when the order gets no invoice.
+   * from the order as ikas has it now, at the workmanship share given or the shop's own when it is left out. At a share
+   * of 0 there is no workmanship line. Refused with the reason when the order gets no invoice.
    * @summary Preview the invoice an ikas order would get
    */
   previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
     orderId: string,
+    params?: PreviewIkasOrderInvoiceParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
     orderId: string,
+    params?: PreviewIkasOrderInvoiceParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
     orderId: string,
+    params?: PreviewIkasOrderInvoiceParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
     orderId: string,
+    params?: PreviewIkasOrderInvoiceParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
+        params: filteredParams,
       });
     }
 
@@ -486,17 +495,20 @@ export class MarketplaceIkasService {
       return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
+        params: filteredParams,
       });
     }
 
     return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
+      params: filteredParams,
     });
   }
   /**
    * In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
-   * the request names. An order gets one invoice per mode; a second request is refused.
+   * the request names, at the workmanship share given or the shop's own. An order gets one invoice per mode; a second
+   * request is refused.
    * @summary Issue the invoice for an ikas order
    */
   issueIkasOrderInvoice<TData = InvoiceStateDto>(

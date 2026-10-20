@@ -277,12 +277,17 @@ public sealed class InvoiceAutoIssueRun(
                 return;
             }
 
+            // One the owner issued by hand and PayFlex refused for the account's fault is tried again at the share they
+            // gave it, not the shop's: at the shop's, an order they invoiced at 0 would get back the workmanship line
+            // they took off.
+            var ours = await orders.FindAsync(tenantId, orderId, settings.Mode, cancellationToken);
             var issued = await orders.IssueAsync(
                 tenantId,
                 current,
                 order.Value,
                 InvoiceOrigin.Automatic,
-                cancellationToken
+                cancellationToken,
+                ours is { Origin: InvoiceOrigin.Manual } ? ours.LaborSharePercent : null
             );
             if (issued.IsSuccess)
             {
@@ -338,11 +343,7 @@ public sealed class InvoiceAutoIssueRun(
     )
     {
         var open = changed
-            .Where(o =>
-                o.OrderedAt >= since
-                && o.InvoiceCount == 0
-                && OrderInvoiceDraft.IsReadByTheRun(o)
-            )
+            .Where(o => o.OrderedAt >= since && o.InvoiceCount == 0 && OrderInvoiceDraft.IsReadByTheRun(o))
             .ToList();
         if (open.Count == 0)
             return [];

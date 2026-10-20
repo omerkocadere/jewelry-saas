@@ -44,7 +44,10 @@ describe('order invoicing', () => {
           }),
           {
             provide: MarketplaceIkasService,
-            useValue: { previewIkasOrderInvoice: () => of({ mode: 'PayFlexTest' }) },
+            useValue: {
+              previewIkasOrderInvoice: () =>
+                of({ mode: 'PayFlexTest', figures: { laborSharePercent: 20 } }),
+            },
           },
           { provide: ConfirmDialogHelper, useValue: { confirmAction } },
           { provide: FileDownloadHelper, useValue: {} },
@@ -139,6 +142,107 @@ describe('order invoicing', () => {
       expect(invoicing.canMarkPartlyClosed()).toBe(true);
       invoicing.markInvoicedElsewhere();
       expect(confirmAction).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('the workmanship share the owner gives the invoice', () => {
+    const confirmAction = vi.fn();
+    const preview = vi.fn();
+    const issue = vi.fn(() => of({}));
+
+    /** The preview the server would answer at a share: the gold alone at 0, two lines otherwise. */
+    const previewAt = (share: number) => ({
+      mode: 'Simulation',
+      isPaid: true,
+      mayTakeEInvoice: false,
+      figures: { scheme: 'GoldExempt', total: 1000, laborSharePercent: share, lines: [] },
+    });
+
+    beforeEach(async () => {
+      confirmAction.mockReset();
+      preview.mockReset();
+      preview.mockImplementation((_id: string, params?: { laborSharePercent?: number }) =>
+        of(previewAt(params?.laborSharePercent ?? 20)),
+      );
+      issue.mockClear();
+      TestBed.configureTestingModule({
+        providers: [
+          provideTranslocoTesting(),
+          {
+            provide: MarketplaceIkasService,
+            useValue: { previewIkasOrderInvoice: preview, issueIkasOrderInvoice: issue },
+          },
+          { provide: ConfirmDialogHelper, useValue: { confirmAction } },
+          { provide: FileDownloadHelper, useValue: {} },
+          { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
+        ],
+      });
+      await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+    });
+
+    async function open() {
+      const order = signal({
+        id: 'o-1',
+        orderNumber: '1045',
+        invoices: [],
+        invoice: null,
+      } as unknown as IkasOrderDetailDto);
+      const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
+      await settle();
+      return invoicing;
+    }
+
+    /** Past the debounce, and the answers in. */
+    async function settle() {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+    }
+
+    function issueSent(invoicing: ReturnType<typeof injectOrderInvoicing>) {
+      invoicing.issue();
+      confirmAction.mock.calls[0][0]();
+      return issue.mock.calls[0] as unknown[];
+    }
+
+    it("starts from the shop's own share and asks nothing more for it", async () => {
+      const invoicing = await open();
+
+      expect(invoicing.shareForm.laborSharePercent().value()).toBe(20);
+      expect(preview).toHaveBeenCalledOnce();
+      expect(invoicing.canIssue()).toBe(true);
+    });
+
+    it('figures the invoice again at 0, says there is no workmanship line, and issues at 0', async () => {
+      const invoicing = await open();
+
+      invoicing.shareForm.laborSharePercent().value.set(0);
+      expect(invoicing.canIssue()).toBe(false); // the figures on screen are still 20 %'s
+      await settle();
+
+      expect(preview).toHaveBeenLastCalledWith('o-1', { laborSharePercent: 0 }, expect.anything());
+      expect(invoicing.preview()?.figures.laborSharePercent).toBe(0);
+      expect(invoicing.noLaborLine()).toBe(true);
+      expect(invoicing.canIssue()).toBe(true);
+      expect(issueSent(invoicing)[1]).toEqual({
+        orderId: 'o-1',
+        mode: 'Simulation',
+        laborSharePercent: 0,
+      });
+    });
+
+    it('refuses a share over the ceiling in the box, asking the server nothing', async () => {
+      const invoicing = await open();
+
+      invoicing.shareForm.laborSharePercent().value.set(35);
+      await settle();
+
+      expect(preview).toHaveBeenCalledOnce();
+      expect(invoicing.previewRefusal()).not.toBeNull();
+      expect(invoicing.canIssue()).toBe(false);
+      expect(invoicing.noLaborLine()).toBe(false);
     });
   });
 });
