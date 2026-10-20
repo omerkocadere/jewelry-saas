@@ -568,10 +568,12 @@
   </span>
 </ng-template>
 
-<!-- An invoice issued or settled in the drawer moves its row here too; the page stays where it was. -->
+<!-- An invoice issued or settled in the drawer moves its row here too; the page stays where it was. Our own
+     lists move as soon as the server answers, the order's row once the drawer has read it back from ikas. -->
 <app-ikas-order-drawer
   [orderId]="openOrderId()"
   (orderIdChange)="drawerMoved($event)"
+  (recorded)="invoiceRecorded()"
   (changed)="invoiceMoved($event)"
 />
 

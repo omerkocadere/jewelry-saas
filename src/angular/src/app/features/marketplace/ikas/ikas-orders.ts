@@ -520,8 +520,19 @@ export class IkasOrders {
   }
 
   /**
-   * The drawer moved an order's invoice: its row, from the order as the drawer read it again — or, when it
-   * could not, the list asked again from the top — and the other two lists and their counts.
+   * The drawer's command on an order's invoice was answered: the two lists read from our own records, and their
+   * counts, ask again at once — what they show moved with the answer, and needs nothing from ikas. A "Hallettim"
+   * leaves İptal / İade as it is pressed, not once the drawer has read the order back.
+   */
+  protected invoiceRecorded(): void {
+    this.countReloads.update((n) => n + 1);
+    this.unresolvedList()?.reload();
+    this.closedList()?.reload();
+  }
+
+  /**
+   * The drawer read the order again after its invoice moved: its Siparişler row, from that order — or, when it could
+   * not be read, the list asked again from the top. The other two lists already moved ({@link invoiceRecorded}).
    */
   protected invoiceMoved({ orderId, order }: OrderInvoiceMove): void {
     if (order) {
@@ -530,9 +541,6 @@ export class IkasOrders {
     } else {
       this.orders.refresh();
     }
-    this.countReloads.update((n) => n + 1);
-    this.unresolvedList()?.reload();
-    this.closedList()?.reload();
   }
 
   /** A row's "Hallettim" took it off its list, which asked itself again; its tab's count follows. */

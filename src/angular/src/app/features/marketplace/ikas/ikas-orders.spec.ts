@@ -345,9 +345,10 @@ describe('IkasOrders', () => {
 
   /**
    * The owner's three lists — the orders, the ones left without an invoice, the invoiced ones ikas closed —
-   * each counted on its tab, and both counts asked again when the drawer moves an invoice.
+   * each counted on its tab, and both counts asked again the moment the server answers the drawer's command —
+   * not once more when the drawer has read the order back from ikas, which only the Siparişler row needs.
    */
-  it("gives the owner three counted lists, and counts them again after the drawer's change", async () => {
+  it("gives the owner three counted lists, and counts them again as the drawer's command is answered", async () => {
     TestBed.inject(SessionStore).setUser({
       id: 1,
       email: 'owner@example.com',
@@ -370,6 +371,7 @@ describe('IkasOrders', () => {
     const { fixture, settle } = await render();
     const page = fixture.componentInstance as unknown as {
       viewOptions: () => { value: string; label: string }[];
+      invoiceRecorded(): void;
       invoiceMoved(move: OrderInvoiceMove): void;
     };
 
@@ -381,10 +383,15 @@ describe('IkasOrders', () => {
     expect(page.viewOptions()[2].label).toBe('invoicing.closed.title');
     expect(countsAsked.sort()).toEqual(['closed', 'unresolved']);
 
-    page.invoiceMoved({ orderId: 'o-7', order: null });
+    page.invoiceRecorded();
     await settle();
 
     expect(countsAsked.sort()).toEqual(['closed', 'closed', 'unresolved', 'unresolved']);
+
+    page.invoiceMoved({ orderId: 'o-7', order: null });
+    await settle();
+
+    expect(countsAsked).toHaveLength(4);
   });
 
   /** Last year in one tap, from the range picker's own bar — no paging back twelve months. */
