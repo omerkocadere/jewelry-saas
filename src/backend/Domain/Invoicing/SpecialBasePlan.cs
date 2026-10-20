@@ -29,8 +29,8 @@ public sealed record SpecialBasePlan(
     public decimal LaborGross => SpecialBase + Vat;
 
     /// <summary>
-    /// The metal, then the workmanship. A line too small to round to a kuruş — the workmanship of a few kuruş' sale, or
-    /// an exempt invoice issued at a share of 0 — is left off rather than printed as nothing.
+    /// The metal, then the workmanship. A line too small to round to a kuruş — the workmanship of a few kuruş' sale — is
+    /// left off rather than printed as nothing.
     /// </summary>
     public override IReadOnlyList<InvoiceLine> Lines
     {
@@ -53,7 +53,7 @@ public sealed record SpecialBasePlan(
 
     /// <param name="scheme">Gold or silver — <see cref="TaxScheme.Standard"/> has no metal to split out.</param>
     /// <param name="total">What the customer paid, VAT included.</param>
-    /// <param name="laborSharePercent">The share of it that is workmanship — below 100; above 0 too, but where the metal is exempt.</param>
+    /// <param name="laborSharePercent">The share of it that is workmanship — above 0 and below 100.</param>
     /// <param name="vatPercent">The rate the workmanship carries — one of <see cref="TaxSchemes.AllowedVatPercents"/>.</param>
     /// <param name="items">What was sold, for the invoice's note — or, under <see cref="TaxScheme.GoldExempt"/>, the one name both lines carry.</param>
     public static Result<SpecialBasePlan> Create(
@@ -71,14 +71,12 @@ public sealed record SpecialBasePlan(
         if (scheme == TaxScheme.GoldExempt && items is not [{ Name: { Length: > 0 } }])
             throw new ArgumentException($"{scheme} names one product, on both its lines.", nameof(items));
 
-        // The share is a figure its validator keeps inside (0, 100): outside it is a bug, not a sale to refuse. Exempt, it
-        // may be 0 — the whole total is the exempt metal and the invoice has no workmanship line; under a special base it
-        // may not, since the base is the workmanship and an OZELMATRAH invoice without one is no such invoice.
-        if (laborSharePercent is < 0m or >= 100m || (laborSharePercent == 0m && scheme != TaxScheme.GoldExempt))
+        // The share is a figure its validator keeps inside (0, 100): outside it is a bug, not a sale to refuse.
+        if (laborSharePercent is <= 0m or >= 100m)
             throw new ArgumentOutOfRangeException(
                 nameof(laborSharePercent),
                 laborSharePercent,
-                "Must be below 100, and above 0 under a special base."
+                "Must be above 0 and below 100."
             );
 
         TaxSchemes.EnsureAllowed(vatPercent);

@@ -29,9 +29,9 @@ export const HIGH_LABOR_SHARE = 20;
  *
  * <p>An empty box passes: whether a share is required is each form's own to say.</p>
  *
- * @param noughtAllowed An online order's invoice issued by hand takes 0 too — it then has no
- *   workmanship line, the whole order being exempt gold (`LaborShareRules.OrderLaborShare`). Nowhere
- *   else: a fiş's special base is its workmanship, and the shop's own share runs unattended.
+ * @param noughtAllowed An online order's invoice issued by hand takes 0 too — it is then a plain
+ *   sale, as ikas sells it, VAT on all of it (`LaborShareRules.OrderLaborShare`). Nowhere else: a
+ *   fiş's special base is its workmanship, and the shop's own share runs unattended.
  */
 export function laborShareBounds(path: SchemaPath<number | null>, noughtAllowed = false): void {
   atLeast(path, noughtAllowed ? 0 : MIN_LABOR_SHARE);

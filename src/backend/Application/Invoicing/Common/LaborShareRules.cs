@@ -43,12 +43,11 @@ internal static class LaborShareRules
 
     /// <summary>
     /// The share the owner gives one online order's invoice by hand: <see cref="LaborShare{T}"/>, but 0 is a share too —
-    /// the invoice then has no workmanship line, and the whole order is the exempt gold.
+    /// the order is then invoiced as ikas sells it, a plain sale with VAT on all of it and no gold or workmanship line.
     /// </summary>
     /// <remarks>
-    /// Only here. An order's gold is exempt (230), so an invoice of it alone is still an <c>ISTISNA</c> one; a fiş's is
-    /// a special base (805, 808), which the workmanship <i>is</i>. And the shop's own share stays above 0: the automatic
-    /// run applies it to every order with nobody looking.
+    /// Only here. A fiş's 0 would be a special base (805, 808) with no workmanship, which the base <i>is</i>; and the
+    /// shop's own share stays above 0, since the automatic run applies it to every order with nobody looking.
     /// </remarks>
     public static IRuleBuilderOptions<T, decimal?> OrderLaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,

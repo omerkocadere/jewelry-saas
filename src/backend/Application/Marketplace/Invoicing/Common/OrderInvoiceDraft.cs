@@ -10,13 +10,13 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// The invoice an ikas order would get under the shop's settings — or why it gets none. Figured, not issued: the preview
 /// shows it, and the issuer claims it.
 /// </summary>
-/// <param name="Plan">Gold exempt under 230 at the shop's own share, or the one the owner typed, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from.</param>
+/// <param name="Plan">Gold exempt under 230 at the shop's own share, or the one the owner typed, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from. At a share of 0, a plain sale (<see cref="PlanOf"/>).</param>
 /// <param name="Buyer">The buyer as the order names them. A test invoice replaces a person with a stand-in later.</param>
 /// <param name="IsPaid">ikas reports the payment taken.</param>
 /// <param name="OrderedAt">When the order was placed.</param>
 /// <param name="Payment">How it was paid — an internet sale's e-Arşiv invoice says.</param>
 public sealed record OrderInvoiceDraft(
-    SpecialBasePlan Plan,
+    InvoicePlan Plan,
     InvoiceBuyer Buyer,
     bool IsPaid,
     DateTimeOffset OrderedAt,
@@ -27,8 +27,8 @@ public sealed record OrderInvoiceDraft(
     public InvoiceDraft Invoice => new(Plan, Buyer, OrderedAt, Payment);
 
     /// <param name="laborSharePercent">
-    /// The share to invoice it at — the owner's, typed for this order; 0 leaves the workmanship line off. Left empty, the
-    /// shop's own.
+    /// The share to invoice it at — the owner's, typed for this order; at 0 the order is a plain sale, taxed on all of it.
+    /// Left empty, the shop's own.
     /// </param>
     public static Result<OrderInvoiceDraft> Prepare(
         InvoicingSettings settings,
@@ -57,14 +57,10 @@ public sealed record OrderInvoiceDraft(
         if (order.InvoiceCount > 0)
             return Result.Failure<OrderInvoiceDraft>(InvoicingErrors.InvoicedInIkas);
 
-        var plan = SpecialBasePlan.Create(
-            TaxScheme.GoldExempt,
-            order.TotalFinalPrice,
-            order.CurrencyCode,
-            laborSharePercent ?? settings.LaborSharePercent!.Value,
-            TaxSchemes.DefaultVatPercent,
-            // One name for the whole order, whatever the buyer chose: the products stay in ikas.
-            [new InvoicedItem { Name = settings.OnlineItemName.Trim(), Quantity = 1m }]
+        var plan = PlanOf(
+            order,
+            settings.OnlineItemName.Trim(),
+            laborSharePercent ?? settings.LaborSharePercent!.Value
         );
         if (plan.IsFailure)
             return Result.Failure<OrderInvoiceDraft>(plan.Error);
@@ -76,6 +72,41 @@ public sealed record OrderInvoiceDraft(
             order.OrderedAt,
             PaymentOf(order)
         );
+    }
+
+    /// <summary>
+    /// Gold exempt under 230 split off the workmanship at <paramref name="share"/> — or, at a share of 0, a plain sale
+    /// as ikas sells it: the whole total one line, VAT included at the standard rate.
+    /// </summary>
+    /// <remarks>One name for the whole order, whatever the buyer chose: the products stay in ikas.</remarks>
+    private static Result<InvoicePlan> PlanOf(IkasInvoiceSource order, string itemName, decimal share)
+    {
+        if (share == 0m)
+        {
+            var sale = StandardPlan.Create(
+                order.CurrencyCode,
+                TaxSchemes.DefaultVatPercent,
+                [
+                    new InvoicedItem
+                    {
+                        Name = itemName,
+                        Quantity = 1m,
+                        Total = order.TotalFinalPrice,
+                    },
+                ]
+            );
+            return sale.IsFailure ? Result.Failure<InvoicePlan>(sale.Error) : sale.Value;
+        }
+
+        var split = SpecialBasePlan.Create(
+            TaxScheme.GoldExempt,
+            order.TotalFinalPrice,
+            order.CurrencyCode,
+            share,
+            TaxSchemes.DefaultVatPercent,
+            [new InvoicedItem { Name = itemName, Quantity = 1m }]
+        );
+        return split.IsFailure ? Result.Failure<InvoicePlan>(split.Error) : split.Value;
     }
 
     /// <summary>The order as its invoice names it.</summary>

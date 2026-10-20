@@ -1227,7 +1227,7 @@
   "invoicing.column.net": "Netto",
   "invoicing.column.gross": "Brutto",
   "invoicing.unpaid": "Diese Bestellung scheint noch nicht bezahlt zu sein.",
-  "invoicing.noLaborLine": "Arbeitsanteil 0 %: Die Rechnung hat keine Arbeitszeile, die ganze Bestellung wird als eine mehrwertsteuerbefreite Goldzeile abgerechnet.",
+  "invoicing.noLaborLine": "Arbeitsanteil 0 %: Die Rechnung ist eine normale Verkaufsrechnung wie in ikas – der ganze Betrag in einer Zeile, inklusive 20 % MwSt.",
   "invoicing.mayTakeEInvoice": "Der Käufer hat eine Steuer- oder Identifikationsnummer: e-Rechnung, wenn er dafür registriert ist, sonst e-Archiv.",
   "invoicing.modeHint.Simulation": "Demomodus: Die Rechnung existiert nur in KuyumSmart, ist ungültig und wird nirgendwohin gesendet.",
   "invoicing.modeHint.PayFlexTest": "PayFlex-Testumgebung: Die Rechnung erreicht GİB nicht; statt des echten Käufers steht ein Testkäufer darauf.",

@@ -13,22 +13,39 @@ public class OrderInvoiceDraftTests
     public void APaidOrder_IsFiguredByTheShopsShare()
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
+        var plan = Assert.IsType<SpecialBasePlan>(draft.Plan);
 
-        Assert.Equal(10_000m, draft.Plan.Total);
-        Assert.Equal(1_666.67m, draft.Plan.SpecialBase);
-        Assert.Equal(333.33m, draft.Plan.Vat);
+        Assert.Equal(10_000m, plan.Total);
+        Assert.Equal(1_666.67m, plan.SpecialBase);
+        Assert.Equal(333.33m, plan.Vat);
         Assert.True(draft.IsPaid);
     }
 
     [Fact]
-    public void TheOwnersShare_IsTheOneFigured_AndNoughtLeavesTheWorkmanshipOff()
+    public void TheOwnersShare_IsTheOneFigured()
     {
-        var at15 = OrderInvoiceDraft.Prepare(Settings(), Order(), 15m).Value.Plan;
-        Assert.Equal((15m, 1_250m, 250m), (at15.LaborSharePercent, at15.SpecialBase, at15.Vat));
+        var plan = Assert.IsType<SpecialBasePlan>(OrderInvoiceDraft.Prepare(Settings(), Order(), 15m).Value.Plan);
 
-        var atNought = OrderInvoiceDraft.Prepare(Settings(), Order(), 0m).Value.Plan;
-        Assert.Equal([InvoiceLineKind.Gold], atNought.Lines.Select(l => l.Kind));
-        Assert.Equal((10_000m, 0m), (atNought.Lines[0].Amount, atNought.Vat));
+        Assert.Equal(
+            (TaxScheme.GoldExempt, 15m, 1_250m, 250m),
+            (plan.Scheme, plan.LaborSharePercent, plan.SpecialBase, plan.Vat)
+        );
+    }
+
+    [Fact]
+    public void AtNoShare_TheOrderIsAPlainSale_AsIkasSellsIt()
+    {
+        // 10.000 paid: one line, 8.333,33 and 20 % VAT on it, 1.666,67 — no gold line, no exemption, no workmanship.
+        var plan = OrderInvoiceDraft.Prepare(Settings(), Order(), 0m).Value.Plan;
+
+        Assert.Equal(TaxScheme.Standard, plan.Scheme);
+        var line = Assert.Single(plan.Lines);
+        Assert.Equal(
+            (InvoiceLineKind.Goods, 8_333.33m, 20m, 1_666.67m),
+            (line.Kind, line.Amount, line.VatPercent, line.Vat)
+        );
+        Assert.Equal((10_000m, 1_666.67m), (plan.Total, plan.Vat));
+        Assert.Null(plan.Scheme.ReasonCode());
     }
 
     [Fact]
