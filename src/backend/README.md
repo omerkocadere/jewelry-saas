@@ -1,62 +1,49 @@
 # KuyumSmart Backend
 
-## Killing Running Processes
+## Closing What a Run Left Going
 
-Stop all running backend (and frontend) processes from a PowerShell terminal.
+**`.\Manage-KuyumSmart.ps1`**, choice 7, finds what a run left running — the server on 5122 (and the
+`dotnet watch` above it), the one on 4201, the Cloudflare tunnel, a publish still going — lists each with its
+PID and age, and closes only what you answer for (`e` = all, or a number). It finds them by what they do, a
+port or a script. The same question is asked wherever a busy port stops a run.
 
-**Kill all dotnet processes (backend + EF tooling):**
+> **Never kill by process name.** `Get-Process dotnet, node | Stop-Process -Force` also ends other tools'
+> `node` and `dotnet` processes — the Angular CLI's `ng.js mcp` server, which AI tooling runs, is a `node` — and
+> it takes everything else you have open in either with it.
 
-```pwsh
-Get-Process dotnet -ErrorAction SilentlyContinue | Stop-Process -Force
-```
-
-**Kill Angular dev server (node):**
-
-```pwsh
-Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
-```
-
-**Kill both at once:**
+By hand, go by the port instead:
 
 ```pwsh
-Get-Process dotnet, node -ErrorAction SilentlyContinue | Stop-Process -Force
+# Who holds the backend (5122) and the dev server (4201)?
+Get-NetTCPConnection -LocalPort 5122, 4201 -State Listen -ErrorAction SilentlyContinue |
+    Select-Object LocalPort, OwningProcess, @{ n = 'Process'; e = { (Get-Process -Id $_.OwningProcess).ProcessName } }
+
+# Close one of them with what it started (1234 = the PID from above)
+taskkill /PID 1234 /T /F
 ```
-
-**Verify everything is down:**
-
-```pwsh
-# Should return nothing if all killed
-Get-Process dotnet, node -ErrorAction SilentlyContinue
-```
-
-> **Note:** `-ErrorAction SilentlyContinue` prevents an error when the process isn't running. Safe to run even if nothing is up.
 
 ---
 
 ## Migrations
 
-Run these commands from the repository root (project workspace root). When running from root, you must pass both the target project and the startup project so EF knows which projects to operate on.
+Run these commands from the repository root. Pass both the target project and the startup project so EF knows which projects to operate on.
 
 - **Add migration:**
   ```pwsh
-  # From repository root (recommended)
-  dotnet ef migrations add InitialCreate --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
+  dotnet ef migrations add {Name} --project src/backend/Infrastructure --startup-project src/backend/Api --output-dir Data/Migrations
   ```
 - **Remove migration:**
   ```pwsh
-  # From repository root
-  dotnet ef migrations remove --project backend/Infrastructure --startup-project backend/Api
+  dotnet ef migrations remove --project src/backend/Infrastructure --startup-project src/backend/Api
   ```
-- **Update database:**
+- **Update the test database** (`KuyumSmartTest`) — PROD takes migrations only through `Manage-KuyumSmart.ps1`, choice 4:
   ```pwsh
-  # From repository root
-  dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
+  dotnet ef database update --project src/backend/Infrastructure --startup-project src/backend/Api
   ```
-- **Drop database:**
-  ```pwsh
-  # From repository root
-  dotnet ef database drop --project backend/Infrastructure --startup-project backend/Api --force
-  ```
+
+There is no `database drop` here on purpose. With `--force` it asks nothing, and it drops whatever the connection
+string points at — the shared test database with all its test data, or another server if a terminal variable
+overrides the string. To start over, restore a backup.
 
 ## Secret Management
 
@@ -95,13 +82,14 @@ Notes:
   `appsettings.json` default), no shop can issue a live e-invoice or write one to ikas, whatever it chooses
   on its own screen. It is `true` in `appsettings.Production.json` only — never in `.env`, which is the
   developer's own file copied to the server by `Publish.ps1`, and anywhere but Production the app refuses
-  to start with it. The Azure test site runs as `Staging` and never reads that file. The other `Invoicing:*`
+  to start with it. The Azure test site runs as `Staging` (so it refuses `AllowLive` too) and never reads that file;
+  see `docs/platform/AZURE-TEST-SITE.md`. The other `Invoicing:*`
   values in `appsettings.json` (PayFlex URLs, timeout, the automatic run's switch and its worker count,
   `AutoIssueWorkers`) need no override.
 
-- **`.\StartKuyumSmart.ps1`** (repo root), choice 4, applies the prod database's missing migrations: it says what
+- **`.\Manage-KuyumSmart.ps1`** (repo root), choice 4, applies the prod database's missing migrations: it says what
   each does, flags any step that can lose data, and applies on "PROD".
-- **`.\StartKuyumSmart.ps1`**, choice 3, runs the backend on this machine as Production — against the
+- **`.\Manage-KuyumSmart.ps1`**, choice 3, runs the backend on this machine as Production — against the
   **prod database**, with "Gerçek fatura" unlocked, so what it issues is real; it asks for "PROD" first, and its
   header says why each setting is there. It takes no background work (`BackgroundWork__Enabled=false`: no Hangfire queue, no sweep — the prod server's), and
   refuses to start while the prod database lacks a migration. The frontend for it is `npm run start:local` (4201,
@@ -110,56 +98,29 @@ Notes:
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.
 
-## Temporarily Connecting to Prod DB Locally
+## Running Against the Prod Database
 
-Set the connection string as a terminal-scoped environment variable before running. It disappears automatically when the terminal closes — no file changes, no risk of forgetting.
-
-```pwsh
-$env:ConnectionStrings__TestConnection = "Server=<db-host>;Database=KuyumSmart;User Id=<user>;Password=<password>;TrustServerCertificate=True"
-dotnet watch
-```
-
-To clear it before the terminal closes:
-
-```pwsh
-Remove-Item Env:\ConnectionStrings__TestConnection
-```
-
-> **Why this works:** `DatabaseServiceExtensions` selects `ProdConnection` only in Production. In all other environments (including local Development) it selects `TestConnection`. Overriding `TestConnection` via a terminal env var temporarily points the local (Development) run at the prod database without touching any file.
+Use **`.\Manage-KuyumSmart.ps1`, choice 3** (above). Never point `ConnectionStrings__TestConnection` at the prod
+server and run the Development backend: a Development run
+applies the local tree's pending migrations when it starts, with no backup and no `app_offline.htm`
+(`DatabaseSeeder`), and it runs the background jobs and sweeps with the local build next to the prod server's
+own (`BackgroundWork:Enabled` defaults to true). Choice 3 runs as Production instead: it applies no migration,
+refuses to start while the prod database lacks one, and takes no background work.
 
 ---
 
 ## Publish
 
-Run from **`src/`** (the workspace root that contains `angular/` and `backend/`). The Angular frontend is built first (outputs to `backend/Api/wwwroot`), then the .NET API is published.
+From the repo root, **`.\Manage-KuyumSmart.ps1`** choice 5 (test site, `Development`) or 6 (prod,
+`Production`) — or `.\Publish.ps1 -Environment Development|Production` directly. It builds the Angular frontend
+(into `src/backend/Api/wwwroot`), publishes the .NET API for win-x64 into `Desktop\KuyumSmart-publish[-DEV]-yyyyMMdd`,
+copies `.env` with that environment's `ASPNETCORE_ENVIRONMENT` (without `PROD_BACKUP_TOKEN`, and for the test site also without the PROD
+connection string and PROD captcha secret), and writes `app_offline.htm` beside the package,
+never inside it. Nothing is uploaded.
 
-**Step 1 — Build Angular frontend:**
-
-```pwsh
-cd angular
-npm run build
-cd ..
-```
-
-**Step 2 — Publish .NET API:**
-
-```pwsh
-dotnet publish backend/Api --configuration Release --output publish
-```
-
-Output is placed in the `src/publish/` folder.
-
-Or run the single-command publish script from `src/`:
-
-```pwsh
-./Publish.ps1
-```
-
-Pass `-NonInteractive` to suppress all prompts (CI/CD):
-
-```pwsh
-./Publish.ps1 -NonInteractive
-```
+From the menu it runs in a tab of its own and shows each step; Esc cancels it and deletes the half-made package
+folder. One publish runs at a time. Run directly, it waits for Enter before closing only when it opened its own
+window (a double-click).
 
 ---
 
@@ -207,10 +168,13 @@ All commands are run from inside the `src/` (workspace root):
 To run a local SQL Server instance for development:
 
 ```pwsh
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Password@1" -e "MSSQL_PID=Developer" -p 1433:1433 --name sqlpreview -v sql_data:/var/opt/mssql -d mcr.microsoft.com/mssql/server:2025-latest
+$env:MSSQL_SA_PASSWORD = "<a strong password>"   # not committed; the same value goes into the connection string in .env
+docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=$env:MSSQL_SA_PASSWORD" -e "MSSQL_PID=Developer" -p 127.0.0.1:1433:1433 --name sqlpreview -v sql_data:/var/opt/mssql -d mcr.microsoft.com/mssql/server:2025-latest
 ```
 
-This will start a SQL Server Developer Edition on port 1433 with a persistent volume. Default SA password is `Password@1` (change as needed).
+This starts SQL Server Developer Edition with a persistent volume, reachable from this machine only. Keep the
+`127.0.0.1:` — a bare `-p 1433:1433` opens the `sa` login (the database's owner) to every network the machine is on —
+and never use a guessable `sa` password such as `Password@1`.
 
 ---
 

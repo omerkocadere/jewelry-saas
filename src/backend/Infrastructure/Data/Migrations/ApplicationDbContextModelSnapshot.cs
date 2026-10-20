@@ -1997,10 +1997,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("Channel")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset?>("ChannelClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ChannelClosure")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("ChannelRecordedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ClosureHandledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ClosureNotifiedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")
@@ -2024,6 +2036,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<string>("InvoiceNumber")
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("InvoiceNumberReversed")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasComputedColumnSql("REVERSE([InvoiceNumber])", true);
 
                     b.Property<DateTimeOffset?>("IssuedAt")
                         .HasColumnType("datetimeoffset");
@@ -2075,6 +2093,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StatusBeforeElsewhere")
                         .HasColumnType("int");
 
                     b.Property<int>("TenantId")
@@ -2179,17 +2200,19 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("SaleDocumentId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "InvoiceNumberReversed");
 
                     b.HasIndex("TenantId", "IssuedAt")
                         .HasFilter("[IssuedAt] IS NOT NULL");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "IssuedAt"), new[] { "Status", "Mode", "Total", "SaleDocumentId", "Channel", "ExternalOrderId" });
 
+                    b.HasIndex("TenantId", "SourceNumber");
+
                     b.HasIndex("TenantId", "Status")
                         .HasFilter("[Status] IN (1, 2)");
 
-                    b.HasIndex("TenantId", "Mode", "Created")
+                    b.HasIndex("TenantId", "Mode", "AttemptedAt")
                         .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "SaleDocumentId", "Mode")
@@ -2203,8 +2226,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex(new[] { "TenantId" }, "IX_Invoices_TenantId_LiveNotRecorded")
                         .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
 
+                    b.HasIndex(new[] { "TenantId", "Mode", "ChannelClosedAt" }, "IX_Invoices_TenantId_Mode_UnhandledClosures")
+                        .HasFilter("[ChannelClosure] IS NOT NULL AND [ClosureHandledAt] IS NULL AND [Status] IN (2, 3)");
+
                     b.ToTable("Invoices", t =>
                         {
+                            t.HasCheckConstraint("CK_Invoices_ElsewhereKeepsItsStatus", "([Status] = 6 AND [StatusBeforeElsewhere] IN (4, 5, 7)) OR ([Status] <> 6 AND [StatusBeforeElsewhere] IS NULL)");
+
                             t.HasCheckConstraint("CK_Invoices_OneSource", "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL) OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)");
                         });
                 });
@@ -2230,6 +2258,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset?>("AutoIssueSince")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ClosuresCheckedUntil")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")

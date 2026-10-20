@@ -45,7 +45,6 @@ const figuresAt = (laborSharePercent: number, vatPercent: number) => ({
   scheme: 'GoldSpecialBase' as const,
   total: 10_000,
   laborSharePercent,
-  laborGross: 100 * laborSharePercent,
   vatPercent,
   vat: 333.33,
   lines: [],
@@ -83,6 +82,8 @@ const invoice = (over: Partial<InvoiceStateDto> = {}): InvoiceStateDto => ({
   errorCode: null,
   payFlexCode: null,
   errorMessage: null,
+  closure: null,
+  closureOpen: false,
   ...over,
 });
 

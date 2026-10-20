@@ -59,8 +59,8 @@ export class FilterPanel {
   readonly summary = input<string>();
 
   /**
-   * Seats the `[filterBar]` in the header row, between the count and the buttons, once the card is
-   * wide enough for all three; narrower it keeps the line of its own. For a bar that is one control —
+   * Seats the `[filterBar]` in the header row, right after the count and before the buttons, once the
+   * card is wide enough for all three; narrower it keeps the line of its own. For a bar that is one control —
    * a bar of several (the ikas list's search and its periods) would not fit a header's line.
    */
   readonly barInline = input(false, { transform: booleanAttribute });

@@ -1,7 +1,9 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Testcontainers.MsSql;
 
 namespace KuyumSmart.Tests.TestSupport;
@@ -66,7 +68,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
     /// as it does in production. Rows a test seeds with an explicit tenant keep it. And its
     /// <see cref="SoftDeleteInterceptor"/>, so a removed store or shop is soft-deleted and cascades as it
-    /// does in production, rather than hard-deleted past everything that hangs off it.
+    /// does in production, rather than hard-deleted past everything that hangs off it. And a
+    /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.
     /// </remarks>
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
     {
@@ -74,10 +77,54 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(user), new SoftDeleteInterceptor(TimeProvider.System, user))
+            .AddInterceptors(
+                new TenantEntityInterceptor(user),
+                new SoftDeleteInterceptor(TimeProvider.System, user),
+                new CreatedStamp()
+            )
             .Options;
 
         return new ApplicationDbContext(options, user);
+    }
+
+    /// <summary>
+    /// Stamps <see cref="IAuditableEntity.Created"/> on a new row that was given none — what the app's
+    /// <see cref="AuditableEntityInterceptor"/> does for every row, in production.
+    /// </summary>
+    /// <remarks>
+    /// Not that interceptor itself: it overwrites the stamp, and the report tests seed rows dated weeks back on
+    /// purpose. Without any stamp a row's creation reads <see cref="DateTimeOffset.MinValue"/> — a moment
+    /// production never writes, and one that cannot be read back from by so much as a minute (the closure check
+    /// reads ikas from a shop's oldest invoice, less an overlap).
+    /// </remarks>
+    private sealed class CreatedStamp : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Stamp(eventData.Context);
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            Stamp(eventData.Context);
+            return base.SavingChanges(eventData, result);
+        }
+
+        private static void Stamp(DbContext? context)
+        {
+            if (context is null)
+                return;
+
+            var now = TimeProvider.System.GetUtcNow();
+            foreach (var entry in context.ChangeTracker.Entries<IAuditableEntity>())
+                if (entry.State == EntityState.Added && entry.Entity.Created == default)
+                    entry.Entity.Created = now;
+        }
     }
 
     /// <summary>

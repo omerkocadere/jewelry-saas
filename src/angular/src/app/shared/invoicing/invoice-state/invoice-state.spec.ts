@@ -42,7 +42,6 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
       scheme: 'GoldSpecialBase',
       total: 10_000,
       laborSharePercent: 20,
-      laborGross: 2_000,
       vatPercent: 20,
       vat: 333.33,
       lines: [],
@@ -50,6 +49,8 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
     errorCode: null,
     payFlexCode: null,
     errorMessage: null,
+    closure: null,
+    closureOpen: false,
     ...over,
   };
 }
@@ -130,6 +131,97 @@ describe('InvoiceState', () => {
     expect(el.textContent).not.toContain('1050-SenderUnit');
     expect(el.textContent).toContain('help');
     expect(el.textContent).toContain('invoicing.accountHelp');
+  });
+
+  it('draws the figures of an order held after a refusal, and none for one held as unissuable', () => {
+    const line = { kind: 'Goods', name: 'Ring', amount: 100, vatPercent: 20, vat: 20 } as const;
+    const figures = { ...invoice().figures, total: 120, lines: [line] };
+
+    expect(
+      render({ status: 'Deferred', figures }).el.querySelector('app-invoice-figures'),
+    ).not.toBeNull();
+    expect(render({ status: 'Deferred' }).el.querySelector('app-invoice-figures')).toBeNull();
+  });
+
+  it("keeps saying why an order was held: the refusal in PayFlex's words, or why it cannot be invoiced", () => {
+    const line = { kind: 'Goods', name: 'Ring', amount: 100, vatPercent: 20, vat: 20 } as const;
+    const figures = { ...invoice().figures, total: 120, lines: [line] };
+
+    const refused = render({
+      status: 'Deferred',
+      figures,
+      errorCode: '1200',
+      payFlexCode: '1200',
+      errorMessage: 'Alıcı hatalı.',
+    });
+    expect(refused.el.textContent).toContain('answer (code 1200): Alıcı hatalı.');
+
+    const unissuable = render({
+      status: 'Deferred',
+      errorCode: 'Invoicing.Invoice.UnsupportedCurrency',
+    });
+    expect(unissuable.el.textContent).toContain('invoicing.help.Unissuable.currency');
+  });
+
+  it('warns whoever may act that ikas closed an order whose invoice stands — until it is dealt with', () => {
+    const open = render({ status: 'Issued', closure: 'PartiallyRefunded', closureOpen: true });
+    expect(open.el.textContent).toContain('invoicing.closure.warning');
+
+    const handled = render({ status: 'Issued', closure: 'PartiallyRefunded', closureOpen: false });
+    expect(handled.el.textContent).not.toContain('invoicing.closure.warning');
+
+    const reader = render(
+      { status: 'Issued', closure: 'PartiallyRefunded', closureOpen: true },
+      false,
+    );
+    expect(reader.el.textContent).not.toContain('invoicing.closure.warning');
+  });
+
+  it("sends only a live invoice's closure to the accountant — a demo or test one GİB never received", () => {
+    for (const mode of ['PayFlexLive', 'PayFlexTest', 'Simulation'] as const) {
+      const { el } = render({ mode, status: 'Issued', closure: 'Refunded', closureOpen: true });
+
+      expect(el.textContent).toContain(`invoicing.closure.warning.${mode}`);
+      for (const other of ['PayFlexLive', 'PayFlexTest', 'Simulation'].filter((m) => m !== mode)) {
+        expect(el.textContent).not.toContain(`invoicing.closure.warning.${other}`);
+      }
+    }
+  });
+
+  it('says an order ikas closed in full needs no invoice — not how to put a refusal right', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      const { el } = render({
+        status,
+        closure: 'Cancelled',
+        errorCode: status === 'Unissuable' ? 'Invoicing.Invoice.UnsupportedCurrency' : null,
+        errorMessage: status === 'Failed' ? 'Kontrol başarısız.' : null,
+      });
+
+      expect(el.textContent).toContain('invoicing.help.noInvoiceNeeded');
+      expect(el.textContent).not.toContain('invoicing.refused');
+      expect(el.textContent).not.toContain('invoicing.accountHelp');
+      expect(el.textContent).not.toContain('invoicing.help.Unissuable');
+    }
+
+    // A part closed one still needs its invoice — from elsewhere, which is the next thing to say.
+    const partly = render({ status: 'Failed', closure: 'PartiallyCancelled', errorMessage: 'x' });
+    expect(partly.el.textContent).not.toContain('invoicing.help.noInvoiceNeeded');
+  });
+
+  it('says an order ikas closed in part is invoiced elsewhere — never that a fix in ikas and a retry would do', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      const { el } = render({
+        status,
+        closure: 'PartiallyRefunded',
+        errorCode: status === 'Unissuable' ? 'Invoicing.Invoice.UnsupportedCurrency' : null,
+        errorMessage: status === 'Failed' ? 'Kontrol başarısız.' : null,
+      });
+
+      expect(el.textContent).toContain('invoicing.help.partlyClosed');
+      expect(el.textContent).not.toContain('invoicing.refused');
+      expect(el.textContent).not.toContain('invoicing.accountHelp');
+      expect(el.textContent).not.toContain('invoicing.help.Unissuable.currency');
+    }
   });
 
   it('names no code PayFlex never gave', () => {

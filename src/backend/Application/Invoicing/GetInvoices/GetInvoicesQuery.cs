@@ -9,15 +9,25 @@ namespace KuyumSmart.Application.Invoicing.GetInvoices;
 /// </summary>
 /// <remarks>
 /// Not cacheable: an invoice that was just issued, or that PayFlex just refused, is what the owner opens this list to
-/// see. There is no search box — an invoice is found by its source, and the source's own screen is where its number is
-/// searched; a prefix search over these two number columns would need an index this table has no other use for.
+/// see. <see cref="QueryParamsBase.SearchTerm"/> is the end of the invoice's own number (<see cref="InvoiceNumberSearch"/>);
+/// a sale's number is searched on the sale's own screen.
 /// </remarks>
 public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<InvoiceListItemDto>>, ITenantScoped
 {
+    /// <summary>
+    /// Issued reads both: PayFlex numbered it, whether or not GİB has it yet. <see cref="InvoiceStatus.Sent"/> is not a
+    /// value to ask for (the validator refuses it), so the contract has one way to ask.
+    /// </summary>
     public InvoiceStatus? Status { get; init; }
 
     /// <summary>A fiş, or an online order; left null both are read.</summary>
     public InvoiceSourceKind? Source { get; init; }
+
+    /// <summary>
+    /// e-Arşiv or e-Fatura, as the invoice was drawn; left null both are read. A sale never sent from here — unissuable,
+    /// or invoiced elsewhere — has no kind, so it is in neither.
+    /// </summary>
+    public InvoiceKind? Kind { get; init; }
 
     /// <summary>First day, by when the attempt was made — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
     public DateOnly? From { get; init; }
@@ -47,11 +57,29 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
         return await context
             .Invoices.AsNoTracking()
             .OnePerSaleIn(mode)
-            .WhereIf(request.Status, i => i.Status == request.Status!.Value)
+            .WhereIf(
+                request.Status,
+                i =>
+                    request.Status == InvoiceStatus.Issued
+                        ? i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued
+                        : i.Status == request.Status!.Value
+            )
             .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
             .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)
+            // A kind only on a row figured and sent from here (Invoice.Kind): not an unissuable one, which stores e-Arşiv
+            // because the column takes a value, nor one invoiced elsewhere — nor one held after being unissuable, which
+            // carries no figures, where one held after a refusal keeps what was figured, its total among it.
+            .WhereIf(
+                request.Kind,
+                i =>
+                    i.Kind == request.Kind!.Value
+                    && i.Status != InvoiceStatus.Unissuable
+                    && i.Status != InvoiceStatus.InvoicedElsewhere
+                    && (i.Status != InvoiceStatus.Deferred || i.Total > 0)
+            )
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
+            .WithNumberEndingWith(request.SearchTerm)
             .OrderByDescending(i => i.AttemptedAt)
             .ThenByDescending(i => i.Id)
             .Select(i => new InvoiceListItemDto(
@@ -68,7 +96,8 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
                 i.BuyerIsCompany,
                 i.Total,
                 i.IssuedAt ?? i.AttemptedAt,
-                i.ErrorCode
+                i.ErrorCode,
+                i.ChannelClosure
             ))
             .PageByAsync(request, cancellationToken);
     }

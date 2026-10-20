@@ -101,6 +101,22 @@ public static class InvoiceQueries
     }
 
     /// <summary>
+    /// The order invoices <see cref="Invoice.InClosureTab"/> holds: the channel closed the order while its invoice stands
+    /// — sent or issued — and the owner has not dealt with it yet.
+    /// </summary>
+    /// <remarks>
+    /// Written out as columns because EF cannot translate the property, and as literals, so the table's filtered index
+    /// (<c>IX_Invoices_TenantId_Mode_UnhandledClosures</c>) answers the read.
+    /// </remarks>
+    public static IQueryable<Invoice> InClosureTab(this IQueryable<Invoice> invoices) =>
+        invoices.Where(i =>
+            i.ExternalOrderId != null
+            && i.ChannelClosure != null
+            && i.ClosureHandledAt == null
+            && (i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued)
+        );
+
+    /// <summary>
     /// The real invoices that may stand: live rows PayFlex may hold — the second half of <see cref="StandingIn"/>, on
     /// its own.
     /// </summary>

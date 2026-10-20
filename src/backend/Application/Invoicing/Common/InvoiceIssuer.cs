@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
@@ -75,10 +76,11 @@ public sealed class InvoiceIssuer(
         InvoiceSource source,
         InvoicingMode mode,
         CancellationToken cancellationToken
-    ) =>
-        await FindAsync(source, mode, cancellationToken) is { IsUnresolved: false } settled
-            ? Result.Failure(Settled(settled))
-            : Result.Success();
+    )
+    {
+        var found = await FindAsync(source, mode, cancellationToken);
+        return IsSettled(found) ? Result.Failure(Settled(found)) : Result.Success();
+    }
 
     /// <summary>
     /// Invoices <paramref name="source"/> in the shop's mode. A refusal comes back as an error and is kept on the row. No
@@ -101,9 +103,10 @@ public sealed class InvoiceIssuer(
         if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<Invoice>(locked.Error);
 
-        // Left unresolved, the row found is this mode's own: another mode's is found only while it stands.
+        // A row that may be issued again — refused, unissuable, or held by the owner — is this mode's own: another mode's
+        // is found only while it stands.
         var existing = await FindAsync(source, settings.Mode, cancellationToken);
-        if (existing is { IsUnresolved: false })
+        if (IsSettled(existing))
             return Result.Failure<Invoice>(Settled(existing));
 
         var figured = figure();
@@ -212,19 +215,28 @@ public sealed class InvoiceIssuer(
     /// Records that <paramref name="source"/> cannot be invoiced as it stands — <paramref name="reason"/> is why — unless
     /// it already has a row. For the automatic run: the sale is not tried again every turn, and the owner sees it.
     /// </summary>
+    /// <param name="closure">
+    /// What the channel already cancelled or refunded of an order, recorded with the refusal as the closure check would
+    /// (<see cref="Invoice.RecordClosure"/>): the check read the order before this row existed, and may never read it
+    /// again. Null for a fiş, and for an order nothing of which was closed.
+    /// </param>
     /// <returns>The row recorded, or null when the sale already had one.</returns>
     public async Task<Invoice?> RecordUnissuableAsync(
         InvoiceSource source,
         InvoicingMode mode,
         InvoiceOrigin origin,
         Error reason,
+        OrderClosure? closure,
         CancellationToken cancellationToken
     )
     {
         if (await FindAsync(source, mode, cancellationToken) is not null)
             return null;
 
-        var row = Invoice.Unissuable(source, mode, origin, reason, timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var row = Invoice.Unissuable(source, mode, origin, reason, now);
+        if (closure is { } closed)
+            row.RecordClosure(closed, now);
         context.Invoices.Add(row);
         try
         {
@@ -465,6 +477,13 @@ public sealed class InvoiceIssuer(
 
     private static LogLevel RefusalLevel(Invoice invoice) =>
         invoice.ErrorCode is { } code && PayFlexCodes.AccountFault.Contains(code) ? LogLevel.Error : LogLevel.Warning;
+
+    /// <summary>
+    /// Whether the sale has an invoice row that stands: issued, on its way, or marked as invoiced elsewhere. A refused
+    /// row, an unissuable one and one the owner has held all may be issued — the owner's button is theirs to press.
+    /// </summary>
+    private static bool IsSettled([NotNullWhen(true)] Invoice? invoice) =>
+        invoice is not null && !invoice.Status.MayBeIssued();
 
     /// <summary>Why a sale with an invoice row, not refused, gets no other.</summary>
     private static Error Settled(Invoice invoice) =>

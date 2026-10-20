@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.GetClosedOrderInvoices;
 using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 using KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
 using KuyumSmart.Domain.Subscriptions;
@@ -31,6 +32,11 @@ public class MarketplaceInvoicing : IEndpointGroup
             .ProducesValidationProblem();
 
         owner
+            .MapGet(GetClosedOrderInvoices, "closed")
+            .Produces<PaginatedList<ClosedOrderInvoiceDto>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
+        owner
             .MapPut(SetInvoiceAutoIssue, "auto-issue")
             .Produces<InvoicingSettingsDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -41,6 +47,17 @@ public class MarketplaceInvoicing : IEndpointGroup
     internal static async Task<IResult> SetInvoiceAutoIssue(ISender sender, SetInvoiceAutoIssueCommand command)
     {
         var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>List the online orders ikas cancelled or refunded after their invoice was sent</summary>
+    /// <remarks>The "İptal / İade" list: invoices still to be answered for, in the shop's current mode — newest closure first, until the owner presses "Hallettim".</remarks>
+    internal static async Task<IResult> GetClosedOrderInvoices(
+        ISender sender,
+        [AsParameters] GetClosedOrderInvoicesQuery query
+    )
+    {
+        var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

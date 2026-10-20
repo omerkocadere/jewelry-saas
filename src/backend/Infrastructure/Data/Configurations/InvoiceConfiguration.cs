@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,6 +10,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     /// <summary>The check that an invoice is for an order or for a fiş — never both, never neither.</summary>
     public const string OneSourceConstraint = "CK_Invoices_OneSource";
 
+    /// <summary>The check that a row marked as invoiced elsewhere — and only such a row — keeps what it was before.</summary>
+    public const string ElsewhereKeepsItsStatusConstraint = "CK_Invoices_ElsewhereKeepsItsStatus";
+
     /// <summary>The foreign key from an invoice to the fiş it is for.</summary>
     public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_SaleDocumentId";
 
@@ -17,16 +21,31 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // One source, written twice — the domain only makes one through InvoiceSource's two factories, and the table
         // refuses a row from anywhere else that names both, or neither.
         builder.ToTable(table =>
+        {
             table.HasCheckConstraint(
                 OneSourceConstraint,
                 "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL)"
                     + " OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)"
-            )
-        );
+            );
+
+            // An undo puts the row back as it was, so the row marked as invoiced elsewhere must know it: refused (4),
+            // unissuable (5) or held (7). Any other row has nothing to go back to.
+            table.HasCheckConstraint(
+                ElsewhereKeepsItsStatusConstraint,
+                "([Status] = 6 AND [StatusBeforeElsewhere] IN (4, 5, 7)) OR ([Status] <> 6 AND [StatusBeforeElsewhere] IS NULL)"
+            );
+        });
 
         builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
-        builder.Property(i => i.SourceNumber).HasMaxLength(64);
-        builder.Property(i => i.InvoiceNumber).HasMaxLength(32);
+        builder.Property(i => i.SourceNumber).HasMaxLength(Invoice.SourceNumberMaxLength);
+        builder.Property(i => i.InvoiceNumber).HasMaxLength(Invoice.InvoiceNumberMaxLength);
+
+        // The number reversed, for the Faturalar search box: an ending typed there is a prefix of this (InvoiceNumberSearch).
+        // Stored, so the index below holds it; a shadow property, because nothing but that search ever reads it.
+        builder
+            .Property<string>(InvoiceNumberSearch.ReversedNumberColumn)
+            .HasMaxLength(Invoice.InvoiceNumberMaxLength)
+            .HasComputedColumnSql("REVERSE([InvoiceNumber])", stored: true);
         builder.Property(i => i.ViewUrl).HasMaxLength(1000);
         builder.Property(i => i.ErrorCode).HasMaxLength(Invoice.ErrorCodeMaxLength);
         builder.Property(i => i.ErrorMessage).HasMaxLength(Invoice.ErrorMessageMaxLength);
@@ -66,6 +85,8 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // Gathered from the figures on every read, never stored.
         builder.Ignore(i => i.Plan);
         builder.Ignore(i => i.IsUnresolved);
+        builder.Ignore(i => i.NeedsClosureWarning);
+        builder.Ignore(i => i.InClosureTab);
         builder.Ignore(i => i.SourceKind);
 
         builder.Property(i => i.RowVersion).IsRowVersion();
@@ -104,16 +125,40 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             .HasIndex(i => i.TenantId, "IX_Invoices_TenantId_LiveNotRecorded")
             .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
 
-        // A shop's orders left without an invoice — refused or unissuable — newest first, for the owner's list. A fiş
+        // A shop's orders left without an invoice — refused or unissuable — latest attempt first, for the owner's list:
+        // the clock its period and its order are read by (GetUnresolvedOrderInvoicesQuery), which a retry moves. A fiş
         // left without one is seen on the fiş itself, and is not in it.
         builder
             .HasIndex(i => new
             {
                 i.TenantId,
                 i.Mode,
-                i.Created,
+                i.AttemptedAt,
             })
             .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
+
+        // The "İptal / İade" tab: orders the channel cancelled or refunded whose invoice (sent or issued) the owner has
+        // not dealt with yet, newest closure first. Filtered to exactly those rows, so it stays as small as the owner's
+        // to-do list.
+        builder
+            .HasIndex(
+                i => new
+                {
+                    i.TenantId,
+                    i.Mode,
+                    i.ChannelClosedAt,
+                },
+                "IX_Invoices_TenantId_Mode_UnhandledClosures"
+            )
+            .HasFilter("[ChannelClosure] IS NOT NULL AND [ClosureHandledAt] IS NULL AND [Status] IN (2, 3)");
+
+        // The order number typed into the search box of the two tabs above: a prefix match (LIKE 'term%') this can answer.
+        builder.HasIndex(i => new { i.TenantId, i.SourceNumber });
+
+        // The invoice number typed into the Faturalar search box — its ending, a prefix of the reversed column. Not
+        // filtered to numbered rows: SQL Server refuses a computed column in an index's filter, and one on InvoiceNumber
+        // would not be used, since the search's predicate names only the reversed column.
+        builder.HasIndex(nameof(Invoice.TenantId), InvoiceNumberSearch.ReversedNumberColumn);
 
         // What the shop invoiced over a period — the dashboard's count and total (GetInvoicePulseQuery). Covering,
         // so the read never visits the row: an invoice's row carries its items and both parties as JSON, and a range

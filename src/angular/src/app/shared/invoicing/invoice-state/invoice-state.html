@@ -13,8 +13,8 @@
       </div>
       <div class="text-muted-color">
         <!-- A sale never sent from here has no kind of invoice to name. -->
-        @if (figured()) {
-          {{ t('invoicing.kind.' + current.kind) }}
+        @if (kind(); as kind) {
+          {{ kind }}
           @if (current.issuedAt) {
             · {{ current.issuedAt | date: 'dd.MM.yyyy HH:mm' }}
           }
@@ -36,48 +36,65 @@
     <app-invoice-figures [figures]="current.figures" [currency]="currency()" />
   }
 
-  @switch (current.status) {
-    @case ('Failed') {
-      <p-message severity="error" size="small">
-        @if (neverArrived()) {
-          {{ t('invoicing.neverArrived') }}
-        } @else {
-          <div class="flex flex-col gap-1">
-            <span class="font-semibold">{{ t('invoicing.refused') }}</span>
-            <!-- PayFlex's own words, under the code PayFlex gave when it gave one — never one of ours. -->
-            @if (current.errorMessage) {
-              <span>
-                @if (current.payFlexCode) {
-                  {{
-                    t('invoicing.refusedAnswer', {
-                      code: current.payFlexCode,
-                      message: current.errorMessage,
-                    })
-                  }}
-                } @else {
-                  {{ t('invoicing.refusedAnswerNoCode', { message: current.errorMessage }) }}
-                }
-              </span>
-            }
-            <span>{{ failedHelp() }}</span>
-            <span>{{ t('invoicing.accountHelp') }}</span>
-          </div>
-        }
-      </p-message>
+  <!-- ikas closed the whole order and it has no invoice: none is needed, so nothing about putting a refusal
+       right, or why it could not be invoiced, applies any more. -->
+  @if (noInvoiceNeeded(); as what) {
+    <p-message severity="secondary" size="small">
+      {{ t('invoicing.help.noInvoiceNeeded', { what }) }}
+    </p-message>
+  } @else if (partlyClosedHelp(); as help) {
+    <!-- ikas closed part of it: the rest is invoiced elsewhere — no retry from here could work. -->
+    <p-message severity="error" size="small">{{ help }}</p-message>
+  } @else {
+    @switch (explainedAs()) {
+      @case ('Failed') {
+        <p-message severity="error" size="small">
+          @if (neverArrived()) {
+            {{ t('invoicing.neverArrived') }}
+          } @else {
+            <div class="flex flex-col gap-1">
+              <span class="font-semibold">{{ t('invoicing.refused') }}</span>
+              <!-- PayFlex's own words, under the code PayFlex gave when it gave one — never one of ours. -->
+              @if (current.errorMessage) {
+                <span>
+                  @if (current.payFlexCode) {
+                    {{
+                      t('invoicing.refusedAnswer', {
+                        code: current.payFlexCode,
+                        message: current.errorMessage,
+                      })
+                    }}
+                  } @else {
+                    {{ t('invoicing.refusedAnswerNoCode', { message: current.errorMessage }) }}
+                  }
+                </span>
+              }
+              <span>{{ failedHelp() }}</span>
+              <span>{{ t('invoicing.accountHelp') }}</span>
+            </div>
+          }
+        </p-message>
+      }
+      @case ('Unissuable') {
+        <p-message severity="error" size="small">
+          {{ t('invoicing.help.Unissuable.' + unissuableReason()) }}
+        </p-message>
+      }
+      @case ('InvoicedElsewhere') {
+        <p-message severity="secondary" size="small">
+          {{ t('invoicing.help.InvoicedElsewhere') }}
+        </p-message>
+      }
+      @case ('Pending') {
+        <p-message severity="warn" size="small">{{ t(pendingHint()) }}</p-message>
+      }
     }
-    @case ('Unissuable') {
-      <p-message severity="error" size="small">
-        {{ t('invoicing.help.Unissuable.' + unissuableReason()) }}
-      </p-message>
-    }
-    @case ('InvoicedElsewhere') {
-      <p-message severity="secondary" size="small">
-        {{ t('invoicing.help.InvoicedElsewhere') }}
-      </p-message>
-    }
-    @case ('Pending') {
-      <p-message severity="warn" size="small">{{ t(pendingHint()) }}</p-message>
-    }
+  }
+
+  <!-- The invoice stands, but the sale it was for does not: a live one may want a cancellation or a refund
+       document, and which one is the accountant's to say; a demo or a test one never reached GİB. -->
+  @if (closureWarning(); as warning) {
+    <p-message severity="warn" size="small">{{ warning }}</p-message>
   }
 
   @if (hasActions()) {

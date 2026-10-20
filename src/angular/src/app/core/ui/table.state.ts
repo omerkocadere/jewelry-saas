@@ -445,6 +445,13 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     () => this.status() === 'error' && this.first() > 0 && this.#infiniteScroll()(),
   );
 
+  /**
+   * A load failed and took the view with it — the first page, or any page of a paginated table — for the
+   * screen's own error state with its retry. The other failure, {@link loadMoreError}, keeps the rows above
+   * it and offers its retry in the footer.
+   */
+  readonly viewFailed = computed(() => this.status() === 'error' && !this.loadMoreError());
+
   // ── setup ────────────────────────────────────────────────────────────────
 
   /**

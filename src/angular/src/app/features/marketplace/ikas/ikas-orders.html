@@ -114,9 +114,11 @@
       </div>
     </p-message>
   } @else {
-    <!-- The owner's second list: the orders left without an invoice. Read from our records, so it is a
-         list of its own rather than a filter on ikas's pages. Always there, count and all — "0" is news
-         too: nothing went wrong. A count that could not be read is left off rather than shown as 0. -->
+    <!-- The owner's other two lists: the orders left without an invoice, and the invoiced ones ikas
+         cancelled or refunded since. Read from our records, so each is a list of its own rather than a
+         filter on ikas's pages, in the orders tab's shape. Always there, counts and all — "0" is news
+         too: nothing is left. A count that could not be read is left off rather than shown as 0. Three
+         names do not fit one line at 375 px, so the buttons wrap rather than push the page sideways. -->
     @if (isOwner()) {
       <p-selectbutton
         [options]="viewOptions()"
@@ -125,10 +127,16 @@
         [allowEmpty]="false"
         [(ngModel)]="view"
         [attr.aria-label]="t('invoicing.unresolved.views')"
+        [pt]="{
+          root: { class: 'flex flex-wrap' },
+          pcToggleButton: { root: { class: 'whitespace-nowrap' } },
+        }"
       />
     }
     @if (view() === 'unresolved') {
-      <app-unresolved-invoices (opened)="openOrderId.set($event)" />
+      <app-unresolved-invoices (opened)="drawer.openOrderId.set($event)" />
+    } @else if (view() === 'closed') {
+      <app-closed-invoices (opened)="drawer.openOrderId.set($event)" (handled)="closureHandled()" />
     } @else {
       <!-- On a phone only the search box stays out while the panel is folded — every line spent on
            filters is an order not shown — and the period moves inside, its name kept beside the count.
@@ -247,7 +255,7 @@
                 <button
                   type="button"
                   class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left"
-                  (click)="openOrderId.set(order.id)"
+                  (click)="drawer.openOrderId.set(order.id)"
                 >
                   <span class="flex min-w-0 items-baseline gap-2">
                     <span class="text-muted-color shrink-0 text-sm tabular-nums"
@@ -384,8 +392,8 @@
               <tr
                 class="cursor-pointer"
                 tabindex="0"
-                (click)="openOrderId.set(order.id)"
-                (keydown.enter)="openOrderId.set(order.id)"
+                (click)="drawer.openOrderId.set(order.id)"
+                (keydown.enter)="drawer.openOrderId.set(order.id)"
               >
                 <td class="font-medium whitespace-nowrap tabular-nums">#{{ order.orderNumber }}</td>
                 <td class="whitespace-nowrap tabular-nums">
@@ -443,11 +451,17 @@
                       {{ t('marketplace.ikas.invoiced') }}
                     </span>
                   } @else if (row.invoiceTag; as tag) {
-                    <p-tag
-                      [value]="tag.label"
-                      [severity]="tag.severity"
-                      class="whitespace-nowrap"
-                    />
+                    <!-- Whose invoice it is — e-Arşiv or e-Fatura — beside how far it has come. -->
+                    <span class="inline-flex items-center gap-2">
+                      <p-tag
+                        [value]="tag.label"
+                        [severity]="tag.severity"
+                        class="whitespace-nowrap"
+                      />
+                      @if (row.invoiceKind; as kind) {
+                        <span class="text-muted-color text-sm">{{ kind }}</span>
+                      }
+                    </span>
                   } @else {
                     <span class="text-muted-color" aria-hidden="true">—</span>
                     <span class="sr-only">{{ t('marketplace.ikas.notInvoiced') }}</span>
@@ -554,10 +568,12 @@
   </span>
 </ng-template>
 
-<!-- An invoice issued or settled in the drawer moves its row here too; the page stays where it was. -->
+<!-- An invoice issued or settled in the drawer moves its row here too; the page stays where it was. Our own
+     lists move as soon as the server answers, the order's row once the drawer has read it back from ikas. -->
 <app-ikas-order-drawer
-  [orderId]="openOrderId()"
-  (orderIdChange)="drawerMoved($event)"
+  [orderId]="drawer.openOrderId()"
+  (orderIdChange)="drawer.moved($event)"
+  (recorded)="invoiceRecorded()"
   (changed)="invoiceMoved($event)"
 />
 

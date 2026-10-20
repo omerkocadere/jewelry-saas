@@ -31,13 +31,104 @@ public class OrderInvoiceDraftTests
     [Theory]
     [InlineData("CANCELLED", null, "PAID")]
     [InlineData("CREATED", "REFUND_REQUESTED", "PAID")]
-    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID")]
     [InlineData("CREATED", "DELIVERED", "REFUNDED")]
     public void ACancelledOrRefundedOrder_IsNotInvoiced(string status, string? parcel, string payment) =>
         Assert.Equal(
             InvoicingErrors.OrderCancelled,
             OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
         );
+
+    [Theory]
+    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID")]
+    [InlineData("PARTIALLY_REFUNDED", "PARTIALLY_REFUNDED", "OVER_PAID")]
+    public void AnOrderClosedInPart_IsNotInvoiced_AndSaysItIsOnlyPartly(string status, string parcel, string payment) =>
+        Assert.Equal(
+            InvoicingErrors.OrderPartlyClosed,
+            OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
+        );
+
+    [Theory]
+    [InlineData("CREATED", "DELIVERED", "PAID", true)]
+    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID", true)]
+    [InlineData("PARTIALLY_REFUNDED", "DELIVERED", "OVER_PAID", true)]
+    [InlineData("CREATED", "PARTIALLY_REFUNDED", "OVER_PAID", true)]
+    [InlineData("CREATED", "DELIVERED", "OVER_PAID", false)]
+    [InlineData("CREATED", "DELIVERED", "WAITING", false)]
+    [InlineData("PARTIALLY_REFUNDED", "DELIVERED", "WAITING", false)]
+    [InlineData("REFUNDED", "REFUNDED", "OVER_PAID", false)]
+    [InlineData("PARTIALLY_REFUNDED", "CANCELLED", "PAID", false)]
+    [InlineData("CREATED", "CANCEL_REQUESTED", "PAID", false)]
+    [InlineData("CREATED", "DELIVERED", "REFUNDED", false)]
+    [InlineData("CREATED", "PARTIALLY_FULFILLED", "PARTIALLY_PAID", false)]
+    public void TheAutomaticRun_ReadsAPaidOrder_AndOneClosedInPart_ButNoneClosedWhole(
+        string status,
+        string parcel,
+        string payment,
+        bool read
+    ) => Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(Change(status, parcel, payment)));
+
+    [Theory]
+    [InlineData("PARTIALLY_PAID", "CANCELLED", true)]
+    [InlineData("PAID", "CANCELLED", true)]
+    [InlineData("OVER_PAID", "REFUNDED", true)]
+    [InlineData("WAITING", "CANCELLED", false)]
+    public void TheAutomaticRun_ReadsAnOrderALineOfWhichIkasClosed_ThoughTheOrderStillLooksOpen(
+        string payment,
+        string lineStatus,
+        bool read
+    )
+    {
+        // Verified in the ikas dev store: a cancel of a paid order's line leaves the order CREATED, its parcel as it was
+        // and the payment PARTIALLY_PAID — only the line says so. Passed over, the part that stands would go unseen.
+        var order = Change("CREATED", "PARTIALLY_FULFILLED", payment) with
+        {
+            Lines = [new IkasLineState("FULFILLED", 1m), new IkasLineState(lineStatus, 1m)],
+        };
+
+        Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(order));
+    }
+
+    [Fact]
+    public void TheAutomaticRun_PassesOverAnOrderEveryLineOfWhichIkasClosed() =>
+        Assert.False(
+            OrderInvoiceDraft.IsReadByTheRun(
+                Change("CREATED", "PARTIALLY_FULFILLED", "PARTIALLY_PAID") with
+                {
+                    Lines = [new IkasLineState("CANCELLED", 1m), new IkasLineState("CANCELLED", 2m)],
+                }
+            )
+        );
+
+    private static IkasOrderChange Change(string status, string parcel, string payment) =>
+        new("order-1", Now, status, payment, parcel, CancelledAt: null, Lines: [new IkasLineState("DELIVERED", 1m)], 0);
+
+    [Theory]
+    [InlineData("CANCELLED")]
+    [InlineData("REFUNDED")]
+    public void AnOrderWithALineIkasClosed_IsNotInvoiced_ThoughTheOrderStillLooksOpen(string lineStatus)
+    {
+        // ikas leaves a line cancel at CREATED and the order's total as it was: invoiced, the closed line would be on it.
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, lineStatus)],
+        };
+
+        Assert.Equal(InvoicingErrors.OrderPartlyClosed, OrderInvoiceDraft.Prepare(Settings(), order).Error);
+    }
+
+    [Theory]
+    [InlineData("CANCELLED")]
+    [InlineData("REFUNDED")]
+    public void AnOrderWithEveryLineIkasClosed_IsClosedWhole(string lineStatus)
+    {
+        // Still CREATED in ikas, but nothing of it stands: no invoice is needed, here or anywhere.
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, lineStatus), new IkasInvoiceSourceLine("Kolye", 2m, lineStatus)],
+        };
+
+        Assert.Equal(InvoicingErrors.OrderCancelled, OrderInvoiceDraft.Prepare(Settings(), order).Error);
+    }
 
     [Fact]
     public void AnOrderIkasCancelledButStillWaitingForPayment_IsNotInvoiced() =>
@@ -126,7 +217,7 @@ public class OrderInvoiceDraftTests
     {
         var order = Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m), new IkasInvoiceSourceLine("Kolye", 1m)],
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "DELIVERED")],
         };
         var settings = Settings();
         settings.UpdateRule(20m, "  Özel tasarım takı ", Seller, Carrier);

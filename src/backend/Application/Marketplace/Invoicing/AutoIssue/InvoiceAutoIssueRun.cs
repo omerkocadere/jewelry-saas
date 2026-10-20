@@ -1,7 +1,9 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Subscriptions;
@@ -9,15 +11,18 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 
 /// <summary>
-/// One shop's turn of the automatic run: its unsettled invoices asked after, then its newly paid orders invoiced, one at
-/// a time. The job runs it under the shop's own lock, so no shop is ever in two turns at once.
+/// One shop's turn of the automatic run: its unsettled invoices asked after, its orders ikas cancelled or refunded
+/// noticed (<see cref="OrderClosureCheck"/>), then its newly paid orders invoiced, one at a time. The job runs it under
+/// the shop's own lock, so no shop is ever in two turns at once.
 /// </summary>
 /// <remarks>
 /// <para><b>Which orders.</b> Paid in ikas and changed since the shop's checkpoint
 /// (<see cref="InvoicingSettings.AutoIssueCheckedUntil"/>, less <see cref="Overlap"/>) — a payment taken late changes its
 /// order, so one paid at the door is found the turn after; placed after automatic invoicing was switched on — never one
-/// before it, which may have been invoiced in another program; not cancelled, not invoiced in ikas, and never tried by us
-/// in this mode. A refused order is not tried again: the owner retries it once its data is fixed — unless the refusal
+/// before it, which may have been invoiced in another program; not cancelled whole, not invoiced in ikas, and never tried
+/// by us in this mode — one closed in part is read too, to be recorded as such
+/// (<see cref="OrderInvoiceDraft.IsReadByTheRun"/>). A refused order is not tried again: the owner retries it once its
+/// data is fixed — unless the refusal
 /// blamed the account (<see cref="PayFlexCodes.AccountFault"/>), which halts the shop, and the order goes again once the
 /// owner has fixed it.</para>
 /// <para><b>The checkpoint moves only when a turn got through everything it found.</b> A turn stopped halfway — PayFlex
@@ -26,15 +31,16 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// <para><b>Each order under the settings as they are now.</b> A turn can run for minutes; the owner switching the run
 /// off or moving the shop to another mode meanwhile ends it before the next order. An account changed meanwhile is simply
 /// the one the next order is sent with.</para>
-/// <para><b>What happens when something goes wrong.</b> No answer, from PayFlex or ikas, stops the turn quietly — the
-/// next one tries again, one call later rather than one per order. A refusal that is the order's own marks that order
+/// <para><b>What happens when something goes wrong.</b> No answer, from PayFlex or ikas, stops the turn's issuing quietly
+/// — the next one tries again, one call later rather than one per order. A refusal that is the order's own marks that order
 /// and goes on. An account, a connection or settings that cannot work stop the shop's run
 /// (<see cref="InvoicingSettings.AutoIssueHalt"/>) until the owner saves something — whether it was an order being
 /// invoiced or a delivered invoice being recorded in ikas that found it — and an owner whose run is on is told once.
 /// Retrying a revoked ikas app every turn would only feed the error rate at which ikas locks the app out, so nothing is
 /// recorded in ikas for a shop halted over its connection until it is connected again. An order that cannot be invoiced
-/// here — another currency, nothing to invoice — is recorded as such, and the owner is told; so is an invoice PayFlex
-/// accepted and then refused on its way, at GİB or by the buyer.</para>
+/// here — another currency, nothing to invoice, part of it cancelled or refunded in ikas — is recorded as such, and the
+/// owner is told; so is an invoice PayFlex accepted and then refused on its way, at GİB or by the buyer. An order ikas
+/// cancelled or refunded whole needs no invoice anywhere, and is passed over.</para>
 /// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="Invoice.CheckedAt"/>), every
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
@@ -42,6 +48,11 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// subscription does not let it act, has nothing new invoiced — the middleware that checks a request never sees this run
 /// — but what it already sent PayFlex is still asked after and recorded: those invoices exist, whatever became of its
 /// plan. A deleted shop has no turn at all; its settings went with it.</para>
+/// <para><b>Closures are every shop's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
+/// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
+/// the plan — and nothing it meets ends the turn but an ikas connection that does not work, which stops the shop as the
+/// settling's and the issuing's own calls do. Nor does the settling before it stop it: PayFlex not answering ends only
+/// the issuing.</para>
 /// </remarks>
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
@@ -52,6 +63,7 @@ public sealed class InvoiceAutoIssueRun(
     IIkasClient ikas,
     ISubscriptionStatusService subscriptions,
     InvoicingNotifier notifier,
+    OrderClosureCheck closures,
     TimeProvider timeProvider,
     ILogger<InvoiceAutoIssueRun> logger
 )
@@ -90,12 +102,14 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>
-    /// The shops the run has work for: automatic invoicing on and not halted, or an unsettled invoice due a question. A
-    /// halted shop waits for its owner; its turn would only settle, which the second list already brings it for.
+    /// The shops the run has work for: automatic invoicing on and not halted, an unsettled invoice due a question, or an
+    /// order invoice ikas may yet cancel or refund. A halted shop waits for its owner; its turn would only settle and
+    /// check closures, which the other two lists already bring it for.
     /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
         var shops = context.InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant]);
+        var invoices = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]);
         var automatic = await shops
             .Where(s => s.AutoIssueEnabled && s.AutoIssueHalt == null)
             .Select(s => s.TenantId)
@@ -104,17 +118,71 @@ public sealed class InvoiceAutoIssueRun(
         // Only a shop with settings has a turn to take (RunAsync). A deleted shop's settings go with it while its invoices
         // stay; sent for on their account, it would be dispatched every five minutes for ever, to do nothing.
         var withSettings = shops.Select(s => s.TenantId);
-        var unsettled = await Due(
-                Unsettled(context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant])),
-                timeProvider.GetUtcNow(),
-                issuer.ArrivalGrace
-            )
+        var unsettled = await Due(Unsettled(invoices), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .Select(i => i.TenantId)
             .Where(tenantId => withSettings.Contains(tenantId))
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        return [.. automatic.Union(unsettled).Order()];
+        return
+        [
+            .. automatic
+                .Union(unsettled)
+                .Union(await WatchingClosuresAsync(shops, invoices, cancellationToken))
+                .Order(),
+        ];
+    }
+
+    /// <summary>
+    /// The shops the closure check has something to watch for (<see cref="OrderClosureCheck.Watched"/>) — automatic
+    /// invoicing on or off — an ikas connection to ask, and the online orders in their plan, without which the turn
+    /// skips the check (<see cref="RunAsync"/>) and would only take a slot every five minutes. A shop halted over that
+    /// connection is left out: asked again, a revoked app only feeds the error rate at which ikas locks it out, and
+    /// connecting again lifts the halt.
+    /// </summary>
+    /// <remarks>
+    /// Mode by mode, because a row is watched as it stands in its own shop's mode — the one rule
+    /// (<see cref="InvoiceQueries.StandingIn"/>) taking that mode as a value, not a column. Each a semi-join from the
+    /// shops: it stops at a shop's first such row rather than reading every order invoice there is, every five minutes.
+    /// </remarks>
+    private async Task<List<int>> WatchingClosuresAsync(
+        IQueryable<InvoicingSettings> shops,
+        IQueryable<Invoice> invoices,
+        CancellationToken cancellationToken
+    )
+    {
+        var connected = context
+            .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(c => c.Channel == MarketplaceChannel.Ikas)
+            .Select(c => c.TenantId);
+
+        // A shop's modules are its plan's (Subscription.GetEffectiveModules — VIP lifts the access level, never the
+        // plan), so they are read here as the column they are, in the same query, rather than asked shop by shop. A shop
+        // with no subscription has no modules.
+        var withOnlineOrders = context
+            .Subscriptions.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(s => (s.Plan!.EnabledModules & TenantModules.Marketplace) == TenantModules.Marketplace)
+            .Select(s => s.TenantId);
+
+        var watching = new List<int>();
+        foreach (var mode in Enum.GetValues<InvoicingMode>())
+        {
+            var watched = OrderClosureCheck.Watched(invoices, mode);
+            watching.AddRange(
+                await shops
+                    .Where(s =>
+                        s.Mode == mode
+                        && s.AutoIssueHalt != AutoIssueHalt.IkasConnection
+                        && connected.Contains(s.TenantId)
+                        && withOnlineOrders.Contains(s.TenantId)
+                        && watched.Any(i => i.TenantId == s.TenantId)
+                    )
+                    .Select(s => s.TenantId)
+                    .ToListAsync(cancellationToken)
+            );
+        }
+
+        return watching;
     }
 
     /// <summary>The shop's turn. A shop's own trouble ends its turn, never the job.</summary>
@@ -124,13 +192,36 @@ public sealed class InvoiceAutoIssueRun(
         if (settings is null)
             return;
 
-        // PayFlex not answering the questions will not answer the sends either.
-        if (!await SettleAsync(tenantId, settings, cancellationToken))
+        var settled = await SettleAsync(tenantId, settings, cancellationToken);
+
+        // The settling stopped — PayFlex not answering, or the shop halted over something of its own: read again, so a
+        // halt over the ikas connection it just found keeps the closure check from asking a revoked app once more.
+        if (!settled && await invoicingSettings.FindAsync(tenantId, cancellationToken) is { } current)
+            settings = current;
+
+        // After the settling, so an invoice just found delivered is warned of in this turn; whatever the settling met,
+        // because it asks ikas alone while the settling asks PayFlex; before the issuing, which only a shop that switched
+        // it on has, while every shop with an invoice standing has to hear of its order closing.
+        // A plan without the online orders has nothing of ikas's to watch, nor to invoice.
+        var subscription = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
+        if (!subscription.EffectiveModules().Contains(TenantModules.Marketplace))
             return;
 
+        // A connection the check found not working stops the shop, as one the issuing finds does: a manual shop has no
+        // other call to find it, and would be asked every turn for ever.
+        var unanswered = await closures.RunAsync(tenantId, settings, cancellationToken);
+        if (unanswered is not null && HaltFor(unanswered) is { } halt)
+        {
+            await HaltAsync(tenantId, halt, cancellationToken);
+            return;
+        }
+
+        // PayFlex not answering the questions will not answer the sends either.
+        if (!settled)
+            return;
         if (settings is not { AutoIssueEnabled: true, AutoIssueSince: { } since, AutoIssueHalt: null })
             return;
-        if (!await MayActAsync(tenantId, settings, cancellationToken))
+        if (!MayAct(tenantId, settings, subscription))
             return;
 
         await IssueAsync(tenantId, settings, since, cancellationToken);
@@ -233,9 +324,10 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// The orders of <paramref name="changed"/> the run would invoice, oldest first: placed after
-    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode nor really invoiced in
-    /// another (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again
-    /// now that the run does.
+    /// <paramref name="since"/>, read by the run (<see cref="OrderInvoiceDraft.IsReadByTheRun"/> — paid, or closed in part
+    /// and to be recorded as such), nothing in ikas, and never tried by us in this mode nor really invoiced in another
+    /// (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again now that the
+    /// run does.
     /// </summary>
     private async Task<IReadOnlyList<string>> CandidatesAsync(
         int tenantId,
@@ -249,7 +341,7 @@ public sealed class InvoiceAutoIssueRun(
             .Where(o =>
                 o.OrderedAt >= since
                 && o.InvoiceCount == 0
-                && !OrderInvoiceDraft.IsClosed(o.Status, o.PackageStatus, o.PaymentStatus)
+                && OrderInvoiceDraft.IsReadByTheRun(o)
             )
             .ToList();
         if (open.Count == 0)
@@ -278,8 +370,8 @@ public sealed class InvoiceAutoIssueRun(
     /// the account (<see cref="PayFlexCodes.AccountFault"/>): that halts the shop, as at the send.
     /// </summary>
     /// <returns>
-    /// False when the turn ends there: PayFlex or ikas did not answer, or the shop's account or ikas connection does not
-    /// work — none of its invoices would fare better.
+    /// False when the turn issues nothing more: PayFlex or ikas did not answer, or the shop's account or ikas connection
+    /// does not work — none of its invoices would fare better.
     /// </returns>
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
@@ -415,6 +507,8 @@ public sealed class InvoiceAutoIssueRun(
     )
     {
         [InvoicingErrors.OrderCancelled.Code] = Next.Skip,
+        // The part that stands still needs an invoice, cut elsewhere: skipped, a paid order would go without one unseen.
+        [InvoicingErrors.OrderPartlyClosed.Code] = Next.RecordUnissuable,
         [InvoicingErrors.InvoicedInIkas.Code] = Next.Skip,
         [InvoicingErrors.AlreadyInvoiced.Code] = Next.Skip,
         [InvoicingErrors.InProgress.Code] = Next.Skip,
@@ -427,14 +521,10 @@ public sealed class InvoiceAutoIssueRun(
 
     private static Next NextAfter(Error error) => AfterOrderFailure.GetValueOrDefault(error.Code, Next.Stop);
 
-    /// <summary>The shop's plan has the online orders, its subscription lets it act, and this server allows its mode.</summary>
-    private async Task<bool> MayActAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
+    /// <summary>The shop's subscription lets it act, and this server allows its mode.</summary>
+    private bool MayAct(int tenantId, InvoicingSettings settings, SubscriptionStatusDto subscription)
     {
-        var status = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
-        if (
-            status.EffectiveAccessLevel() != AccessLevel.Full
-            || !status.EffectiveModules().Contains(TenantModules.Marketplace)
-        )
+        if (subscription.EffectiveAccessLevel() != AccessLevel.Full)
             return false;
 
         if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true })

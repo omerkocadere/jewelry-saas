@@ -100,35 +100,111 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         );
     }
 
-    public async Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
+    public Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,
         DateTimeOffset since,
         CancellationToken cancellationToken
+    ) =>
+        ReadChangedSinceAsync(
+            credentials,
+            since,
+            IkasGraphQlDocuments.ListPaidOrdersChangedSince,
+            IkasVariables.PaidChangedSince,
+            "listPaidOrdersChangedSince",
+            IkasOrderMapper.ToChange,
+            cancellationToken
+        );
+
+    public Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    ) =>
+        ReadChangedSinceAsync(
+            credentials,
+            since,
+            IkasGraphQlDocuments.ListOrdersChangedSince,
+            IkasVariables.ChangedSince,
+            "listOrdersChangedSince",
+            IkasOrderMapper.ToClosureSnapshot,
+            cancellationToken
+        );
+
+    /// <summary>
+    /// Every order of a "changed since" read, each once and as last read — a failure on any call fails the whole read.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Read by key, never by page number. Paged by number, a list that changes between two pages shifts under the read:
+    /// an order that leaves it (a refund takes one out of the paid list) moves every order behind it up by one, and the
+    /// first of the next page slips onto the page already read. That order changed before the read began, so the
+    /// caller's checkpoint moves past it and it is lost for good — for the invoicing run, never invoiced by itself.
+    /// </para>
+    /// <para>
+    /// So the list is read the earliest change first, and each call asks from where the last one ended: changed at or
+    /// after the last <c>updatedAt</c> read, always the first page. At or after, because several orders can share a
+    /// millisecond and the page may have ended among them; the ones of that millisecond already read are left out by id,
+    /// so none comes twice and the next page always brings something new. An order leaving the list or moving cannot
+    /// carry an unread one behind the cursor; one changed during the read moves to the end and is read there again — kept
+    /// as read last. Only a short page ends the read.
+    /// </para>
+    /// <para>
+    /// More orders in one millisecond than a page holds (a bulk change in ikas) need nothing else: the cursor stays and
+    /// the ids left out grow a page a time until that millisecond is read. A full page that brings nothing new — ikas
+    /// ignoring the ids left out — or that gives no <c>updatedAt</c> to go on from fails the read rather than asking
+    /// forever: the caller keeps its checkpoint and asks again next turn.
+    /// </para>
+    /// </remarks>
+    private async Task<Result<IReadOnlyList<TRow>>> ReadChangedSinceAsync<TRow>(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        string document,
+        Func<long, IReadOnlyCollection<string>, object> variables,
+        string operation,
+        Func<WireOrder, TRow> map,
+        CancellationToken cancellationToken
     )
     {
-        var rows = new List<IkasOrderChange>();
-        var page = 0;
-        var more = true;
-        while (more)
+        var orders = new Dictionary<string, WireOrder>(StringComparer.Ordinal);
+        var from = since.ToUnixTimeMilliseconds();
+        var readAtFrom = new HashSet<string>(StringComparer.Ordinal);
+        while (true)
         {
-            page++;
             var result = await api.QueryAsync<ListOrderData>(
                 credentials,
-                IkasGraphQlDocuments.ListPaidOrdersChangedSince,
-                IkasVariables.PaidChangedSince(since, page),
-                "listPaidOrdersChangedSince",
+                document,
+                variables(from, [.. readAtFrom]),
+                operation,
                 cancellationToken
             );
             if (result.IsFailure)
-                return Result.Failure<IReadOnlyList<IkasOrderChange>>(result.Error);
+                return Result.Failure<IReadOnlyList<TRow>>(result.Error);
 
-            var read = result.Value.ListOrder?.Data ?? [];
-            rows.AddRange(read.Select(IkasOrderMapper.ToChange));
-            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
+            var page = result.Value.ListOrder?.Data ?? [];
+            foreach (var order in page)
+                orders[order.Id] = order;
+            if (page.Count < IkasVariables.PageLimit)
+                break;
+
+            if (Millisecond(page[^1]) is not { } last || last < from)
+                return Result.Failure<IReadOnlyList<TRow>>(MarketplaceErrors.RequestRejected);
+            if (last > from)
+            {
+                from = last;
+                readAtFrom.Clear();
+            }
+
+            var known = readAtFrom.Count;
+            readAtFrom.UnionWith(page.Where(o => Millisecond(o) == from).Select(o => o.Id));
+            if (readAtFrom.Count == known)
+                return Result.Failure<IReadOnlyList<TRow>>(MarketplaceErrors.RequestRejected);
         }
 
-        return rows;
+        return orders.Values.Select(map).ToList();
     }
+
+    /// <summary>When the order last changed, to the millisecond ikas keeps it at — the read's key.</summary>
+    private static long? Millisecond(WireOrder order) => IkasOrderMapper.Instant(order.UpdatedAt)?.ToUnixTimeMilliseconds();
 
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
         IkasCredentials credentials,

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
@@ -30,8 +31,17 @@ public sealed record OrderInvoiceDraft(
         if (settings.CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return Result.Failure<OrderInvoiceDraft>(notReady.Error);
 
-        if (IsClosed(order))
-            return Result.Failure<OrderInvoiceDraft>(InvoicingErrors.OrderCancelled);
+        // Cancelled, refunded, or asked to be — never invoiced from here, by the button or by the run. Nor is an order
+        // closed in part, down to a single line: ikas leaves a line cancel CREATED and the order's total as it was, so its
+        // invoice would carry what the buyer no longer has. What closed is read by the closure check's own rule, so the
+        // refusal and the warning never disagree on whole or part. Refused either way; which refusal decides what becomes
+        // of the order. The part of an order that stands still needs its invoice — from elsewhere — so the owner has to
+        // hear of it, while an order gone whole needs none.
+        var closure = OrderClosureRules.Of(order);
+        if (closure is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus))
+            return Result.Failure<OrderInvoiceDraft>(
+                closure is { } some && !some.IsFull() ? InvoicingErrors.OrderPartlyClosed : InvoicingErrors.OrderCancelled
+            );
 
         // An invoice recorded in ikas that we did not write is one cut elsewhere: ours would be the second.
         if (order.InvoiceCount > 0)
@@ -52,7 +62,7 @@ public sealed record OrderInvoiceDraft(
         return new OrderInvoiceDraft(
             plan.Value,
             BuyerOf(order),
-            string.Equals(order.PaymentStatus, IkasPaymentStatuses.Paid, StringComparison.Ordinal),
+            order.PaymentStatus is IkasPaymentStatuses.Paid,
             order.OrderedAt,
             PaymentOf(order)
         );
@@ -62,15 +72,49 @@ public sealed record OrderInvoiceDraft(
     public static InvoiceSource SourceOf(int tenantId, IkasInvoiceSource order) =>
         InvoiceSource.Order(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
-    /// <summary>Cancelled, refunded, or asked to be — never invoiced, by the button or by the run.</summary>
-    public static bool IsClosed(IkasInvoiceSource order) =>
-        order.CancelledAt is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus);
-
-    /// <summary>The same, from what a list row carries.</summary>
+    /// <summary>
+    /// Cancelled, refunded, or asked to be, from what a list row carries — which has no lines: an order it lets through
+    /// is refused once read whole (<see cref="Prepare"/>).
+    /// </summary>
     public static bool IsClosed(string status, string? packageStatus, string? paymentStatus) =>
         IkasPackageStatuses.Closed.Contains(status)
         || (packageStatus is { } parcel && IkasPackageStatuses.Closed.Contains(parcel))
-        || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
+        || paymentStatus is IkasPaymentStatuses.Refunded;
+
+    /// <summary>
+    /// Whether the automatic run reads a list row's order whole: paid and nothing of it closed — or closed only in part,
+    /// by the closure check's own rule (<see cref="OrderClosureRules"/>, lines included), with the money taken: paid, left
+    /// over-paid by a refund in part, or part-paid by a cancel of one of its lines (ikas leaves the order itself
+    /// <c>CREATED</c> then). That one is refused as such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), recorded and
+    /// its owner told: the part that stands still needs its invoice, from elsewhere, and passed over here nobody would
+    /// hear of it.
+    /// </summary>
+    /// <remarks>
+    /// Passed over unread: an order closed whole, or asked to be, which needs no invoice; one over-paid with nothing
+    /// closed — paid more than its total, which is the owner's to settle with the buyer before anything is invoiced; and
+    /// one part-paid with nothing closed, which is not paid.
+    /// </remarks>
+    public static bool IsReadByTheRun(IkasOrderChange order)
+    {
+        if (
+            ClosesWhole(order.Status)
+            || ClosesWhole(order.PackageStatus)
+            || order.PaymentStatus is IkasPaymentStatuses.Refunded
+        )
+            return false;
+
+        if (OrderClosureRules.Of(order) is { } closure)
+            return !closure.IsFull()
+                && order.PaymentStatus
+                    is IkasPaymentStatuses.Paid
+                        or IkasPaymentStatuses.OverPaid
+                        or IkasPaymentStatuses.PartiallyPaid;
+
+        return order.PaymentStatus is IkasPaymentStatuses.Paid;
+    }
+
+    private static bool ClosesWhole(string? status) =>
+        status is not null && IkasPackageStatuses.Closed.Contains(status) && !OrderClosureRules.IsClosedInPart(status);
 
     /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number

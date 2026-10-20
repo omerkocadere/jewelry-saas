@@ -40,6 +40,12 @@ public class NotificationPayloadTests
     private static readonly AutoInvoicingHaltedPayload Halted = new(AutoIssueHalt.IkasConnection);
     private static readonly ComplianceReviewPayload Review = new(7);
     private static readonly ComplianceListUnavailablePayload ListDown = new(DateTimeOffset.UnixEpoch);
+    private static readonly InvoicedOrderClosedPayload Refunded = new(
+        "ord-1",
+        "1042",
+        "KGA2026000000001",
+        OrderClosure.PartiallyRefunded
+    );
 
     /// <summary>One notification of every type, each with the payload a sender would give it.</summary>
     public static TheoryData<NotificationType, NotificationPayload> OfEveryType =>
@@ -56,6 +62,7 @@ public class NotificationPayloadTests
             { NotificationType.AutoInvoicingHalted, Halted },
             { NotificationType.ComplianceReviewRequested, Review },
             { NotificationType.ComplianceListUnavailable, ListDown },
+            { NotificationType.InvoicedOrderClosed, Refunded },
         };
 
     /// <summary>The serializer every response goes out through, as the app configures it.</summary>
@@ -177,6 +184,11 @@ public class NotificationPayloadTests
         Assert.Equal(
             """{"kind":"AutoInvoicingHalted","reason":"IkasConnection"}""",
             Sent(NotificationType.AutoInvoicingHalted, Halted)
+        );
+        // A closure by name: the bell words a partial refund apart from a whole one.
+        Assert.Equal(
+            """{"kind":"InvoicedOrderClosed","orderId":"ord-1","number":"1042","invoiceNumber":"KGA2026000000001","closure":"PartiallyRefunded"}""",
+            Sent(NotificationType.InvoicedOrderClosed, Refunded)
         );
         // A review names the one to open and nothing else — no name, no number, no word for why.
         Assert.Equal(

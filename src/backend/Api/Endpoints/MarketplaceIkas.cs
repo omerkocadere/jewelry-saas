@@ -9,11 +9,14 @@ using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
+using KuyumSmart.Application.Marketplace.Invoicing.DeferOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
+using KuyumSmart.Application.Marketplace.Invoicing.HandleOrderClosure;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -97,11 +100,33 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         owner
+            .MapPost(DeferIkasOrderInvoice, "orders/{orderId}/invoice/defer")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapPost(HandleIkasOrderClosure, "orders/{orderId}/invoice/closure/handled")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
             .MapPost(MarkIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
             .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(UndoIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
         // would both probe through us and trip ikas's error-rate block on the shop's app.
@@ -199,11 +224,35 @@ public class MarketplaceIkas : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    /// <summary>Hold an ikas order left without an invoice</summary>
+    /// <remarks>For "Şimdilik kesme": takes the order off the list without settling it. The automatic run does not try it again; the owner can still issue it by hand.</remarks>
+    internal static async Task<IResult> DeferIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new DeferOrderInvoiceCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Close the cancellation or refund warning of an ikas order</summary>
+    /// <remarks>For "Hallettim": the owner answered for the invoice ikas's cancellation or refund left standing — a credit note, or nothing to do. Takes the order off the "İptal / İade" list; the invoice itself is not touched.</remarks>
+    internal static async Task<IResult> HandleIkasOrderClosure(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new HandleOrderClosureCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
     /// <summary>Mark an ikas order left without an invoice as invoiced elsewhere</summary>
-    /// <remarks>For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.</remarks>
+    /// <remarks>For an order PayFlex refused, one that cannot be invoiced here, or one held: takes it off the list until the mark is taken back. An order ikas closed in part that was never tried here is recorded as such first.</remarks>
     internal static async Task<IResult> MarkIkasOrderInvoicedElsewhere(ISender sender, string orderId)
     {
         var result = await sender.Send(new MarkOrderInvoicedElsewhereCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Take back an ikas order's invoiced-elsewhere mark</summary>
+    /// <remarks>For a mark made by mistake: the order is back as it was before it — refused or unissuable, on the list again, or held, still off it. Refused while ikas records an invoice on the order.</remarks>
+    internal static async Task<IResult> UndoIkasOrderInvoicedElsewhere(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new UndoOrderInvoicedElsewhereCommand(orderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

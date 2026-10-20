@@ -48,7 +48,7 @@ internal sealed class RecurringJobsKeeper(
     {
         // Daily credit-lot expiry — one execution across all instances, unlike a per-instance BackgroundService.
         recurringJobs.AddOrUpdate<CreditExpirySweeper>(
-            "credit-lot-expiry",
+            CreditExpirySweeper.RecurringJobId,
             sweeper => sweeper.SweepAsync(CancellationToken.None),
             Cron.Daily
         );

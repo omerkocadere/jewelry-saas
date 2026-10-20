@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
@@ -60,10 +60,24 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
-import { invoiceTag, notLiveSeverity, type InvoiceTag } from '@shared/invoicing/invoice-labels';
-import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
-import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
+import {
+  invoiceKindText,
+  invoiceTag,
+  notLiveSeverity,
+  type InvoiceTag,
+} from '@shared/invoicing/invoice-labels';
+import {
+  IKAS_PACKAGE_STATUSES,
+  orderTags,
+  type IkasOrderTags,
+} from '@shared/marketplace/ikas-labels';
+import {
+  IkasOrderDrawer,
+  type OrderInvoiceMove,
+} from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from '@shared/marketplace/ikas-order-drawer/linked-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
+import { ClosedInvoices } from './closed-invoices/closed-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
 
 /**
@@ -100,6 +114,11 @@ interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
   readonly invoiceTag: InvoiceTag | null;
+  /**
+   * Whether that invoice is an e-Arşiv or an e-Fatura, in words; null while the order has none, and for one
+   * never sent from here (unissuable, or invoiced elsewhere), which has no kind to name.
+   */
+  readonly invoiceKind: string | null;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
 }
@@ -145,6 +164,7 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
   imports: [
     ButtonDirective,
     Card,
+    ClosedInvoices,
     CurrencyPipe,
     DatePicker,
     DatePipe,
@@ -180,7 +200,6 @@ export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);
   private readonly invoicingSettingsApi = inject(InvoicingService);
-  private readonly router = inject(Router);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
@@ -395,6 +414,7 @@ export class IkasOrders {
         order,
         ...orderTags(order, this.t),
         invoiceTag: invoiceTag(order.invoice ?? null, this.t),
+        invoiceKind: invoiceKindText(order.invoice, this.t),
         hint: hintOf(order),
       };
     });
@@ -406,7 +426,7 @@ export class IkasOrders {
    * keeps the rows above it and offers its retry in the list's footer.
    */
   protected readonly listFailure = computed(() =>
-    this.orders.status() === 'error' && !this.orders.loadMoreError() && !this.needsReconnect()
+    this.orders.viewFailed() && !this.needsReconnect()
       ? problemMessage(this.orders.error(), this.t('marketplace.ikas.loadFailed'))
       : null,
   );
@@ -423,65 +443,87 @@ export class IkasOrders {
    */
   readonly order = input<string>();
 
-  /** The order open in the drawer — the linked one first, whatever is tapped after. */
-  protected readonly openOrderId = linkedSignal<string | null>(() => this.order() ?? null);
+  protected readonly drawer = linkedOrderDrawer(this.order);
 
-  // ── the orders left without an invoice ───────────────────────────────────
-
-  /** Which list the owner reads: the orders, or the ones left without an invoice. */
-  protected readonly view = signal<'orders' | 'unresolved'>('orders');
-
-  /** The list behind the second tab, while it is the one on screen. It reads its own pages. */
-  private readonly unresolvedList = viewChild(UnresolvedInvoices);
+  // ── the owner's other two lists ──────────────────────────────────────────
 
   /**
-   * Bumped by {@link invoiceMoved}. Part of `params` rather than a `reload()` call, which is a no-op while
-   * a load is in flight — a change made then would leave the count as it was before it.
+   * Which list the owner reads: the orders; the ones left without an invoice; the invoiced ones ikas
+   * cancelled or refunded since.
    */
-  private readonly unresolvedReloads = signal(0);
+  protected readonly view = signal<'orders' | 'unresolved' | 'closed'>('orders');
+
+  /** The lists behind the other two tabs, while one is on screen. Each reads its own pages. */
+  private readonly unresolvedList = viewChild(UnresolvedInvoices);
+  private readonly closedList = viewChild(ClosedInvoices);
 
   /**
-   * How many orders are left without an invoice, for the tab's label — one row asked for, the count is in
-   * the page. The owner's: the endpoint is theirs. Suppressed: a count that cannot be read only leaves the
-   * label without one, and the list behind the tab says why when it is opened.
+   * Bumped whenever an invoice moves — in the drawer, or by a row's "Hallettim". Part of the counts' `params`
+   * rather than a `reload()` call, which is a no-op while a load is in flight — a change made then would
+   * leave a count as it was before it.
+   */
+  private readonly countReloads = signal(0);
+
+  /**
+   * The question both counts ask: one row, the count is in the page. The owner's — the endpoints are theirs —
+   * and only once the store is connected. Every row, not the tab's filters: the label counts what is left.
+   */
+  private readonly tabCountQuestion = computed(() =>
+    this.isOwner() && this.ready() ? { reload: this.countReloads() } : undefined,
+  );
+
+  /**
+   * Suppressed, both: a count that cannot be read only leaves the label without one, and the list behind the
+   * tab says why when it is opened.
    */
   private readonly unresolvedCountResource = rxResource({
-    params: () => (this.isOwner() && this.ready() ? { reload: this.unresolvedReloads() } : undefined),
+    params: () => this.tabCountQuestion(),
     stream: () => this.invoicingApi.getUnresolvedOrderInvoices({ PageSize: 1 }, suppressErrors()),
   });
 
-  /** Held through the next count, so the label does not drop its figure and snap back on every move. */
-  private readonly unresolvedCountPage = heldValue(this.unresolvedCountResource);
-  private readonly unresolvedCount = computed(() => this.unresolvedCountPage()?.totalCount);
-
-  protected readonly viewOptions = computed(() => {
-    const count = this.unresolvedCount();
-    return [
-      { label: this.t('invoicing.unresolved.orders'), value: 'orders' },
-      {
-        label:
-          count === undefined
-            ? this.t('invoicing.unresolved.label')
-            : this.t('invoicing.unresolved.title', { count }),
-        value: 'unresolved',
-      },
-    ];
+  private readonly closedCountResource = rxResource({
+    params: () => this.tabCountQuestion(),
+    stream: () => this.invoicingApi.getClosedOrderInvoices({ PageSize: 1 }, suppressErrors()),
   });
 
-  /**
-   * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
-   * order again — a router input that does not change would leave the drawer shut.
-   */
-  protected drawerMoved(orderId: string | null): void {
-    this.openOrderId.set(orderId);
-    if (orderId === null && this.order()) {
-      void this.router.navigate([], { queryParams: { order: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    }
+  /** Held through the next count, so a label does not drop its figure and snap back on every move. */
+  private readonly unresolvedCountPage = heldValue(this.unresolvedCountResource);
+  private readonly closedCountPage = heldValue(this.closedCountResource);
+
+  protected readonly viewOptions = computed(() => [
+    { label: this.t('invoicing.unresolved.orders'), value: 'orders' },
+    {
+      label: this.tabLabel('invoicing.unresolved', this.unresolvedCountPage()?.totalCount),
+      value: 'unresolved',
+    },
+    {
+      label: this.tabLabel('invoicing.closed', this.closedCountPage()?.totalCount),
+      value: 'closed',
+    },
+  ]);
+
+  /** A tab's name with its count — "0" is news too: nothing is left. A count not read is left off, not shown as 0. */
+  private tabLabel(
+    list: 'invoicing.unresolved' | 'invoicing.closed',
+    count: number | undefined,
+  ): string {
+    return count === undefined ? this.t(`${list}.label`) : this.t(`${list}.title`, { count });
   }
 
   /**
-   * The drawer moved an order's invoice: its row, from the order as the drawer read it again — or, when it
-   * could not, the list asked again from the top — and the orders left without one.
+   * The drawer's command on an order's invoice was answered: the two lists read from our own records, and their
+   * counts, ask again at once — what they show moved with the answer, and needs nothing from ikas. A "Hallettim"
+   * leaves İptal / İade as it is pressed, not once the drawer has read the order back.
+   */
+  protected invoiceRecorded(): void {
+    this.countReloads.update((n) => n + 1);
+    this.unresolvedList()?.reload();
+    this.closedList()?.reload();
+  }
+
+  /**
+   * The drawer read the order again after its invoice moved: its Siparişler row, from that order — or, when it could
+   * not be read, the list asked again from the top. The other two lists already moved ({@link invoiceRecorded}).
    */
   protected invoiceMoved({ orderId, order }: OrderInvoiceMove): void {
     if (order) {
@@ -490,8 +532,11 @@ export class IkasOrders {
     } else {
       this.orders.refresh();
     }
-    this.unresolvedReloads.update((n) => n + 1);
-    this.unresolvedList()?.reload();
+  }
+
+  /** A row's "Hallettim" took it off its list, which asked itself again; its tab's count follows. */
+  protected closureHandled(): void {
+    this.countReloads.update((n) => n + 1);
   }
 
   // ── the counts ───────────────────────────────────────────────────────────

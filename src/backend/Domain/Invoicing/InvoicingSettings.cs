@@ -209,6 +209,14 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public DateTimeOffset? AutoIssueCheckedUntil { get; private set; }
 
+    /// <summary>
+    /// The closure check has asked ikas about every order changed up to here: the next one reads from this point, less an
+    /// overlap. Its own watermark, not <see cref="AutoIssueCheckedUntil"/>: that one is cleared whenever automatic
+    /// invoicing is switched off or the mode changes, while a closure matters to an invoice however it was made. Moved
+    /// only by a check that got through everything it found. Null until the first check.
+    /// </summary>
+    public DateTimeOffset? ClosuresCheckedUntil { get; private set; }
+
     /// <summary>Why the automatic run stopped for the shop, while it has. Null while it runs.</summary>
     public AutoIssueHalt? AutoIssueHalt { get; private set; }
 
@@ -332,6 +340,13 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     {
         if (AutoIssueEnabled && (AutoIssueCheckedUntil is null || checkedUntil > AutoIssueCheckedUntil))
             AutoIssueCheckedUntil = checkedUntil;
+    }
+
+    /// <summary>The closure check got through every order changed up to <paramref name="checkedUntil"/>. Never moves back.</summary>
+    public void AdvanceClosureCheck(DateTimeOffset checkedUntil)
+    {
+        if (ClosuresCheckedUntil is null || checkedUntil > ClosuresCheckedUntil)
+            ClosuresCheckedUntil = checkedUntil;
     }
 
     /// <summary>The run stops for the shop until the owner fixes <paramref name="reason"/>.</summary>

@@ -17,7 +17,7 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
+import type { OrderInvoiceMove } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
 import { IkasOrders } from './ikas-orders';
 
 const CONNECTED: IkasConnectionDto = {
@@ -243,10 +243,15 @@ describe('IkasOrders', () => {
     };
     const { fixture, settle } = await render();
     const page = fixture.componentInstance as unknown as {
-      rows: () => { order: { id: string }; invoiceTag: { severity: string } | null }[];
+      rows: () => {
+        order: { id: string };
+        invoiceTag: { severity: string } | null;
+        invoiceKind: string | null;
+      }[];
       invoiceMoved(move: OrderInvoiceMove): void;
     };
     expect(page.rows()[0].invoiceTag).toBeNull();
+    expect(page.rows()[0].invoiceKind).toBeNull();
     const askedBefore = asked.length;
 
     // A phone's list is pages 1..N: asking again for the last of them would not reach this row.
@@ -254,12 +259,14 @@ describe('IkasOrders', () => {
       orderId: 'o-7',
       order: {
         invoices: [],
-        invoice: { status: 'Issued', mode: 'Simulation' },
+        invoice: { status: 'Issued', mode: 'Simulation', kind: 'EInvoice' },
       } as unknown as IkasOrderDetailDto,
     });
     await settle();
 
     expect(page.rows()[0].invoiceTag?.severity).toBe('success');
+    // Said beside the tag, as the invoice was drawn: e-Fatura here, not the e-Arşiv most orders get.
+    expect(page.rows()[0].invoiceKind).toBe('invoicing.kind.EInvoice');
     expect(asked.length).toBe(askedBefore);
   });
 
@@ -334,6 +341,57 @@ describe('IkasOrders', () => {
     // The counts of that search are a floor where the server says so, and a figure where it does not.
     expect(el.textContent).toContain('61+');
     expect(el.textContent).not.toContain('7+');
+  });
+
+  /**
+   * The owner's three lists — the orders, the ones left without an invoice, the invoiced ones ikas closed —
+   * each counted on its tab, and both counts asked again the moment the server answers the drawer's command —
+   * not once more when the drawer has read the order back from ikas, which only the Siparişler row needs.
+   */
+  it("gives the owner three counted lists, and counts them again as the drawer's command is answered", async () => {
+    TestBed.inject(SessionStore).setUser({
+      id: 1,
+      email: 'owner@example.com',
+      roles: [AppRoles.TenantAdmin],
+      enabledModules: ['Marketplace'],
+    } as unknown as UserProfileDto);
+    const countsAsked: string[] = [];
+    const lists = TestBed.inject(MarketplaceInvoicingService) as unknown as Record<
+      string,
+      (params: unknown) => unknown
+    >;
+    lists['getUnresolvedOrderInvoices'] = () => {
+      countsAsked.push('unresolved');
+      return of({ ...NO_ORDERS, totalCount: 3 });
+    };
+    lists['getClosedOrderInvoices'] = () => {
+      countsAsked.push('closed');
+      return of({ ...NO_ORDERS, totalCount: 1 });
+    };
+    const { fixture, settle } = await render();
+    const page = fixture.componentInstance as unknown as {
+      viewOptions: () => { value: string; label: string }[];
+      invoiceRecorded(): void;
+      invoiceMoved(move: OrderInvoiceMove): void;
+    };
+
+    expect(page.viewOptions().map((option) => option.value)).toEqual([
+      'orders',
+      'unresolved',
+      'closed',
+    ]);
+    expect(page.viewOptions()[2].label).toBe('invoicing.closed.title');
+    expect(countsAsked.sort()).toEqual(['closed', 'unresolved']);
+
+    page.invoiceRecorded();
+    await settle();
+
+    expect(countsAsked.sort()).toEqual(['closed', 'closed', 'unresolved', 'unresolved']);
+
+    page.invoiceMoved({ orderId: 'o-7', order: null });
+    await settle();
+
+    expect(countsAsked).toHaveLength(4);
   });
 
   /** Last year in one tap, from the range picker's own bar — no paging back twelve months. */

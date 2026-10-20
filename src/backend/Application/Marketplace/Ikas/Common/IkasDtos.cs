@@ -28,12 +28,14 @@ public sealed record IkasConnectionDto(
 }
 
 /// <summary>
-/// A paid order that changed, as the automatic invoicing run reads it: enough to tell whether it is new, open and not
-/// invoiced in ikas — and nobody's name. The run reads the buyer only from the one order it invoices.
+/// An order with money taken that changed, as the automatic invoicing run reads it: enough to tell whether it is new,
+/// open and not invoiced in ikas — its lines' states included, since a line cancel shows nowhere else — and nobody's
+/// name. The run reads the buyer only from the one order it invoices.
 /// </summary>
 /// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
 /// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
 /// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="CancelledAt">When ikas recorded the order as cancelled, if it did.</param>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas.</param>
 public sealed record IkasOrderChange(
     string Id,
@@ -41,8 +43,29 @@ public sealed record IkasOrderChange(
     string Status,
     string? PaymentStatus,
     string? PackageStatus,
+    DateTimeOffset? CancelledAt,
+    IReadOnlyList<IkasLineState> Lines,
     int InvoiceCount
 );
+
+/// <summary>
+/// An order as the closure rules read it: only what says whether the channel cancelled or refunded it — its own
+/// status, where its parcel is, and each line's state. Not the payment: ikas leaves a refunded order <c>OVER_PAID</c>.
+/// </summary>
+/// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
+/// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="CancelledAt">When ikas recorded the order as cancelled, if it did.</param>
+public sealed record IkasOrderClosureSnapshot(
+    string Id,
+    string Status,
+    string? PackageStatus,
+    DateTimeOffset? CancelledAt,
+    IReadOnlyList<IkasLineState> Lines
+);
+
+/// <summary>One line of an <see cref="IkasOrderClosureSnapshot"/>.</summary>
+/// <param name="Status">ikas <c>OrderLineItemStatusEnum</c> — <c>CANCELLED</c> and <c>REFUNDED</c> close a line.</param>
+public sealed record IkasLineState(string Status, decimal Quantity);
 
 /// <summary>One order on the list: what a person scanning a phone needs to pick it out.</summary>
 /// <remarks>
@@ -214,7 +237,8 @@ public sealed record IkasInvoiceFile(byte[] Content, string FileName);
 
 /// <summary>An order as it is invoiced — what an invoice is figured from and addressed to.</summary>
 /// <remarks>
-/// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products.
+/// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products,
+/// and say whether ikas cancelled or refunded any of them.
 /// </remarks>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas — an invoice cut elsewhere, when we did not write it.</param>
 public sealed record IkasInvoiceSource(
@@ -236,7 +260,11 @@ public sealed record IkasInvoiceSource(
 );
 
 /// <summary>One product line as the invoice's note names it.</summary>
-public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity);
+/// <param name="Status">
+/// ikas <c>OrderLineItemStatusEnum</c>. A line cancel leaves the order <c>CREATED</c> and its total as it was, so a
+/// cancelled or refunded line is what keeps the order from being invoiced in full.
+/// </param>
+public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity, string Status);
 
 /// <summary>An invoice issued for an order, on its way to be recorded on it in ikas.</summary>
 /// <param name="IsCompany">The buyer is a company — ikas records the invoice as COMPANY, else INDIVIDUAL.</param>

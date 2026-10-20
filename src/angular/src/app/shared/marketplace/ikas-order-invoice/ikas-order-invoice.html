@@ -9,7 +9,9 @@
   @let currency = order().currencyCode;
 
   <!-- ── Our invoice. An order's refusal is put right in ikas, and one it cannot be invoiced for here is
-       marked as invoiced elsewhere — the owner's, like the retry in the footer. -->
+       marked as invoiced elsewhere — the owner's, like the retry in the footer, and taken back if it was a
+       mistake. One the owner does not want invoiced yet is held; an invoice whose order ikas closed is
+       cleared by "Hallettim". -->
   @if (invoice(); as invoice) {
     <app-invoice-state
       [invoice]="invoice"
@@ -18,10 +20,27 @@
       [canAct]="invoicing().isOwner()"
       [refreshing]="invoicing().refreshing()"
       [downloading]="invoicing().downloading()"
-      [extraActions]="canMarkElsewhere()"
+      [extraActions]="hasExtraActions()"
       (refresh)="invoicing().refresh()"
       (download)="invoicing().download()"
     >
+      @if (canHandleClosure()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="invoicing().handlingClosure()"
+          (click)="invoicing().handleClosure()"
+        >
+          <i
+            [class]="invoicing().handlingClosure() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+            aria-hidden="true"
+          ></i>
+          {{ t('invoicing.closure.handle') }}
+        </button>
+      }
       @if (canMarkElsewhere()) {
         <button
           pButton
@@ -34,6 +53,31 @@
           <i class="pi pi-check-square" aria-hidden="true"></i>
           {{ t('invoicing.elsewhere.button') }}
         </button>
+      } @else if (canUndoElsewhere()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          (click)="invoicing().undoInvoicedElsewhere()"
+        >
+          <i class="pi pi-undo" aria-hidden="true"></i>
+          {{ t('invoicing.elsewhere.undo') }}
+        </button>
+      }
+      @if (canDefer()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          (click)="invoicing().defer()"
+        >
+          <i class="pi pi-pause" aria-hidden="true"></i>
+          {{ t('invoicing.defer.button') }}
+        </button>
       }
     </app-invoice-state>
   }
@@ -43,6 +87,22 @@
   @if (invoicing().issuable()) {
     @if (invoicing().previewRefusal(); as refusal) {
       <p-message severity="warn" size="small">{{ refusal }}</p-message>
+      @if (invoicing().canMarkPartlyClosed()) {
+        <!-- The refusal tells the owner to press it; there is no invoice card to carry it yet. -->
+        <div>
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="secondary"
+            [outlined]="true"
+            (click)="invoicing().markInvoicedElsewhere()"
+          >
+            <i class="pi pi-check-square" aria-hidden="true"></i>
+            {{ t('invoicing.elsewhere.button') }}
+          </button>
+        </div>
+      }
     } @else if (invoicing().preview(); as preview) {
       <app-invoice-figures [figures]="preview.figures" [currency]="currency" />
 

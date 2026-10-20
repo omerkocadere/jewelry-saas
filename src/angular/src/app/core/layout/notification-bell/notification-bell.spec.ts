@@ -66,6 +66,14 @@ const ORDER_NOT_INVOICED = notice(4, 'OrderNotInvoiced', {
   reason: null,
 });
 
+const ORDER_CLOSED = notice(8, 'InvoicedOrderClosed', {
+  kind: 'InvoicedOrderClosed',
+  orderId: 'ikas-77',
+  number: '1045',
+  invoiceNumber: 'KGA2026000000001',
+  closure: 'Refunded',
+});
+
 const RUN_HALTED = notice(5, 'AutoInvoicingHalted', {
   kind: 'AutoInvoicingHalted',
   reason: 'PayFlexAccount',
@@ -174,6 +182,11 @@ describe('NotificationBell', () => {
       ORDER_NOT_INVOICED,
       [['/marketplace/ikas'], { queryParams: { order: 'ikas-77' } }],
     ],
+    [
+      'an invoiced order ikas closed in its drawer on the ikas list',
+      ORDER_CLOSED,
+      [['/marketplace/ikas'], { queryParams: { order: 'ikas-77' } }],
+    ],
     ['a halted run on the invoicing settings', RUN_HALTED, [['/admin/invoicing']]],
     ['a review waiting on that review', REVIEW_WAITING, [['/admin/compliance', '31']]],
     ['a list that could not be updated on the reviews page', LIST_DOWN, [['/admin/compliance']]],
@@ -184,6 +197,18 @@ describe('NotificationBell', () => {
 
     expect(markOneRead).toHaveBeenCalledWith(notification.id);
     expect(navigate).toHaveBeenCalledExactlyOnceWith(...target);
+  });
+
+  it('says which order ikas closed, and how, in the row — as the İptal / İade list names the kind', () => {
+    const { bell } = render([ORDER_CLOSED]);
+
+    expect(bell.rows().map(({ title, icon, detail }) => ({ title, icon, detail }))).toEqual([
+      {
+        title: 'notification.InvoicedOrderClosed',
+        icon: 'pi pi-replay text-accent-warn',
+        detail: '#1045 · invoicing.closure.Refunded',
+      },
+    ]);
   });
 
   it('says a waiting review and an outage in the words of their own, naming no list and no person', () => {

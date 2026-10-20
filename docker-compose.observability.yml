@@ -12,7 +12,7 @@
 #   # browse the dashboard:
 #   http://localhost:18888
 #
-# StartKuyumSmart.ps1 -WithObservability does both steps automatically.
+# Manage-KuyumSmart.ps1 -WithObservability does both steps automatically.
 
 services:
   aspire-dashboard:

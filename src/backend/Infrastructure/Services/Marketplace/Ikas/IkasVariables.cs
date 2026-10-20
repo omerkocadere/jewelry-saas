@@ -22,15 +22,36 @@ internal static class IkasVariables
             sort = "-orderedAt",
         };
 
-    /// <summary>A page of the paid orders changed at or after <paramref name="since"/>, oldest placed last as the list sorts.</summary>
-    public static object PaidChangedSince(DateTimeOffset since, int page) =>
+    /// <summary>
+    /// The paid orders changed at or after <paramref name="from"/> (epoch ms) but those in <paramref name="readAtFrom"/>,
+    /// the earliest change first — one step of the keyset read <see cref="IkasClient"/> explains. Over-paid and part-paid
+    /// ones too: a refund in part leaves the payment <c>OVER_PAID</c>, a cancel of a paid order's line leaves it
+    /// <c>PARTIALLY_PAID</c>, and the run must still see that order to record it.
+    /// </summary>
+    public static object PaidChangedSince(long from, IReadOnlyCollection<string> readAtFrom) =>
         new
         {
-            pagination = new { page, limit = PageLimit },
-            updatedAt = new { gte = since.ToUnixTimeMilliseconds() },
-            orderPaymentStatus = new { eq = IkasPaymentStatuses.Paid },
-            sort = "-orderedAt",
+            pagination = new { page = 1, limit = PageLimit },
+            updatedAt = new { gte = from },
+            id = Excluding(readAtFrom),
+            orderPaymentStatus = new { @in = new[] { IkasPaymentStatuses.Paid, IkasPaymentStatuses.OverPaid, IkasPaymentStatuses.PartiallyPaid } },
+            sort = "updatedAt",
         };
+
+    /// <summary>
+    /// Every order changed at or after <paramref name="from"/> (epoch ms) but those in <paramref name="readAtFrom"/>, the
+    /// earliest change first. Always the first page: the next step asks from where this one ended, never for page two.
+    /// </summary>
+    public static object ChangedSince(long from, IReadOnlyCollection<string> readAtFrom) =>
+        new
+        {
+            pagination = new { page = 1, limit = PageLimit },
+            updatedAt = new { gte = from },
+            id = Excluding(readAtFrom),
+            sort = "updatedAt",
+        };
+
+    private static object? Excluding(IReadOnlyCollection<string> ids) => ids.Count == 0 ? null : new { nin = ids };
 
     /// <summary>Half-open: [gte, lt). ikas timestamps are epoch milliseconds.</summary>
     public static object OrderedAt(IkasOrderPeriod period) =>

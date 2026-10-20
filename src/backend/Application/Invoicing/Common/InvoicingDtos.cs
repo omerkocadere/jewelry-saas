@@ -160,8 +160,10 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 /// code or ours for it (<see cref="PayFlexAnswer.Code"/>), an attempt that never arrived, or an order that cannot be
 /// invoiced here. Never shown as PayFlex's.
 /// </param>
-/// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it; null when it is not refused, or PayFlex gave none.</param>
+/// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it — held after the refusal, still; null when it is not refused, or PayFlex gave none.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
+/// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
+/// <param name="ClosureOpen">The closure is one the owner answers for and has not dealt with yet — the invoice stands at GİB (<see cref="Invoice.InClosureTab"/>).</param>
 public sealed record InvoiceStateDto(
     int Id,
     InvoicingMode Mode,
@@ -175,7 +177,9 @@ public sealed record InvoiceStateDto(
     InvoiceFiguresDto Figures,
     string? ErrorCode,
     string? PayFlexCode,
-    string? ErrorMessage
+    string? ErrorMessage,
+    OrderClosure? Closure,
+    bool ClosureOpen
 )
 {
     public static InvoiceStateDto From(Invoice invoice) =>
@@ -191,10 +195,14 @@ public sealed record InvoiceStateDto(
             invoice.IssuedAt,
             InvoiceFiguresDto.Of(invoice.Plan),
             invoice.ErrorCode,
-            invoice is { Status: InvoiceStatus.Failed, ErrorCode: { } code } && code != Invoice.NeverArrivedCode
+            // Held after a refusal it was figured, so its total is not nil; held as unissuable, the code is ours.
+            invoice is { Status: InvoiceStatus.Failed or InvoiceStatus.Deferred, Total: > 0, ErrorCode: { } code }
+            && code != Invoice.NeverArrivedCode
                 ? PayFlexCodes.AsGiven(code)
                 : null,
-            invoice.ErrorMessage
+            invoice.ErrorMessage,
+            invoice.ChannelClosure,
+            invoice.InClosureTab
         );
 }
 
@@ -205,6 +213,7 @@ public sealed record InvoiceStateDto(
 /// <param name="InvoiceNumber">The invoice's own number; null until it has one.</param>
 /// <param name="At">When the invoice was issued, or — one that never was — when it was attempted.</param>
 /// <param name="ErrorCode">Why it has no invoice, when it has none.</param>
+/// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
 public sealed record InvoiceListItemDto(
     int Id,
     InvoiceSourceKind Source,
@@ -219,20 +228,19 @@ public sealed record InvoiceListItemDto(
     bool BuyerIsCompany,
     decimal Total,
     DateTimeOffset At,
-    string? ErrorCode
+    string? ErrorCode,
+    OrderClosure? Closure
 );
 
 /// <summary>An invoice's money as the invoice prints it — its lines — and the rule behind it.</summary>
 /// <param name="Scheme">How it is taxed: by the special base of gold or of silver, or on all of it.</param>
 /// <param name="Total">What the customer paid, VAT included — the invoice's total.</param>
 /// <param name="LaborSharePercent">The share of the total that is workmanship. Null on a standard invoice, which has no such split.</param>
-/// <param name="LaborGross">That share: the workmanship line and its VAT. Null on a standard invoice.</param>
 /// <param name="VatPercent">The rate the taxed part carries.</param>
 public sealed record InvoiceFiguresDto(
     TaxScheme Scheme,
     decimal Total,
     decimal? LaborSharePercent,
-    decimal? LaborGross,
     decimal VatPercent,
     decimal Vat,
     IReadOnlyList<InvoiceLineDto> Lines
@@ -245,7 +253,6 @@ public sealed record InvoiceFiguresDto(
             plan.Scheme,
             plan.Total,
             special?.LaborSharePercent,
-            special?.LaborGross,
             plan.VatPercent,
             plan.Vat,
             [.. plan.Lines.Select(InvoiceLineDto.From)]

@@ -14,7 +14,7 @@ import {
   injectModalHistory,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { invoiceTag, isUnresolved } from '@shared/invoicing/invoice-labels';
+import { invoiceTag } from '@shared/invoicing/invoice-labels';
 import { PhonePipe } from '@shared/phone';
 import { LoadError } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
@@ -78,7 +78,17 @@ export class IkasOrderDrawer {
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<string | null>(null);
 
-  /** The order's invoice from KuyumSmart moved — issued, refused, asked after — so the list's row has too. */
+  /**
+   * The server answered a command on the order's invoice — issued, refused, asked after, held, marked, answered for.
+   * Said the moment it answers: what we record moved then, so a list read from our own records (Kesilemeyenler,
+   * İptal / İade, their counts) may ask again at once, without waiting for ikas to be read.
+   */
+  readonly recorded = output<void>();
+
+  /**
+   * The order as read again from ikas after its invoice moved — what the Siparişler row is redrawn from, which our
+   * records alone cannot give it (see {@link readAgain}).
+   */
   readonly changed = output<OrderInvoiceMove>();
 
   protected readonly isOpen = computed(() => this.orderId() !== null);
@@ -108,7 +118,10 @@ export class IkasOrderDrawer {
   );
 
   /** Our invoice for the order: the preview, the issue, and what PayFlex says after. */
-  protected readonly invoicing = injectOrderInvoicing(this.order, () => void this.readAgain());
+  protected readonly invoicing = injectOrderInvoicing(this.order, () => {
+    this.recorded.emit();
+    void this.readAgain();
+  });
 
   /**
    * Reads the order again after its invoice moved, and hands the list what it now says. The list cannot ask
@@ -136,13 +149,6 @@ export class IkasOrderDrawer {
 
   /** Our invoice's state, for the summary — where ikas records none. */
   protected readonly ourInvoiceTag = computed(() => invoiceTag(this.invoicing.invoice(), this.t));
-
-  /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
-  protected readonly issueLabel = computed(() => {
-    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('invoicing.retryIssue');
-    const mode = this.invoicing.preview()?.mode ?? 'Simulation';
-    return this.t(`invoicing.issue.action.${mode}`);
-  });
 
   /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */
   protected readonly tags = computed(() => {

@@ -601,7 +601,109 @@ export class MarketplaceIkasService {
     );
   }
   /**
-   * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.
+   * For "Şimdilik kesme": takes the order off the list without settling it. The automatic run does not try it again; the owner can still issue it by hand.
+   * @summary Hold an ikas order left without an invoice
+   */
+  deferIkasOrderInvoice<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  deferIkasOrderInvoice<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deferIkasOrderInvoice<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deferIkasOrderInvoice<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/defer`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/defer`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice/defer`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * For "Hallettim": the owner answered for the invoice ikas's cancellation or refund left standing — a credit note, or nothing to do. Takes the order off the "İptal / İade" list; the invoice itself is not touched.
+   * @summary Close the cancellation or refund warning of an ikas order
+   */
+  handleIkasOrderClosure<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  handleIkasOrderClosure<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  handleIkasOrderClosure<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  handleIkasOrderClosure<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/closure/handled`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/closure/handled`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice/closure/handled`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * For an order PayFlex refused, one that cannot be invoiced here, or one held: takes it off the list until the mark is taken back. An order ikas closed in part that was never tried here is recorded as such first.
    * @summary Mark an ikas order left without an invoice as invoiced elsewhere
    */
   markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
@@ -650,5 +752,44 @@ export class MarketplaceIkasService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * For a mark made by mistake: the order is back as it was before it — refused or unissuable, on the list again, or held, still off it. Refused while ikas records an invoice on the order.
+   * @summary Take back an ikas order's invoiced-elsewhere mark
+   */
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
 }

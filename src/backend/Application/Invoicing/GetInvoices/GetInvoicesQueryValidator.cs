@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Invoicing;
+
 namespace KuyumSmart.Application.Invoicing.GetInvoices;
 
 public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQuery>
@@ -7,16 +9,26 @@ public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQue
         this.ApplyPagingRules(localizer);
         this.ApplyDateRangeRules(x => x.From, x => x.To, localizer);
 
-        // A status or a source the enum does not hold matches nothing, and an empty list would read as "none" rather
-        // than "asked wrongly".
+        // A status, a source or a kind the enum does not hold matches nothing, and an empty list would read as "none"
+        // rather than "asked wrongly".
         RuleFor(x => x.Status)
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
+            // Issued already reads the sent ones: one way to ask, not two that mean almost the same.
+            .Must(status => status != InvoiceStatus.Sent)
+            .WithMessage(localizer["Validation.Invoicing.Status.UseIssued"])
             .WithName(localizer["PropertyName.Status"]);
 
         RuleFor(x => x.Source)
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
             .WithName(localizer["PropertyName.Source"]);
+
+        RuleFor(x => x.Kind)
+            .IsInEnum()
+            .WithMessage(localizer["Validation.Enum.Invalid"])
+            .WithName(localizer["PropertyName.InvoiceKind"]);
+
+        this.ApplySearchTermRule(Invoice.InvoiceNumberMaxLength, localizer);
     }
 }

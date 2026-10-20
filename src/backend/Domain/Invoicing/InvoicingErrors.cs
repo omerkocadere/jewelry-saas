@@ -165,15 +165,43 @@ public static class InvoicingErrors
         "ikas already records an invoice on this order."
     );
 
+    /// <summary>ikas cancelled or refunded the whole order, or is asked to: there is nothing to invoice.</summary>
     public static readonly Error OrderCancelled = Error.Conflict(
         "Invoicing.Order.Cancelled",
         "A cancelled or refunded order is not invoiced."
     );
 
-    /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
+    /// <summary>
+    /// ikas cancelled or refunded part of the order. The rest still needs its invoice, but not from here: ikas leaves the
+    /// total as it was, and how its shipping and discounts fall on the lines that stand is not ours to guess.
+    /// </summary>
+    public static readonly Error OrderPartlyClosed = Error.Conflict(
+        "Invoicing.Order.PartlyClosed",
+        "Part of this order was cancelled or refunded; the rest is not invoiced from here. Invoice it elsewhere and mark it so."
+    );
+
+    /// <summary>"Invoiced elsewhere" is for an order still without an invoice — refused, unissuable or held — and no other.</summary>
     public static readonly Error NotUnresolved = Error.Conflict(
         "Invoicing.Order.NotUnresolved",
         "Only an order left without an invoice can be marked as invoiced elsewhere."
+    );
+
+    /// <summary>"Şimdilik kesme" is for an order left without an invoice and on the list — refused, or unissuable — and no other.</summary>
+    public static readonly Error NotDeferrable = Error.Conflict(
+        "Invoicing.Order.NotDeferrable",
+        "Only an order left without an invoice can be held."
+    );
+
+    /// <summary>"Hallettim" is for an order ikas cancelled or refunded whose sent invoice is still to be answered for, and no other.</summary>
+    public static readonly Error NoClosureToHandle = Error.Conflict(
+        "Invoicing.Order.NoClosureToHandle",
+        "This order has no cancellation or refund warning to close."
+    );
+
+    /// <summary>Only an order marked as invoiced elsewhere has that mark to take back.</summary>
+    public static readonly Error NotInvoicedElsewhere = Error.Conflict(
+        "Invoicing.Order.NotInvoicedElsewhere",
+        "Only an order marked as invoiced elsewhere can have that mark taken back."
     );
 
     // ─── Counter sales ────────────────────────────────────────────────────────

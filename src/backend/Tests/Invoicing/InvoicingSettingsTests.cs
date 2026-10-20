@@ -186,6 +186,22 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
+    public void TheClosureWatermark_OnlyMovesForward_AndIsIndependentOfTheRun()
+    {
+        var settings = Settings();
+        Assert.Null(settings.ClosuresCheckedUntil);
+
+        settings.AdvanceClosureCheck(Now.AddHours(2));
+        settings.AdvanceClosureCheck(Now.AddHours(1));
+        Assert.Equal(Now.AddHours(2), settings.ClosuresCheckedUntil);
+
+        // Switching automatic invoicing on and off does not touch it.
+        settings.SetAutoIssue(true, Now);
+        settings.SetAutoIssue(false, Now.AddHours(3));
+        Assert.Equal(Now.AddHours(2), settings.ClosuresCheckedUntil);
+    }
+
+    [Fact]
     public void AHalt_IsNewsOnce_SoTheOwnerIsToldOnce()
     {
         var settings = Settings();

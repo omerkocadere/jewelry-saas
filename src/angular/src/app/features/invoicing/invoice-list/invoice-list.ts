@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
   GetInvoicesParams,
+  InvoiceKind,
   InvoiceListItemDto,
   InvoiceSourceKind,
   InvoiceStatus,
@@ -14,7 +15,7 @@ import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
-import { invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
+import { invoiceKindText, invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { datePresetOptions, presetWindow, type ListPreset } from '@shared/utils/date-presets';
@@ -22,26 +23,42 @@ import { labelledOptions } from '@shared/utils/labelled-options';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { IkasOrderDrawer } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from '@shared/marketplace/ikas-order-drawer/linked-order-drawer';
+
+/**
+ * The server's limit on the number box (`Invoice.InvoiceNumberMaxLength`, the width of the number it is matched
+ * against), held here so the box stops at it instead of a 400 that would put the load-error panel in place of the list.
+ */
+const SEARCH_MAX_LENGTH = 32;
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {
   readonly invoice: InvoiceListItemDto;
   readonly tag: InvoiceTag | null;
+  /** e-Arşiv or e-Fatura; null for a sale never sent from here, which has no kind to name. */
+  readonly kind: string | null;
   readonly sourceLabel: string;
 }
 
 /**
  * Faturalar — every invoice the shop's counter and online orders have drawn, newest first. The owner's
  * list: it carries what was invoiced and how far each has come, and the sale it is for is one tap away
- * (a fiş opens the fiş, an order opens its drawer), which is where the invoice itself is read, issued
- * again and downloaded.
+ * (a fiş opens the fiş, an order opens its drawer over this list), which is where the invoice itself is
+ * read, issued again and downloaded.
  *
  * <p>Cards on a phone, a table on a desk — the viewport decides, like the fiş list. The period is the
  * list's tab and not a filter: out of {@link criteria}, so a tap asks at once and "clear" leaves it.</p>
+ *
+ * <p>The number search sits in the panel's header, in reach while it is folded: it is what an owner
+ * looking for one invoice reaches for first. The rest opens with the panel.</p>
  */
 @Component({
   selector: 'app-invoice-list',
@@ -52,8 +69,12 @@ interface InvoiceRow {
     EmptyState,
     FilterPanel,
     FloatLabel,
+    IconField,
+    IkasOrderDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
+    InputIcon,
+    InputText,
     LoadError,
     PageHeader,
     Select,
@@ -78,8 +99,11 @@ export class InvoiceList {
   // A factory, not a constant: `clear` hands its result straight to the model.
   private static defaults() {
     return {
+      /** The end of the invoice's number — its last digits are enough (InvoiceNumberSearch on the server). */
+      search: '',
       status: null as InvoiceStatus | null,
       source: null as InvoiceSourceKind | null,
+      kind: null as InvoiceKind | null,
       from: null as Date | null,
       to: null as Date | null,
     };
@@ -96,7 +120,9 @@ export class InvoiceList {
    */
   protected readonly presetForm = form(this.preset);
 
-  protected readonly filterForm = form(this.criteria);
+  protected readonly filterForm = form(this.criteria, (path) =>
+    maxLength(path.search, SEARCH_MAX_LENGTH),
+  );
 
   protected readonly presetOptions = computed(() =>
     datePresetOptions(['all', 'today', 'week', 'month', 'custom'] as const, this.t),
@@ -104,10 +130,14 @@ export class InvoiceList {
 
   protected readonly isCustom = computed(() => this.preset() === 'custom');
 
+  /**
+   * "Kesildi" once: `Sent` and `Issued` read alike, and choosing `Issued` lists both — the server refuses `Sent`
+   * as a filter, so it is not offered.
+   */
   protected readonly statusOptions = computed(() =>
     labelledOptions(
       this.t,
-      ['Issued', 'Sent', 'Pending', 'Failed', 'Unissuable', 'InvoicedElsewhere'] as const,
+      ['Issued', 'Pending', 'Failed', 'Unissuable', 'Deferred', 'InvoicedElsewhere'] as const,
       'invoicing.status',
     ),
   );
@@ -121,6 +151,10 @@ export class InvoiceList {
     labelledOptions(this.t, ['SaleDocument', 'ChannelOrder'] as const, 'invoices.source'),
   );
 
+  protected readonly kindOptions = computed(() =>
+    labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
+  );
+
   constructor() {
     // Accumulate only on the phone: the cards scroll, the desk table pages.
     this.invoices
@@ -130,8 +164,10 @@ export class InvoiceList {
         clear: () => this.criteria.set(InvoiceList.defaults()),
         params: (f, page): GetInvoicesParams => ({
           ...page,
+          SearchTerm: f.search,
           Status: f.status ?? undefined,
           Source: f.source ?? undefined,
+          Kind: f.kind ?? undefined,
           ...presetWindow(this.preset(), f.from, f.to),
         }),
         // Suppressed because the template shows the failure inline with its retry — otherwise one
@@ -144,18 +180,28 @@ export class InvoiceList {
     this.invoices.visibleItems().map((invoice) => ({
       invoice,
       tag: invoiceTag(invoice, this.t),
+      kind: invoiceKindText(invoice, this.t),
       sourceLabel: this.t(`invoices.source.${invoice.source}`),
     })),
   );
 
-  /** A fiş opens on its own screen; an online order opens in its drawer on the order list. */
+  /**
+   * `?order=` — an order to open as the page opens, bound by the router (`withComponentInputBinding`), as
+   * on the order list.
+   */
+  readonly order = input<string>();
+
+  protected readonly drawer = linkedOrderDrawer(this.order);
+
+  /**
+   * A fiş opens on its own screen; an online order opens in its drawer, over this list. The drawer reads
+   * from ikas only once an order is opened, so a shop without the Marketplace module never asks it.
+   */
   protected open({ invoice }: InvoiceRow): void {
     if (invoice.saleDocumentId !== null && invoice.saleDocumentId !== undefined) {
       void this.router.navigate(['/sales', invoice.saleDocumentId]);
     } else {
-      void this.router.navigate(['/marketplace/ikas'], {
-        queryParams: { order: invoice.externalOrderId },
-      });
+      this.drawer.openOrderId.set(invoice.externalOrderId ?? null);
     }
   }
 }
