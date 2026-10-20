@@ -15,7 +15,6 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
-  hasOpenClosure,
   isPartlyClosed,
   isUnresolved,
   mayBeIssued,
@@ -230,7 +229,7 @@ export function injectOrderInvoicing(
     // the answer — a 409 means it was handled from another tab, which the drawer should then say.
     handleClosure(): void {
       const current = order();
-      if (!current || handlingClosure() || !hasOpenClosure(invoice())) return;
+      if (!current || handlingClosure() || !invoice()?.closureOpen) return;
 
       void runBusy(handlingClosure, () =>
         lastValueFrom(api.handleIkasOrderClosure(current.id)).finally(changed),

@@ -112,7 +112,8 @@ describe('UnresolvedInvoices', () => {
     fixture.detectChanges();
     await flush();
 
-    const filters = (fixture.componentInstance as unknown as { filterForm: Filters }).filterForm;
+    const filters = (fixture.componentInstance as unknown as { query: { form: Filters } }).query
+      .form;
     const el = fixture.nativeElement as HTMLElement;
     const clear = async () => {
       (el.querySelector('[aria-label="common.clearFilters"]') as HTMLElement).click();
@@ -129,7 +130,7 @@ describe('UnresolvedInvoices', () => {
     expect(asked[0].Status).toBeUndefined();
     expect(asked[0].From).toBeUndefined();
     expect(asked[0].To).toBeUndefined();
-    expect(asked[0].Search).toBeUndefined();
+    expect(asked[0].SearchTerm).toBeUndefined();
   });
 
   it('sends a picked status, and drops it on clear', async () => {
@@ -179,10 +180,10 @@ describe('UnresolvedInvoices', () => {
       await flush(100);
     }
     await settle();
-    expect(asked.slice(1)).toEqual([expect.objectContaining({ Search: '104' })]);
+    expect(asked.slice(1)).toEqual([expect.objectContaining({ SearchTerm: '104' })]);
 
     await clear();
-    expect(asked.at(-1)!.Search).toBeUndefined();
+    expect(asked.at(-1)!.SearchTerm).toBeUndefined();
   });
 
   it('lists the orders in a table on a desk — number, status and why', async () => {

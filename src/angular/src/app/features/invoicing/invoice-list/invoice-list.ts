@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
@@ -31,6 +31,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/linked-order-drawer';
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {
@@ -182,8 +183,7 @@ export class InvoiceList {
    */
   readonly order = input<string>();
 
-  /** The order open in its drawer — the linked one first, whatever is tapped after. */
-  protected readonly openOrderId = linkedSignal<string | null>(() => this.order() ?? null);
+  protected readonly drawer = linkedOrderDrawer(this.order);
 
   /**
    * A fiş opens on its own screen; an online order opens in its drawer, over this list. The drawer reads
@@ -193,22 +193,7 @@ export class InvoiceList {
     if (invoice.saleDocumentId !== null && invoice.saleDocumentId !== undefined) {
       void this.router.navigate(['/sales', invoice.saleDocumentId]);
     } else {
-      this.openOrderId.set(invoice.externalOrderId ?? null);
-    }
-  }
-
-  /**
-   * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
-   * order again — a router input that does not change would leave the drawer shut.
-   */
-  protected drawerMoved(orderId: string | null): void {
-    this.openOrderId.set(orderId);
-    if (orderId === null && this.order()) {
-      void this.router.navigate([], {
-        queryParams: { order: null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
+      this.drawer.openOrderId.set(invoice.externalOrderId ?? null);
     }
   }
 }

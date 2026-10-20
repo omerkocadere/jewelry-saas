@@ -7,12 +7,11 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetClosedOrderInvoices;
 /// <summary>
 /// The shop's online orders that ikas cancelled or refunded, all or in part, after their invoice was sent — each still
 /// standing at GİB until the owner answers for it (a credit note, or nothing) and presses "Hallettim". Newest closure first.
+/// <see cref="QueryParamsBase.SearchTerm"/> is the start of an order's number, as the shop reads it.
 /// </summary>
 /// <remarks>
-/// Read from our own records, which is where the closure was noticed (<see cref="Invoice.RecordClosure"/>). The rows are
-/// the ones <see cref="Invoice.InClosureTab"/> says are in the tab, written out as columns because EF cannot translate
-/// the property — and as literals, so the table's filtered index answers the read
-/// (<c>IX_Invoices_TenantId_Mode_UnhandledClosures</c>).
+/// Read from our own records, which is where the closure was noticed (<see cref="Invoice.RecordClosure"/>): the rows
+/// <see cref="InvoiceQueries.InClosureTab"/> reads.
 /// </remarks>
 public sealed record GetClosedOrderInvoicesQuery
     : QueryParamsBase,
@@ -27,9 +26,6 @@ public sealed record GetClosedOrderInvoicesQuery
 
     /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
     public DateOnly? To { get; init; }
-
-    /// <summary>The start of an order's number, as the shop reads it.</summary>
-    public string? Search { get; init; }
 }
 
 internal sealed class GetClosedOrderInvoicesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -52,23 +48,17 @@ internal sealed class GetClosedOrderInvoicesQueryHandler(IApplicationDbContext c
         return await context
             .Invoices.AsNoTracking()
             .OnePerSaleIn(mode)
-            .Where(i => i.ExternalOrderId != null)
-            .Where(i =>
-                i.ChannelClosure != null
-                && i.ClosureHandledAt == null
-                && (i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued)
-            )
+            .InClosureTab()
             .WhereIf(request.Closure, i => i.ChannelClosure == request.Closure!.Value)
             .WhereIf(fromUtc, i => i.ChannelClosedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.ChannelClosedAt < toExclusiveUtc!.Value)
-            .WithNumberStartingWith(request.Search)
+            .WithNumberStartingWith(request.SearchTerm)
             .OrderByDescending(i => i.ChannelClosedAt)
             .ThenByDescending(i => i.Id)
             .Select(i => new ClosedOrderInvoiceDto(
                 i.Id,
                 i.ExternalOrderId!,
                 i.SourceNumber,
-                i.Status,
                 i.InvoiceNumber,
                 i.ChannelClosure!.Value,
                 i.ChannelClosedAt!.Value,

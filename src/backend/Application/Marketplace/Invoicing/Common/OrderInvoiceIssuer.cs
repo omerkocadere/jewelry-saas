@@ -11,7 +11,12 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// store, figured under the shop's settings, and handed to the issuer.
 /// </summary>
 /// <remarks>The shop is always named, never read from a session: the automatic run has none.</remarks>
-public sealed class OrderInvoiceIssuer(InvoiceIssuer issuer, IIkasClient ikas, IkasCredentialsReader ikasCredentials)
+public sealed class OrderInvoiceIssuer(
+    InvoiceIssuer issuer,
+    IIkasClient ikas,
+    IkasCredentialsReader ikasCredentials,
+    IApplicationDbContext context
+)
 {
     /// <summary>The order as its invoice reads it, from the shop's ikas store as it is now.</summary>
     public async Task<Result<IkasInvoiceSource>> ReadOrderAsync(int tenantId, string orderId, CancellationToken cancellationToken)
@@ -25,6 +30,37 @@ public sealed class OrderInvoiceIssuer(InvoiceIssuer issuer, IIkasClient ikas, I
     /// <summary>The order's invoice in <paramref name="mode"/>, tracked — or null.</summary>
     public Task<Invoice?> FindAsync(int tenantId, string orderId, InvoicingMode mode, CancellationToken cancellationToken) =>
         issuer.FindForOrderAsync(tenantId, MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
+
+    /// <summary>The order's invoice in the shop's current mode, tracked — or null. For the owner's commands on it.</summary>
+    public async Task<Invoice?> FindInShopModeAsync(int tenantId, string orderId, CancellationToken cancellationToken)
+    {
+        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
+        return await FindAsync(tenantId, orderId, mode, cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves the owner's change to <paramref name="invoice"/> and answers with its state — or with
+    /// <paramref name="refused"/>, the error the command's own check gives, when the row moved between the read and the
+    /// write: the same press from another tab, or the run or the closure check changing it meanwhile. A read a moment
+    /// later would have refused the change the same way.
+    /// </summary>
+    public async Task<Result<InvoiceStateDto>> SaveChangeAsync(
+        Invoice invoice,
+        Error refused,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<InvoiceStateDto>(refused);
+        }
+
+        return InvoiceStateDto.From(invoice);
+    }
 
     /// <summary>Invoices <paramref name="order"/> in the shop's mode (<see cref="InvoiceIssuer.IssueAsync"/>).</summary>
     public Task<Result<Invoice>> IssueAsync(

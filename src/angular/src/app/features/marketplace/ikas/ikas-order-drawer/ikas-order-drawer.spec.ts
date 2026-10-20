@@ -20,7 +20,7 @@ const order = {
     status: 'Issued',
     mode: 'PayFlexLive',
     closure: 'PartiallyRefunded',
-    closureHandledAt: null,
+    closureOpen: true,
   },
 } as unknown as IkasOrderDetailDto;
 

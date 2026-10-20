@@ -162,23 +162,18 @@ public sealed class OrderClosureCheck(
     private async Task WarnAsync(int tenantId, InvoicingMode mode, CancellationToken cancellationToken)
     {
         // One row for each order, chosen among all the shop's before narrowing: an order invoiced in test and later for
-        // real tells of its real invoice alone, even once that one was told. Then the columns behind NeedsClosureWarning,
-        // which EF cannot read off the property — asked again of each row.
+        // real tells of its real invoice alone, even once that one was told. Then those still in the closure tab and not
+        // told yet — which Invoice.NeedsClosureWarning says of each.
         var untold = await context
             .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(i => i.TenantId == tenantId)
             .OnePerSaleIn(mode)
-            .Where(i =>
-                i.ExternalOrderId != null
-                && i.ChannelClosure != null
-                && i.ClosureNotifiedAt == null
-                && i.ClosureHandledAt == null
-                && (i.Status == InvoiceStatus.Sent || i.Status == InvoiceStatus.Issued)
-            )
+            .InClosureTab()
+            .Where(i => i.ClosureNotifiedAt == null)
             .OrderBy(i => i.Id)
             .ToListAsync(cancellationToken);
 
-        foreach (var invoice in untold.Where(i => i.NeedsClosureWarning))
+        foreach (var invoice in untold)
         {
             // Marked first: the notifier's save carries the mark with the notification, one transaction for the two.
             // A shop with no owner account writes no notification and saves nothing; the mark goes with the turn's next

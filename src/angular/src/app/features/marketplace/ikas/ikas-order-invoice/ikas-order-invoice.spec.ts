@@ -33,7 +33,7 @@ function invoice(status: InvoiceStatus, over: Partial<InvoiceStateDto> = {}): In
     payFlexCode: null,
     errorMessage: null,
     closure: null,
-    closureHandledAt: null,
+    closureOpen: false,
     ...over,
   };
 }
@@ -157,7 +157,10 @@ describe('IkasOrderInvoice', () => {
   });
 
   it('warns the owner of an issued invoice whose order was closed, and lets them say it is dealt with', () => {
-    const { invoicing, button, text } = render('Issued', true, false, { closure: 'Refunded' });
+    const { invoicing, button, text } = render('Issued', true, false, {
+      closure: 'Refunded',
+      closureOpen: true,
+    });
 
     expect(text()).toContain('invoicing.closure.warning');
     button('invoicing.closure.handle')?.click();
@@ -165,24 +168,17 @@ describe('IkasOrderInvoice', () => {
     expect(invoicing.handleClosure).toHaveBeenCalledOnce();
   });
 
-  it('warns of a closure only until it is handled, and never about a closure on an invoice that does not stand', () => {
-    const handled = render('Issued', true, false, {
-      closure: 'Cancelled',
-      closureHandledAt: '2026-10-20T10:00:00Z',
-    });
+  it('warns of a closure only while the server says it is open — not once it is handled', () => {
+    const handled = render('Issued', true, false, { closure: 'Cancelled', closureOpen: false });
     expect(handled.text()).not.toContain('invoicing.closure.warning');
     expect(handled.button('invoicing.closure.handle')).toBeNull();
-
-    const refused = render('Failed', true, false, { closure: 'Cancelled' });
-    expect(refused.text()).not.toContain('invoicing.closure.warning');
-    expect(refused.button('invoicing.closure.handle')).toBeNull();
   });
 
   it('shows a shop assistant neither the hold, the warning nor its button', () => {
     const failed = render('Failed', false);
     expect(failed.button('invoicing.defer.button')).toBeNull();
 
-    const closed = render('Issued', false, false, { closure: 'Refunded' });
+    const closed = render('Issued', false, false, { closure: 'Refunded', closureOpen: true });
     expect(closed.text()).not.toContain('invoicing.closure.warning');
     expect(closed.button('invoicing.closure.handle')).toBeNull();
   });

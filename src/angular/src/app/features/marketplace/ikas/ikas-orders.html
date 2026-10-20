@@ -134,9 +134,9 @@
       />
     }
     @if (view() === 'unresolved') {
-      <app-unresolved-invoices (opened)="openOrderId.set($event)" />
+      <app-unresolved-invoices (opened)="drawer.openOrderId.set($event)" />
     } @else if (view() === 'closed') {
-      <app-closed-invoices (opened)="openOrderId.set($event)" (handled)="closureHandled()" />
+      <app-closed-invoices (opened)="drawer.openOrderId.set($event)" (handled)="closureHandled()" />
     } @else {
       <!-- On a phone only the search box stays out while the panel is folded — every line spent on
            filters is an order not shown — and the period moves inside, its name kept beside the count.
@@ -255,7 +255,7 @@
                 <button
                   type="button"
                   class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left"
-                  (click)="openOrderId.set(order.id)"
+                  (click)="drawer.openOrderId.set(order.id)"
                 >
                   <span class="flex min-w-0 items-baseline gap-2">
                     <span class="text-muted-color shrink-0 text-sm tabular-nums"
@@ -392,8 +392,8 @@
               <tr
                 class="cursor-pointer"
                 tabindex="0"
-                (click)="openOrderId.set(order.id)"
-                (keydown.enter)="openOrderId.set(order.id)"
+                (click)="drawer.openOrderId.set(order.id)"
+                (keydown.enter)="drawer.openOrderId.set(order.id)"
               >
                 <td class="font-medium whitespace-nowrap tabular-nums">#{{ order.orderNumber }}</td>
                 <td class="whitespace-nowrap tabular-nums">
@@ -571,8 +571,8 @@
 <!-- An invoice issued or settled in the drawer moves its row here too; the page stays where it was. Our own
      lists move as soon as the server answers, the order's row once the drawer has read it back from ikas. -->
 <app-ikas-order-drawer
-  [orderId]="openOrderId()"
-  (orderIdChange)="drawerMoved($event)"
+  [orderId]="drawer.openOrderId()"
+  (orderIdChange)="drawer.moved($event)"
   (recorded)="invoiceRecorded()"
   (changed)="invoiceMoved($event)"
 />

@@ -7,9 +7,9 @@ import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import {
+  closureWhat,
   invoiceKindText,
   invoiceTag,
-  hasOpenClosure,
   isFigured,
   isNeverArrived,
   isPartlyClosed,
@@ -77,9 +77,9 @@ export class InvoiceState {
    */
   protected readonly closureWarning = computed(() => {
     const invoice = this.invoice();
-    return this.canAct() && hasOpenClosure(invoice) && invoice.closure
+    return this.canAct() && invoice.closureOpen && invoice.closure
       ? this.t(`invoicing.closure.warning.${invoice.mode}`, {
-          what: this.t(`invoicing.closure.what.${invoice.closure}`),
+          what: closureWhat(invoice.closure, this.t),
         })
       : null;
   });
@@ -90,7 +90,7 @@ export class InvoiceState {
    */
   protected readonly noInvoiceNeeded = computed(() => {
     const invoice = this.invoice();
-    return needsNoInvoice(invoice) ? this.t(`invoicing.closure.what.${invoice.closure}`) : null;
+    return needsNoInvoice(invoice) ? closureWhat(invoice.closure, this.t) : null;
   });
 
   /**
@@ -103,9 +103,7 @@ export class InvoiceState {
     if (!isPartlyClosed(invoice)) return null;
 
     return invoice.closure
-      ? this.t('invoicing.help.partlyClosed', {
-          what: this.t(`invoicing.closure.what.${invoice.closure}`),
-        })
+      ? this.t('invoicing.help.partlyClosed', { what: closureWhat(invoice.closure, this.t) })
       : this.t('invoicing.help.Unissuable.partlyClosed');
   });
 

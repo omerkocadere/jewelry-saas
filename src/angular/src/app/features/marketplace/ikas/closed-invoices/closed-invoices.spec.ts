@@ -16,7 +16,6 @@ const REFUNDED: ClosedOrderInvoiceDto = {
   id: 21,
   orderId: 'o-1045',
   orderNumber: '1045',
-  status: 'Issued',
   invoiceNumber: 'KGA2026000000001',
   closure: 'Refunded',
   noticedAt: '2026-09-30T08:15:00Z',
@@ -97,9 +96,9 @@ describe('ClosedInvoices', () => {
     await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
     const fixture = TestBed.createComponent(ClosedInvoices);
     const opened: string[] = [];
-    const told: string[] = [];
+    const told: true[] = [];
     fixture.componentInstance.opened.subscribe((id) => opened.push(id));
-    fixture.componentInstance.handled.subscribe((id) => told.push(id));
+    fixture.componentInstance.handled.subscribe(() => told.push(true));
     const flush = async (ms = 0) => {
       await vi.advanceTimersByTimeAsync(ms);
       fixture.detectChanges();
@@ -107,7 +106,8 @@ describe('ClosedInvoices', () => {
     fixture.detectChanges();
     await flush();
 
-    const filters = (fixture.componentInstance as unknown as { filterForm: Filters }).filterForm;
+    const filters = (fixture.componentInstance as unknown as { query: { form: Filters } }).query
+      .form;
     const el = fixture.nativeElement as HTMLElement;
     const clear = async () => {
       (el.querySelector('[aria-label="common.clearFilters"]') as HTMLElement).click();
@@ -123,7 +123,7 @@ describe('ClosedInvoices', () => {
     expect(asked[0]).toMatchObject({ PageNumber: 1 });
     expect(asked[0].Closure).toBeUndefined();
     expect(asked[0].From).toBeUndefined();
-    expect(asked[0].Search).toBeUndefined();
+    expect(asked[0].SearchTerm).toBeUndefined();
   });
 
   it('sends a picked kind, a period and a number, and clear drops the kind and the number', async () => {
@@ -138,14 +138,14 @@ describe('ClosedInvoices', () => {
     await settle();
     expect(asked.at(-1)).toMatchObject({
       Closure: 'PartiallyCancelled',
-      Search: '10',
+      SearchTerm: '10',
       From: '2026-09-28',
     });
 
     // The period is the list's tab, not a filter: clear leaves it.
     await clear();
     expect(asked.at(-1)!.Closure).toBeUndefined();
-    expect(asked.at(-1)!.Search).toBeUndefined();
+    expect(asked.at(-1)!.SearchTerm).toBeUndefined();
     expect(asked.at(-1)).toMatchObject({ From: '2026-09-28' });
   });
 
@@ -195,7 +195,7 @@ describe('ClosedInvoices', () => {
 
       expect(handled).toEqual(['o-1046']);
       expect(asked.length).toBe(before + 1);
-      expect(told).toEqual(['o-1046']);
+      expect(told).toHaveLength(1);
       expect(opened).toEqual([]);
     },
   );

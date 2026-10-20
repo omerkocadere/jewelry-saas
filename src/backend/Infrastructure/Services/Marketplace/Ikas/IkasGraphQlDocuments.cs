@@ -70,7 +70,6 @@ internal static class IkasGraphQlDocuments
             orderPaymentStatus: $orderPaymentStatus
             sort: $sort
           ) {
-            count
             data {
               id
               updatedAt
@@ -102,7 +101,6 @@ internal static class IkasGraphQlDocuments
             id: $id
             sort: $sort
           ) {
-            count
             data {
               id
               updatedAt

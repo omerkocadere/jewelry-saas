@@ -86,6 +86,14 @@ export function periodWindow({ preset, range }: ListPeriod): { From?: string; To
   return presetWindow(preset, range?.[0], range?.[1]);
 }
 
+/** What both endpoints are asked besides the list's own kind: the period's days and the number's start. */
+export function orderInvoiceParams(
+  period: ListPeriod,
+  search: string | undefined,
+): { From?: string; To?: string; SearchTerm?: string } {
+  return { ...periodWindow(period), SearchTerm: search?.trim() || undefined };
+}
+
 /**
  * The period in words — beside the record count on a phone, where the picker lives inside the folded panel.
  * Read off the applied period, so a half-picked range never names days not asked for.

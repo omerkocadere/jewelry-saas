@@ -3,7 +3,6 @@ import type { IkasOrderDetailDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { InvoiceFigures } from '@shared/invoicing/invoice-figures/invoice-figures';
 import {
-  hasOpenClosure,
   invoicingModeTag,
   isUnresolved,
   mayBeIssued,
@@ -68,7 +67,7 @@ export class IkasOrderInvoice {
 
   /** The order was cancelled or refunded in ikas after its invoice was issued: the owner says when it is dealt with. */
   protected readonly canHandleClosure = computed(
-    () => this.invoicing().isOwner() && hasOpenClosure(this.invoice()),
+    () => this.invoicing().isOwner() && !!this.invoice()?.closureOpen,
   );
 
   /** Any button of the order's own for the invoice card's row of actions. */

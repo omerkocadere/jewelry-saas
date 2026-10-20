@@ -19,7 +19,10 @@ import { Card } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { OrderInvoiceFilterPanel } from '../order-invoice-filters/order-invoice-filter-panel';
-import { orderInvoiceQuery, periodWindow } from '../order-invoice-filters/order-invoice-query';
+import {
+  orderInvoiceParams,
+  orderInvoiceQuery,
+} from '../order-invoice-filters/order-invoice-query';
 
 /** The two ways an order is left without an invoice — the statuses the list is narrowed by. */
 type UnresolvedStatus = Extract<InvoiceStatus, 'Failed' | 'Unissuable'>;
@@ -71,8 +74,6 @@ export class UnresolvedInvoices {
   readonly opened = output<string>();
 
   protected readonly query = orderInvoiceQuery<UnresolvedStatus>();
-  /** The form, by the name the panel's fields are driven by. */
-  protected readonly filterForm = this.query.form;
 
   protected readonly statusOptions = computed(() =>
     labelledOptions(this.t, ['Failed', 'Unissuable'] as const, 'invoicing.status'),
@@ -88,9 +89,8 @@ export class UnresolvedInvoices {
         clear: this.query.clear,
         params: (f, page): GetUnresolvedOrderInvoicesParams => ({
           ...page,
-          ...periodWindow(this.query.period()),
+          ...orderInvoiceParams(this.query.period(), f.search),
           Status: f.kind,
-          Search: f.search?.trim() || undefined,
         }),
         // Suppressed: the list draws its own failure — a load error with a retry.
         fetch: (params) => this.api.getUnresolvedOrderInvoices(params, suppressErrors()),
@@ -110,7 +110,7 @@ export class UnresolvedInvoices {
    * the phone scrolled to keeps the rows above it, its retry below them.
    */
   protected readonly failure = computed(() =>
-    this.list.status() === 'error' && !this.list.loadMoreError()
+    this.list.viewFailed()
       ? problemMessage(this.list.error(), this.t('invoicing.unresolved.loadFailed'))
       : null,
   );

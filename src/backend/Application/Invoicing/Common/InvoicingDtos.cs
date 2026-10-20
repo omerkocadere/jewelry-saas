@@ -163,7 +163,7 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 /// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it; null when it is not refused, or PayFlex gave none.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
 /// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
-/// <param name="ClosureHandledAt">When the owner marked that closure as dealt with; null until then.</param>
+/// <param name="ClosureOpen">The closure is one the owner answers for and has not dealt with yet — the invoice stands at GİB (<see cref="Invoice.InClosureTab"/>).</param>
 public sealed record InvoiceStateDto(
     int Id,
     InvoicingMode Mode,
@@ -179,7 +179,7 @@ public sealed record InvoiceStateDto(
     string? PayFlexCode,
     string? ErrorMessage,
     OrderClosure? Closure,
-    DateTimeOffset? ClosureHandledAt
+    bool ClosureOpen
 )
 {
     public static InvoiceStateDto From(Invoice invoice) =>
@@ -200,7 +200,7 @@ public sealed record InvoiceStateDto(
                 : null,
             invoice.ErrorMessage,
             invoice.ChannelClosure,
-            invoice.ClosureHandledAt
+            invoice.InClosureTab
         );
 }
 

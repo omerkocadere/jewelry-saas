@@ -5,14 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { InvoiceStatus } from './invoiceStatus';
 import type { OrderClosure } from './orderClosure';
 
 export interface ClosedOrderInvoiceDto {
   id: number;
   orderId: string;
   orderNumber: string;
-  status: InvoiceStatus;
   /** @nullable */
   invoiceNumber: string | null;
   closure: OrderClosure;

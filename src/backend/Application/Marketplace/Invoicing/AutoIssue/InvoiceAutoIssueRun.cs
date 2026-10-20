@@ -199,9 +199,12 @@ public sealed class InvoiceAutoIssueRun(
         // After the settling, so an invoice just found delivered is warned of in this turn; whatever the settling met,
         // because it asks ikas alone while the settling asks PayFlex; before the issuing, which only a shop that switched
         // it on has, while every shop with an invoice standing has to hear of its order closing.
+        // A plan without the online orders has nothing of ikas's to watch, nor to invoice.
         var subscription = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
-        if (subscription.EffectiveModules().Contains(TenantModules.Marketplace))
-            await closures.RunAsync(tenantId, settings, cancellationToken);
+        if (!subscription.EffectiveModules().Contains(TenantModules.Marketplace))
+            return;
+
+        await closures.RunAsync(tenantId, settings, cancellationToken);
 
         // PayFlex not answering the questions will not answer the sends either.
         if (!settled)
@@ -508,13 +511,10 @@ public sealed class InvoiceAutoIssueRun(
 
     private static Next NextAfter(Error error) => AfterOrderFailure.GetValueOrDefault(error.Code, Next.Stop);
 
-    /// <summary>The shop's plan has the online orders, its subscription lets it act, and this server allows its mode.</summary>
+    /// <summary>The shop's subscription lets it act, and this server allows its mode.</summary>
     private bool MayAct(int tenantId, InvoicingSettings settings, SubscriptionStatusDto subscription)
     {
-        if (
-            subscription.EffectiveAccessLevel() != AccessLevel.Full
-            || !subscription.EffectiveModules().Contains(TenantModules.Marketplace)
-        )
+        if (subscription.EffectiveAccessLevel() != AccessLevel.Full)
             return false;
 
         if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true })

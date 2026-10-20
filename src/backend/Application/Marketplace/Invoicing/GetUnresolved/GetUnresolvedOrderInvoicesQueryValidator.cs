@@ -18,6 +18,6 @@ public sealed class GetUnresolvedOrderInvoicesQueryValidator : AbstractValidator
             .WithMessage(localizer["Validation.Invoicing.Status.UnresolvedOnly"])
             .WithName(localizer["PropertyName.Status"]);
 
-        RuleFor(x => x.Search).OrderNumberSearch(localizer);
+        this.ApplySearchTermRule(OrderInvoiceListFilters.SearchMaxLength, localizer);
     }
 }

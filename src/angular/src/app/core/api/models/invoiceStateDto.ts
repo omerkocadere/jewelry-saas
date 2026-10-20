@@ -33,6 +33,5 @@ export interface InvoiceStateDto {
   /** @nullable */
   errorMessage: string | null;
   closure: null | OrderClosure;
-  /** @nullable */
-  closureHandledAt: string | null;
+  closureOpen: boolean;
 }

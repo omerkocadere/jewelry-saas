@@ -11,7 +11,6 @@ export type GetClosedOrderInvoicesParams = {
   Closure?: OrderClosure;
   From?: string;
   To?: string;
-  Search?: string;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

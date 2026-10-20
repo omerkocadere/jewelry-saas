@@ -120,7 +120,7 @@ export function invoiceTag(
  */
 export function isFigured(
   status: InvoiceStatus | null | undefined,
-  carriesFigures = true,
+  carriesFigures: boolean,
 ): boolean {
   if (status === 'Deferred') return carriesFigures;
   return !!status && status !== 'Unissuable' && status !== 'InvoicedElsewhere';
@@ -210,22 +210,9 @@ export function closureText(closure: OrderClosure, t: TranslateFn): string {
   return t(`invoicing.closure.${closure}`);
 }
 
-/**
- * The channel closed an order whose invoice stands and the owner has not yet said it is dealt with — the
- * invoice exists at PayFlex, so a cancellation or refund may want a document the shop writes by hand.
- */
-export function hasOpenClosure(
-  invoice: {
-    status: InvoiceStatus | null;
-    closure?: OrderClosure | null;
-    closureHandledAt?: string | null;
-  } | null,
-): boolean {
-  return (
-    !!invoice?.closure &&
-    !invoice.closureHandledAt &&
-    (invoice.status === 'Issued' || invoice.status === 'Sent')
-  );
+/** What the channel did to the order, as a sentence's middle — "the order was refunded in part". */
+export function closureWhat(closure: OrderClosure, t: TranslateFn): string {
+  return t(`invoicing.closure.what.${closure}`);
 }
 
 /**
@@ -274,6 +261,8 @@ export interface FigureRow {
   /** The share the split was made by, on the workmanship line of a split invoice; null on every other row. */
   readonly note: string | null;
   readonly rate: string;
+  /** What the line comes to: its amount and its VAT. */
+  readonly gross: number;
 }
 
 /**
@@ -313,6 +302,7 @@ export function figureRows(
         ? t(noteKey, { percent: percentText(share, locale) })
         : null,
     rate: percentText(line.vatPercent, locale),
+    gross: line.amount + line.vat,
   }));
 }
 

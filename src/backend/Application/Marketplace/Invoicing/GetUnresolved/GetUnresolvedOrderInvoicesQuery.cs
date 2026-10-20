@@ -9,6 +9,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 /// newest attempt first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really invoiced
 /// while the shop was live is not left without one, whatever became of it in the demo or in test. An order the channel
 /// cancelled or refunded in full is not left without one either: it needs no invoice any more.
+/// <see cref="QueryParamsBase.SearchTerm"/> is the start of an order's number, as the shop reads it.
 /// </summary>
 public sealed record GetUnresolvedOrderInvoicesQuery
     : QueryParamsBase,
@@ -23,9 +24,6 @@ public sealed record GetUnresolvedOrderInvoicesQuery
 
     /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
     public DateOnly? To { get; init; }
-
-    /// <summary>The start of an order's number, as the shop reads it.</summary>
-    public string? Search { get; init; }
 }
 
 internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -55,7 +53,7 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
             // day GetInvoicesQuery files an attempt under, too.
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
-            .WithNumberStartingWith(request.Search)
+            .WithNumberStartingWith(request.SearchTerm)
             // The channel cancelled or refunded the whole order: there is nothing left to invoice, so it needs no answer.
             // An order closed in part still has lines that stand, and stays.
             .Where(i => i.ChannelClosure == null || !OrderClosures.Full.Contains(i.ChannelClosure.Value))

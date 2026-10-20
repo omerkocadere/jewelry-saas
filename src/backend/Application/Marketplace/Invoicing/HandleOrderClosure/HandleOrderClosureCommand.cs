@@ -12,7 +12,6 @@ public sealed record HandleOrderClosureCommand(string OrderId) : ICommand<Invoic
 
 internal sealed class HandleOrderClosureCommandHandler(
     OrderInvoiceIssuer orders,
-    IApplicationDbContext context,
     ICurrentUser currentUser,
     TimeProvider timeProvider
 ) : ICommandHandler<HandleOrderClosureCommand, InvoiceStateDto>
@@ -22,27 +21,14 @@ internal sealed class HandleOrderClosureCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var tenantId = currentUser.TenantId!.Value;
-        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
-
-        var invoice = await orders.FindAsync(tenantId, request.OrderId, mode, cancellationToken);
+        var invoice = await orders.FindInShopModeAsync(currentUser.TenantId!.Value, request.OrderId, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (!invoice.InClosureTab)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NoClosureToHandle);
 
         invoice.MarkClosureHandled(timeProvider.GetUtcNow());
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // The row moved between our read and our write — a second press from another tab, or the channel closing the
-            // order afresh, which starts the closure over. Either way a read a moment later would not list this closure.
-            return Result.Failure<InvoiceStateDto>(InvoicingErrors.NoClosureToHandle);
-        }
-
-        return InvoiceStateDto.From(invoice);
+        // A row that moved meanwhile may be the channel closing the order afresh, which starts the closure over.
+        return await orders.SaveChangeAsync(invoice, InvoicingErrors.NoClosureToHandle, cancellationToken);
     }
 }

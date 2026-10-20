@@ -50,7 +50,7 @@ function invoice(over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
     payFlexCode: null,
     errorMessage: null,
     closure: null,
-    closureHandledAt: null,
+    closureOpen: false,
     ...over,
   };
 }
@@ -144,23 +144,22 @@ describe('InvoiceState', () => {
   });
 
   it('warns whoever may act that ikas closed an order whose invoice stands — until it is dealt with', () => {
-    const open = render({ status: 'Issued', closure: 'PartiallyRefunded' });
+    const open = render({ status: 'Issued', closure: 'PartiallyRefunded', closureOpen: true });
     expect(open.el.textContent).toContain('invoicing.closure.warning');
 
-    const handled = render({
-      status: 'Issued',
-      closure: 'PartiallyRefunded',
-      closureHandledAt: '2026-10-20T10:00:00Z',
-    });
+    const handled = render({ status: 'Issued', closure: 'PartiallyRefunded', closureOpen: false });
     expect(handled.el.textContent).not.toContain('invoicing.closure.warning');
 
-    const reader = render({ status: 'Issued', closure: 'PartiallyRefunded' }, false);
+    const reader = render(
+      { status: 'Issued', closure: 'PartiallyRefunded', closureOpen: true },
+      false,
+    );
     expect(reader.el.textContent).not.toContain('invoicing.closure.warning');
   });
 
   it("sends only a live invoice's closure to the accountant — a demo or test one GİB never received", () => {
     for (const mode of ['PayFlexLive', 'PayFlexTest', 'Simulation'] as const) {
-      const { el } = render({ mode, status: 'Issued', closure: 'Refunded' });
+      const { el } = render({ mode, status: 'Issued', closure: 'Refunded', closureOpen: true });
 
       expect(el.textContent).toContain(`invoicing.closure.warning.${mode}`);
       for (const other of ['PayFlexLive', 'PayFlexTest', 'Simulation'].filter((m) => m !== mode)) {

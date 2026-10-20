@@ -151,9 +151,7 @@ export class StockPurchaseList {
    * A page that failed and took the view with it: the phone's first page, or any page of the desk's
    * table. A page the phone scrolled to keeps the rows above it, and its retry is in the footer.
    */
-  protected readonly loadFailed = computed(
-    () => this.table.status() === 'error' && !this.table.loadMoreError(),
-  );
+  protected readonly loadFailed = this.table.viewFailed;
 
   /** Loaded and holding nothing — as opposed to still loading, or failed. */
   protected readonly isEmpty = computed(() => this.table.hasValue() && this.table.isEmpty());

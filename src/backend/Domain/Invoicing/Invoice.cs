@@ -456,23 +456,20 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public bool IsUnresolved => Status.IsUnresolved();
 
     /// <summary>
-    /// The channel says the order was cancelled or refunded, all or in part.
+    /// The channel says the order was cancelled or refunded, all or in part. News — no closure was recorded, or a
+    /// different one — and the owner is to be told afresh: the closure's moment is <paramref name="at"/>, and the warning
+    /// and the hand-off start over. The same closure already recorded changes nothing, so asking the channel again every
+    /// turn is harmless.
     /// </summary>
-    /// <returns>
-    /// True when this is news — no closure was recorded, or a different one — and the owner is to be told afresh: the
-    /// closure's moment is <paramref name="at"/>, and the warning and the hand-off start over. False when the same closure
-    /// is already recorded, so asking the channel again every turn changes nothing.
-    /// </returns>
-    public bool RecordClosure(OrderClosure closure, DateTimeOffset at)
+    public void RecordClosure(OrderClosure closure, DateTimeOffset at)
     {
         if (ChannelClosure == closure)
-            return false;
+            return;
 
         ChannelClosure = closure;
         ChannelClosedAt = at;
         ClosureNotifiedAt = null;
         ClosureHandledAt = null;
-        return true;
     }
 
     /// <summary>The owner was told of the closure now recorded.</summary>

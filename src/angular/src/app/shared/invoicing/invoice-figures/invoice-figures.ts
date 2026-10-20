@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
-import type { InvoiceFiguresDto, InvoiceLineDto } from '@core/api/models';
+import type { InvoiceFiguresDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { TableModule } from 'primeng/table';
 import { figureRows } from '../invoice-labels';
@@ -39,8 +39,4 @@ export class InvoiceFigures {
    * the total less the VAT (`InvoicePlan.TaxExclusive`) — not a sum the screen makes of its own rows.
    */
   protected readonly net = computed(() => this.figures().total - this.figures().vat);
-
-  protected gross(line: InvoiceLineDto): number {
-    return line.amount + line.vat;
-  }
 }

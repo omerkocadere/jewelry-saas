@@ -317,7 +317,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
 
     /// <summary>The ikas side of it: the order read from the shop's store, figured, and handed to <paramref name="issuer"/>.</summary>
     private static OrderInvoiceIssuer Orders(InvoiceIssuer issuer, ApplicationDbContext db, IIkasClient ikas) =>
-        new(issuer, ikas, new IkasCredentialsReader(db, Protector));
+        new(issuer, ikas, new IkasCredentialsReader(db, Protector), db);
 
     /// <summary>The owner's button, confirmed in the shop's mode as the drawer showed it — or in <paramref name="confirmed"/>.</summary>
     private static async Task<Result<InvoiceStateDto>> IssueAsync(
@@ -1371,7 +1371,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             var ikas = new FakeIkas();
             return new MarkOrderInvoicedElsewhereCommandHandler(
                 Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-                db,
                 shop
             ).Handle(new MarkOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
         }
@@ -1387,7 +1386,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             );
             return new UndoOrderInvoicedElsewhereCommandHandler(
                 Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-                db,
                 shop
             ).Handle(new UndoOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
         }
@@ -1448,7 +1446,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             var ikas = new FakeIkas();
             return new DeferOrderInvoiceCommandHandler(
                 Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-                db,
                 shop
             ).Handle(new DeferOrderInvoiceCommand(orderId), CancellationToken.None);
         }
@@ -1472,7 +1469,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             var ikas = new FakeIkas();
             var marked = await new MarkOrderInvoicedElsewhereCommandHandler(
                 Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-                db,
                 shop
             ).Handle(new MarkOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
 
@@ -1486,7 +1482,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             var ikas = new FakeIkas(Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1)));
             var undone = await new UndoOrderInvoicedElsewhereCommandHandler(
                 Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-                db,
                 shop
             ).Handle(new UndoOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
 
@@ -2284,7 +2279,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var ikas = new FakeIkas();
         return new HandleOrderClosureCommandHandler(
             Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
-            db,
             shop,
             new FixedTimeProvider(Now)
         ).Handle(new HandleOrderClosureCommand(orderId), CancellationToken.None);
@@ -2306,14 +2300,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         {
             var row = Assert.Single((await ClosedAsync(db, shop)).Items);
             Assert.Equal(("refunded", "4346", OrderClosure.Refunded), (row.OrderId, row.OrderNumber, row.Closure));
-            Assert.Equal(
-                (InvoiceStatus.Issued, "KGA2026000000001", Now),
-                (row.Status, row.InvoiceNumber, row.NoticedAt)
-            );
+            Assert.Equal(("KGA2026000000001", Now), (row.InvoiceNumber, row.NoticedAt));
             Assert.Equal(10_000m, row.Total);
 
             var handled = await HandleClosureAsync(db, shop, "refunded");
-            Assert.Equal(Now, handled.Value.ClosureHandledAt);
+            Assert.False(handled.Value.ClosureOpen);
         }
 
         await using (var db = fixture.CreateContext(shop))
@@ -2371,9 +2362,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         // A prefix of the order number, not any part of it: 43 finds 4346 and 4399, never 1430, and 46 finds nothing.
-        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "43" }));
-        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "  43 " }));
-        Assert.Empty(await OrdersOf(new GetClosedOrderInvoicesQuery { Search = "46" }));
+        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { SearchTerm = "43" }));
+        Assert.Equal(["c", "a"], await OrdersOf(new GetClosedOrderInvoicesQuery { SearchTerm = "  43 " }));
+        Assert.Empty(await OrdersOf(new GetClosedOrderInvoicesQuery { SearchTerm = "46" }));
 
         Assert.Equal(
             ["a"],
@@ -2381,7 +2372,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 new GetClosedOrderInvoicesQuery
                 {
                     Closure = OrderClosure.Refunded,
-                    Search = "43",
+                    SearchTerm = "43",
                     To = new DateOnly(2026, 10, 1),
                 }
             )
@@ -2444,11 +2435,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 new GetUnresolvedOrderInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) }
             )
         );
-        Assert.Equal(["a", "c"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Search = "43" }));
-        Assert.Empty(await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Search = "46" }));
+        Assert.Equal(["a", "c"], await OrdersOf(new GetUnresolvedOrderInvoicesQuery { SearchTerm = "43" }));
+        Assert.Empty(await OrdersOf(new GetUnresolvedOrderInvoicesQuery { SearchTerm = "46" }));
         Assert.Equal(
             ["c"],
-            await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Status = InvoiceStatus.Unissuable, Search = "43" })
+            await OrdersOf(new GetUnresolvedOrderInvoicesQuery { Status = InvoiceStatus.Unissuable, SearchTerm = "43" })
         );
 
         async Task<string[]> OrdersOf(GetUnresolvedOrderInvoicesQuery query) =>
@@ -2530,14 +2521,14 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
 
         var unresolved = new GetUnresolvedOrderInvoicesQueryValidator(new FakeLocalizer());
         Assert.False(unresolved.Validate(new GetUnresolvedOrderInvoicesQuery { From = from, To = to }).IsValid);
-        Assert.False(unresolved.Validate(new GetUnresolvedOrderInvoicesQuery { Search = tooLong }).IsValid);
+        Assert.False(unresolved.Validate(new GetUnresolvedOrderInvoicesQuery { SearchTerm = tooLong }).IsValid);
 
         var closed = new GetClosedOrderInvoicesQueryValidator(new FakeLocalizer());
         Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { From = from, To = to }).IsValid);
-        Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { Search = tooLong }).IsValid);
+        Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { SearchTerm = tooLong }).IsValid);
         Assert.False(closed.Validate(new GetClosedOrderInvoicesQuery { Closure = (OrderClosure)99 }).IsValid);
         Assert.True(
-            closed.Validate(new GetClosedOrderInvoicesQuery { Closure = OrderClosure.Refunded, Search = "43" }).IsValid
+            closed.Validate(new GetClosedOrderInvoicesQuery { Closure = OrderClosure.Refunded, SearchTerm = "43" }).IsValid
         );
     }
 

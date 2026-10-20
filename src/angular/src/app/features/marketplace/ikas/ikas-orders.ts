@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
@@ -68,6 +68,7 @@ import {
 } from '@shared/invoicing/invoice-labels';
 import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
 import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from './ikas-order-drawer/linked-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
 import { ClosedInvoices } from './closed-invoices/closed-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
@@ -192,7 +193,6 @@ export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);
   private readonly invoicingSettingsApi = inject(InvoicingService);
-  private readonly router = inject(Router);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
@@ -419,7 +419,7 @@ export class IkasOrders {
    * keeps the rows above it and offers its retry in the list's footer.
    */
   protected readonly listFailure = computed(() =>
-    this.orders.status() === 'error' && !this.orders.loadMoreError() && !this.needsReconnect()
+    this.orders.viewFailed() && !this.needsReconnect()
       ? problemMessage(this.orders.error(), this.t('marketplace.ikas.loadFailed'))
       : null,
   );
@@ -436,8 +436,7 @@ export class IkasOrders {
    */
   readonly order = input<string>();
 
-  /** The order open in the drawer — the linked one first, whatever is tapped after. */
-  protected readonly openOrderId = linkedSignal<string | null>(() => this.order() ?? null);
+  protected readonly drawer = linkedOrderDrawer(this.order);
 
   // ── the owner's other two lists ──────────────────────────────────────────
 
@@ -502,21 +501,6 @@ export class IkasOrders {
     count: number | undefined,
   ): string {
     return count === undefined ? this.t(`${list}.label`) : this.t(`${list}.title`, { count });
-  }
-
-  /**
-   * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
-   * order again — a router input that does not change would leave the drawer shut.
-   */
-  protected drawerMoved(orderId: string | null): void {
-    this.openOrderId.set(orderId);
-    if (orderId === null && this.order()) {
-      void this.router.navigate([], {
-        queryParams: { order: null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    }
   }
 
   /**

@@ -13,18 +13,14 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 /// </summary>
 public sealed record UndoOrderInvoicedElsewhereCommand(string OrderId) : ICommand<InvoiceStateDto>, ITenantScoped;
 
-internal sealed class UndoOrderInvoicedElsewhereCommandHandler(
-    OrderInvoiceIssuer orders,
-    IApplicationDbContext context,
-    ICurrentUser currentUser
-) : ICommandHandler<UndoOrderInvoicedElsewhereCommand, InvoiceStateDto>
+internal sealed class UndoOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssuer orders, ICurrentUser currentUser)
+    : ICommandHandler<UndoOrderInvoicedElsewhereCommand, InvoiceStateDto>
 {
     public async Task<Result<InvoiceStateDto>> Handle(UndoOrderInvoicedElsewhereCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
-        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
-        var invoice = await orders.FindAsync(tenantId, request.OrderId, mode, cancellationToken);
+        var invoice = await orders.FindInShopModeAsync(tenantId, request.OrderId, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (invoice.Status != InvoiceStatus.InvoicedElsewhere)
@@ -37,16 +33,6 @@ internal sealed class UndoOrderInvoicedElsewhereCommandHandler(
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.InvoicedInIkas);
 
         invoice.UndoInvoicedElsewhere();
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // The same press from another tab got there first: the mark is already gone.
-            return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoicedElsewhere);
-        }
-
-        return InvoiceStateDto.From(invoice);
+        return await orders.SaveChangeAsync(invoice, InvoicingErrors.NotInvoicedElsewhere, cancellationToken);
     }
 }

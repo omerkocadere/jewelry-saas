@@ -21,13 +21,4 @@ public static class OrderInvoiceListFilters
         var prefix = search?.Trim();
         return invoices.WhereIf(prefix, i => i.SourceNumber.StartsWith(prefix!));
     }
-
-    /// <summary>The order-number search box: a term no longer than the number it is matched against.</summary>
-    public static IRuleBuilderOptions<T, string?> OrderNumberSearch<T>(
-        this IRuleBuilder<T, string?> rule,
-        ILocalizer localizer
-    ) =>
-        rule.MaximumLength(SearchMaxLength)
-            .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", SearchMaxLength))
-            .WithName(localizer["PropertyName.SearchTerm"]);
 }

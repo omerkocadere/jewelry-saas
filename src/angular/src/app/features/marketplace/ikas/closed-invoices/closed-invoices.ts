@@ -16,13 +16,17 @@ import { closureText } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom } from 'rxjs';
 import { OrderInvoiceFilterPanel } from '../order-invoice-filters/order-invoice-filter-panel';
-import { orderInvoiceQuery, periodWindow } from '../order-invoice-filters/order-invoice-query';
+import {
+  orderInvoiceParams,
+  orderInvoiceQuery,
+} from '../order-invoice-filters/order-invoice-query';
 
 /** The four kinds of closure, partial ones beside their whole — the order the kind filter offers them in. */
 const CLOSURES: readonly OrderClosure[] = [
@@ -76,15 +80,13 @@ export class ClosedInvoices {
   /** The order to open, by ikas's id. */
   readonly opened = output<string>();
 
-  /** A row was answered for, by ikas's id — the tab's count is the page's to ask again. */
-  readonly handled = output<string>();
+  /** A row was answered for — the tab's count is the page's to ask again. */
+  readonly handled = output();
 
   protected readonly query = orderInvoiceQuery<OrderClosure>();
-  /** The form, by the name the panel's fields are driven by. */
-  protected readonly filterForm = this.query.form;
 
   protected readonly closureOptions = computed(() =>
-    CLOSURES.map((value) => ({ value, label: closureText(value, this.t) })),
+    labelledOptions(this.t, CLOSURES, 'invoicing.closure'),
   );
 
   /** Which row's "Hallettim" is on its way, so its button spins and no second tap sends it twice. */
@@ -100,9 +102,8 @@ export class ClosedInvoices {
         clear: this.query.clear,
         params: (f, page): GetClosedOrderInvoicesParams => ({
           ...page,
-          ...periodWindow(this.query.period()),
+          ...orderInvoiceParams(this.query.period(), f.search),
           Closure: f.kind,
-          Search: f.search?.trim() || undefined,
         }),
         // Suppressed: the list draws its own failure — a load error with a retry.
         fetch: (params) => this.api.getClosedOrderInvoices(params, suppressErrors()),
@@ -118,7 +119,7 @@ export class ClosedInvoices {
    * the phone scrolled to keeps the rows above it, its retry below them.
    */
   protected readonly failure = computed(() =>
-    this.list.status() === 'error' && !this.list.loadMoreError()
+    this.list.viewFailed()
       ? problemMessage(this.list.error(), this.t('invoicing.closed.loadFailed'))
       : null,
   );
@@ -141,7 +142,7 @@ export class ClosedInvoices {
         // Reported by the global interceptor.
       } finally {
         this.list.reload();
-        this.handled.emit(item.orderId);
+        this.handled.emit();
       }
     });
   }

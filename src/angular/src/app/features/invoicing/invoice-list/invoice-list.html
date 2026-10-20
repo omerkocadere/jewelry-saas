@@ -112,7 +112,7 @@
   <!-- A list that could not be read says so, with its retry — never "no invoices in this range" over a
        request that failed. A later page that failed is the scroll footer's to retry, under the rows
        already shown. -->
-  @if (invoices.status() === 'error' && !invoices.loadMoreError()) {
+  @if (invoices.viewFailed()) {
     <app-load-error [message]="t('invoices.loadError')" (retry)="invoices.retry()" />
   } @else if (nav.isMobile()) {
     <!-- The house phone list: one bordered box, a row of two lines in it. Who and how much first —
@@ -244,7 +244,7 @@
 
 <!-- An invoice issued or settled in the drawer moves this list's row: it is asked again. -->
 <app-ikas-order-drawer
-  [orderId]="openOrderId()"
-  (orderIdChange)="drawerMoved($event)"
+  [orderId]="drawer.openOrderId()"
+  (orderIdChange)="drawer.moved($event)"
   (changed)="invoices.refresh()"
 />

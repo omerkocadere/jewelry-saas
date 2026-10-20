@@ -369,19 +369,19 @@ public class InvoiceTests
         invoice.MarkIssued(Now, "KGA1", null);
         var (t1, t2, t3) = (Now.AddHours(1), Now.AddHours(2), Now.AddHours(3));
 
-        Assert.True(invoice.RecordClosure(OrderClosure.PartiallyRefunded, t1));
+        invoice.RecordClosure(OrderClosure.PartiallyRefunded, t1);
         Assert.True(invoice.NeedsClosureWarning);
         Assert.Equal((OrderClosure.PartiallyRefunded, t1), (invoice.ChannelClosure, invoice.ChannelClosedAt));
 
         invoice.MarkClosureNotified(t1);
-        Assert.False(invoice.RecordClosure(OrderClosure.PartiallyRefunded, t2));
+        invoice.RecordClosure(OrderClosure.PartiallyRefunded, t2);
         Assert.False(invoice.NeedsClosureWarning);
         Assert.Equal(t1, invoice.ChannelClosedAt);
 
         invoice.MarkClosureHandled(t2);
         Assert.False(invoice.InClosureTab);
 
-        Assert.True(invoice.RecordClosure(OrderClosure.Refunded, t3));
+        invoice.RecordClosure(OrderClosure.Refunded, t3);
         Assert.Equal(t3, invoice.ChannelClosedAt);
         Assert.Null(invoice.ClosureNotifiedAt);
         Assert.Null(invoice.ClosureHandledAt);

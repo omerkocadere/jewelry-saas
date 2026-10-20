@@ -56,7 +56,7 @@
           {{ row.line.vat | currency: currency() : 'symbol-narrow' }}
         </td>
         <td class="text-right tabular-nums whitespace-nowrap">
-          {{ gross(row.line) | currency: currency() : 'symbol-narrow' }}
+          {{ row.gross | currency: currency() : 'symbol-narrow' }}
         </td>
       </tr>
     </ng-template>

@@ -27,4 +27,16 @@ internal static class PagingRules
             .WithMessage(localizer.Format("Validation.PageSize.Range", 1, QueryParamsBase.MaxPageSize))
             .WithName(localizer["PropertyName.PageSize"]);
     }
+
+    /// <summary>
+    /// The search box: a term no longer than <paramref name="maxLength"/>, the width of the column it is matched
+    /// against — a longer one could match nothing.
+    /// </summary>
+    public static void ApplySearchTermRule<T>(this AbstractValidator<T> validator, int maxLength, ILocalizer localizer)
+        where T : QueryParamsBase =>
+        validator
+            .RuleFor(x => x.SearchTerm)
+            .MaximumLength(maxLength)
+            .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", maxLength))
+            .WithName(localizer["PropertyName.SearchTerm"]);
 }

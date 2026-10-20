@@ -50,7 +50,7 @@ public static class OrderClosureRules
 
     /// <summary>
     /// The same of an order read whole to be invoiced — which is refused an invoice whenever this finds anything closed
-    /// (<see cref="Common.OrderInvoiceDraft.IsClosed(IkasInvoiceSource)"/>).
+    /// (<see cref="Common.OrderInvoiceDraft.Prepare"/>).
     /// </summary>
     public static OrderClosure? Of(IkasInvoiceSource order) =>
         Of(

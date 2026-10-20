@@ -11,7 +11,6 @@ export type GetUnresolvedOrderInvoicesParams = {
   Status?: InvoiceStatus;
   From?: string;
   To?: string;
-  Search?: string;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

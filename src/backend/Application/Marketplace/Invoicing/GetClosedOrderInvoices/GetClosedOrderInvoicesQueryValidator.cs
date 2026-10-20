@@ -15,6 +15,6 @@ public sealed class GetClosedOrderInvoicesQueryValidator : AbstractValidator<Get
             .WithMessage(localizer["Validation.Enum.Invalid"])
             .WithName(localizer["PropertyName.Closure"]);
 
-        RuleFor(x => x.Search).OrderNumberSearch(localizer);
+        this.ApplySearchTermRule(OrderInvoiceListFilters.SearchMaxLength, localizer);
     }
 }
