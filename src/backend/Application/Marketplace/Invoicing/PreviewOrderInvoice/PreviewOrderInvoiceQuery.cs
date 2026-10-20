@@ -5,8 +5,11 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 
 /// <summary>The invoice an ikas order would get — figured from the order as ikas has it now, not issued.</summary>
+/// <param name="LaborSharePercent">The workmanship share to figure it at — 0 leaves the workmanship line off; left empty, the shop's own.</param>
 /// <remarks>Refused with the reason an order gets no invoice: cancelled, already invoiced in ikas, settings unfinished.</remarks>
-public sealed record PreviewOrderInvoiceQuery(string OrderId) : IQuery<OrderInvoicePreviewDto>, ITenantScoped;
+public sealed record PreviewOrderInvoiceQuery(string OrderId, decimal? LaborSharePercent = null)
+    : IQuery<OrderInvoicePreviewDto>,
+        ITenantScoped;
 
 internal sealed class PreviewOrderInvoiceQueryHandler(
     InvoicingSettingsService invoicingSettings,
@@ -28,7 +31,7 @@ internal sealed class PreviewOrderInvoiceQueryHandler(
         if (order.IsFailure)
             return Result.Failure<OrderInvoicePreviewDto>(order.Error);
 
-        var prepared = OrderInvoiceDraft.Prepare(settings, order.Value);
+        var prepared = OrderInvoiceDraft.Prepare(settings, order.Value, request.LaborSharePercent);
         if (prepared.IsFailure)
             return Result.Failure<OrderInvoicePreviewDto>(prepared.Error);
 

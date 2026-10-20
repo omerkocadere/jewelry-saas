@@ -20,7 +20,11 @@ public sealed class OrderInvoiceIssuer(
 )
 {
     /// <summary>The order as its invoice reads it, from the shop's ikas store as it is now.</summary>
-    public async Task<Result<IkasInvoiceSource>> ReadOrderAsync(int tenantId, string orderId, CancellationToken cancellationToken)
+    public async Task<Result<IkasInvoiceSource>> ReadOrderAsync(
+        int tenantId,
+        string orderId,
+        CancellationToken cancellationToken
+    )
     {
         var credentials = await ikasCredentials.ReadAsync(tenantId, cancellationToken);
         return credentials.IsFailure
@@ -29,8 +33,12 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>The order's invoice in <paramref name="mode"/>, tracked — or null.</summary>
-    public Task<Invoice?> FindAsync(int tenantId, string orderId, InvoicingMode mode, CancellationToken cancellationToken) =>
-        issuer.FindForOrderAsync(tenantId, MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
+    public Task<Invoice?> FindAsync(
+        int tenantId,
+        string orderId,
+        InvoicingMode mode,
+        CancellationToken cancellationToken
+    ) => issuer.FindForOrderAsync(tenantId, MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
 
     /// <summary>The order's invoice in the shop's current mode, tracked — or null. For the owner's commands on it.</summary>
     public async Task<Invoice?> FindInShopModeAsync(int tenantId, string orderId, CancellationToken cancellationToken)
@@ -64,21 +72,46 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>Invoices <paramref name="order"/> in the shop's mode (<see cref="InvoiceIssuer.IssueAsync"/>).</summary>
+    /// <param name="laborSharePercent">The share to invoice it at (<see cref="OrderInvoiceDraft.Prepare"/>); left empty, the shop's own.</param>
     public Task<Result<Invoice>> IssueAsync(
         int tenantId,
         InvoicingSettings settings,
         IkasInvoiceSource order,
         InvoiceOrigin origin,
+        decimal? laborSharePercent,
         CancellationToken cancellationToken
+    ) =>
+        issuer.IssueAsync(
+            settings,
+            OrderInvoiceDraft.SourceOf(tenantId, order),
+            () => Figure(settings, order, laborSharePercent),
+            origin,
+            cancellationToken
+        );
+
+    /// <summary>The PDF <see cref="IssueAsync"/> would issue for <paramref name="order"/> now (<see cref="InvoiceIssuer.PreviewAsync"/>).</summary>
+    public Task<Result<byte[]>> PreviewAsync(
+        int tenantId,
+        InvoicingSettings settings,
+        IkasInvoiceSource order,
+        decimal? laborSharePercent,
+        CancellationToken cancellationToken
+    ) =>
+        issuer.PreviewAsync(
+            settings,
+            OrderInvoiceDraft.SourceOf(tenantId, order),
+            () => Figure(settings, order, laborSharePercent),
+            cancellationToken
+        );
+
+    private static Result<InvoiceDraft> Figure(
+        InvoicingSettings settings,
+        IkasInvoiceSource order,
+        decimal? laborSharePercent
     )
     {
-        return issuer.IssueAsync(settings, OrderInvoiceDraft.SourceOf(tenantId, order), Figure, origin, cancellationToken);
-
-        Result<InvoiceDraft> Figure()
-        {
-            var prepared = OrderInvoiceDraft.Prepare(settings, order);
-            return prepared.IsFailure ? Result.Failure<InvoiceDraft>(prepared.Error) : prepared.Value.Invoice;
-        }
+        var prepared = OrderInvoiceDraft.Prepare(settings, order, laborSharePercent);
+        return prepared.IsFailure ? Result.Failure<InvoiceDraft>(prepared.Error) : prepared.Value.Invoice;
     }
 
     /// <summary>

@@ -82,4 +82,20 @@ internal sealed class FakePayFlex : IPayFlexClient
         Guid trackNumber,
         CancellationToken cancellationToken
     ) => Task.FromResult(Result.Success("%PDF-1.7 demo"u8.ToArray()));
+
+    /// <summary>The invoices it was asked to render without issuing, in order.</summary>
+    public List<PayFlexInvoice> Previewed { get; } = [];
+
+    /// <summary>What it answers a preview — set to a failure for one it refuses.</summary>
+    public Result<byte[]> PreviewAnswer { get; set; } = "%PDF-1.7 preview"u8.ToArray();
+
+    public Task<Result<byte[]>> PreviewPdfAsync(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        CancellationToken cancellationToken
+    )
+    {
+        Previewed.Add(invoice);
+        return Task.FromResult(PreviewAnswer);
+    }
 }

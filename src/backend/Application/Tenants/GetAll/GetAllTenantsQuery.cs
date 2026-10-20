@@ -205,6 +205,11 @@ public class GetAllTenantsQueryHandler(
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
 
+        var complianceOff = await dbContext
+            .TenantSettings.Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
+            .Select(s => s.TenantId)
+            .ToListAsync(cancellationToken);
+
         return
         [
             .. items.Select(tenant =>
@@ -212,6 +217,7 @@ public class GetAllTenantsQueryHandler(
                 {
                     UserCount = userCounts.GetValueOrDefault(tenant.Id, 0),
                     StoreCount = storeCounts.GetValueOrDefault(tenant.Id, 0),
+                    ComplianceEnabled = !complianceOff.Contains(tenant.Id),
                 }
             ),
         ];

@@ -2,12 +2,13 @@ namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>
 /// What a workmanship share has to be, wherever one is typed: the shop's own, in its settings, and the one given for a
-/// single fiş's invoice.
+/// single fiş's invoice or online order's.
 /// </summary>
 /// <remarks>
-/// One rule for both. A fiş's invoice starts from the shop's share and may be issued at another — so a share the
-/// settings accepted and the invoice dialog then refused, or the other way round, would be the same number judged
-/// twice.
+/// One rule for the shop's own and a fiş's (<see cref="LaborShare{T}"/>). A fiş's invoice starts from the shop's share and
+/// may be issued at another — so a share the settings accepted and the invoice dialog then refused, or the other way
+/// round, would be the same number judged twice. An online order's has a wider rule of its own
+/// (<see cref="OrderLaborShare{T}"/>), which every share the settings accept passes.
 /// </remarks>
 internal static class LaborShareRules
 {
@@ -24,6 +25,12 @@ internal static class LaborShareRules
     public const decimal MaxPercent = 30m;
 
     /// <summary>
+    /// The most the owner may give one online order's invoice by hand — the owner's rule (2026-10-20): the order is in
+    /// front of them as they type it, unlike the shop's own share, which the run applies to every order unseen.
+    /// </summary>
+    public const decimal OrderMaxPercent = 50m;
+
+    /// <summary>
     /// A share, when one is given, is above 0 — at 0 there is no workmanship to charge VAT on — and no more than
     /// <see cref="MaxPercent"/>, and to the hundredth, as it is stored.
     /// </summary>
@@ -35,9 +42,28 @@ internal static class LaborShareRules
     public static IRuleBuilderOptions<T, decimal?> LaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
+    ) => rule.GreaterThan(0m).UpTo(MaxPercent, localizer);
+
+    /// <summary>
+    /// The share the owner gives one online order's invoice by hand: 0 to <see cref="OrderMaxPercent"/>. At 0 the order
+    /// is invoiced as ikas sells it, a plain sale with VAT on all of it and no gold or workmanship line.
+    /// </summary>
+    /// <remarks>
+    /// Only here. A fiş's 0 would be a special base (805, 808) with no workmanship, which the base <i>is</i>; and the
+    /// shop's own share stays above 0, since the automatic run applies it to every order with nobody looking.
+    /// </remarks>
+    public static IRuleBuilderOptions<T, decimal?> OrderLaborShare<T>(
+        this IRuleBuilder<T, decimal?> rule,
+        ILocalizer localizer
+    ) => rule.GreaterThanOrEqualTo(0m).UpTo(OrderMaxPercent, localizer);
+
+    /// <summary>What both rules ask past their floor: their ceiling, the hundredth, and the field's name.</summary>
+    private static IRuleBuilderOptions<T, decimal?> UpTo<T>(
+        this IRuleBuilder<T, decimal?> rule,
+        decimal most,
+        ILocalizer localizer
     ) =>
-        rule.GreaterThan(0m)
-            .LessThanOrEqualTo(MaxPercent)
+        rule.LessThanOrEqualTo(most)
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.LaborSharePercent"]);
 }

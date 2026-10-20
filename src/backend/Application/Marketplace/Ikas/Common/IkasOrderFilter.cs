@@ -1,13 +1,10 @@
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
 
-/// <summary>The filters the ikas list and its counts are both asked with — so both are refused by the same rules.</summary>
+/// <summary>The filter the ikas list and its counts are both asked with — so both are refused by the same rule.</summary>
 public interface IIkasOrderFilter
 {
     /// <summary>ikas <c>OrderPackageStatusEnum</c> — where the parcel is. Null for every status.</summary>
     string? PackageStatus { get; }
-
-    /// <summary>The list's search box: an order number, a name, or both.</summary>
-    string? SearchTerm { get; }
 }
 
 /// <summary>The rules every <see cref="IIkasOrderFilter"/> query shares.</summary>
@@ -39,7 +36,5 @@ internal static class IkasOrderFilterRules
             .When(x => x.PackageStatus is not null)
             .WithMessage(localizer["Validation.Marketplace.PackageStatus.Invalid"])
             .WithName(localizer["PropertyName.Status"]);
-
-        validator.RuleFor(x => x.SearchTerm).MaximumLength(100).WithName(localizer["PropertyName.SearchTerm"]);
     }
 }

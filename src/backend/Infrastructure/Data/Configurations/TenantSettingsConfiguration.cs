@@ -13,7 +13,8 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
         // AllowPublicProducts — DO NOT add HasDefaultValue(true).
         // HasDefaultValue(true) on bool uses CLR default (false) as sentinel,
         // making it impossible to INSERT AllowPublicProducts = false.
-        // C# initializer (= true) handles the default.
+        // C# initializer (= true) handles the default. The same goes for ComplianceEnabled; its migration sets the
+        // column default to true by hand, so every existing shop stays on.
 
         // Tenant-custom ZPL template — unbounded length, stored as nvarchar(max).
         builder.Property(s => s.LabelZplTemplate).HasColumnType("nvarchar(max)");

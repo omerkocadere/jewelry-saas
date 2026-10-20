@@ -1,6 +1,7 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
@@ -14,9 +15,12 @@ import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitForBody } from '@
 import { laborShareBounds } from '@shared/invoicing/labor-share';
 import { LaborShareWarning } from '@shared/invoicing/labor-share-warning/labor-share-warning';
 import { LoadError, PageHeader } from '@shared/ui';
+import { formatDay } from '@shared/utils/date-range';
+import { format, startOfToday, subDays } from 'date-fns';
 import { AccordionModule } from 'primeng/accordion';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
+import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
@@ -58,6 +62,9 @@ interface PartyField {
   readonly inputmode?: 'numeric';
   readonly placeholder?: string;
 }
+
+/** How many days back the automatic run may start from — the server's `MaxDaysBack`, which refuses more. */
+const AUTO_FROM_MAX_DAYS_BACK = 5;
 
 function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
   return {
@@ -110,8 +117,10 @@ const orNull = (text: string): string | null => text.trim() || null;
     AccordionModule,
     ButtonDirective,
     Card,
+    DatePicker,
     DatePipe,
     FloatLabel,
+    FormsModule,
     InputNumber,
     InputText,
     LaborShareWarning,
@@ -335,16 +344,33 @@ export class InvoicingSettings {
   protected readonly autoHelpPoints = ['when', 'which', 'late', 'refused', 'halt', 'safe'] as const;
 
   /**
-   * Switched on behind a confirm that names what starts — every paid order placed from now on is invoiced
-   * without anyone pressing anything. A button, not a switch: a switch flipped on and then cancelled would
-   * go on showing "on" for a run that never started.
+   * The day the run starts from, picked before it is switched on — empty for the moment it is: an owner who
+   * switched it off for a while picks up the orders paid meanwhile.
+   */
+  protected readonly autoFrom = signal<Date | null>(null);
+
+  // Read once, as the page opens; a page left open past midnight is refused by the server's own today.
+  protected readonly autoFromFirst = subDays(startOfToday(), AUTO_FROM_MAX_DAYS_BACK);
+  protected readonly autoFromLast = startOfToday();
+
+  /**
+   * Switched on behind a confirm that names what starts — every paid order placed from now, or from the
+   * day picked, is invoiced without anyone pressing anything. A button, not a switch: a switch flipped on
+   * and then cancelled would go on showing "on" for a run that never started.
    */
   protected turnAutoOn(): void {
+    const from = this.autoFrom();
+    const starts = from
+      ? this.t('invoicing.auto.confirm.from.day', { day: format(from, 'dd.MM.yyyy') })
+      : this.t('invoicing.auto.confirm.from.now');
     this.confirm.confirmAction(
-      () => this.onlineApi.setInvoiceAutoIssue({ enabled: true }).pipe(tap(this.keep)),
+      () =>
+        this.onlineApi
+          .setInvoiceAutoIssue({ enabled: true, fromDay: formatDay(from) })
+          .pipe(tap(this.keep), tap(() => this.autoFrom.set(null))),
       {
         header: this.t('invoicing.auto.confirm.title'),
-        message: this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`),
+        message: `${starts} ${this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`)}`,
         successMessage: this.t('invoicing.auto.on'),
         severity: this.settings()?.mode === 'PayFlexLive' ? 'warn' : 'info',
         acceptLabel: this.t('invoicing.auto.confirm.accept'),

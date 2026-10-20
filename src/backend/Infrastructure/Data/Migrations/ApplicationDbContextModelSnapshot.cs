@@ -2260,6 +2260,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("AutoIssueSince")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("AutoIssueSwitchedOnAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset?>("ClosuresCheckedUntil")
                         .HasColumnType("datetimeoffset");
 
@@ -3776,6 +3779,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<bool>("AllowPublicProducts")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ComplianceEnabled")
                         .HasColumnType("bit");
 
                     b.Property<DateTimeOffset>("Created")

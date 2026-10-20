@@ -75,6 +75,14 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Who accepted it.</summary>
     public int? PriceScreenCurrencyConsentBy { get; set; }
 
+    /// <summary>
+    /// Whether the software enforces MASAK for this shop: identification at the threshold and the freeze-list screening.
+    /// On by default. Only the platform turns it off, at the shop's written request (owner's decision, 20.10.2026).
+    /// </summary>
+    /// <remarks>Off moves nothing of the law: the obligations stay the shop's, the software only stops enforcing them.
+    /// Nothing recorded while it was on is touched.</remarks>
+    public bool ComplianceEnabled { get; set; } = true;
+
     // ============================================================
     // Foreign Key & Navigation
     // ============================================================

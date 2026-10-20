@@ -68,18 +68,6 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         ) => throw new InvalidOperationException("A fiş's invoice is recorded in no sales channel.");
     }
 
-    /// <summary>The demo's renderer, keeping what it was asked to draw.</summary>
-    private sealed class RecordingRenderer : IDemoInvoiceRenderer
-    {
-        public DemoInvoice? Drawn { get; private set; }
-
-        public byte[] Render(DemoInvoice invoice)
-        {
-            Drawn = invoice;
-            return "%PDF-1.7 demo"u8.ToArray();
-        }
-    }
-
     private async Task<Shop> ShopAsync(
         InvoicingMode mode = InvoicingMode.Simulation,
         Action<InvoicingSettings>? also = null,
@@ -201,6 +189,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             db,
             SettingsOf(db, allowLive),
             payFlex ?? new FakePayFlex(),
+            new RecordingRenderer(),
             new NoChannel(),
             new SqlInvoiceLock(db),
             Server(allowLive),

@@ -20,5 +20,6 @@ export interface TenantDto {
   storeCount: number;
   userCount: number;
   isVip: boolean;
+  complianceEnabled: boolean;
   subscription: SubscriptionStatusDto;
 }

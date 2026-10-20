@@ -59,6 +59,9 @@ public sealed class GetUserProfileQueryHandler(
                 IsImpersonating = currentUser.ImpersonatorId is not null,
                 ImpersonatorName = impersonatorName,
                 EnabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken),
+                ComplianceEnabled =
+                    user.TenantId is { } tenantId
+                    && await dbContext.IsComplianceEnabledAsync(tenantId, cancellationToken),
             }
         );
     }

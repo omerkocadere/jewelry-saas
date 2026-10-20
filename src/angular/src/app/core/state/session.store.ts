@@ -87,6 +87,12 @@ export class SessionStore {
   readonly enabledModules = computed(() => this.#user()?.enabledModules ?? []);
 
   /**
+   * Whether the software enforces MASAK for this shop. The platform can turn it off for one shop; the "Uyum" row
+   * then goes. False for SuperAdmin, who has no shop.
+   */
+  readonly complianceEnabled = computed(() => this.#user()?.complianceEnabled ?? false);
+
+  /**
    * Where this session starts: the first screen its plan opens. The counter's home when there is one;
    * a shop that bought only the online orders starts on them; a session with neither — no plan yet —
    * on its profile, which every account reaches.

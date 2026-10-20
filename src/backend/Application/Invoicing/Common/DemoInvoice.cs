@@ -19,4 +19,20 @@ public sealed record DemoInvoice(
     ShippingCarrier Carrier,
     InvoiceBuyer Buyer,
     InvoicePlan Plan
-);
+)
+{
+    /// <summary><paramref name="invoice"/> drawn under <paramref name="number"/>, for <paramref name="party"/>.</summary>
+    public static DemoInvoice Of(Invoice invoice, string number, DateTimeOffset issuedAt, SaleParty party) =>
+        new(
+            number,
+            issuedAt,
+            invoice.Kind,
+            invoice.SourceKind,
+            invoice.NumberOnInvoice,
+            party.SoldAt,
+            invoice.Seller,
+            invoice.Carrier,
+            party.Buyer,
+            invoice.Plan
+        );
+}

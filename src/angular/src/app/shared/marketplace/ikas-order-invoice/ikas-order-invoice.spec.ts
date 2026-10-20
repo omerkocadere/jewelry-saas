@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import type { IkasOrderDetailDto, InvoiceStateDto, InvoiceStatus } from '@core/api/models';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -8,7 +9,7 @@ import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IkasOrderInvoice } from './ikas-order-invoice';
-import type { OrderInvoicing } from './order-invoicing';
+import type { OrderInvoiceShare, OrderInvoicing } from './order-invoicing';
 
 function invoice(status: InvoiceStatus, over: Partial<InvoiceStateDto> = {}): InvoiceStateDto {
   return {
@@ -60,6 +61,11 @@ describe('IkasOrderInvoice', () => {
       isOwner: signal(isOwner),
       invoice: signal(ours),
       preview: signal(undefined),
+      shareForm: TestBed.runInInjectionContext(() =>
+        form(signal<OrderInvoiceShare>({ laborSharePercent: 20 })),
+      ),
+      shareOpen: signal(false),
+      noLaborLine: signal(false),
       previewLoading: signal(false),
       previewRefusal: signal(partlyClosedWithoutInvoice ? 'Bir kısmı iptal edildi.' : null),
       canMarkPartlyClosed: signal(partlyClosedWithoutInvoice),
@@ -68,10 +74,12 @@ describe('IkasOrderInvoice', () => {
       issueLabel: signal('invoicing.issue.action.Simulation'),
       refreshing: signal(false),
       downloading: signal(false),
+      previewingFile: signal(false),
       handlingClosure: signal(false),
       issue: vi.fn(),
       refresh: vi.fn(),
       download: vi.fn(),
+      previewFile: vi.fn(),
       markInvoicedElsewhere: vi.fn(),
       undoInvoicedElsewhere: vi.fn(),
       defer: vi.fn(),

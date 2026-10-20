@@ -53,18 +53,7 @@ public sealed class InvoiceFiles(
             return Result.Failure<byte[]>(party.Error);
 
         return renderer.Render(
-            new DemoInvoice(
-                invoice.InvoiceNumber!,
-                invoice.IssuedAt!.Value,
-                invoice.Kind,
-                invoice.SourceKind,
-                invoice.NumberOnInvoice,
-                party.Value.SoldAt,
-                invoice.Seller,
-                invoice.Carrier,
-                party.Value.Buyer,
-                invoice.Plan
-            )
+            DemoInvoice.Of(invoice, invoice.InvoiceNumber!, invoice.IssuedAt!.Value, party.Value)
         );
     }
 

@@ -13,7 +13,8 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing;
 /// <remarks>
 /// It shows the shop exactly what its real invoice will carry — for gold and silver, the metal and the workmanship on
 /// lines of their own under the special base, VAT only on the workmanship; for anything else, a line per piece — and
-/// cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-…, and the foot says so in words.
+/// cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-… (a preview's is none), and the
+/// foot says so in words.
 /// Turkish only: it stands in for a Turkish tax document.
 /// </remarks>
 internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer

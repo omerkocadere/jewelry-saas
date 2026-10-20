@@ -12,7 +12,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { form, maxLength } from '@angular/forms/signals';
+import { disabled, form, maxLength } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
@@ -147,11 +147,11 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
  * key. "Clear" empties the filters and leaves the tab where it is. A hand-picked range is asked only once
  * both ends are in; until then the list keeps its last answer.</p>
  *
- * <p><b>The counts beside the periods are the lists they open.</b> They follow the search and the parcel
- * state the list last applied, and the day — never the period they sit beside — so picking a period
- * costs nothing more, and each new question is asked once for every period. A figure is a floor ("61+")
- * where a search matched more in that period than its list reads. A failed count only hides the figures;
- * the list is what the screen is for.</p>
+ * <p><b>The counts beside the periods are the lists they open.</b> They follow the parcel state the
+ * list last applied, and the day — never the period they sit beside — so picking a period costs nothing
+ * more, and each new question is asked once for every period. None is asked while a search is applied:
+ * a search reads every day, and the picker is disabled. A failed count only hides the figures; the list
+ * is what the screen is for.</p>
  *
  * <p>A table on a desk, two dense lines per order on a phone: an order is a number, a moment, a name, a
  * total and two states, and a table of that scrolls sideways at 375 px.</p>
@@ -270,11 +270,12 @@ export class IkasOrders {
     ...IkasOrders.noFilters(),
   });
 
-  protected readonly filterForm = form(
-    this.draft,
+  protected readonly filterForm = form(this.draft, (path) => {
     // The server's `SearchTerm` limit, held here so the box stops at it instead of a 400.
-    (path) => maxLength(path.search, 100),
-  );
+    maxLength(path.search, 100);
+    // A search looks for an order whenever it was placed: the period it would not narrow is not offered.
+    disabled(path.period, { when: () => this.searching() });
+  });
 
   /** What the table debounces. Equal by value, so moving the period never restarts the debounce. */
   private readonly filters = computed<Filters>(
@@ -317,6 +318,7 @@ export class IkasOrders {
    * lives inside the folded panel. The applied one, so a half-picked range never names days not asked.
    */
   protected readonly periodSummary = computed(() => {
+    if (this.searching()) return this.t('marketplace.ikas.allDates');
     const { preset, range } = this.period();
     return preset === 'custom' && isCompleteRange(range)
       ? `${format(range[0], 'dd.MM.yyyy')} – ${format(range[1], 'dd.MM.yyyy')}`
@@ -369,13 +371,15 @@ export class IkasOrders {
         minLength: 2,
         params: (f, page): GetIkasOrdersParams | undefined => {
           if (!this.ready()) return undefined;
-          const range = IkasOrders.rangeOf(this.period(), this.today());
+          const searchTerm = f.search?.trim() || undefined;
+          // A search reads every day the shop has: the days are not sent, nor asked of again as they move.
+          const range = searchTerm ? undefined : IkasOrders.rangeOf(this.period(), this.today());
           return {
             ...page,
-            From: formatDay(range.from),
-            To: formatDay(range.to),
+            From: range && formatDay(range.from),
+            To: range && formatDay(range.to),
             PackageStatus: f.packageStatus,
-            SearchTerm: f.search?.trim() || undefined,
+            SearchTerm: searchTerm,
           };
         },
         // Suppressed: the list draws its own failure — a reconnect panel or a load error with a retry.
@@ -388,6 +392,12 @@ export class IkasOrders {
    * counts, so they never run ahead of the list they sit beside.
    */
   private readonly applied = computed(() => this.orders.appliedCriteria() as Criteria<Filters>);
+
+  /**
+   * The list was asked with a search: it holds every day's orders that match, and the periods — the picker,
+   * their counts, their name beside the record count — say nothing about it.
+   */
+  protected readonly searching = computed(() => !!this.applied().search?.trim());
 
   /**
    * What the drawer read of an order's invoice after moving it, laid over the order's row — wherever the
@@ -547,13 +557,13 @@ export class IkasOrders {
    */
   private readonly countQuestion = computed<GetIkasOrderCountsParams | undefined>(
     () => {
-      if (!this.ready()) return undefined;
+      // While searching the periods are not offered, so there is nothing to count for them.
+      if (!this.ready() || this.searching()) return undefined;
       const f = this.applied();
       const today = this.today();
       return {
         Periods: COUNTED.map((preset) => interval(rangeOf(preset, today))),
         PackageStatus: f.packageStatus,
-        SearchTerm: f.search?.trim() || undefined,
       };
     },
     { equal: sameRequest },
@@ -578,10 +588,9 @@ export class IkasOrders {
   private readonly figure = new Intl.NumberFormat(inject(LOCALE_ID));
 
   /**
-   * Each counted period's figure as the picker prints it, keyed by preset — "61+" when the server says
-   * that period's is a floor: a search broader than the pages a search may read counts only what it
-   * read. Dropped on a failure, which leaves the bare labels. String-keyed because the picker's item
-   * template hands its option over untyped.
+   * Each counted period's figure as the picker prints it, keyed by preset. Dropped on a failure, which
+   * leaves the bare labels. String-keyed because the picker's item template hands its option over
+   * untyped.
    */
   protected readonly counts = computed<Readonly<Record<string, string | undefined>>>(() => {
     const periods = this.heldCounts()?.periods;
@@ -590,7 +599,7 @@ export class IkasOrders {
         const period = periods?.[i];
         return [
           preset,
-          period && `${this.figure.format(period.count)}${period.atLeast ? '+' : ''}`,
+          period && this.figure.format(period.count),
         ];
       }),
     );

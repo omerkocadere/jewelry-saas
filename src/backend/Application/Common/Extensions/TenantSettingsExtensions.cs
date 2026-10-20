@@ -1,6 +1,6 @@
 namespace KuyumSmart.Application.Common.Extensions;
 
-/// <summary>One owner for "what currency does this tenant read money in".</summary>
+/// <summary>One owner for the single-value settings reads: the tenant's currency, and whether MASAK applies to it.</summary>
 public static class TenantSettingsExtensions
 {
     /// <summary>
@@ -31,4 +31,18 @@ public static class TenantSettingsExtensions
                 .FirstOrDefaultAsync(cancellationToken)
             ?? DisplayCurrency.TRY;
     }
+
+    /// <summary>
+    /// Whether the software enforces MASAK for <paramref name="tenantId"/> (<see cref="TenantSettings.ComplianceEnabled"/>):
+    /// on unless the platform turned it off, a shop with no settings row included. The shop is named, not read from the
+    /// session — the daily rescan has none — so the tenant filter is lifted.
+    /// </summary>
+    public static async Task<bool> IsComplianceEnabledAsync(
+        this IApplicationDbContext context,
+        int tenantId,
+        CancellationToken cancellationToken
+    ) =>
+        !await context
+            .TenantSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .AnyAsync(s => s.TenantId == tenantId && !s.ComplianceEnabled, cancellationToken);
 }

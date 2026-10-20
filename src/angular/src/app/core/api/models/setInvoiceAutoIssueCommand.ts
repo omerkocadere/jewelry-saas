@@ -8,4 +8,6 @@
 
 export interface SetInvoiceAutoIssueCommand {
   enabled: boolean;
+  /** @nullable */
+  fromDay?: string | null;
 }

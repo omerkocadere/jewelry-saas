@@ -250,6 +250,28 @@
                 @if (!current.canIssueOnline) {
                   <p class="text-muted-color text-sm">{{ t('invoicing.auto.notReady') }}</p>
                 }
+                <div class="flex flex-col gap-2">
+                  <label for="invoicing-auto-from" class="text-sm">
+                    {{ t('invoicing.auto.from.label') }}
+                  </label>
+                  <p-datepicker
+                    inputId="invoicing-auto-from"
+                    [(ngModel)]="autoFrom"
+                    [minDate]="autoFromFirst"
+                    [maxDate]="autoFromLast"
+                    [placeholder]="t('invoicing.auto.from.now')"
+                    [showIcon]="true"
+                    [showClear]="true"
+                    [readonlyInput]="true"
+                    [disabled]="!current.canIssueOnline"
+                    class="self-start"
+                  />
+                  @if (autoFrom()) {
+                    <p-message severity="warn" size="small" variant="simple">
+                      {{ t('invoicing.auto.from.warning') }}
+                    </p-message>
+                  }
+                </div>
                 <button
                   pButton
                   type="button"

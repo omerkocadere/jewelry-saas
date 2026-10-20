@@ -222,7 +222,7 @@ export class MarketplaceInvoicingService {
     });
   }
   /**
-   * On, paid orders placed from this moment on are invoiced by the system.
+   * On, paid orders placed from this moment on — or from the start of a day chosen up to five days back — are invoiced by the system.
    * @summary Switch automatic invoicing on or off
    */
   setInvoiceAutoIssue<TData = InvoicingSettingsDto>(

@@ -3,6 +3,7 @@ using KuyumSmart.Application.Tenants.Create;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;
 using KuyumSmart.Application.Tenants.Search;
+using KuyumSmart.Application.Tenants.SetCompliance;
 using KuyumSmart.Application.Tenants.SetVip;
 using KuyumSmart.Application.Tenants.Update;
 using KuyumSmart.Domain.Subscriptions;
@@ -44,6 +45,11 @@ public class Tenants : IEndpointGroup
 
         groupBuilder
             .MapPut(SetTenantVip, "{id:int}/vip")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        groupBuilder
+            .MapPut(SetTenantCompliance, "{id:int}/compliance")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
@@ -104,6 +110,21 @@ public class Tenants : IEndpointGroup
     /// access regardless of their subscription state. SuperAdmin only.
     /// </remarks>
     internal static async Task<IResult> SetTenantVip(ISender sender, int id, [FromBody] SetTenantVipCommand command)
+    {
+        var result = await sender.Send(command with { TenantId = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Turn MASAK enforcement on or off for a tenant</summary>
+    /// <remarks>
+    /// Off, the shop's sales and account entries no longer ask for identification at the threshold and its cards are no
+    /// longer screened against the freeze list. The legal obligations stay the shop's. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> SetTenantCompliance(
+        ISender sender,
+        int id,
+        [FromBody] SetTenantComplianceCommand command
+    )
     {
         var result = await sender.Send(command with { TenantId = id });
         return result.Match(Results.NoContent, CustomResults.Problem);

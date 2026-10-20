@@ -10,5 +10,4 @@ import type { DayRange } from './dayRange';
 export type GetIkasOrderCountsParams = {
   Periods?: DayRange[];
   PackageStatus?: string;
-  SearchTerm?: string;
 };

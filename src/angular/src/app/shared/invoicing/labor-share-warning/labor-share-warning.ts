@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { Message } from 'primeng/message';
-import { HIGH_LABOR_SHARE, isHighLaborShare } from '../labor-share';
+import { HIGH_LABOR_SHARE, isHighLaborShare, type LaborShareRange } from '../labor-share';
 
 /**
  * The line under a workmanship share's box when the share looks like a typo: allowed, but high enough
@@ -28,6 +28,9 @@ export class LaborShareWarning {
   /** The share as typed in the box right now; null while it is empty. */
   readonly share = input.required<number | null>();
 
+  /** The box's range, where it is not a fiş's or the shop's — so a share its form takes is warned about. */
+  readonly range = input<LaborShareRange>();
+
   protected readonly limit = HIGH_LABOR_SHARE;
-  protected readonly high = computed(() => isHighLaborShare(this.share()));
+  protected readonly high = computed(() => isHighLaborShare(this.share(), this.range()));
 }

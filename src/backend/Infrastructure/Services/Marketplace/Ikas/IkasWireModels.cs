@@ -55,7 +55,8 @@ internal sealed record WireOrder(
     IReadOnlyList<WireTaxLine>? TaxLines,
     IReadOnlyList<WirePayment>? PaymentMethods,
     IReadOnlyList<WireInvoice>? Invoices,
-    double? UpdatedAt = null
+    double? UpdatedAt = null,
+    double? PaidAt = null
 );
 
 internal sealed record WireNamed(string? Name);

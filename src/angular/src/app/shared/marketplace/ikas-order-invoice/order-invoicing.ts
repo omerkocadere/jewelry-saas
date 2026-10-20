@@ -1,5 +1,6 @@
-import { computed, inject, signal, type Signal } from '@angular/core';
+import { computed, debounced, inject, linkedSignal, signal, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { form, type FieldTree } from '@angular/forms/signals';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import type {
   IkasOrderDetailDto,
@@ -13,17 +14,29 @@ import { suppressErrors } from '@core/interceptors';
 import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
-import { valueOr } from '@core/utils/resource-value';
+import { heldValue, valueOr } from '@core/utils/resource-value';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import {
   isPartlyClosed,
   isUnresolved,
   mayBeIssued,
   needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
+import {
+  isLaborShare,
+  laborShareBounds,
+  ORDER_LABOR_SHARE,
+  RETYPE_DEBOUNCE_MS,
+} from '@shared/invoicing/labor-share';
 import { finalize, lastValueFrom } from 'rxjs';
 
 /** The server's refusal of an order ikas closed in part (`InvoicingErrors.OrderPartlyClosed`). */
 const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
+
+/** The workmanship share the owner gives this order's invoice; null leaves it to the shop's own. */
+export interface OrderInvoiceShare {
+  laborSharePercent: number | null;
+}
 
 /** Everything the order drawer shows and does about the order's invoice from KuyumSmart. */
 export interface OrderInvoicing {
@@ -31,8 +44,17 @@ export interface OrderInvoicing {
   readonly isOwner: Signal<boolean>;
   /** Our invoice for the order in the shop's current mode, or null. */
   readonly invoice: Signal<InvoiceStateDto | null>;
-  /** The invoice the order would get — figured by the server, not issued. */
+  /** The invoice the order would get at the share in the box — figured by the server, not issued. */
   readonly preview: Signal<OrderInvoicePreviewDto | undefined>;
+  /**
+   * The share the invoice is issued at, seeded with the shop's own. 0 is a share here — the invoice then has no
+   * workmanship line — and above {@link ORDER_LABOR_SHARE}'s most is refused, as the server refuses it.
+   */
+  readonly shareForm: FieldTree<OrderInvoiceShare>;
+  /** The order can be invoiced at the shop's share, so the box is offered — and stays while a share typed is refused. */
+  readonly shareOpen: Signal<boolean>;
+  /** The share in the box is 0, and the figures on screen are at it: a plain sale, VAT on all of it, no workmanship line. */
+  readonly noLaborLine: Signal<boolean>;
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
   readonly previewRefusal: Signal<string | null>;
@@ -52,11 +74,18 @@ export interface OrderInvoicing {
   readonly issueLabel: Signal<string>;
   readonly refreshing: Signal<boolean>;
   readonly downloading: Signal<boolean>;
+  /** The invoice's PDF preview is on its way. */
+  readonly previewingFile: Signal<boolean>;
   /** The owner's "Hallettim" is on its way. */
   readonly handlingClosure: Signal<boolean>;
   issue(): void;
   refresh(): Promise<void>;
   download(): Promise<void>;
+  /**
+   * The PDF the issue would cut, at the share in the box — rendered by PayFlex without issuing it, so no invoice number
+   * is taken; the demo draws it watermarked.
+   */
+  previewFile(): Promise<void>;
   /** The owner invoiced the order elsewhere: off the list of orders left without an invoice. */
   markInvoicedElsewhere(): void;
   /** That mark was a mistake: the order goes back to what it was before it — refused, unissuable or held. */
@@ -102,6 +131,7 @@ export function injectOrderInvoicing(
   const api = inject(MarketplaceIkasService);
   const confirm = inject(ConfirmDialogHelper);
   const fileDownload = inject(FileDownloadHelper);
+  const validation = inject(ValidationMessage);
   const t = injectT();
   const isOwner = inject(SessionStore).isTenantAdmin;
 
@@ -131,38 +161,112 @@ export function injectOrderInvoicing(
       const current = order();
       return issuable() && current ? { orderId: current.id, read: current } : undefined;
     },
-    stream: ({ params }) => api.previewIkasOrderInvoice(params.orderId, suppressErrors()),
+    stream: ({ params }) =>
+      api.previewIkasOrderInvoice(params.orderId, undefined, suppressErrors()),
   });
 
-  const preview = valueOr(previewResource, undefined);
+  /** At the shop's own share: who it goes to, the mode, and the share the box starts from. */
+  const basis = valueOr(previewResource, undefined);
   const canMarkPartlyClosed = computed(
     () => !invoice() && apiProblem(previewResource.error())?.code === PARTLY_CLOSED,
   );
-  const previewRefusal = computed(() =>
-    previewResource.error()
-      ? problemMessage(previewResource.error(), t('invoicing.previewFailed'))
-      : null,
+
+  // ── the share, as the owner types it ──────────────────────────────────────
+  // Typed, sent, and figured by the server — the rule that issues it. Nothing is issued until the figures on screen
+  // are the ones the box gives. A share the form refuses stays in the box, is said where the figures would be, and is
+  // never sent; the box is told no bound, which it would enforce by moving the figure (see `laborShareBounds`).
+
+  const own = computed(() => basis()?.figures.laborSharePercent ?? null);
+  // Seeded once per order. The order read again — after PayFlex refused the issue, say — asks for its preview again,
+  // and a seed that followed it would put the shop's share back in the box: "try again" would go at that, not at the
+  // share the owner typed.
+  const heldBasis = heldValue(previewResource);
+  const seed = computed(
+    () => ({ orderId: order()?.id, own: heldBasis()?.figures.laborSharePercent ?? null }),
+    { equal: (a, b) => a.orderId === b.orderId && a.own === b.own },
   );
+  const share = linkedSignal<OrderInvoiceShare>(() => ({ laborSharePercent: seed().own }));
+  const shareForm = form(share, (path) =>
+    laborShareBounds(path.laborSharePercent, ORDER_LABOR_SHARE),
+  );
+  const shareRefusal = computed(() => {
+    const crossed = shareForm.laborSharePercent().errors().at(0);
+    return crossed ? validation.resolve(crossed, t('invoicing.rule.laborShare')) : null;
+  });
+
+  const typing = computed(() => share().laborSharePercent);
+  const typed = debounced(typing, RETYPE_DEBOUNCE_MS);
+  const settled = computed(() => typed.hasValue() && typed.value() === typing());
+
+  /** The share the typing stopped on, where it moved off the shop's own and is one an invoice can carry. */
+  const moved = computed(
+    () => {
+      const current = order();
+      if (!current || !basis() || !typed.hasValue()) return undefined;
+
+      const laborSharePercent = typed.value();
+      return laborSharePercent === null ||
+        laborSharePercent === own() ||
+        !isLaborShare(laborSharePercent, ORDER_LABOR_SHARE)
+        ? undefined
+        : { orderId: current.id, laborSharePercent };
+    },
+    {
+      equal: (a, b) => a?.orderId === b?.orderId && a?.laborSharePercent === b?.laborSharePercent,
+    },
+  );
+
+  const retypedResource = rxResource({
+    params: () => moved(),
+    stream: ({ params: { orderId, laborSharePercent } }) =>
+      api.previewIkasOrderInvoice(orderId, { laborSharePercent }, suppressErrors()),
+  });
+
+  /** Held through the next one, so the figures stay put while a share just typed is worked out. */
+  const retyped = heldValue(retypedResource);
+  const preview = computed(() => (moved() ? (retyped() ?? basis()) : basis()));
+  const previewLoading = computed(() => previewResource.isLoading() || retypedResource.isLoading());
+
+  /** Why the order gets no invoice; else the bound the share typed crossed; else why none at that share. */
+  const previewRefusal = computed(() => {
+    if (previewResource.error()) {
+      return problemMessage(previewResource.error(), t('invoicing.previewFailed'));
+    }
+    const refused = shareRefusal();
+    if (refused) return refused;
+
+    const error = moved() ? retypedResource.error() : undefined;
+    return error ? problemMessage(error, t('invoicing.previewFailed')) : null;
+  });
 
   const refreshing = signal(false);
   const downloading = signal(false);
+  const previewingFile = signal(false);
   const handlingClosure = signal(false);
 
   // The mode the button names before the preview is in: the demo's, the one a shop starts in.
   const buttonMode = computed(() => preview()?.mode ?? 'Simulation');
+  const shareOpen = computed(() => issuable() && previewResource.hasValue());
 
   return {
     isOwner,
     invoice,
     preview,
-    previewLoading: previewResource.isLoading,
+    shareForm,
+    shareOpen,
+    // The server's answer, not the box's: an order it figures as a plain sale has no workmanship line.
+    noLaborLine: computed(
+      () => settled() && !previewLoading() && preview()?.figures.scheme === 'Standard',
+    ),
+    previewLoading,
     previewRefusal,
     canMarkPartlyClosed,
     issuable,
-    canIssue: computed(() => issuable() && previewResource.hasValue()),
+    canIssue: computed(() => shareOpen() && settled() && !previewLoading() && !previewRefusal()),
     issueLabel: computed(() => orderIssueLabel(invoice()?.status, buttonMode(), t)),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),
+    previewingFile: previewingFile.asReadonly(),
     handlingClosure: handlingClosure.asReadonly(),
 
     issue(): void {
@@ -171,11 +275,13 @@ export function injectOrderInvoicing(
       if (!current || !mode) return;
 
       // The mode the confirm names travels with the request: moved meanwhile — another tab, another admin — the
-      // server refuses rather than cut a real invoice the owner was told was a demo.
+      // server refuses rather than cut a real invoice the owner was told was a demo. So does the share on screen;
+      // an empty box leaves it to the shop's own.
+      const { laborSharePercent } = share();
       confirm.confirmAction(
         () =>
           api
-            .issueIkasOrderInvoice(current.id, { orderId: current.id, mode })
+            .issueIkasOrderInvoice(current.id, { orderId: current.id, mode, laborSharePercent })
             .pipe(finalize(changed)),
         {
           header: t('invoicing.issue.title', { number: current.orderNumber }),
@@ -277,6 +383,24 @@ export function injectOrderInvoicing(
       await runBusy(downloading, async () => {
         const blob = await lastValueFrom(api.downloadIkasOrderInvoice(current.id));
         fileDownload.saveAs(blob, `fatura-${ours.invoiceNumber ?? current.orderNumber}.pdf`);
+      });
+    },
+
+    // At the share on screen, as the issue would cut it; an empty box leaves it to the shop's own. A refusal — the
+    // order's, or the one PayFlex would refuse the send for — is the global interceptor's toast, in the server's words.
+    async previewFile(): Promise<void> {
+      const current = order();
+      if (!current || previewingFile()) return;
+
+      const { laborSharePercent } = share();
+      await runBusy(previewingFile, async () => {
+        const blob = await lastValueFrom(
+          api.previewIkasOrderInvoiceFile(
+            current.id,
+            laborSharePercent === null ? undefined : { laborSharePercent },
+          ),
+        );
+        fileDownload.saveAs(blob, `onizleme-${current.orderNumber}.pdf`);
       });
     },
   };

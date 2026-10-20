@@ -53,8 +53,7 @@ public interface IIkasClient
 
     /// <summary>
     /// How many orders each period holds — one count per period, in the order asked, each the list that period opens.
-    /// One call for every period; a search of several words, which ikas cannot count, reads its matches once across
-    /// every period instead — a count of its words and up to ten pages — and counts them here.
+    /// One call for every period.
     /// </summary>
     Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
         IkasCredentials credentials,

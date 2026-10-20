@@ -5,16 +5,12 @@ using Microsoft.Extensions.Caching.Hybrid;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>Whose orders a search reads, over which days, in which parcel state.</summary>
-internal sealed record IkasSearchScope(IkasCredentials Credentials, IkasOrderPeriod Period, string? PackageStatus);
+/// <param name="Period">The days searched; null for every order the shop has.</param>
+internal sealed record IkasSearchScope(IkasCredentials Credentials, IkasOrderPeriod? Period, string? PackageStatus);
 
 /// <summary>The orders a search found, best match first.</summary>
 /// <param name="ScanLimit">Null when every match of the word ikas was asked for was read; else how many were.</param>
-/// <param name="ReadBackTo">
-/// When the reading stopped short, the oldest order it reached: every match placed after it was read, and a period that
-/// starts at or before it may hold more than were found. Null when nothing was cut off — and when no order read carried a
-/// date, which leaves every period a floor.
-/// </param>
-internal sealed record IkasSearchMatches(List<WireOrder> Orders, int? ScanLimit, DateTimeOffset? ReadBackTo);
+internal sealed record IkasSearchMatches(List<WireOrder> Orders, int? ScanLimit);
 
 /// <summary>
 /// A search's every match, read from ikas and ranked here — ikas sorts by date only, and "4545" means order #4545 before
@@ -76,7 +72,10 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
                 {
                     var matches = await state.Reader.MatchingOrdersAsync(state.Scope, state.Text, token);
                     return matches.IsSuccess
-                        ? new RankedRows([.. matches.Value.Orders.Select(o => Found(o, state.Text))], matches.Value.ScanLimit)
+                        ? new RankedRows(
+                            [.. matches.Value.Orders.Select(o => Found(o, state.Text))],
+                            matches.Value.ScanLimit
+                        )
                         : throw new IkasFaultException(matches.Error);
                 },
                 new HybridCacheEntryOptions
@@ -100,7 +99,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
     /// The orders that carry every typed word, best match first: the rarest word's every page, the other words matched
     /// here, then ranked as <see cref="IkasSearchText.Rank"/> says, newest first within each rank.
     /// </summary>
-    public async Task<Result<IkasSearchMatches>> MatchingOrdersAsync(
+    private async Task<Result<IkasSearchMatches>> MatchingOrdersAsync(
         IkasSearchScope scope,
         IkasSearchText text,
         CancellationToken cancellationToken
@@ -116,7 +115,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
 
             var (rarest, count) = counted.Value.MinBy(word => word.Count);
             if (count == 0)
-                return new IkasSearchMatches([], ScanLimit: null, ReadBackTo: null);
+                return new IkasSearchMatches([], ScanLimit: null);
             (sent, total) = (rarest, count);
         }
 
@@ -143,7 +142,10 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
             .Select(match => match.Order)
             .ToList();
 
-        return read.Value with { Orders = ranked };
+        return read.Value with
+        {
+            Orders = ranked,
+        };
     }
 
     /// <summary>A search's row, saying where it matched when the row cannot show it.</summary>
@@ -158,8 +160,8 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
 
     /// <summary>One shop's question: its days, its parcel state and its words, folded — never another shop's or period's.</summary>
     private static string SearchKey(IkasSearchScope scope, IkasSearchText text) =>
-        $"marketplace:ikas:search:{scope.Credentials.CacheScope}:{scope.Period.From.ToUnixTimeMilliseconds()}"
-        + $":{scope.Period.To.ToUnixTimeMilliseconds()}:{scope.PackageStatus}:{string.Join(' ', text.Words)}";
+        $"marketplace:ikas:search:{scope.Credentials.CacheScope}:{scope.Period?.From.ToUnixTimeMilliseconds()}"
+        + $":{scope.Period?.To.ToUnixTimeMilliseconds()}:{scope.PackageStatus}:{string.Join(' ', text.Words)}";
 
     /// <summary>
     /// Every page ikas holds for one word, newest first, up to <see cref="MaxScannedPages"/>, asked for at once — ten pages
@@ -202,9 +204,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
 
         // An order placed while the pages were read shifts them by one; never list the same order twice.
         List<WireOrder> distinct = [.. orders.DistinctBy(o => o.Id)];
-        return total > ScanCap
-            ? new IkasSearchMatches(distinct, ScanCap, distinct.Min(o => IkasOrderMapper.Instant(o.OrderedAt)))
-            : new IkasSearchMatches(distinct, ScanLimit: null, ReadBackTo: null);
+        return new IkasSearchMatches(distinct, total > ScanCap ? ScanCap : null);
     }
 
     private async Task<Result<WireOrderPage?>> ReadPageAsync(
@@ -237,7 +237,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
         var words = text.CountedWords;
         var variables = new Dictionary<string, object?>
         {
-            ["orderedAt"] = IkasVariables.OrderedAt(scope.Period),
+            ["orderedAt"] = scope.Period is null ? null : IkasVariables.OrderedAt(scope.Period),
             ["orderPackageStatus"] = IkasVariables.PackageStatus(scope.PackageStatus),
         };
         for (var i = 0; i < words.Count; i++)

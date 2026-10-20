@@ -6,13 +6,14 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 
 /// <summary>Issues the invoice for one ikas order, in the shop's mode — the owner's button.</summary>
 /// <param name="Mode">The mode the owner confirmed — the demo, a test invoice or a real one.</param>
+/// <param name="LaborSharePercent">The workmanship share to issue it at — 0 leaves the workmanship line off; left empty, the shop's own.</param>
 /// <remarks>
 /// <para>An order gets one invoice per mode, ever: a second request finds the first and is refused. A refused invoice
 /// may be issued again; one whose outcome PayFlex has not told us yet is asked about first, never sent twice.</para>
 /// <para>Refused when the shop's mode is no longer the one confirmed — moved by another tab or another admin while the
 /// order was open — or the owner, told it was a demo, would issue a real invoice.</para>
 /// </remarks>
-public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode)
+public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode, decimal? LaborSharePercent = null)
     : ICommand<InvoiceStateDto>,
         ITenantScoped;
 
@@ -38,7 +39,14 @@ internal sealed class IssueOrderInvoiceCommandHandler(
         if (order.IsFailure)
             return Result.Failure<InvoiceStateDto>(order.Error);
 
-        var issued = await orders.IssueAsync(tenantId, settings, order.Value, InvoiceOrigin.Manual, cancellationToken);
+        var issued = await orders.IssueAsync(
+            tenantId,
+            settings,
+            order.Value,
+            InvoiceOrigin.Manual,
+            request.LaborSharePercent,
+            cancellationToken
+        );
         return issued.IsFailure ? Result.Failure<InvoiceStateDto>(issued.Error) : InvoiceStateDto.From(issued.Value);
     }
 }

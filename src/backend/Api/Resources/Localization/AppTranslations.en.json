@@ -360,6 +360,7 @@
   "Validation.Invoicing.Prefix.OnlineRequired": "This shop's plan covers internet sales only: enter the internet-sale e-Arşiv prefix.",
   "Validation.Invoicing.VatPercent.NotAllowed": "The VAT rate is one of: {0}.",
   "Validation.Invoicing.Status.UseIssued": "Ask for issued invoices with Issued: it also reads the ones PayFlex is still delivering.",
+  "Validation.Invoicing.AutoIssueFrom.OutOfReach": "Automatic invoicing can start from today or up to {0} days back.",
   "Validation.Invoicing.Status.UnresolvedOnly": "The status can only be Failed or Unissuable.",
   "Validation.VaultTransactions.OrderBy": "Transactions can only be sorted by transaction time, newest or oldest first.",
   "Validation.CurrentAccount.VaultRequired": "Choose the drawer or bank account the money went through.",

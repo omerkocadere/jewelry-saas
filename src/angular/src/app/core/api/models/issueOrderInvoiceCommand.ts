@@ -10,4 +10,6 @@ import type { InvoicingMode } from './invoicingMode';
 export interface IssueOrderInvoiceCommand {
   orderId: string;
   mode: InvoicingMode;
+  /** @nullable */
+  laborSharePercent?: number | null;
 }

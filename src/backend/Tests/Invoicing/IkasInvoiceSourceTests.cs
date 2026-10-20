@@ -68,6 +68,19 @@ public class IkasInvoiceSourceTests
         Assert.Matches(@"orderLineItems\s*\{[^}]*\bstatus\b", IkasGraphQlDocuments.GetOrder);
 
     [Fact]
+    public void WhenThePaymentCompleted_IsReadWithTheOrder()
+    {
+        var source = IkasOrderMapper.ToInvoiceSource(Order(100m, Line("Küpe", 1m)) with { PaidAt = 1_790_000_600_000 });
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1_790_000_600_000), source.PaidAt);
+        Assert.Matches(@"\bpaidAt\b", IkasGraphQlDocuments.GetOrder);
+    }
+
+    [Fact]
+    public void ACardPaidAtCheckout_HasNoMomentOfItsOwn() =>
+        Assert.Null(IkasOrderMapper.ToInvoiceSource(Order(100m, Line("Küpe", 1m))).PaidAt);
+
+    [Fact]
     public void TheInvoicesRecordedInIkas_AreCounted() =>
         Assert.Equal(1, IkasOrderMapper.ToInvoiceSource(Order(100m, Line("Küpe", 1m))).InvoiceCount);
 }

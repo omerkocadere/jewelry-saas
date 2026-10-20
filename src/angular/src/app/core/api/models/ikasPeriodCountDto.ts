@@ -8,5 +8,4 @@
 
 export interface IkasPeriodCountDto {
   count: number;
-  atLeast: boolean;
 }

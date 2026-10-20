@@ -4,8 +4,9 @@ namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 
 /// <summary>Sets the invoicing rule, the seller every invoice names, and the carrier that delivers the online orders.</summary>
 /// <param name="LaborSharePercent">
-/// The share of a gold or silver sale's total that is workmanship, VAT included — above 0, below 100. An online order is
-/// invoiced at it; a fiş starts from it. Empty for a shop that types the share on each invoice.
+/// The share of a gold or silver sale's total that is workmanship, VAT included — above 0, below 100. The automatic run
+/// invoices an online order at it; an order issued by hand, and a fiş, start from it. Empty for a shop that types the
+/// share on each invoice.
 /// </param>
 /// <param name="OnlineItemName">What an online order's invoice calls what was sold — one name for every order. Empty for a shop that sells nothing online.</param>
 /// <param name="Carrier">The cargo company the shop ships with — an e-Arşiv internet sale names it. Empty for a shop that ships nothing.</param>

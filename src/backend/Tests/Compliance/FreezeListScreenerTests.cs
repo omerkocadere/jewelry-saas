@@ -8,6 +8,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Notifications;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -147,6 +148,23 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await using var db = fixture.CreateContext();
         await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
+    }
+
+    [RequiresDockerFact]
+    public async Task AShopWithMasakOff_IsNeitherScreenedNorHeld_EvenForAnOpenReview()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        Assert.True(await ScreenAsync(ahmet));
+
+        await using (var db = fixture.CreateContext())
+        {
+            db.TenantSettings.Add(new TenantSettings { TenantId = _shop, ComplianceEnabled = false });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.False(await ScreenAsync(ahmet));
+        Assert.Single(await ScreeningsAsync());
+        Assert.Single(await MatchesAsync());
     }
 
     [RequiresDockerFact]

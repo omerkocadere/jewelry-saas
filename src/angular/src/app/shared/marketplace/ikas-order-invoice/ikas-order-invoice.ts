@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { IkasOrderDetailDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SIGNAL_FORM } from '@shared/forms';
 import { InvoiceFigures } from '@shared/invoicing/invoice-figures/invoice-figures';
 import {
   invoicingModeTag,
@@ -9,7 +10,11 @@ import {
   needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
 import { InvoiceState } from '@shared/invoicing/invoice-state/invoice-state';
+import { ORDER_LABOR_SHARE } from '@shared/invoicing/labor-share';
+import { LaborShareWarning } from '@shared/invoicing/labor-share-warning/labor-share-warning';
 import { ButtonDirective } from 'primeng/button';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import type { OrderInvoicing } from './order-invoicing';
@@ -27,11 +32,23 @@ import type { OrderInvoicing } from './order-invoicing';
  */
 @Component({
   selector: 'app-ikas-order-invoice',
-  imports: [ButtonDirective, InvoiceFigures, InvoiceState, Message, Tag],
+  imports: [
+    ButtonDirective,
+    FloatLabel,
+    InputNumber,
+    InvoiceFigures,
+    InvoiceState,
+    LaborShareWarning,
+    Message,
+    SIGNAL_FORM,
+    Tag,
+  ],
   templateUrl: './ikas-order-invoice.html',
 })
 export class IkasOrderInvoice {
   protected readonly t = injectT();
+  protected readonly locale = inject(LOCALE_ID);
+  protected readonly orderShare = ORDER_LABOR_SHARE;
 
   readonly order = input.required<IkasOrderDetailDto>();
   readonly invoicing = input.required<OrderInvoicing>();

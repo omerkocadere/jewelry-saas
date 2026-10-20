@@ -6,7 +6,8 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 /// <summary>How many of the shop's ikas orders each period holds — the figures beside the period picker.</summary>
 /// <remarks>
 /// The periods come from the screen: what "this week" means lives in one place, the picker, and is never restated
-/// here. Not cached, for the list's reasons — the owner wants today's answer.
+/// here. Not cached, for the list's reasons — the owner wants today's answer. Never under a search: a search reads
+/// every day, so the periods are not offered while one is applied.
 /// </remarks>
 public sealed record GetIkasOrderCountsQuery : IQuery<IkasOrderCountsDto>, IIkasOrderFilter, ITenantScoped
 {
@@ -15,9 +16,6 @@ public sealed record GetIkasOrderCountsQuery : IQuery<IkasOrderCountsDto>, IIkas
 
     /// <summary>ikas <c>OrderPackageStatusEnum</c> — where the parcel is. Null for every status.</summary>
     public string? PackageStatus { get; init; }
-
-    /// <summary>The list's search box: an order number, a name, or both.</summary>
-    public string? SearchTerm { get; init; }
 }
 
 internal sealed class GetIkasOrderCountsQueryHandler(
@@ -36,8 +34,7 @@ internal sealed class GetIkasOrderCountsQueryHandler(
         // Each period is the shop's days, as the list asks them.
         var search = new IkasOrderCountSearch(
             [.. request.Periods!.Select(p => IkasOrderPeriod.OfShopDays(p.From, p.To))],
-            request.PackageStatus,
-            request.SearchTerm
+            request.PackageStatus
         );
 
         return await ikas.CountOrdersAsync(credentials.Value, search, cancellationToken);

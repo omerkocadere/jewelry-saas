@@ -512,6 +512,35 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     }
 
     [RequiresDockerFact]
+    public async Task ALargeFisWithoutACustomer_GoesThrough_WhereMasakIsOff()
+    {
+        var shop = await SeedAsync();
+
+        // Tenant 1 is every class's on this container: the switch goes back as it was, whatever the outcome.
+        await using var db = fixture.CreateContext();
+        var settings = await db.TenantSettings.IgnoreQueryFilters().SingleOrDefaultAsync(s => s.TenantId == Tenant);
+        var added = settings is null;
+        settings ??= db.TenantSettings.Add(new TenantSettings { TenantId = Tenant }).Entity;
+        var before = settings.ComplianceEnabled;
+        settings.ComplianceEnabled = false;
+        await db.SaveChangesAsync();
+        try
+        {
+            var written = await CompleteAsync(shop, counterpartyId: null, 400_000m);
+
+            Assert.True(written.IsSuccess, written.IsFailure ? written.Error.Code : null);
+        }
+        finally
+        {
+            if (added)
+                db.TenantSettings.Remove(settings);
+            else
+                settings.ComplianceEnabled = before;
+            await db.SaveChangesAsync();
+        }
+    }
+
+    [RequiresDockerFact]
     public async Task ADollarFis_WithoutAConversionRate_IsRefused()
     {
         var shop = await SeedAsync();
