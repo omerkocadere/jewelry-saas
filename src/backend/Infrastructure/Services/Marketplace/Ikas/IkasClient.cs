@@ -100,62 +100,70 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         );
     }
 
-    public async Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
+    public Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,
         DateTimeOffset since,
         CancellationToken cancellationToken
+    ) =>
+        ReadEveryPageAsync(
+            credentials,
+            IkasGraphQlDocuments.ListPaidOrdersChangedSince,
+            page => IkasVariables.PaidChangedSince(since, page),
+            "listPaidOrdersChangedSince",
+            IkasOrderMapper.ToChange,
+            cancellationToken
+        );
+
+    public Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    ) =>
+        ReadEveryPageAsync(
+            credentials,
+            IkasGraphQlDocuments.ListOrdersChangedSince,
+            page => IkasVariables.ChangedSince(since, page),
+            "listOrdersChangedSince",
+            IkasOrderMapper.ToClosureSnapshot,
+            cancellationToken
+        );
+
+    /// <summary>Every page of a "changed since" read, in order — a failure on any page fails the whole read.</summary>
+    /// <remarks>
+    /// Only a short page ends it, never ikas's count. The list is sorted by when its orders last changed, so an order
+    /// changed between two pages moves and the next page repeats one already read: the rows reach the count a page
+    /// early, and stopping there would lose the order the repeat pushed off — for good, once the checkpoint moves past it.
+    /// A count that is a whole number of pages costs one empty page more.
+    /// </remarks>
+    private async Task<Result<IReadOnlyList<TRow>>> ReadEveryPageAsync<TRow>(
+        IkasCredentials credentials,
+        string document,
+        Func<int, object> variables,
+        string operation,
+        Func<WireOrder, TRow> map,
+        CancellationToken cancellationToken
     )
     {
-        var rows = new List<IkasOrderChange>();
+        var rows = new List<TRow>();
         var page = 0;
-        var more = true;
-        while (more)
+        int read;
+        do
         {
             page++;
             var result = await api.QueryAsync<ListOrderData>(
                 credentials,
-                IkasGraphQlDocuments.ListPaidOrdersChangedSince,
-                IkasVariables.PaidChangedSince(since, page),
-                "listPaidOrdersChangedSince",
+                document,
+                variables(page),
+                operation,
                 cancellationToken
             );
             if (result.IsFailure)
-                return Result.Failure<IReadOnlyList<IkasOrderChange>>(result.Error);
+                return Result.Failure<IReadOnlyList<TRow>>(result.Error);
 
-            var read = result.Value.ListOrder?.Data ?? [];
-            rows.AddRange(read.Select(IkasOrderMapper.ToChange));
-            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
-        }
-
-        return rows;
-    }
-
-    public async Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
-        IkasCredentials credentials,
-        DateTimeOffset since,
-        CancellationToken cancellationToken
-    )
-    {
-        var rows = new List<IkasOrderClosureSnapshot>();
-        var page = 0;
-        var more = true;
-        while (more)
-        {
-            page++;
-            var result = await api.QueryAsync<ListOrderData>(
-                credentials,
-                IkasGraphQlDocuments.ListOrdersChangedSince,
-                IkasVariables.ChangedSince(since, page),
-                "listOrdersChangedSince",
-                cancellationToken
-            );
-            if (result.IsFailure)
-                return Result.Failure<IReadOnlyList<IkasOrderClosureSnapshot>>(result.Error);
-
-            var read = result.Value.ListOrder?.Data ?? [];
-            rows.AddRange(read.Select(IkasOrderMapper.ToClosureSnapshot));
-            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
-        }
+            var data = result.Value.ListOrder?.Data ?? [];
+            rows.AddRange(data.Select(map));
+            read = data.Count;
+        } while (read >= IkasVariables.PageLimit);
 
         return rows;
     }

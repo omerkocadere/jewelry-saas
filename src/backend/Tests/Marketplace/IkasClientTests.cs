@@ -1324,4 +1324,70 @@ public class IkasClientTests
         Assert.Equal(cancelledAt, cancelled.CancelledAt);
         Assert.Empty(cancelled.Lines);
     }
+
+    // ─── reading every page of a "changed since" ──────────────────────────────
+
+    /// <summary>
+    /// Three pages of <paramref name="page"/>'s rows, as ikas pages a list sorted by <c>-updatedAt</c> while an order
+    /// changes under it: the second repeats an order the first read — moved down by one changed since — and the count,
+    /// <c>2 × PageLimit</c>, is reached with that page although one order is still on the third.
+    /// </summary>
+    private static Wire ShiftingPages(Func<int, string[], string> page) =>
+        Answering(body =>
+        {
+            var limit = IkasVariables.PageLimit;
+            string[] ids = AskedPage(body) switch
+            {
+                1 => [.. Enumerable.Range(0, limit).Select(i => $"o-{i}")],
+                2 => ["o-0", .. Enumerable.Range(limit, limit - 1).Select(i => $"o-{i}")],
+                _ => ["o-last"],
+            };
+            return Json(page(2 * limit, ids));
+        });
+
+    [Fact]
+    public async Task TheChangedOrdersRead_StopsOnlyOnAShortPage_SoAnOrderPushedOntoTheNextIsStillRead()
+    {
+        var wire = ShiftingPages((count, ids) =>
+            ChangedPage(count, [.. ids.Select(id => (id, "CREATED", (long?)null, new[] { ("DELIVERED", 1) }))])
+        );
+
+        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+
+        Assert.Equal(3, wire.GraphQlCalls);
+        Assert.Contains(result.Value, o => o.Id == "o-last");
+    }
+
+    [Fact]
+    public async Task TheAutomaticRunsRead_StopsOnlyOnAShortPage_SoAnOrderPushedOntoTheNextIsStillRead()
+    {
+        var wire = ShiftingPages((count, ids) =>
+            JsonSerializer.Serialize(
+                new
+                {
+                    data = new
+                    {
+                        listOrder = new
+                        {
+                            count,
+                            data = ids.Select(id => new
+                            {
+                                id,
+                                orderedAt = 1_790_779_987_111L,
+                                status = "CREATED",
+                                orderPaymentStatus = "PAID",
+                                orderPackageStatus = "UNFULFILLED",
+                                invoices = Array.Empty<object>(),
+                            }),
+                        },
+                    },
+                }
+            )
+        );
+
+        var result = await Build(wire).ListPaidOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+
+        Assert.Equal(3, wire.GraphQlCalls);
+        Assert.Contains(result.Value, o => o.Id == "o-last");
+    }
 }
