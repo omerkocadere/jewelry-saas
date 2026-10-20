@@ -187,21 +187,22 @@ public class OpenApiContractTests
         var shapes = discriminator["mapping"]!
             .AsObject()
             .ToDictionary(kind => kind.Key, kind => kind.Value!.GetValue<string>());
+        // Ordinal on every side: a culture's order is the machine's, and this one runs on Turkish ones too.
         Assert.Equal(
             [
                 "AutoInvoicingHalted",
                 "ComplianceListUnavailable",
                 "ComplianceReview",
-                "InvoicedOrderClosed",
                 "InvoiceNotIssued",
+                "InvoicedOrderClosed",
                 "Transfer",
                 "VaultTransfer",
             ],
-            shapes.Keys.Order()
+            shapes.Keys.Order(StringComparer.Ordinal)
         );
         Assert.Equal(
-            shapes.Values.Order(),
-            union["anyOf"]!.AsArray().Select(shape => shape!["$ref"]!.GetValue<string>()).Order()
+            shapes.Values.Order(StringComparer.Ordinal),
+            union["anyOf"]!.AsArray().Select(shape => shape!["$ref"]!.GetValue<string>()).Order(StringComparer.Ordinal)
         );
 
         // Each shape says its own kind as the one value it can have, which is what lets the client narrow on it.
