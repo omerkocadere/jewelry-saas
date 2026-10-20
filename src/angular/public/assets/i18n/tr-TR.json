@@ -1114,7 +1114,7 @@
   "invoices.status": "Durum",
   "invoices.sourceLabel": "Satış türü",
   "invoices.kindLabel": "Fatura türü",
-  "invoices.search": "Fatura no, ör. 0009",
+  "invoices.search": "Fatura no sonu, ör. 0009",
   "invoices.source.SaleDocument": "Satış fişi",
   "invoices.source.ChannelOrder": "Online sipariş",
   "invoices.from": "Başlangıç",

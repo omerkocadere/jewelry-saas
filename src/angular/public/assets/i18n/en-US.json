@@ -1114,7 +1114,7 @@
   "invoices.status": "Status",
   "invoices.sourceLabel": "Sold through",
   "invoices.kindLabel": "Invoice type",
-  "invoices.search": "Invoice no e.g. 0009",
+  "invoices.search": "End of invoice no, e.g. 0009",
   "invoices.source.SaleDocument": "Counter sale",
   "invoices.source.ChannelOrder": "Online order",
   "invoices.from": "From",
