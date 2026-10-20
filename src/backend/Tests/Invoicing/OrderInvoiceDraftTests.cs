@@ -48,6 +48,25 @@ public class OrderInvoiceDraftTests
         );
 
     [Theory]
+    [InlineData("CREATED", "DELIVERED", "PAID", true)]
+    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID", true)]
+    [InlineData("PARTIALLY_REFUNDED", "DELIVERED", "OVER_PAID", true)]
+    [InlineData("CREATED", "PARTIALLY_REFUNDED", "OVER_PAID", true)]
+    [InlineData("CREATED", "DELIVERED", "OVER_PAID", false)]
+    [InlineData("CREATED", "DELIVERED", "WAITING", false)]
+    [InlineData("PARTIALLY_REFUNDED", "DELIVERED", "WAITING", false)]
+    [InlineData("REFUNDED", "REFUNDED", "OVER_PAID", false)]
+    [InlineData("PARTIALLY_REFUNDED", "CANCELLED", "PAID", false)]
+    [InlineData("CREATED", "CANCEL_REQUESTED", "PAID", false)]
+    [InlineData("CREATED", "DELIVERED", "REFUNDED", false)]
+    public void TheAutomaticRun_ReadsAPaidOrder_AndOneClosedInPart_ButNoneClosedWhole(
+        string status,
+        string parcel,
+        string payment,
+        bool read
+    ) => Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(status, parcel, payment));
+
+    [Theory]
     [InlineData("CANCELLED")]
     [InlineData("REFUNDED")]
     public void AnOrderWithALineIkasClosed_IsNotInvoiced_ThoughTheOrderStillLooksOpen(string lineStatus)

@@ -49,7 +49,8 @@ internal static class IkasGraphQlDocuments
         """;
 
     /// <summary>
-    /// The automatic invoicing run's read: paid orders changed since a moment (<c>updatedAt</c>). Not by
+    /// The automatic invoicing run's read: paid orders — and over-paid ones, which a refund in part leaves — changed since a
+    /// moment (<c>updatedAt</c>). Not by
     /// <c>orderedAt</c>: an order paid days after it was placed changes when it is paid. Only what the run decides on —
     /// no customer, no address: it asks every few minutes, and reads the buyer of the one order it invoices. Read by key:
     /// <c>updatedAt</c> is the cursor and <c>id</c> leaves out what was already read of its millisecond.

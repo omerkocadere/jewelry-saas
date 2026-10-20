@@ -87,19 +87,30 @@ public sealed record OrderInvoiceDraft(
         || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
 
     /// <summary>
-    /// What the automatic run passes over from a list row unread: closed, and not only in part. An order closed in part is
-    /// read whole and refused as such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), so it is recorded and its owner
-    /// told — the part that stands still needs its invoice, from elsewhere, and passed over here nobody would hear of it.
+    /// Whether the automatic run reads a list row's order whole: paid and nothing of it closed — or closed only in part,
+    /// paid or left over-paid by the refund (a refund in part leaves the payment <c>OVER_PAID</c>). That one is refused as
+    /// such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), recorded and its owner told: the part that stands still
+    /// needs its invoice, from elsewhere, and passed over here nobody would hear of it.
     /// </summary>
-    public static bool IsClosedWhole(string status, string? packageStatus, string? paymentStatus) =>
-        ClosesWhole(status)
-        || ClosesWhole(packageStatus)
-        || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
+    /// <remarks>
+    /// Passed over unread: an order closed whole, or asked to be, which needs no invoice; and one over-paid with nothing
+    /// closed — paid more than its total, which is the owner's to settle with the buyer before anything is invoiced.
+    /// </remarks>
+    public static bool IsReadByTheRun(string status, string? packageStatus, string? paymentStatus)
+    {
+        if (ClosesWhole(status) || ClosesWhole(packageStatus) || Is(paymentStatus, IkasPaymentStatuses.Refunded))
+            return false;
+
+        if (OrderClosureRules.IsClosedInPart(status) || OrderClosureRules.IsClosedInPart(packageStatus))
+            return Is(paymentStatus, IkasPaymentStatuses.Paid) || Is(paymentStatus, IkasPaymentStatuses.OverPaid);
+
+        return Is(paymentStatus, IkasPaymentStatuses.Paid);
+    }
 
     private static bool ClosesWhole(string? status) =>
-        status is not null
-        && IkasPackageStatuses.Closed.Contains(status)
-        && !IkasPackageStatuses.ClosedInPart.Contains(status);
+        status is not null && IkasPackageStatuses.Closed.Contains(status) && !OrderClosureRules.IsClosedInPart(status);
+
+    private static bool Is(string? status, string expected) => string.Equals(status, expected, StringComparison.Ordinal);
 
     /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number

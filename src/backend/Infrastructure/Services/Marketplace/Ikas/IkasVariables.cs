@@ -24,7 +24,8 @@ internal static class IkasVariables
 
     /// <summary>
     /// The paid orders changed at or after <paramref name="from"/> (epoch ms) but those in <paramref name="readAtFrom"/>,
-    /// the earliest change first — one step of the keyset read <see cref="IkasClient"/> explains.
+    /// the earliest change first — one step of the keyset read <see cref="IkasClient"/> explains. Over-paid ones too: a
+    /// refund in part leaves the payment <c>OVER_PAID</c>, and the run must still see that order to record it.
     /// </summary>
     public static object PaidChangedSince(long from, IReadOnlyCollection<string> readAtFrom) =>
         new
@@ -32,7 +33,7 @@ internal static class IkasVariables
             pagination = new { page = 1, limit = PageLimit },
             updatedAt = new { gte = from },
             id = Excluding(readAtFrom),
-            orderPaymentStatus = new { eq = IkasPaymentStatuses.Paid },
+            orderPaymentStatus = new { @in = new[] { IkasPaymentStatuses.Paid, IkasPaymentStatuses.OverPaid } },
             sort = "updatedAt",
         };
 

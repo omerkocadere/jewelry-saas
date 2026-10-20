@@ -1302,7 +1302,10 @@ public class IkasClientTests
                 rows = rows.Where(o => !read.Contains(o.Id));
             }
             if (Filter(asked, "orderPaymentStatus") is { } payment)
-                rows = rows.Where(o => o.Payment == payment.GetProperty("eq").GetString());
+            {
+                var taken = payment.GetProperty("in").EnumerateArray().Select(e => e.GetString()).ToHashSet();
+                rows = rows.Where(o => taken.Contains(o.Payment));
+            }
 
             rows = asked.GetProperty("sort").GetString() switch
             {
@@ -1430,12 +1433,12 @@ public class IkasClientTests
         store.Between = call =>
         {
             if (call == 1)
-                store.Change(store.Answered[0][0], o => o with { Payment = "OVER_PAID", UpdatedAt = T0 + 10_000_000 });
+                store.Change(store.Answered[0][0], o => o with { Payment = "REFUNDED", UpdatedAt = T0 + 10_000_000 });
         };
 
         var ids = await ReadIds(store, paid: true);
 
-        var stillPaid = store.All.Where(o => o.Payment == "PAID").Select(o => o.Id);
+        var stillPaid = store.All.Where(o => o.Payment != "REFUNDED").Select(o => o.Id);
         Assert.Empty(stillPaid.Except(ids));
         Assert.Equal(ids.Count, ids.Distinct().Count());
     }
@@ -1507,7 +1510,10 @@ public class IkasClientTests
             Assert.Equal(limit, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
             Assert.Equal(paid, asked.TryGetProperty("orderPaymentStatus", out var payment) && payment.ValueKind != JsonValueKind.Null);
             if (paid)
-                Assert.Equal("PAID", payment.GetProperty("eq").GetString());
+                Assert.Equal(
+                    ["OVER_PAID", "PAID"],
+                    payment.GetProperty("in").EnumerateArray().Select(e => e.GetString()!).Order()
+                );
         }
     }
 

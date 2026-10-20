@@ -40,11 +40,4 @@ public static class IkasPackageStatuses
         "REFUND_REQUESTED",
         "REFUND_REQUEST_ACCEPTED",
     };
-
-    /// <summary>Those of <see cref="Closed"/> that close only part of the order: the rest of it still wants an invoice.</summary>
-    public static readonly IReadOnlySet<string> ClosedInPart = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "PARTIALLY_CANCELLED",
-        "PARTIALLY_REFUNDED",
-    };
 }

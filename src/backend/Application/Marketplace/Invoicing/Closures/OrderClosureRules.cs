@@ -41,12 +41,7 @@ public static class OrderClosureRules
         if (wholeOrder)
             return refunded ? OrderClosure.Refunded : OrderClosure.Cancelled;
 
-        var someOfIt =
-            closed > 0
-            || Is(order.Status, PartiallyCancelled)
-            || Is(order.Status, PartiallyRefunded)
-            || Is(order.PackageStatus, PartiallyCancelled)
-            || Is(order.PackageStatus, PartiallyRefunded);
+        var someOfIt = closed > 0 || IsClosedInPart(order.Status) || IsClosedInPart(order.PackageStatus);
         if (someOfIt)
             return refunded ? OrderClosure.PartiallyRefunded : OrderClosure.PartiallyCancelled;
 
@@ -67,6 +62,9 @@ public static class OrderClosureRules
                 [.. order.Lines.Select(l => new IkasLineState(l.Status, l.Quantity))]
             )
         );
+
+    /// <summary>An order's or a parcel's status that says part of it was cancelled or refunded, and the rest stands.</summary>
+    public static bool IsClosedInPart(string? status) => Is(status, PartiallyCancelled) || Is(status, PartiallyRefunded);
 
     /// <summary>ikas cancelled or refunded the line.</summary>
     private static bool IsLineClosed(string lineStatus) => Is(lineStatus, Cancelled) || Is(lineStatus, Refunded);

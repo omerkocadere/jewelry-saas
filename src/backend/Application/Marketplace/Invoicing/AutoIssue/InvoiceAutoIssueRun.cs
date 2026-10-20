@@ -311,9 +311,10 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// The orders of <paramref name="changed"/> the run would invoice, oldest first: placed after
-    /// <paramref name="since"/>, not closed whole (one closed in part is read, to be recorded), nothing in ikas, and never tried by us in this mode nor really invoiced in
-    /// another (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again
-    /// now that the run does.
+    /// <paramref name="since"/>, read by the run (<see cref="OrderInvoiceDraft.IsReadByTheRun"/> — paid, or closed in part
+    /// and to be recorded as such), nothing in ikas, and never tried by us in this mode nor really invoiced in another
+    /// (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again now that the
+    /// run does.
     /// </summary>
     private async Task<IReadOnlyList<string>> CandidatesAsync(
         int tenantId,
@@ -327,7 +328,7 @@ public sealed class InvoiceAutoIssueRun(
             .Where(o =>
                 o.OrderedAt >= since
                 && o.InvoiceCount == 0
-                && !OrderInvoiceDraft.IsClosedWhole(o.Status, o.PackageStatus, o.PaymentStatus)
+                && OrderInvoiceDraft.IsReadByTheRun(o.Status, o.PackageStatus, o.PaymentStatus)
             )
             .ToList();
         if (open.Count == 0)

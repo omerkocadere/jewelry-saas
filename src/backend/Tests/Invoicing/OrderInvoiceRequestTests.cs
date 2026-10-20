@@ -118,7 +118,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 Failing is { } failing
                     ? Result.Failure<IReadOnlyList<IkasOrderChange>>(failing)
                     : Result.Success<IReadOnlyList<IkasOrderChange>>([
-                        .. orders.Where(o => o.PaymentStatus == "PAID").Select(Change),
+                        .. orders.Where(o => o.PaymentStatus is "PAID" or "OVER_PAID").Select(Change),
                     ])
             );
         }
@@ -1022,13 +1022,15 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheAutomaticRun_ReadsAnOrderItsListRowCallsClosedInPart_AndRecordsIt()
     {
-        // The list row alone says "in part" — on the order or its parcel — and the payment still reads PAID: the run must
-        // read it whole rather than pass it over, or the part that stands goes without an invoice and nobody hears of it.
+        // The list row alone says "in part" — on the order or its parcel — with the payment still PAID, or OVER_PAID as a
+        // refund in part leaves it in ikas: the run must read it whole rather than pass it over, or the part that stands
+        // goes without an invoice and nobody hears of it. One closed whole, and one over-paid with nothing closed, are not.
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
         var ikas = new FakeIkas(
-            Order("parcel-partly", packageStatus: "PARTIALLY_CANCELLED", orderedAt: Now.AddHours(-3)),
-            Order("order-partly", status: "PARTIALLY_REFUNDED", orderedAt: Now.AddHours(-2)),
-            Order("parcel-whole", packageStatus: "CANCELLED", orderedAt: Now.AddHours(-1))
+            Order("parcel-partly", packageStatus: "PARTIALLY_CANCELLED", orderedAt: Now.AddHours(-4)),
+            Order("order-partly", status: "PARTIALLY_REFUNDED", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-3)),
+            Order("parcel-whole", packageStatus: "CANCELLED", orderedAt: Now.AddHours(-2)),
+            Order("over-paid", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-1))
         );
 
         await TurnAsync(shop, ikas);
