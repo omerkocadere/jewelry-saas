@@ -225,12 +225,8 @@ public sealed class IkasOrderList(
 public sealed record IkasOrderCountsDto(IReadOnlyList<IkasPeriodCountDto> Periods);
 
 /// <summary>How many orders one period's list holds.</summary>
-/// <param name="Count">The orders the list for this period holds — never more than a search reads.</param>
-/// <param name="AtLeast">
-/// True when a search matched more orders in this period than are read: the period holds at least
-/// <paramref name="Count"/>, and the picker says "61+". False when the count is exact.
-/// </param>
-public sealed record IkasPeriodCountDto(int Count, bool AtLeast);
+/// <param name="Count">The orders the list for this period holds.</param>
+public sealed record IkasPeriodCountDto(int Count);
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>
 public sealed record IkasInvoiceFile(byte[] Content, string FileName);

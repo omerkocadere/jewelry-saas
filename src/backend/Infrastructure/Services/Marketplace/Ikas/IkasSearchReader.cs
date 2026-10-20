@@ -10,12 +10,7 @@ internal sealed record IkasSearchScope(IkasCredentials Credentials, IkasOrderPer
 
 /// <summary>The orders a search found, best match first.</summary>
 /// <param name="ScanLimit">Null when every match of the word ikas was asked for was read; else how many were.</param>
-/// <param name="ReadBackTo">
-/// When the reading stopped short, the oldest order it reached: every match placed after it was read, and a period that
-/// starts at or before it may hold more than were found. Null when nothing was cut off — and when no order read carried a
-/// date, which leaves every period a floor.
-/// </param>
-internal sealed record IkasSearchMatches(List<WireOrder> Orders, int? ScanLimit, DateTimeOffset? ReadBackTo);
+internal sealed record IkasSearchMatches(List<WireOrder> Orders, int? ScanLimit);
 
 /// <summary>
 /// A search's every match, read from ikas and ranked here — ikas sorts by date only, and "4545" means order #4545 before
@@ -104,7 +99,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
     /// The orders that carry every typed word, best match first: the rarest word's every page, the other words matched
     /// here, then ranked as <see cref="IkasSearchText.Rank"/> says, newest first within each rank.
     /// </summary>
-    public async Task<Result<IkasSearchMatches>> MatchingOrdersAsync(
+    private async Task<Result<IkasSearchMatches>> MatchingOrdersAsync(
         IkasSearchScope scope,
         IkasSearchText text,
         CancellationToken cancellationToken
@@ -120,7 +115,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
 
             var (rarest, count) = counted.Value.MinBy(word => word.Count);
             if (count == 0)
-                return new IkasSearchMatches([], ScanLimit: null, ReadBackTo: null);
+                return new IkasSearchMatches([], ScanLimit: null);
             (sent, total) = (rarest, count);
         }
 
@@ -209,9 +204,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
 
         // An order placed while the pages were read shifts them by one; never list the same order twice.
         List<WireOrder> distinct = [.. orders.DistinctBy(o => o.Id)];
-        return total > ScanCap
-            ? new IkasSearchMatches(distinct, ScanCap, distinct.Min(o => IkasOrderMapper.Instant(o.OrderedAt)))
-            : new IkasSearchMatches(distinct, ScanLimit: null, ReadBackTo: null);
+        return new IkasSearchMatches(distinct, total > ScanCap ? ScanCap : null);
     }
 
     private async Task<Result<WireOrderPage?>> ReadPageAsync(

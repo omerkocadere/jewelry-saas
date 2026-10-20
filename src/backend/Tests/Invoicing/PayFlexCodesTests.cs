@@ -50,4 +50,22 @@ public class PayFlexCodesTests
     [InlineData("E", "E")]
     public void ACode_IsShownAsPayFlexGaveIt(string filed, string shown) =>
         Assert.Equal(shown, PayFlexCodes.AsGiven(filed));
+
+    [Theory]
+    [InlineData("1375", "Invoicing.PayFlex.CredentialsRejected")]
+    [InlineData(PayFlexCodes.SenderUnitRefused, "Invoicing.PayFlex.SenderUnitRejected")]
+    [InlineData(PayFlexCodes.SenderPermissionMissing, "Invoicing.PayFlex.SenderUnitRejected")]
+    [InlineData(PayFlexCodes.UnknownPrefix, "Invoicing.PayFlex.UnknownPrefix")]
+    [InlineData("1050", "Invoicing.PayFlex.Rejected")]
+    public void ARefusal_SaysWhoseFaultItIs(string code, string error) =>
+        Assert.Equal(error, PayFlexCodes.ErrorOf(code, "-", "defaultea", "ARI").Code);
+
+    [Fact]
+    public void ARefusalInPayFlexsWords_NeverCarriesTheBuyersIdentityNumber()
+    {
+        var error = PayFlexCodes.ErrorOf("1050", "Alıcı 12345678901 için vergi muafiyeti girilmelidir.", "defaultea", "ARI");
+
+        Assert.Equal("Invoicing.PayFlex.Rejected", error.Code);
+        Assert.DoesNotContain("12345678901", (string)error.MessageArgs!.Single());
+    }
 }

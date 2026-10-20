@@ -7,6 +7,7 @@ public sealed class GetIkasOrdersQueryValidator : AbstractValidator<GetIkasOrder
     public GetIkasOrdersQueryValidator(ILocalizer localizer)
     {
         this.ApplyPagingRules(localizer);
+        this.ApplySearchTermRule(100, localizer);
         this.ApplyIkasOrderFilterRules(localizer);
 
         var fromName = localizer["PropertyName.From"];

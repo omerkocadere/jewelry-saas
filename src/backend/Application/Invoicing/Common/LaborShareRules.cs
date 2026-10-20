@@ -5,9 +5,10 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// single fiş's invoice or online order's.
 /// </summary>
 /// <remarks>
-/// One rule for both. A fiş's invoice starts from the shop's share and may be issued at another — so a share the
-/// settings accepted and the invoice dialog then refused, or the other way round, would be the same number judged
-/// twice.
+/// One rule for the shop's own and a fiş's (<see cref="LaborShare{T}"/>). A fiş's invoice starts from the shop's share and
+/// may be issued at another — so a share the settings accepted and the invoice dialog then refused, or the other way
+/// round, would be the same number judged twice. An online order's has a wider rule of its own
+/// (<see cref="OrderLaborShare{T}"/>), which every share the settings accept passes.
 /// </remarks>
 internal static class LaborShareRules
 {

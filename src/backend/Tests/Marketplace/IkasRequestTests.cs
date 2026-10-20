@@ -160,19 +160,16 @@ public class IkasRequestValidationTests
     }
 
     [Fact]
-    public void ACountsStatusOrSearch_FollowsTheListsRules()
-    {
-        var result = Counts.TestValidate(
-            CountsFor(Days("2026-10-01/2026-10-01")) with
-            {
-                PackageStatus = "SHIPPED",
-                SearchTerm = new string('x', 101),
-            }
-        );
+    public void ACountsStatus_FollowsTheListsRule() =>
+        Counts
+            .TestValidate(CountsFor(Days("2026-10-01/2026-10-01")) with { PackageStatus = "SHIPPED" })
+            .ShouldHaveValidationErrorFor(x => x.PackageStatus);
 
-        result.ShouldHaveValidationErrorFor(x => x.PackageStatus);
-        result.ShouldHaveValidationErrorFor(x => x.SearchTerm);
-    }
+    [Fact]
+    public void ASearchLongerThanAnyOrderHolds_IsRefused() =>
+        Orders
+            .TestValidate(new GetIkasOrdersQuery { SearchTerm = new string('x', 101) })
+            .ShouldHaveValidationErrorFor(x => x.SearchTerm);
 
     [Fact]
     public void ConnectingNeedsBothTheIdAndTheSecret()
@@ -305,7 +302,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
                 Result.Success(
                     new IkasOrderCountsDto([
                         .. search.Periods.Select(
-                            (_, i) => new IkasPeriodCountDto((i + 1) * 10, AtLeast: ScanLimit is not null)
+                            (_, i) => new IkasPeriodCountDto((i + 1) * 10)
                         ),
                     ])
                 )
@@ -738,7 +735,6 @@ public class IkasRequestTests(SqlServerFixture fixture)
                     DayRange.Parse("2026-09-28/2026-09-30", null),
                 ],
                 PackageStatus = "DELIVERED",
-                SearchTerm = " Başak ",
             },
             CancellationToken.None
         );
@@ -758,9 +754,8 @@ public class IkasRequestTests(SqlServerFixture fixture)
             ],
             counted.Periods
         );
-        // As typed, like the list's: IkasSearchText folds and trims it, on the client's side.
-        Assert.Equal(("DELIVERED", " Başak "), (counted.PackageStatus, counted.Search));
-        Assert.Equal([new(10, AtLeast: false), new(20, AtLeast: false)], result.Value.Periods);
+        Assert.Equal("DELIVERED", counted.PackageStatus);
+        Assert.Equal([new(10), new(20)], result.Value.Periods);
     }
 
     [RequiresDockerFact]

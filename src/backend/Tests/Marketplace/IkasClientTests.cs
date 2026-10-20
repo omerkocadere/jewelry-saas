@@ -833,11 +833,11 @@ public class IkasClientTests
         var result = await Build(wire)
             .CountOrdersAsync(
                 Shop,
-                new IkasOrderCountSearch([Today, ThreeDays], "READY_FOR_SHIPMENT", "Çiğdem"),
+                new IkasOrderCountSearch([Today, ThreeDays], "READY_FOR_SHIPMENT"),
                 CancellationToken.None
             );
 
-        Assert.Equal([new(7, AtLeast: false), new(61, AtLeast: false)], result.Value.Periods);
+        Assert.Equal([new(7), new(61)], result.Value.Periods);
         Assert.Equal(1, wire.GraphQlCalls);
 
         using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
@@ -845,10 +845,9 @@ public class IkasClientTests
         Assert.Contains("p0: listOrder", query);
         Assert.Contains("p1: listOrder", query);
         Assert.DoesNotContain("data {", query);
-        Assert.DoesNotContain("cigdem", query, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("search", query);
 
         var variables = json.RootElement.GetProperty("variables");
-        Assert.Equal("cigdem", variables.GetProperty("search").GetString());
         Assert.Equal("READY_FOR_SHIPMENT", variables.GetProperty("orderPackageStatus").GetProperty("eq").GetString());
         Assert.Equal(Today.From.ToUnixTimeMilliseconds(), variables.GetProperty("p0").GetProperty("gte").GetInt64());
         Assert.Equal(ThreeDays.To.ToUnixTimeMilliseconds(), variables.GetProperty("p1").GetProperty("lt").GetInt64());
@@ -861,100 +860,21 @@ public class IkasClientTests
         var wire = Answering(_ => Json("""{"data":{"p0":{"count":7}}}"""));
 
         var result = await Build(wire)
-            .CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null, null), CancellationToken.None);
+            .CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null), CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
     }
 
-    /// <summary>Two words: the rarest word's matches across every period at once, and each period counted here.</summary>
+    /// <summary>ikas pages a period's list itself, so a count of any size is the list's, exactly.</summary>
     [Fact]
-    public async Task TwoWordCounts_AreCountedHere_FromTheRarestWordAcrossThePeriods()
-    {
-        var wire = Searching(
-            [2, 40],
-            _ =>
-                Orders(
-                    ("3943", "Başak", "Kunalı", Day3),
-                    ("3343", "Başak", "Mutlu", Day3),
-                    ("3200", "Başak", "Kunalı", Day1)
-                )
-        );
-
-        var result = await Build(wire)
-            .CountOrdersAsync(
-                Shop,
-                new IkasOrderCountSearch([Today, ThreeDays], null, "Başak Kunalı"),
-                CancellationToken.None
-            );
-
-        Assert.Equal([new(1, AtLeast: false), new(2, AtLeast: false)], result.Value.Periods);
-
-        var asked = Variables(Assert.Single(ListCalls(wire)).Body!);
-        Assert.Equal("basak", asked.GetProperty("search").GetString());
-        Assert.Equal(
-            ThreeDays.From.ToUnixTimeMilliseconds(),
-            asked.GetProperty("orderedAt").GetProperty("gte").GetInt64()
-        );
-        Assert.Equal(
-            ThreeDays.To.ToUnixTimeMilliseconds(),
-            asked.GetProperty("orderedAt").GetProperty("lt").GetInt64()
-        );
-    }
-
-    /// <summary>
-    /// Counts of a search read past every page it may read are a floor, and say so like the list does — but only for a
-    /// period reaching back past where the reading stopped. Newest first, it read every match of a later period.
-    /// </summary>
-    [Fact]
-    public async Task TwoWordCounts_PastEveryPageRead_AreAFloor_OnlyWhereTheReadingStopped()
-    {
-        var wire = Searching(
-            [5000, 6000],
-            _ =>
-                ListedPage(
-                    5000,
-                    hasNext: true,
-                    new Listed("3943", "Başak", "Kunalı", Day3),
-                    new Listed("3200", "Başak", "Kunalı", Day1)
-                )
-        );
-
-        var result = await Build(wire)
-            .CountOrdersAsync(
-                Shop,
-                new IkasOrderCountSearch([Today, ThreeDays], null, "Başak Kunalı"),
-                CancellationToken.None
-            );
-
-        // Today starts after the oldest order read (Day1): every one of its matches was read. Three days reach past it.
-        Assert.Equal([new(1, AtLeast: false), new(2, AtLeast: true)], result.Value.Periods);
-    }
-
-    /// <summary>
-    /// One word is counted by ikas, exactly — but the list of a period holding more matches than a search reads holds
-    /// only what it read, so the picker shows that, as a floor: a period's figure is the list it opens.
-    /// </summary>
-    [Fact]
-    public async Task OneWordCounts_PastWhatASearchReads_ShowWhatTheListHolds_AsAFloor()
-    {
-        var wire = Answering(_ => Json("""{"data":{"p0":{"count":7},"p1":{"count":3500}}}"""));
-
-        var result = await Build(wire)
-            .CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null, "20"), CancellationToken.None);
-
-        Assert.Equal([new(7, AtLeast: false), new(2000, AtLeast: true)], result.Value.Periods);
-    }
-
-    /// <summary>Without a search ikas pages the list itself, so a count of any size is the list's, exactly.</summary>
-    [Fact]
-    public async Task CountsWithoutASearch_AreExact_HoweverLarge()
+    public async Task Counts_AreExact_HoweverLarge()
     {
         var wire = Answering(_ => Json("""{"data":{"p0":{"count":3500}}}"""));
 
         var result = await Build(wire)
-            .CountOrdersAsync(Shop, new IkasOrderCountSearch([ThreeDays], null, null), CancellationToken.None);
+            .CountOrdersAsync(Shop, new IkasOrderCountSearch([ThreeDays], null), CancellationToken.None);
 
-        Assert.Equal([new(3500, AtLeast: false)], result.Value.Periods);
+        Assert.Equal([new(3500)], result.Value.Periods);
     }
 
     // ─── the shop's budget at ikas ────────────────────────────────────────────

@@ -34,6 +34,10 @@ public class MarketplaceIkas : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        // Nothing about an order is kept, the browser's cache included: an order and its invoice carry the buyer's
+        // address and identity number, and the counter's phone is shared.
+        groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
+
         // ===== Every shop role — the module decides whether the screens exist at all =====
         var marketplace = groupBuilder
             .MapGroup(string.Empty)

@@ -396,11 +396,16 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
             return Result.Failure<byte[]>(InvoicingErrors.PayFlexCredentialsRejected);
 
-        // A refusal is what the send would be refused for, said before anything is issued — in PayFlex's words, shown
-        // to the owner as a refused send's are, and logged as nothing but its code.
+        // A refusal is what the send would be refused for, said before anything is issued — read as a refused send's is,
+        // the account's fault named as such and PayFlex's words masked, and logged as nothing but its code.
         if (header is { Status: -1 } && header.ResponseCode is not SystemError)
             return Result.Failure<byte[]>(
-                InvoicingErrors.PayFlexRejected(header.Message ?? header.ResponseCode ?? "-")
+                PayFlexCodes.ErrorOf(
+                    PayFlexCodes.OfRefusal(header.ResponseCode, header.Message),
+                    header.Message,
+                    invoice.SenderAlias,
+                    invoice.Prefix
+                )
             );
         if (header is not { Status: 0 })
             return Result.Failure<byte[]>(InvoicingErrors.PayFlexUnavailable);

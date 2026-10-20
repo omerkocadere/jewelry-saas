@@ -147,11 +147,11 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
  * key. "Clear" empties the filters and leaves the tab where it is. A hand-picked range is asked only once
  * both ends are in; until then the list keeps its last answer.</p>
  *
- * <p><b>The counts beside the periods are the lists they open.</b> They follow the search and the parcel
- * state the list last applied, and the day — never the period they sit beside — so picking a period
- * costs nothing more, and each new question is asked once for every period. A figure is a floor ("61+")
- * where a search matched more in that period than its list reads. A failed count only hides the figures;
- * the list is what the screen is for.</p>
+ * <p><b>The counts beside the periods are the lists they open.</b> They follow the parcel state the
+ * list last applied, and the day — never the period they sit beside — so picking a period costs nothing
+ * more, and each new question is asked once for every period. None is asked while a search is applied:
+ * a search reads every day, and the picker is disabled. A failed count only hides the figures; the list
+ * is what the screen is for.</p>
  *
  * <p>A table on a desk, two dense lines per order on a phone: an order is a number, a moment, a name, a
  * total and two states, and a table of that scrolls sideways at 375 px.</p>
@@ -564,7 +564,6 @@ export class IkasOrders {
       return {
         Periods: COUNTED.map((preset) => interval(rangeOf(preset, today))),
         PackageStatus: f.packageStatus,
-        SearchTerm: f.search?.trim() || undefined,
       };
     },
     { equal: sameRequest },
@@ -589,10 +588,9 @@ export class IkasOrders {
   private readonly figure = new Intl.NumberFormat(inject(LOCALE_ID));
 
   /**
-   * Each counted period's figure as the picker prints it, keyed by preset — "61+" when the server says
-   * that period's is a floor: a search broader than the pages a search may read counts only what it
-   * read. Dropped on a failure, which leaves the bare labels. String-keyed because the picker's item
-   * template hands its option over untyped.
+   * Each counted period's figure as the picker prints it, keyed by preset. Dropped on a failure, which
+   * leaves the bare labels. String-keyed because the picker's item template hands its option over
+   * untyped.
    */
   protected readonly counts = computed<Readonly<Record<string, string | undefined>>>(() => {
     const periods = this.heldCounts()?.periods;
@@ -601,7 +599,7 @@ export class IkasOrders {
         const period = periods?.[i];
         return [
           preset,
-          period && `${this.figure.format(period.count)}${period.atLeast ? '+' : ''}`,
+          period && this.figure.format(period.count),
         ];
       }),
     );

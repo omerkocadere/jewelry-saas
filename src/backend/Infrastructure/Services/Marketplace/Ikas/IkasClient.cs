@@ -220,37 +220,9 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         CancellationToken cancellationToken
     )
     {
-        var text = IkasSearchText.Parse(search.Search);
-
-        // Several words cannot be counted by ikas. One reading across every period, then each period counted here — the
-        // same matches the list would page through. A period older than where a cut-off reading stopped is a floor.
-        if (text is { NeedsLocalMatch: true })
-        {
-            var across = new IkasOrderPeriod(search.Periods.Min(p => p.From), search.Periods.Max(p => p.To));
-            var matches = await searches.MatchingOrdersAsync(
-                new IkasSearchScope(credentials, across, search.PackageStatus),
-                text,
-                cancellationToken
-            );
-            if (matches.IsFailure)
-                return Result.Failure<IkasOrderCountsDto>(matches.Error);
-
-            var (orders, scanLimit, readBackTo) = matches.Value;
-            var placed = orders.Select(o => IkasOrderMapper.Instant(o.OrderedAt)).ToList();
-            return new IkasOrderCountsDto([
-                .. search.Periods.Select(p => new IkasPeriodCountDto(
-                    placed.Count(at => at >= p.From && at < p.To),
-                    AtLeast: scanLimit is not null && !(p.From > readBackTo)
-                )),
-            ]);
-        }
-
-        // One word or none: ikas counts every period in one call. A search's list reads at most ScanCap matches, so a
-        // period past it shows what its list holds — the cap — and says it holds more.
         var variables = new Dictionary<string, object?>
         {
             ["orderPackageStatus"] = IkasVariables.PackageStatus(search.PackageStatus),
-            ["search"] = text?.Words[0],
         };
         for (var i = 0; i < search.Periods.Count; i++)
             variables[$"p{i}"] = IkasVariables.OrderedAt(search.Periods[i]);
@@ -267,13 +239,7 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         if (counts.IsFailure)
             return Result.Failure<IkasOrderCountsDto>(counts.Error);
 
-        return new IkasOrderCountsDto([
-            .. counts.Value.Select(count =>
-                text is not null && count > IkasSearchReader.ScanCap
-                    ? new IkasPeriodCountDto(IkasSearchReader.ScanCap, AtLeast: true)
-                    : new IkasPeriodCountDto(count, AtLeast: false)
-            ),
-        ]);
+        return new IkasOrderCountsDto([.. counts.Value.Select(count => new IkasPeriodCountDto(count))]);
     }
 
     public async Task<Result<IkasOrderDetailDto>> GetOrderAsync(

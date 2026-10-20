@@ -95,13 +95,7 @@ describe('IkasOrders', () => {
             },
             getIkasOrderCounts: (params: GetIkasOrderCountsParams) => {
               counted.push(params);
-              // A broad search's floor reaches only the longer periods — today's 7 was read whole.
-              return of({
-                periods: [7, 61, 61, 7].map((count) => ({
-                  count,
-                  atLeast: scanLimit !== null && count > 7,
-                })),
-              });
+              return of({ periods: [7, 61, 61, 7].map((count) => ({ count })) });
             },
           },
         },

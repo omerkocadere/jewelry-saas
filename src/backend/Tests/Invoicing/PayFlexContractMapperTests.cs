@@ -203,6 +203,18 @@ public class PayFlexContractMapperTests
         Assert.Null(header.InvoiceMailList);
     }
 
+    [Fact]
+    public void APreview_MailsNobody_EvenAnInvoiceTheSendWouldMail()
+    {
+        var mailed = Composed(Order()) with { SendByEmail = true };
+
+        var header = PayFlexContractMapper.ToPreviewRequest(Credentials, mailed, viewContentType: 2).Invoice.Header;
+
+        Assert.Equal(1, PayFlexContractMapper.ToSendRequest(Credentials, mailed).Invoices.Single().Header.InvoiceSendType);
+        Assert.Equal(2, header.InvoiceSendType);
+        Assert.Null(header.InvoiceMailList);
+    }
+
     [Theory]
     [InlineData(InvoiceKind.EArchive, "defaultea")]
     [InlineData(InvoiceKind.EInvoice, "defaultgb")]

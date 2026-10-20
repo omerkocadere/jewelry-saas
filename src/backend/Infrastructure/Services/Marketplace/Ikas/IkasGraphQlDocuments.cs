@@ -123,7 +123,7 @@ internal static class IkasGraphQlDocuments
     public static string CountOrders(int periods)
     {
         var document = new StringBuilder(
-            "query CountOrders(\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n  $search: String\n"
+            "query CountOrders(\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n"
         );
         for (var i = 0; i < periods; i++)
             document.Append($"  $p{i}: DateFilterInput\n");
@@ -133,7 +133,7 @@ internal static class IkasGraphQlDocuments
         {
             document.Append(
                 $"  p{i}: listOrder(pagination: {{ page: 1, limit: 1 }}, orderedAt: $p{i}, "
-                    + "orderPackageStatus: $orderPackageStatus, search: $search) { count }\n"
+                    + "orderPackageStatus: $orderPackageStatus) { count }\n"
             );
         }
 

@@ -95,6 +95,21 @@ public static class PayFlexCodes
         : code.StartsWith(EnvelopeMark, StringComparison.Ordinal) && int.TryParse(code.AsSpan(1), out var status)
             ? status.ToString(CultureInfo.InvariantCulture)
         : code;
+
+    /// <summary>
+    /// What a refusal kept under <paramref name="code"/> (<see cref="OfRefusal"/>) tells the owner, at the send and at the
+    /// preview alike. A code that blames the account — the password, a prefix, a sender unit — is the account's fault, and
+    /// says so: no invoice of the shop's would fare better until it is fixed. Anything else is PayFlex's own words, any
+    /// identity number in them masked.
+    /// </summary>
+    public static Error ErrorOf(string? code, string? reason, string senderAlias, string prefix) =>
+        code switch
+        {
+            not null when WrongCredentials.Contains(code) => InvoicingErrors.PayFlexCredentialsRejected,
+            not null when SenderUnit.Contains(code) => InvoicingErrors.PayFlexSenderUnitRejected(senderAlias),
+            UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(prefix),
+            _ => InvoicingErrors.PayFlexRejected(reason is null ? code ?? "-" : Invoice.Masked(reason)),
+        };
 }
 
 /// <summary>What became of an invoice at PayFlex, as far as it can tell us.</summary>

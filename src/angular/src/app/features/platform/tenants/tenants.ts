@@ -187,7 +187,7 @@ export class Tenants {
         severity: enabled ? 'info' : 'warn',
         acceptLabel: this.t(`tenantList.${key}Action`),
         acceptSeverity: enabled ? 'primary' : 'warn',
-        onSuccess: () => this.tenantsTable.reload(),
+        onSuccess: () => this.tenantsTable.refresh(),
       },
     );
   }

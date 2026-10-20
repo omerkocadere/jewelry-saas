@@ -170,8 +170,9 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public InvoicingMode Mode { get; private set; } = InvoicingMode.Simulation;
 
     /// <summary>
-    /// The share of a gold or silver sale's total that is workmanship, VAT included. Null until the owner sets it. An
-    /// online order is invoiced at exactly this; a fiş starts from it, and whoever issues its invoice may change it.
+    /// The share of a gold or silver sale's total that is workmanship, VAT included. Null until the owner sets it. The
+    /// automatic run invoices an online order at exactly this; an order the owner issues by hand, and a fiş, start from
+    /// it, and may be issued at another.
     /// </summary>
     public decimal? LaborSharePercent { get; private set; }
 
@@ -251,9 +252,9 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now, in their mode.
     /// </summary>
     /// <remarks>
-    /// Every invoice needs the seller. An online order needs the rest as well: its share is the shop's and nobody
-    /// else's to give, it is named by the shop's own word for what it sold, and an internet sale names the site and who
-    /// carried the goods. A fiş needs none of the three —
+    /// Every invoice needs the seller. An online order needs the rest as well: its share starts from the shop's, which
+    /// the automatic run applies to it as it stands, it is named by the shop's own word for what it sold, and an internet
+    /// sale names the site and who carried the goods. A fiş needs none of the three —
     /// nothing was shipped, there is no site, and its share is asked for when it is invoiced.
     /// </remarks>
     public Result CanIssue(InvoiceSourceKind source)

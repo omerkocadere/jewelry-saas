@@ -60,7 +60,8 @@ public interface IPayFlexClient
     /// <summary>
     /// <paramref name="invoice"/> rendered as PayFlex would issue it, without issuing it: no number taken from the prefix
     /// (the counter stood still over three previews, and the next send took the next number — 2026-10-20), the number
-    /// left blank and the page marked "SURETİR". What the send would be refused for is <c>PayFlexRejected</c>.
+    /// left blank and the page marked "SURETİR". What the send would be refused for is the error the send's refusal would
+    /// be (<see cref="PayFlexCodes.ErrorOf"/>); the buyer is never mailed.
     /// </summary>
     Task<Result<byte[]>> PreviewPdfAsync(
         PayFlexCredentials credentials,

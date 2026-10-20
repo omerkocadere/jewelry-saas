@@ -29,8 +29,8 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
                     .WithMessage(IkasOrderFilterRules.DayOutOfReach(localizer))
                     .WithName(periodsName);
 
-                // Two typed words are counted from one fetch across every period at once, so the periods together
-                // keep the list's own limit. That also bounds each period, which lies inside them.
+                // The periods together keep the list's own limit — which also bounds each period, as each lies inside
+                // them.
                 RuleFor(x => x.Periods)
                     .Must(periods =>
                         periods!.Max(p => p.To).DayNumber - periods!.Min(p => p.From).DayNumber < IkasOrderFilterRules.MaxDays

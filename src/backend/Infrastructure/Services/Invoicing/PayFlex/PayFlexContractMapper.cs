@@ -83,19 +83,24 @@ internal static class PayFlexContractMapper
 
     /// <summary>
     /// The invoice a send would carry, header and body alike, asked to be rendered as <paramref name="viewContentType"/>
-    /// instead — <c>PreviewInvoice</c> takes no number from the prefix (measured, PAYFLEX-EINVOICE-NOTES §9.0).
+    /// instead — <c>PreviewInvoice</c> takes no number from the prefix (measured, PAYFLEX-EINVOICE-NOTES §9.0). Never
+    /// with the buyer's mail list: a preview is no invoice, and that it mails nobody was never measured — the test
+    /// service never mails.
     /// </summary>
     public static PreviewInvoiceRequest ToPreviewRequest(
         PayFlexCredentials credentials,
         PayFlexInvoice invoice,
         int viewContentType
-    ) =>
-        new()
+    )
+    {
+        var unmailed = invoice with { SendByEmail = false };
+        return new()
         {
             Header = Header(credentials),
-            Invoice = new InvoiceToPreview { Header = InvoiceHeader(invoice), Body = Body(invoice) },
+            Invoice = new InvoiceToPreview { Header = InvoiceHeader(unmailed), Body = Body(unmailed) },
             ViewContentType = viewContentType,
         };
+    }
 
     private static OutgoingInvoiceHeader InvoiceHeader(PayFlexInvoice invoice)
     {

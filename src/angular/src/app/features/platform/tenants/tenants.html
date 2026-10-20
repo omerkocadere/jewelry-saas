@@ -320,7 +320,7 @@
   <app-tenant-form-dialog
     [(visible)]="editDialogVisible"
     [tenant]="tenant"
-    (saved)="tenantsTable.reload()"
+    (saved)="tenantsTable.refresh()"
   />
 }
 
@@ -355,6 +355,6 @@
     [isModal]="true"
     [(visible)]="subscriptionDialogVisible"
     [tenantId]="selectedTenant()?.id"
-    (succeeded)="tenantsTable.reload()"
+    (succeeded)="tenantsTable.refresh()"
   />
 }

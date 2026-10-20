@@ -581,20 +581,12 @@ public sealed class InvoiceIssuer(
             ? InvoicingErrors.AlreadyInvoiced
             : InvoicingErrors.InProgress;
 
-    /// <summary>
-    /// What PayFlex's refusal means. A code that blames the account — the password, a prefix, a sender unit — is the account's fault, and
-    /// says so: no invoice of the shop's would fare better until it is fixed.
-    /// </summary>
+    /// <summary>What PayFlex's refusal of <paramref name="invoice"/> means (<see cref="PayFlexCodes.ErrorOf"/>).</summary>
     private static Error RefusalOf(Invoice invoice, PayFlexAccount account) =>
-        invoice.ErrorCode switch
-        {
-            { } code when PayFlexCodes.WrongCredentials.Contains(code) => InvoicingErrors.PayFlexCredentialsRejected,
-            { } code when PayFlexCodes.SenderUnit.Contains(code) => InvoicingErrors.PayFlexSenderUnitRejected(
-                account.SenderAliasFor(invoice.Kind)
-            ),
-            PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(
-                account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"
-            ),
-            _ => InvoicingErrors.PayFlexRejected(invoice.ErrorMessage ?? invoice.ErrorCode ?? "-"),
-        };
+        PayFlexCodes.ErrorOf(
+            invoice.ErrorCode,
+            invoice.ErrorMessage,
+            account.SenderAliasFor(invoice.Kind),
+            account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"
+        );
 }
