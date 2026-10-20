@@ -1634,6 +1634,7 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 - **The seller's tax number printed is the institution's**, whatever the payload carries.
 - **`InvoiceInquiry` needs `OperationDirectionType` 2** (outgoing, a field the PDF does not list) and the `UUID` or the invoice number — not the `TrackNumber`, and no `ReferenceNumber`. An e-Arşiv invoice reads `InvoiceStatus` 3, `IsCompleted` true, `EnvelopeStatus` −1 within minutes of being sent.
 - **`DownloadInvoice`** by `TrackNumber` with `ViewContentType` 4 returns an e-Arşiv invoice's PDF.
+- **`PreviewInvoice` takes no number** (2026-10-20): the `OutgoingInvoice` a send would carry (header + body), with `ViewContentType` 4 or 3, comes back `0000` as a PDF or HTML with "Fatura No:" empty and a red "SURETİR" watermark. The `ARI` prefix's `GetPrefix.Counter` stood at 843 before and after three previews, and the next real send took `ARI2026000000844` — no number skipped. A draft send (`IsDraft`), by contrast, does take a number (above).
 - **Throughput, one institution:** a send takes ~0.5 s; one `SendInvoices` call took 50 invoices without complaint but at the same ~0.4 s each, and eight sends at once finished in the time of ~eight in a row — sends for one institution (one prefix's numbering) look serialised, so neither batching nor parallel calls speed up a single shop. Inquiries scale (16 at once, no refusal). No throttling was hit; whether other institutions' sends wait on each other, and the real limits, are Innova's to answer (§9.1).
 
 ### 9.1 Ask PayFlex / Innova
