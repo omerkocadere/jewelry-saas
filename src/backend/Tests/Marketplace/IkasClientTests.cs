@@ -1244,6 +1244,129 @@ public class IkasClientTests
         Assert.Equal(MarketplaceErrors.InvoiceNotFound, result.Error);
     }
 
+    // ─── the "changed since" reads ────────────────────────────────────────────
+
+    private static readonly long T0 = new DateTimeOffset(2026, 10, 19, 8, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+    private static readonly DateTimeOffset Since = DateTimeOffset.FromUnixTimeMilliseconds(T0);
+
+    /// <summary>An order as <see cref="Store"/> keeps it: when it last changed (epoch ms), its payment and its lines.</summary>
+    private sealed record StoredOrder(
+        string Id,
+        long UpdatedAt,
+        string Payment = "PAID",
+        string Status = "CREATED",
+        long? CancelledAt = null,
+        (string Status, int Quantity)[]? Lines = null
+    )
+    {
+        public long OrderedAt { get; init; } = UpdatedAt;
+    }
+
+    /// <summary>
+    /// ikas's <c>listOrder</c> over orders that may change between two calls, answered as ikas answers: the filters
+    /// (<c>updatedAt</c>, <c>id</c>, <c>orderPaymentStatus</c>) applied at the moment of the call, then the sort — ties
+    /// in the order the orders were stored — then the page.
+    /// </summary>
+    private sealed class Store
+    {
+        public List<StoredOrder> All { get; } = [];
+
+        /// <summary>Runs after each answer, with the call's number from 1: what changes in ikas before the next call.</summary>
+        public Action<int>? Between { get; set; }
+
+        public List<JsonElement> Asked { get; } = [];
+
+        /// <summary>The ids each call answered with, in the order answered.</summary>
+        public List<string[]> Answered { get; } = [];
+
+        public void Change(string id, Func<StoredOrder, StoredOrder> change)
+        {
+            var at = All.FindIndex(o => o.Id == id);
+            All[at] = change(All[at]);
+        }
+
+        public Wire Wire() => Answering(Answer);
+
+        private HttpResponseMessage Answer(string? body)
+        {
+            var asked = Variables(body!);
+            Asked.Add(asked);
+
+            IEnumerable<StoredOrder> rows = All;
+            if (Filter(asked, "updatedAt") is { } updatedAt && updatedAt.TryGetProperty("gte", out var gte))
+                rows = rows.Where(o => o.UpdatedAt >= gte.GetInt64());
+            if (Filter(asked, "id") is { } id && id.TryGetProperty("nin", out var nin))
+            {
+                var read = nin.EnumerateArray().Select(e => e.GetString()).ToHashSet();
+                rows = rows.Where(o => !read.Contains(o.Id));
+            }
+            if (Filter(asked, "orderPaymentStatus") is { } payment)
+                rows = rows.Where(o => o.Payment == payment.GetProperty("eq").GetString());
+
+            rows = asked.GetProperty("sort").GetString() switch
+            {
+                "updatedAt" => rows.OrderBy(o => o.UpdatedAt),
+                "-updatedAt" => rows.OrderByDescending(o => o.UpdatedAt),
+                "-orderedAt" => rows.OrderByDescending(o => o.OrderedAt),
+                var sort => throw new InvalidOperationException($"ikas sorts by {sort}?"),
+            };
+
+            var matching = rows.ToList();
+            var pagination = asked.GetProperty("pagination");
+            var limit = pagination.GetProperty("limit").GetInt32();
+            var page = matching.Skip((pagination.GetProperty("page").GetInt32() - 1) * limit).Take(limit).ToList();
+            Answered.Add([.. page.Select(o => o.Id)]);
+
+            var json = JsonSerializer.Serialize(
+                new
+                {
+                    data = new
+                    {
+                        listOrder = new
+                        {
+                            count = matching.Count,
+                            data = page.Select(o => new
+                            {
+                                id = o.Id,
+                                updatedAt = o.UpdatedAt,
+                                orderedAt = o.OrderedAt,
+                                status = o.Status,
+                                orderPaymentStatus = o.Payment,
+                                orderPackageStatus = "UNFULFILLED",
+                                cancelledAt = o.CancelledAt,
+                                orderLineItems = (o.Lines ?? []).Select(l => new { status = l.Status, quantity = l.Quantity }),
+                                invoices = Array.Empty<object>(),
+                            }),
+                        },
+                    },
+                }
+            );
+            Between?.Invoke(Asked.Count);
+            return Json(json);
+        }
+
+        private static JsonElement? Filter(JsonElement asked, string name) =>
+            asked.TryGetProperty(name, out var filter) && filter.ValueKind == JsonValueKind.Object ? filter : null;
+    }
+
+    /// <summary><paramref name="count"/> paid orders, <c>o-0</c> on, each changed a second after the one before.</summary>
+    private static Store StoreOf(int count)
+    {
+        var store = new Store();
+        store.All.AddRange(Enumerable.Range(0, count).Select(i => new StoredOrder($"o-{i}", T0 + i * 1000L)));
+        return store;
+    }
+
+    /// <summary>The ids one of the two reads returns — the automatic run's (paid) or the closure sweep's.</summary>
+    private static async Task<List<string>> ReadIds(Store store, bool paid)
+    {
+        var client = Build(store.Wire());
+        return paid
+            ? [.. (await client.ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o => o.Id)]
+            : [.. (await client.ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o => o.Id)];
+    }
+
     [Fact]
     public void TheAutomaticRunsRead_AsksForNobodysName()
     {
@@ -1253,141 +1376,215 @@ public class IkasClientTests
         Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
     }
 
-    // ─── the closure sweep's read ─────────────────────────────────────────────
-
-    private static string ChangedPage(int count, params (string Id, string Status, long? CancelledAt, (string Status, int Quantity)[] Lines)[] orders)
-    {
-        var data = orders.Select(o => new
-        {
-            id = o.Id,
-            status = o.Status,
-            orderPackageStatus = "UNFULFILLED",
-            cancelledAt = o.CancelledAt,
-            orderLineItems = o.Lines.Select(l => new { status = l.Status, quantity = l.Quantity }),
-        });
-        return JsonSerializer.Serialize(new { data = new { listOrder = new { count, data } } });
-    }
-
     [Fact]
     public async Task TheChangedOrdersRead_AsksByUpdatedAt_AndNeverByPayment()
     {
-        var since = new DateTimeOffset(2026, 10, 19, 8, 0, 0, TimeSpan.Zero);
-        var wire = Answering(_ => Json(ChangedPage(0)));
+        var store = new Store();
 
-        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, since, CancellationToken.None);
+        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var (_, body) = wire.LastGraphQl;
-        var variables = Variables(body!);
-        Assert.Equal(since.ToUnixTimeMilliseconds(), variables.GetProperty("updatedAt").GetProperty("gte").GetInt64());
-        Assert.Equal("-updatedAt", variables.GetProperty("sort").GetString());
+        var asked = Assert.Single(store.Asked);
+        Assert.Equal(T0, asked.GetProperty("updatedAt").GetProperty("gte").GetInt64());
         // A refund leaves the payment OVER_PAID, so a paid-only filter would never see one.
-        Assert.False(variables.TryGetProperty("orderPaymentStatus", out _));
+        Assert.False(asked.TryGetProperty("orderPaymentStatus", out _));
         Assert.DoesNotContain("orderPaymentStatus", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
         Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
         Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListOrdersChangedSince, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task TheChangedOrdersRead_ConcatenatesPages_AndMapsTheLineStatuses()
+    public async Task TheChangedOrdersRead_ReadsEveryPage_AndMapsTheLineStatuses()
     {
-        var firstPage = Enumerable
-            .Range(0, IkasVariables.PageLimit)
-            .Select(i => ($"o-{i}", "CREATED", (long?)null, new[] { ("DELIVERED", 1) }))
-            .ToArray();
-        var cancelledAt = new DateTimeOffset(2026, 10, 20, 9, 30, 0, TimeSpan.Zero);
-        var wire = Answering(body =>
-            AskedPage(body) == 1
-                ? Json(ChangedPage(IkasVariables.PageLimit + 2, firstPage))
-                : Json(
-                    ChangedPage(
-                        IkasVariables.PageLimit + 2,
-                        ("o-refunded", "PARTIALLY_REFUNDED", null, [("REFUNDED", 1), ("DELIVERED", 2)]),
-                        ("o-cancelled", "CANCELLED", cancelledAt.ToUnixTimeMilliseconds(), [])
-                    )
-                )
-        );
+        var cancelledAt = new DateTimeOffset(2026, 10, 20, 9, 30, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var store = StoreOf(IkasVariables.PageLimit);
+        store.All.Add(new StoredOrder("o-refunded", T0 + 900_000, "OVER_PAID", "PARTIALLY_REFUNDED", Lines: [("REFUNDED", 1), ("DELIVERED", 2)]));
+        store.All.Add(new StoredOrder("o-cancelled", T0 + 900_001, "OVER_PAID", "CANCELLED", cancelledAt));
 
-        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
 
-        Assert.Equal(2, wire.GraphQlCalls);
-        Assert.Equal([1, 2], wire.Calls.Where(c => c.Request.RequestUri!.AbsoluteUri == GraphQlUrl).Select(c => AskedPage(c.Body)));
+        Assert.Equal(2, store.Asked.Count);
         Assert.Equal(IkasVariables.PageLimit + 2, result.Value.Count);
 
-        var refunded = result.Value[IkasVariables.PageLimit];
-        Assert.Equal("o-refunded", refunded.Id);
+        var refunded = result.Value.Single(o => o.Id == "o-refunded");
         Assert.Equal("PARTIALLY_REFUNDED", refunded.Status);
         Assert.Equal("UNFULFILLED", refunded.PackageStatus);
         Assert.Equal([("REFUNDED", 1m), ("DELIVERED", 2m)], refunded.Lines.Select(l => (l.Status, l.Quantity)));
 
-        var cancelled = result.Value[IkasVariables.PageLimit + 1];
-        Assert.Equal(cancelledAt, cancelled.CancelledAt);
+        var cancelled = result.Value.Single(o => o.Id == "o-cancelled");
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(cancelledAt), cancelled.CancelledAt);
         Assert.Empty(cancelled.Lines);
     }
 
-    // ─── reading every page of a "changed since" ──────────────────────────────
+    // ─── reading a "changed since" by key, never by page number ───────────────
 
     /// <summary>
-    /// Three pages of <paramref name="page"/>'s rows, as ikas pages a list sorted by <c>-updatedAt</c> while an order
-    /// changes under it: the second repeats an order the first read — moved down by one changed since — and the count,
-    /// <c>2 × PageLimit</c>, is reached with that page although one order is still on the third.
+    /// A refund between two pages takes an order out of the paid list. Paged by number, every order behind it moves up by
+    /// one and the first of the next page slips onto the page already read: never read, and lost for good once the
+    /// checkpoint moves past it — never invoiced by itself.
     /// </summary>
-    private static Wire ShiftingPages(Func<int, string[], string> page) =>
-        Answering(body =>
-        {
-            var limit = IkasVariables.PageLimit;
-            string[] ids = AskedPage(body) switch
-            {
-                1 => [.. Enumerable.Range(0, limit).Select(i => $"o-{i}")],
-                2 => ["o-0", .. Enumerable.Range(limit, limit - 1).Select(i => $"o-{i}")],
-                _ => ["o-last"],
-            };
-            return Json(page(2 * limit, ids));
-        });
-
     [Fact]
-    public async Task TheChangedOrdersRead_StopsOnlyOnAShortPage_SoAnOrderPushedOntoTheNextIsStillRead()
+    public async Task TheAutomaticRunsRead_AnOrderLeavingThePaidListMidRead_PushesNoOtherOrderPastTheRead()
     {
-        var wire = ShiftingPages((count, ids) =>
-            ChangedPage(count, [.. ids.Select(id => (id, "CREATED", (long?)null, new[] { ("DELIVERED", 1) }))])
-        );
+        var store = StoreOf(2 * IkasVariables.PageLimit + 10);
+        store.Between = call =>
+        {
+            if (call == 1)
+                store.Change(store.Answered[0][0], o => o with { Payment = "OVER_PAID", UpdatedAt = T0 + 10_000_000 });
+        };
 
-        var result = await Build(wire).ListOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+        var ids = await ReadIds(store, paid: true);
 
-        Assert.Equal(3, wire.GraphQlCalls);
-        Assert.Contains(result.Value, o => o.Id == "o-last");
+        var stillPaid = store.All.Where(o => o.Payment == "PAID").Select(o => o.Id);
+        Assert.Empty(stillPaid.Except(ids));
+        Assert.Equal(ids.Count, ids.Distinct().Count());
     }
 
-    [Fact]
-    public async Task TheAutomaticRunsRead_StopsOnlyOnAShortPage_SoAnOrderPushedOntoTheNextIsStillRead()
+    /// <summary>
+    /// An order changed during the read moves to the end of a list sorted by last change. One not read yet is read
+    /// there; one already read is read again — and comes back once, as it stands now.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnOrderChangedMidRead_IsStillRead_Once_AsItStandsNow(bool paid)
     {
-        var wire = ShiftingPages((count, ids) =>
-            JsonSerializer.Serialize(
-                new
-                {
-                    data = new
-                    {
-                        listOrder = new
-                        {
-                            count,
-                            data = ids.Select(id => new
-                            {
-                                id,
-                                orderedAt = 1_790_779_987_111L,
-                                status = "CREATED",
-                                orderPaymentStatus = "PAID",
-                                orderPackageStatus = "UNFULFILLED",
-                                invoices = Array.Empty<object>(),
-                            }),
-                        },
-                    },
-                }
-            )
+        var store = StoreOf(2 * IkasVariables.PageLimit + 10);
+        string alreadyRead = null!, notYetRead = null!;
+        store.Between = call =>
+        {
+            if (call != 1)
+                return;
+            alreadyRead = store.Answered[0][3];
+            notYetRead = store.All.First(o => !store.Answered[0].Contains(o.Id)).Id;
+            store.Change(alreadyRead, o => o with { Status = "CANCELLED", UpdatedAt = T0 + 10_000_000 });
+            store.Change(notYetRead, o => o with { Status = "CANCELLED", UpdatedAt = T0 + 10_000_001 });
+        };
+
+        var client = Build(store.Wire());
+        var statuses = paid
+            ? (await client.ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o => (o.Id, o.Status)).ToList()
+            : (await client.ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o => (o.Id, o.Status)).ToList();
+
+        Assert.Equal(store.All.Select(o => o.Id).Order(), statuses.Select(o => o.Id).Order());
+        Assert.Equal("CANCELLED", statuses.Single(o => o.Id == alreadyRead).Status);
+        Assert.Equal("CANCELLED", statuses.Single(o => o.Id == notYetRead).Status);
+    }
+
+    /// <summary>
+    /// The first call asks from the moment given; each next one from the last change the page before ended on, and —
+    /// several orders may share that millisecond — leaves out the ones of it already read. Oldest change first, always
+    /// the first page.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheNextCall_AsksFromTheLastChangeRead_LeavingOutWhatItAlreadyRead(bool paid)
+    {
+        var limit = IkasVariables.PageLimit;
+        var store = StoreOf(limit + 5);
+        var shared = T0 + (limit - 1) * 1000L;
+        foreach (var id in new[] { $"o-{limit - 2}", $"o-{limit - 1}", $"o-{limit}" })
+            store.Change(id, o => o with { UpdatedAt = shared });
+
+        var ids = await ReadIds(store, paid);
+
+        Assert.Equal(store.All.Select(o => o.Id).Order(), ids.Order());
+        Assert.Equal(2, store.Asked.Count);
+
+        var (first, next) = (store.Asked[0], store.Asked[1]);
+        Assert.Equal(T0, first.GetProperty("updatedAt").GetProperty("gte").GetInt64());
+        Assert.False(first.TryGetProperty("id", out var noId) && noId.ValueKind != JsonValueKind.Null);
+        Assert.Equal(shared, next.GetProperty("updatedAt").GetProperty("gte").GetInt64());
+        Assert.Equal(
+            [$"o-{limit - 2}", $"o-{limit - 1}"],
+            next.GetProperty("id").GetProperty("nin").EnumerateArray().Select(e => e.GetString()!).Order()
         );
+        foreach (var asked in store.Asked)
+        {
+            Assert.Equal("updatedAt", asked.GetProperty("sort").GetString());
+            Assert.Equal(1, asked.GetProperty("pagination").GetProperty("page").GetInt32());
+            Assert.Equal(limit, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
+            Assert.Equal(paid, asked.TryGetProperty("orderPaymentStatus", out var payment) && payment.ValueKind != JsonValueKind.Null);
+            if (paid)
+                Assert.Equal("PAID", payment.GetProperty("eq").GetString());
+        }
+    }
 
-        var result = await Build(wire).ListPaidOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+    /// <summary>
+    /// More orders than a page changed in one millisecond — a bulk change in ikas. The cursor cannot pass that
+    /// millisecond, so what it holds is read by leaving out what was read of it, a page at a time, and nothing loops.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoreOrdersInOneMillisecondThanAPage_AreReadByLeavingOutWhatWasRead(bool paid)
+    {
+        var limit = IkasVariables.PageLimit;
+        var store = new Store();
+        store.All.AddRange(Enumerable.Range(0, 2 * limit + 5).Select(i => new StoredOrder($"o-{i}", T0 + 5)));
 
-        Assert.Equal(3, wire.GraphQlCalls);
-        Assert.Contains(result.Value, o => o.Id == "o-last");
+        var ids = await ReadIds(store, paid);
+
+        Assert.Equal(store.All.Select(o => o.Id).Order(), ids.Order());
+        Assert.Equal(3, store.Asked.Count);
+        Assert.Equal([T0, T0 + 5, T0 + 5], store.Asked.Select(asked => asked.GetProperty("updatedAt").GetProperty("gte").GetInt64()));
+        Assert.Equal(limit, store.Asked[1].GetProperty("id").GetProperty("nin").GetArrayLength());
+        Assert.Equal(2 * limit, store.Asked[2].GetProperty("id").GetProperty("nin").GetArrayLength());
+    }
+
+    /// <summary>
+    /// A full page that brings nothing new — ikas ignoring the ids left out — fails the read instead of asking forever.
+    /// </summary>
+    [Fact]
+    public async Task AFullPageThatBringsNothingNew_FailsTheRead()
+    {
+        var page = JsonSerializer.Serialize(
+            new
+            {
+                data = new
+                {
+                    listOrder = new
+                    {
+                        count = IkasVariables.PageLimit,
+                        data = Enumerable.Range(0, IkasVariables.PageLimit).Select(i => new { id = $"o-{i}", updatedAt = T0, status = "CREATED" }),
+                    },
+                },
+            }
+        );
+        // Past ten calls the wire runs dry, so a read that does loop ends — and is caught by the assertions, not a hang.
+        var calls = 0;
+        var bounded = Answering(_ => ++calls > 10 ? Json("""{"data":{"listOrder":{"count":0,"data":[]}}}""") : Json(page));
+
+        var result = await Build(bounded).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
+        Assert.Equal(2, bounded.GraphQlCalls);
+    }
+
+    /// <summary>A full page whose last order says nothing of when it changed gives the cursor nowhere to go on from.</summary>
+    [Fact]
+    public async Task AFullPageWithoutWhenItsLastOrderChanged_FailsTheRead()
+    {
+        var page = JsonSerializer.Serialize(
+            new
+            {
+                data = new
+                {
+                    listOrder = new
+                    {
+                        count = IkasVariables.PageLimit,
+                        data = Enumerable.Range(0, IkasVariables.PageLimit).Select(i => new { id = $"o-{i}", status = "CREATED" }),
+                    },
+                },
+            }
+        );
+        var calls = 0;
+        var wire = Answering(_ => ++calls > 10 ? Json("""{"data":{"listOrder":{"count":0,"data":[]}}}""") : Json(page));
+
+        var result = await Build(wire).ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
+        Assert.Equal(1, wire.GraphQlCalls);
     }
 }

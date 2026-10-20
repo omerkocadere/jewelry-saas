@@ -7,7 +7,8 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// every input travels as a variable.
 /// </summary>
 /// <remarks>
-/// Validated against the live v2 schema (2026-09-30). A document ikas rejects is a bug on our side and fails
+/// Validated against the live v2 schema (2026-09-30; the two "changed since" reads, keyed by <c>updatedAt</c> and
+/// <c>id</c>, again on 2026-10-20). A document ikas rejects is a bug on our side and fails
 /// without a retry, so change one only after checking it against the schema: an app whose error rate climbs
 /// past a quarter of its calls in an hour is locked out for an hour.
 /// </remarks>
@@ -50,24 +51,28 @@ internal static class IkasGraphQlDocuments
     /// <summary>
     /// The automatic invoicing run's read: paid orders changed since a moment (<c>updatedAt</c>). Not by
     /// <c>orderedAt</c>: an order paid days after it was placed changes when it is paid. Only what the run decides on —
-    /// no customer, no address: it asks every few minutes, and reads the buyer of the one order it invoices.
+    /// no customer, no address: it asks every few minutes, and reads the buyer of the one order it invoices. Read by key:
+    /// <c>updatedAt</c> is the cursor and <c>id</c> leaves out what was already read of its millisecond.
     /// </summary>
     public const string ListPaidOrdersChangedSince = """
         query ListPaidOrdersChangedSince(
           $pagination: PaginationInput
           $updatedAt: DateFilterInput
+          $id: StringFilterInput
           $orderPaymentStatus: OrderPaymentStatusEnumInputFilter
           $sort: String
         ) {
           listOrder(
             pagination: $pagination
             updatedAt: $updatedAt
+            id: $id
             orderPaymentStatus: $orderPaymentStatus
             sort: $sort
           ) {
             count
             data {
               id
+              updatedAt
               orderedAt
               status
               orderPaymentStatus
@@ -81,22 +86,25 @@ internal static class IkasGraphQlDocuments
     /// <summary>
     /// The closure sweep's read: every order changed since a moment, paid or not, with each line's status — whether the
     /// channel cancelled or refunded it. No payment filter (a refund leaves the payment <c>OVER_PAID</c>) and, like the
-    /// invoicing run's, no customer and no address.
+    /// invoicing run's, no customer and no address, and read by the same key.
     /// </summary>
     public const string ListOrdersChangedSince = """
         query ListOrdersChangedSince(
           $pagination: PaginationInput
           $updatedAt: DateFilterInput
+          $id: StringFilterInput
           $sort: String
         ) {
           listOrder(
             pagination: $pagination
             updatedAt: $updatedAt
+            id: $id
             sort: $sort
           ) {
             count
             data {
               id
+              updatedAt
               status
               orderPackageStatus
               cancelledAt

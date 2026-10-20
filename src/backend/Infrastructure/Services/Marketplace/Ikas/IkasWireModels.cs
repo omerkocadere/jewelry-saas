@@ -54,7 +54,8 @@ internal sealed record WireOrder(
     IReadOnlyList<WireAdjustment>? OrderAdjustments,
     IReadOnlyList<WireTaxLine>? TaxLines,
     IReadOnlyList<WirePayment>? PaymentMethods,
-    IReadOnlyList<WireInvoice>? Invoices
+    IReadOnlyList<WireInvoice>? Invoices,
+    double? UpdatedAt = null
 );
 
 internal sealed record WireNamed(string? Name);

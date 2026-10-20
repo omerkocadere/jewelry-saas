@@ -29,8 +29,9 @@ public interface IIkasClient
     );
 
     /// <summary>
-    /// Every paid order changed in ikas since <paramref name="since"/>, all pages of it — the automatic invoicing run's
-    /// question. A payment taken late changes its order, so one paid at the door is found the turn after it is paid.
+    /// Every paid order changed in ikas since <paramref name="since"/>, all pages of it, each once and as last read — the
+    /// automatic invoicing run's question. A payment taken late changes its order, so one paid at the door is found the
+    /// turn after it is paid.
     /// </summary>
     Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,
@@ -39,9 +40,9 @@ public interface IIkasClient
     );
 
     /// <summary>
-    /// Every order changed in ikas since <paramref name="since"/>, paid or not, with the state of its lines — what the
-    /// closure sweep asks to find an order the channel cancelled or refunded. Not filtered by payment: ikas leaves a
-    /// refunded order <c>OVER_PAID</c>, so the payment says nothing about a closure.
+    /// Every order changed in ikas since <paramref name="since"/>, paid or not, each once and as last read, with the state
+    /// of its lines — what the closure sweep asks to find an order the channel cancelled or refunded. Not filtered by
+    /// payment: ikas leaves a refunded order <c>OVER_PAID</c>, so the payment says nothing about a closure.
     /// </summary>
     Task<Result<IReadOnlyList<IkasOrderClosureSnapshot>>> ListOrdersChangedSinceAsync(
         IkasCredentials credentials,

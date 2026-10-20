@@ -118,11 +118,9 @@ public sealed class OrderClosureCheck(
         CancellationToken cancellationToken
     )
     {
-        // An order may come twice: ikas pages by last change, and an order changed mid-read shifts the pages under it.
-        // The later page was read later, so its copy is kept; one changed after the read began is read again next turn.
+        // Each order comes once, as last read; one changed after the read began is read again next turn.
         var closures = changed
-            .GroupBy(order => order.Id, StringComparer.Ordinal)
-            .Select(copies => (Id: copies.Key, Closure: OrderClosureRules.Of(copies.Last())))
+            .Select(order => (order.Id, Closure: OrderClosureRules.Of(order)))
             .Where(order => order.Closure is not null)
             .ToDictionary(order => order.Id, order => order.Closure!.Value, StringComparer.Ordinal);
         if (closures.Count == 0)
