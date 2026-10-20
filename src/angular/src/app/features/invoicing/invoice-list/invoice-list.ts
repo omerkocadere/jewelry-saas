@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
   GetInvoicesParams,
@@ -32,6 +32,12 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasOrderDrawer } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
 import { linkedOrderDrawer } from '@shared/marketplace/ikas-order-drawer/linked-order-drawer';
+
+/**
+ * The server's limit on the number box (`Invoice.InvoiceNumberMaxLength`, the width of the number it is matched
+ * against), held here so the box stops at it instead of a 400 that would put the load-error panel in place of the list.
+ */
+const SEARCH_MAX_LENGTH = 32;
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {
@@ -114,7 +120,9 @@ export class InvoiceList {
    */
   protected readonly presetForm = form(this.preset);
 
-  protected readonly filterForm = form(this.criteria);
+  protected readonly filterForm = form(this.criteria, (path) =>
+    maxLength(path.search, SEARCH_MAX_LENGTH),
+  );
 
   protected readonly presetOptions = computed(() =>
     datePresetOptions(['all', 'today', 'week', 'month', 'custom'] as const, this.t),

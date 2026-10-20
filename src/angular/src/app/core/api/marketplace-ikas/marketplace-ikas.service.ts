@@ -703,7 +703,7 @@ export class MarketplaceIkasService {
     );
   }
   /**
-   * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list until the mark is taken back.
+   * For an order PayFlex refused, one that cannot be invoiced here, or one held: takes it off the list until the mark is taken back. An order ikas closed in part that was never tried here is recorded as such first.
    * @summary Mark an ikas order left without an invoice as invoiced elsewhere
    */
   markIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(
@@ -754,7 +754,7 @@ export class MarketplaceIkasService {
     );
   }
   /**
-   * For a mark made by mistake: the order is back on the list, refused or unissuable as it was. Refused while ikas records an invoice on the order.
+   * For a mark made by mistake: the order is back as it was before it — refused or unissuable, on the list again, or held, still off it. Refused while ikas records an invoice on the order.
    * @summary Take back an ikas order's invoiced-elsewhere mark
    */
   undoIkasOrderInvoicedElsewhere<TData = InvoiceStateDto>(

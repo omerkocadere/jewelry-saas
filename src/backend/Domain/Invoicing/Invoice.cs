@@ -269,8 +269,8 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? ChannelRecordedAt { get; private set; }
 
     /// <summary>
-    /// What the row was — refused or unissuable — before the owner said the order was invoiced elsewhere, so a press made
-    /// by mistake puts it back as it was (<see cref="UndoInvoicedElsewhere"/>). Set exactly while the row is
+    /// What the row was — refused, unissuable or held — before the owner said the order was invoiced elsewhere, so a press
+    /// made by mistake puts it back as it was (<see cref="UndoInvoicedElsewhere"/>). Set exactly while the row is
     /// <see cref="InvoiceStatus.InvoicedElsewhere"/>; the table checks it.
     /// </summary>
     public InvoiceStatus? StatusBeforeElsewhere { get; private set; }
@@ -425,9 +425,16 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// The owner invoiced the order elsewhere — off the list of orders left without an invoice, and never invoiced from
     /// here while it stays so.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The invoice is a fiş's — it is issued or not at the counter, with no list of orders to leave — or the sale is not
+    /// one another attempt could be made at (<see cref="InvoiceStatuses.MayBeIssued"/>).
+    /// </exception>
     public void MarkInvoicedElsewhere()
     {
-        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable, InvoiceStatus.Deferred);
+        EnsureOrder("marked as invoiced elsewhere");
+        if (!Status.MayBeIssued())
+            throw new InvalidOperationException($"The invoice is {Status}; only a sale still without one is invoiced elsewhere.");
+
         StatusBeforeElsewhere = Status;
         Status = InvoiceStatus.InvoicedElsewhere;
     }
@@ -436,9 +443,16 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// The owner holds an order left without an invoice for now: off the list and out of the automatic run, but still
     /// invoiceable by hand. What PayFlex said, or why it could not be invoiced, stays on the row.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The invoice is a fiş's — its screens know no hold, and would show it settled while it may still be issued — or it
+    /// is not left unresolved (<see cref="InvoiceStatuses.IsUnresolved"/>).
+    /// </exception>
     public void Defer()
     {
-        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable);
+        EnsureOrder("held");
+        if (!Status.IsUnresolved())
+            throw new InvalidOperationException($"The invoice is {Status}; only an unresolved one is held.");
+
         Status = InvoiceStatus.Deferred;
     }
 
@@ -494,8 +508,11 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
         ClosureHandledAt = at;
     }
 
-    /// <summary>The channel closed the order of an invoice that exists, and the owner has not been told yet.</summary>
-    public bool NeedsClosureWarning => HasClosedInvoice && ClosureNotifiedAt is null;
+    /// <summary>
+    /// The channel closed the order of an invoice that exists, and the owner has neither been told nor dealt with it yet —
+    /// one already marked handled is not news. The closure check's query (<c>InClosureTab</c> and not told) is this.
+    /// </summary>
+    public bool NeedsClosureWarning => InClosureTab && ClosureNotifiedAt is null;
 
     /// <summary>The channel closed the order of an invoice that exists, and the owner has not dealt with it yet.</summary>
     public bool InClosureTab => HasClosedInvoice && ClosureHandledAt is null;
@@ -510,9 +527,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <exception cref="InvalidOperationException">The invoice is for a fiş: there is no channel to record it in.</exception>
     public void MarkRecordedInChannel(DateTimeOffset at)
     {
-        if (SourceKind != InvoiceSourceKind.ChannelOrder)
-            throw new InvalidOperationException("Only an order's invoice is recorded in a sales channel.");
-
+        EnsureOrder("recorded in a sales channel");
         EnsureStatus(InvoiceStatus.Issued);
         ChannelRecordedAt = at;
     }
@@ -553,6 +568,12 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
             : ((decimal?)null, 0m);
         Seller = attempt.Seller;
         Carrier = attempt.Carrier;
+    }
+
+    private void EnsureOrder(string step)
+    {
+        if (SourceKind != InvoiceSourceKind.ChannelOrder)
+            throw new InvalidOperationException($"Only an order's invoice is {step}.");
     }
 
     private void EnsureStatus(params ReadOnlySpan<InvoiceStatus> allowed)

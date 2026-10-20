@@ -87,6 +87,22 @@
   @if (invoicing().issuable()) {
     @if (invoicing().previewRefusal(); as refusal) {
       <p-message severity="warn" size="small">{{ refusal }}</p-message>
+      @if (invoicing().canMarkPartlyClosed()) {
+        <!-- The refusal tells the owner to press it; there is no invoice card to carry it yet. -->
+        <div>
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="secondary"
+            [outlined]="true"
+            (click)="invoicing().markInvoicedElsewhere()"
+          >
+            <i class="pi pi-check-square" aria-hidden="true"></i>
+            {{ t('invoicing.elsewhere.button') }}
+          </button>
+        </div>
+      }
     } @else if (invoicing().preview(); as preview) {
       <app-invoice-figures [figures]="preview.figures" [currency]="currency" />
 

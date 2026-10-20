@@ -2212,7 +2212,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Status")
                         .HasFilter("[Status] IN (1, 2)");
 
-                    b.HasIndex("TenantId", "Mode", "Created")
+                    b.HasIndex("TenantId", "Mode", "AttemptedAt")
                         .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "SaleDocumentId", "Mode")

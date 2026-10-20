@@ -115,8 +115,22 @@ describe('InvoiceList', () => {
     const component = fixture.componentInstance as unknown as {
       statusOptions: () => { value: string }[];
     };
-    return { filters, settle, options: component.statusOptions().map((o) => o.value) };
+    return {
+      fixture,
+      filters,
+      settle,
+      options: component.statusOptions().map((o) => o.value),
+    };
   }
+
+  it('stops the number box at the longest number the server takes, rather than lose the list to a 400', async () => {
+    const { fixture } = await render();
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    );
+
+    expect(box?.maxLength).toBe(32);
+  });
 
   it('offers one "Kesildi" — sent and issued are the same to the owner — and the held orders', async () => {
     const { options } = await render();

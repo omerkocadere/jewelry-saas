@@ -34,8 +34,9 @@ public sealed record OrderInvoiceDraft(
         // Cancelled, refunded, or asked to be — never invoiced from here, by the button or by the run. Nor is an order
         // closed in part, down to a single line: ikas leaves a line cancel CREATED and the order's total as it was, so its
         // invoice would carry what the buyer no longer has. What closed is read by the closure check's own rule, so the
-        // refusal and the warning never disagree on whole or part. Refused either way; which refusal decides what becomes
-        // of the order. The part of an order that stands still needs its invoice — from elsewhere — so the owner has to
+        // refusal and the warning never disagree on whole or part — save a payment ikas marks REFUNDED, which the rule
+        // does not read (a refund leaves it OVER_PAID) and which is refused here all the same. Refused either way; which
+        // refusal decides what becomes of the order. The part of an order that stands still needs its invoice — from elsewhere — so the owner has to
         // hear of it, while an order gone whole needs none.
         var closure = OrderClosureRules.Of(order);
         if (closure is not null || IsClosed(order.Status, order.PackageStatus, order.PaymentStatus))

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
@@ -7,7 +8,7 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { injectOrderInvoicing, orderIssueLabel } from './order-invoicing';
 
@@ -88,6 +89,56 @@ describe('order invoicing', () => {
       const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
 
       expect(invoicing.issuable()).toBe(issuable);
+    });
+  });
+
+  describe('an order ikas closed in part, with no invoice here yet', () => {
+    const confirmAction = vi.fn();
+
+    beforeEach(async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideTranslocoTesting(),
+          {
+            provide: MarketplaceIkasService,
+            useValue: {
+              previewIkasOrderInvoice: () =>
+                throwError(
+                  () =>
+                    new HttpErrorResponse({
+                      status: 409,
+                      error: {
+                        code: 'Invoicing.Order.PartlyClosed',
+                        detail: 'Bir kısmı iptal edildi.',
+                      },
+                    }),
+                ),
+            },
+          },
+          { provide: ConfirmDialogHelper, useValue: { confirmAction } },
+          { provide: FileDownloadHelper, useValue: {} },
+          { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
+        ],
+      });
+      await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+    });
+
+    // Its refusal tells the owner to press "Başka yerde kestim": the server records the order before marking it.
+    it('may be marked invoiced elsewhere, as its refusal says', async () => {
+      const order = signal({
+        id: 'o-1',
+        orderNumber: '1045',
+        invoices: [],
+        invoice: null,
+      } as unknown as IkasOrderDetailDto);
+      const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
+      TestBed.tick();
+      await Promise.resolve();
+
+      expect(invoicing.previewRefusal()).toBe('Bir kısmı iptal edildi.');
+      expect(invoicing.canMarkPartlyClosed()).toBe(true);
+      invoicing.markInvoicedElsewhere();
+      expect(confirmAction).toHaveBeenCalledOnce();
     });
   });
 });

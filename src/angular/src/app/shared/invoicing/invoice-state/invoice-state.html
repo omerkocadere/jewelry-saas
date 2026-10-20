@@ -46,7 +46,7 @@
     <!-- ikas closed part of it: the rest is invoiced elsewhere — no retry from here could work. -->
     <p-message severity="error" size="small">{{ help }}</p-message>
   } @else {
-    @switch (current.status) {
+    @switch (explainedAs()) {
       @case ('Failed') {
         <p-message severity="error" size="small">
           @if (neverArrived()) {

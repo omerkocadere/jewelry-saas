@@ -29,9 +29,10 @@ public interface IIkasClient
     );
 
     /// <summary>
-    /// Every paid order changed in ikas since <paramref name="since"/>, all pages of it, each once and as last read — the
-    /// automatic invoicing run's question. A payment taken late changes its order, so one paid at the door is found the
-    /// turn after it is paid.
+    /// Every order changed in ikas since <paramref name="since"/> with money taken — paid, or over- or part-paid as a
+    /// refund or a line cancel leaves a paid one — all pages of it, each once and as last read: the automatic invoicing
+    /// run's question, which it narrows itself (<c>OrderInvoiceDraft.IsReadByTheRun</c>). A payment taken late changes its
+    /// order, so one paid at the door is found the turn after it is paid.
     /// </summary>
     Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,

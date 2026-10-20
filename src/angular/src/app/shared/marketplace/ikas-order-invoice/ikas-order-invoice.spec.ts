@@ -52,15 +52,18 @@ describe('IkasOrderInvoice', () => {
     isOwner = true,
     invoicedInIkas = false,
     over: Partial<InvoiceStateDto> = {},
+    partlyClosedWithoutInvoice = false,
   ) {
-    const ours = invoice(status, over);
+    // The preview's refusal of an order ikas closed in part, which has no invoice here yet.
+    const ours = partlyClosedWithoutInvoice ? null : invoice(status, over);
     const invoicing = {
       isOwner: signal(isOwner),
       invoice: signal(ours),
       preview: signal(undefined),
       previewLoading: signal(false),
-      previewRefusal: signal(null),
-      issuable: signal(false),
+      previewRefusal: signal(partlyClosedWithoutInvoice ? 'Bir kısmı iptal edildi.' : null),
+      canMarkPartlyClosed: signal(partlyClosedWithoutInvoice),
+      issuable: signal(partlyClosedWithoutInvoice),
       canIssue: signal(false),
       issueLabel: signal('invoicing.issue.action.Simulation'),
       refreshing: signal(false),
@@ -100,6 +103,15 @@ describe('IkasOrderInvoice', () => {
 
     expect(invoicing.markInvoicedElsewhere).toHaveBeenCalledOnce();
     expect(button('invoicing.elsewhere.undo')).toBeNull();
+  });
+
+  it('offers "elsewhere" under the refusal of an order ikas closed in part that has no invoice here yet', () => {
+    const { invoicing, button, text } = render('Unissuable', true, false, {}, true);
+
+    expect(text()).toContain('Bir kısmı iptal edildi.');
+    button('invoicing.elsewhere.button')?.click();
+
+    expect(invoicing.markInvoicedElsewhere).toHaveBeenCalledOnce();
   });
 
   it('lets the owner take a mark made by mistake back', () => {

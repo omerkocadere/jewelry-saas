@@ -160,7 +160,7 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 /// code or ours for it (<see cref="PayFlexAnswer.Code"/>), an attempt that never arrived, or an order that cannot be
 /// invoiced here. Never shown as PayFlex's.
 /// </param>
-/// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it; null when it is not refused, or PayFlex gave none.</param>
+/// <param name="PayFlexCode">The code PayFlex refused it under, as PayFlex gave it — held after the refusal, still; null when it is not refused, or PayFlex gave none.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
 /// <param name="Closure">What the channel says became of the order, when it cancelled or refunded it; null for none, and for a fiş.</param>
 /// <param name="ClosureOpen">The closure is one the owner answers for and has not dealt with yet — the invoice stands at GİB (<see cref="Invoice.InClosureTab"/>).</param>
@@ -195,7 +195,9 @@ public sealed record InvoiceStateDto(
             invoice.IssuedAt,
             InvoiceFiguresDto.Of(invoice.Plan),
             invoice.ErrorCode,
-            invoice is { Status: InvoiceStatus.Failed, ErrorCode: { } code } && code != Invoice.NeverArrivedCode
+            // Held after a refusal it was figured, so its total is not nil; held as unissuable, the code is ours.
+            invoice is { Status: InvoiceStatus.Failed or InvoiceStatus.Deferred, Total: > 0, ErrorCode: { } code }
+            && code != Invoice.NeverArrivedCode
                 ? PayFlexCodes.AsGiven(code)
                 : null,
             invoice.ErrorMessage,

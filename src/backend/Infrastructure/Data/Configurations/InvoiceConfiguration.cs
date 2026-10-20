@@ -125,14 +125,15 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             .HasIndex(i => i.TenantId, "IX_Invoices_TenantId_LiveNotRecorded")
             .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
 
-        // A shop's orders left without an invoice — refused or unissuable — newest first, for the owner's list. A fiş
+        // A shop's orders left without an invoice — refused or unissuable — latest attempt first, for the owner's list:
+        // the clock its period and its order are read by (GetUnresolvedOrderInvoicesQuery), which a retry moves. A fiş
         // left without one is seen on the fiş itself, and is not in it.
         builder
             .HasIndex(i => new
             {
                 i.TenantId,
                 i.Mode,
-                i.Created,
+                i.AttemptedAt,
             })
             .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
 

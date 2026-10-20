@@ -28,9 +28,9 @@ public sealed record IkasConnectionDto(
 }
 
 /// <summary>
-/// A paid order that changed, as the automatic invoicing run reads it: enough to tell whether it is new, open and not
-/// invoiced in ikas — its lines' states included, since a line cancel shows nowhere else — and nobody's name. The run
-/// reads the buyer only from the one order it invoices.
+/// An order with money taken that changed, as the automatic invoicing run reads it: enough to tell whether it is new,
+/// open and not invoiced in ikas — its lines' states included, since a line cancel shows nowhere else — and nobody's
+/// name. The run reads the buyer only from the one order it invoices.
 /// </summary>
 /// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
 /// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>

@@ -180,13 +180,13 @@ public static class InvoicingErrors
         "Part of this order was cancelled or refunded; the rest is not invoiced from here. Invoice it elsewhere and mark it so."
     );
 
-    /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
+    /// <summary>"Invoiced elsewhere" is for an order still without an invoice — refused, unissuable or held — and no other.</summary>
     public static readonly Error NotUnresolved = Error.Conflict(
         "Invoicing.Order.NotUnresolved",
         "Only an order left without an invoice can be marked as invoiced elsewhere."
     );
 
-    /// <summary>"Şimdilik kesme" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
+    /// <summary>"Şimdilik kesme" is for an order left without an invoice and on the list — refused, or unissuable — and no other.</summary>
     public static readonly Error NotDeferrable = Error.Conflict(
         "Invoicing.Order.NotDeferrable",
         "Only an order left without an invoice can be held."

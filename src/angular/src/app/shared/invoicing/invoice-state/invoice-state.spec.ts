@@ -143,6 +143,26 @@ describe('InvoiceState', () => {
     expect(render({ status: 'Deferred' }).el.querySelector('app-invoice-figures')).toBeNull();
   });
 
+  it("keeps saying why an order was held: the refusal in PayFlex's words, or why it cannot be invoiced", () => {
+    const line = { kind: 'Goods', name: 'Ring', amount: 100, vatPercent: 20, vat: 20 } as const;
+    const figures = { ...invoice().figures, total: 120, lines: [line] };
+
+    const refused = render({
+      status: 'Deferred',
+      figures,
+      errorCode: '1200',
+      payFlexCode: '1200',
+      errorMessage: 'Alıcı hatalı.',
+    });
+    expect(refused.el.textContent).toContain('answer (code 1200): Alıcı hatalı.');
+
+    const unissuable = render({
+      status: 'Deferred',
+      errorCode: 'Invoicing.Invoice.UnsupportedCurrency',
+    });
+    expect(unissuable.el.textContent).toContain('invoicing.help.Unissuable.currency');
+  });
+
   it('warns whoever may act that ikas closed an order whose invoice stands — until it is dealt with', () => {
     const open = render({ status: 'Issued', closure: 'PartiallyRefunded', closureOpen: true });
     expect(open.el.textContent).toContain('invoicing.closure.warning');

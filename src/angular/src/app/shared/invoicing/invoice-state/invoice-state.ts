@@ -111,6 +111,16 @@ export class InvoiceState {
     return status === 'Pending' || status === 'Sent';
   });
 
+  /**
+   * What the card explains the row by: its status — or, for one held for now, what it was held as. The hold keeps
+   * the refusal or the reason on the row, and the owner deciding whether to issue it by hand needs it.
+   */
+  protected readonly explainedAs = computed(() => {
+    const status = this.invoice().status;
+    if (status !== 'Deferred') return status;
+    return this.figured() ? 'Failed' : 'Unissuable';
+  });
+
   /** Why a sale cannot be invoiced here, as the sentence that says what to do about it. */
   protected readonly unissuableReason = computed(() => unissuableReason(this.invoice().errorCode));
 

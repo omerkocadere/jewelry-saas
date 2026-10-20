@@ -82,6 +82,46 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>
+    /// An order ikas closed in part that nothing here tried yet, recorded as the automatic run records one
+    /// (<see cref="InvoicingErrors.OrderPartlyClosed"/>) — so the owner's "invoiced elsewhere", which its refusal tells
+    /// them to press, has a row to mark. A shop invoicing by hand never has the run make one.
+    /// </summary>
+    /// <returns>
+    /// The order's row in the shop's mode — this one, or one claimed meanwhile; <see cref="InvoicingErrors.NotInvoiced"/>
+    /// for an order nothing of which was closed, <see cref="InvoicingErrors.NotUnresolved"/> for one closed whole, which
+    /// needs no invoice from anywhere.
+    /// </returns>
+    public async Task<Result<Invoice>> RecordPartlyClosedAsync(
+        int tenantId,
+        string orderId,
+        CancellationToken cancellationToken
+    )
+    {
+        var order = await ReadOrderAsync(tenantId, orderId, cancellationToken);
+        if (order.IsFailure)
+            return Result.Failure<Invoice>(order.Error);
+
+        var closure = OrderClosureRules.Of(order.Value);
+        if (closure is null)
+            return Result.Failure<Invoice>(InvoicingErrors.NotInvoiced);
+        if (closure.Value.IsFull())
+            return Result.Failure<Invoice>(InvoicingErrors.NotUnresolved);
+
+        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
+        var row =
+            await RecordUnissuableAsync(
+                tenantId,
+                mode,
+                order.Value,
+                InvoiceOrigin.Manual,
+                InvoicingErrors.OrderPartlyClosed,
+                cancellationToken
+            ) ?? await FindAsync(tenantId, orderId, mode, cancellationToken);
+
+        return row is null ? Result.Failure<Invoice>(InvoicingErrors.NotInvoiced) : Result.Success(row);
+    }
+
+    /// <summary>
     /// Records that <paramref name="order"/> cannot be invoiced as it stands, unless it already has a row
     /// (<see cref="InvoiceIssuer.RecordUnissuableAsync"/>).
     /// </summary>

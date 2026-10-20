@@ -10,7 +10,7 @@ import type {
 } from '@core/api/models';
 import { injectT, type TranslateFn } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { problemMessage } from '@core/interceptors/error/http-utils';
+import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -21,6 +21,9 @@ import {
   needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
 import { finalize, lastValueFrom } from 'rxjs';
+
+/** The server's refusal of an order ikas closed in part (`InvoicingErrors.OrderPartlyClosed`). */
+const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
 
 /** Everything the order drawer shows and does about the order's invoice from KuyumSmart. */
 export interface OrderInvoicing {
@@ -33,6 +36,11 @@ export interface OrderInvoicing {
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
   readonly previewRefusal: Signal<string | null>;
+  /**
+   * The preview refused an order ikas closed in part that has no invoice here yet — its words tell the owner to press
+   * "Başka yerde kestim", which the server takes without a row (it records the order as such first).
+   */
+  readonly canMarkPartlyClosed: Signal<boolean>;
   /**
    * An invoice may still come from here, for the owner: ikas has none, ours is absent, refused or held, and ikas has
    * not closed the order, all or part.
@@ -127,6 +135,9 @@ export function injectOrderInvoicing(
   });
 
   const preview = valueOr(previewResource, undefined);
+  const canMarkPartlyClosed = computed(
+    () => !invoice() && apiProblem(previewResource.error())?.code === PARTLY_CLOSED,
+  );
   const previewRefusal = computed(() =>
     previewResource.error()
       ? problemMessage(previewResource.error(), t('invoicing.previewFailed'))
@@ -146,6 +157,7 @@ export function injectOrderInvoicing(
     preview,
     previewLoading: previewResource.isLoading,
     previewRefusal,
+    canMarkPartlyClosed,
     issuable,
     canIssue: computed(() => issuable() && previewResource.hasValue()),
     issueLabel: computed(() => orderIssueLabel(invoice()?.status, buttonMode(), t)),
@@ -190,7 +202,7 @@ export function injectOrderInvoicing(
 
     markInvoicedElsewhere(): void {
       const current = order();
-      if (!current || !mayBeIssued(invoice()?.status)) return;
+      if (!current || !(mayBeIssued(invoice()?.status) || canMarkPartlyClosed())) return;
 
       confirm.confirmAction(
         () => api.markIkasOrderInvoicedElsewhere(current.id).pipe(finalize(changed)),

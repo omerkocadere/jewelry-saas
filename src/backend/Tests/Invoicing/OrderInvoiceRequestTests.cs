@@ -155,6 +155,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             CancellationToken cancellationToken
         )
         {
+            if (Failing is { } failing)
+                return Task.FromResult(Result.Failure<IkasOrderDetailDto>(failing));
+
             var order = orders.Single(o => o.Id == orderId);
             return Task.FromResult(
                 Result.Success(
@@ -884,10 +887,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         AccessLevel access = AccessLevel.Full,
         RecordingBus? bus = null,
-        DateTimeOffset? at = null
+        DateTimeOffset? at = null,
+        bool allowLive = false
     )
     {
-        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, at: at);
+        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive, at);
         var notifier = new InvoicingNotifier(
             new TenantOwnerNotifier(db, new RoleQueries(db), bus ?? new RecordingBus())
         );
@@ -895,7 +899,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return new InvoiceAutoIssueRun(
             db,
             issuer,
-            SettingsOf(db),
+            SettingsOf(db, allowLive),
             Orders(issuer, db, ikas),
             new IkasCredentialsReader(db, Protector),
             ikas,
@@ -921,11 +925,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         RecordingBus? bus = null,
         AccessLevel access = AccessLevel.Full,
-        DateTimeOffset? at = null
+        DateTimeOffset? at = null,
+        bool allowLive = false
     )
     {
         await using var db = fixture.CreateContext();
-        await AutoRun(db, ikas, payFlex, access, bus, at).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        await AutoRun(db, ikas, payFlex, access, bus, at, allowLive)
+            .RunAsync(shop.TenantId!.Value, CancellationToken.None);
     }
 
     /// <summary>A shop with a row of its own in Tenants — what a user of it needs.</summary>
@@ -1355,6 +1361,50 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var row = await check.Invoices.SingleAsync();
         Assert.Equal((InvoiceStatus.Unissuable, "Invoicing.Invoice.UnsupportedCurrency"), (row.Status, row.ErrorCode));
         Assert.Equal([NotificationType.OrderNotInvoiced], (await NotificationsOfAsync(owner)).Select(n => n.Type));
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderClosedInPart_NeverTriedHere_IsRecordedAsSuch_AndMarkedInvoicedElsewhere()
+    {
+        // A shop invoicing by hand: the preview refuses the order and tells the owner to press "Başka yerde kestim" — with
+        // no row yet, which only the automatic run would have made.
+        var shop = await ShopAsync();
+        var ikas = new FakeIkas(
+            Order("partly") with
+            {
+                Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "CANCELLED")],
+            },
+            Order("whole") with { Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "CANCELLED")] },
+            Order("open")
+        );
+
+        await using (var db = fixture.CreateContext(shop))
+        {
+            Assert.Equal(InvoiceStatus.InvoicedElsewhere, (await MarkAsync(db, "partly")).Value.Status);
+            // Closed whole, it needs no invoice from anywhere; nothing closed, it is simply issued.
+            Assert.Equal(InvoicingErrors.NotUnresolved, (await MarkAsync(db, "whole")).Error);
+            Assert.Equal(InvoicingErrors.NotInvoiced, (await MarkAsync(db, "open")).Error);
+        }
+
+        // Taken back, it would be on the list as the run would have put it there: unissuable, closed in part.
+        await using var check = fixture.CreateContext(shop);
+        var row = await check.Invoices.SingleAsync();
+        Assert.Equal(
+            (
+                "partly",
+                (InvoiceStatus?)InvoiceStatus.Unissuable,
+                InvoicingErrors.OrderPartlyClosed.Code,
+                (OrderClosure?)OrderClosure.PartiallyCancelled,
+                InvoiceOrigin.Manual
+            ),
+            (row.ExternalOrderId, row.StatusBeforeElsewhere, row.ErrorCode, row.ChannelClosure, row.Origin)
+        );
+
+        Task<Result<InvoiceStateDto>> MarkAsync(ApplicationDbContext db, string orderId) =>
+            new MarkOrderInvoicedElsewhereCommandHandler(Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas), shop).Handle(
+                new MarkOrderInvoicedElsewhereCommand(orderId),
+                CancellationToken.None
+            );
     }
 
     [RequiresDockerFact]
@@ -2077,7 +2127,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnIkasFailure_KeepsTheWatermark_AndDoesNotHaltInvoicing()
+    public async Task IkasNotAnsweringTheCheck_KeepsTheWatermark_AndDoesNotHaltInvoicing()
     {
         var checkedUntil = Now.AddHours(-1);
         var shop = await ShopAsync(
@@ -2091,10 +2141,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
         var owner = await OwnerAsync(shop);
         await SeedAsync(Delivered(OrderRow(shop, "refunded", attemptedAt: Now.AddHours(-4))));
-        // The closure read alone is refused — what would halt the automatic part, were it that part's own read.
+        // The closure read alone goes unanswered: nothing for the owner to fix, and the issuing after it goes on.
         var ikas = new FakeIkas(Order("new", orderedAt: Now.AddHours(-1)))
         {
-            ChangedFailing = MarketplaceErrors.CredentialsRejected,
+            ChangedFailing = MarketplaceErrors.Unavailable,
         };
         ikas.Changed.Add(Snapshot("refunded", "REFUNDED"));
 
@@ -2116,6 +2166,42 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(checkedUntil - InvoiceAutoIssueRun.Overlap, ikas.AskedChangedSince[0]);
         Assert.Equal(ikas.AskedChangedSince[0], ikas.AskedChangedSince[1]);
         Assert.Null((await SettingsOfAsync(shop)).AutoIssueHalt);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARevokedIkasApp_FoundByTheCheck_StopsAShopInvoicingByHand_Quietly()
+    {
+        // A shop invoicing by hand has no other call to ikas to find its app revoked: left unstopped, the check would ask
+        // every five minutes for ever, feeding the error rate at which ikas locks the app out.
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest, on: await TenantAsync());
+        var owner = await OwnerAsync(shop);
+        await SeedAsync(Delivered(OrderRow(shop, "issued")));
+        var ikas = new FakeIkas { ChangedFailing = MarketplaceErrors.CredentialsRejected };
+
+        await TurnAsync(shop, ikas);
+        await TurnAsync(shop, ikas, at: Now.AddMinutes(5));
+
+        Assert.Single(ikas.AskedChangedSince);
+        Assert.Equal(AutoIssueHalt.IkasConnection, (await SettingsOfAsync(shop)).AutoIssueHalt);
+        // The halt is told only of a run the owner switched on; this one never was.
+        Assert.Empty(await NotificationsOfAsync(owner));
+        await using var db = fixture.CreateContext();
+        Assert.DoesNotContain(shop.TenantId!.Value, await AutoRun(db, ikas).ShopsAsync(CancellationToken.None));
+    }
+
+    [RequiresDockerFact]
+    public async Task IkasNotAnsweringTheSettling_IsNotAskedAgainInTheSameTurn()
+    {
+        // A live invoice delivered and not yet recorded in ikas: the settling asks ikas, which does not answer.
+        var shop = await ShopAsync(InvoicingMode.PayFlexLive, on: await TenantAsync());
+        await SeedAsync(Delivered(OrderRow(shop, "o-1", InvoicingMode.PayFlexLive)));
+        var ikas = new FakeIkas(Order()) { Failing = MarketplaceErrors.Unavailable };
+
+        await TurnAsync(shop, ikas, allowLive: true);
+
+        Assert.Empty(ikas.AskedChangedSince);
+        Assert.Null((await SettingsOfAsync(shop)).AutoIssueHalt);
+        Assert.Null((await SettingsOfAsync(shop)).ClosuresCheckedUntil);
     }
 
     [RequiresDockerFact]

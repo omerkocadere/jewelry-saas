@@ -241,7 +241,7 @@ public class MarketplaceIkas : IEndpointGroup
     }
 
     /// <summary>Mark an ikas order left without an invoice as invoiced elsewhere</summary>
-    /// <remarks>For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list until the mark is taken back.</remarks>
+    /// <remarks>For an order PayFlex refused, one that cannot be invoiced here, or one held: takes it off the list until the mark is taken back. An order ikas closed in part that was never tried here is recorded as such first.</remarks>
     internal static async Task<IResult> MarkIkasOrderInvoicedElsewhere(ISender sender, string orderId)
     {
         var result = await sender.Send(new MarkOrderInvoicedElsewhereCommand(orderId));
@@ -249,7 +249,7 @@ public class MarketplaceIkas : IEndpointGroup
     }
 
     /// <summary>Take back an ikas order's invoiced-elsewhere mark</summary>
-    /// <remarks>For a mark made by mistake: the order is back on the list, refused or unissuable as it was. Refused while ikas records an invoice on the order.</remarks>
+    /// <remarks>For a mark made by mistake: the order is back as it was before it — refused or unissuable, on the list again, or held, still off it. Refused while ikas records an invoice on the order.</remarks>
     internal static async Task<IResult> UndoIkasOrderInvoicedElsewhere(ISender sender, string orderId)
     {
         var result = await sender.Send(new UndoOrderInvoicedElsewhereCommand(orderId));
