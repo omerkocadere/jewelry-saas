@@ -29,8 +29,9 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 ## Non-goals
 
 - KuyumSmart never issues, cancels or reverses an invoice because of a cancellation or refund — it **only warns**
-  (user's decision). It does not say which document the law wants (cancellation vs. return invoice): the warning says
-  to check with the accountant.
+  (user's decision). It does not say which document the law wants (cancellation vs. return invoice): a live invoice's
+  warning says to check with the accountant; a demo or test invoice's says GİB never received it and nothing needs
+  doing.
 - No "Geri al" for "Şimdilik kesme" (user agreed: "Faturayı kes" already does everything an undo would).
 - No separate tab for held orders (user's decision); they are found through the Faturalar status filter.
 - No filter by our invoice status on the ikas order list itself: that list is paged and counted by ikas, which does not
@@ -176,7 +177,9 @@ An online order's invoice is a legal document, and today two gaps leave the owne
   period, order-number search. Each row: order number,
   invoice number, closure kind (partial ones labelled "kısmi"), when noticed, total; tapping opens the drawer; a
   **"Hallettim"** button on the row.
-- **Drawer:** the invoice card shows the same warning as a message, with "Hallettim", for the owner.
+- **Drawer:** the invoice card shows the same warning as a message, with "Hallettim", for the owner — worded for the
+  invoice's own mode: only a live invoice sends the owner to the accountant; a demo or test one says GİB never
+  received it and there is nothing to do (final review).
 - **"Hallettim":** TenantAdmin only; sets `ClosureHandledAt`; the row leaves the tab and the count. No undo (it hides a
   warning, nothing else).
 - Visible to TenantAdmin only — the same audience as "Kesilemeyenler" (the marketplace invoicing group is
@@ -186,7 +189,9 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 
 - A `Failed`, `Unissuable` or `Deferred` row whose order is **fully** Cancelled or Refunded leaves "Kesilemeyenler"
   (and is excluded from it), and its card and tag read **"İptal edildi — fatura gerekmez"** (or "İade edildi — fatura
-  gerekmez"). This is the label, derived from status + full closure; no new status.
+  gerekmez"). This is the label, derived from status + full closure; no new status. The drawer's card says so in a
+  short note in place of the refusal's help, and offers neither "Şimdilik kesme" nor "Başka yerde kestim" (final
+  review).
 - **Partially** cancelled/refunded orders **stay** in "Kesilemeyenler" — part of the sale still needs its invoice.
 - No notification for D (nothing to do).
 

@@ -12,6 +12,7 @@ import {
   hasOpenClosure,
   isFigured,
   isNeverArrived,
+  needsNoInvoice,
   unissuableReason,
 } from '../invoice-labels';
 
@@ -69,12 +70,26 @@ export class InvoiceState {
   /**
    * ikas cancelled or refunded the order after this invoice was issued, and the owner has not yet said it is
    * dealt with. Only the one who issues is told: the caller projects the button that clears it.
+   *
+   * <p>Worded for the invoice's own mode. Only a live one stands at GİB and may want a document the accountant
+   * names; a demo or test one never reached GİB, and its owner is told there is nothing to do.</p>
    */
   protected readonly closureWarning = computed(() => {
     const invoice = this.invoice();
     return this.canAct() && hasOpenClosure(invoice) && invoice.closure
-      ? this.t(`invoicing.closure.what.${invoice.closure}`)
+      ? this.t(`invoicing.closure.warning.${invoice.mode}`, {
+          what: this.t(`invoicing.closure.what.${invoice.closure}`),
+        })
       : null;
+  });
+
+  /**
+   * ikas closed the whole order and it has no invoice: none is needed, and the card says so in place of how to
+   * put a refusal right or why it could not be invoiced.
+   */
+  protected readonly noInvoiceNeeded = computed(() => {
+    const invoice = this.invoice();
+    return needsNoInvoice(invoice) ? this.t(`invoicing.closure.what.${invoice.closure}`) : null;
   });
 
   /** On its way at PayFlex: its number is still to come. */

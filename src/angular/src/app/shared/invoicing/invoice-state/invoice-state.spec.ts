@@ -158,6 +158,38 @@ describe('InvoiceState', () => {
     expect(reader.el.textContent).not.toContain('invoicing.closure.warning');
   });
 
+  it("sends only a live invoice's closure to the accountant — a demo or test one GİB never received", () => {
+    for (const mode of ['PayFlexLive', 'PayFlexTest', 'Simulation'] as const) {
+      const { el } = render({ mode, status: 'Issued', closure: 'Refunded' });
+
+      expect(el.textContent).toContain(`invoicing.closure.warning.${mode}`);
+      for (const other of ['PayFlexLive', 'PayFlexTest', 'Simulation'].filter((m) => m !== mode)) {
+        expect(el.textContent).not.toContain(`invoicing.closure.warning.${other}`);
+      }
+    }
+  });
+
+  it('says an order ikas closed in full needs no invoice — not how to put a refusal right', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      const { el } = render({
+        status,
+        closure: 'Cancelled',
+        errorCode: status === 'Unissuable' ? 'Invoicing.Invoice.UnsupportedCurrency' : null,
+        errorMessage: status === 'Failed' ? 'Kontrol başarısız.' : null,
+      });
+
+      expect(el.textContent).toContain('invoicing.help.noInvoiceNeeded');
+      expect(el.textContent).not.toContain('invoicing.refused');
+      expect(el.textContent).not.toContain('invoicing.accountHelp');
+      expect(el.textContent).not.toContain('invoicing.help.Unissuable');
+    }
+
+    // A part closed one still needs its invoice: the refusal and what to do about it stay.
+    const partly = render({ status: 'Failed', closure: 'PartiallyCancelled', errorMessage: 'x' });
+    expect(partly.el.textContent).toContain('invoicing.accountHelp');
+    expect(partly.el.textContent).not.toContain('invoicing.help.noInvoiceNeeded');
+  });
+
   it('names no code PayFlex never gave', () => {
     const { el } = render({
       status: 'Failed',

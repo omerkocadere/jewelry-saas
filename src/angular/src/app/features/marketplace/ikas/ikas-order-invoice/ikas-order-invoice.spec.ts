@@ -139,6 +139,23 @@ describe('IkasOrderInvoice', () => {
     }
   });
 
+  it('offers neither the hold nor "elsewhere" for an order ikas closed in full — it needs no invoice', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      for (const closure of ['Cancelled', 'Refunded'] as const) {
+        const { button, text } = render(status, true, false, { closure });
+
+        expect(button('invoicing.defer.button')).toBeNull();
+        expect(button('invoicing.elsewhere.button')).toBeNull();
+        expect(text()).toContain('invoicing.help.noInvoiceNeeded');
+      }
+    }
+
+    // A part closed order still needs its invoice, so both stay.
+    const partly = render('Failed', true, false, { closure: 'PartiallyRefunded' });
+    expect(partly.button('invoicing.defer.button')).not.toBeNull();
+    expect(partly.button('invoicing.elsewhere.button')).not.toBeNull();
+  });
+
   it('warns the owner of an issued invoice whose order was closed, and lets them say it is dealt with', () => {
     const { invoicing, button, text } = render('Issued', true, false, { closure: 'Refunded' });
 

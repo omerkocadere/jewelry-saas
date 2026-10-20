@@ -81,7 +81,7 @@ export function invoiceTag(
 ): InvoiceTag | null {
   if (!invoice?.status) return null;
 
-  if (mayBeIssued(invoice.status) && isFullClosure(invoice.closure)) {
+  if (needsNoInvoice(invoice)) {
     return {
       label: t(`invoicing.noInvoiceNeeded.${invoice.closure}`),
       severity: 'secondary',
@@ -155,6 +155,17 @@ export function isUnresolved(status: InvoiceStatus | null | undefined): boolean 
  */
 export function mayBeIssued(status: InvoiceStatus | null | undefined): boolean {
   return isUnresolved(status) || status === 'Deferred';
+}
+
+/**
+ * The order has no invoice and the channel cancelled or refunded all of it: none is needed, so nothing that asks the
+ * owner for one applies — a refusal's help, the hold, "invoiced elsewhere". A part closed order still needs its
+ * invoice, and keeps all three.
+ */
+export function needsNoInvoice<
+  T extends { status: InvoiceStatus | null; closure?: OrderClosure | null },
+>(invoice: T | null | undefined): invoice is T & { closure: 'Cancelled' | 'Refunded' } {
+  return !!invoice && mayBeIssued(invoice.status) && isFullClosure(invoice.closure);
 }
 
 /** The channel closed the order, all or in part, in words. */

@@ -7,6 +7,7 @@ import {
   invoicingModeTag,
   isUnresolved,
   mayBeIssued,
+  needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
 import { InvoiceState } from '@shared/invoicing/invoice-state/invoice-state';
 import { ButtonDirective } from 'primeng/button';
@@ -43,14 +44,26 @@ export class IkasOrderInvoice {
     invoicingModeTag(this.invoice()?.mode ?? this.invoicing().preview()?.mode, this.t),
   );
 
-  /** Ours left the order without an invoice: the owner retries it, or says it was invoiced elsewhere. */
+  /**
+   * Ours left the order without an invoice: the owner retries it, or says it was invoiced elsewhere — unless ikas
+   * closed the whole order, which then needs no invoice from anywhere.
+   */
   protected readonly canMarkElsewhere = computed(
-    () => this.invoicing().isOwner() && mayBeIssued(this.invoice()?.status),
+    () =>
+      this.invoicing().isOwner() &&
+      mayBeIssued(this.invoice()?.status) &&
+      !needsNoInvoice(this.invoice()),
   );
 
-  /** Refused or unissuable: the owner may stop it being asked after, for now. A held order is already so. */
+  /**
+   * Refused or unissuable: the owner may stop it being asked after, for now. A held order is already so, and one
+   * ikas closed in full is off the list without it.
+   */
   protected readonly canDefer = computed(
-    () => this.invoicing().isOwner() && isUnresolved(this.invoice()?.status),
+    () =>
+      this.invoicing().isOwner() &&
+      isUnresolved(this.invoice()?.status) &&
+      !needsNoInvoice(this.invoice()),
   );
 
   /** The order was cancelled or refunded in ikas after its invoice was issued: the owner says when it is dealt with. */
