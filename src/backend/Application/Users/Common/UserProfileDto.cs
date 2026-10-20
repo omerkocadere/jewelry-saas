@@ -56,4 +56,10 @@ public sealed record UserProfileDto
     /// disagree with the backend gate. Empty for SuperAdmin (no tenant) and tenants without a plan.
     /// </summary>
     public IReadOnlyList<TenantModules> EnabledModules { get; init; } = [];
+
+    /// <summary>
+    /// Whether the software enforces MASAK for the user's shop (the "Uyum" screens and the identification step). False
+    /// for SuperAdmin, who has no shop.
+    /// </summary>
+    public bool ComplianceEnabled { get; init; }
 }

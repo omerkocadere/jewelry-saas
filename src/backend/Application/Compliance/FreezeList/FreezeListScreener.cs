@@ -12,6 +12,8 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
 /// <para><b>A shop's own.</b> Reads and writes name the tenant: the daily rescan has no session.</para>
+/// <para><b>Not for a shop MASAK is off for</b> (<see cref="TenantSettings.ComplianceEnabled"/>): nothing is screened,
+/// recorded or held there, and a review opened while it was on holds nothing either.</para>
 /// </remarks>
 internal sealed class FreezeListScreener(
     IApplicationDbContext context,
@@ -29,6 +31,12 @@ internal sealed class FreezeListScreener(
         CancellationToken cancellationToken
     )
     {
+        var off = await context
+            .TenantSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .AnyAsync(s => s.TenantId == tenantId && !s.ComplianceEnabled, cancellationToken);
+        if (off)
+            return false;
+
         var freshness =
             trigger == ScreeningTrigger.ListChanged
                 ? null

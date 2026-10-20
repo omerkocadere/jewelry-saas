@@ -7,6 +7,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -205,6 +206,52 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task AtTheThreshold_WithoutACustomer_IsRefused()
     {
         var (shop, _) = await ShopWithACardAsync();
+        await using var db = Db(shop);
+
+        var refused = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
+
+        Assert.Equal("Identification.CustomerRequired", refused.Error.Code);
+    }
+
+    private async Task SwitchMasakOffAsync(int shop)
+    {
+        await using var db = Db(shop);
+        db.TenantSettings.Add(new TenantSettings { TenantId = shop, ComplianceEnabled = false });
+        await db.SaveChangesAsync();
+    }
+
+    [RequiresDockerFact]
+    public async Task MasakOff_AtTheThreshold_WithoutACustomer_Passes()
+    {
+        var (shop, _) = await ShopWithACardAsync();
+        await SwitchMasakOffAsync(shop);
+        await using var db = Db(shop);
+
+        var passed = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
+
+        Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
+        Assert.Null(passed.Value.Stamp.VerificationId);
+    }
+
+    [RequiresDockerFact]
+    public async Task MasakOff_AtTheThreshold_WithACustomer_AsksForNothing()
+    {
+        var (shop, card) = await ShopWithACardAsync();
+        await SwitchMasakOffAsync(shop);
+        await using var db = Db(shop);
+
+        Assert.False(await Gate(db).AppliesToAsync(card, CancellationToken.None));
+        var passed = await Gate(db).CheckAsync(Fis(card, 400_000m), CancellationToken.None);
+
+        Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Code : null);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnotherShopsMasakOff_LeavesThisShopAsked()
+    {
+        var (shop, _) = await ShopWithACardAsync();
+        var (other, _) = await ShopWithACardAsync();
+        await SwitchMasakOffAsync(other);
         await using var db = Db(shop);
 
         var refused = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);

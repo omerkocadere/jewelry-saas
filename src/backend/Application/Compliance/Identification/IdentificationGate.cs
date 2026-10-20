@@ -49,9 +49,14 @@ public sealed class IdentificationGate(
     /// card (it cannot reach the threshold without one). A wholesaler's or a workshop's never is (owner's decision,
     /// 12.10.2026).</summary>
     /// <remarks>Asked before a transaction's lira value is worked out: a payment in grams to a workshop must not need a
-    /// rate it has no use for.</remarks>
+    /// rate it has no use for. Never of a shop the platform turned MASAK off for
+    /// (<see cref="TenantSettings.ComplianceEnabled"/>).</remarks>
     public async Task<bool> AppliesToAsync(int? counterpartyId, CancellationToken cancellationToken)
     {
+        // The tenant filter narrows this to the session's own shop.
+        if (await context.TenantSettings.AnyAsync(s => !s.ComplianceEnabled, cancellationToken))
+            return false;
+
         if (counterpartyId is not { } cardId)
             return true;
 

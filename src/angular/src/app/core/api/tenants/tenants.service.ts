@@ -17,6 +17,7 @@ import type {
   GetAllTenantsParams,
   PaginatedListOfTenantDto,
   SearchTenantsParams,
+  SetTenantComplianceCommand,
   SetTenantVipCommand,
   TenantSearchDto,
   UpdateTenantCommand,
@@ -381,6 +382,50 @@ export class TenantsService {
     }
 
     return this.http.put<TData>(`/api/Tenants/${id}/vip`, setTenantVipCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Off, the shop's sales and account entries no longer ask for identification at the threshold and its cards are no
+   * longer screened against the freeze list. The legal obligations stay the shop's. SuperAdmin only.
+   * @summary Turn MASAK enforcement on or off for a tenant
+   */
+  setTenantCompliance<TData = void>(
+    id: number,
+    setTenantComplianceCommand: SetTenantComplianceCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setTenantCompliance<TData = void>(
+    id: number,
+    setTenantComplianceCommand: SetTenantComplianceCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setTenantCompliance<TData = void>(
+    id: number,
+    setTenantComplianceCommand: SetTenantComplianceCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setTenantCompliance<TData = void>(
+    id: number,
+    setTenantComplianceCommand: SetTenantComplianceCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/Tenants/${id}/compliance`, setTenantComplianceCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/Tenants/${id}/compliance`, setTenantComplianceCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/Tenants/${id}/compliance`, setTenantComplianceCommand, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

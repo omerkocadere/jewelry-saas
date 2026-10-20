@@ -100,7 +100,7 @@
               {{ t('tenantList.columnCreated') }} <p-sorticon field="Created"
             /></span>
           </th>
-          <th style="width: 14rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
+          <th style="width: 16.5rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -116,6 +116,14 @@
                     [value]="t('tenantList.vipBadge')"
                     severity="warn"
                     icon="pi pi-star-fill"
+                    [rounded]="true"
+                  />
+                }
+                @if (!tenant.complianceEnabled) {
+                  <p-tag
+                    [value]="t('tenantList.complianceOffBadge')"
+                    severity="danger"
+                    icon="pi pi-shield"
                     [rounded]="true"
                   />
                 }
@@ -237,6 +245,21 @@
                 [pTooltip]="t('tenantList.invoicingAction')"
               >
                 <i class="pi pi-file"></i>
+              </button>
+
+              <!-- MASAK Button: whether the software enforces it for the shop, which only the platform sets -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                [severity]="tenant.complianceEnabled ? 'info' : 'danger'"
+                (click)="toggleCompliance(tenant)"
+                [attr.aria-label]="t('tenantList.complianceAction')"
+                [pTooltip]="t('tenantList.complianceAction')"
+              >
+                <i class="pi pi-shield"></i>
               </button>
 
               <!-- Edit Button -->

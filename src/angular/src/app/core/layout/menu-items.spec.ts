@@ -18,7 +18,7 @@ describe('getMenuItems', () => {
     subscription.updateSubscriptionState('Active', 'Full', 30);
   });
 
-  const signIn = (role: string, modules: TenantModule[]) =>
+  const signIn = (role: string, modules: TenantModule[], complianceEnabled = true) =>
     session.setUser({
       id: 1,
       email: 'u@example.com',
@@ -26,6 +26,7 @@ describe('getMenuItems', () => {
       lastName: 'B',
       roles: [role],
       enabledModules: modules,
+      complianceEnabled,
     } as unknown as UserProfileDto);
 
   const rows = (): NavItem[] => [...flatten(getMenuItems(session, subscription, t).flat())];
@@ -150,6 +151,14 @@ describe('getMenuItems', () => {
 
     expect(ids[ids.indexOf('invoices') - 1]).toBe('pos');
     expect(ids[ids.indexOf('admin') - 1]).toBe('ai-studio');
+  });
+
+  it('shows the owner the Uyum row only while MASAK is on for the shop', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('compliance')?.routerLink).toBe('/admin/compliance');
+
+    signIn(AppRoles.TenantAdmin, ['Core'], false);
+    expect(row('compliance')).toBeUndefined();
   });
 
   it('on an online-orders-only plan, leaves the counter staff ikas alone', () => {

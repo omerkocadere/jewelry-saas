@@ -437,6 +437,7 @@ export * from './setInvoiceAutoIssueCommand';
 export * from './setMarketingConsentCommand';
 export * from './setMeasurementsCommand';
 export * from './setSpecialDatesCommand';
+export * from './setTenantComplianceCommand';
 export * from './setTenantVipCommand';
 export * from './settlementUnit';
 export * from './shelfAssetRowDto';

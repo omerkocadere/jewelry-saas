@@ -3778,6 +3778,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<bool>("AllowPublicProducts")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ComplianceEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 

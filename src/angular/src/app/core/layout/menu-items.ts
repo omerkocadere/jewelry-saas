@@ -434,8 +434,9 @@ export function getMenuItems(
 
   // The owner's review of customer cards the screening held, a row of its own above Yönetim: it is something to
   // answer while a customer waits at the counter, not a setting. One screen, so a row and not a group — a heading
-  // to open for a single screen is a tap that buys nothing. Owner only, like the route and the endpoints.
-  if (session.isTenantAdmin()) {
+  // to open for a single screen is a tap that buys nothing. Owner only, like the route and the endpoints. Not for a shop
+  // the platform turned MASAK off for: nothing is screened there, so there is nothing to review.
+  if (session.isTenantAdmin() && session.complianceEnabled()) {
     items.push({
       id: 'compliance',
       label: t('nav.compliance'),

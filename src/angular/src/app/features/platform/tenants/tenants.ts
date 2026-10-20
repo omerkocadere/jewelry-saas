@@ -174,6 +174,24 @@ export class Tenants {
     if (!this.invoicingDialogVisible()) this.invoicingTenant.set(null);
   }
 
+  /** MASAK on or off for one shop. Off only at the shop's written request: the law's duties stay theirs. */
+  protected toggleCompliance(tenant: TenantDto): void {
+    const enabled = !tenant.complianceEnabled;
+    const key = enabled ? 'complianceOn' : 'complianceOff';
+    this.confirmation.confirmAction(
+      () => this.api.setTenantCompliance(tenant.id, { tenantId: tenant.id, enabled }),
+      {
+        header: this.t(`tenantList.${key}Header`),
+        message: this.t(`tenantList.${key}Confirm`, { name: tenant.name }),
+        successMessage: this.t(`tenantList.${key}Success`),
+        severity: enabled ? 'info' : 'warn',
+        acceptLabel: this.t(`tenantList.${key}Action`),
+        acceptSeverity: enabled ? 'primary' : 'warn',
+        onSuccess: () => this.tenantsTable.reload(),
+      },
+    );
+  }
+
   deleteTenant(tenant: TenantDto): void {
     this.confirmation.confirmDelete(() => this.api.deleteTenant(tenant.id), {
       header: this.t('tenantList.deleteHeader'),

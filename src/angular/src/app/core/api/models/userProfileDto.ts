@@ -31,4 +31,5 @@ export interface UserProfileDto {
   /** @nullable */
   storeId?: number | null;
   enabledModules: TenantModules[];
+  complianceEnabled: boolean;
 }

@@ -17,6 +17,9 @@ public record TenantDto
     public int UserCount { get; init; }
     public bool IsVip { get; init; }
 
+    /// <summary>Whether the software enforces MASAK for the shop. Only the platform turns it off.</summary>
+    public bool ComplianceEnabled { get; init; } = true;
+
     /// <summary>
     /// Subscription status snapshot. Every tenant has exactly one subscription.
     /// </summary>

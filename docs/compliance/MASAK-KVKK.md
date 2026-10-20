@@ -537,6 +537,14 @@ Mevzuat istemediği ya da risk getirdiği için:
 Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
 bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır (13.10.2026: ayar yok, her işlemde satıcı dilerse ekler).
 
+**Karar (20.10.2026, sahip) — mağaza başına MASAK anahtarı:** bir mağaza MASAK kullanmak istemezse platform
+(yalnız SuperAdmin, *Kiracılar* ekranındaki kalkan düğmesi) o mağaza için kapatır: `TenantSettings.ComplianceEnabled`.
+Kapalıyken eşik üstü satışta ve cari tahsilat/ödemede kimlik ve imza istenmez (`IdentificationGate`), kartlar dondurma
+listesinde taranmaz, kayıt düşülmez, açık bir inceleme de kartı durdurmaz (`FreezeListScreener`), sahibin menüsünde
+"Uyum" satırı görünmez. Varsayılan açıktır; açıkken alınmış kayıtlara dokunulmaz. Bu, yukarıdaki "yönetici bypass'ı yok"
+kuralının bilinçli istisnasıdır: yasal yükümlülük mağazada kalır, yazılım yalnız zorlamayı bırakır — kapatmadan önce
+mağazanın yazılı talebi alınır.
+
 **Kararlaştırılanlar (12.10.2026) — dondurma listesi taraması, sistem işleyişi:**
 
 - **Tarama anı.** Sistem kişinin kim olduğunu bildiği her işlemde, işlem bitmeden tarar: müşteri kartı bağlı fiş kapanırken, kartın TC'si ya da adı kaydedilirken, fatura kesilmeden hemen önce. Fatura, **kapanmış** bir fişten kesilir (alıcı fişin müşteri kartıdır); fatura anı tek başına yetmez, çünkü o zaman satış çoktan olmuştur.
