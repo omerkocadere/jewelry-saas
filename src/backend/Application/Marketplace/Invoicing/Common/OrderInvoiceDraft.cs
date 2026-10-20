@@ -87,6 +87,21 @@ public sealed record OrderInvoiceDraft(
         || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
 
     /// <summary>
+    /// What the automatic run passes over from a list row unread: closed, and not only in part. An order closed in part is
+    /// read whole and refused as such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), so it is recorded and its owner
+    /// told — the part that stands still needs its invoice, from elsewhere, and passed over here nobody would hear of it.
+    /// </summary>
+    public static bool IsClosedWhole(string status, string? packageStatus, string? paymentStatus) =>
+        ClosesWhole(status)
+        || ClosesWhole(packageStatus)
+        || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
+
+    private static bool ClosesWhole(string? status) =>
+        status is not null
+        && IkasPackageStatuses.Closed.Contains(status)
+        && !IkasPackageStatuses.ClosedInPart.Contains(status);
+
+    /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number
     /// bills a business: a company by its VKN, or a sole trader by the TCKN they are taxed under, who is a person on the
     /// invoice too. A person without a valid TCKN is GİB's unidentified person.

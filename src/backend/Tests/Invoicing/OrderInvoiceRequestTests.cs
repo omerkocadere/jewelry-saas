@@ -1020,6 +1020,31 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task TheAutomaticRun_ReadsAnOrderItsListRowCallsClosedInPart_AndRecordsIt()
+    {
+        // The list row alone says "in part" — on the order or its parcel — and the payment still reads PAID: the run must
+        // read it whole rather than pass it over, or the part that stands goes without an invoice and nobody hears of it.
+        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
+        var ikas = new FakeIkas(
+            Order("parcel-partly", packageStatus: "PARTIALLY_CANCELLED", orderedAt: Now.AddHours(-3)),
+            Order("order-partly", status: "PARTIALLY_REFUNDED", orderedAt: Now.AddHours(-2)),
+            Order("parcel-whole", packageStatus: "CANCELLED", orderedAt: Now.AddHours(-1))
+        );
+
+        await TurnAsync(shop, ikas);
+
+        await using var check = fixture.CreateContext(shop);
+        var rows = await check.Invoices.OrderBy(i => i.ExternalOrderId).ToListAsync();
+        Assert.Equal(
+            [
+                ("order-partly", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
+                ("parcel-partly", InvoiceStatus.Unissuable, InvoicingErrors.OrderPartlyClosed.Code),
+            ],
+            rows.Select(r => (r.ExternalOrderId, r.Status, r.ErrorCode))
+        );
+    }
+
+    [RequiresDockerFact]
     public async Task TheAutomaticRun_LeavesASuspendedShopAlone()
     {
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-2)));
