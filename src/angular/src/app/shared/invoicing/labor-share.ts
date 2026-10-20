@@ -12,6 +12,16 @@ const MIN_LABOR_SHARE = 0.01;
 const MAX_LABOR_SHARE = 30;
 
 /**
+ * The least an online order's invoice issued by hand takes: 0 too — it is then a plain sale, as ikas
+ * sells it, VAT on all of it (`LaborShareRules.OrderLaborShare`). Nowhere else: a fiş's special base
+ * is its workmanship, and the shop's own share runs unattended.
+ */
+export const ORDER_MIN_LABOR_SHARE = 0;
+
+/** How long an invoice's figures wait for the typed share to stop before the server is asked again. */
+export const RETYPE_DEBOUNCE_MS = 400;
+
+/**
  * Past this a share is allowed but looks like a typo: `<app-labor-share-warning>` asks the owner to
  * check it. A client-only line — the server refuses at {@link MAX_LABOR_SHARE} and has no warnings.
  */
@@ -29,12 +39,11 @@ export const HIGH_LABOR_SHARE = 20;
  *
  * <p>An empty box passes: whether a share is required is each form's own to say.</p>
  *
- * @param noughtAllowed An online order's invoice issued by hand takes 0 too — it is then a plain
- *   sale, as ikas sells it, VAT on all of it (`LaborShareRules.OrderLaborShare`). Nowhere else: a
- *   fiş's special base is its workmanship, and the shop's own share runs unattended.
+ * @param least {@link ORDER_MIN_LABOR_SHARE} for an online order's invoice; every other box's floor
+ *   is the default.
  */
-export function laborShareBounds(path: SchemaPath<number | null>, noughtAllowed = false): void {
-  atLeast(path, noughtAllowed ? 0 : MIN_LABOR_SHARE);
+export function laborShareBounds(path: SchemaPath<number | null>, least = MIN_LABOR_SHARE): void {
+  atLeast(path, least);
   atMost(path, MAX_LABOR_SHARE);
 }
 
@@ -42,8 +51,7 @@ export function laborShareBounds(path: SchemaPath<number | null>, noughtAllowed 
  * Whether a figure is a share an invoice can carry — {@link laborShareBounds} for a value read
  * outside its form, such as one held back until the typing stops. None typed is none refused.
  */
-export function isLaborShare(share: number | null, noughtAllowed = false): boolean {
-  const least = noughtAllowed ? 0 : MIN_LABOR_SHARE;
+export function isLaborShare(share: number | null, least = MIN_LABOR_SHARE): boolean {
   return share === null || (share >= least && share <= MAX_LABOR_SHARE);
 }
 

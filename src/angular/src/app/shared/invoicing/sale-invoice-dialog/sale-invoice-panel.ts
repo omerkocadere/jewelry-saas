@@ -34,7 +34,7 @@ import { catchError, lastValueFrom, map, of, tap, throwError } from 'rxjs';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import { isUnresolved } from '../invoice-labels';
 import { InvoiceState } from '../invoice-state/invoice-state';
-import { isLaborShare, laborShareBounds } from '../labor-share';
+import { isLaborShare, laborShareBounds, RETYPE_DEBOUNCE_MS } from '../labor-share';
 import { LaborShareWarning } from '../labor-share-warning/labor-share-warning';
 import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
 
@@ -49,9 +49,6 @@ const HAS_ITS_INVOICE: ReadonlySet<string | null | undefined> = new Set([
   'Invoicing.Invoice.AlreadyIssued',
   'Invoicing.Invoice.InProgress',
 ]);
-
-/** How long the figures wait for the typing to stop before the server is asked again. */
-const RETYPE_DEBOUNCE_MS = 400;
 
 /**
  * Whether a failed preview is a refusal the server explained — a domain error with its code, or a field

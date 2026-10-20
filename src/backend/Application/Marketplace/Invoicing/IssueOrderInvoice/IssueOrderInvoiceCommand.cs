@@ -44,8 +44,8 @@ internal sealed class IssueOrderInvoiceCommandHandler(
             settings,
             order.Value,
             InvoiceOrigin.Manual,
-            cancellationToken,
-            request.LaborSharePercent
+            request.LaborSharePercent,
+            cancellationToken
         );
         return issued.IsFailure ? Result.Failure<InvoiceStateDto>(issued.Error) : InvoiceStateDto.From(issued.Value);
     }

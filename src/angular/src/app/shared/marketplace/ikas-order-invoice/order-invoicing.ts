@@ -22,14 +22,16 @@ import {
   mayBeIssued,
   needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
-import { isLaborShare, laborShareBounds } from '@shared/invoicing/labor-share';
+import {
+  isLaborShare,
+  laborShareBounds,
+  ORDER_MIN_LABOR_SHARE,
+  RETYPE_DEBOUNCE_MS,
+} from '@shared/invoicing/labor-share';
 import { finalize, lastValueFrom } from 'rxjs';
 
 /** The server's refusal of an order ikas closed in part (`InvoicingErrors.OrderPartlyClosed`). */
 const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
-
-/** How long the figures wait for the typing to stop before the server is asked again. */
-const RETYPE_DEBOUNCE_MS = 400;
 
 /** The workmanship share the owner gives this order's invoice; null leaves it to the shop's own. */
 export interface OrderInvoiceShare {
@@ -176,7 +178,9 @@ export function injectOrderInvoicing(
 
   const own = computed(() => basis()?.figures.laborSharePercent ?? null);
   const share = linkedSignal<OrderInvoiceShare>(() => ({ laborSharePercent: own() }));
-  const shareForm = form(share, (path) => laborShareBounds(path.laborSharePercent, true));
+  const shareForm = form(share, (path) =>
+    laborShareBounds(path.laborSharePercent, ORDER_MIN_LABOR_SHARE),
+  );
   const shareRefusal = computed(() => {
     const crossed = shareForm.laborSharePercent().errors().at(0);
     return crossed ? validation.resolve(crossed, t('invoicing.rule.laborShare')) : null;
@@ -195,7 +199,7 @@ export function injectOrderInvoicing(
       const laborSharePercent = typed.value();
       return laborSharePercent === null ||
         laborSharePercent === own() ||
-        !isLaborShare(laborSharePercent, true)
+        !isLaborShare(laborSharePercent, ORDER_MIN_LABOR_SHARE)
         ? undefined
         : { orderId: current.id, laborSharePercent };
     },
@@ -234,26 +238,23 @@ export function injectOrderInvoicing(
 
   // The mode the button names before the preview is in: the demo's, the one a shop starts in.
   const buttonMode = computed(() => preview()?.mode ?? 'Simulation');
+  const shareOpen = computed(() => issuable() && previewResource.hasValue());
 
   return {
     isOwner,
     invoice,
     preview,
     shareForm,
-    shareOpen: computed(() => issuable() && previewResource.hasValue()),
-    noLaborLine: computed(() => settled() && typing() === 0 && !shareRefusal()),
+    shareOpen,
+    // The server's answer, not the box's: an order it figures as a plain sale has no workmanship line.
+    noLaborLine: computed(
+      () => settled() && !previewLoading() && preview()?.figures.scheme === 'Standard',
+    ),
     previewLoading,
     previewRefusal,
     canMarkPartlyClosed,
     issuable,
-    canIssue: computed(
-      () =>
-        issuable() &&
-        previewResource.hasValue() &&
-        settled() &&
-        !previewLoading() &&
-        !previewRefusal(),
-    ),
+    canIssue: computed(() => shareOpen() && settled() && !previewLoading() && !previewRefusal()),
     issueLabel: computed(() => orderIssueLabel(invoice()?.status, buttonMode(), t)),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),

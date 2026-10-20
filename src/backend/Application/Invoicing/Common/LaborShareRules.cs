@@ -35,11 +35,7 @@ internal static class LaborShareRules
     public static IRuleBuilderOptions<T, decimal?> LaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
-    ) =>
-        rule.GreaterThan(0m)
-            .LessThanOrEqualTo(MaxPercent)
-            .PrecisionScale(5, 2, ignoreTrailingZeros: true)
-            .WithName(localizer["PropertyName.LaborSharePercent"]);
+    ) => rule.GreaterThan(0m).UpToMax(localizer);
 
     /// <summary>
     /// The share the owner gives one online order's invoice by hand: <see cref="LaborShare{T}"/>, but 0 is a share too —
@@ -52,9 +48,14 @@ internal static class LaborShareRules
     public static IRuleBuilderOptions<T, decimal?> OrderLaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
+    ) => rule.GreaterThanOrEqualTo(0m).UpToMax(localizer);
+
+    /// <summary>What both rules ask past their floor: the ceiling, the hundredth, and the field's name.</summary>
+    private static IRuleBuilderOptions<T, decimal?> UpToMax<T>(
+        this IRuleBuilder<T, decimal?> rule,
+        ILocalizer localizer
     ) =>
-        rule.GreaterThanOrEqualTo(0m)
-            .LessThanOrEqualTo(MaxPercent)
+        rule.LessThanOrEqualTo(MaxPercent)
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.LaborSharePercent"]);
 }

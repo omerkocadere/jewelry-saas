@@ -223,18 +223,7 @@ public sealed class InvoiceIssuer(
         if (routed.Value.Credentials is not { } credentials)
         {
             return renderer.Render(
-                new DemoInvoice(
-                    UnnumberedPreview,
-                    now,
-                    invoice.Kind,
-                    invoice.SourceKind,
-                    invoice.NumberOnInvoice,
-                    draft.SoldAt,
-                    invoice.Seller,
-                    invoice.Carrier,
-                    draft.Buyer,
-                    invoice.Plan
-                )
+                DemoInvoice.Of(invoice, UnnumberedPreview, now, new SaleParty(draft.Buyer, draft.SoldAt))
             );
         }
 

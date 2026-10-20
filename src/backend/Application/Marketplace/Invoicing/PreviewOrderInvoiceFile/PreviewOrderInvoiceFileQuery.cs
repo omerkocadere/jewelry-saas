@@ -18,7 +18,6 @@ public sealed record PreviewOrderInvoiceFileQuery(string OrderId, decimal? Labor
 internal sealed class PreviewOrderInvoiceFileQueryHandler(
     InvoicingSettingsService invoicingSettings,
     OrderInvoiceIssuer orders,
-    InvoiceIssuer issuer,
     ICurrentUser currentUser
 ) : IQueryHandler<PreviewOrderInvoiceFileQuery, InvoiceFile>
 {
@@ -36,20 +35,15 @@ internal sealed class PreviewOrderInvoiceFileQueryHandler(
         if (order.IsFailure)
             return Result.Failure<InvoiceFile>(order.Error);
 
-        var content = await issuer.PreviewAsync(
+        var content = await orders.PreviewAsync(
+            tenantId,
             settings,
-            OrderInvoiceDraft.SourceOf(tenantId, order.Value),
-            Figure,
+            order.Value,
+            request.LaborSharePercent,
             cancellationToken
         );
         return content.IsFailure
             ? Result.Failure<InvoiceFile>(content.Error)
             : new InvoiceFile(content.Value, $"{order.Value.OrderNumber}-onizleme.pdf");
-
-        Result<InvoiceDraft> Figure()
-        {
-            var prepared = OrderInvoiceDraft.Prepare(settings, order.Value, request.LaborSharePercent);
-            return prepared.IsFailure ? Result.Failure<InvoiceDraft>(prepared.Error) : prepared.Value.Invoice;
-        }
     }
 }

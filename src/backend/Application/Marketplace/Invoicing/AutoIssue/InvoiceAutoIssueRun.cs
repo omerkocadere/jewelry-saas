@@ -282,6 +282,7 @@ public sealed class InvoiceAutoIssueRun(
                 current,
                 order.Value,
                 InvoiceOrigin.Automatic,
+                laborSharePercent: null,
                 cancellationToken
             );
             if (issued.IsSuccess)

@@ -150,12 +150,15 @@ describe('order invoicing', () => {
     const preview = vi.fn();
     const issue = vi.fn(() => of({}));
 
-    /** The preview the server would answer at a share: the gold alone at 0, two lines otherwise. */
+    /** The preview the server would answer at a share: a plain sale with no share at 0, gold exempt otherwise. */
     const previewAt = (share: number) => ({
       mode: 'Simulation',
       isPaid: true,
       mayTakeEInvoice: false,
-      figures: { scheme: 'GoldExempt', total: 1000, laborSharePercent: share, lines: [] },
+      figures:
+        share === 0
+          ? { scheme: 'Standard', total: 1000, laborSharePercent: null, lines: [] }
+          : { scheme: 'GoldExempt', total: 1000, laborSharePercent: share, lines: [] },
     });
 
     beforeEach(async () => {
@@ -223,7 +226,7 @@ describe('order invoicing', () => {
       await settle();
 
       expect(preview).toHaveBeenLastCalledWith('o-1', { laborSharePercent: 0 }, expect.anything());
-      expect(invoicing.preview()?.figures.laborSharePercent).toBe(0);
+      expect(invoicing.preview()?.figures.scheme).toBe('Standard');
       expect(invoicing.noLaborLine()).toBe(true);
       expect(invoicing.canIssue()).toBe(true);
       expect(issueSent(invoicing)[1]).toEqual({

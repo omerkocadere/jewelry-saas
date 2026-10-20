@@ -205,10 +205,8 @@ public class GetAllTenantsQueryHandler(
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
 
-        // A platform admin has no shop: the tenant filter is lifted to read every row's own.
         var complianceOff = await dbContext
-            .TenantSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
+            .TenantSettings.Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);
 

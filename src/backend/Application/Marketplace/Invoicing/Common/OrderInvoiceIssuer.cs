@@ -78,23 +78,40 @@ public sealed class OrderInvoiceIssuer(
         InvoicingSettings settings,
         IkasInvoiceSource order,
         InvoiceOrigin origin,
-        CancellationToken cancellationToken,
-        decimal? laborSharePercent = null
-    )
-    {
-        return issuer.IssueAsync(
+        decimal? laborSharePercent,
+        CancellationToken cancellationToken
+    ) =>
+        issuer.IssueAsync(
             settings,
             OrderInvoiceDraft.SourceOf(tenantId, order),
-            Figure,
+            () => Figure(settings, order, laborSharePercent),
             origin,
             cancellationToken
         );
 
-        Result<InvoiceDraft> Figure()
-        {
-            var prepared = OrderInvoiceDraft.Prepare(settings, order, laborSharePercent);
-            return prepared.IsFailure ? Result.Failure<InvoiceDraft>(prepared.Error) : prepared.Value.Invoice;
-        }
+    /// <summary>The PDF <see cref="IssueAsync"/> would issue for <paramref name="order"/> now (<see cref="InvoiceIssuer.PreviewAsync"/>).</summary>
+    public Task<Result<byte[]>> PreviewAsync(
+        int tenantId,
+        InvoicingSettings settings,
+        IkasInvoiceSource order,
+        decimal? laborSharePercent,
+        CancellationToken cancellationToken
+    ) =>
+        issuer.PreviewAsync(
+            settings,
+            OrderInvoiceDraft.SourceOf(tenantId, order),
+            () => Figure(settings, order, laborSharePercent),
+            cancellationToken
+        );
+
+    private static Result<InvoiceDraft> Figure(
+        InvoicingSettings settings,
+        IkasInvoiceSource order,
+        decimal? laborSharePercent
+    )
+    {
+        var prepared = OrderInvoiceDraft.Prepare(settings, order, laborSharePercent);
+        return prepared.IsFailure ? Result.Failure<InvoiceDraft>(prepared.Error) : prepared.Value.Invoice;
     }
 
     /// <summary>

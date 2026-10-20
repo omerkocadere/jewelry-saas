@@ -634,7 +634,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return new PreviewOrderInvoiceFileQueryHandler(
             SettingsOf(db, allowLive),
             Orders(issuer, db, ikas),
-            issuer,
             admin
         ).Handle(new PreviewOrderInvoiceFileQuery("o-1", laborSharePercent), CancellationToken.None);
     }

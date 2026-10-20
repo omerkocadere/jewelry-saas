@@ -31,10 +31,7 @@ internal sealed class FreezeListScreener(
         CancellationToken cancellationToken
     )
     {
-        var off = await context
-            .TenantSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AnyAsync(s => s.TenantId == tenantId && !s.ComplianceEnabled, cancellationToken);
-        if (off)
+        if (!await context.IsComplianceEnabledAsync(tenantId, cancellationToken))
             return false;
 
         var freshness =
