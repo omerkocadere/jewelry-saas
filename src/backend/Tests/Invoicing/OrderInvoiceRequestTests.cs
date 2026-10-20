@@ -894,6 +894,21 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return FakeCurrentUser.OnTenant(tenant.Id);
     }
 
+    /// <summary>A shop of its own on a plan of <paramref name="modules"/> — what the dispatcher reads a shop's modules from.</summary>
+    private async Task<FakeCurrentUser> OnPlanAsync(TenantModules modules)
+    {
+        var shop = await TenantAsync();
+        await using var db = fixture.CreateContext(shop);
+        var plan = SubscriptionPlan.Create($"Plan {Guid.NewGuid():N}", modules, null);
+        db.SubscriptionPlans.Add(plan);
+        await db.SaveChangesAsync();
+        db.Subscriptions.Add(
+            Subscription.Create(shop.TenantId!.Value, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 1), seatCount: 1)
+        );
+        await db.SaveChangesAsync();
+        return shop;
+    }
+
     /// <summary>The shop's owner — a TenantAdmin, who alone invoices — so the run's notifications have someone to reach.</summary>
     private async Task<int> OwnerAsync(FakeCurrentUser shop)
     {
@@ -2070,17 +2085,26 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AShopWithAutomaticInvoicingOff_IsStillChecked()
     {
-        var manual = await ShopAsync(InvoicingMode.PayFlexTest);
-        var elsewhereOnly = await ShopAsync(InvoicingMode.PayFlexTest);
-        var leftTheMode = await ShopAsync(InvoicingMode.PayFlexTest);
+        var manual = await ShopAsync(InvoicingMode.PayFlexTest, on: await OnPlanAsync(TenantModules.Marketplace));
+        var elsewhereOnly = await ShopAsync(InvoicingMode.PayFlexTest, on: await OnPlanAsync(TenantModules.Marketplace));
+        var leftTheMode = await ShopAsync(InvoicingMode.PayFlexTest, on: await OnPlanAsync(TenantModules.Marketplace));
         var ikasRevoked = await ShopAsync(
             InvoicingMode.PayFlexTest,
-            s => s.HaltAutoIssue(AutoIssueHalt.IkasConnection, Now)
+            s => s.HaltAutoIssue(AutoIssueHalt.IkasConnection, Now),
+            on: await OnPlanAsync(TenantModules.Marketplace)
         );
+        var downgraded = await ShopAsync(InvoicingMode.PayFlexTest, on: await OnPlanAsync(TenantModules.Core));
+        var noPlan = await ShopAsync(InvoicingMode.PayFlexTest);
         var elsewhere = OrderRow(elsewhereOnly, "o-1");
         elsewhere.MarkFailed("1200", "Alıcı hatalı");
         elsewhere.MarkInvoicedElsewhere();
-        await SeedAsync(Delivered(OrderRow(manual, "refunded")), elsewhere, Delivered(OrderRow(ikasRevoked, "o-1")));
+        await SeedAsync(
+            Delivered(OrderRow(manual, "refunded")),
+            elsewhere,
+            Delivered(OrderRow(ikasRevoked, "o-1")),
+            Delivered(OrderRow(downgraded, "o-1")),
+            Delivered(OrderRow(noPlan, "o-1"))
+        );
 
         // A demo invoice, issued while the shop was in the demo; it has since moved to PayFlex's test.
         var demo = OrderRow(leftTheMode, "o-1", InvoicingMode.Simulation);
@@ -2102,6 +2126,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             Assert.DoesNotContain(elsewhereOnly.TenantId!.Value, shops);
             Assert.DoesNotContain(leftTheMode.TenantId!.Value, shops);
             Assert.DoesNotContain(ikasRevoked.TenantId!.Value, shops);
+            // A plan without the online orders has no closure check to take a turn for (RunAsync skips it).
+            Assert.DoesNotContain(downgraded.TenantId!.Value, shops);
+            Assert.DoesNotContain(noPlan.TenantId!.Value, shops);
         }
 
         var ikas = new FakeIkas();

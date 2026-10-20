@@ -130,8 +130,10 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// The shops the closure check has something to watch for (<see cref="OrderClosureCheck.Watched"/>) — automatic
-    /// invoicing on or off — and an ikas connection to ask. A shop halted over that connection is left out: asked again,
-    /// a revoked app only feeds the error rate at which ikas locks it out, and connecting again lifts the halt.
+    /// invoicing on or off — an ikas connection to ask, and the online orders in their plan, without which the turn
+    /// skips the check (<see cref="RunAsync"/>) and would only take a slot every five minutes. A shop halted over that
+    /// connection is left out: asked again, a revoked app only feeds the error rate at which ikas locks it out, and
+    /// connecting again lifts the halt.
     /// </summary>
     /// <remarks>
     /// Mode by mode, because a row is watched as it stands in its own shop's mode — the one rule
@@ -149,6 +151,14 @@ public sealed class InvoiceAutoIssueRun(
             .Where(c => c.Channel == MarketplaceChannel.Ikas)
             .Select(c => c.TenantId);
 
+        // A shop's modules are its plan's (Subscription.GetEffectiveModules — VIP lifts the access level, never the
+        // plan), so they are read here as the column they are, in the same query, rather than asked shop by shop. A shop
+        // with no subscription has no modules.
+        var withOnlineOrders = context
+            .Subscriptions.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(s => (s.Plan!.EnabledModules & TenantModules.Marketplace) == TenantModules.Marketplace)
+            .Select(s => s.TenantId);
+
         var watching = new List<int>();
         foreach (var mode in Enum.GetValues<InvoicingMode>())
         {
@@ -159,6 +169,7 @@ public sealed class InvoiceAutoIssueRun(
                         s.Mode == mode
                         && s.AutoIssueHalt != AutoIssueHalt.IkasConnection
                         && connected.Contains(s.TenantId)
+                        && withOnlineOrders.Contains(s.TenantId)
                         && watched.Any(i => i.TenantId == s.TenantId)
                     )
                     .Select(s => s.TenantId)
