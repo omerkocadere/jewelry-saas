@@ -9,8 +9,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// The automatic invoicing run on Hangfire: a dispatcher every five minutes, and one job for each shop with work.
 /// </summary>
 /// <remarks>
-/// <para><b>The dispatcher only dispatches.</b> It reads which shops have automatic invoicing on or an invoice
-/// unsettled, and enqueues one <see cref="RunShopAsync"/> for each — no ikas, no PayFlex, so it is over in a moment
+/// <para><b>The dispatcher only dispatches.</b> It reads which shops have work (<see cref="InvoiceAutoIssueRun.ShopsAsync"/>:
+/// automatic invoicing on, an invoice unsettled, or an order invoice ikas may yet cancel or refund), and enqueues one
+/// <see cref="RunShopAsync"/> for each — no ikas, no PayFlex, so it is over in a moment
 /// however many shops there are. A shop whose last turn is still waiting for a worker gets no second one: when the
 /// workers cannot get through every shop in five minutes, the queue would otherwise grow by every shop each dispatch,
 /// and each shop run turn after turn as its stale jobs came up.</para>
