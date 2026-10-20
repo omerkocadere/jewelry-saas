@@ -122,6 +122,33 @@ public class InvoicingSettingsTests
         Assert.Equal(Now.AddDays(1), settings.AutoIssueSince);
     }
 
+    /// <summary>
+    /// Switched on from a day the owner chose: the orders placed since that day are the run's, and its first turn reads
+    /// from there — an order placed then and paid since is found.
+    /// </summary>
+    [Fact]
+    public void TheAutomaticRun_SwitchedOnFromAChosenDay_InvoicesAndReadsFromIt()
+    {
+        var settings = Settings();
+        var chosen = Now.AddDays(-2);
+
+        Assert.True(settings.SetAutoIssue(true, Now, chosen).IsSuccess);
+
+        Assert.Equal(chosen, settings.AutoIssueSince);
+        Assert.Equal(chosen, settings.AutoIssueCheckedUntil);
+        Assert.Equal(Now, settings.AutoIssueSwitchedOnAt);
+    }
+
+    [Fact]
+    public void AChosenMomentAfterNow_IsNow()
+    {
+        var settings = Settings();
+
+        settings.SetAutoIssue(true, Now, Now.AddHours(1));
+
+        Assert.Equal((Now, Now), (settings.AutoIssueSince, settings.AutoIssueCheckedUntil));
+    }
+
     [Fact]
     public void TheAutomaticRun_CannotStartBeforeInvoicesCanBeIssued()
     {
@@ -355,6 +382,25 @@ public class InvoicingSettingsTests
         // A turn that gets through moves the checkpoint, and the run is running again.
         settings.AdvanceAutoIssue(late);
         Assert.False(settings.AutoIssueStalled(late));
+    }
+
+    /// <summary>
+    /// Started from a day before the switch, its checkpoint stands at that day until a turn gets through — and says
+    /// nothing about whether the run is running: that is judged from the switch, and the screen prints the switch.
+    /// </summary>
+    [Fact]
+    public void ARunStartedFromAChosenDay_IsJudgedFromTheSwitch()
+    {
+        var settings = Settings();
+        settings.SetAutoIssue(true, Now, Now.AddDays(-2));
+        var late = Now + 3 * InvoicingSettings.AutoIssueEvery + TimeSpan.FromSeconds(1);
+
+        Assert.Equal(Now, settings.AutoIssueLookedAt);
+        Assert.False(settings.AutoIssueStalled(Now + 3 * InvoicingSettings.AutoIssueEvery));
+        Assert.True(settings.AutoIssueStalled(late));
+
+        settings.AdvanceAutoIssue(Now.AddMinutes(1));
+        Assert.Equal(Now.AddMinutes(1), settings.AutoIssueLookedAt);
     }
 
     [Fact]

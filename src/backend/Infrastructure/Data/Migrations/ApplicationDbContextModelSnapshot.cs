@@ -2260,6 +2260,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("AutoIssueSince")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("AutoIssueSwitchedOnAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset?>("ClosuresCheckedUntil")
                         .HasColumnType("datetimeoffset");
 

@@ -198,17 +198,29 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public bool AutoIssueEnabled { get; private set; }
 
     /// <summary>
-    /// When automatic invoicing was last switched on. Only orders placed after it are invoiced by the system — the ones
-    /// before may have been invoiced in another program.
+    /// Only orders placed from here are invoiced by the system — the ones before may have been invoiced in another
+    /// program. The moment automatic invoicing was switched on, or the start of a day the owner chose before it
+    /// (<see cref="SetAutoIssue"/>). Null while it is off.
     /// </summary>
     public DateTimeOffset? AutoIssueSince { get; private set; }
+
+    /// <summary>When automatic invoicing was last switched on. Null while it is off.</summary>
+    public DateTimeOffset? AutoIssueSwitchedOnAt { get; private set; }
 
     /// <summary>
     /// The automatic run has looked at every order paid in ikas up to here: the next one reads from this point, less an
     /// overlap. Moved only by a run that got through all it found — one stopped halfway reads the same orders again, and
-    /// the invoices already claimed are skipped. Null while automatic invoicing is off.
+    /// the invoices already claimed are skipped. Starts at <see cref="AutoIssueSince"/>, so an order placed from a day
+    /// chosen before the switch and paid since is read on the first turn. Null while automatic invoicing is off.
     /// </summary>
     public DateTimeOffset? AutoIssueCheckedUntil { get; private set; }
+
+    /// <summary>
+    /// The last moment the run is known to have been on and looking: the checkpoint, or the switch when no turn has
+    /// got through since — a checkpoint started on a chosen day says nothing about whether the run is running.
+    /// </summary>
+    public DateTimeOffset? AutoIssueLookedAt =>
+        AutoIssueSwitchedOnAt > AutoIssueCheckedUntil ? AutoIssueSwitchedOnAt : AutoIssueCheckedUntil;
 
     /// <summary>
     /// The closure check has asked ikas about every order changed up to here: the next one reads from this point, less an
@@ -245,8 +257,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public bool AutoIssueStalled(DateTimeOffset now) =>
         AutoIssueEnabled
         && AutoIssueHalt is null
-        && AutoIssueCheckedUntil is { } checkedUntil
-        && now - checkedUntil > AutoIssueStalledAfter;
+        && AutoIssueLookedAt is { } lookedAt
+        && now - lookedAt > AutoIssueStalledAfter;
 
     /// <summary>
     /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now, in their mode.
@@ -319,8 +331,12 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         return Result.Success();
     }
 
-    /// <summary>Switches automatic invoicing on — from <paramref name="now"/> — or off.</summary>
-    public Result SetAutoIssue(bool enabled, DateTimeOffset now)
+    /// <summary>
+    /// Switches automatic invoicing on or off. On, it invoices the orders placed from <paramref name="from"/> — a moment
+    /// the owner chose before <paramref name="now"/> — or, with none, from <paramref name="now"/>.
+    /// </summary>
+    /// <remarks>How far back may be chosen is the request's rule, not the shop's; a moment after now is now.</remarks>
+    public Result SetAutoIssue(bool enabled, DateTimeOffset now, DateTimeOffset? from = null)
     {
         if (enabled == AutoIssueEnabled)
             return Result.Success();
@@ -329,9 +345,11 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         if (enabled && CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return notReady;
 
+        var since = from is { } chosen && chosen < now ? chosen : now;
         AutoIssueEnabled = enabled;
-        AutoIssueSince = enabled ? now : null;
-        AutoIssueCheckedUntil = enabled ? now : null;
+        AutoIssueSince = enabled ? since : null;
+        AutoIssueSwitchedOnAt = enabled ? now : null;
+        AutoIssueCheckedUntil = enabled ? since : null;
         LiftAutoIssueHalt();
         return Result.Success();
     }
@@ -413,6 +431,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         {
             AutoIssueEnabled = false;
             AutoIssueSince = null;
+            AutoIssueSwitchedOnAt = null;
             AutoIssueCheckedUntil = null;
             LiftAutoIssueHalt();
         }

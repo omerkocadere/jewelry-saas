@@ -4,11 +4,19 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
 
 /// <summary>Switches automatic invoicing on or off.</summary>
+/// <param name="Enabled">On or off.</param>
+/// <param name="FromDay">
+/// Switching on, the shop's day from whose start orders are invoiced — up to
+/// <see cref="SetInvoiceAutoIssueCommandValidator.MaxDaysBack"/> days back. Null for from this moment.
+/// </param>
 /// <remarks>
-/// On, the system invoices every paid order placed from this moment on — never one placed before, which may have been
-/// invoiced in another program. Off and on again starts from the new moment.
+/// On, the system invoices every paid order placed from that moment on — never one placed before, which may have been
+/// invoiced in another program. A day chosen before today is the owner's word that none since was: an order invoiced
+/// elsewhere and not recorded in ikas is invoiced again. Off and on again starts from the new moment.
 /// </remarks>
-public sealed record SetInvoiceAutoIssueCommand(bool Enabled) : ICommand<InvoicingSettingsDto>, ITenantScoped;
+public sealed record SetInvoiceAutoIssueCommand(bool Enabled, DateOnly? FromDay = null)
+    : ICommand<InvoicingSettingsDto>,
+        ITenantScoped;
 
 internal sealed class SetInvoiceAutoIssueCommandHandler(
     InvoicingSettingsService settings,
@@ -24,7 +32,7 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
         var tenantId = currentUser.TenantId!.Value;
         var changed = await settings.ChangeAsync(
             tenantId,
-            s => request.Enabled ? SwitchOn(tenantId, s) : s.SetAutoIssue(false, timeProvider.GetUtcNow()),
+            s => request.Enabled ? SwitchOn(tenantId, s, request.FromDay) : s.SetAutoIssue(false, timeProvider.GetUtcNow()),
             cancellationToken
         );
 
@@ -35,7 +43,7 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
     /// Only where an online order's invoice could be issued now: in a mode this server allows, with an account whose
     /// password opens and that has an internet-sale prefix.
     /// </summary>
-    private Result SwitchOn(int tenantId, InvoicingSettings s)
+    private Result SwitchOn(int tenantId, InvoicingSettings s, DateOnly? from)
     {
         if (settings.EnsureAllowed(s.Mode) is { IsFailure: true } locked)
             return locked;
@@ -55,6 +63,6 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
                 return Result.Failure(unnumbered.Error);
         }
 
-        return s.SetAutoIssue(true, timeProvider.GetUtcNow());
+        return s.SetAutoIssue(true, timeProvider.GetUtcNow(), from?.AtShopMidnight());
     }
 }

@@ -360,6 +360,7 @@
   "Validation.Invoicing.Prefix.OnlineRequired": "Der Plan dieses Geschäfts umfasst nur Internetverkäufe: Geben Sie das e-Arşiv-Präfix für Internetverkäufe an.",
   "Validation.Invoicing.VatPercent.NotAllowed": "Der MwSt.-Satz muss einer der folgenden sein: {0}.",
   "Validation.Invoicing.Status.UseIssued": "Ausgestellte Rechnungen werden mit Ausgestellt abgefragt: Das umfasst auch die, die PayFlex noch zustellt.",
+  "Validation.Invoicing.AutoIssueFrom.OutOfReach": "Die automatische Rechnungsstellung kann ab heute oder höchstens {0} Tage rückwirkend beginnen.",
   "Validation.Invoicing.Status.UnresolvedOnly": "Der Status kann nur Fehlgeschlagen oder Nicht fakturierbar sein.",
   "Validation.VaultTransactions.OrderBy": "Buchungen lassen sich nur nach dem Buchungszeitpunkt sortieren, neueste oder älteste zuerst.",
   "Validation.CurrentAccount.VaultRequired": "Wählen Sie die Kasse oder das Bankkonto, über das das Geld lief.",

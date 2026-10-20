@@ -18,8 +18,9 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// <remarks>
 /// <para><b>Which orders.</b> Paid in ikas and changed since the shop's checkpoint
 /// (<see cref="InvoicingSettings.AutoIssueCheckedUntil"/>, less <see cref="Overlap"/>) — a payment taken late changes its
-/// order, so one paid at the door is found the turn after; placed after automatic invoicing was switched on — never one
-/// before it, which may have been invoiced in another program; not cancelled whole, not invoiced in ikas, and never tried
+/// order, so one paid at the door is found the turn after; placed from when automatic invoicing was switched on, or
+/// the day the owner chose then (<see cref="InvoicingSettings.AutoIssueSince"/>) — never one before, which may have been
+/// invoiced in another program; not cancelled whole, not invoiced in ikas, and never tried
 /// by us in this mode — one closed in part is read too, to be recorded as such
 /// (<see cref="OrderInvoiceDraft.IsReadByTheRun"/>). A refused order is not tried again: the owner retries it once its
 /// data is fixed — unless the refusal
@@ -263,7 +264,7 @@ public sealed class InvoiceAutoIssueRun(
             if (
                 current is not { AutoIssueEnabled: true, AutoIssueHalt: null }
                 || current.Mode != settings.Mode
-                || current.AutoIssueSince != since
+                || current.AutoIssueSwitchedOnAt != settings.AutoIssueSwitchedOnAt
             )
                 return;
 

@@ -360,6 +360,7 @@
   "Validation.Invoicing.Prefix.OnlineRequired": "Bu mağazanın planı yalnızca internet satışını kapsıyor: internet satışı e-Arşiv ön ekini girin.",
   "Validation.Invoicing.VatPercent.NotAllowed": "KDV oranı şunlardan biri olmalıdır: {0}.",
   "Validation.Invoicing.Status.UseIssued": "Kesilmiş faturalar için Kesildi seçilir: PayFlex'in henüz ilettiği faturaları da kapsar.",
+  "Validation.Invoicing.AutoIssueFrom.OutOfReach": "Otomatik fatura bugünden ya da en fazla {0} gün öncesinden başlatılabilir.",
   "Validation.Invoicing.Status.UnresolvedOnly": "Durum yalnızca Fatura hatası ya da Kesilemedi olabilir.",
   "Validation.VaultTransactions.OrderBy": "Hareketler yalnızca işlem zamanına göre, yeniden eskiye ya da eskiden yeniye sıralanabilir.",
   "Validation.CurrentAccount.VaultRequired": "Paranın girdiği ya da çıktığı kasayı veya banka hesabını seçin.",

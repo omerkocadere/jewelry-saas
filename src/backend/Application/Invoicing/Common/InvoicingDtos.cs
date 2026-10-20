@@ -19,8 +19,9 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// whose password opens and that has a counter prefix.
 /// </param>
 /// <param name="AutoIssueCheckedUntil">
-/// How far the automatic run has looked — the moment it last got through every paid order. What the screen prints as
-/// "checked until"; whether that is too long ago is <paramref name="AutoIssueStalled"/>'s to say.
+/// The moment the automatic run last got through every paid order — or it was switched on, until a turn has
+/// (<see cref="InvoicingSettings.AutoIssueLookedAt"/>). What the screen prints as "checked until"; whether that is too
+/// long ago is <paramref name="AutoIssueStalled"/>'s to say.
 /// </param>
 /// <param name="AutoIssueStalled">
 /// The automatic run is on and not halted, and has not got through a turn for three turns' time: it is not running.
@@ -68,7 +69,7 @@ public sealed record InvoicingSettingsDto(
             new InvoiceCarrierDto(settings.Carrier.Title, settings.Carrier.TaxNumber),
             settings.AutoIssueEnabled,
             settings.AutoIssueSince,
-            settings.AutoIssueCheckedUntil,
+            settings.AutoIssueLookedAt,
             settings.AutoIssueStalled(now),
             settings.AutoIssueHalt,
             settings.AutoIssueHaltedAt,

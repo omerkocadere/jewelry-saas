@@ -43,7 +43,7 @@ public class MarketplaceInvoicing : IEndpointGroup
     }
 
     /// <summary>Switch automatic invoicing on or off</summary>
-    /// <remarks>On, paid orders placed from this moment on are invoiced by the system.</remarks>
+    /// <remarks>On, paid orders placed from this moment on — or from the start of a day chosen up to five days back — are invoiced by the system.</remarks>
     internal static async Task<IResult> SetInvoiceAutoIssue(ISender sender, SetInvoiceAutoIssueCommand command)
     {
         var result = await sender.Send(command);

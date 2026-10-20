@@ -5,6 +5,7 @@ import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
   InvoicingSettingsDto,
+  SetInvoiceAutoIssueCommand,
   UpdateInvoicingSettingsCommand,
   UserProfileDto,
 } from '@core/api/models';
@@ -16,8 +17,8 @@ import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { firstValueFrom, of, type Observable } from 'rxjs';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { InvoicingSettings } from './invoicing-settings';
 
 /** A shop invoicing by itself, its rule and seller saved. */
@@ -98,8 +99,9 @@ async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAV
         provide: MarketplaceInvoicingService,
         useValue: {
           // Another card's save answers with the whole settings, as every command does.
-          setInvoiceAutoIssue: ({ enabled }: { enabled: boolean }) =>
+          setInvoiceAutoIssue: vi.fn(({ enabled }: SetInvoiceAutoIssueCommand) =>
             of({ ...saved, autoIssueEnabled: enabled }),
+          ),
         } as unknown as MarketplaceInvoicingService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
@@ -130,6 +132,8 @@ async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAV
   // The component's own form and commands; reaching them is how a spec types without driving the inputs.
   const page = fixture.componentInstance as unknown as {
     ruleForm: RuleForm;
+    autoFrom: { set(day: Date | null): void; (): Date | null };
+    turnAutoOn(): void;
     turnAutoOff(): Promise<void>;
   };
   const el = fixture.nativeElement as HTMLElement;
@@ -179,6 +183,38 @@ describe('InvoicingSettings', () => {
     const card = el.querySelector('#invoicing-auto')?.closest('p-card')?.textContent ?? '';
     expect(card).toContain('invoicing.auto.stale');
     expect(card).not.toContain('invoicing.auto.since');
+  });
+
+  /**
+   * An owner who switched the run off for a while picks the day it starts from: the confirm names that
+   * day, and the run is asked for it — as the calendar day, never an instant a time zone could move.
+   */
+  it('starts the run from the day picked, and says so before it does', async () => {
+    const { page } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueEnabled: false });
+    const confirm = TestBed.inject(ConfirmDialogHelper).confirmAction as Mock;
+    const switchOn = TestBed.inject(MarketplaceInvoicingService).setInvoiceAutoIssue as unknown as Mock;
+
+    page.autoFrom.set(new Date(2026, 9, 18));
+    page.turnAutoOn();
+
+    const [action, options] = confirm.mock.calls[0] as [() => Observable<unknown>, { message: string }];
+    expect(options.message).toContain('invoicing.auto.confirm.from.day');
+    await firstValueFrom(action());
+    expect(switchOn).toHaveBeenCalledWith({ enabled: true, fromDay: '2026-10-18' });
+    expect(page.autoFrom()).toBeNull();
+  });
+
+  it('starts the run from the moment it is switched on when no day is picked', async () => {
+    const { page } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueEnabled: false });
+    const confirm = TestBed.inject(ConfirmDialogHelper).confirmAction as Mock;
+    const switchOn = TestBed.inject(MarketplaceInvoicingService).setInvoiceAutoIssue as unknown as Mock;
+
+    page.turnAutoOn();
+
+    const [action, options] = confirm.mock.calls[0] as [() => Observable<unknown>, { message: string }];
+    expect(options.message).toContain('invoicing.auto.confirm.from.now');
+    await firstValueFrom(action());
+    expect(switchOn).toHaveBeenCalledWith({ enabled: true, fromDay: undefined });
   });
 
   it('takes the run as running on the server’s word, however long ago it last looked', async () => {
