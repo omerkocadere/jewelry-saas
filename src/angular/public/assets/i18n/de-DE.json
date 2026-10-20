@@ -1247,6 +1247,7 @@
   "invoicing.issue.action.PayFlexTest": "Testrechnung ausstellen",
   "invoicing.issue.action.PayFlexLive": "Rechnung ausstellen",
   "invoicing.retryIssue": "Rechnung erneut versuchen",
+  "invoicing.previewFile": "Rechnungsvorschau",
   "invoicing.sale.title": "Verkaufsrechnung",
   "invoicing.sale.loadFailed": "Die Rechnung konnte nicht geladen werden",
   "invoicing.sale.buyer": "Käufer",

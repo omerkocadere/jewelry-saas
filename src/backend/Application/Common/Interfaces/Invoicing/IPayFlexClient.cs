@@ -56,4 +56,15 @@ public interface IPayFlexClient
         Guid trackNumber,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// <paramref name="invoice"/> rendered as PayFlex would issue it, without issuing it: no number taken from the prefix
+    /// (the counter stood still over three previews, and the next send took the next number — 2026-10-20), the number
+    /// left blank and the page marked "SURETİR". What the send would be refused for is <c>PayFlexRejected</c>.
+    /// </summary>
+    Task<Result<byte[]>> PreviewPdfAsync(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        CancellationToken cancellationToken
+    );
 }

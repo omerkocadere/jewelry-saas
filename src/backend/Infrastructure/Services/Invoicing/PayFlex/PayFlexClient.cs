@@ -373,10 +373,49 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (PayFlexCodes.WrongCredentials.Contains(answer.Value.Header?.ResponseCode ?? string.Empty))
             return Result.Failure<byte[]>(InvoicingErrors.PayFlexCredentialsRejected);
 
-        // Base64 of a PDF, or nothing usable: a file that does not start as a PDF is not handed to a browser as one.
-        var content = answer.Value.ViewContent;
+        return PdfOf(answer.Value.ViewContent, InvoicingErrors.FileUnavailable);
+    }
+
+    public async Task<Result<byte[]>> PreviewPdfAsync(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "PreviewInvoice",
+            service =>
+                service.PreviewInvoiceAsync(PayFlexContractMapper.ToPreviewRequest(credentials, invoice, PdfContent)),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return Result.Failure<byte[]>(answer.Error);
+
+        var header = answer.Value.Header;
+        if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
+            return Result.Failure<byte[]>(InvoicingErrors.PayFlexCredentialsRejected);
+
+        // A refusal is what the send would be refused for, said before anything is issued — in PayFlex's words, shown
+        // to the owner as a refused send's are, and logged as nothing but its code.
+        if (header is { Status: -1 } && header.ResponseCode is not SystemError)
+            return Result.Failure<byte[]>(
+                InvoicingErrors.PayFlexRejected(header.Message ?? header.ResponseCode ?? "-")
+            );
+        if (header is not { Status: 0 })
+            return Result.Failure<byte[]>(InvoicingErrors.PayFlexUnavailable);
+
+        return PdfOf(answer.Value.ViewContent, InvoicingErrors.PayFlexUnavailable);
+    }
+
+    /// <summary>
+    /// Base64 of a PDF, or nothing usable — <paramref name="unusable"/>: a file that does not start as a PDF is not handed
+    /// to a browser as one.
+    /// </summary>
+    private static Result<byte[]> PdfOf(string? content, Error unusable)
+    {
         if (string.IsNullOrWhiteSpace(content))
-            return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+            return Result.Failure<byte[]>(unusable);
 
         // Decoded once, at its own size: an invoice PDF is large enough that a second copy is a large-object allocation.
         byte[] bytes;
@@ -386,10 +425,10 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         }
         catch (FormatException)
         {
-            return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+            return Result.Failure<byte[]>(unusable);
         }
 
-        return bytes.AsSpan().StartsWith("%PDF-"u8) ? bytes : Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+        return bytes.AsSpan().StartsWith("%PDF-"u8) ? bytes : Result.Failure<byte[]>(unusable);
     }
 
     /// <summary>

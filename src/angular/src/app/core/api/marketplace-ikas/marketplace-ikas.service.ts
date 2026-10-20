@@ -23,6 +23,7 @@ import type {
   InvoiceStateDto,
   IssueOrderInvoiceCommand,
   OrderInvoicePreviewDto,
+  PreviewIkasOrderInvoiceFileParams,
   PreviewIkasOrderInvoiceParams,
 } from '../models';
 
@@ -504,6 +505,60 @@ export class MarketplaceIkasService {
       observe: 'body',
       params: filteredParams,
     });
+  }
+  /**
+   * The invoice as it would go out, rendered by PayFlex without being issued: no invoice number is taken, the number
+   * is left blank and the page is marked as a copy. In the demo it is drawn watermarked. Figured at the workmanship
+   * share given, or the shop's own when it is left out. Refused with the reason the order gets no invoice, or the one
+   * PayFlex would refuse it for.
+   * @summary Preview the PDF of the invoice an ikas order would get
+   */
+  previewIkasOrderInvoiceFile(
+    orderId: string,
+    params?: PreviewIkasOrderInvoiceFileParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  previewIkasOrderInvoiceFile(
+    orderId: string,
+    params?: PreviewIkasOrderInvoiceFileParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  previewIkasOrderInvoiceFile(
+    orderId: string,
+    params?: PreviewIkasOrderInvoiceFileParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  previewIkasOrderInvoiceFile(
+    orderId: string,
+    params?: PreviewIkasOrderInvoiceFileParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/preview/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/preview/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/preview/file`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
   }
   /**
    * In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode

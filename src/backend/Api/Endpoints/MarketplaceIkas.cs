@@ -14,6 +14,7 @@ using KuyumSmart.Application.Marketplace.Invoicing.HandleOrderClosure;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoiceFile;
 using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 using KuyumSmart.Domain.Subscriptions;
@@ -82,6 +83,15 @@ public class MarketplaceIkas : IEndpointGroup
         owner
             .MapGet(PreviewIkasOrderInvoice, "orders/{orderId}/invoice/preview")
             .Produces<OrderInvoicePreviewDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // The invoice's PDF as it would go out — PayFlex renders it and takes no number for it; never stored.
+        owner
+            .MapGet(PreviewIkasOrderInvoiceFile, "orders/{orderId}/invoice/preview/file")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -212,6 +222,26 @@ public class MarketplaceIkas : IEndpointGroup
     {
         var result = await sender.Send(new PreviewOrderInvoiceQuery(orderId, laborSharePercent));
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Preview the PDF of the invoice an ikas order would get</summary>
+    /// <remarks>
+    /// The invoice as it would go out, rendered by PayFlex without being issued: no invoice number is taken, the number
+    /// is left blank and the page is marked as a copy. In the demo it is drawn watermarked. Figured at the workmanship
+    /// share given, or the shop's own when it is left out. Refused with the reason the order gets no invoice, or the one
+    /// PayFlex would refuse it for.
+    /// </remarks>
+    internal static async Task<IResult> PreviewIkasOrderInvoiceFile(
+        ISender sender,
+        string orderId,
+        decimal? laborSharePercent
+    )
+    {
+        var result = await sender.Send(new PreviewOrderInvoiceFileQuery(orderId, laborSharePercent));
+        return result.Match(
+            file => Results.File(file.Content, ExportContentTypes.Pdf, file.FileName),
+            CustomResults.Problem
+        );
     }
 
     /// <summary>Issue the invoice for an ikas order</summary>

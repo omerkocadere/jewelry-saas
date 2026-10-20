@@ -1247,6 +1247,7 @@
   "invoicing.issue.action.PayFlexTest": "Test faturası kes",
   "invoicing.issue.action.PayFlexLive": "Fatura kes",
   "invoicing.retryIssue": "Faturayı tekrar dene",
+  "invoicing.previewFile": "Faturayı önizle",
   "invoicing.sale.title": "Satış faturası",
   "invoicing.sale.loadFailed": "Fatura bilgisi alınamadı",
   "invoicing.sale.buyer": "Alıcı",

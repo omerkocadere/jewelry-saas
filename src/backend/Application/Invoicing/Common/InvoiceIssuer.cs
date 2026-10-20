@@ -31,6 +31,7 @@ public sealed class InvoiceIssuer(
     IApplicationDbContext context,
     InvoicingSettingsService invoicingSettings,
     IPayFlexClient payFlex,
+    IDemoInvoiceRenderer renderer,
     IChannelInvoiceRecorder channel,
     IInvoiceLock invoiceLock,
     IOptions<InvoicingOptions> options,
@@ -109,41 +110,16 @@ public sealed class InvoiceIssuer(
         if (IsSettled(existing))
             return Result.Failure<Invoice>(Settled(existing));
 
-        var figured = figure();
-        if (figured.IsFailure)
-            return Result.Failure<Invoice>(figured.Error);
-
-        // The buyer as PayFlex will hear of them, from the first question on — whether they take e-Fatura — to the
-        // invoice: in its test environment, nobody a TCKN names.
-        var draft = InvoicingSettings.EnvironmentOf(settings.Mode) is { } environment
-            ? figured.Value with
-            {
-                Buyer = PayFlexInvoiceComposer.BuyerFor(figured.Value.Buyer, environment),
-            }
-            : figured.Value;
-
-        var route = await RouteAsync(settings, source, draft.Buyer, cancellationToken);
-        if (route.IsFailure)
-            return Result.Failure<Invoice>(route.Error);
-        var (kind, credentials, mailbox) = route.Value;
+        var routed = await FigureAndRouteAsync(settings, source, figure, cancellationToken);
+        if (routed.IsFailure)
+            return Result.Failure<Invoice>(routed.Error);
+        var (draft, _, credentials, mailbox) = routed.Value;
 
         // A refused attempt is attempted again on its own row, with a new track number. Refused means PayFlex said so —
         // or, asked later, had never heard of it — so nothing of it can be standing at PayFlex. An unissuable one was
         // never sent at all.
         var claimedAt = timeProvider.GetUtcNow();
-        var attempt = new InvoiceAttempt(
-            kind,
-            draft.Buyer.IsCompany,
-            origin,
-            draft.Plan,
-            settings.Seller,
-            // Nothing is shipped from the counter: only an order's invoice names who carried it.
-            source.Kind == InvoiceSourceKind.ChannelOrder
-                ? settings.Carrier
-                : new ShippingCarrier(),
-            credentials?.InstitutionId,
-            claimedAt
-        );
+        var attempt = AttemptOf(settings, source, routed.Value, origin, claimedAt);
         var invoice = existing ?? Invoice.Claim(source, settings.Mode, attempt);
         if (existing is null)
             context.Invoices.Add(invoice);
@@ -210,6 +186,131 @@ public sealed class InvoiceIssuer(
         await RecordInChannelAsync(settings, invoice, credentials, CancellationToken.None);
         return invoice;
     }
+
+    /// <summary>
+    /// The invoice <see cref="IssueAsync"/> would issue <paramref name="source"/> now, as a PDF — figured, routed and
+    /// composed the same way, so what the owner sees is what goes out. Nothing is claimed or saved, and no number is
+    /// taken: PayFlex renders it with its number blank and marked "SURETİR"
+    /// (<see cref="IPayFlexClient.PreviewPdfAsync"/>); the demo draws it watermarked as every demo invoice, with no number.
+    /// </summary>
+    /// <remarks>
+    /// Whether the sale already has an invoice is not asked, as the figures' preview does not ask it: nothing here can
+    /// issue, and the screen offers it only while one may be issued.
+    /// </remarks>
+    public async Task<Result<byte[]>> PreviewAsync(
+        InvoicingSettings settings,
+        InvoiceSource source,
+        Func<Result<InvoiceDraft>> figure,
+        CancellationToken cancellationToken
+    )
+    {
+        if (invoicingSettings.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
+            return Result.Failure<byte[]>(locked.Error);
+
+        var routed = await FigureAndRouteAsync(settings, source, figure, cancellationToken);
+        if (routed.IsFailure)
+            return Result.Failure<byte[]>(routed.Error);
+
+        // The row the issue would save, for the composer to read — never added to the context, so never saved.
+        var now = timeProvider.GetUtcNow();
+        var invoice = Invoice.Claim(
+            source,
+            settings.Mode,
+            AttemptOf(settings, source, routed.Value, InvoiceOrigin.Manual, now)
+        );
+        var draft = routed.Value.Draft;
+
+        if (routed.Value.Credentials is not { } credentials)
+        {
+            return renderer.Render(
+                new DemoInvoice(
+                    UnnumberedPreview,
+                    now,
+                    invoice.Kind,
+                    invoice.SourceKind,
+                    invoice.NumberOnInvoice,
+                    draft.SoldAt,
+                    invoice.Seller,
+                    invoice.Carrier,
+                    draft.Buyer,
+                    invoice.Plan
+                )
+            );
+        }
+
+        var composed = PayFlexInvoiceComposer.Compose(
+            invoice,
+            draft,
+            settings.PayFlexAccount!,
+            routed.Value.Mailbox,
+            now
+        );
+        return await payFlex.PreviewPdfAsync(credentials, composed, cancellationToken);
+    }
+
+    /// <summary>What a demo preview prints for its number: it has none, as PayFlex's preview has none.</summary>
+    private const string UnnumberedPreview = "—";
+
+    /// <summary>
+    /// A sale figured and routed as its invoice goes out: the draft with the buyer as PayFlex hears of them, the kind of
+    /// invoice, and the PayFlex account (none for the demo) and buyer mailbox it goes with.
+    /// </summary>
+    private sealed record Routed(
+        InvoiceDraft Draft,
+        InvoiceKind Kind,
+        PayFlexCredentials? Credentials,
+        string? Mailbox
+    );
+
+    /// <summary>The steps the issue and its preview share, so the two never part: the figures, the buyer, the route.</summary>
+    private async Task<Result<Routed>> FigureAndRouteAsync(
+        InvoicingSettings settings,
+        InvoiceSource source,
+        Func<Result<InvoiceDraft>> figure,
+        CancellationToken cancellationToken
+    )
+    {
+        var figured = figure();
+        if (figured.IsFailure)
+            return Result.Failure<Routed>(figured.Error);
+
+        // The buyer as PayFlex will hear of them, from the first question on — whether they take e-Fatura — to the
+        // invoice: in its test environment, nobody a TCKN names.
+        var draft = InvoicingSettings.EnvironmentOf(settings.Mode) is { } environment
+            ? figured.Value with
+            {
+                Buyer = PayFlexInvoiceComposer.BuyerFor(figured.Value.Buyer, environment),
+            }
+            : figured.Value;
+
+        var route = await RouteAsync(settings, source, draft.Buyer, cancellationToken);
+        if (route.IsFailure)
+            return Result.Failure<Routed>(route.Error);
+
+        var (kind, credentials, mailbox) = route.Value;
+        return new Routed(draft, kind, credentials, mailbox);
+    }
+
+    private static InvoiceAttempt AttemptOf(
+        InvoicingSettings settings,
+        InvoiceSource source,
+        Routed routed,
+        InvoiceOrigin origin,
+        DateTimeOffset at
+    ) =>
+        new(
+            routed.Kind,
+            routed.Draft.Buyer.IsCompany,
+            origin,
+            routed.Draft.Plan,
+            settings.Seller,
+            // Nothing is shipped from the counter: only an order's invoice names who carried it.
+            source.Kind == InvoiceSourceKind.ChannelOrder
+                ? settings.Carrier
+                : new ShippingCarrier(),
+            routed.Credentials?.InstitutionId,
+            at
+        );
 
     /// <summary>
     /// Records that <paramref name="source"/> cannot be invoiced as it stands — <paramref name="reason"/> is why — unless

@@ -245,4 +245,51 @@ describe('order invoicing', () => {
       expect(invoicing.noLaborLine()).toBe(false);
     });
   });
+
+  // The PDF the issue would cut: asked at the share on screen, and saved under the order's number.
+  describe('the invoice previewed as a PDF', () => {
+    const previewFile = vi.fn(() => of(new Blob(['%PDF-1.7'])));
+    const saveAs = vi.fn();
+
+    beforeEach(async () => {
+      previewFile.mockClear();
+      saveAs.mockClear();
+      TestBed.configureTestingModule({
+        providers: [
+          provideTranslocoTesting(),
+          {
+            provide: MarketplaceIkasService,
+            useValue: {
+              previewIkasOrderInvoice: () =>
+                of({ mode: 'PayFlexTest', figures: { laborSharePercent: 20 } }),
+              previewIkasOrderInvoiceFile: previewFile,
+            },
+          },
+          { provide: ConfirmDialogHelper, useValue: {} },
+          { provide: FileDownloadHelper, useValue: { saveAs } },
+          { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
+        ],
+      });
+      await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+    });
+
+    it('asks at the share in the box and saves the PDF under the order number', async () => {
+      const order = signal({
+        id: 'o-1',
+        orderNumber: '1045',
+        invoices: [],
+        invoice: null,
+      } as unknown as IkasOrderDetailDto);
+      const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
+      TestBed.tick();
+      await Promise.resolve();
+
+      invoicing.shareForm.laborSharePercent().value.set(0);
+      await invoicing.previewFile();
+
+      expect(previewFile).toHaveBeenCalledExactlyOnceWith('o-1', { laborSharePercent: 0 });
+      expect(saveAs).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), 'onizleme-1045.pdf');
+      expect(invoicing.previewingFile()).toBe(false);
+    });
+  });
 });

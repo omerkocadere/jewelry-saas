@@ -1247,6 +1247,7 @@
   "invoicing.issue.action.PayFlexTest": "Issue test invoice",
   "invoicing.issue.action.PayFlexLive": "Issue invoice",
   "invoicing.retryIssue": "Try the invoice again",
+  "invoicing.previewFile": "Preview invoice",
   "invoicing.sale.title": "Sale invoice",
   "invoicing.sale.loadFailed": "The invoice could not be loaded",
   "invoicing.sale.buyer": "Buyer",

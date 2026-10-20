@@ -333,6 +333,7 @@ export * from './planInfoDto';
 export * from './postApiUsersIdentityLoginParams';
 export * from './postCurrentAccountEntryCommand';
 export * from './previewIkasOrderInvoiceParams';
+export * from './previewIkasOrderInvoiceFileParams';
 export * from './previewSaleInvoiceParams';
 export * from './priceBasis';
 export * from './priceScreenAssetDto';

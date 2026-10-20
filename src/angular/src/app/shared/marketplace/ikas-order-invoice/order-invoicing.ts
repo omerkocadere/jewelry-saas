@@ -51,7 +51,7 @@ export interface OrderInvoicing {
   readonly shareForm: FieldTree<OrderInvoiceShare>;
   /** The order can be invoiced at the shop's share, so the box is offered — and stays while a share typed is refused. */
   readonly shareOpen: Signal<boolean>;
-  /** The share in the box is 0, and the figures on screen are at it: the gold line alone, no workmanship. */
+  /** The share in the box is 0, and the figures on screen are at it: a plain sale, VAT on all of it, no workmanship line. */
   readonly noLaborLine: Signal<boolean>;
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
@@ -72,11 +72,18 @@ export interface OrderInvoicing {
   readonly issueLabel: Signal<string>;
   readonly refreshing: Signal<boolean>;
   readonly downloading: Signal<boolean>;
+  /** The invoice's PDF preview is on its way. */
+  readonly previewingFile: Signal<boolean>;
   /** The owner's "Hallettim" is on its way. */
   readonly handlingClosure: Signal<boolean>;
   issue(): void;
   refresh(): Promise<void>;
   download(): Promise<void>;
+  /**
+   * The PDF the issue would cut, at the share in the box — rendered by PayFlex without issuing it, so no invoice number
+   * is taken; the demo draws it watermarked.
+   */
+  previewFile(): Promise<void>;
   /** The owner invoiced the order elsewhere: off the list of orders left without an invoice. */
   markInvoicedElsewhere(): void;
   /** That mark was a mistake: the order goes back to what it was before it — refused, unissuable or held. */
@@ -222,6 +229,7 @@ export function injectOrderInvoicing(
 
   const refreshing = signal(false);
   const downloading = signal(false);
+  const previewingFile = signal(false);
   const handlingClosure = signal(false);
 
   // The mode the button names before the preview is in: the demo's, the one a shop starts in.
@@ -249,6 +257,7 @@ export function injectOrderInvoicing(
     issueLabel: computed(() => orderIssueLabel(invoice()?.status, buttonMode(), t)),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),
+    previewingFile: previewingFile.asReadonly(),
     handlingClosure: handlingClosure.asReadonly(),
 
     issue(): void {
@@ -365,6 +374,24 @@ export function injectOrderInvoicing(
       await runBusy(downloading, async () => {
         const blob = await lastValueFrom(api.downloadIkasOrderInvoice(current.id));
         fileDownload.saveAs(blob, `fatura-${ours.invoiceNumber ?? current.orderNumber}.pdf`);
+      });
+    },
+
+    // At the share on screen, as the issue would cut it; an empty box leaves it to the shop's own. A refusal — the
+    // order's, or the one PayFlex would refuse the send for — is the global interceptor's toast, in the server's words.
+    async previewFile(): Promise<void> {
+      const current = order();
+      if (!current || previewingFile()) return;
+
+      const { laborSharePercent } = share();
+      await runBusy(previewingFile, async () => {
+        const blob = await lastValueFrom(
+          api.previewIkasOrderInvoiceFile(
+            current.id,
+            laborSharePercent === null ? undefined : { laborSharePercent },
+          ),
+        );
+        fileDownload.saveAs(blob, `onizleme-${current.orderNumber}.pdf`);
       });
     },
   };

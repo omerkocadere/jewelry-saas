@@ -81,6 +81,22 @@ internal static class PayFlexContractMapper
             Invoices = [new OutgoingInvoice { Header = InvoiceHeader(invoice), Body = Body(invoice) }],
         };
 
+    /// <summary>
+    /// The invoice a send would carry, header and body alike, asked to be rendered as <paramref name="viewContentType"/>
+    /// instead — <c>PreviewInvoice</c> takes no number from the prefix (measured, PAYFLEX-EINVOICE-NOTES §9.0).
+    /// </summary>
+    public static PreviewInvoiceRequest ToPreviewRequest(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        int viewContentType
+    ) =>
+        new()
+        {
+            Header = Header(credentials),
+            Invoice = new InvoiceToPreview { Header = InvoiceHeader(invoice), Body = Body(invoice) },
+            ViewContentType = viewContentType,
+        };
+
     private static OutgoingInvoiceHeader InvoiceHeader(PayFlexInvoice invoice)
     {
         var eArchive = invoice.Kind == InvoiceKind.EArchive;

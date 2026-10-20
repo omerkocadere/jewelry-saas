@@ -20,10 +20,27 @@
   <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
 
   <!-- The one action the drawer has, in its footer: outside the scrolling content, so a phone reaches it
-       however long the order is. Only while an invoice can be issued — the preview said yes. -->
+       however long the order is. Only while an invoice can be issued — the preview said yes. Beside it, the
+       PDF the issue would cut, at the same share and taking no number; on a phone the issue stays nearest
+       the thumb, below it. -->
   <ng-template #footer>
     @if (invoicing.canIssue()) {
-      <div class="flex justify-end">
+      <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          class="w-full sm:w-auto"
+          [disabled]="invoicing.previewingFile()"
+          (click)="invoicing.previewFile()"
+        >
+          <i
+            [class]="invoicing.previewingFile() ? 'pi pi-spin pi-spinner' : 'pi pi-eye'"
+            aria-hidden="true"
+          ></i>
+          {{ t('invoicing.previewFile') }}
+        </button>
         <button pButton type="button" class="w-full sm:w-auto" (click)="invoicing.issue()">
           <i class="pi pi-file-plus" aria-hidden="true"></i>
           {{ invoicing.issueLabel() }}
@@ -205,61 +222,64 @@
              subtotal, shipping and the order's discounts and interest take it to the total. ikas's VAT
              comes after, folded: what the total includes by ikas's reckoning, not the invoice's. -->
         <div class="flex flex-col gap-1 text-sm lg:order-last">
-        <dl class="flex flex-col gap-1">
-          <div class="flex justify-between gap-3">
-            <dt class="text-muted-color">{{ t('marketplace.ikas.subtotal') }}</dt>
-            <dd class="tabular-nums">
-              {{ order.totalPrice | currency: order.currencyCode : 'symbol-narrow' }}
-            </dd>
-          </div>
-          @for (charge of charges(); track $index) {
+          <dl class="flex flex-col gap-1">
             <div class="flex justify-between gap-3">
-              <dt class="text-muted-color">{{ charge.name }}</dt>
+              <dt class="text-muted-color">{{ t('marketplace.ikas.subtotal') }}</dt>
               <dd class="tabular-nums">
-                {{ charge.isDiscount ? '−' : ''
-                }}{{ charge.amount | currency: order.currencyCode : 'symbol-narrow' }}
+                {{ order.totalPrice | currency: order.currencyCode : 'symbol-narrow' }}
               </dd>
             </div>
-          }
-          <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
-            <dt>{{ t('marketplace.ikas.total') }}</dt>
-            <dd class="tabular-nums">
-              {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
-            </dd>
-          </div>
-        </dl>
-        @if (order.taxLines.length > 0) {
-          <button
-            pButton
-            type="button"
-            size="small"
-            severity="secondary"
-            [text]="true"
-            class="self-start"
-            [attr.aria-expanded]="ikasVatOpen()"
-            aria-controls="ikas-vat"
-            (click)="ikasVatOpen.set(!ikasVatOpen())"
-          >
-            <i [class]="ikasVatOpen() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true"></i>
-            {{ t('marketplace.ikas.ikasVat.toggle') }}
-          </button>
-          @if (ikasVatOpen()) {
-            <div id="ikas-vat" class="flex flex-col gap-1">
-              <p class="text-muted-color text-sm">{{ t('marketplace.ikas.ikasVat.hint') }}</p>
-              <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
-              <dl class="flex flex-col gap-1">
-                @for (tax of order.taxLines; track $index) {
-                  <div class="text-muted-color flex justify-between gap-3">
-                    <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
-                    <dd class="tabular-nums">
-                      {{ tax.amount | currency: order.currencyCode : 'symbol-narrow' }}
-                    </dd>
-                  </div>
-                }
-              </dl>
+            @for (charge of charges(); track $index) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-color">{{ charge.name }}</dt>
+                <dd class="tabular-nums">
+                  {{ charge.isDiscount ? '−' : ''
+                  }}{{ charge.amount | currency: order.currencyCode : 'symbol-narrow' }}
+                </dd>
+              </div>
+            }
+            <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
+              <dt>{{ t('marketplace.ikas.total') }}</dt>
+              <dd class="tabular-nums">
+                {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+              </dd>
             </div>
+          </dl>
+          @if (order.taxLines.length > 0) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [text]="true"
+              class="self-start"
+              [attr.aria-expanded]="ikasVatOpen()"
+              aria-controls="ikas-vat"
+              (click)="ikasVatOpen.set(!ikasVatOpen())"
+            >
+              <i
+                [class]="ikasVatOpen() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+                aria-hidden="true"
+              ></i>
+              {{ t('marketplace.ikas.ikasVat.toggle') }}
+            </button>
+            @if (ikasVatOpen()) {
+              <div id="ikas-vat" class="flex flex-col gap-1">
+                <p class="text-muted-color text-sm">{{ t('marketplace.ikas.ikasVat.hint') }}</p>
+                <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
+                <dl class="flex flex-col gap-1">
+                  @for (tax of order.taxLines; track $index) {
+                    <div class="text-muted-color flex justify-between gap-3">
+                      <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
+                      <dd class="tabular-nums">
+                        {{ tax.amount | currency: order.currencyCode : 'symbol-narrow' }}
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
           }
-        }
         </div>
 
         <div class="flex flex-col gap-4">
@@ -294,7 +314,9 @@
                   >
                     <i
                       [class]="
-                        downloads.busyId() === invoice.id ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'
+                        downloads.busyId() === invoice.id
+                          ? 'pi pi-spin pi-spinner'
+                          : 'pi pi-file-pdf'
                       "
                       aria-hidden="true"
                     ></i>
