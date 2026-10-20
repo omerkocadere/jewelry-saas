@@ -4,9 +4,11 @@ using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Compliance.FreezeList;
 using KuyumSmart.Application.Notifications.Common;
+using KuyumSmart.Application.Tenants.SetCompliance;
 using KuyumSmart.Domain.Compliance;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
@@ -231,6 +233,36 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         Assert.True(await CatchUpAsync() >= 2);
         Assert.Contains(await ScreeningsAsync(shop.TenantId), s => s.CounterpartyId == shop.OwedGoldId);
         Assert.Equal(0, await CatchUpAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AShopMasakWasOffFor_IsScreenedOnTheNextRun_OnceItIsTurnedBackOn()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext())
+        {
+            db.TenantSettings.Add(new TenantSettings { TenantId = shop.TenantId, ComplianceEnabled = false });
+            await db.SaveChangesAsync();
+        }
+        await RefreshAsync();
+        await CatchUpAsync();
+        Assert.Empty(await ScreeningsAsync(shop.TenantId));
+
+        await using (var platform = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
+            Assert.True(
+                (
+                    await new SetTenantComplianceCommandHandler(platform).Handle(
+                        new SetTenantComplianceCommand(shop.TenantId, true),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
+        Assert.True(await CatchUpAsync() >= 2);
+
+        Assert.Equal(
+            new[] { shop.ListedOwingId, shop.OwedGoldId }.Order(),
+            (await ScreeningsAsync(shop.TenantId)).Select(s => s.CounterpartyId).Order()
+        );
     }
 
     [RequiresDockerFact]

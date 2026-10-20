@@ -48,7 +48,7 @@ export interface OrderInvoicing {
   readonly preview: Signal<OrderInvoicePreviewDto | undefined>;
   /**
    * The share the invoice is issued at, seeded with the shop's own. 0 is a share here — the invoice then has no
-   * workmanship line — and above 30 is refused, as the server refuses it.
+   * workmanship line — and above {@link ORDER_LABOR_SHARE}'s most is refused, as the server refuses it.
    */
   readonly shareForm: FieldTree<OrderInvoiceShare>;
   /** The order can be invoiced at the shop's share, so the box is offered — and stays while a share typed is refused. */
@@ -177,7 +177,15 @@ export function injectOrderInvoicing(
   // never sent; the box is told no bound, which it would enforce by moving the figure (see `laborShareBounds`).
 
   const own = computed(() => basis()?.figures.laborSharePercent ?? null);
-  const share = linkedSignal<OrderInvoiceShare>(() => ({ laborSharePercent: own() }));
+  // Seeded once per order. The order read again — after PayFlex refused the issue, say — asks for its preview again,
+  // and a seed that followed it would put the shop's share back in the box: "try again" would go at that, not at the
+  // share the owner typed.
+  const heldBasis = heldValue(previewResource);
+  const seed = computed(
+    () => ({ orderId: order()?.id, own: heldBasis()?.figures.laborSharePercent ?? null }),
+    { equal: (a, b) => a.orderId === b.orderId && a.own === b.own },
+  );
+  const share = linkedSignal<OrderInvoiceShare>(() => ({ laborSharePercent: seed().own }));
   const shareForm = form(share, (path) =>
     laborShareBounds(path.laborSharePercent, ORDER_LABOR_SHARE),
   );

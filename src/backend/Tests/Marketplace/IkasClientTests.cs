@@ -224,6 +224,20 @@ public class IkasClientTests
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("variables").GetProperty("orderedAt").ValueKind);
     }
 
+    // "##" is a search the screen sends with no days: asked as a plain list, it would be every order the shop has.
+    [Fact]
+    public async Task ASearchWithNothingToLookFor_FindsNothing_AndAsksIkasNothing()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        var result = await Build(wire)
+            .ListOrdersAsync(Shop, LastThreeDays with { Period = null, Search = "# #" }, CancellationToken.None);
+
+        Assert.Empty(result.Value.Items);
+        Assert.Equal(0, result.Value.TotalCount);
+        Assert.Equal(0, wire.GraphQlCalls);
+    }
+
     [Fact]
     public async Task APackageStatus_IsSentAsAnEnumFilter_AndNoneAsNull()
     {

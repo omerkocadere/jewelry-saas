@@ -8,7 +8,7 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { injectOrderInvoicing, orderIssueLabel } from './order-invoicing';
 
@@ -183,13 +183,14 @@ describe('order invoicing', () => {
       await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
     });
 
-    async function open() {
-      const order = signal({
-        id: 'o-1',
-        orderNumber: '1045',
-        invoices: [],
-        invoice: null,
-      } as unknown as IkasOrderDetailDto);
+    const unissued = {
+      id: 'o-1',
+      orderNumber: '1045',
+      invoices: [],
+      invoice: null,
+    } as unknown as IkasOrderDetailDto;
+
+    async function open(order = signal(unissued)) {
       const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
       await settle();
       return invoicing;
@@ -246,6 +247,35 @@ describe('order invoicing', () => {
       expect(invoicing.previewRefusal()).not.toBeNull();
       expect(invoicing.canIssue()).toBe(false);
       expect(invoicing.noLaborLine()).toBe(false);
+    });
+
+    // PayFlex refused the issue: the order is read again, its preview asked again — and "try again" goes at the share
+    // the owner typed, not the shop's.
+    it('keeps the typed share when the order is read again', async () => {
+      const order = signal(unissued);
+      const invoicing = await open(order);
+      invoicing.shareForm.laborSharePercent().value.set(45);
+      await settle();
+
+      // Answered later, as over the wire: in between the preview is not in, and the footer's button reads the box.
+      const reread = new Subject<ReturnType<typeof previewAt>>();
+      preview.mockReturnValueOnce(reread);
+      order.set({
+        ...unissued,
+        invoice: { status: 'Failed', mode: 'Simulation' },
+      } as IkasOrderDetailDto);
+      TestBed.tick();
+      expect(invoicing.canIssue()).toBe(false);
+      reread.next(previewAt(20));
+      reread.complete();
+      await settle();
+
+      expect(invoicing.shareForm.laborSharePercent().value()).toBe(45);
+      expect(issueSent(invoicing)[1]).toEqual({
+        orderId: 'o-1',
+        mode: 'Simulation',
+        laborSharePercent: 45,
+      });
     });
   });
 
