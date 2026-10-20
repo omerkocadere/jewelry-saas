@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { providePrimeNG } from 'primeng/config';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HIGH_LABOR_SHARE, isHighLaborShare, isLaborShare } from '../labor-share';
+import {
+  HIGH_LABOR_SHARE,
+  isHighLaborShare,
+  isLaborShare,
+  ORDER_LABOR_SHARE,
+} from '../labor-share';
 import { LaborShareWarning } from './labor-share-warning';
 
 @Component({
@@ -39,6 +44,16 @@ describe('a workmanship share’s bounds', () => {
     [150, false],
   ])('calls %s high: %s', (share, high) => {
     expect(isHighLaborShare(share)).toBe(high);
+  });
+
+  it.each([
+    [0, true, false],
+    [35, true, true], // past a fiş's ceiling, and still taken here: warned about, not refused
+    [50, true, true],
+    [50.01, false, false],
+  ])("an online order's invoice takes %s: %s, and calls it high: %s", (share, taken, high) => {
+    expect(isLaborShare(share, ORDER_LABOR_SHARE)).toBe(taken);
+    expect(isHighLaborShare(share, ORDER_LABOR_SHARE)).toBe(high);
   });
 });
 

@@ -239,7 +239,7 @@ describe('order invoicing', () => {
     it('refuses a share over the ceiling in the box, asking the server nothing', async () => {
       const invoicing = await open();
 
-      invoicing.shareForm.laborSharePercent().value.set(35);
+      invoicing.shareForm.laborSharePercent().value.set(55);
       await settle();
 
       expect(preview).toHaveBeenCalledOnce();

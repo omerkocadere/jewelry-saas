@@ -10,6 +10,7 @@ import {
   needsNoInvoice,
 } from '@shared/invoicing/invoice-labels';
 import { InvoiceState } from '@shared/invoicing/invoice-state/invoice-state';
+import { ORDER_LABOR_SHARE } from '@shared/invoicing/labor-share';
 import { LaborShareWarning } from '@shared/invoicing/labor-share-warning/labor-share-warning';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -47,6 +48,7 @@ import type { OrderInvoicing } from './order-invoicing';
 export class IkasOrderInvoice {
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
+  protected readonly orderShare = ORDER_LABOR_SHARE;
 
   readonly order = input.required<IkasOrderDetailDto>();
   readonly invoicing = input.required<OrderInvoicing>();

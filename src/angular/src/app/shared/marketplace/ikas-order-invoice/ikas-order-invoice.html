@@ -87,8 +87,9 @@
        crossed, shown where the figures would be. -->
   @if (invoicing().issuable()) {
     @if (invoicing().shareOpen()) {
-      <form [formRoot]="invoicing().shareForm" class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
+      <!-- A share is a few characters: the box stays narrow and what it says sits beside it. -->
+      <form [formRoot]="invoicing().shareForm" class="flex items-start gap-3">
+        <p-floatlabel variant="on" class="w-32 shrink-0">
           <!-- `[min]="0"` keeps the minus sign out and is all the box is told: the bounds are the
                form's, since told them the box moves a typed figure to the bound. -->
           <p-inputnumber
@@ -102,12 +103,17 @@
           />
           <label for="orderInvoiceLaborShare">{{ t('invoicing.rule.laborShare') }}</label>
         </p-floatlabel>
-        <app-labor-share-warning [share]="invoicing().shareForm.laborSharePercent().value()" />
-        @if (invoicing().noLaborLine()) {
-          <p-message severity="secondary" size="small" variant="simple">
-            {{ t('invoicing.noLaborLine') }}
-          </p-message>
-        }
+        <div class="min-w-0 flex-1">
+          <app-labor-share-warning
+            [share]="invoicing().shareForm.laborSharePercent().value()"
+            [range]="orderShare"
+          />
+          @if (invoicing().noLaborLine()) {
+            <p-message severity="secondary" size="small" variant="simple">
+              {{ t('invoicing.noLaborLine') }}
+            </p-message>
+          }
+        </div>
       </form>
     }
 

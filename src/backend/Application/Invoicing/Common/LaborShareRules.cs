@@ -24,6 +24,12 @@ internal static class LaborShareRules
     public const decimal MaxPercent = 30m;
 
     /// <summary>
+    /// The most the owner may give one online order's invoice by hand — the owner's rule (2026-10-20): the order is in
+    /// front of them as they type it, unlike the shop's own share, which the run applies to every order unseen.
+    /// </summary>
+    public const decimal OrderMaxPercent = 50m;
+
+    /// <summary>
     /// A share, when one is given, is above 0 — at 0 there is no workmanship to charge VAT on — and no more than
     /// <see cref="MaxPercent"/>, and to the hundredth, as it is stored.
     /// </summary>
@@ -35,11 +41,11 @@ internal static class LaborShareRules
     public static IRuleBuilderOptions<T, decimal?> LaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
-    ) => rule.GreaterThan(0m).UpToMax(localizer);
+    ) => rule.GreaterThan(0m).UpTo(MaxPercent, localizer);
 
     /// <summary>
-    /// The share the owner gives one online order's invoice by hand: <see cref="LaborShare{T}"/>, but 0 is a share too —
-    /// the order is then invoiced as ikas sells it, a plain sale with VAT on all of it and no gold or workmanship line.
+    /// The share the owner gives one online order's invoice by hand: 0 to <see cref="OrderMaxPercent"/>. At 0 the order
+    /// is invoiced as ikas sells it, a plain sale with VAT on all of it and no gold or workmanship line.
     /// </summary>
     /// <remarks>
     /// Only here. A fiş's 0 would be a special base (805, 808) with no workmanship, which the base <i>is</i>; and the
@@ -48,14 +54,15 @@ internal static class LaborShareRules
     public static IRuleBuilderOptions<T, decimal?> OrderLaborShare<T>(
         this IRuleBuilder<T, decimal?> rule,
         ILocalizer localizer
-    ) => rule.GreaterThanOrEqualTo(0m).UpToMax(localizer);
+    ) => rule.GreaterThanOrEqualTo(0m).UpTo(OrderMaxPercent, localizer);
 
-    /// <summary>What both rules ask past their floor: the ceiling, the hundredth, and the field's name.</summary>
-    private static IRuleBuilderOptions<T, decimal?> UpToMax<T>(
+    /// <summary>What both rules ask past their floor: their ceiling, the hundredth, and the field's name.</summary>
+    private static IRuleBuilderOptions<T, decimal?> UpTo<T>(
         this IRuleBuilder<T, decimal?> rule,
+        decimal most,
         ILocalizer localizer
     ) =>
-        rule.LessThanOrEqualTo(MaxPercent)
+        rule.LessThanOrEqualTo(most)
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.LaborSharePercent"]);
 }

@@ -25,7 +25,7 @@ import {
 import {
   isLaborShare,
   laborShareBounds,
-  ORDER_MIN_LABOR_SHARE,
+  ORDER_LABOR_SHARE,
   RETYPE_DEBOUNCE_MS,
 } from '@shared/invoicing/labor-share';
 import { finalize, lastValueFrom } from 'rxjs';
@@ -179,7 +179,7 @@ export function injectOrderInvoicing(
   const own = computed(() => basis()?.figures.laborSharePercent ?? null);
   const share = linkedSignal<OrderInvoiceShare>(() => ({ laborSharePercent: own() }));
   const shareForm = form(share, (path) =>
-    laborShareBounds(path.laborSharePercent, ORDER_MIN_LABOR_SHARE),
+    laborShareBounds(path.laborSharePercent, ORDER_LABOR_SHARE),
   );
   const shareRefusal = computed(() => {
     const crossed = shareForm.laborSharePercent().errors().at(0);
@@ -199,7 +199,7 @@ export function injectOrderInvoicing(
       const laborSharePercent = typed.value();
       return laborSharePercent === null ||
         laborSharePercent === own() ||
-        !isLaborShare(laborSharePercent, ORDER_MIN_LABOR_SHARE)
+        !isLaborShare(laborSharePercent, ORDER_LABOR_SHARE)
         ? undefined
         : { orderId: current.id, laborSharePercent };
     },

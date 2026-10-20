@@ -63,9 +63,10 @@ public class LaborShareRuleTests
     }
 
     [Fact]
-    public void TheCeiling_IsThirtyPercent()
+    public void TheCeiling_IsThirtyPercent_AndFiftyForAnOrderInvoicedByHand()
     {
         Assert.Equal(30m, LaborShareRules.MaxPercent);
+        Assert.Equal(50m, LaborShareRules.OrderMaxPercent);
     }
 
     [Fact]
@@ -100,18 +101,18 @@ public class LaborShareRuleTests
     }
 
     [Fact]
-    public void AnOnlineOrdersInvoice_TakesNoughtToo_AndRefusesTheRestAsAFisDoes()
+    public void AnOnlineOrdersInvoice_TakesNoughtToFifty()
     {
         var issue = new IssueOrderInvoiceCommandValidator(new FakeLocalizer());
         var preview = new PreviewOrderInvoiceQueryValidator(new FakeLocalizer());
 
-        foreach (var share in new decimal?[] { null, 0m, 0.01m, 30m })
+        foreach (var share in new decimal?[] { null, 0m, 0.01m, 30m, 35m, 50m })
         {
             Assert.DoesNotContain(issue.Validate(Order(share)).Errors, IsAboutTheShare);
             Assert.DoesNotContain(preview.Validate(new PreviewOrderInvoiceQuery("o-1", share)).Errors, IsAboutTheShare);
         }
 
-        foreach (var share in new[] { -0.01m, 30.01m, 12.345m })
+        foreach (var share in new[] { -0.01m, 50.01m, 12.345m })
         {
             Assert.Contains(issue.Validate(Order(share)).Errors, IsAboutTheShare);
             Assert.Contains(preview.Validate(new PreviewOrderInvoiceQuery("o-1", share)).Errors, IsAboutTheShare);
