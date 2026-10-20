@@ -96,18 +96,18 @@ $prodEnvironment = [ordered]@{
 $tabColors = @{ Backend = "#2B7CD3"; Frontend = "#2E9E5B"; Tunnel = "#E07B00"; Prod = "#C42B1C"; Publish = "#CCA700" }
 
 $modes = [ordered]@{
-    Local   = @{ Key = "1"; Group = "Geliştirme"; Title = "sadece bu bilgisayar"; Color = "Cyan"; Detail = "Test veritabanı · tünel yok · frontend → localhost:$apiPort" }
-    Phone   = @{ Key = "2"; Group = "Geliştirme"; Title = "telefondan da"; Color = "Cyan"; Detail = "Test veritabanı · Cloudflare tüneli · QR ve telefon testi" }
-    Prod    = @{ Key = "3"; Group = "PROD"; Title = "bu bilgisayarda aç"; Color = "Red"; Detail = "PROD veritabanı · gerçek fatura · arka plan işi yok" }
-    Migrate = @{ Key = "4"; Group = "PROD"; Title = "migration uygula"; Color = "Red"; Detail = "Eksikleri bulur, ne yaptığını özetler, onayla uygular" }
-    PublishTest = @{ Key = "5"; Group = "Yayın paketi"; Title = "test sitesi için"; Color = "Yellow"; Publish = "Development"; Detail = "Development · masaüstüne klasör · yükleme elle" }
-    PublishProd = @{ Key = "6"; Group = "Yayın paketi"; Title = "prod için"; Color = "Yellow"; Publish = "Production"; Detail = "Production · masaüstüne klasör · yükleme elle" }
-    Cleanup = @{ Key = "7"; Group = "Temizlik"; Title = "açık kalanları kapat"; Color = "Magenta"; Detail = "Takılı backend, Angular, tünel, yayını bulur; sorar" }
+    Local   = @{ Key = "1"; Group = "Geliştirme"; Title = "sadece bu bilgisayar"; Color = "Cyan"; Detail = "Test veritabanı, tünel yok, frontend → localhost:$apiPort" }
+    Phone   = @{ Key = "2"; Group = "Geliştirme"; Title = "telefondan da"; Color = "Cyan"; Detail = "Test veritabanı, Cloudflare tüneli, QR ve telefon testi" }
+    Prod    = @{ Key = "3"; Group = "PROD"; Title = "bu bilgisayarda aç"; Color = "Red"; Detail = "PROD veritabanı, gerçek fatura, arka plan işi yok" }
+    Migrate = @{ Key = "4"; Group = "PROD"; Title = "migration uygula"; Color = "Red"; Detail = "Eksikleri bulur, ne yaptıklarını özetler, onayla uygular" }
+    PublishTest = @{ Key = "5"; Group = "Yayın paketi"; Title = "test sitesi için"; Color = "Yellow"; Publish = "Development"; Detail = "Development, masaüstüne klasör, yükleme elle" }
+    PublishProd = @{ Key = "6"; Group = "Yayın paketi"; Title = "prod için"; Color = "Yellow"; Publish = "Production"; Detail = "Production, masaüstüne klasör, yükleme elle" }
+    Cleanup = @{ Key = "7"; Group = "Temizlik"; Title = "açık kalanları kapat"; Color = "Magenta"; Detail = "Açık kalan backend, Angular, tünel, yayını bulur ve sorar" }
 }
 
 # ─── Drawing ──────────────────────────────────────────────────────────────────
 
-$boxWidth = 66
+$boxWidth = 72
 $turkish = [Globalization.CultureInfo]::GetCultureInfo("tr-TR")
 
 function Write-BoxTop {
@@ -122,15 +122,59 @@ function Write-BoxBottom {
 }
 
 # Text/colour pairs written on the current line, no newline; returns how many characters that was. The one place that
-# knows how a pair list is laid out: boxes, report lines and the live line all go through it.
+# knows how a pair list is laid out: boxes, report lines and the live line all go through it. A colour may name a
+# background too, "Black/Cyan" — that is how a key is drawn (see $keyColor).
 function Write-Segments {
     param([string[]]$Parts)
     $length = 0
     for ($i = 0; $i -lt $Parts.Count; $i += 2) {
-        Write-Host $Parts[$i] -ForegroundColor $Parts[$i + 1] -NoNewline
+        $fore, $back = $Parts[$i + 1] -split '/', 2
+        if ($back) { Write-Host $Parts[$i] -ForegroundColor $fore -BackgroundColor $back -NoNewline }
+        else { Write-Host $Parts[$i] -ForegroundColor $fore -NoNewline }
         $length += $Parts[$i].Length
     }
     $length
+}
+
+# A key to press is drawn as a block of its own, so it never runs into the words around it.
+$keyColor = "Black/Cyan"
+
+# A question and its answers as a table, one answer per line — two answers as much as five: the key as a block in a column
+# of its own, then what it does.
+#   Write-Question "Kapatılsın mı?" @(@("E", "Evet, kapat"), @("Enter", "Hayır, vazgeç"))
+function Write-Question {
+    param([string]$Question, [object[]]$Options)
+    $width = ($Options | ForEach-Object { $_[0].Length } | Measure-Object -Maximum).Maximum
+    Write-Host ""
+    Write-Host "  $Question" -ForegroundColor White
+    foreach ($option in $Options) {
+        [void](Write-Segments "    ", "Gray", " $($option[0]) ", $keyColor, (" " * ($width - $option[0].Length + 2)), "Gray", $option[1], "Gray")
+        Write-Host ""
+    }
+}
+
+# The line typed after the "›" mark, trimmed; $null when the input has ended. Read-Host adds a colon to a prompt of its
+# own (Read-Host docs), so it is given none.
+function Read-Answer {
+    Write-Host "  › " -ForegroundColor Cyan -NoNewline
+    $answer = Read-Host
+    if ($null -eq $answer) { return $null }
+    $answer.Trim()
+}
+
+# Asks Write-Question's question until one of its keys is typed — Enter is the key "Enter" — and returns that key, or
+# $null when the input has ended.
+function Read-Choice {
+    param([string]$Question, [object[]]$Options)
+    Write-Question $Question $Options
+    while ($true) {
+        $answer = Read-Answer
+        if ($null -eq $answer) { return $null }
+        $typed = if ($answer -eq "") { "Enter" } else { $answer }
+        $hit = $Options | Where-Object { $_[0] -ieq $typed } | Select-Object -First 1
+        if ($hit) { return $hit[0] }
+        Write-Host "  Yukarıdaki tuşlardan birini yazın." -ForegroundColor Yellow
+    }
 }
 
 # One row of a box, from text/colour pairs: Write-BoxRow -Border Red -Parts "1  ", "White", "PROD", "Red"
@@ -189,7 +233,7 @@ function Stop-WithError {
     Exit-Script 1
 }
 
-function Get-FullTitle { param([string]$Name) "$($modes[$Name].Group) · $($modes[$Name].Title)" }
+function Get-FullTitle { param([string]$Name) "$($modes[$Name].Group): $($modes[$Name].Title)" }
 
 # Output that is piped or redirected has no screen to clear.
 function Clear-Screen { try { Clear-Host } catch { } }
@@ -198,7 +242,7 @@ function Clear-Screen { try { Clear-Host } catch { } }
 
 function Show-Menu {
     Write-Host ""
-    Write-BoxTop "KuyumSmart · nasıl açılsın?"
+    Write-BoxTop "KuyumSmart — ne yapılsın?"
     $group = $null
     foreach ($name in $modes.Keys) {
         $m = $modes[$name]
@@ -207,39 +251,40 @@ function Show-Menu {
             Write-BoxRow
             Write-BoxRow -Parts $group.ToUpper($turkish), $(if ($m.Color -eq "Red") { "Red" } else { "White" })
         }
-        Write-BoxRow -Parts "  $($m.Key)  ", "White", ($m.Title.Substring(0, 1).ToUpper($turkish) + $m.Title.Substring(1)), $m.Color
-        Write-BoxRow -Parts "     ", "Gray", $m.Detail, "DarkGray"
+        Write-BoxRow -Parts "  ", "Gray", " $($m.Key) ", $keyColor, "  ", "Gray", ($m.Title.Substring(0, 1).ToUpper($turkish) + $m.Title.Substring(1)), $m.Color
+        Write-BoxRow -Parts "       ", "Gray", $m.Detail, "DarkGray"
     }
     Write-BoxRow
     Write-BoxBottom
-    Write-Host ""
 }
 
 # The mode chosen, or $null for Q. The first time the menu is drawn and Enter means 1; asked again after an action it is
 # not drawn over the result above it — M (or Enter) draws it — and Enter starts nothing. S (status of what 1-3 started)
 # and K (close the tabs this window opened) are answered here, and offered only while there is something to show or close.
+# The keys it answers to right now are listed above every prompt.
 function Read-Mode {
     param([switch]$Again)
     if (-not $Again) { Show-Menu }
     while ($true) {
-        $keys = @()
-        if ($script:launchParts) { $keys += "S = durum" }
-        if ($script:started.Count -gt 0) { $keys += "K = hepsini kapat" }
-        $running = if ($keys) { " · " + ($keys -join " · ") } else { "" }
-        $prompt = if ($Again) { "  Seçim [1-$($modes.Count)$running · M = menü · clr = temizle · Q = çık]" } else { "  Seçim [1-$($modes.Count), Enter = 1, clr = temizle, Q = çık]" }
-        $answer = Read-Host $prompt
+        $keys = @(, @("1-$($modes.Count)", "Menüdeki işlemlerden biri"))
+        if (-not $Again) { $keys += , @("Enter", "1'i aç") }
+        if ($script:launchParts) { $keys += , @("S", "Açılanlar çalışıyor mu, bak") }
+        if ($script:started.Count -gt 0) { $keys += , @("K", "Açılan sekmeleri kapat") }
+        if ($Again) { $keys += , @("M", "Menüyü yeniden göster") }
+        $keys += @(@("C", "Ekranı temizle"), @("Q", "Çık"))
+        Write-Question "Ne yapılsın?" $keys
+        $answer = Read-Answer
         if ($null -eq $answer) { if ($Again) { return $null } else { exit 1 } }
-        $answer = $answer.Trim()
         if ($answer -ieq "q") { return $null }
-        # clr / cls / clear: a clean screen with the menu on it.
-        if ($answer -in $clearWords) { Clear-Screen; Show-Menu; continue }
+        # C (or clr / cls / clear): a clean screen with the menu on it.
+        if ($answer -ieq "c" -or $answer -in $clearWords) { Clear-Screen; Show-Menu; continue }
         if ($script:launchParts -and $answer -in "s", "durum") { Show-Status $script:launchParts; Write-Host ""; continue }
         if ($script:started.Count -gt 0 -and $answer -in "k", "kapat") { Close-Started; Write-Host ""; continue }
         if ($Again -and ($answer -eq "" -or $answer -in "m", "menu", "menü")) { Show-Menu; continue }
         if ($answer -eq "") { $answer = "1" }
         $chosen = $modes.Keys | Where-Object { $modes[$_].Key -eq $answer }
         if ($chosen) { return $chosen }
-        Write-Host "  1 ile $($modes.Count) arasında bir sayı yazın." -ForegroundColor Yellow
+        Write-Host "  Yukarıdaki tuşlardan birini yazın." -ForegroundColor Yellow
     }
 }
 
@@ -253,7 +298,8 @@ function Confirm-Prod {
     Write-BoxBottom -Color Red
     Write-Host ""
 
-    if ((Read-Host "  Devam etmek için PROD yazın") -cne "PROD") {
+    Write-Host "  Devam etmek için PROD yazın. Vazgeçmek için Enter." -ForegroundColor White
+    if ((Read-Answer) -cne "PROD") {
         Write-Host ""
         Write-Host "  İptal edildi." -ForegroundColor Yellow
         Exit-Script 1
@@ -339,7 +385,7 @@ function Get-Leftovers {
             if ($parent.Name -eq "dotnet.exe" -and $parent.CommandLine -match '\b(watch|run|exec)\b') { $root = $parent } else { break }
         }
         $how = if ($root.ProcessId -ne $owner.ProcessId) { "dotnet watch" } else { $owner.Name -replace '\.exe$', '' }
-        & $add $root "$($server.What) · $how" $server.Port
+        & $add $root "$($server.What) ($how)" $server.Port
     }
 
     foreach ($p in $processes.Values) {
@@ -402,33 +448,30 @@ function Stop-Leftovers {
 
 # Gets the ports free, or says why not. What holds one is named and closing it is one answer away — never on its own,
 # since it may be work in progress. A server already on a port would make the new one fail in its tab, out of sight —
-# or, for a build, lock its files. Says whether they are free; -AllowSkip changes the question — Enter looks again, and
-# "S = go on without" gives up on the ports.
+# or, for a build, lock its files. Says whether they are free. $For says what needs them, $No what "no" means there.
 function Request-FreePorts {
-    param([int[]]$Ports, [switch]$AllowSkip)
+    param([int[]]$Ports, [string]$For = "Devam etmek", [string]$No = "Hayır, vazgeç")
     while ($true) {
         if (-not ($Ports | Where-Object { Test-Port $_ })) { return $true }
         $busy = @(Get-Leftovers | Where-Object { $_.Port -in $Ports })
         if ($busy.Count -eq 0) { return $true }
         Write-Host ""
         foreach ($item in $busy) {
-            Write-Parts "! ", "Yellow", "Port $($item.Port) kullanımda  ", "White", $item.What, "Yellow", "  PID $($item.Pid) · $($item.Age)", "DarkGray"
+            Write-Parts "! ", "Yellow", "Port $($item.Port) dolu: ", "White", $item.What, "Yellow", " çalışıyor", "White", "   ($($item.Age) önce açıldı, PID $($item.Pid))", "DarkGray"
         }
-        $question = if ($AllowSkip) { "  e = kapat · Enter = ben kapatırım, yeniden bakın · S = bakmadan geç" } else { "  Kapatılsın mı?  e = kapat · Enter = hayır" }
-        $answer = Read-Host $question
-        if ($null -eq $answer) { return $false }
-        switch ($answer.Trim().ToLowerInvariant()) {
-            "e" { Stop-Leftovers $busy; [void](Wait-Until { -not ($Ports | Where-Object { Test-Port $_ }) }) }
-            "s" { return $false }
-            default { if (-not $AllowSkip) { return $false } }
-        }
+        $answer = Read-Choice "$For için bunun kapanması gerekiyor. Kapatılsın mı?" @(
+            @("E", "Evet, kapat"),
+            @("Enter", $No))
+        if ($answer -ne "E") { return $false }
+        Stop-Leftovers $busy
+        [void](Wait-Until { -not ($Ports | Where-Object { Test-Port $_ }) })
     }
 }
 
 function Assert-PortsFree {
     param([int[]]$Ports)
     if (-not (Request-FreePorts $Ports)) {
-        Stop-WithError "Port boş değil — önce onu kapatın. Menüden 7, açık kalanların hepsini bulup kapatır."
+        Stop-WithError "Vazgeçildi: port boş değil. Açık kalanların hepsini menüden 7 bulup kapatır."
     }
 }
 
@@ -442,18 +485,28 @@ function Invoke-Cleanup {
         Exit-Script 0
     }
     Write-Host ""
+    Write-Host "  Açık kalanlar:" -ForegroundColor White
     for ($i = 0; $i -lt $found.Count; $i++) {
         $item = $found[$i]
-        $port = if ($item.Port) { ":$($item.Port)" } else { "" }
-        Write-Parts "$($i + 1)  ", "Cyan", $item.What.PadRight(32), "White", $port.PadRight(7), "Yellow", "PID $($item.Pid)  ·  $($item.Age)", "DarkGray"
+        $port = if ($item.Port) { "port $($item.Port)" } else { "" }
+        Write-Parts "  ", "Gray", " $($i + 1) ", $keyColor, "  $($item.What.PadRight(30))", "White", $port.PadRight(12), "Yellow", "$($item.Age) önce açıldı, PID $($item.Pid)", "DarkGray"
     }
-    Write-Host ""
-    $answer = Read-Host "  Kapatılsın mı?  e = hepsi · numara = biri (örn. 1,3) · Enter = hayır"
-    $chosen = @()
-    if ($null -ne $answer -and $answer.Trim() -ieq "e") { $chosen = $found }
-    elseif ($null -ne $answer -and $answer -match '^\s*\d{1,4}([,\s]+\d{1,4})*\s*$') {   # four digits: [int] must not overflow
-        $numbers = @($answer -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-        $chosen = @($numbers | Where-Object { $_ -ge 1 -and $_ -le $found.Count } | ForEach-Object { $found[$_ - 1] })
+    $example = if ($found.Count -gt 1) { "1,2" } else { "1" }
+    Write-Question "Hangileri kapatılsın?" @(
+        @("E", "Hepsi"),
+        @($example, "Yalnız yazdığınız numaralar"),
+        @("Enter", "Hiçbiri"))
+    $chosen = $null
+    while ($null -eq $chosen) {
+        $answer = Read-Answer
+        if ($null -eq $answer -or $answer -eq "") { $chosen = @() }
+        elseif ($answer -ieq "e") { $chosen = $found }
+        elseif ($answer -match '^\d{1,4}([,\s]+\d{1,4})*$') {   # four digits: [int] must not overflow
+            $numbers = @($answer -split '[,\s]+' | ForEach-Object { [int]$_ } | Sort-Object -Unique)
+            $chosen = @($numbers | Where-Object { $_ -ge 1 -and $_ -le $found.Count } | ForEach-Object { $found[$_ - 1] })
+            if ($chosen.Count -eq 0) { $chosen = $null }
+        }
+        if ($null -eq $chosen) { Write-Host "  E, Enter ya da listedeki numaralardan birini yazın." -ForegroundColor Yellow }
     }
     Write-Host ""
     if ($chosen.Count -eq 0) {
@@ -822,7 +875,7 @@ function Wait-Ready {
     $start = Get-Date
     $waiting = [System.Collections.ArrayList]@($Parts)
     $times = Get-ReadyTimes
-    $hint = if ($script:canCancel) { "   Esc = iptal" } else { "" }
+    $hint = if ($script:canCancel) { @("   ", "Gray", " Esc ", $keyColor, " iptal", "DarkGray") } else { @() }
     $live = $false
     while ($true) {
         foreach ($part in @($waiting)) {
@@ -840,7 +893,7 @@ function Wait-Ready {
         $expected = ($waiting | ForEach-Object { $times["$Mode|$($_.Name)"] } | Where-Object { $_ } | Measure-Object -Maximum).Maximum
         $line = @("› ", "Yellow", "$(($waiting | ForEach-Object { $_.Name }) -join ', ') bekleniyor", "White", "  $(Format-Took ((Get-Date) - $start))", "Yellow")
         if ($expected) { $line += " / ~$(Format-Took ([TimeSpan]::FromSeconds($expected)))", "DarkGray" }
-        Write-LiveLine ($line + $hint + "DarkGray")
+        Write-LiveLine ($line + $hint)
         $live = $true
         if (Wait-Tick) { Clear-LiveLine; return $true }
     }
@@ -895,18 +948,24 @@ function Show-ProdMigrationPlan {
     # What is applied is not shown or flagged; what is pending but not in the script was not reviewed, and is not applied.
     $notInScript = @($pending | Where-Object { -not $digest.Migrations.Contains($_.Name) })
     if ($notInScript.Count -gt 0) {
-        Stop-WithError (@("Şu migration'lar üretilen SQL'de yok, gözden geçirilemedi; uygulanmadı:") + ($notInScript | ForEach-Object { "  · $($_.Name)" }))
+        Stop-WithError (@("Şu migration'lar üretilen SQL'de yok, gözden geçirilemedi; uygulanmadı:") + ($notInScript | ForEach-Object { "  • $($_.Name)" }))
     }
     $flagged = @($digest.Flagged | Where-Object { $_.Migration -in $pending.Name })
 
     Write-Host ""
-    Write-BoxTop "PROD'a uygulanacak · $($pending.Count) migration" -Color Yellow
+    Write-BoxTop "PROD'a uygulanacak migration: $($pending.Count)" -Color Yellow
     Write-BoxRow -Border Yellow
     foreach ($migration in $pending) {
         $kinds = $digest.Migrations[$migration.Name]
-        $summary = if ($kinds -and $kinds.Count) { ($kinds.Keys | ForEach-Object { "$($kinds[$_]) $_" }) -join " · " } else { "veritabanında değişiklik yok" }
+        $items = if ($kinds -and $kinds.Count) { @($kinds.Keys | ForEach-Object { "$($kinds[$_]) $_" }) } else { @("veritabanında değişiklik yok") }
         Write-BoxRow -Border Yellow -Parts "• ", "Yellow", $migration.Name, "White"
-        Write-BoxRow -Border Yellow -Parts "  ", "Gray", $summary, "Gray"
+        # As many as fit the box on a line, the rest on the next one.
+        $line = ""
+        foreach ($item in $items) {
+            if ($line -and ("$line, $item,").Length -gt $boxWidth - 6) { Write-BoxRow -Border Yellow -Parts "  ", "Gray", "$line,", "Gray"; $line = "" }
+            $line = if ($line) { "$line, $item" } else { $item }
+        }
+        Write-BoxRow -Border Yellow -Parts "  ", "Gray", $line, "Gray"
     }
     Write-BoxRow -Border Yellow
     if ($flagged.Count -eq 0) {
@@ -916,14 +975,19 @@ function Show-ProdMigrationPlan {
         Write-BoxRow -Border Yellow -Parts "⚠ ", "Red", "Veri silebilecek adımlar — bunlara bakın:", "Red"
         foreach ($group in $flagged | Group-Object Migration, What) {
             $first = $group.Group[0]
-            Write-BoxRow -Border Yellow -Parts "  ", "Gray", "$($group.Count) $($first.What) · $($first.Migration)", "Red"
+            Write-BoxRow -Border Yellow -Parts "  ", "Gray", "$($first.Migration): $($group.Count) $($first.What)", "Red"
         }
     }
     Write-BoxRow -Border Yellow
     Write-BoxBottom -Color Yellow
     foreach ($danger in $flagged) { Write-Host "    $($danger.Sql)" -ForegroundColor DarkRed }
     Write-Step "SQL'in tamamı: $sqlPath"
-    Write-Step "Yayınla birlikteyse sıra: app_offline.htm → bu adım → yeni dosyalar → app_offline.htm'yi sil"
+    Write-Host ""
+    Write-Host "  Yeni sürümle birlikte uygulanacaksa sıra:" -ForegroundColor White
+    Write-Host "    1. app_offline.htm'yi siteye koy" -ForegroundColor Gray
+    Write-Host "    2. Migration'ları uygula" -ForegroundColor Gray
+    Write-Host "    3. Yeni dosyaları yükle" -ForegroundColor Gray
+    Write-Host "    4. app_offline.htm'yi siteden sil" -ForegroundColor Gray
     [pscustomobject]@{ Pending = $pending; Flagged = $flagged }
 }
 
@@ -936,7 +1000,7 @@ function Invoke-ProdMigrationApply {
         "Sitede app_offline.htm olmalı: eski kod çalışmasın",
         "PROD veritabanının yapısı değişecek", "Yukarıdaki migration'lar sırayla uygulanır")
     if ($Plan.Flagged.Count -gt 0) { $points += "İşaretli adımlar veri siler: geri dönüş yedekten olur" }
-    Confirm-Prod "DİKKAT · PROD MIGRATION" $points
+    Confirm-Prod "DİKKAT: PROD MIGRATION" $points
 
     Write-Host ""
     Invoke-ProdBackup
@@ -950,7 +1014,7 @@ function Invoke-ProdMigrationApply {
     }
 
     $left = @(Get-ProdMigrations | Where-Object Pending)
-    if ($left.Count -gt 0) { Stop-WithError (@("Uygulandı denildi ama hâlâ eksik görünenler var:") + ($left | ForEach-Object { "  · $($_.Name)" })) }
+    if ($left.Count -gt 0) { Stop-WithError (@("Uygulandı denildi ama hâlâ eksik görünenler var:") + ($left | ForEach-Object { "  • $($_.Name)" })) }
     Write-Host ""
     Write-Parts "✓ ", "Green", "PROD veritabanı güncel", "Green", ": ", "White", "$($pending.Count)", "Cyan", " migration uygulandı.", "White"
 }
@@ -1057,7 +1121,7 @@ function Wait-Publish {
     $seen = 0
     $tick = 0
     $shell = $null   # the publish tab's shell, once found: it is what tells that the tab is still there
-    $hint = if ($script:canCancel) { "   Esc = iptal" } else { "" }
+    $hint = if ($script:canCancel) { @("   ", "Gray", " Esc ", $keyColor, " iptal", "DarkGray") } else { @() }
     $end = $null
     while (-not $end) {
         $lines = @(Read-PublishStatus $StatusFile)   # @(): a single line would come back as a string, not an array
@@ -1076,7 +1140,7 @@ function Wait-Publish {
         }
         if ($end) { break }
         if ($current) {
-            Write-LiveLine "› ", "Yellow", "$($publishSteps[$current].Doing)…", "Yellow", "  $(Format-Took ((Get-Date) - $stepStarted))", "DarkGray", $hint, "DarkGray"
+            Write-LiveLine (@("› ", "Yellow", "$($publishSteps[$current].Doing)…", "Yellow", "  $(Format-Took ((Get-Date) - $stepStarted))", "DarkGray") + $hint)
         }
 
         # The tab stays open when the build is over, so a tab that is gone without a word was closed or crashed. Its shell is
@@ -1107,18 +1171,19 @@ function Invoke-PostPublishMigrations {
     Write-Host ""
     Write-Parts "› ", "DarkGray", "PROD", "Red", " veritabanında eksik migration var mı bakılıyor…", "White"
     # The look builds the backend into its bin, which a running backend holds (as in 4).
-    if (-not (Request-FreePorts @($apiPort) -AllowSkip)) {
-        Write-Step "Migration'a BAKILMADI — gerekirse menüden 4." -Mark "✗" -Color Yellow
+    if (-not (Request-FreePorts @($apiPort) -For "PROD migration'larına bakmak" -No "Hayır, bakmadan geç (sonra menüden 4)")) {
+        Write-Step "Migration'lara BAKILMADI. Gerekirse menüden 4." -Mark "✗" -Color Yellow
         return
     }
     $plan = Show-ProdMigrationPlan
     if (-not $plan) { return }
     Write-Host ""
     Write-LabeledPath "app_offline  " $OfflineFile "Yellow"
-    Write-Host ""
-    $answer = Read-Host "  app_offline.htm sitedeyse e yazın, migration'lar şimdi uygulansın · Enter = şimdi değil"
-    if ($null -ne $answer -and $answer.Trim() -ieq "e") { Invoke-ProdMigrationApply $plan }
-    else { Write-Step "Uygulanmadı — hazır olunca menüden 4." }
+    $answer = Read-Choice "Migration'lar şimdi PROD'a uygulansın mı?" @(
+        @("E", "Evet, uygula (app_offline.htm sitede olmalı)"),
+        @("Enter", "Hayır, şimdi değil (sonra menüden 4)"))
+    if ($answer -eq "E") { Invoke-ProdMigrationApply $plan }
+    else { Write-Step "Uygulanmadı. Hazır olunca menüden 4." }
 }
 
 # A package for PROD is built from this working tree as it stands, so whatever is uncommitted goes into it — other
@@ -1128,12 +1193,14 @@ function Confirm-CleanTree {
     $changes = @(git -C $PSScriptRoot status --porcelain 2>$null)
     if ($LASTEXITCODE -ne 0 -or $changes.Count -eq 0) { return }
     Write-Host ""
-    Write-Parts "! ", "Yellow", "Çalışma ağacında commit edilmemiş $($changes.Count) dosya var", "White", ": PROD paketine bunlar da girer.", "White"
+    Write-Parts "! ", "Yellow", "Commit edilmemiş $($changes.Count) dosya var. PROD paketine bunlar da girer:", "White"
     $changes | Select-Object -First 6 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
     if ($changes.Count -gt 6) { Write-Host "    … ve $($changes.Count - 6) dosya daha" -ForegroundColor DarkGray }
-    $answer = Read-Host "  Yine de PROD paketi hazırlansın mı?  e = hazırla · Enter = hayır"
-    if ($null -eq $answer -or $answer.Trim() -ne "e") {
-        Write-Step "Vazgeçildi — önce commit edin ya da yarım işlerin bitmesini bekleyin."
+    $answer = Read-Choice "PROD paketi yine de hazırlansın mı?" @(
+        @("E", "Evet, hazırla"),
+        @("Enter", "Hayır, vazgeç"))
+    if ($answer -ne "E") {
+        Write-Step "Vazgeçildi. Önce commit edin ya da yarım işlerin bitmesini bekleyin."
         Exit-Script 1
     }
 }
@@ -1182,7 +1249,7 @@ function Invoke-Publish {
         if (@(Find-TabShells $tabs).Count -gt 0) { Write-Step "Çıktının tamamı '$tab' sekmesinde." }
         Exit-Script 1
     }
-    Write-Parts "✓ ", "Green", "Yayın paketi hazır", "Green", " · ", "DarkGray", $result.Took, "Cyan"
+    Write-Parts "✓ ", "Green", "Yayın paketi hazır", "Green", "  $($result.Took)", "Cyan"
     Write-LabeledPath "Paket        " $result.Folder "Cyan"
     Write-LabeledPath "app_offline  " $result.Offline "Yellow"
     Write-Parts "                 siteye ilk bu konur, en son silinir; paketin içinde değil.", "DarkYellow"
@@ -1201,7 +1268,7 @@ function Invoke-Launch {
     $prod = $Mode -eq "Prod"
     Assert-PortsFree @($apiPort, $webPort)
     if ($prod) {
-        Confirm-Prod "DİKKAT · PROD" @(
+        Confirm-Prod "DİKKAT: PROD" @(
             "PROD veritabanı: gerçek müşterilerin verisi",
             "'Gerçek fatura' açık: buradan kesilen fatura gerçektir",
             "Arka plan işleri prod sunucusunda kalır, burada çalışmaz"
@@ -1210,7 +1277,7 @@ function Invoke-Launch {
         $pending = @(Get-ProdMigrations | Where-Object Pending)
         if ($pending.Count -gt 0) {
             Stop-WithError (@("PROD veritabanında eksik migration var; Production açılışta uygulamaz:") +
-                ($pending | ForEach-Object { "  · $($_.Name)" }) + @("Önce menüden 4 ile uyhandeın, sonra tekrar açın."))
+                ($pending | ForEach-Object { "  • $($_.Name)" }) + @("Önce menüden 4 ile uyhandeın, sonra tekrar açın."))
         }
         Write-Step "PROD veritabanında eksik migration yok." -Mark "✓" -Color Green
     }
@@ -1232,7 +1299,7 @@ function Invoke-Launch {
         $backendSetup += "`$env:OTEL_EXPORTER_OTLP_ENDPOINT = 'http://localhost:4318'"
     }
 
-    $apiTab = if ($prod) { "WebApi · PROD" } else { "WebApi" }
+    $apiTab = if ($prod) { "WebApi (PROD)" } else { "WebApi" }
     $apiRun = if ($prod) { "dotnet run --no-build --no-launch-profile" } else { "dotnet watch" }
     if ($prod) {
         $backendSetup += $prodEnvironment.Keys | ForEach-Object { "`$env:$_ = '$($prodEnvironment[$_])'" }
@@ -1246,7 +1313,7 @@ function Invoke-Launch {
         $parts += [pscustomobject]@{ Name = "Tünel"; Where = "https://frontend.kuyumsmart.com"; Tab = "Cloudflare Tunnel"; Ready = { Test-Tunnel } }
     }
 
-    $environmentLine = if ($prod) { "Production · PROD veritabanı" } else { "Development · test veritabanı" }
+    $environmentLine = if ($prod) { "Production, PROD veritabanı" } else { "Development, test veritabanı" }
 
     # Esc ends the wait and closes what this run opened — only that, not tabs of an earlier run. Ctrl+C does the same, from
     # the first tab on: a tab left starting unseen would hold ports 5122/4201. $cancelled stays $null when the wait is
@@ -1263,7 +1330,7 @@ function Invoke-Launch {
         }
 
         Write-Host ""
-        Write-BoxTop "KuyumSmart · $(Get-FullTitle $Mode)" -Color $m.Color
+        Write-BoxTop "KuyumSmart — $(Get-FullTitle $Mode)" -Color $m.Color
         Write-BoxRow -Border $m.Color
         Write-BoxRow -Border $m.Color -Parts "Ortam     ", "Gray", $environmentLine, $(if ($prod) { "Red" } else { "Cyan" })
         Write-BoxRow -Border $m.Color -Parts "Frontend  ", "Gray", "http://localhost:$webPort", "White"
@@ -1303,11 +1370,11 @@ function Invoke-Launch {
         return
     }
     while ($true) {
-        $answer = Read-Host "  K = hepsini kapat · clr = temizle · Enter = durum"
+        Write-Question "Ne yapılsın?" @(@("Enter", "Açılanlar çalışıyor mu, bak"), @("K", "Açılan sekmeleri kapat"), @("C", "Ekranı temizle"))
+        $answer = Read-Answer
         if ($null -eq $answer) { return }
-        $answer = $answer.Trim()
         if ($answer -in "k", "kapat") { Close-Started; return }
-        if ($answer -in $clearWords) { Clear-Screen }
+        if ($answer -ieq "c" -or $answer -in $clearWords) { Clear-Screen }
         Show-Status $parts
     }
 }
@@ -1327,7 +1394,7 @@ do {
         $Mode = $choice
     }
     $m = $modes[$Mode]
-    $Host.UI.RawUI.WindowTitle = "KuyumSmart · $(Get-FullTitle $Mode)"
+    $Host.UI.RawUI.WindowTitle = "KuyumSmart — $(Get-FullTitle $Mode)"
     try {
         if ($Mode -eq "Migrate") { Invoke-ProdMigration }
         elseif ($Mode -eq "Cleanup") { Invoke-Cleanup }
