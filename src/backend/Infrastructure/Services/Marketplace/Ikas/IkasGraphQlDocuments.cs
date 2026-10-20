@@ -174,6 +174,7 @@ internal static class IkasGraphQlDocuments
               id
               orderNumber
               orderedAt
+              paidAt
               cancelledAt
               status
               orderPaymentStatus

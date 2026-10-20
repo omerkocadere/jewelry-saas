@@ -98,6 +98,7 @@ internal static class IkasOrderMapper
             detail.Id,
             detail.OrderNumber,
             detail.OrderedAt,
+            Instant(order.PaidAt),
             detail.CancelledAt,
             detail.Status,
             detail.PaymentStatus,

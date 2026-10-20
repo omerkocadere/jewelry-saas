@@ -74,12 +74,14 @@ internal static class InvoicingTestData
         string currency = "TRY",
         IkasAddressDto? billing = null,
         IReadOnlyList<IkasPaymentDto>? payments = null,
-        DateTimeOffset? orderedAt = null
+        DateTimeOffset? orderedAt = null,
+        DateTimeOffset? paidAt = null
     ) =>
         new(
             id,
             "1001",
             orderedAt ?? Now.AddHours(-1),
+            paidAt,
             cancelledAt,
             status,
             paymentStatus,

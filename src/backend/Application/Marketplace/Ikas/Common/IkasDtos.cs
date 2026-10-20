@@ -240,11 +240,16 @@ public sealed record IkasInvoiceFile(byte[] Content, string FileName);
 /// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products,
 /// and say whether ikas cancelled or refunded any of them.
 /// </remarks>
+/// <param name="PaidAt">
+/// When ikas saw the payment complete — set for one taken after the order (a transfer, a payment on delivery), empty for a
+/// card paid at checkout (Sun Jewel, 2026-10-20: 21 paid card orders without it, every paid transfer with it).
+/// </param>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas — an invoice cut elsewhere, when we did not write it.</param>
 public sealed record IkasInvoiceSource(
     string Id,
     string OrderNumber,
     DateTimeOffset OrderedAt,
+    DateTimeOffset? PaidAt,
     DateTimeOffset? CancelledAt,
     string Status,
     string? PaymentStatus,
