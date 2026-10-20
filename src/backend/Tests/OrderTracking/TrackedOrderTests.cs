@@ -25,14 +25,14 @@ public class TrackedOrderTests
     private static ChannelOrder Channel(
         TrackedOrderStatus status = TrackedOrderStatus.Open,
         string? tracking = null,
-        params OrderLineDraft[] lines
+        OrderLineDraft[]? lines = null
     ) =>
         new(
             "o-1",
             "1001",
             Now.AddDays(-2),
             new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
-            lines.Length > 0 ? lines : [Draft("l-1")],
+            lines is { Length: > 0 } ? lines : [Draft("l-1")],
             0m,
             1859m,
             OrderPaymentMethod.CardOnDelivery,
@@ -76,7 +76,7 @@ public class TrackedOrderTests
         );
 
         var changed = order.ApplyChannel(
-            Channel(TrackedOrderStatus.Shipped, "815962074690", Draft("l-1", size: "60 cm")),
+            Channel(TrackedOrderStatus.Shipped, "815962074690", [Draft("l-1", size: "60 cm")]),
             Now
         );
 

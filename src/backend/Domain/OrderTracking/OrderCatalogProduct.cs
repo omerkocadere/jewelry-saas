@@ -113,7 +113,7 @@ public sealed class OrderCatalogProduct : BaseAuditableEntity<int>, ITenantEntit
 /// <summary>A product's membership of a group — a product can sit in several ("Eş" and "Aile" both).</summary>
 public sealed class OrderCatalogProductGroup
 {
-    public int ProductId { get; private set; }
+    public int ProductId { get; init; }
 
     public int GroupId { get; private set; }
 

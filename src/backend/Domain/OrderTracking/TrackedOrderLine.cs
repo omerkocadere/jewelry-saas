@@ -51,7 +51,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>
     public const int AttributeMaxLength = 200;
     public const int PersonalizationMaxLength = 500;
 
-    public int TrackedOrderId { get; private set; }
+    public int TrackedOrderId { get; init; }
 
     public int? CatalogProductId { get; private set; }
 
@@ -126,8 +126,11 @@ public sealed class TrackedOrderLine : BaseEntity<int>
     internal void LinkCatalog(int catalogProductId) => CatalogProductId = catalogProductId;
 
     /// <summary>Trimmed, clipped to its column — a web order's text is the customer's, of any length.</summary>
-    private static string? Clean(string? value, int maxLength) =>
-        string.IsNullOrWhiteSpace(value) ? null
-        : value.Trim() is var trimmed && trimmed.Length > maxLength ? trimmed[..maxLength]
-        : value.Trim();
+    private static string? Clean(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var trimmed = value.Trim();
+        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
+    }
 }

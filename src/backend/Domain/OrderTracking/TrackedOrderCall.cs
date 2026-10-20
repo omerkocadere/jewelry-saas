@@ -6,7 +6,7 @@ public sealed class TrackedOrderCall : BaseAuditableEntity<int>
 {
     public const int NoteMaxLength = 1000;
 
-    public int TrackedOrderId { get; private set; }
+    public int TrackedOrderId { get; init; }
 
     public DateTimeOffset CalledAt { get; private set; }
 

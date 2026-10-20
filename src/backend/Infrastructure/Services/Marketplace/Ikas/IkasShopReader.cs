@@ -66,8 +66,11 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             .ToDictionary(set => set.Id, set => set.Prompt!);
 
         var products = new List<IkasCatalogProduct>();
-        for (var page = 1; ; page++)
+        var page = 0;
+        bool anotherPage;
+        do
         {
+            page++;
             var result = await api.QueryAsync<ListProductData>(
                 credentials,
                 IkasShopDocuments.ListProducts,
@@ -82,9 +85,8 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             products.AddRange(read.Select(p => ToProduct(p, prompts)));
 
             var total = result.Value.ListProduct?.Count ?? 0;
-            if (read.Count < PageLimit || products.Count >= total)
-                break;
-        }
+            anotherPage = read.Count >= PageLimit && products.Count < total;
+        } while (anotherPage);
 
         return products;
     }
@@ -96,8 +98,11 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
     )
     {
         var orders = new List<IkasTrackedOrder>();
-        for (var page = 1; ; page++)
+        var page = 0;
+        bool anotherPage;
+        do
         {
+            page++;
             var result = await api.QueryAsync<ListTrackedOrderData>(
                 credentials,
                 IkasShopDocuments.ListTrackedOrders,
@@ -117,9 +122,8 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             orders.AddRange(read.Select(ToOrder));
 
             var total = result.Value.ListOrder?.Count ?? 0;
-            if (read.Count < PageLimit || orders.Count >= total)
-                break;
-        }
+            anotherPage = read.Count >= PageLimit && orders.Count < total;
+        } while (anotherPage);
 
         // A page boundary can move while the pages are read (an order changing mid-read); the same order is taken once.
         return orders.DistinctBy(o => o.Id).ToList();

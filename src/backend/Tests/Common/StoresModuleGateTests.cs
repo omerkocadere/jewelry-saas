@@ -22,7 +22,7 @@ namespace KuyumSmart.Tests.Common;
 public class StoresModuleGateTests
 {
     /// <summary>Stands in for every handler: the only way to this is to have got past the gate.</summary>
-    private sealed class ReachedTheHandler : Exception;
+    public sealed class ReachedTheHandlerException : Exception;
 
     /// <summary>What Kestrel tells the binder; a bare <see cref="DefaultHttpContext"/> says nothing, so the body is "not provided".</summary>
     private sealed class ABodyIsComing : IHttpRequestBodyDetectionFeature
@@ -32,7 +32,7 @@ public class StoresModuleGateTests
 
     public class SenderThatMarksTheHandler : DispatchProxy
     {
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => throw new ReachedTheHandler();
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => throw new ReachedTheHandlerException();
     }
 
     private static async Task<(int Status, bool ReachedTheHandler, string Said)> Send(
@@ -81,7 +81,7 @@ public class StoresModuleGateTests
             var said = await new StreamReader(http.Response.Body).ReadToEndAsync();
             return (http.Response.StatusCode, false, said);
         }
-        catch (ReachedTheHandler)
+        catch (ReachedTheHandlerException)
         {
             return (0, true, string.Empty);
         }

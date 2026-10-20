@@ -37,7 +37,7 @@ public class StockPurchaseValidationTests
 
     private static TestValidationResult<RecordStockPurchaseCommand> Validate(
         DateTimeOffset? occurredAt,
-        params StockPurchaseLineInput[] lines
+        StockPurchaseLineInput[] lines
     ) =>
         new RecordStockPurchaseCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now)).TestValidate(
             new RecordStockPurchaseCommand(1, 1, lines, occurredAt, Notes: null)
@@ -46,7 +46,7 @@ public class StockPurchaseValidationTests
     [Fact]
     public void ADeliveryDatedTomorrow_IsRefusedOnTheDate()
     {
-        Validate(Now.AddDays(1), ALine)
+        Validate(Now.AddDays(1), [ALine])
             .ShouldHaveValidationErrorFor(x => x.OccurredAt)
             .WithErrorMessage("StockPurchase.OccurredAt.InFuture");
     }
@@ -58,8 +58,8 @@ public class StockPurchaseValidationTests
     [InlineData(1)]
     public void ADeliveryDatedNowOrBefore_IsTaken(int minutesFromNow)
     {
-        Validate(Now.AddMinutes(minutesFromNow), ALine).ShouldNotHaveValidationErrorFor(x => x.OccurredAt);
-        Validate(null, ALine).ShouldNotHaveValidationErrorFor(x => x.OccurredAt);
+        Validate(Now.AddMinutes(minutesFromNow), [ALine]).ShouldNotHaveValidationErrorFor(x => x.OccurredAt);
+        Validate(null, [ALine]).ShouldNotHaveValidationErrorFor(x => x.OccurredAt);
     }
 
     [Fact]

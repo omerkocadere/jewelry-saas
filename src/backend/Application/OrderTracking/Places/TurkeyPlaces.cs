@@ -25,7 +25,7 @@ public static class TurkeyPlaces
     private static readonly Lazy<Catalogue> Data = new(Load);
 
     /// <summary>Every province, alphabetically as Turkish sorts them, each with its districts likewise.</summary>
-    public static IReadOnlyList<TurkeyCity> Cities => Data.Value.Cities;
+    public static IReadOnlyList<TurkeyCity> Cities => Data.Value.All;
 
     /// <summary>The province by any spelling, in the list's own.</summary>
     public static string? FindCity(string? name) =>
@@ -75,7 +75,7 @@ public static class TurkeyPlaces
     private sealed record PlaceRow(string City, List<string> Districts);
 
     private sealed record Catalogue(
-        IReadOnlyList<TurkeyCity> Cities,
+        IReadOnlyList<TurkeyCity> All,
         Dictionary<string, string> CityByKey,
         Dictionary<string, Dictionary<string, string>> DistrictsByCity,
         Dictionary<string, IReadOnlyList<string>> CitiesByDistrictKey

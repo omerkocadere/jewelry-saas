@@ -306,13 +306,20 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
         SetShipment(shipment);
-        Status =
-            shipment.DeliveredAt is not null ? TrackedOrderStatus.Delivered
-            : shipment.ShippedAt is not null || shipment.TrackingNumber is not null ? TrackedOrderStatus.Shipped
-            : TrackedOrderStatus.Open;
+        Status = StatusOf(shipment);
         Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
         RefreshSearchKey();
         return Result.Success();
+    }
+
+    /// <summary>Where a typed order stands, from what the carrier reports of its parcel.</summary>
+    private static TrackedOrderStatus StatusOf(OrderShipment shipment)
+    {
+        if (shipment.DeliveredAt is not null)
+            return TrackedOrderStatus.Delivered;
+        return shipment.ShippedAt is not null || shipment.TrackingNumber is not null
+            ? TrackedOrderStatus.Shipped
+            : TrackedOrderStatus.Open;
     }
 
     /// <summary>Cancels an order the shop typed. A web order is cancelled in the web shop, and the sync brings it here.</summary>
@@ -468,8 +475,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         phone.StartsWith("+90", StringComparison.Ordinal) && phone.Length > 3 ? "0" + phone[3..] : null;
 
     /// <summary>Trimmed, clipped to its column — a web order's text is the customer's, of any length.</summary>
-    private static string? Clean(string? value, int maxLength) =>
-        string.IsNullOrWhiteSpace(value) ? null
-        : value.Trim() is var trimmed && trimmed.Length > maxLength ? trimmed[..maxLength]
-        : value.Trim();
+    private static string? Clean(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var trimmed = value.Trim();
+        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
+    }
 }

@@ -37,7 +37,7 @@ public class IkasOrderTranslatorTests
         string? paymentType = "CASH_ON_DELIVERY",
         string? tracking = null,
         DateTimeOffset? deliveredAt = null,
-        params IkasTrackedLine[] lines
+        IkasTrackedLine[]? lines = null
     ) =>
         new(
             "o-1",
@@ -62,7 +62,7 @@ public class IkasOrderTranslatorTests
             tracking,
             TrackingLink: null,
             ShippedAt: null,
-            lines.Length > 0
+            lines is { Length: > 0 }
                 ? lines
                 :
                 [

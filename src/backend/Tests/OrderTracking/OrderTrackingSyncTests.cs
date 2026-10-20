@@ -257,7 +257,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         store.Orders[0] = WebOrder("a", Now.AddDays(-2), size: "70 cm", tracking: "815962074690");
         await using (var db = JobContext())
-            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, bus).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var updated = await read.TrackedOrders.Include(o => o.Lines).SingleAsync();

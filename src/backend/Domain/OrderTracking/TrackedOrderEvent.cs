@@ -9,7 +9,7 @@ public sealed class TrackedOrderEvent : BaseAuditableEntity<int>
 {
     public const int DetailMaxLength = 500;
 
-    public int TrackedOrderId { get; private set; }
+    public int TrackedOrderId { get; init; }
 
     public TrackedOrderEventKind Kind { get; private set; }
 
@@ -24,9 +24,14 @@ public sealed class TrackedOrderEvent : BaseAuditableEntity<int>
         {
             Kind = kind,
             At = at,
-            Detail =
-                string.IsNullOrWhiteSpace(detail) ? null
-                : detail.Length > DetailMaxLength ? detail[..DetailMaxLength]
-                : detail,
+            Detail = Fit(detail),
         };
+
+    /// <summary>Clipped to its column; a blank one is no detail.</summary>
+    private static string? Fit(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail))
+            return null;
+        return detail.Length > DetailMaxLength ? detail[..DetailMaxLength] : detail;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -129,10 +130,10 @@ public static partial class AddressParser
         var districtHits = new List<(int Start, int End, string Key, int WordIndex)>();
         for (var i = 0; i < words.Count; i++)
         {
-            var key = string.Empty;
+            var run = new StringBuilder();
             for (var n = 1; n <= MaxPlaceWords && i + n <= words.Count; n++)
             {
-                key += words[i + n - 1].Key;
+                var key = run.Append(words[i + n - 1].Key).ToString();
                 var start = words[i].Index;
                 var end = words[i + n - 1].Index + words[i + n - 1].Length;
                 if (TurkeyPlaces.FindCity(key) is { } named)
