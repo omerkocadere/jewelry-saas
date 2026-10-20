@@ -1375,6 +1375,46 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task AHeldOrder_MayBeMarkedInvoicedElsewhere_AndTakenBack_HeldAsItWas()
+    {
+        var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        await TurnAsync(shop, new FakeIkas(Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1))));
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var row = await db.Invoices.SingleAsync();
+            row.Defer();
+            await db.SaveChangesAsync();
+        }
+
+        // Held, the order still has no invoice: the owner cut one elsewhere and says so, as the drawer offers.
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var ikas = new FakeIkas();
+            var marked = await new MarkOrderInvoicedElsewhereCommandHandler(
+                Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
+                db,
+                shop
+            ).Handle(new MarkOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
+
+            Assert.True(marked.IsSuccess, marked.IsFailure ? marked.Error.Code : null);
+            Assert.Equal(InvoiceStatus.InvoicedElsewhere, marked.Value.Status);
+        }
+
+        // Pressed by mistake: taken back, it is held again — not put back on the list it was taken off.
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var ikas = new FakeIkas(Order("dollars", currency: "USD", orderedAt: Now.AddHours(-1)));
+            var undone = await new UndoOrderInvoicedElsewhereCommandHandler(
+                Orders(Issuer(db, new FakePayFlex(), ikas), db, ikas),
+                db,
+                shop
+            ).Handle(new UndoOrderInvoicedElsewhereCommand("dollars"), CancellationToken.None);
+
+            Assert.Equal(InvoiceStatus.Deferred, undone.Value.Status);
+        }
+    }
+
+    [RequiresDockerFact]
     public async Task AHeldOrder_IsIssuedByHand_AndARefusalPutsItBackOnTheList()
     {
         // Held, the order is off the list, but nothing about the row says it was settled: the owner's own button issues it.

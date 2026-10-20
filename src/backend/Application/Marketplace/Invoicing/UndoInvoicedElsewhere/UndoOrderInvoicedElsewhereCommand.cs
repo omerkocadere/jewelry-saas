@@ -5,8 +5,8 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Marketplace.Invoicing.UndoInvoicedElsewhere;
 
 /// <summary>
-/// The owner marked an order as invoiced elsewhere by mistake: it goes back on the list of orders left without an
-/// invoice, refused or unissuable as it was, and can be invoiced from here again — by the owner, and a refused one whose
+/// The owner marked an order as invoiced elsewhere by mistake: it goes back to what it was — on the list of orders left
+/// without an invoice, refused or unissuable, or held — and can be invoiced from here again — by the owner, and a refused one whose
 /// fault was the account's also by the automatic run (InvoiceAutoIssueRun's candidates), which is why the screen asks
 /// first. Refused while ikas records an invoice on the order: it was invoiced, and back on the list it would read as
 /// one that was not.
