@@ -11,7 +11,7 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IkasOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/ikas-order-drawer';
+import { IkasOrderDrawer } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
 import { InvoiceList } from './invoice-list';
 
 const NO_INVOICES = {

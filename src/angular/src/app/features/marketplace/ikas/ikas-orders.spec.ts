@@ -17,7 +17,7 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
+import type { OrderInvoiceMove } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
 import { IkasOrders } from './ikas-orders';
 
 const CONNECTED: IkasConnectionDto = {

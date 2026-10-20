@@ -30,8 +30,8 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { IkasOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/ikas-order-drawer';
-import { linkedOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/linked-order-drawer';
+import { IkasOrderDrawer } from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from '@shared/marketplace/ikas-order-drawer/linked-order-drawer';
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {

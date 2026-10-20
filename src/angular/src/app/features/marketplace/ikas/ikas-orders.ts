@@ -66,9 +66,16 @@ import {
   notLiveSeverity,
   type InvoiceTag,
 } from '@shared/invoicing/invoice-labels';
-import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
-import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
-import { linkedOrderDrawer } from './ikas-order-drawer/linked-order-drawer';
+import {
+  IKAS_PACKAGE_STATUSES,
+  orderTags,
+  type IkasOrderTags,
+} from '@shared/marketplace/ikas-labels';
+import {
+  IkasOrderDrawer,
+  type OrderInvoiceMove,
+} from '@shared/marketplace/ikas-order-drawer/ikas-order-drawer';
+import { linkedOrderDrawer } from '@shared/marketplace/ikas-order-drawer/linked-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
 import { ClosedInvoices } from './closed-invoices/closed-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
