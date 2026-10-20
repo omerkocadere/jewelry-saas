@@ -9,8 +9,8 @@ namespace KuyumSmart.Application.Invoicing.GetInvoices;
 /// </summary>
 /// <remarks>
 /// Not cacheable: an invoice that was just issued, or that PayFlex just refused, is what the owner opens this list to
-/// see. There is no search box — an invoice is found by its source, and the source's own screen is where its number is
-/// searched; a prefix search over these two number columns would need an index this table has no other use for.
+/// see. <see cref="QueryParamsBase.SearchTerm"/> is the end of the invoice's own number (<see cref="InvoiceNumberSearch"/>);
+/// a sale's number is searched on the sale's own screen.
 /// </remarks>
 public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<InvoiceListItemDto>>, ITenantScoped
 {
@@ -75,6 +75,7 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
             )
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)
+            .WithNumberEndingWith(request.SearchTerm)
             .OrderByDescending(i => i.AttemptedAt)
             .ThenByDescending(i => i.Id)
             .Select(i => new InvoiceListItemDto(

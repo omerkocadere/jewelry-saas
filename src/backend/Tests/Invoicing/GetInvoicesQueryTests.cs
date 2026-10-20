@@ -191,7 +191,13 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await SeedAsync(Claim("o-archive", 1_000m));
         await SeedAsync(
-            Invoice.Unissuable(Order("o-unissuable"), InvoicingMode.Simulation, InvoiceOrigin.Automatic, InvoicingErrors.NothingToInvoice, Now),
+            Invoice.Unissuable(
+                Order("o-unissuable"),
+                InvoicingMode.Simulation,
+                InvoiceOrigin.Automatic,
+                InvoicingErrors.NothingToInvoice,
+                Now
+            ),
             issue: false
         );
 
@@ -210,6 +216,35 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// The search box finds an invoice by the end of its number — the digits a jeweler reads off the paper, or the whole
+    /// number pasted, in any case. Its start is the shop's prefix and the year, shared by every invoice, so it finds none.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSearchFindsAnInvoiceByTheEndOfItsNumber()
+    {
+        foreach (var (order, number) in new[] { ("o-9", "SUO2026000000009"), ("o-19", "SUO2026000000019") })
+        {
+            var invoice = Claim(order, 1_000m, InvoicingMode.PayFlexLive);
+            await SeedAsync(invoice, issue: false);
+
+            await using var db = fixture.CreateContext();
+            db.Attach(invoice);
+            invoice.MarkIssued(Now, number, viewUrl: null);
+            await db.SaveChangesAsync();
+        }
+        await SeedAsync(Claim("o-pending", 2_000m, InvoicingMode.PayFlexLive), issue: false);
+
+        async Task<string[]> Search(string term) =>
+            [.. (await ReadAsync(new GetInvoicesQuery { SearchTerm = term })).Select(r => r.SourceNumber).Order()];
+
+        Assert.Equal(["o-9"], await Search("0009"));
+        Assert.Equal(["o-19", "o-9"], await Search("9"));
+        Assert.Equal(["o-19"], await Search(" suo2026000000019 "));
+        Assert.Empty(await Search("SUO2026"));
+        Assert.Equal(3, (await ReadAsync()).Count);
+    }
+
+    /// <summary>
     /// A day is the shop's, in Istanbul (UTC+3): the automatic run claims online orders' invoices around the clock, and
     /// one claimed at half past midnight belongs to the day the list prints it under, not to the UTC day before.
     /// </summary>
@@ -223,8 +258,12 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         await SeedAsync(Claim("o-29th-late", 2_000m, at: lateEvening));
         await SeedAsync(Claim("o-30th", 3_000m, at: lateEvening.AddHours(1)));
 
-        var the29th = await ReadAsync(new GetInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) });
-        var the30th = await ReadAsync(new GetInvoicesQuery { From = new DateOnly(2026, 9, 30), To = new DateOnly(2026, 9, 30) });
+        var the29th = await ReadAsync(
+            new GetInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) }
+        );
+        var the30th = await ReadAsync(
+            new GetInvoicesQuery { From = new DateOnly(2026, 9, 30), To = new DateOnly(2026, 9, 30) }
+        );
 
         Assert.Equal(["o-29th-late", "o-29th-early"], the29th.Select(r => r.SourceNumber));
         Assert.Equal(["o-30th"], the30th.Select(r => r.SourceNumber));

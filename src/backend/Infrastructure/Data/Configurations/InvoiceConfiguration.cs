@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -37,7 +38,14 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 
         builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
         builder.Property(i => i.SourceNumber).HasMaxLength(64);
-        builder.Property(i => i.InvoiceNumber).HasMaxLength(32);
+        builder.Property(i => i.InvoiceNumber).HasMaxLength(Invoice.InvoiceNumberMaxLength);
+
+        // The number reversed, for the Faturalar search box: an ending typed there is a prefix of this (InvoiceNumberSearch).
+        // Stored, so the index below holds it; a shadow property, because nothing but that search ever reads it.
+        builder
+            .Property<string>(InvoiceNumberSearch.ReversedNumberColumn)
+            .HasMaxLength(Invoice.InvoiceNumberMaxLength)
+            .HasComputedColumnSql("REVERSE([InvoiceNumber])", stored: true);
         builder.Property(i => i.ViewUrl).HasMaxLength(1000);
         builder.Property(i => i.ErrorCode).HasMaxLength(Invoice.ErrorCodeMaxLength);
         builder.Property(i => i.ErrorMessage).HasMaxLength(Invoice.ErrorMessageMaxLength);
@@ -145,6 +153,11 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 
         // The order number typed into the search box of the two tabs above: a prefix match (LIKE 'term%') this can answer.
         builder.HasIndex(i => new { i.TenantId, i.SourceNumber });
+
+        // The invoice number typed into the Faturalar search box — its ending, a prefix of the reversed column. Not
+        // filtered to numbered rows: SQL Server refuses a computed column in an index's filter, and one on InvoiceNumber
+        // would not be used, since the search's predicate names only the reversed column.
+        builder.HasIndex(nameof(Invoice.TenantId), InvoiceNumberSearch.ReversedNumberColumn);
 
         // What the shop invoiced over a period — the dashboard's count and total (GetInvoicePulseQuery). Covering,
         // so the read never visits the row: an invoice's row carries its items and both parties as JSON, and a range

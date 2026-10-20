@@ -23,6 +23,9 @@ import { labelledOptions } from '@shared/utils/labelled-options';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
@@ -46,6 +49,9 @@ interface InvoiceRow {
  *
  * <p>Cards on a phone, a table on a desk — the viewport decides, like the fiş list. The period is the
  * list's tab and not a filter: out of {@link criteria}, so a tap asks at once and "clear" leaves it.</p>
+ *
+ * <p>The number search and the kind sit in the panel's header, in reach while it is folded: they are
+ * what an owner looking for one invoice reaches for first. The rest opens with the panel.</p>
  */
 @Component({
   selector: 'app-invoice-list',
@@ -56,9 +62,12 @@ interface InvoiceRow {
     EmptyState,
     FilterPanel,
     FloatLabel,
+    IconField,
     IkasOrderDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
+    InputIcon,
+    InputText,
     LoadError,
     PageHeader,
     Select,
@@ -83,6 +92,8 @@ export class InvoiceList {
   // A factory, not a constant: `clear` hands its result straight to the model.
   private static defaults() {
     return {
+      /** The end of the invoice's number — its last digits are enough (InvoiceNumberSearch on the server). */
+      search: '',
       status: null as InvoiceStatus | null,
       source: null as InvoiceSourceKind | null,
       kind: null as InvoiceKind | null,
@@ -131,9 +142,11 @@ export class InvoiceList {
     labelledOptions(this.t, ['SaleDocument', 'ChannelOrder'] as const, 'invoices.source'),
   );
 
-  protected readonly kindOptions = computed(() =>
-    labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
-  );
+  /** "Tümü" first, as null: the way back to both, since the header's picker has no clear button. */
+  protected readonly kindOptions = computed(() => [
+    { value: null, label: this.t('invoices.allKinds') },
+    ...labelledOptions(this.t, ['EArchive', 'EInvoice'] as const, 'invoicing.kind'),
+  ]);
 
   constructor() {
     // Accumulate only on the phone: the cards scroll, the desk table pages.
@@ -144,6 +157,7 @@ export class InvoiceList {
         clear: () => this.criteria.set(InvoiceList.defaults()),
         params: (f, page): GetInvoicesParams => ({
           ...page,
+          SearchTerm: f.search,
           Status: f.status ?? undefined,
           Source: f.source ?? undefined,
           Kind: f.kind ?? undefined,

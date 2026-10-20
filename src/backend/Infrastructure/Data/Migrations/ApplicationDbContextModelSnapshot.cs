@@ -2037,6 +2037,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("InvoiceNumberReversed")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasComputedColumnSql("REVERSE([InvoiceNumber])", true);
+
                     b.Property<DateTimeOffset?>("IssuedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2193,6 +2199,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SaleDocumentId");
+
+                    b.HasIndex("TenantId", "InvoiceNumberReversed");
 
                     b.HasIndex("TenantId", "IssuedAt")
                         .HasFilter("[IssuedAt] IS NOT NULL");

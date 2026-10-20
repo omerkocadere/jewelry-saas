@@ -28,5 +28,11 @@ public sealed class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQue
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
             .WithName(localizer["PropertyName.InvoiceKind"]);
+
+        // A term longer than the number it is matched against matches nothing.
+        RuleFor(x => x.SearchTerm)
+            .MaximumLength(Invoice.InvoiceNumberMaxLength)
+            .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", Invoice.InvoiceNumberMaxLength))
+            .WithName(localizer["PropertyName.SearchTerm"]);
     }
 }

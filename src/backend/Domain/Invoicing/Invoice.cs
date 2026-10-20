@@ -137,6 +137,9 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Room for the channel's id of an order — ikas's is a UUID.</summary>
     public const int ExternalOrderIdMaxLength = 64;
 
+    /// <summary>Room for an invoice's number — a GİB number is 16 characters, the demo's DEMO-yyyy-nnnnnn fewer.</summary>
+    public const int InvoiceNumberMaxLength = 32;
+
     public int TenantId { get; set; }
 
     /// <summary>The sales channel of the order invoiced; null for a fiş.</summary>
@@ -443,7 +446,8 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public void UndoInvoicedElsewhere()
     {
         EnsureStatus(InvoiceStatus.InvoicedElsewhere);
-        Status = StatusBeforeElsewhere
+        Status =
+            StatusBeforeElsewhere
             ?? throw new InvalidOperationException("An invoice marked as invoiced elsewhere keeps what it was before.");
         StatusBeforeElsewhere = null;
     }
