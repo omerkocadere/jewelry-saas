@@ -12,6 +12,7 @@ import {
   hasOpenClosure,
   isFigured,
   isNeverArrived,
+  isPartlyClosed,
   needsNoInvoice,
   unissuableReason,
 } from '../invoice-labels';
@@ -90,6 +91,22 @@ export class InvoiceState {
   protected readonly noInvoiceNeeded = computed(() => {
     const invoice = this.invoice();
     return needsNoInvoice(invoice) ? this.t(`invoicing.closure.what.${invoice.closure}`) : null;
+  });
+
+  /**
+   * ikas closed part of the order and it has no invoice: the rest is invoiced elsewhere, never from here, so the card
+   * says that in place of a refusal's "fix it in ikas and try again" — no retry could work. The closure is named when
+   * the check has recorded one; a row the automatic run refused for it says the same without the kind.
+   */
+  protected readonly partlyClosedHelp = computed(() => {
+    const invoice = this.invoice();
+    if (!isPartlyClosed(invoice)) return null;
+
+    return invoice.closure
+      ? this.t('invoicing.help.partlyClosed', {
+          what: this.t(`invoicing.closure.what.${invoice.closure}`),
+        })
+      : this.t('invoicing.help.Unissuable.partlyClosed');
   });
 
   /** On its way at PayFlex: its number is still to come. */

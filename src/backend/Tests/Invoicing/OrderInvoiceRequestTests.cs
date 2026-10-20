@@ -719,7 +719,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             )
         ).Value;
 
-        Assert.Equal(["o-partly", "o-partly-refunded"], listed.Items.Select(r => r.OrderId).Order());
+        // Each says why it is stuck: the part that stands needs an invoice from elsewhere.
+        Assert.Equal(
+            [("o-partly", OrderClosure.PartiallyCancelled), ("o-partly-refunded", OrderClosure.PartiallyRefunded)],
+            listed.Items.Select(r => (r.OrderId, r.Closure)).OrderBy(r => r.OrderId)
+        );
     }
 
     [RequiresDockerFact]

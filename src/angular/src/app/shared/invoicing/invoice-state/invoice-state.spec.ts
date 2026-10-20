@@ -184,10 +184,29 @@ describe('InvoiceState', () => {
       expect(el.textContent).not.toContain('invoicing.help.Unissuable');
     }
 
-    // A part closed one still needs its invoice: the refusal and what to do about it stay.
+    // A part closed one still needs its invoice — from elsewhere, which is the next thing to say.
     const partly = render({ status: 'Failed', closure: 'PartiallyCancelled', errorMessage: 'x' });
-    expect(partly.el.textContent).toContain('invoicing.accountHelp');
     expect(partly.el.textContent).not.toContain('invoicing.help.noInvoiceNeeded');
+  });
+
+  it('says an order ikas closed in part is invoiced elsewhere — never that a fix in ikas and a retry would do', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      const { el } = render({
+        status,
+        closure: 'PartiallyRefunded',
+        errorCode: status === 'Unissuable' ? 'Invoicing.Invoice.UnsupportedCurrency' : null,
+        errorMessage: status === 'Failed' ? 'Kontrol başarısız.' : null,
+      });
+
+      expect(el.textContent).toContain('invoicing.help.partlyClosed');
+      expect(el.textContent).not.toContain('invoicing.refused');
+      expect(el.textContent).not.toContain('invoicing.accountHelp');
+      expect(el.textContent).not.toContain('invoicing.help.Unissuable.currency');
+    }
+
+    // Recorded so by the automatic run, before any closure was: the same advice, the closure not named.
+    const recorded = render({ status: 'Deferred', errorCode: 'Invoicing.Order.PartlyClosed' });
+    expect(recorded.el.textContent).toContain('invoicing.help.Unissuable.partlyClosed');
   });
 
   it('names no code PayFlex never gave', () => {

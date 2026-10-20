@@ -71,5 +71,24 @@ describe('order invoicing', () => {
         'Issue it any time with "Issue test invoice".',
       );
     });
+
+    // One message, the card's: a preview asked for an order ikas closed would only be refused again beneath it.
+    it.each<[string, Record<string, unknown>, boolean]>([
+      ['refused', { status: 'Failed', closure: null }, true],
+      ['held', { status: 'Deferred', closure: null }, true],
+      ['closed in full', { status: 'Unissuable', closure: 'Cancelled' }, false],
+      ['closed in part', { status: 'Failed', closure: 'PartiallyRefunded' }, false],
+      ['refused for a part closed', { status: 'Unissuable', errorCode: 'Invoicing.Order.PartlyClosed' }, false],
+    ])('offers a %s order an invoice from here: %s', (_, ours, issuable) => {
+      const order = signal({
+        id: 'o-1',
+        orderNumber: '1045',
+        invoices: [],
+        invoice: { mode: 'PayFlexTest', ...ours },
+      } as unknown as IkasOrderDetailDto);
+      const invoicing = TestBed.runInInjectionContext(() => injectOrderInvoicing(order, vi.fn()));
+
+      expect(invoicing.issuable()).toBe(issuable);
+    });
   });
 });

@@ -42,6 +42,9 @@
     <p-message severity="secondary" size="small">
       {{ t('invoicing.help.noInvoiceNeeded', { what }) }}
     </p-message>
+  } @else if (partlyClosedHelp(); as help) {
+    <!-- ikas closed part of it: the rest is invoiced elsewhere — no retry from here could work. -->
+    <p-message severity="error" size="small">{{ help }}</p-message>
   } @else {
     @switch (current.status) {
       @case ('Failed') {

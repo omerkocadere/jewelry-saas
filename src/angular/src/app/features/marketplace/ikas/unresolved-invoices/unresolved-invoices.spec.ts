@@ -17,6 +17,7 @@ const REFUSED: UnresolvedOrderInvoiceDto = {
   origin: 'Manual',
   errorCode: 'PayFlex.Rejected',
   errorMessage: 'VKN geçersiz',
+  closure: null,
   total: 1550,
   at: '2026-09-30T08:15:00Z',
 };
@@ -29,6 +30,24 @@ const UNISSUABLE: UnresolvedOrderInvoiceDto = {
   status: 'Unissuable',
   errorCode: 'Invoicing.Invoice.UnsupportedCurrency',
   errorMessage: null,
+};
+
+/** Refused once by PayFlex; ikas has since refunded part of the order. */
+const PARTLY_REFUNDED: UnresolvedOrderInvoiceDto = {
+  ...REFUSED,
+  id: 13,
+  orderId: 'o-1047',
+  orderNumber: '1047',
+  closure: 'PartiallyRefunded',
+};
+
+/** Recorded by the automatic run, which met the order already closed in part — before any closure was recorded. */
+const RECORDED_PARTLY_CLOSED: UnresolvedOrderInvoiceDto = {
+  ...UNISSUABLE,
+  id: 14,
+  orderId: 'o-1048',
+  orderNumber: '1048',
+  errorCode: 'Invoicing.Order.PartlyClosed',
 };
 
 /** The form the tab edits, as the test drives it. */
@@ -56,7 +75,7 @@ describe('UnresolvedInvoices', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  async function render({ mobile = false } = {}) {
+  async function render({ mobile = false, items = [REFUSED, UNISSUABLE] } = {}) {
     TestBed.configureTestingModule({
       imports: [UnresolvedInvoices],
       providers: [
@@ -72,10 +91,10 @@ describe('UnresolvedInvoices', () => {
                 pageNumber: 1,
                 pageSize: 25,
                 totalPages: 1,
-                totalCount: 2,
+                totalCount: items.length,
                 hasPreviousPage: false,
                 hasNextPage: false,
-                items: [REFUSED, UNISSUABLE],
+                items,
               });
             },
           },
@@ -178,6 +197,17 @@ describe('UnresolvedInvoices', () => {
     expect(first).toContain('invoicing.unresolved.refusedBecause');
     expect(second).toContain('invoicing.status.Unissuable');
     expect(second).toContain('invoicing.unresolved.reason.currency');
+  });
+
+  it('says an order ikas closed in part is stuck for that, not for what PayFlex once said', async () => {
+    const { el } = await render({ items: [PARTLY_REFUNDED, RECORDED_PARTLY_CLOSED] });
+
+    const [refunded, recorded] = [...el.querySelectorAll('tbody tr')].map(
+      (row) => row.textContent ?? '',
+    );
+    expect(refunded).toContain('invoicing.unresolved.reason.closedInPart');
+    expect(refunded).not.toContain('invoicing.unresolved.refusedBecause');
+    expect(recorded).toContain('invoicing.unresolved.reason.partlyClosed');
   });
 
   it('lists them as cards on a phone, and no table', async () => {

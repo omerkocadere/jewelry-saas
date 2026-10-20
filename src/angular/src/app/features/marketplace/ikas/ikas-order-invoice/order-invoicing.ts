@@ -14,7 +14,13 @@ import { problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { hasOpenClosure, isUnresolved, mayBeIssued } from '@shared/invoicing/invoice-labels';
+import {
+  hasOpenClosure,
+  isPartlyClosed,
+  isUnresolved,
+  mayBeIssued,
+  needsNoInvoice,
+} from '@shared/invoicing/invoice-labels';
 import { finalize, lastValueFrom } from 'rxjs';
 
 /** Everything the order drawer shows and does about the order's invoice from KuyumSmart. */
@@ -28,7 +34,10 @@ export interface OrderInvoicing {
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
   readonly previewRefusal: Signal<string | null>;
-  /** An invoice may still come from here, for the owner: ikas has none, and ours is absent, refused or held. */
+  /**
+   * An invoice may still come from here, for the owner: ikas has none, ours is absent, refused or held, and ikas has
+   * not closed the order, all or part.
+   */
   readonly issuable: Signal<boolean>;
   /** The button may be offered: the owner, an order with no invoice anywhere (or ours refused), a preview in hand. */
   readonly canIssue: Signal<boolean>;
@@ -76,7 +85,8 @@ export function orderIssueLabel(
  * refusal because the shop's mode moved since the drawer opened: read again, the preview names the new
  * one.</p>
  *
- * @param changed Reads the order again, and tells the list its invoice moved.
+ * @param changed Runs the moment the server answered a command, whatever the answer: the caller tells the lists
+ *   read from our records at once, and reads the order again from ikas.
  */
 export function injectOrderInvoicing(
   order: Signal<IkasOrderDetailDto | undefined>,
@@ -90,12 +100,19 @@ export function injectOrderInvoicing(
 
   const invoice = computed(() => order()?.invoice ?? null);
 
-  /** An invoice could still be issued here — ikas has none, and ours is absent, refused or held. */
+  /**
+   * An invoice could still be issued here — ikas has none, and ours is absent, refused or held. Not once ikas is known
+   * to have closed the order, all of it or part: the card already says why none comes from here, and a preview asked
+   * for anyway would only be refused beneath it, saying it twice.
+   */
   const issuable = computed(() => {
     const current = order();
     const ours = invoice();
     return (
-      isOwner() && !!current && current.invoices.length === 0 && (!ours || mayBeIssued(ours.status))
+      isOwner() &&
+      !!current &&
+      current.invoices.length === 0 &&
+      (!ours || (mayBeIssued(ours.status) && !needsNoInvoice(ours) && !isPartlyClosed(ours)))
     );
   });
 

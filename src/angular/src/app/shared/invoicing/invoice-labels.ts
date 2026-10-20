@@ -63,13 +63,25 @@ function isFullClosure(
   return closure === 'Cancelled' || closure === 'Refunded';
 }
 
+/** The channel closed part of the order; the rest of it stands. */
+function isPartialClosure(
+  closure: OrderClosure | null | undefined,
+): closure is 'PartiallyCancelled' | 'PartiallyRefunded' {
+  return closure === 'PartiallyCancelled' || closure === 'PartiallyRefunded';
+}
+
+/** The server's refusal of an order ikas closed in part — what a row the automatic run met one with records. */
+const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
+
 /**
  * An invoice as a tag. A demo or a test invoice says so in the same tag: a list where a demo invoice reads
  * "Kesildi" alone would be a list that lies.
  *
  * <p>An order with no invoice that the channel cancelled or refunded in full needs none, and says so in
  * place of the status that asks the owner for one — there is no invoice, so no mode to badge either. A part
- * closed order keeps its status, and so does an issued invoice: that one is warned about, not renamed.</p>
+ * closed one keeps its status and names the closure beside it ("Kesilemedi · Kısmen iade edildi"): the rest
+ * still needs its invoice, from elsewhere, and the closure is why. An issued invoice keeps its tag whatever
+ * ikas did: that one is warned about, not renamed.</p>
  */
 export function invoiceTag(
   invoice: {
@@ -88,12 +100,14 @@ export function invoiceTag(
     };
   }
 
-  const status = t(`invoicing.status.${invoice.status}`);
+  const parts = [t(`invoicing.status.${invoice.status}`)];
+  if (mayBeIssued(invoice.status) && isPartialClosure(invoice.closure)) {
+    parts.push(closureText(invoice.closure, t));
+  }
   const mode = invoicingModeTag(invoice.mode, t);
-  return {
-    label: mode ? `${status} · ${mode.label}` : status,
-    severity: INVOICE_STATUS[invoice.status],
-  };
+  if (mode) parts.push(mode.label);
+
+  return { label: parts.join(' · '), severity: INVOICE_STATUS[invoice.status] };
 }
 
 /**
@@ -160,12 +174,35 @@ export function mayBeIssued(status: InvoiceStatus | null | undefined): boolean {
 /**
  * The order has no invoice and the channel cancelled or refunded all of it: none is needed, so nothing that asks the
  * owner for one applies — a refusal's help, the hold, "invoiced elsewhere". A part closed order still needs its
- * invoice, and keeps all three.
+ * invoice — from elsewhere, never from here ({@link isPartlyClosed}) — so it keeps the hold and "invoiced elsewhere".
  */
 export function needsNoInvoice<
   T extends { status: InvoiceStatus | null; closure?: OrderClosure | null },
 >(invoice: T | null | undefined): invoice is T & { closure: 'Cancelled' | 'Refunded' } {
   return !!invoice && mayBeIssued(invoice.status) && isFullClosure(invoice.closure);
+}
+
+/**
+ * The order has no invoice and the channel cancelled or refunded part of it. The rest still needs its invoice, but
+ * never from here: ikas keeps the total as it was, and how the shipping and discounts fall on what stands is not ours
+ * to guess. So no retry can work — the owner invoices it elsewhere and says so, or holds it.
+ *
+ * <p>Known from the closure the check recorded on the row, or — before it has — from the refusal the row was
+ * recorded with. A row since closed in full needs no invoice at all, which {@link needsNoInvoice} says.</p>
+ */
+export function isPartlyClosed(
+  invoice: {
+    status: InvoiceStatus | null;
+    closure?: OrderClosure | null;
+    errorCode?: string | null;
+  } | null,
+): boolean {
+  return (
+    !!invoice &&
+    mayBeIssued(invoice.status) &&
+    !isFullClosure(invoice.closure) &&
+    (isPartialClosure(invoice.closure) || invoice.errorCode === PARTLY_CLOSED)
+  );
 }
 
 /** The channel closed the order, all or in part, in words. */
@@ -197,12 +234,14 @@ export function hasOpenClosure(
  */
 export function unissuableReason(
   errorCode: string | null | undefined,
-): 'currency' | 'nothing' | 'other' {
+): 'currency' | 'nothing' | 'partlyClosed' | 'other' {
   switch (errorCode) {
     case 'Invoicing.Invoice.UnsupportedCurrency':
       return 'currency';
     case 'Invoicing.Invoice.NothingToInvoice':
       return 'nothing';
+    case PARTLY_CLOSED:
+      return 'partlyClosed';
     default:
       return 'other';
   }

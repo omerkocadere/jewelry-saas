@@ -17,6 +17,8 @@ public sealed record OrderInvoicePreviewDto(
 /// <param name="OrderId">ikas's id — the drawer opens with it.</param>
 /// <param name="ErrorCode">Why it has no invoice, as KuyumSmart files it (<see cref="InvoiceStateDto.ErrorCode"/>).</param>
 /// <param name="ErrorMessage">PayFlex's own words for a refusal, identity numbers masked.</param>
+/// <param name="Closure">What ikas cancelled or refunded of the order since, if anything — only ever part of it, as an order
+/// closed whole needs no invoice and is not listed. The part that stands is invoiced elsewhere, never from here.</param>
 /// <param name="Total">What the invoice would have come to. Nothing for an unissuable order, which was never figured.</param>
 /// <param name="At">When it was last tried — the date the list is filtered and ordered by.</param>
 public sealed record UnresolvedOrderInvoiceDto(
@@ -27,6 +29,7 @@ public sealed record UnresolvedOrderInvoiceDto(
     InvoiceOrigin Origin,
     string? ErrorCode,
     string? ErrorMessage,
+    OrderClosure? Closure,
     decimal Total,
     DateTimeOffset At
 );

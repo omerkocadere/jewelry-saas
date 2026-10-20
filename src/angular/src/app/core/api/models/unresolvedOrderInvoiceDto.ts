@@ -7,6 +7,7 @@
  */
 import type { InvoiceOrigin } from './invoiceOrigin';
 import type { InvoiceStatus } from './invoiceStatus';
+import type { OrderClosure } from './orderClosure';
 
 export interface UnresolvedOrderInvoiceDto {
   id: number;
@@ -18,6 +19,7 @@ export interface UnresolvedOrderInvoiceDto {
   errorCode: string | null;
   /** @nullable */
   errorMessage: string | null;
+  closure: null | OrderClosure;
   total: number;
   at: string;
 }

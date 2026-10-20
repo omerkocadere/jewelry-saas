@@ -75,6 +75,7 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
                 i.Origin,
                 i.ErrorCode,
                 i.ErrorMessage,
+                i.ChannelClosure,
                 i.Total,
                 i.AttemptedAt
             ))

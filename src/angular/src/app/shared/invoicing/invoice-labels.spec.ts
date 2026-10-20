@@ -10,6 +10,7 @@ import {
   invoiceTag,
   invoicingModeTag,
   isNeverArrived,
+  isPartlyClosed,
   isUnresolved,
   mayBeIssued,
   percentText,
@@ -129,16 +130,64 @@ describe('invoice labels', () => {
     ).toBe('«invoicing.noInvoiceNeeded.Refunded»');
   });
 
-  it('keeps a part-closed order’s status — part of it still needs its invoice — and an issued invoice’s', () => {
+  it('keeps a part-closed order’s status and names the closure beside it — the rest is invoiced elsewhere', () => {
     expect(
-      invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: 'PartiallyRefunded' }, t)?.label,
-    ).toBe('«invoicing.status.Failed»');
+      invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: 'PartiallyRefunded' }, t),
+    ).toEqual({
+      label: '«invoicing.status.Failed» · «invoicing.closure.PartiallyRefunded»',
+      severity: 'danger',
+    });
+    // The mode's badge still comes last on an invoice that is not a real one.
+    expect(
+      invoiceTag({ status: 'Deferred', mode: 'PayFlexTest', closure: 'PartiallyCancelled' }, t)
+        ?.label,
+    ).toBe(
+      '«invoicing.status.Deferred» · «invoicing.closure.PartiallyCancelled» · «invoicing.modeShort.PayFlexTest»',
+    );
+  });
+
+  it('leaves an issued invoice’s tag alone whatever ikas closed — that one is warned about, not renamed', () => {
+    expect(
+      invoiceTag({ status: 'Issued', mode: 'PayFlexLive', closure: 'PartiallyRefunded' }, t)?.label,
+    ).toBe('«invoicing.status.Issued»');
     expect(
       invoiceTag({ status: 'Issued', mode: 'PayFlexLive', closure: 'Cancelled' }, t)?.label,
     ).toBe('«invoicing.status.Issued»');
     expect(invoiceTag({ status: 'Failed', mode: 'PayFlexLive', closure: null }, t)?.label).toBe(
       '«invoicing.status.Failed»',
     );
+  });
+
+  it('knows an order ikas closed in part — by the closure recorded, or by the refusal it was recorded with', () => {
+    for (const status of ['Failed', 'Unissuable', 'Deferred'] as const) {
+      expect(isPartlyClosed({ status, closure: 'PartiallyCancelled' })).toBe(true);
+    }
+    expect(
+      isPartlyClosed({ status: 'Unissuable', errorCode: 'Invoicing.Order.PartlyClosed' }),
+    ).toBe(true);
+    expect(
+      isPartlyClosed({
+        status: 'Deferred',
+        closure: null,
+        errorCode: 'Invoicing.Order.PartlyClosed',
+      }),
+    ).toBe(true);
+    // Closed whole since: none is needed at all, which is another thing to say.
+    expect(
+      isPartlyClosed({
+        status: 'Unissuable',
+        closure: 'Refunded',
+        errorCode: 'Invoicing.Order.PartlyClosed',
+      }),
+    ).toBe(false);
+    // An invoice that stands is warned about, not refused.
+    expect(isPartlyClosed({ status: 'Issued', closure: 'PartiallyRefunded' })).toBe(false);
+    expect(isPartlyClosed({ status: 'Failed', closure: null, errorCode: '1200' })).toBe(false);
+    expect(isPartlyClosed(null)).toBe(false);
+  });
+
+  it('says why a part-closed order cannot be invoiced here', () => {
+    expect(unissuableReason('Invoicing.Order.PartlyClosed')).toBe('partlyClosed');
   });
 
   it('names a closure in words', () => {

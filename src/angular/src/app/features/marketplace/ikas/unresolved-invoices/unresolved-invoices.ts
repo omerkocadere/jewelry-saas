@@ -11,7 +11,7 @@ import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { isNeverArrived, unissuableReason } from '@shared/invoicing/invoice-labels';
+import { closureText, isNeverArrived, unissuableReason } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
 import { labelledOptions } from '@shared/utils/labelled-options';
@@ -123,8 +123,17 @@ export class UnresolvedInvoices {
   /**
    * Why, in a few words: PayFlex's own for a refusal; ours for an attempt PayFlex never received, and for
    * an order that cannot be invoiced here.
+   *
+   * <p>An order ikas has since closed in part is stuck for that, whatever PayFlex once said: the rest is
+   * invoiced elsewhere, and no retry could work. The list never holds one closed in full — it needs no
+   * invoice — so a closure here is always a part.</p>
    */
   private reason(item: UnresolvedOrderInvoiceDto): string {
+    if (item.closure) {
+      return this.t('invoicing.unresolved.reason.closedInPart', {
+        closure: closureText(item.closure, this.t),
+      });
+    }
     if (item.status === 'Failed') {
       if (isNeverArrived(item.errorCode)) return this.t('invoicing.unresolved.reason.neverArrived');
       return item.errorMessage
