@@ -155,9 +155,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             CancellationToken cancellationToken
         )
         {
-            if (Failing is { } failing)
-                return Task.FromResult(Result.Failure<IkasOrderDetailDto>(failing));
-
             var order = orders.Single(o => o.Id == orderId);
             return Task.FromResult(
                 Result.Success(
@@ -887,11 +884,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         AccessLevel access = AccessLevel.Full,
         RecordingBus? bus = null,
-        DateTimeOffset? at = null,
-        bool allowLive = false
+        DateTimeOffset? at = null
     )
     {
-        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive, at);
+        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, at: at);
         var notifier = new InvoicingNotifier(
             new TenantOwnerNotifier(db, new RoleQueries(db), bus ?? new RecordingBus())
         );
@@ -899,7 +895,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return new InvoiceAutoIssueRun(
             db,
             issuer,
-            SettingsOf(db, allowLive),
+            SettingsOf(db),
             Orders(issuer, db, ikas),
             new IkasCredentialsReader(db, Protector),
             ikas,
@@ -925,13 +921,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         RecordingBus? bus = null,
         AccessLevel access = AccessLevel.Full,
-        DateTimeOffset? at = null,
-        bool allowLive = false
+        DateTimeOffset? at = null
     )
     {
         await using var db = fixture.CreateContext();
-        await AutoRun(db, ikas, payFlex, access, bus, at, allowLive)
-            .RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        await AutoRun(db, ikas, payFlex, access, bus, at).RunAsync(shop.TenantId!.Value, CancellationToken.None);
     }
 
     /// <summary>A shop with a row of its own in Tenants — what a user of it needs.</summary>
@@ -2187,21 +2181,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Empty(await NotificationsOfAsync(owner));
         await using var db = fixture.CreateContext();
         Assert.DoesNotContain(shop.TenantId!.Value, await AutoRun(db, ikas).ShopsAsync(CancellationToken.None));
-    }
-
-    [RequiresDockerFact]
-    public async Task IkasNotAnsweringTheSettling_IsNotAskedAgainInTheSameTurn()
-    {
-        // A live invoice delivered and not yet recorded in ikas: the settling asks ikas, which does not answer.
-        var shop = await ShopAsync(InvoicingMode.PayFlexLive, on: await TenantAsync());
-        await SeedAsync(Delivered(OrderRow(shop, "o-1", InvoicingMode.PayFlexLive)));
-        var ikas = new FakeIkas(Order()) { Failing = MarketplaceErrors.Unavailable };
-
-        await TurnAsync(shop, ikas, allowLive: true);
-
-        Assert.Empty(ikas.AskedChangedSince);
-        Assert.Null((await SettingsOfAsync(shop)).AutoIssueHalt);
-        Assert.Null((await SettingsOfAsync(shop)).ClosuresCheckedUntil);
     }
 
     [RequiresDockerFact]

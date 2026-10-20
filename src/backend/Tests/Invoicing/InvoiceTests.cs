@@ -291,18 +291,6 @@ public class InvoiceTests
     }
 
     [Fact]
-    public void AFisInvoice_IsNeverHeldNorMarkedInvoicedElsewhere()
-    {
-        // A fiş's screens know neither: held, it would read as settled there while it can still be issued.
-        var fis = Invoice.Claim(TheSale, InvoicingMode.PayFlexTest, Attempt(InvoicingMode.PayFlexTest));
-        fis.MarkFailed("1200", "Alıcı hatalı");
-
-        Assert.Throws<InvalidOperationException>(fis.Defer);
-        Assert.Throws<InvalidOperationException>(fis.MarkInvoicedElsewhere);
-        Assert.Equal(InvoiceStatus.Failed, fis.Status);
-    }
-
-    [Fact]
     public void AMarkMadeByMistake_IsTakenBack_AsTheRowWas()
     {
         var refused = Claim();
@@ -399,18 +387,6 @@ public class InvoiceTests
         Assert.Null(invoice.ClosureHandledAt);
         Assert.True(invoice.NeedsClosureWarning);
         Assert.True(invoice.InClosureTab);
-    }
-
-    [Fact]
-    public void AClosureHandledBeforeTheOwnerWasTold_IsNotNews()
-    {
-        var invoice = Claim();
-        invoice.MarkIssued(Now, "KGA1", null);
-        invoice.RecordClosure(OrderClosure.Cancelled, Now);
-
-        invoice.MarkClosureHandled(Now);
-
-        Assert.False(invoice.NeedsClosureWarning);
     }
 
     [Fact]

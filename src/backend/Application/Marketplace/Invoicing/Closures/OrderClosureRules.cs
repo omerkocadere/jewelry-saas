@@ -26,18 +26,14 @@ public static class OrderClosureRules
         var total = order.Lines.Sum(l => l.Quantity);
         var closed = order.Lines.Where(l => IsLineClosed(l.Status)).Sum(l => l.Quantity);
 
-        // Money went back when a line was refunded or the order or its parcel says so; a cancellation alone returns
-        // nothing to count.
+        // Money went back when a line was refunded or the order says so; a cancellation alone returns nothing to count.
         var refunded =
             order.Lines.Any(l => l.Status is Refunded)
             || order.Status is Refunded or PartiallyRefunded
-            || order.PackageStatus is Refunded or PartiallyRefunded;
+            || order.PackageStatus is PartiallyRefunded;
 
-        // The parcel counts as the order does: the refusal reads the two alike (OrderInvoiceDraft.IsClosed), and a
-        // closure the refusal sees whole must not go unwarned on an invoice issued before it.
         var wholeOrder =
             order.Status is Cancelled or Refunded
-            || order.PackageStatus is Cancelled or Refunded
             || order.CancelledAt is not null
             || (total > 0 && closed >= total);
         if (wholeOrder)

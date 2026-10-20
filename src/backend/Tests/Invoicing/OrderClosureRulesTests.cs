@@ -60,12 +60,6 @@ public class OrderClosureRulesTests
     public void TheOrderOrItsPackageSayingPartly_IsPartlyEvenWithoutAClosedLine(string status, string package, OrderClosure expected) =>
         Assert.Equal(expected, OrderClosureRules.Of(Order(status, [("DELIVERED", 1), ("DELIVERED", 1)], package)));
 
-    [Theory]
-    [InlineData("CANCELLED", OrderClosure.Cancelled)]
-    [InlineData("REFUNDED", OrderClosure.Refunded)]
-    public void APackageClosedWhole_ClosesTheOrderWhole_AsTheRefusalReadsIt(string package, OrderClosure expected) =>
-        Assert.Equal(expected, OrderClosureRules.Of(Order("CREATED", [("DELIVERED", 1)], package)));
-
     [Fact]
     public void ARefundedOrderWithNoLines_IsRefunded() =>
         Assert.Equal(OrderClosure.Refunded, OrderClosureRules.Of(Order("REFUNDED", [])));
