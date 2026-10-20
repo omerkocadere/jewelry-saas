@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
@@ -27,6 +27,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { IkasOrderDrawer } from '../../marketplace/ikas/ikas-order-drawer/ikas-order-drawer';
 
 /** An invoice with what its row leads with, worked out once per fetch. */
 interface InvoiceRow {
@@ -40,8 +41,8 @@ interface InvoiceRow {
 /**
  * Faturalar — every invoice the shop's counter and online orders have drawn, newest first. The owner's
  * list: it carries what was invoiced and how far each has come, and the sale it is for is one tap away
- * (a fiş opens the fiş, an order opens its drawer), which is where the invoice itself is read, issued
- * again and downloaded.
+ * (a fiş opens the fiş, an order opens its drawer over this list), which is where the invoice itself is
+ * read, issued again and downloaded.
  *
  * <p>Cards on a phone, a table on a desk — the viewport decides, like the fiş list. The period is the
  * list's tab and not a filter: out of {@link criteria}, so a tap asks at once and "clear" leaves it.</p>
@@ -55,6 +56,7 @@ interface InvoiceRow {
     EmptyState,
     FilterPanel,
     FloatLabel,
+    IkasOrderDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
     LoadError,
@@ -162,13 +164,38 @@ export class InvoiceList {
     })),
   );
 
-  /** A fiş opens on its own screen; an online order opens in its drawer on the order list. */
+  /**
+   * `?order=` — an order to open as the page opens, bound by the router (`withComponentInputBinding`), as
+   * on the order list.
+   */
+  readonly order = input<string>();
+
+  /** The order open in its drawer — the linked one first, whatever is tapped after. */
+  protected readonly openOrderId = linkedSignal<string | null>(() => this.order() ?? null);
+
+  /**
+   * A fiş opens on its own screen; an online order opens in its drawer, over this list. The drawer reads
+   * from ikas only once an order is opened, so a shop without the Marketplace module never asks it.
+   */
   protected open({ invoice }: InvoiceRow): void {
     if (invoice.saleDocumentId !== null && invoice.saleDocumentId !== undefined) {
       void this.router.navigate(['/sales', invoice.saleDocumentId]);
     } else {
-      void this.router.navigate(['/marketplace/ikas'], {
-        queryParams: { order: invoice.externalOrderId },
+      this.openOrderId.set(invoice.externalOrderId ?? null);
+    }
+  }
+
+  /**
+   * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
+   * order again — a router input that does not change would leave the drawer shut.
+   */
+  protected drawerMoved(orderId: string | null): void {
+    this.openOrderId.set(orderId);
+    if (orderId === null && this.order()) {
+      void this.router.navigate([], {
+        queryParams: { order: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
       });
     }
   }

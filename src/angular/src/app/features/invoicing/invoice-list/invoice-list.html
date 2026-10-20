@@ -223,3 +223,10 @@
     </p-card>
   }
 </div>
+
+<!-- An invoice issued or settled in the drawer moves this list's row: it is asked again. -->
+<app-ikas-order-drawer
+  [orderId]="openOrderId()"
+  (orderIdChange)="drawerMoved($event)"
+  (changed)="invoices.refresh()"
+/>
