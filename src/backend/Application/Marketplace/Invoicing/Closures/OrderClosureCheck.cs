@@ -28,7 +28,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 /// caught up in one look. It never halts the automatic run, never tells the owner (there is nothing for them to do about
 /// ikas being slow), and the issuing after it in the same turn goes on. A shop the run already stopped over its ikas
 /// connection is not asked at all: a revoked app asked again only feeds the error rate at which ikas locks it out, and
-/// connecting again lifts the stop.</para>
+/// connecting again lifts the stop. Warnings already due go out all the same — a closure recorded earlier whose invoice
+/// has since been delivered needs nothing from ikas — so ikas down never holds back what the owner has to hear.</para>
 /// <para><b>Told once for each closure.</b> The mark that the owner was told is saved in the same save as the
 /// notification, so a turn that dies between the two neither loses the warning nor repeats it. A different closure seen
 /// later — a partial refund become whole — clears the mark (<see cref="Invoice.RecordClosure"/>), and the owner is told
@@ -59,21 +60,38 @@ public sealed class OrderClosureCheck(
     /// <summary>The shop's look. <paramref name="settings"/> are as the turn read them, untracked.</summary>
     public async Task RunAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
-        if (settings.AutoIssueHalt == AutoIssueHalt.IkasConnection)
-            return;
+        var lookedAt = settings.AutoIssueHalt == AutoIssueHalt.IkasConnection
+            ? null
+            : await LookAsync(tenantId, settings, cancellationToken);
 
+        // Whatever became of the look: a warning already due — a closure recorded while its invoice was pending, the
+        // invoice delivered since — needs nothing from ikas, and waits for ikas to answer no longer.
+        await WarnAsync(tenantId, settings.Mode, cancellationToken);
+
+        if (lookedAt is { } startedAt)
+            await AdvanceAsync(tenantId, startedAt, cancellationToken);
+    }
+
+    /// <summary>Reads from ikas what closed since the last look and records it on the shop's watched rows.</summary>
+    /// <returns>When the read began — what the watermark moves to — or null when there was no look to take or it failed.</returns>
+    private async Task<DateTimeOffset?> LookAsync(
+        int tenantId,
+        InvoicingSettings settings,
+        CancellationToken cancellationToken
+    )
+    {
         var watched = Watched(
             context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId),
             settings.Mode
         );
         if (await StartAsync(settings, watched, cancellationToken) is not { } from)
-            return;
+            return null;
 
         var account = await credentials.ReadAsync(tenantId, cancellationToken);
         if (account.IsFailure)
         {
             logger.LogWarning("Closure check skipped for shop {TenantId}: {Error}", tenantId, account.Error.Code);
-            return;
+            return null;
         }
 
         // Taken before the read: whatever ikas changes after this moment is the next look's.
@@ -86,12 +104,11 @@ public sealed class OrderClosureCheck(
         if (changed.IsFailure)
         {
             logger.LogWarning("Closure check stopped for shop {TenantId}: {Error}", tenantId, changed.Error.Code);
-            return;
+            return null;
         }
 
         await RecordAsync(watched, changed.Value, startedAt, cancellationToken);
-        await WarnAsync(tenantId, settings.Mode, cancellationToken);
-        await AdvanceAsync(tenantId, startedAt, cancellationToken);
+        return startedAt;
     }
 
     /// <summary>
@@ -164,7 +181,8 @@ public sealed class OrderClosureCheck(
         foreach (var invoice in untold.Where(i => i.NeedsClosureWarning))
         {
             // Marked first: the notifier's save carries the mark with the notification, one transaction for the two.
-            // A shop with no owner account writes no notification and saves nothing; the mark goes with the watermark.
+            // A shop with no owner account writes no notification and saves nothing; the mark goes with the turn's next
+            // save, or is set again by the next turn — told to no one either way.
             invoice.MarkClosureNotified(timeProvider.GetUtcNow());
             await notifier.OrderClosedAsync(tenantId, invoice, cancellationToken);
         }

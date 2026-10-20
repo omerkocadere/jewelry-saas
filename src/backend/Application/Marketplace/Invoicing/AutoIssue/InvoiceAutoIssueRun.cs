@@ -29,8 +29,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// <para><b>Each order under the settings as they are now.</b> A turn can run for minutes; the owner switching the run
 /// off or moving the shop to another mode meanwhile ends it before the next order. An account changed meanwhile is simply
 /// the one the next order is sent with.</para>
-/// <para><b>What happens when something goes wrong.</b> No answer, from PayFlex or ikas, stops the turn quietly — the
-/// next one tries again, one call later rather than one per order. A refusal that is the order's own marks that order
+/// <para><b>What happens when something goes wrong.</b> No answer, from PayFlex or ikas, stops the turn's issuing quietly
+/// — the next one tries again, one call later rather than one per order. A refusal that is the order's own marks that order
 /// and goes on. An account, a connection or settings that cannot work stop the shop's run
 /// (<see cref="InvoicingSettings.AutoIssueHalt"/>) until the owner saves something — whether it was an order being
 /// invoiced or a delivered invoice being recorded in ikas that found it — and an owner whose run is on is told once.
@@ -48,7 +48,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// plan. A deleted shop has no turn at all; its settings went with it.</para>
 /// <para><b>Closures are every shop's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
 /// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
-/// the plan — and nothing it meets ends the turn: the issuing after it goes on.</para>
+/// the plan — and nothing it meets ends the turn: the issuing after it goes on. Nor does the settling before it stop it:
+/// the one asks PayFlex, the other ikas, so PayFlex not answering ends only the issuing.</para>
 /// </remarks>
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
@@ -188,16 +189,23 @@ public sealed class InvoiceAutoIssueRun(
         if (settings is null)
             return;
 
-        // PayFlex not answering the questions will not answer the sends either.
-        if (!await SettleAsync(tenantId, settings, cancellationToken))
-            return;
+        var settled = await SettleAsync(tenantId, settings, cancellationToken);
 
-        // After the settling, so an invoice just found delivered is warned of in this turn; before the issuing, which only
-        // a shop that switched it on has, while every shop with an invoice standing has to hear of its order closing.
+        // The settling stopped — PayFlex not answering, or the shop halted over something of its own: read again, so a
+        // halt over the ikas connection it just found keeps the closure check from asking a revoked app once more.
+        if (!settled && await invoicingSettings.FindAsync(tenantId, cancellationToken) is { } current)
+            settings = current;
+
+        // After the settling, so an invoice just found delivered is warned of in this turn; whatever the settling met,
+        // because it asks ikas alone while the settling asks PayFlex; before the issuing, which only a shop that switched
+        // it on has, while every shop with an invoice standing has to hear of its order closing.
         var subscription = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
         if (subscription.EffectiveModules().Contains(TenantModules.Marketplace))
             await closures.RunAsync(tenantId, settings, cancellationToken);
 
+        // PayFlex not answering the questions will not answer the sends either.
+        if (!settled)
+            return;
         if (settings is not { AutoIssueEnabled: true, AutoIssueSince: { } since, AutoIssueHalt: null })
             return;
         if (!MayAct(tenantId, settings, subscription))
@@ -348,8 +356,8 @@ public sealed class InvoiceAutoIssueRun(
     /// the account (<see cref="PayFlexCodes.AccountFault"/>): that halts the shop, as at the send.
     /// </summary>
     /// <returns>
-    /// False when the turn ends there: PayFlex or ikas did not answer, or the shop's account or ikas connection does not
-    /// work — none of its invoices would fare better.
+    /// False when the turn issues nothing more: PayFlex or ikas did not answer, or the shop's account or ikas connection
+    /// does not work — none of its invoices would fare better.
     /// </returns>
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {

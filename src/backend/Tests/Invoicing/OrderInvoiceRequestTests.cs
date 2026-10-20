@@ -2043,6 +2043,61 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task IkasDown_StillTellsAClosureAlreadyDue_Once()
+    {
+        var checkedUntil = Now.AddHours(-1);
+        var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.AdvanceClosureCheck(checkedUntil), await TenantAsync());
+        var owner = await OwnerAsync(shop);
+        // Recorded by an earlier look while its invoice was pending, delivered since: due a warning that needs no ikas.
+        var row = OrderRow(shop, "cancelled", attemptedAt: Now.AddHours(-3));
+        row.RecordClosure(OrderClosure.Cancelled, Now.AddHours(-2));
+        await SeedAsync(Delivered(row));
+        var ikas = new FakeIkas { ChangedFailing = MarketplaceErrors.Unavailable };
+
+        await TurnAsync(shop, ikas);
+        await TurnAsync(shop, ikas, at: Now.AddMinutes(5));
+
+        Assert.Equal(2, ikas.AskedChangedSince.Count);
+        var told = Assert.Single(await NotificationsOfAsync(owner));
+        Assert.Equal(NotificationType.InvoicedOrderClosed, told.Type);
+        Assert.Contains("\"closure\":\"Cancelled\"", told.Payload);
+        // The look itself failed: the next reads the same stretch again.
+        Assert.Equal(checkedUntil, (await SettingsOfAsync(shop)).ClosuresCheckedUntil);
+    }
+
+    [RequiresDockerFact]
+    public async Task PayFlexDown_StillChecksClosures_ButIssuesNothing()
+    {
+        var shop = await ShopAsync(
+            InvoicingMode.PayFlexTest,
+            s => s.SetAutoIssue(true, Now.AddHours(-5)),
+            await TenantAsync()
+        );
+        var owner = await OwnerAsync(shop);
+        await SeedAsync(OrderRow(shop, "unsettled", attemptedAt: Now.AddHours(-2)), Delivered(OrderRow(shop, "refunded")));
+        var ikas = new FakeIkas(Order("new", orderedAt: Now.AddHours(-1)));
+        ikas.Changed.Add(Snapshot("refunded", "REFUNDED"));
+        var payFlex = new FakePayFlex
+        {
+            InquiryAnswer = Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexUnavailable),
+        };
+
+        await TurnAsync(shop, ikas, payFlex);
+
+        // PayFlex not answering stops what needs PayFlex; the closure check asks ikas alone, and goes on.
+        Assert.Equal(1, payFlex.Inquiries);
+        Assert.Empty(payFlex.Sent);
+        Assert.Empty(ikas.AskedSince);
+        Assert.Equal(OrderClosure.Refunded, (await OrderInvoiceAsync(shop, "refunded")).ChannelClosure);
+        var told = Assert.Single(await NotificationsOfAsync(owner));
+        Assert.Equal(NotificationType.InvoicedOrderClosed, told.Type);
+        var settings = await SettingsOfAsync(shop);
+        Assert.Equal((Now, Now.AddHours(-5)), (settings.ClosuresCheckedUntil, settings.AutoIssueCheckedUntil));
+        await using var check = fixture.CreateContext(shop);
+        Assert.False(await check.Invoices.AnyAsync(i => i.ExternalOrderId == "new"));
+    }
+
+    [RequiresDockerFact]
     public async Task AfterHoursDown_TheNextTurnAsksFromWhereItStopped()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest, s => s.AdvanceClosureCheck(Now.AddHours(-5)));
