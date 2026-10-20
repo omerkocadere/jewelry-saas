@@ -331,7 +331,7 @@ public sealed class InvoiceAutoIssueRun(
             .Where(o =>
                 o.OrderedAt >= since
                 && o.InvoiceCount == 0
-                && OrderInvoiceDraft.IsReadByTheRun(o.Status, o.PackageStatus, o.PaymentStatus)
+                && OrderInvoiceDraft.IsReadByTheRun(o)
             )
             .ToList();
         if (open.Count == 0)

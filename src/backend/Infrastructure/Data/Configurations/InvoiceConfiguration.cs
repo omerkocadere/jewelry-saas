@@ -37,7 +37,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         });
 
         builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
-        builder.Property(i => i.SourceNumber).HasMaxLength(64);
+        builder.Property(i => i.SourceNumber).HasMaxLength(Invoice.SourceNumberMaxLength);
         builder.Property(i => i.InvoiceNumber).HasMaxLength(Invoice.InvoiceNumberMaxLength);
 
         // The number reversed, for the Faturalar search box: an ending typed there is a prefix of this (InvoiceNumberSearch).

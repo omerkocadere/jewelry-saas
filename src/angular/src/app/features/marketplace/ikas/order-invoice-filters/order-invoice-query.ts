@@ -40,7 +40,7 @@ export interface OrderInvoiceQuery<K extends string> {
 }
 
 /**
- * The server's limit on the number box (`OrderInvoiceListFilters.SearchMaxLength`, the width of the column it
+ * The server's limit on the number box (`Invoice.SourceNumberMaxLength`, the width of the column it
  * is matched against), held here so the box stops at it instead of a 400.
  */
 const SEARCH_MAX_LENGTH = 64;

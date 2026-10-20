@@ -183,8 +183,9 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// An unissuable row stores e-Arşiv only because the column takes a value, and one invoiced elsewhere keeps the kind of
-    /// an attempt that never became the invoice: neither is an invoice of that kind, so neither filter brings it back.
+    /// An unissuable row stores e-Arşiv only because the column takes a value — held for now, it still does — and one
+    /// invoiced elsewhere keeps the kind of an attempt that never became the invoice: none is an invoice of that kind, so
+    /// no filter brings it back. One held after a refusal was figured, and keeps its kind.
     /// </summary>
     [RequiresDockerFact]
     public async Task ASaleNeverSentFromHere_IsInNeitherKind_ButStaysListed()
@@ -201,6 +202,21 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
             issue: false
         );
 
+        var heldUnissuable = Invoice.Unissuable(
+            Order("o-held-unissuable"),
+            InvoicingMode.Simulation,
+            InvoiceOrigin.Automatic,
+            InvoicingErrors.UnsupportedCurrency("USD"),
+            Now
+        );
+        heldUnissuable.Defer();
+        await SeedAsync(heldUnissuable, issue: false);
+
+        var heldRefused = Claim("o-held-refused", 3_000m);
+        heldRefused.MarkFailed(code: null, reason: null);
+        heldRefused.Defer();
+        await SeedAsync(heldRefused, issue: false);
+
         var elsewhere = Claim("o-elsewhere", 2_000m, kind: InvoiceKind.EInvoice);
         elsewhere.MarkFailed(code: null, reason: null);
         elsewhere.MarkInvoicedElsewhere();
@@ -210,9 +226,9 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         var eInvoices = await ReadAsync(new GetInvoicesQuery { Kind = InvoiceKind.EInvoice });
         var all = await ReadAsync();
 
-        Assert.Equal(["o-archive"], archives.Select(r => r.SourceNumber));
+        Assert.Equal(["o-archive", "o-held-refused"], archives.Select(r => r.SourceNumber).Order());
         Assert.Empty(eInvoices);
-        Assert.Equal(3, all.Count);
+        Assert.Equal(5, all.Count);
     }
 
     /// <summary>

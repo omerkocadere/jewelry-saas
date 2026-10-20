@@ -59,12 +59,48 @@ public class OrderInvoiceDraftTests
     [InlineData("PARTIALLY_REFUNDED", "CANCELLED", "PAID", false)]
     [InlineData("CREATED", "CANCEL_REQUESTED", "PAID", false)]
     [InlineData("CREATED", "DELIVERED", "REFUNDED", false)]
+    [InlineData("CREATED", "PARTIALLY_FULFILLED", "PARTIALLY_PAID", false)]
     public void TheAutomaticRun_ReadsAPaidOrder_AndOneClosedInPart_ButNoneClosedWhole(
         string status,
         string parcel,
         string payment,
         bool read
-    ) => Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(status, parcel, payment));
+    ) => Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(Change(status, parcel, payment)));
+
+    [Theory]
+    [InlineData("PARTIALLY_PAID", "CANCELLED", true)]
+    [InlineData("PAID", "CANCELLED", true)]
+    [InlineData("OVER_PAID", "REFUNDED", true)]
+    [InlineData("WAITING", "CANCELLED", false)]
+    public void TheAutomaticRun_ReadsAnOrderALineOfWhichIkasClosed_ThoughTheOrderStillLooksOpen(
+        string payment,
+        string lineStatus,
+        bool read
+    )
+    {
+        // Verified in the ikas dev store: a cancel of a paid order's line leaves the order CREATED, its parcel as it was
+        // and the payment PARTIALLY_PAID — only the line says so. Passed over, the part that stands would go unseen.
+        var order = Change("CREATED", "PARTIALLY_FULFILLED", payment) with
+        {
+            Lines = [new IkasLineState("FULFILLED", 1m), new IkasLineState(lineStatus, 1m)],
+        };
+
+        Assert.Equal(read, OrderInvoiceDraft.IsReadByTheRun(order));
+    }
+
+    [Fact]
+    public void TheAutomaticRun_PassesOverAnOrderEveryLineOfWhichIkasClosed() =>
+        Assert.False(
+            OrderInvoiceDraft.IsReadByTheRun(
+                Change("CREATED", "PARTIALLY_FULFILLED", "PARTIALLY_PAID") with
+                {
+                    Lines = [new IkasLineState("CANCELLED", 1m), new IkasLineState("CANCELLED", 2m)],
+                }
+            )
+        );
+
+    private static IkasOrderChange Change(string status, string parcel, string payment) =>
+        new("order-1", Now, status, payment, parcel, CancelledAt: null, Lines: [new IkasLineState("DELIVERED", 1m)], 0);
 
     [Theory]
     [InlineData("CANCELLED")]

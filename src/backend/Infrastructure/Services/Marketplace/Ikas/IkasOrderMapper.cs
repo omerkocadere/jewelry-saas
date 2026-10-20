@@ -33,17 +33,22 @@ internal static class IkasOrderMapper
             order.Status ?? "UNKNOWN",
             order.OrderPaymentStatus,
             order.OrderPackageStatus,
+            Instant(order.CancelledAt),
+            LineStates(order),
             order.Invoices?.Count ?? 0
         );
 
     public static IkasOrderClosureSnapshot ToClosureSnapshot(WireOrder order) =>
-        new(
-            order.Id,
-            order.Status ?? "UNKNOWN",
-            order.OrderPackageStatus,
-            Instant(order.CancelledAt),
-            [.. (order.OrderLineItems ?? []).Select(line => new IkasLineState(line.Status ?? "UNKNOWN", line.Quantity ?? 0))]
-        );
+        new(order.Id, order.Status ?? "UNKNOWN", order.OrderPackageStatus, Instant(order.CancelledAt), LineStates(order));
+
+    private static IReadOnlyList<IkasLineState> LineStates(WireOrder order) =>
+        [.. (order.OrderLineItems ?? []).Select(line => new IkasLineState(line.Status ?? "UNKNOWN", Quantity(line)))];
+
+    /// <summary>
+    /// How many of the line's product the order holds — one, when ikas leaves it out: a line exists for at least one. One
+    /// reading for every use, so the closure rules count a line the same from any read of the order.
+    /// </summary>
+    private static decimal Quantity(WireLine line) => line.Quantity is > 0 ? line.Quantity.Value : 1;
 
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
         new(
@@ -116,7 +121,7 @@ internal static class IkasOrderMapper
         [
             .. (order.OrderLineItems ?? []).Select(line => new IkasInvoiceSourceLine(
                 line.Variant?.Name.TrimToNull() ?? "-",
-                line.Quantity is > 0 ? line.Quantity.Value : 1,
+                Quantity(line),
                 line.Status ?? "UNKNOWN"
             )),
         ];

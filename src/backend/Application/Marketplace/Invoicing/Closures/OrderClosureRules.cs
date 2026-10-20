@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 /// Not from the payment. In the dev store (2026-10-20) a line cancel left the order <c>CREATED</c> and a refund set the
 /// payment <c>OVER_PAID</c>, never <c>REFUNDED</c>: the lines are the witness. A request (<c>CANCEL_REQUESTED</c>,
 /// <c>REFUND_REQUESTED</c>, a return in transit) is not a closure until ikas settles it, and a rejected one never is.
-/// ikas's enum names are compared as they come, ordinally.
+/// ikas's enum names are compared as they come, ordinally — a constant pattern on a string is.
 /// </remarks>
 public static class OrderClosureRules
 {
@@ -28,14 +28,12 @@ public static class OrderClosureRules
 
         // Money went back when a line was refunded or the order says so; a cancellation alone returns nothing to count.
         var refunded =
-            order.Lines.Any(l => Is(l.Status, Refunded))
-            || Is(order.Status, Refunded)
-            || Is(order.Status, PartiallyRefunded)
-            || Is(order.PackageStatus, PartiallyRefunded);
+            order.Lines.Any(l => l.Status is Refunded)
+            || order.Status is Refunded or PartiallyRefunded
+            || order.PackageStatus is PartiallyRefunded;
 
         var wholeOrder =
-            Is(order.Status, Cancelled)
-            || Is(order.Status, Refunded)
+            order.Status is Cancelled or Refunded
             || order.CancelledAt is not null
             || (total > 0 && closed >= total);
         if (wholeOrder)
@@ -47,6 +45,13 @@ public static class OrderClosureRules
 
         return null;
     }
+
+    /// <summary>
+    /// The same of an order the automatic run finds on its list — read off the row, so the run passes over an order
+    /// closed whole and reads one closed in part, as <see cref="Common.OrderInvoiceDraft.Prepare"/> would refuse it.
+    /// </summary>
+    public static OrderClosure? Of(IkasOrderChange order) =>
+        Of(new IkasOrderClosureSnapshot(order.Id, order.Status, order.PackageStatus, order.CancelledAt, order.Lines));
 
     /// <summary>
     /// The same of an order read whole to be invoiced — which is refused an invoice whenever this finds anything closed
@@ -64,10 +69,8 @@ public static class OrderClosureRules
         );
 
     /// <summary>An order's or a parcel's status that says part of it was cancelled or refunded, and the rest stands.</summary>
-    public static bool IsClosedInPart(string? status) => Is(status, PartiallyCancelled) || Is(status, PartiallyRefunded);
+    public static bool IsClosedInPart(string? status) => status is PartiallyCancelled or PartiallyRefunded;
 
     /// <summary>ikas cancelled or refunded the line.</summary>
-    private static bool IsLineClosed(string lineStatus) => Is(lineStatus, Cancelled) || Is(lineStatus, Refunded);
-
-    private static bool Is(string? status, string expected) => string.Equals(status, expected, StringComparison.Ordinal);
+    private static bool IsLineClosed(string lineStatus) => lineStatus is Cancelled or Refunded;
 }

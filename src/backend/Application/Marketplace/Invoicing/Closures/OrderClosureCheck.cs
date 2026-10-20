@@ -14,11 +14,12 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 /// </summary>
 /// <remarks>
 /// <para><b>Only orders the shop holds an invoice row for</b> — one standing in its mode
-/// (<see cref="InvoiceQueries.StandingIn"/>), the demo's and test's alongside the live — and never one the owner invoiced
-/// elsewhere: nothing was issued from here to answer for. Every other order ikas reports is passed over. A row is
-/// recorded whatever its status, because the order is ikas's to change at any time and a pending invoice may yet be
-/// delivered; only one that stands at PayFlex — sent or issued — is warned of (<see cref="Invoice.NeedsClosureWarning"/>),
-/// so a closure recorded while its invoice was pending is told in the turn that finds it delivered.</para>
+/// (<see cref="InvoiceQueries.StandingIn"/>), the demo's and test's alongside the live. Every other order ikas reports is
+/// passed over. A row is recorded whatever its status, because the order is ikas's to change at any time: a pending
+/// invoice may yet be delivered, and an order marked invoiced elsewhere may be put back by an undo — which, its closure
+/// missed, would ask for an invoice ikas refuses for good. Only one that stands at PayFlex — sent or issued — is warned of
+/// (<see cref="Invoice.NeedsClosureWarning"/>), so a closure recorded while its invoice was pending is told in the turn
+/// that finds it delivered, and one invoiced elsewhere is never told: nothing was issued from here to answer for.</para>
 /// <para><b>A watermark of its own</b> (<see cref="InvoicingSettings.ClosuresCheckedUntil"/>), moved to the moment the
 /// read began — whatever changes after it is the next look's — and only once everything read was recorded and told. The
 /// first look starts at the shop's oldest such row: no invoice of the shop's is older, so no closure before it matters.
@@ -45,17 +46,11 @@ public sealed class OrderClosureCheck(
 )
 {
     /// <summary>
-    /// The order invoices a closure is watched for in <paramref name="mode"/>: an ikas order's, standing in that mode, not
-    /// invoiced elsewhere. The one definition, for the dispatcher's list of shops and for the look itself.
+    /// The order invoices a closure is watched for in <paramref name="mode"/>: an ikas order's, standing in that mode. The
+    /// one definition, for the dispatcher's list of shops and for the look itself.
     /// </summary>
     internal static IQueryable<Invoice> Watched(IQueryable<Invoice> invoices, InvoicingMode mode) =>
-        invoices
-            .Where(i =>
-                i.Channel == MarketplaceChannel.Ikas
-                && i.ExternalOrderId != null
-                && i.Status != InvoiceStatus.InvoicedElsewhere
-            )
-            .StandingIn(mode);
+        invoices.Where(i => i.Channel == MarketplaceChannel.Ikas && i.ExternalOrderId != null).StandingIn(mode);
 
     /// <summary>The shop's look. <paramref name="settings"/> are as the turn read them, untracked.</summary>
     public async Task RunAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)

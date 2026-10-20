@@ -118,7 +118,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 Failing is { } failing
                     ? Result.Failure<IReadOnlyList<IkasOrderChange>>(failing)
                     : Result.Success<IReadOnlyList<IkasOrderChange>>([
-                        .. orders.Where(o => o.PaymentStatus is "PAID" or "OVER_PAID").Select(Change),
+                        .. orders.Where(o => o.PaymentStatus is "PAID" or "OVER_PAID" or "PARTIALLY_PAID").Select(Change),
                     ])
             );
         }
@@ -216,7 +216,16 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         ) => throw new NotSupportedException();
 
         private static IkasOrderChange Change(IkasInvoiceSource o) =>
-            new(o.Id, o.OrderedAt, o.Status, o.PaymentStatus, o.PackageStatus, o.InvoiceCount);
+            new(
+                o.Id,
+                o.OrderedAt,
+                o.Status,
+                o.PaymentStatus,
+                o.PackageStatus,
+                o.CancelledAt,
+                [.. o.Lines.Select(l => new IkasLineState(l.Status, l.Quantity))],
+                o.InvoiceCount
+            );
 
         private static IkasOrderListItemDto Row(IkasInvoiceSource o) =>
             new(
@@ -1019,15 +1028,16 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheAutomaticRun_RecordsAnOrderClosedInPart_AndTellsTheOwner_ButSkipsOneClosedWhole()
     {
-        // Both orders still read CREATED and paid, as ikas leaves them after a line is cancelled or refunded.
+        // Both orders still read CREATED, as ikas leaves them after a line is cancelled or refunded — the payment
+        // PARTIALLY_PAID after the cancel, OVER_PAID after the refund (verified in the ikas dev store): only the lines say.
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
         var owner = await OwnerAsync(shop);
         var ikas = new FakeIkas(
-            Order("line-cancelled", orderedAt: Now.AddHours(-2)) with
+            Order("line-cancelled", paymentStatus: "PARTIALLY_PAID", orderedAt: Now.AddHours(-2)) with
             {
                 Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "DELIVERED"), new IkasInvoiceSourceLine("Kolye", 1m, "CANCELLED")],
             },
-            Order("line-refunded", orderedAt: Now.AddHours(-1)) with
+            Order("line-refunded", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-1)) with
             {
                 Lines = [new IkasInvoiceSourceLine("Yüzük", 1m, "REFUNDED")],
             }
@@ -1061,13 +1071,15 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         // The list row alone says "in part" — on the order or its parcel — with the payment still PAID, or OVER_PAID as a
         // refund in part leaves it in ikas: the run must read it whole rather than pass it over, or the part that stands
-        // goes without an invoice and nobody hears of it. One closed whole, and one over-paid with nothing closed, are not.
+        // goes without an invoice and nobody hears of it. One closed whole, and one over-paid or part-paid with nothing
+        // closed, are not.
         var shop = await ShopAsync(also: s => s.SetAutoIssue(true, Now.AddHours(-5)), on: await TenantAsync());
         var ikas = new FakeIkas(
             Order("parcel-partly", packageStatus: "PARTIALLY_CANCELLED", orderedAt: Now.AddHours(-4)),
             Order("order-partly", status: "PARTIALLY_REFUNDED", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-3)),
             Order("parcel-whole", packageStatus: "CANCELLED", orderedAt: Now.AddHours(-2)),
-            Order("over-paid", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-1))
+            Order("over-paid", paymentStatus: "OVER_PAID", orderedAt: Now.AddHours(-1)),
+            Order("part-paid", paymentStatus: "PARTIALLY_PAID", orderedAt: Now.AddMinutes(-30))
         );
 
         await TurnAsync(shop, ikas);
@@ -2192,24 +2204,28 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task InvoicedElsewhere_IsNeverWarned()
+    public async Task InvoicedElsewhere_IsNeverWarned_ButItsClosureIsKeptForAnUndo()
     {
         var shop = await ShopAsync(InvoicingMode.PayFlexTest, on: await TenantAsync());
         var owner = await OwnerAsync(shop);
         var elsewhere = OrderRow(shop, "elsewhere");
         elsewhere.MarkFailed("1200", "Alıcı hatalı");
         elsewhere.MarkInvoicedElsewhere();
-        // A second order keeps the shop checked, so the refund below is read and passed over, not merely never asked.
-        await SeedAsync(elsewhere, Delivered(OrderRow(shop, "kept")));
+        await SeedAsync(elsewhere);
         var ikas = new FakeIkas();
         ikas.Changed.Add(Snapshot("elsewhere", "REFUNDED"));
 
         await TurnAsync(shop, ikas);
 
+        // Nothing was issued from here to answer for, so nobody is told; but the mark undone by mistake puts back an order
+        // that needs no invoice, not one on the list forever that every retry is refused.
         Assert.Single(ikas.AskedChangedSince);
         var row = await OrderInvoiceAsync(shop, "elsewhere");
-        Assert.Equal((InvoiceStatus.InvoicedElsewhere, (OrderClosure?)null), (row.Status, row.ChannelClosure));
+        Assert.Equal((InvoiceStatus.InvoicedElsewhere, (OrderClosure?)OrderClosure.Refunded), (row.Status, row.ChannelClosure));
         Assert.Empty(await NotificationsOfAsync(owner));
+
+        row.UndoInvoicedElsewhere();
+        Assert.True(row.NeedsNoInvoice);
     }
 
     [RequiresDockerFact]
@@ -2251,9 +2267,10 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             var shops = await AutoRun(db, new FakeIkas()).ShopsAsync(CancellationToken.None);
 
             Assert.Contains(manual.TenantId!.Value, shops);
-            // Nothing issued from here to answer for; a demo invoice of a mode the shop left is no invoice; a revoked
-            // ikas app asked again only feeds the rate at which ikas locks it out.
-            Assert.DoesNotContain(elsewhereOnly.TenantId!.Value, shops);
+            // An order marked invoiced elsewhere is watched as a refused one is: an undo puts it back on the list.
+            Assert.Contains(elsewhereOnly.TenantId!.Value, shops);
+            // A demo invoice of a mode the shop left is no invoice; a revoked ikas app asked again only feeds the rate at
+            // which ikas locks it out.
             Assert.DoesNotContain(leftTheMode.TenantId!.Value, shops);
             Assert.DoesNotContain(ikasRevoked.TenantId!.Value, shops);
             // A plan without the online orders has no closure check to take a turn for (RunAsync skips it).

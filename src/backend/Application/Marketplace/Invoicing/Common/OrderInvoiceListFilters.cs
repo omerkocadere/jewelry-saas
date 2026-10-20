@@ -5,9 +5,6 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// <summary>What the two lists of orders' invoices — "Kesilemeyenler" and "İptal / İade" — share in how they are narrowed.</summary>
 public static class OrderInvoiceListFilters
 {
-    /// <summary>The width of the column an order's number is kept in (<c>Invoices.SourceNumber</c>); a longer term matches nothing.</summary>
-    public const int SearchMaxLength = 64;
-
     /// <summary>
     /// The invoices of orders whose number starts with <paramref name="search"/>; a blank term narrows nothing.
     /// </summary>

@@ -66,12 +66,16 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
             )
             .WhereIf(request.Source == InvoiceSourceKind.SaleDocument, i => i.SaleDocumentId != null)
             .WhereIf(request.Source == InvoiceSourceKind.ChannelOrder, i => i.SaleDocumentId == null)
+            // A kind only on a row figured and sent from here (Invoice.Kind): not an unissuable one, which stores e-Arşiv
+            // because the column takes a value, nor one invoiced elsewhere — nor one held after being unissuable, which
+            // carries no figures, where one held after a refusal keeps what was figured, its total among it.
             .WhereIf(
                 request.Kind,
                 i =>
                     i.Kind == request.Kind!.Value
                     && i.Status != InvoiceStatus.Unissuable
                     && i.Status != InvoiceStatus.InvoicedElsewhere
+                    && (i.Status != InvoiceStatus.Deferred || i.Total > 0)
             )
             .WhereIf(fromUtc, i => i.AttemptedAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, i => i.AttemptedAt < toExclusiveUtc!.Value)

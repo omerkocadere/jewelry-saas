@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.GetClosedOrderInvoices;
 
@@ -15,6 +15,6 @@ public sealed class GetClosedOrderInvoicesQueryValidator : AbstractValidator<Get
             .WithMessage(localizer["Validation.Enum.Invalid"])
             .WithName(localizer["PropertyName.Closure"]);
 
-        this.ApplySearchTermRule(OrderInvoiceListFilters.SearchMaxLength, localizer);
+        this.ApplySearchTermRule(Invoice.SourceNumberMaxLength, localizer);
     }
 }

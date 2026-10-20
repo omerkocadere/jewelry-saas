@@ -1511,7 +1511,7 @@ public class IkasClientTests
             Assert.Equal(paid, asked.TryGetProperty("orderPaymentStatus", out var payment) && payment.ValueKind != JsonValueKind.Null);
             if (paid)
                 Assert.Equal(
-                    ["OVER_PAID", "PAID"],
+                    ["OVER_PAID", "PAID", "PARTIALLY_PAID"],
                     payment.GetProperty("in").EnumerateArray().Select(e => e.GetString()!).Order()
                 );
         }

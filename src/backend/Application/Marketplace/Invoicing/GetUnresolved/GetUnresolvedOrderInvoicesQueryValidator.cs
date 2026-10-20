@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
@@ -18,6 +17,6 @@ public sealed class GetUnresolvedOrderInvoicesQueryValidator : AbstractValidator
             .WithMessage(localizer["Validation.Invoicing.Status.UnresolvedOnly"])
             .WithName(localizer["PropertyName.Status"]);
 
-        this.ApplySearchTermRule(OrderInvoiceListFilters.SearchMaxLength, localizer);
+        this.ApplySearchTermRule(Invoice.SourceNumberMaxLength, localizer);
     }
 }

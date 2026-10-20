@@ -29,11 +29,13 @@ public sealed record IkasConnectionDto(
 
 /// <summary>
 /// A paid order that changed, as the automatic invoicing run reads it: enough to tell whether it is new, open and not
-/// invoiced in ikas — and nobody's name. The run reads the buyer only from the one order it invoices.
+/// invoiced in ikas — its lines' states included, since a line cancel shows nowhere else — and nobody's name. The run
+/// reads the buyer only from the one order it invoices.
 /// </summary>
 /// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
 /// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
 /// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="CancelledAt">When ikas recorded the order as cancelled, if it did.</param>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas.</param>
 public sealed record IkasOrderChange(
     string Id,
@@ -41,6 +43,8 @@ public sealed record IkasOrderChange(
     string Status,
     string? PaymentStatus,
     string? PackageStatus,
+    DateTimeOffset? CancelledAt,
+    IReadOnlyList<IkasLineState> Lines,
     int InvoiceCount
 );
 

@@ -62,7 +62,7 @@ public sealed record OrderInvoiceDraft(
         return new OrderInvoiceDraft(
             plan.Value,
             BuyerOf(order),
-            string.Equals(order.PaymentStatus, IkasPaymentStatuses.Paid, StringComparison.Ordinal),
+            order.PaymentStatus is IkasPaymentStatuses.Paid,
             order.OrderedAt,
             PaymentOf(order)
         );
@@ -79,33 +79,42 @@ public sealed record OrderInvoiceDraft(
     public static bool IsClosed(string status, string? packageStatus, string? paymentStatus) =>
         IkasPackageStatuses.Closed.Contains(status)
         || (packageStatus is { } parcel && IkasPackageStatuses.Closed.Contains(parcel))
-        || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
+        || paymentStatus is IkasPaymentStatuses.Refunded;
 
     /// <summary>
     /// Whether the automatic run reads a list row's order whole: paid and nothing of it closed — or closed only in part,
-    /// paid or left over-paid by the refund (a refund in part leaves the payment <c>OVER_PAID</c>). That one is refused as
-    /// such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), recorded and its owner told: the part that stands still
-    /// needs its invoice, from elsewhere, and passed over here nobody would hear of it.
+    /// by the closure check's own rule (<see cref="OrderClosureRules"/>, lines included), with the money taken: paid, left
+    /// over-paid by a refund in part, or part-paid by a cancel of one of its lines (ikas leaves the order itself
+    /// <c>CREATED</c> then). That one is refused as such (<see cref="InvoicingErrors.OrderPartlyClosed"/>), recorded and
+    /// its owner told: the part that stands still needs its invoice, from elsewhere, and passed over here nobody would
+    /// hear of it.
     /// </summary>
     /// <remarks>
-    /// Passed over unread: an order closed whole, or asked to be, which needs no invoice; and one over-paid with nothing
-    /// closed — paid more than its total, which is the owner's to settle with the buyer before anything is invoiced.
+    /// Passed over unread: an order closed whole, or asked to be, which needs no invoice; one over-paid with nothing
+    /// closed — paid more than its total, which is the owner's to settle with the buyer before anything is invoiced; and
+    /// one part-paid with nothing closed, which is not paid.
     /// </remarks>
-    public static bool IsReadByTheRun(string status, string? packageStatus, string? paymentStatus)
+    public static bool IsReadByTheRun(IkasOrderChange order)
     {
-        if (ClosesWhole(status) || ClosesWhole(packageStatus) || Is(paymentStatus, IkasPaymentStatuses.Refunded))
+        if (
+            ClosesWhole(order.Status)
+            || ClosesWhole(order.PackageStatus)
+            || order.PaymentStatus is IkasPaymentStatuses.Refunded
+        )
             return false;
 
-        if (OrderClosureRules.IsClosedInPart(status) || OrderClosureRules.IsClosedInPart(packageStatus))
-            return Is(paymentStatus, IkasPaymentStatuses.Paid) || Is(paymentStatus, IkasPaymentStatuses.OverPaid);
+        if (OrderClosureRules.Of(order) is { } closure)
+            return !closure.IsFull()
+                && order.PaymentStatus
+                    is IkasPaymentStatuses.Paid
+                        or IkasPaymentStatuses.OverPaid
+                        or IkasPaymentStatuses.PartiallyPaid;
 
-        return Is(paymentStatus, IkasPaymentStatuses.Paid);
+        return order.PaymentStatus is IkasPaymentStatuses.Paid;
     }
 
     private static bool ClosesWhole(string? status) =>
         status is not null && IkasPackageStatuses.Closed.Contains(status) && !OrderClosureRules.IsClosedInPart(status);
-
-    private static bool Is(string? status, string expected) => string.Equals(status, expected, StringComparison.Ordinal);
 
     /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number
