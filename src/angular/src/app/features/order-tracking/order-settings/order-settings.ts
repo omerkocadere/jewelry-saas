@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, untracked } from '@angular/core';
 import type { OrderTrackingSetupDto } from '@core/api/models';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -13,8 +13,11 @@ import { MappingsTab } from './mappings-tab/mappings-tab';
 import { StagesTab } from './stages-tab/stages-tab';
 import { SyncTab } from './sync-tab/sync-tab';
 
-/** In the order the work is done: the products have to be read before they can be filed, under kinds that exist. */
-const TABS = ['sync', 'kinds', 'catalog', 'mappings', 'stages'] as const;
+/**
+ * In the order they are used: the products are what the owner comes back to, the connection is set once. Where the
+ * page opens does not follow this order — see {@link landingTab}.
+ */
+const TABS = ['catalog', 'kinds', 'mappings', 'stages', 'sync'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Where a shop that opens this page has work waiting: the first step it has not done. */
@@ -27,17 +30,18 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
  * The owner's side of the panel: what the staff pick from and how the web shop's orders are read.
  *
  * <ul>
- * <li><b>Bağlantı</b> — the ikas store, the last read, and how far back orders are taken.</li>
- * <li><b>Tür ve grup</b> — Kolye › Tasma, the two taps the staff find a piece by.</li>
  * <li><b>Ürünler</b> — the web shop's products, each given a kind, its groups, and whether it is picked
  * from stock or drawn: the sheet's three columns, set once per product instead of on every order.</li>
+ * <li><b>Tür ve grup</b> — Kolye › Tasma, the two taps the staff find a piece by.</li>
  * <li><b>Varyant eşleme</b> — which line column each of the web shop's variant types fills.</li>
  * <li><b>Üretim aşamaları</b> — "Hazırlanıyor", "P18", "Sevke hazır".</li>
+ * <li><b>Bağlantı</b> — the ikas store, the last read, and how far back orders are taken.</li>
  * </ul>
  *
- * <p>The tabs run in the order the setup is done, and the page opens on the first one that still has work:
- * the connection until the products are read, the kinds until there is one to file a product under, then
- * the products. Decided once, when the setup first arrives — a tab that saves must not move the owner off it.</p>
+ * <p>The tabs run by how often they are used — the products first, the connection, set once, last — and the
+ * page opens on the first one that still has work, which is a different order: the connection until the products
+ * are read, the kinds until there is one to file a product under, then the products. Decided once, when the
+ * setup first arrives — a tab that saves must not move the owner off it.</p>
  *
  * <p>One read of the setup feeds every tab; a tab that changes it asks for it again.</p>
  */
@@ -72,22 +76,22 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
             }
           </p-tablist>
           <p-tabpanels>
-            <p-tabpanel value="sync">
-              <app-sync-tab [status]="setup.status" (changed)="reload()" />
-            </p-tabpanel>
-            <p-tabpanel value="kinds">
-              <app-kinds-tab [kinds]="setup.kinds" (changed)="reload()" />
-            </p-tabpanel>
             <p-tabpanel value="catalog">
               @if (activeTab() === 'catalog') {
                 <app-catalog-tab [setup]="setup" (openTab)="activeTab.set($event)" />
               }
             </p-tabpanel>
+            <p-tabpanel value="kinds">
+              <app-kinds-tab [kinds]="setup.kinds" (changed)="reload()" />
+            </p-tabpanel>
             <p-tabpanel value="mappings">
               <app-mappings-tab [mappings]="setup.mappings" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="stages">
-              <app-stages-tab [stages]="setup.stages" (changed)="reload()" />
+              <app-stages-tab [stages]="setup.stages" />
+            </p-tabpanel>
+            <p-tabpanel value="sync">
+              <app-sync-tab [status]="setup.status" (changed)="reload()" />
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -118,13 +122,15 @@ export class OrderSettings {
   /**
    * Set when the page opens or the setup first arrives, and from there only by a tap. Deliberately not a
    * `computed` of the setup: saving on a tab re-reads it, and the owner would be moved off the tab they work on.
+   * The setup is read untracked below for the same reason: a signal read inside the computation is a dependency
+   * too, so each re-read would run it again and land the owner on the first tab.
    */
   protected readonly activeTab = linkedSignal<{ asked: string | undefined; loaded: boolean }, Tab>({
     source: () => ({ asked: this.tab(), loaded: this.loaded() }),
     computation: ({ asked, loaded }) => {
       const requested = TABS.find((key) => key === asked);
       if (requested) return requested;
-      const setup = this.setup();
+      const setup = untracked(this.setup);
       return loaded && setup ? landingTab(setup) : 'catalog';
     },
   });

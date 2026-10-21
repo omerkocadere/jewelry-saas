@@ -204,3 +204,78 @@ describe('TableState.loadMoreError', () => {
     expect(table.loadMoreError()).toBe(false);
   });
 });
+
+/**
+ * Selection is of the rows the screen shows: the page where it pages, everything loaded so far where it
+ * scrolls. A card ticked on the first screenful must still be there to untick once a second has been
+ * read — `setSelection` and `pageSelection` once looked at the last page alone, so it could not be.
+ */
+describe('TableState selection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [TableState] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const PAGES: Record<number, Row[]> = { 1: [{ id: 1 }, { id: 2 }], 2: [{ id: 3 }, { id: 4 }] };
+
+  async function onSecondPage(infiniteScroll: boolean) {
+    const table = TestBed.inject(TableState<Row>);
+    if (infiniteScroll) table.withInfiniteScroll();
+    table.withPageSize(2).withSelection();
+    table.connectSource({
+      params: (_, page) => page,
+      fetch: ({ PageNumber }) =>
+        of({
+          ...NO_ROWS,
+          pageNumber: PageNumber ?? 1,
+          items: PAGES[PageNumber ?? 1],
+          totalCount: 4,
+          hasNextPage: (PageNumber ?? 1) === 1,
+        }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    table.setSelection([{ id: 1 }]);
+
+    table.loadMore();
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    return table;
+  }
+
+  it('sees a row picked on an earlier screenful of a scrolling list', async () => {
+    const table = await onSecondPage(true);
+
+    expect(table.pageSelection().map((row) => row.id)).toEqual([1]);
+  });
+
+  it('lets a row of an earlier screenful be unpicked', async () => {
+    const table = await onSecondPage(true);
+
+    table.setSelection([]);
+
+    expect([...table.selectedIds()]).toEqual([]);
+  });
+
+  it('picks and unpicks among everything loaded, leaving no one else out', async () => {
+    const table = await onSecondPage(true);
+
+    table.setSelection([{ id: 1 }, { id: 4 }]);
+    expect([...table.selectedIds()].sort()).toEqual([1, 4]);
+
+    table.setSelection([{ id: 4 }]);
+    expect([...table.selectedIds()]).toEqual([4]);
+  });
+
+  it('keeps a row of another page when a paginated page is changed', async () => {
+    const table = await onSecondPage(false);
+
+    // The second page is the view; the first page's pick is not on it, but is not lost.
+    expect(table.pageSelection()).toEqual([]);
+    table.setSelection([{ id: 3 }]);
+
+    expect([...table.selectedIds()].sort()).toEqual([1, 3]);
+  });
+});

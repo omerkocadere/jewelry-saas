@@ -24,17 +24,17 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { heldValue } from '@core/utils/resource-value';
-import { EmptyState, Explain, ImagePreview, LoadError } from '@shared/ui';
+import { EmptyState, Explain, ImagePreview, InfiniteScrollFooter, LoadError } from '@shared/ui';
 import { forkJoin, lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
+import { FloatLabel } from 'primeng/floatlabel';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { Paginator, type PaginatorState } from 'primeng/paginator';
 import { ProgressBar } from 'primeng/progressbar';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
@@ -52,14 +52,11 @@ const PAGE_SIZE = 25;
 const TABLE_MIN_WIDTH = 1040;
 
 type CatalogView = 'all' | 'missing';
-type CatalogPatch = Partial<
-  Pick<CatalogProductDto, 'kindId' | 'groupIds' | 'fulfilment' | 'aliases'>
->;
+type CatalogPatch = Partial<Pick<CatalogProductDto, 'kindId' | 'groupIds' | 'fulfilment'>>;
 
 /**
  * The web shop's products, each given what the shop's sheet wrote beside it by hand on every order: its
- * kind, its groups, stock or drawing, and the names the staff call it by. Set once here, every order of
- * the product carries it.
+ * kind, its groups and stock or drawing. Set once here, every order of the product carries it.
  *
  * <p>The tab is a work list, so it says how far along the work is: "37 / 49 ürün hazır", and the products
  * still missing something are one tap away. A product is <i>ready</i> once it has a kind and stock-or-drawing
@@ -71,7 +68,8 @@ type CatalogPatch = Partial<
  * (another page, another filter, a bulk apply) shows what is stored. Fourteen necklaces of one group are
  * ticked and classified at once from the bar pinned to the foot of the screen.</p>
  *
- * <p>A table where the tab is wide, cards where it is narrow, both drawn from the same cell templates.</p>
+ * <p>A table where the tab is wide, cards where it is narrow, both drawn from the same cell templates. The table
+ * pages as every table here does; the cards scroll, each screenful added under the last.</p>
  */
 @Component({
   selector: 'app-catalog-tab',
@@ -80,15 +78,17 @@ type CatalogPatch = Partial<
     Checkbox,
     EmptyState,
     Explain,
+    FloatLabel,
     FormsModule,
     IconField,
     ImagePreview,
+    InfiniteScroll,
+    InfiniteScrollFooter,
     InputIcon,
     InputText,
     LoadError,
     Message,
     NgTemplateOutlet,
-    Paginator,
     ProgressBar,
     Select,
     SelectButton,
@@ -146,6 +146,16 @@ export class CatalogTab {
     if (noKind && noFulfilment) return 'both';
     if (noKind) return 'kind';
     return noFulfilment ? 'fulfilment' : null;
+  }
+
+  /** The group box's name on a card: what it is, or — while it cannot be filled — why not. */
+  protected groupLabel(product: CatalogProductDto): string {
+    if (product.kindId === null) return this.t('orderTracking.catalog.groupNeedsKind');
+    return this.t(
+      this.groupsOf(product.kindId).length
+        ? 'orderTracking.catalog.col.group'
+        : 'orderTracking.catalog.noGroups',
+    );
   }
 
   protected variantNames(product: CatalogProductDto): string {
@@ -216,17 +226,21 @@ export class CatalogTab {
   // ── the rows ─────────────────────────────────────────────────────────────
 
   /**
-   * What the shop has just changed on a row of this page, drawn over the page as it was read. It is dropped
-   * whenever a page is read afresh, which then shows what the server stored.
+   * What the shop has just changed on a row, drawn over the row as it was read: what is stored, since each change
+   * is saved first. A page read afterwards brings the same values, so a scroll adding a screenful or a page turn
+   * leaves it be. It is dropped when the question changes, and for the rows a bulk apply has just rewritten.
    */
-  private readonly edits = linkedSignal<
-    readonly CatalogProductDto[],
-    ReadonlyMap<number, CatalogPatch>
-  >({ source: this.table.items, computation: () => new Map() });
+  private readonly edits = linkedSignal<unknown, ReadonlyMap<number, CatalogPatch>>({
+    source: this.criteria,
+    computation: () => new Map(),
+  });
 
+  /** The rows on screen — the page on a table, every screenful read so far on the cards. */
   protected readonly rows = computed(() => {
     const edits = this.edits();
-    return this.table.items().map((p) => (edits.has(p.id) ? { ...p, ...edits.get(p.id) } : p));
+    return this.table
+      .visibleItems()
+      .map((p) => (edits.has(p.id) ? { ...p, ...edits.get(p.id) } : p));
   });
 
   protected readonly saving = signal<number | null>(null);
@@ -242,7 +256,6 @@ export class CatalogTab {
       kindId: next.kindId,
       groupIds: next.groupIds,
       fulfilment: next.fulfilment,
-      aliases: next.aliases?.trim() || null,
     } satisfies CatalogPatch;
     this.saving.set(product.id);
     try {
@@ -270,7 +283,7 @@ export class CatalogTab {
   }
 
   protected toggle(product: CatalogProductDto, on: boolean): void {
-    const original = this.table.items().find((item) => item.id === product.id) ?? product;
+    const original = this.table.visibleItems().find((item) => item.id === product.id) ?? product;
     const others = this.table.pageSelection().filter((item) => item.id !== product.id);
     this.table.setSelection(on ? [...others, original] : others);
   }
@@ -283,7 +296,7 @@ export class CatalogTab {
   );
 
   protected togglePage(on: boolean): void {
-    this.table.setSelection(on ? this.table.items() : []);
+    this.table.setSelection(on ? this.table.visibleItems() : []);
   }
 
   protected readonly canApply = computed(
@@ -301,11 +314,12 @@ export class CatalogTab {
 
   protected async apply(): Promise<void> {
     const count = this.selectedCount();
+    const picked = [...this.table.selectedIds()];
     this.applying.set(true);
     try {
       await lastValueFrom(
         this.api.classifyCatalogProducts({
-          productIds: [...this.table.selectedIds()].map(Number),
+          productIds: picked.map(Number),
           kindId: this.bulkKind(),
           addGroupIds: this.bulkGroups(),
           fulfilment: this.bulkFulfilment(),
@@ -317,7 +331,14 @@ export class CatalogTab {
       // The interceptor said why.
     } finally {
       this.applying.set(false);
-      this.table.retry();
+      // The rows the bulk rewrote were read before it: a table reads its page again, the cards start over, and
+      // an edit drawn over one of them would hide what was just stored.
+      this.edits.update((edits) => {
+        const next = new Map(edits);
+        for (const id of picked) next.delete(Number(id));
+        return next;
+      });
+      this.table.refresh();
       this.countsTick.update((tick) => tick + 1);
     }
   }
@@ -327,14 +348,12 @@ export class CatalogTab {
   /** `null` until the tab has been measured: nothing is drawn for that one frame rather than the wrong shape. */
   protected readonly wide = signal<boolean | null>(null);
 
-  protected onPage(state: PaginatorState): void {
-    this.table.first.set(state.first ?? 0);
-  }
-
   constructor() {
     this.table
       .withPageSize(PAGE_SIZE)
       .withSelection()
+      // The cards scroll and the table pages: whichever is drawn decides, as the screen's own width does.
+      .withInfiniteScroll(() => this.wide() === false)
       .connectSource({
         criteria: this.criteria,
         clear: () => {

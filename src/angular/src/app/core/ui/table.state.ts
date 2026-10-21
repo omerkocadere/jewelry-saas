@@ -626,10 +626,13 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   /** Every selected DTO across all pages. Use this for bulk actions. */
   readonly selection = computed<TDto[]>(() => Array.from(this.#selected().values()));
 
-  /** Selected DTOs on the current page, as the objects PrimeNG rendered — it matches by reference. */
+  /**
+   * Selected DTOs among the rows the screen shows ({@link visibleItems}: the page where it pages, everything
+   * loaded so far where it scrolls), as the objects PrimeNG rendered — it matches by reference.
+   */
   readonly pageSelection = computed<TDto[]>(() => {
     const selected = this.#selected();
-    return this.items().filter((item) => selected.has(this.#idSelector(item)));
+    return this.visibleItems().filter((item) => selected.has(this.#idSelector(item)));
   });
 
   /** Selected ids — use `.size` for counts and badges. */
@@ -638,13 +641,14 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   );
 
   /**
-   * `<p-table (selectionChange)>` handler. PrimeNG only reports the current page, so this replaces
-   * that page's slice and leaves the other pages alone.
+   * `<p-table (selectionChange)>` handler. PrimeNG only reports the rows on screen, so this replaces
+   * that slice ({@link visibleItems}) and leaves the rest alone. Where the list scrolls the slice is every
+   * row loaded so far, not the last screenful: a row picked earlier can still be unpicked.
    */
   setSelection(items: TDto[]): void {
-    const currentPage = new Set(this.items().map((item) => this.#idSelector(item)));
+    const shown = new Set(this.visibleItems().map((item) => this.#idSelector(item)));
     const next = new Map(this.#selected());
-    for (const id of currentPage) next.delete(id);
+    for (const id of shown) next.delete(id);
     for (const item of items) next.set(this.#idSelector(item), item);
     this.#selected.set(next);
   }
