@@ -1,7 +1,7 @@
 <!--
   The search box is the select's own; what is typed in it goes to the server, which matches a name or
-  an alias. The select's own filtering stays on top of the answer, by the same two — in `en` case rules:
-  a Turkish browser's own would turn "İsimli" into "ısimli", and "isimli" typed would match nothing.
+  an alias. The select's own filtering stays on top of the answer, by the same two — with `filterLocale="en"`,
+  since the browser's own locale folds Turkish İ and I unevenly (see the order list's filters).
 -->
 <p-select
   [(ngModel)]="value"
@@ -9,8 +9,8 @@
   optionLabel="name"
   optionValue="id"
   [filter]="true"
-  filterBy="name,aliases"
   filterLocale="en"
+  filterBy="name,aliases"
   [resetFilterOnHide]="true"
   [autofocusFilter]="!isMobile()"
   [showClear]="true"

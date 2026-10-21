@@ -95,3 +95,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 
 DHL's Excel matched to WhatsApp orders (phase 2; needs a real export from the shop), then DHL's API.
 Stock by letter, invoicing, repair records, a customer's own order form, push notifications.
+
+**Waiting on Ünal Bey's answer** (asked in the 13 October meeting, not settled):
+
+- **"6" = "altı"**: a number written as a digit or as a word finding both ("6 numara kalp" / "altı numara
+  kalp"). Open: which numbers (1–10?), and only in what is written. It must match whole words — "altı"
+  sits inside "altın".
+- **Initials, "Ö R" finding "Ömer"**: unclear from the transcript whether it was asked for; advised against,
+  since every two-letter search would bring unrelated names.

@@ -204,9 +204,10 @@
         fluid
       />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
-           where "Ordu" or "Adana" would answer for every name that holds it. Every filtered box here compares in
-           `en` case rules: a Turkish browser's own would turn "İstanbul" into "ıstanbul", and "istanbul" typed
-           would find nothing. -->
+           where "Ordu" or "Adana" would answer for every name that holds it.
+           Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's
+           own locale, and Chrome does that unevenly for Turkish text — measured, "isimli" found "İsimli Yüzük" but
+           not "İsimli Bileklik" in the same list. `en` folds İ, I, ı and i alike every time. -->
       <p-select
         [ngModel]="filterForm.city().value()"
         (ngModelChange)="onCityChange($event)"
