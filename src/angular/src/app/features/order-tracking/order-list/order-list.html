@@ -355,7 +355,8 @@
             <th scope="col" pSortableColumn="orderedAt">
               {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
             </th>
-            <th scope="col">{{ t('orderTracking.field.customer') }}</th>
+            <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others. -->
+            <th scope="col" class="w-px">{{ t('orderTracking.field.customer') }}</th>
             <th scope="col">{{ t('orderTracking.field.product') }}</th>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
             <th scope="col" class="text-right" pSortableColumn="total">
@@ -388,7 +389,7 @@
               }
             </td>
             <td class="whitespace-nowrap tabular-nums">
-              {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+              {{ order.orderedAt | date: 'dd.MM.yyyy HH:mm' }}
               <div class="text-sm">
                 <ng-container
                   [ngTemplateOutlet]="delay"
@@ -405,19 +406,28 @@
                 }
               </div>
             </td>
-            <td class="max-w-64">
-              <div class="flex items-center gap-1.5">
-                <span class="truncate font-medium">{{ order.customerName }}</span>
-                @if (order.isUrgent) {
-                  <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
-                  <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
-                }
-                @if (order.customerOrderCount > 1) {
-                  <p-tag [value]="'×' + order.customerOrderCount" severity="info" />
-                }
-              </div>
-              <div class="text-muted-color truncate text-sm">
-                {{ order.district }} / {{ order.city }} · {{ order.phone | phone }}
+            <td>
+              <div class="w-72">
+                <div class="flex items-center gap-1.5">
+                  <span class="truncate font-medium">{{ order.customerName }}</span>
+                  @if (order.isUrgent) {
+                    <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
+                    <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
+                  }
+                  @if (order.customerOrderCount > 1) {
+                    <p-tag [value]="'×' + order.customerOrderCount" severity="info" />
+                  }
+                </div>
+                <!-- The place gets a width of its own, so the number starts at the same spot on every row. -->
+                <div class="text-muted-color flex gap-2 text-sm">
+                  <span
+                    class="w-44 shrink-0 truncate"
+                    [title]="order.district + ' / ' + order.city"
+                  >
+                    {{ order.district }} / {{ order.city }}
+                  </span>
+                  <span class="whitespace-nowrap tabular-nums">{{ order.phone | phone }}</span>
+                </div>
               </div>
             </td>
             <td class="max-w-96">
