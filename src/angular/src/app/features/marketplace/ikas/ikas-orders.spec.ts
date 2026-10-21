@@ -124,7 +124,14 @@ describe('IkasOrders', () => {
     };
     const settle = () => flush(600);
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, filters, flush, settle, el };
+    // A keystroke into the box, as a reader makes it: the filter panel waits out only those.
+    const type = async (text: string) => {
+      const box = el.querySelector('input[type=search]') as HTMLInputElement;
+      box.value = text;
+      box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await flush(100);
+    };
+    return { fixture, filters, flush, settle, el, type };
   }
 
   it('opens on the last three days, and counts the four periods, once each', async () => {
@@ -161,12 +168,9 @@ describe('IkasOrders', () => {
   });
 
   it('asks once for a typed name, not once per key — over every day, with no counts for the periods', async () => {
-    const { filters, flush, settle } = await render();
+    const { filters, type, settle } = await render();
 
-    for (const typed of ['B', 'Ba', 'Baş', 'Başak']) {
-      filters.search().value.set(typed);
-      await flush(100);
-    }
+    for (const typed of ['B', 'Ba', 'Baş', 'Başak']) await type(typed);
     await settle();
 
     expect(asked.slice(1)).toEqual([

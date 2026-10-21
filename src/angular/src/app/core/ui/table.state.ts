@@ -1,5 +1,6 @@
 import {
   computed,
+  DestroyRef,
   debounced,
   inject,
   Injector,
@@ -46,7 +47,10 @@ export type Criteria<T> = { [K in keyof T]: Exclude<T[K], null> | undefined };
 export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> = Page<TDto>> {
   /** Filter values. Debounced, and emptied keys dropped, before they reach `params`. */
   criteria?: Signal<TCriteria>;
-  /** Debounce on criteria changes. Default 500ms. */
+  /**
+   * How long a typed change waits before it is asked. Default 300ms. A pick — from a list, the
+   * calendar, a switch — is asked at once; see {@link TableState.watchTyping}.
+   */
   debounceMs?: number;
   /** Skip the request while a text field is shorter than this, and warn instead. 0 disables. */
   minLength?: number;
@@ -59,7 +63,7 @@ export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> 
   fetch: (params: NoInfer<TParams>) => Observable<TPage>;
 }
 
-const DEFAULT_DEBOUNCE_MS = 500;
+const DEFAULT_DEBOUNCE_MS = 300;
 const DEFAULT_PAGE_SIZE = 10;
 
 /**
@@ -209,6 +213,11 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   #tableRef?: Table;
 
   // ── what is being asked for ──────────────────────────────────────────────
+
+  /** Whether the filter boxes are listened to, and whether the last change came from a keystroke.
+   *  Plain fields: only the debounce's own effect reads them, right after the event that set them. */
+  #hearsTyping = false;
+  #typing = false;
 
   /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
    * load carries a pre-seeded form's values rather than waiting out the debounce. */
@@ -472,7 +481,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
       this.#debouncedCriteria.set(
         debounced(
           source.criteria as Signal<Record<string, unknown>>,
-          source.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+          () => this.#waitOut(source.debounceMs ?? DEFAULT_DEBOUNCE_MS),
           { injector: this.#injector, equal: sameRequest },
         ),
       );
@@ -480,6 +489,31 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
 
     this.#source.set(source as unknown as ErasedSource<TDto, TPage>);
     return this;
+  }
+
+  /**
+   * Listen to the filter boxes inside `host`: a change that follows a keystroke typed there waits out
+   * the debounce, and any other — a pick from a list, a date from the calendar, a switch — is asked at
+   * once. The filter panel calls this for its screen. Without a call every change waits, as it always
+   * did for a source whose filters nobody listens to.
+   */
+  watchTyping(host: HTMLElement): void {
+    this.#hearsTyping = true;
+    // Only editing text is an `InputEvent`; a checkbox or a switch reports its toggle as a plain `Event`.
+    const onInput = (event: Event) => {
+      if (event instanceof InputEvent) this.#typing = true;
+    };
+    host.addEventListener('input', onInput);
+    this.#injector.get(DestroyRef).onDestroy(() => host.removeEventListener('input', onInput));
+  }
+
+  /** What `debounced()` asks on every change: a promise to wait out, or nothing to apply it now. */
+  #waitOut(ms: number): Promise<void> | void {
+    const typed = this.#typing;
+    // One keystroke explains one change; the next pick must not inherit it.
+    this.#typing = false;
+    if (this.#hearsTyping && !typed) return;
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /** Rows per page. Also callable at runtime, e.g. when a grid/table toggle changes it. */

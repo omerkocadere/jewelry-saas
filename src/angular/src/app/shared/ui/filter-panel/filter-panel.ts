@@ -3,6 +3,7 @@ import {
   booleanAttribute,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   output,
@@ -81,6 +82,11 @@ export class FilterPanel {
    * first render.
    */
   readonly exportFileName = input<string | (() => string)>('export.xlsx');
+
+  constructor() {
+    // The boxes this panel holds are the ones typed into: the table waits out a keystroke, not a pick.
+    this.tableState.watchTyping(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+  }
 
   protected onRefreshClick(e: Event): void {
     e.stopPropagation();

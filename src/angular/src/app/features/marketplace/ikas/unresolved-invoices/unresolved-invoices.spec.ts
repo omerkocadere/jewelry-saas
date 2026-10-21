@@ -106,11 +106,18 @@ describe('UnresolvedInvoices', () => {
     const filters = (fixture.componentInstance as unknown as { query: { form: Filters } }).query
       .form;
     const el = fixture.nativeElement as HTMLElement;
+    // A keystroke into the box, as a reader makes it: the filter panel waits out only those.
+    const type = async (text: string) => {
+      const box = el.querySelector('input[type=search]') as HTMLInputElement;
+      box.value = text;
+      box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await flush(100);
+    };
     const clear = async () => {
       (el.querySelector('[aria-label="common.clearFilters"]') as HTMLElement).click();
       await flush(600);
     };
-    return { filters, el, opened, flush, settle: () => flush(600), clear };
+    return { filters, el, opened, flush, settle: () => flush(600), clear, type };
   }
 
   it('opens on every order left without an invoice: no period, no status, no number', async () => {
@@ -164,12 +171,9 @@ describe('UnresolvedInvoices', () => {
   });
 
   it('asks once for a typed order number, trimmed, and drops it on clear', async () => {
-    const { filters, flush, settle, clear } = await render();
+    const { type, settle, clear } = await render();
 
-    for (const typed of ['1', '10', '104 ']) {
-      filters.search().value.set(typed);
-      await flush(100);
-    }
+    for (const typed of ['1', '10', '104 ']) await type(typed);
     await settle();
     expect(asked.slice(1)).toEqual([expect.objectContaining({ SearchTerm: '104' })]);
 

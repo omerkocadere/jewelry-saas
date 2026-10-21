@@ -79,6 +79,86 @@ describe('TableState.appliedCriteria', () => {
 });
 
 /**
+ * The filter panel tells the state which element holds the filter boxes. What was typed there waits
+ * out the debounce — a request a letter would be wasteful — and a pick is asked at once.
+ */
+describe('TableState.watchTyping', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [TableState] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function connect() {
+    const table = TestBed.inject(TableState<Row>);
+    const filters = signal({ search: '', status: null as string | null });
+    const host = document.createElement('div');
+    const box = host.appendChild(document.createElement('input'));
+    table.watchTyping(host);
+    table.connectSource({
+      criteria: filters,
+      params: (f, page) => ({ ...page, ...f }),
+      fetch: () => of(NO_ROWS),
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    TestBed.tick();
+    return { table, filters, box };
+  }
+
+  const typeInto = (box: HTMLElement) =>
+    box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+
+  async function after(ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
+    TestBed.tick();
+  }
+
+  it('waits out the debounce for a keystroke', async () => {
+    const { table, filters, box } = await connect();
+
+    typeInto(box);
+    filters.set({ search: 'ba', status: null });
+    await after(100);
+    expect(table.appliedCriteria()).toEqual({});
+
+    await after(500);
+    expect(table.appliedCriteria()).toEqual({ search: 'ba' });
+  });
+
+  it('asks a pick at once', async () => {
+    const { table, filters } = await connect();
+
+    filters.set({ search: '', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+
+  it('does not let a pick inherit the keystroke before it', async () => {
+    const { table, filters, box } = await connect();
+
+    typeInto(box);
+    filters.set({ search: 'ba', status: null });
+    await after(600);
+    filters.set({ search: 'ba', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ search: 'ba', status: 'READY' });
+  });
+
+  it('takes a switch as a pick: its input event is a plain Event, not an edit', async () => {
+    const { table, filters, box } = await connect();
+
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    filters.set({ search: '', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+});
+
+/**
  * `loadMoreError` is a failed `loadMore()`: rows already on screen, and the grid's footer offers the
  * retry. A paginated table's second page is not that — it is the whole view, and its failure is the
  * list's failure, for the screen's own error state to show.
