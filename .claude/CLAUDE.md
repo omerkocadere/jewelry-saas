@@ -55,6 +55,14 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
   authoritative; frontend validation is UX.
 - **Never hand-edit `src/angular/src/app/core/api/`** — Orval generates it with `clean: true`, so
   anything added there is wiped. Regenerate it yourself after a contract change; never ask the user to.
+- **5122 and 4201 are the user's: use them if the work needs it, but leave them as you found
+  them.** They start the backend (`dotnet watch`) and the frontend (`npm run start:local`) from
+  `Manage-KuyumSmart.ps1` and watch those tabs. When you stop one (by PID, command line read
+  first), put it back when you are done — the same command with the same flags — confirm it
+  answers, and say in the same message what you stopped and restored. Never leave a test build on
+  5122 or the port empty: the user's own start then fails with "address already in use". Check
+  the port first, another session may be on it; when 5122 is not needed, use another port
+  (5123+, 4300+) and close it by PID.
 
 ---
 
