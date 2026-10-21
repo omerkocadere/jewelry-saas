@@ -75,19 +75,19 @@
                   ></i>
                   {{ t('orderTracking.entry.split') }}
                 </button>
-                @for (warning of warnings(); track warning) {
+                @for (warning of openWarnings(); track warning) {
                   <p-message severity="warn" size="small">
                     {{ t('orderTracking.entry.warning.' + warning) }}
                   </p-message>
                 }
                 <!-- What the message holds two answers for, offered as one tap each: never guessed. -->
-                @if (cityCandidates().length) {
+                @if (openCityCandidates().length) {
                   <div
                     class="flex flex-wrap gap-1.5"
                     role="group"
                     [attr.aria-label]="t('orderTracking.field.city')"
                   >
-                    @for (city of cityCandidates(); track city) {
+                    @for (city of openCityCandidates(); track city) {
                       <button
                         pButton
                         type="button"
@@ -101,13 +101,13 @@
                     }
                   </div>
                 }
-                @if (districtCandidates().length) {
+                @if (openDistrictCandidates().length) {
                   <div
                     class="flex flex-wrap gap-1.5"
                     role="group"
                     [attr.aria-label]="t('orderTracking.field.district')"
                   >
-                    @for (district of districtCandidates(); track district) {
+                    @for (district of openDistrictCandidates(); track district) {
                       <button
                         pButton
                         type="button"
@@ -121,13 +121,13 @@
                     }
                   </div>
                 }
-                @if (phoneCandidates().length) {
+                @if (openPhoneCandidates().length) {
                   <div
                     class="flex flex-wrap gap-1.5"
                     role="group"
                     [attr.aria-label]="t('orderTracking.field.phone')"
                   >
-                    @for (phone of phoneCandidates(); track phone) {
+                    @for (phone of openPhoneCandidates(); track phone) {
                       <button
                         pButton
                         type="button"

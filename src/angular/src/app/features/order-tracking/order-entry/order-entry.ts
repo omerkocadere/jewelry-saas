@@ -115,6 +115,17 @@ const blank = (): Draft => ({
 /** A field's value as the server takes it: trimmed, and no text at all as null. */
 const text = (value: string | null | undefined): string | null => value?.trim() || null;
 
+/** The field each question about the pasted message is about. */
+const ASKED_ABOUT = {
+  NameMissing: 'customerName',
+  PhoneMissing: 'phone',
+  PhoneAmbiguous: 'phone',
+  CityMissing: 'city',
+  CityAmbiguous: 'city',
+  DistrictMissing: 'district',
+  DistrictAmbiguous: 'district',
+} as const satisfies Record<AddressWarning, keyof Draft>;
+
 /**
  * The order's own card. On a phone it is the sticky footer alone. On a desk the card is one window
  * tall at most (its column caps it, as the counter's fiş does): the fields scroll inside it and the
@@ -264,6 +275,7 @@ export class OrderEntry {
             // The next chat is waiting: a clean form, at the top. `reset` clears what was touched too — a
             // blank form still counted as touched would show every required field red.
             field().reset(blank());
+            this.forgetAsked();
             window.scrollTo({ top: 0 });
             return undefined;
           }
@@ -340,11 +352,27 @@ export class OrderEntry {
   // ── the address, pasted ──────────────────────────────────────────────────
 
   protected readonly parsing = signal(false);
-  protected readonly warnings = signal<readonly AddressWarning[]>([]);
-  protected readonly cityCandidates = signal<readonly string[]>([]);
+  private readonly warnings = signal<readonly AddressWarning[]>([]);
+  private readonly cityCandidates = signal<readonly string[]>([]);
   /** Two districts or two numbers the message itself holds: the parser asks rather than guesses, and so does the form. */
-  protected readonly districtCandidates = signal<readonly string[]>([]);
-  protected readonly phoneCandidates = signal<readonly string[]>([]);
+  private readonly districtCandidates = signal<readonly string[]>([]);
+  private readonly phoneCandidates = signal<readonly string[]>([]);
+
+  // What is still asked: a question stops once its field has a value, however the value got there — a tap on an
+  // answer, a pick from the list, a typed word.
+  protected readonly openWarnings = computed(() => {
+    const draft = this.draft();
+    return this.warnings().filter((warning) => !draft[ASKED_ABOUT[warning]]);
+  });
+  protected readonly openCityCandidates = computed(() =>
+    this.draft().city ? [] : this.cityCandidates(),
+  );
+  protected readonly openDistrictCandidates = computed(() =>
+    this.draft().district ? [] : this.districtCandidates(),
+  );
+  protected readonly openPhoneCandidates = computed(() =>
+    this.draft().phone ? [] : this.phoneCandidates(),
+  );
   /** The district the message named, waiting for its province to be picked. */
   private pendingDistrict: string | null = null;
 
@@ -379,27 +407,25 @@ export class OrderEntry {
   protected pickCity(city: string): void {
     const district = this.pendingDistrict;
     this.draft.update((d) => ({ ...d, city, district: district ?? d.district }));
-    this.cityCandidates.set([]);
-    this.answered('CityAmbiguous');
   }
 
   /** One of the two districts the message named. */
   protected pickDistrict(district: string): void {
     this.draft.update((d) => ({ ...d, district }));
-    this.districtCandidates.set([]);
-    this.answered('DistrictAmbiguous');
   }
 
   /** One of the two numbers the message held. */
   protected pickPhone(phone: string): void {
     this.draft.update((d) => ({ ...d, phone }));
-    this.phoneCandidates.set([]);
-    this.answered('PhoneAmbiguous');
   }
 
-  /** A question the person answered stops being asked. */
-  private answered(warning: AddressWarning): void {
-    this.warnings.update((all) => all.filter((w) => w !== warning));
+  /** The order was saved and the form is blank again: nothing of the last message is asked any more. */
+  private forgetAsked(): void {
+    this.warnings.set([]);
+    this.cityCandidates.set([]);
+    this.districtCandidates.set([]);
+    this.phoneCandidates.set([]);
+    this.pendingDistrict = null;
   }
 
   // ── the pieces ───────────────────────────────────────────────────────────
