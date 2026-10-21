@@ -107,7 +107,10 @@
       </p-iconfield>
     </div>
 
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <!-- Six boxes and a switch: a row of them on a wide desk, never three stretched across it. -->
+    <div
+      class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
+    >
       <p-select
         [ngModel]="filterForm.productKindId().value()"
         (ngModelChange)="onKindChange($event)"
@@ -127,7 +130,8 @@
         </ng-template>
       </p-select>
       <p-select
-        [formField]="filterForm.productGroupId"
+        [ngModel]="filterForm.productGroupId().value()"
+        (ngModelChange)="onGroupChange($event)"
         [options]="groupOptions()"
         optionLabel="name"
         optionValue="id"
@@ -135,6 +139,7 @@
         [ariaLabel]="t('orderTracking.field.productGroup')"
         [showClear]="true"
         [filter]="true"
+        filterLocale="en"
         fluid
       >
         <ng-template #empty>
@@ -147,6 +152,14 @@
           />
         </ng-template>
       </p-select>
+      <!-- One product of the kind and group picked beside it: "Tasma'da 14 ürün var, birini seçin".
+           Two columns wide: a web-shop name runs long, and the box must show which one is picked. -->
+      <app-order-product-filter
+        class="sm:col-span-2"
+        [formField]="filterForm.productId"
+        [kindId]="filterForm.productKindId().value()"
+        [groupId]="filterForm.productGroupId().value()"
+      />
       <p-select
         [formField]="filterForm.fulfilment"
         [options]="fulfilmentOptions()"
@@ -189,6 +202,35 @@
         [showClear]="true"
         fluid
       />
+      <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
+           where "Ordu" or "Adana" would answer for every name that holds it. Every filtered box here compares in
+           `en` case rules: a Turkish browser's own would turn "İstanbul" into "ıstanbul", and "istanbul" typed
+           would find nothing. -->
+      <p-select
+        [ngModel]="filterForm.city().value()"
+        (ngModelChange)="onCityChange($event)"
+        [options]="cityOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.city')"
+        [ariaLabel]="t('orderTracking.field.city')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.district"
+        [options]="districtOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.district')"
+        [ariaLabel]="t('orderTracking.field.district')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
       <div class="flex items-center gap-2">
         <p-toggleswitch
           [ngModel]="filterForm.urgentOnly().value() === true"
@@ -199,6 +241,30 @@
       </div>
     </div>
   </app-filter-panel>
+
+  <!-- Where the box looks, while something is typed — under the panel, so it shows with the panel folded too:
+       everywhere, or only in what is written, the customer, the phone or the numbers ("nkc" in what is written
+       only does not bring Cüneyt Dinkçi). The note says what the choice cannot: that the product's name is never
+       searched, and which pieces the letters are looked for on. -->
+  @if (searching()) {
+    <div class="-mt-2 flex flex-col gap-1.5 px-1">
+      <p-selectbutton
+        [options]="scopeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [(ngModel)]="searchIn"
+        size="small"
+        [attr.aria-label]="t('orderTracking.list.searchIn.label')"
+      />
+      @if (searchNote(); as note) {
+        <p class="text-muted-color flex items-start gap-2 text-sm" role="status">
+          <i class="pi pi-info-circle mt-0.5 shrink-0" aria-hidden="true"></i>
+          <span>{{ note }}</span>
+        </p>
+      }
+    </div>
+  }
 
   <!-- A filter with nothing to choose from: the shop has not set the list up yet. The owner is shown where;
        a member of staff only that it is not set up, since the settings are the owner's. -->

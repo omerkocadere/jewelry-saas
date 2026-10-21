@@ -8,6 +8,7 @@
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
+import type { OrderSearchScope } from './orderSearchScope';
 import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export type GetTrackedOrdersParams = {
@@ -17,9 +18,13 @@ export type GetTrackedOrdersParams = {
   ProductKindId?: number;
   ProductGroupId?: number;
   Fulfilment?: CatalogFulfilment;
+  ProductId?: number;
+  SearchIn?: OrderSearchScope;
   StageId?: number;
   WithoutStage?: boolean;
   UrgentOnly?: boolean;
+  City?: string;
+  District?: string;
   OrderedFrom?: string;
   OrderedTo?: string;
   PageNumber?: number;

@@ -120,6 +120,10 @@ public class TrackedOrderTests
         Assert.Equal(OrderTrackingErrors.ChannelOwned, order.Cancel(Now).Error);
     }
 
+    /// <summary>
+    /// The order keeps a key per place it is looked up by — customer, phone, numbers — and each piece one for what is
+    /// written on it. The product's name is in none — "Altın Kaplama" is on nearly every piece.
+    /// </summary>
     [Fact]
     public void AnOrderIsFound_ByItsLettersAndItsCustomer()
     {
@@ -127,7 +131,8 @@ public class TrackedOrderTests
             12,
             OrderChannel.WhatsApp,
             Now,
-            new OrderCustomer("Ozan Unutkan", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+            // Stored as the handlers store it, E.164 (AddressParser.NormalizePhone).
+            new OrderCustomer("Ozan Unutkan", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
             new OrderTerms(OrderKind.NewSale, null, false, null, null),
             OrderPaymentMethod.BankTransfer,
             60m,
@@ -137,9 +142,15 @@ public class TrackedOrderTests
             Now
         );
 
-        Assert.Contains(OrderSearchText.Compact("NKC"), order.SearchKey);
-        Assert.Contains(OrderSearchText.Compact("unut"), order.SearchKey);
-        Assert.Contains("05321112233", order.SearchKey);
+        var line = Assert.Single(order.Lines);
+        Assert.Equal("nkc6numarakalp", line.SearchKey);
+        Assert.Equal("ozanunutkan", order.CustomerSearchKey);
+        Assert.Equal("905321112233|05321112233", order.PhoneSearchKey);
+        Assert.Equal("12", order.NumberSearchKey);
+        Assert.DoesNotContain(
+            OrderSearchText.Compact("Aile Kolyesi"),
+            string.Join('|', order.CustomerSearchKey, order.PhoneSearchKey, order.NumberSearchKey, line.SearchKey)
+        );
         Assert.Equal(1859m + 60m, order.Total);
     }
 
@@ -181,6 +192,7 @@ public class TrackedOrderTests
         Assert.Same(first, kept);
         Assert.Equal(4, kept.ProductionStageId);
         Assert.Equal("A B nazar", kept.Personalization);
+        Assert.Equal("abnazar", kept.SearchKey);
         Assert.Equal("Yeni adres", order.AddressLine);
     }
 

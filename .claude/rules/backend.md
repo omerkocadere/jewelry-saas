@@ -88,7 +88,7 @@ index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix 
 columns or a full-text index, and read the query plan. Fold the term the way the column is collated:
 a Turkish name typed with or without its marks finds the same row. Two lists are exempt: the ikas list,
 since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`), and the order-tracking list, a
-substring match on one pre-folded column of one shop's orders (`docs/order-tracking/ORDER-TRACKING.md`).
+substring match on pre-folded columns of one shop's orders (`docs/order-tracking/ORDER-TRACKING.md`).
 
 ---
 

@@ -1,0 +1,284 @@
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
+using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace KuyumSmart.Tests.OrderTracking;
+
+/// <summary>
+/// The list's filters against a real database: the kind, group, stock-or-drawing, product and stage describe one piece,
+/// the letters are looked for on that piece, and the product's name is never searched.
+/// </summary>
+/// <remarks>
+/// Two orders, each with a necklace and a bracelet: Emel's necklace reads "H-A-H" and her bracelet nothing; Berfin's
+/// necklace reads "a" and her bracelet "M P A B H S". The necklaces differ — Emel's is a Tasma from stock, Berfin's an
+/// Aile to be drawn — and the bracelet is the same product, from stock.
+/// </remarks>
+[Collection(SqlServerCollection.Name)]
+public class TrackedOrderListFilterTests(SqlServerFixture fixture)
+{
+    private static readonly DateTimeOffset Now = new(2026, 10, 21, 9, 0, 0, TimeSpan.Zero);
+
+    private sealed record Shop(
+        FakeCurrentUser User,
+        int Kolye,
+        int Bileklik,
+        int Tasma,
+        int Aile,
+        int TasmaKolye,
+        int AileKolye,
+        int Bracelet,
+        int Workshop
+    );
+
+    private static OrderCatalogProduct Product(string name, int kindId, int[] groupIds, CatalogFulfilment fulfilment)
+    {
+        var product = OrderCatalogProduct.FromChannel(name);
+        product.TakeChannel(name, null, 1000m, null, true, []);
+        product.Classify(kindId, groupIds, fulfilment, null);
+        return product;
+    }
+
+    private static OrderLineDraft Piece(OrderCatalogProduct product, string? letters) =>
+        new(product.Id, null, product.Name, null, 1, 1000m, new LineAttributes(Personalization: letters));
+
+    private static TrackedOrder Order(int number, string customer, params OrderLineDraft[] lines) =>
+        OrderIn(number, customer, "İstanbul", "Avcılar", lines);
+
+    private static TrackedOrder OrderIn(
+        int number,
+        string customer,
+        string city,
+        string district,
+        params OrderLineDraft[] lines
+    ) =>
+        TrackedOrder.Enter(
+            number,
+            OrderChannel.WhatsApp,
+            Now.AddHours(-number),
+            new OrderCustomer(customer, "05321112233", city, district, "Merkez mah."),
+            new OrderTerms(OrderKind.NewSale, null, false, null, null),
+            null,
+            0m,
+            null,
+            lines,
+            1,
+            Now
+        );
+
+    private async Task<Shop> ShopAsync()
+    {
+        var user = FakeCurrentUser.AShop();
+        await using var db = fixture.CreateContext(user);
+
+        var kolye = OrderProductKind.Create("Kolye", 1);
+        var bileklik = OrderProductKind.Create("Bileklik", 2);
+        db.OrderProductKinds.AddRange(kolye, bileklik);
+        var workshop = ProductionStage.Create("Atölyede", 1, false);
+        db.ProductionStages.Add(workshop);
+        await db.SaveChangesAsync();
+
+        var tasma = OrderProductGroup.Create(kolye.Id, "Tasma", 1);
+        var aile = OrderProductGroup.Create(kolye.Id, "Aile", 2);
+        db.OrderProductGroups.AddRange(tasma, aile);
+        await db.SaveChangesAsync();
+
+        // Every name holds "Altın Kaplama", as the web shop's do: a search for it must find no order.
+        var tasmaKolye = Product("Harfli Tasma Kolye - 14 Ayar Altın Kaplama", kolye.Id, [tasma.Id], CatalogFulfilment.Stock);
+        var aileKolye = Product("Aile Kolyesi - 14 Ayar Altın Kaplama", kolye.Id, [aile.Id], CatalogFulfilment.Drawing);
+        var bracelet = Product("Harfli Bileklik - 14 Ayar Altın Kaplama", bileklik.Id, [], CatalogFulfilment.Stock);
+        db.OrderCatalogProducts.AddRange(tasmaKolye, aileKolye, bracelet);
+        await db.SaveChangesAsync();
+
+        db.TrackedOrders.AddRange(
+            Order(1, "Emel Acemi", Piece(tasmaKolye, "H-A-H"), Piece(bracelet, null)),
+            Order(2, "Berfin Ay", Piece(aileKolye, "a"), Piece(bracelet, "M P A B H S"))
+        );
+        await db.SaveChangesAsync();
+
+        return new Shop(user, kolye.Id, bileklik.Id, tasma.Id, aile.Id, tasmaKolye.Id, aileKolye.Id, bracelet.Id, workshop.Id);
+    }
+
+    private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(Shop shop, GetTrackedOrdersQuery query)
+    {
+        await using var read = fixture.CreateContext(shop.User);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            query,
+            CancellationToken.None
+        );
+        Assert.True(page.IsSuccess);
+        return [.. page.Value.Items];
+    }
+
+    /// <summary>The numbers of the orders found, in order: "1,2" — "" for none.</summary>
+    private async Task<string> NumbersAsync(Shop shop, GetTrackedOrdersQuery query) =>
+        string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number).Order());
+
+    /// <summary>"Bileklikteki NKC'yi getirme" — the other way round: letters on the necklace do not bring the bracelet.</summary>
+    [RequiresDockerFact]
+    public async Task Letters_AreLookedFor_OnThePieceTheFiltersChose()
+    {
+        var shop = await ShopAsync();
+
+        Assert.Equal("1", await NumbersAsync(shop, new() { SearchTerm = "H A H" }));
+        Assert.Equal("1", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductKindId = shop.Kolye }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductKindId = shop.Bileklik }));
+        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "mpabhs", ProductKindId = shop.Bileklik }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "mpabhs", ProductKindId = shop.Kolye }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductGroupId = shop.Aile }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductId = shop.Bracelet }));
+    }
+
+    /// <summary>"Altını aradım, altından bir sürü şey geldi" — the product's name is not searched.</summary>
+    [RequiresDockerFact]
+    public async Task TheProductsName_IsNotSearched()
+    {
+        var shop = await ShopAsync();
+
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "altın" }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "kaplama" }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "tasma" }));
+    }
+
+    /// <summary>The customer, the phone and the number stay the order's: found whatever piece the filters chose.</summary>
+    [RequiresDockerFact]
+    public async Task TheCustomer_IsFound_WithAnyPieceFilter()
+    {
+        var shop = await ShopAsync();
+
+        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "berfin", ProductKindId = shop.Bileklik }));
+        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "berfin", ProductKindId = shop.Kolye }));
+        Assert.Equal(
+            "1,2",
+            await NumbersAsync(
+                shop,
+                new()
+                {
+                    SearchTerm = "0532 111",
+                    SearchIn = OrderSearchScope.Phone,
+                    ProductId = shop.Bracelet,
+                }
+            )
+        );
+    }
+
+    /// <summary>
+    /// "Nerede arasın" — Ünal Bey's own case: "nkc" written on Nur's piece, and Cüneyt Dinkçi, whose name holds the same
+    /// letters. Narrowed to what is written, the name stops answering. The phone answers only when asked for: its digits
+    /// would match any number typed.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSearch_CanBeNarrowedToOnePlace()
+    {
+        var shop = await ShopAsync();
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye);
+            write.TrackedOrders.AddRange(
+                Order(3, "Cüneyt Dinkçi", Piece(necklace, "A B")),
+                Order(4, "Nur Kaya", Piece(necklace, "N K C"))
+            );
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("3,4", await NumbersAsync(shop, new() { SearchTerm = "nkc" }));
+        Assert.Equal("4", await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Personalization }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Customer }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Number }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Personalization }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "0532 111" }));
+        Assert.Equal("1,2,3,4", await NumbersAsync(shop, new() { SearchTerm = "0532 111", SearchIn = OrderSearchScope.Phone }));
+    }
+
+    /// <summary>The parcel's province and district, as the sheet's "ALICI İL" and "ALICI İLÇE" columns narrow it.</summary>
+    [RequiresDockerFact]
+    public async Task TheProvinceAndDistrict_NarrowTheList()
+    {
+        var shop = await ShopAsync();
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye);
+            write.TrackedOrders.AddRange(
+                OrderIn(3, "Ayşe Kara", "Ankara", "Keçiören", Piece(necklace, "A")),
+                OrderIn(4, "Fatma Ak", "İstanbul", "Beylikdüzü", Piece(necklace, "F"))
+            );
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("3", await NumbersAsync(shop, new() { City = "Ankara" }));
+        Assert.Equal("1,2,4", await NumbersAsync(shop, new() { City = "İstanbul" }));
+        Assert.Equal("4", await NumbersAsync(shop, new() { City = "İstanbul", District = "Beylikdüzü" }));
+        Assert.Equal("", await NumbersAsync(shop, new() { City = "Ankara", District = "Beylikdüzü" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { City = "Ankara", SearchTerm = "a", ProductKindId = shop.Kolye }));
+        // The box never looks at the place — a filter does: "Ordu" or "Adana" would otherwise answer for every name
+        // that holds it.
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "keçiören" }));
+        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "ankara" }));
+    }
+
+    /// <summary>
+    /// A drawn Bileklik is no order's: Berfin's bracelet is from stock and her necklace is drawn, and the two never make
+    /// one piece between them.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task PieceFilters_DescribeOnePiece()
+    {
+        var shop = await ShopAsync();
+
+        Assert.Equal("1", await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Stock }));
+        Assert.Equal("2", await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Drawing }));
+        Assert.Equal("", await NumbersAsync(shop, new() { ProductKindId = shop.Bileklik, Fulfilment = CatalogFulfilment.Drawing }));
+        Assert.Equal("1", await NumbersAsync(shop, new() { ProductGroupId = shop.Tasma }));
+        Assert.Equal("2", await NumbersAsync(shop, new() { ProductGroupId = shop.Aile }));
+    }
+
+    /// <summary>"Tasma'da 14 ürün var, birini seçin" — one product, and only its orders.</summary>
+    [RequiresDockerFact]
+    public async Task OneProduct_KeepsOnlyItsOrders()
+    {
+        var shop = await ShopAsync();
+
+        Assert.Equal("1", await NumbersAsync(shop, new() { ProductId = shop.TasmaKolye }));
+        Assert.Equal("2", await NumbersAsync(shop, new() { ProductId = shop.AileKolye }));
+        Assert.Equal("1,2", await NumbersAsync(shop, new() { ProductId = shop.Bracelet }));
+        Assert.Equal("", await NumbersAsync(shop, new() { ProductId = shop.AileKolye, ProductKindId = shop.Bileklik }));
+    }
+
+    /// <summary>A stage is one piece's too: Berfin's necklace at the workshop is not her bracelet's stage.</summary>
+    [RequiresDockerFact]
+    public async Task AStage_IsThePiecesStage()
+    {
+        var shop = await ShopAsync();
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            var berfin = await write.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 2);
+            var necklace = berfin.Lines.Single(l => l.CatalogProductId == shop.AileKolye);
+            Assert.True(berfin.SetLineStage(necklace.Id, shop.Workshop, "Atölyede", Now).IsSuccess);
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("2", await NumbersAsync(shop, new() { StageId = shop.Workshop, ProductKindId = shop.Kolye }));
+        Assert.Equal("", await NumbersAsync(shop, new() { StageId = shop.Workshop, ProductKindId = shop.Bileklik }));
+        Assert.Equal("1", await NumbersAsync(shop, new() { WithoutStage = true, ProductKindId = shop.Kolye }));
+        Assert.Equal("1,2", await NumbersAsync(shop, new() { WithoutStage = true, ProductKindId = shop.Bileklik }));
+    }
+
+    /// <summary>The row leads with the piece it was found by, so the screen shows why it came.</summary>
+    [RequiresDockerFact]
+    public async Task ARow_LeadsWithThePieceItWasFoundBy()
+    {
+        var shop = await ShopAsync();
+
+        var berfin = Assert.Single(await ListAsync(shop, new() { SearchTerm = "mpabhs" }));
+        Assert.Equal(shop.Bracelet, berfin.Lines[0].CatalogProductId);
+
+        var emel = Assert.Single(await ListAsync(shop, new() { ProductKindId = shop.Bileklik, SearchTerm = "emel" }));
+        Assert.Equal(shop.Bracelet, emel.Lines[0].CatalogProductId);
+
+        // Nothing chosen: the pieces in the order they were taken.
+        var plain = (await ListAsync(shop, new())).Single(o => o.Number == 2);
+        Assert.Equal(shop.AileKolye, plain.Lines[0].CatalogProductId);
+    }
+}

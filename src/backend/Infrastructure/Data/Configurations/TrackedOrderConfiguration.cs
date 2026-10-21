@@ -21,12 +21,20 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.Carrier).HasMaxLength(TrackedOrder.CarrierMaxLength);
         builder.Property(o => o.TrackingNumber).HasMaxLength(TrackedOrder.TrackingNumberMaxLength);
         builder.Property(o => o.TrackingLink).HasMaxLength(TrackedOrder.TrackingLinkMaxLength);
-        // The key is folded before it is stored, and the term the same way before it is sent (OrderSearchText), so
-        // the database compares it exactly: the Turkish collation's case-and-accent rules have nothing left to match
-        // and only slow every substring scan (a year's 80,000 orders: 0.43 s against 0.11 s).
+        // The keys are folded before they are stored, and the term the same way before it is sent (OrderSearchText),
+        // so the database compares them exactly: the Turkish collation's case-and-accent rules have nothing left to
+        // match and only slow every substring scan.
         builder
-            .Property(o => o.SearchKey)
-            .HasMaxLength(TrackedOrder.SearchKeyMaxLength)
+            .Property(o => o.CustomerSearchKey)
+            .HasMaxLength(TrackedOrder.CustomerSearchKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
+        builder
+            .Property(o => o.PhoneSearchKey)
+            .HasMaxLength(TrackedOrder.PhoneSearchKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
+        builder
+            .Property(o => o.NumberSearchKey)
+            .HasMaxLength(TrackedOrder.NumberSearchKeyMaxLength)
             .UseCollation("Latin1_General_100_BIN2");
         builder.Property(o => o.ShippingFee).HasPrecision(18, 2);
         builder.Property(o => o.Total).HasPrecision(18, 2);

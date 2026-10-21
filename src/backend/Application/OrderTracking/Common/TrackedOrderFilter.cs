@@ -1,8 +1,13 @@
+using System.Linq.Expressions;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>What the order list is narrowed by — the list's and the Excel's, the same filter.</summary>
+/// <remarks>
+/// The kind, group, stock-or-drawing, product and stage all describe one piece: an order is shown when one of its pieces
+/// answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock Bileklik.
+/// </remarks>
 public interface ITrackedOrderFilter
 {
     /// <summary>The statuses to show; none means every status.</summary>
@@ -21,6 +26,9 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with a piece picked from stock, or one to be drawn.</summary>
     CatalogFulfilment? Fulfilment { get; }
 
+    /// <summary>Orders with a piece of this catalogue product.</summary>
+    int? ProductId { get; }
+
     /// <summary>Orders with a piece at this production stage.</summary>
     int? StageId { get; }
 
@@ -29,14 +37,26 @@ public interface ITrackedOrderFilter
 
     bool? UrgentOnly { get; }
 
+    /// <summary>
+    /// The parcel's province, as the place list names it (<c>turkey-places.json</c>) — both channels store it that way.
+    /// </summary>
+    string? City { get; }
+
+    /// <summary>The parcel's district, as the place list names it.</summary>
+    string? District { get; }
+
     DateOnly? OrderedFrom { get; }
 
     DateOnly? OrderedTo { get; }
 
     /// <summary>
-    /// The letters, a name, a phone or a number — matched however it is spaced or punctuated (<see cref="OrderSearchText"/>).
+    /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
+    /// spaced or punctuated (<see cref="OrderSearchText"/>). Never the product's name.
     /// </summary>
     string? SearchTerm { get; }
+
+    /// <summary>Where <see cref="SearchTerm"/> is looked for; none is everywhere.</summary>
+    OrderSearchScope? SearchIn { get; }
 }
 
 internal static class TrackedOrderFilterExtensions
@@ -45,8 +65,13 @@ internal static class TrackedOrderFilterExtensions
     /// <para><b>The search is a substring match, on purpose</b> — the one exception to "a search box matches a prefix"
     /// besides ikas's own. The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
     /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one shop's
-    /// orders, the open ones by default, narrowed by the other filters first, from a single pre-folded column
-    /// (<see cref="TrackedOrder.SearchKey"/>) — a shop taking 1,500 orders a week has under 80,000 a year.</para>
+    /// orders, the open ones by default, narrowed by the other filters first, from pre-folded columns — the order's
+    /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a shop taking 1,500
+    /// orders a week has under 80,000 a year.</para>
+    /// <para><b>The search can be narrowed to one place</b> (<see cref="ITrackedOrderFilter.SearchIn"/>): "nkc" looked for
+    /// in the letters only does not bring Cüneyt Dinkçi.</para>
+    /// <para><b>The letters are looked for on the piece the filters chose.</b> With "Bileklik" picked, "NKC" written on
+    /// the order's Kolye does not bring the order: the shop asked for the bracelet with those letters.</para>
     /// </remarks>
     public static IQueryable<TrackedOrder> Filter(
         this IQueryable<TrackedOrder> orders,
@@ -57,40 +82,90 @@ internal static class TrackedOrderFilterExtensions
         var term = OrderSearchText.Compact(filter.SearchTerm);
         var from = filter.OrderedFrom?.AtShopMidnight();
         var to = filter.OrderedTo?.AddDays(1).AtShopMidnight();
-        var catalog = context.OrderCatalogProducts;
+        var piece = filter.Piece(context);
+        var scope = filter.SearchIn ?? OrderSearchScope.Everywhere;
+        var inLetters = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization;
+        var inCustomer = scope is OrderSearchScope.Everywhere or OrderSearchScope.Customer;
+        var inPhone = scope is OrderSearchScope.Phone;
+        var inNumber = scope is OrderSearchScope.Everywhere or OrderSearchScope.Number;
 
         return orders
             .WhereIf(filter.Statuses, o => filter.Statuses!.Contains(o.Status))
             .WhereIf(filter.Channel, o => o.Channel == filter.Channel!.Value)
             .WhereIf(filter.Kind, o => o.Kind == filter.Kind!.Value)
-            .WhereIf(
-                filter.ProductKindId,
-                o =>
-                    o.Lines.Any(l =>
-                        catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == filter.ProductKindId!.Value)
-                    )
-            )
-            .WhereIf(
-                filter.ProductGroupId,
-                o =>
-                    o.Lines.Any(l =>
-                        catalog.Any(p =>
-                            p.Id == l.CatalogProductId && p.Groups.Any(g => g.GroupId == filter.ProductGroupId!.Value)
-                        )
-                    )
-            )
-            .WhereIf(
-                filter.Fulfilment,
-                o =>
-                    o.Lines.Any(l =>
-                        catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == filter.Fulfilment!.Value)
-                    )
-            )
-            .WhereIf(filter.StageId, o => o.Lines.Any(l => l.ProductionStageId == filter.StageId!.Value))
-            .WhereIf(filter.WithoutStage == true, o => o.Lines.Any(l => l.ProductionStageId == null))
+            .WhereIf(filter.NarrowsThePiece(), o => o.Lines.AsQueryable().Any(piece))
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
+            .WhereIf(filter.City, o => o.City == filter.City)
+            .WhereIf(filter.District, o => o.District == filter.District)
             .WhereIf(from, o => o.OrderedAt >= from!.Value)
             .WhereIf(to, o => o.OrderedAt < to!.Value)
-            .WhereIf(term.Length > 0, o => o.SearchKey.Contains(term));
+            .WhereIf(
+                term.Length > 0,
+                o =>
+                    (inCustomer && o.CustomerSearchKey.Contains(term))
+                    || (inPhone && o.PhoneSearchKey.Contains(term))
+                    || (inNumber && o.NumberSearchKey.Contains(term))
+                    || (inLetters && o.Lines.AsQueryable().Where(piece).Any(l => l.SearchKey.Contains(term)))
+            );
+    }
+
+    /// <summary>
+    /// Of these orders' pieces, the ones the filter is about — each with whether it also holds the letters searched — so
+    /// a row leads with the piece it was found by. Empty when nothing narrows to a piece.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<int, bool>> MatchingLinesAsync(
+        this IApplicationDbContext context,
+        ITrackedOrderFilter filter,
+        IReadOnlyCollection<int> orderIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var scope = filter.SearchIn ?? OrderSearchScope.Everywhere;
+        var term =
+            scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
+                ? OrderSearchText.Compact(filter.SearchTerm)
+                : string.Empty;
+        if (orderIds.Count == 0 || (term.Length == 0 && !filter.NarrowsThePiece()))
+            return new Dictionary<int, bool>();
+
+        return await context
+            .TrackedOrders.Where(o => orderIds.Contains(o.Id))
+            .SelectMany(o => o.Lines.AsQueryable().Where(filter.Piece(context)))
+            .Select(l => new { l.Id, Letters = term.Length > 0 && l.SearchKey.Contains(term) })
+            .ToDictionaryAsync(l => l.Id, l => l.Letters, cancellationToken);
+    }
+
+    private static bool NarrowsThePiece(this ITrackedOrderFilter filter) =>
+        filter.ProductKindId is not null
+        || filter.ProductGroupId is not null
+        || filter.Fulfilment is not null
+        || filter.ProductId is not null
+        || filter.StageId is not null
+        || filter.WithoutStage == true;
+
+    /// <summary>
+    /// A piece answering every piece filter at once. Each test stands aside when its filter is not set: the parameters
+    /// are known when the query runs, and EF leaves an unset one out of the SQL.
+    /// </summary>
+    private static Expression<Func<TrackedOrderLine, bool>> Piece(
+        this ITrackedOrderFilter filter,
+        IApplicationDbContext context
+    )
+    {
+        var catalog = context.OrderCatalogProducts;
+        var kindId = filter.ProductKindId;
+        var groupId = filter.ProductGroupId;
+        var fulfilment = filter.Fulfilment;
+        var productId = filter.ProductId;
+        var stageId = filter.StageId;
+        var withoutStage = filter.WithoutStage == true;
+
+        return l =>
+            (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
+            && (groupId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Groups.Any(g => g.GroupId == groupId)))
+            && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
+            && (productId == null || l.CatalogProductId == productId)
+            && (stageId == null || l.ProductionStageId == stageId)
+            && (!withoutStage || l.ProductionStageId == null);
     }
 }

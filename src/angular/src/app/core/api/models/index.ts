@@ -310,6 +310,7 @@ export * from './orderClosure';
 export * from './orderInvoicePreviewDto';
 export * from './orderKind';
 export * from './orderPaymentMethod';
+export * from './orderSearchScope';
 export * from './orderTrackingSetupDto';
 export * from './orderTrackingStatusDto';
 export * from './paginatedListOfAiStudioInspirationAdminDto';

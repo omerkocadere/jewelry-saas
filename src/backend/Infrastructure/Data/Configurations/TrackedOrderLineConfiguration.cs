@@ -21,6 +21,11 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(l => l.Plating).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
         builder.Property(l => l.StoneStyle).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
         builder.Property(l => l.DesignTemplate).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
+        // Folded before it is stored and compared exactly, as the order's own key is (TrackedOrderConfiguration).
+        builder
+            .Property(l => l.SearchKey)
+            .HasMaxLength(TrackedOrderLine.SearchKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
 
         // Options nobody filters on: one JSON column rather than a child table.

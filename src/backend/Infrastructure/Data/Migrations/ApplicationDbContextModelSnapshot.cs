@@ -2837,6 +2837,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("CustomerOrderCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("CustomerSearchKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2876,6 +2882,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<string>("NumberSearchKey")
+                        .IsRequired()
+                        .HasMaxLength(228)
+                        .HasColumnType("nvarchar(228)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<DateTimeOffset>("OrderedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2891,10 +2903,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
-                    b.Property<string>("SearchKey")
+                    b.Property<string>("PhoneSearchKey")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)")
+                        .HasMaxLength(61)
+                        .HasColumnType("nvarchar(61)")
                         .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<DateTimeOffset?>("ShippedAt")
@@ -3088,6 +3100,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
+
+                    b.Property<string>("SearchKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("Size")
                         .HasMaxLength(200)

@@ -40,6 +40,28 @@ public enum OrderPaymentMethod
     Other = 5,
 }
 
+/// <summary>Where the list's search box looks: everywhere, or only in one of the places an order is known by.</summary>
+public enum OrderSearchScope
+{
+    /// <summary>What is written on the pieces, the customer and the numbers — the phone only when asked for.</summary>
+    Everywhere = 0,
+
+    /// <summary>What is written on a piece: "N K C", "Mücahit Deniz".</summary>
+    Personalization = 1,
+
+    /// <summary>The customer's name.</summary>
+    Customer = 2,
+
+    /// <summary>
+    /// Never part of <see cref="Everywhere"/>: a phone's digits would answer every number typed — "6", "1037" — with
+    /// orders that only share a digit.
+    /// </summary>
+    Phone = 3,
+
+    /// <summary>The shop's order number, the web shop's, and the parcel's tracking number.</summary>
+    Number = 4,
+}
+
 /// <summary>How a product is fulfilled: picked off the shelf, or drawn and made for this order.</summary>
 public enum CatalogFulfilment
 {

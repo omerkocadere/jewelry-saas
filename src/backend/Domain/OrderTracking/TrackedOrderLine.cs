@@ -50,6 +50,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>
     public const int NameMaxLength = 300;
     public const int AttributeMaxLength = 200;
     public const int PersonalizationMaxLength = 500;
+    public const int SearchKeyMaxLength = PersonalizationMaxLength;
 
     public int TrackedOrderId { get; init; }
 
@@ -89,6 +90,12 @@ public sealed class TrackedOrderLine : BaseEntity<int>
 
     public List<LineOption> ExtraOptions { get; private set; } = [];
 
+    /// <summary>
+    /// What is written on the piece, folded for the search (<see cref="OrderSearchText"/>) — kept on the line, so a
+    /// search narrowed to a kind or a product looks at that piece's letters and not at another piece of the order.
+    /// </summary>
+    public string SearchKey { get; private set; } = string.Empty;
+
     public decimal LineTotal => Quantity * UnitPrice;
 
     private TrackedOrderLine() { }
@@ -119,6 +126,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>
         DesignTemplate = Clean(draft.Attributes.DesignTemplate, AttributeMaxLength);
         FontByImage = draft.FontByImage;
         ExtraOptions = [.. draft.ExtraOptions ?? []];
+        SearchKey = OrderSearchText.Compact(Personalization);
     }
 
     internal void SetStage(int? stageId) => ProductionStageId = stageId;

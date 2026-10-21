@@ -51,8 +51,10 @@ public sealed record ChannelOrder(
 /// "görsele göre punta" — belongs to the panel, and the sync never touches it. An order typed in the panel belongs to
 /// the panel whole.</para>
 /// <para><b>Nothing is written back to the web shop.</b> The panel reads it; WhatsApp orders live only here.</para>
-/// <para><b>The search key is kept current by every change</b> (<see cref="OrderSearchText"/>), so the list finds an
-/// order by any letters on any of its pieces however they were typed.</para>
+/// <para><b>The search keys are kept current by every change</b> (<see cref="OrderSearchText"/>), one per place the
+/// shop looks an order up by — the customer, the phone, the numbers — and each line's, what is written on the piece, so
+/// the search can be narrowed to one of them. A product's name is in none: "Altın Kaplama" is on nearly every piece, and
+/// the kind, group and product filters find a product.</para>
 /// <para>Not deletable: a mistaken order is cancelled, and its timeline says who did it.</para>
 /// </remarks>
 public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
@@ -66,7 +68,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int CarrierMaxLength = 100;
     public const int TrackingNumberMaxLength = 100;
     public const int TrackingLinkMaxLength = 500;
-    public const int SearchKeyMaxLength = 4000;
+    public const int CustomerSearchKeyMaxLength = NameMaxLength;
+    public const int PhoneSearchKeyMaxLength = 2 * PhoneMaxLength + 1;
+    public const int NumberSearchKeyMaxLength = 2 * ExternalIdMaxLength + TrackingNumberMaxLength;
 
     public int TenantId { get; set; }
 
@@ -132,7 +136,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? CancelledAt { get; private set; }
 
-    public string SearchKey { get; private set; } = string.Empty;
+    /// <summary>The customer's name, folded for the search.</summary>
+    public string CustomerSearchKey { get; private set; } = string.Empty;
+
+    /// <summary>The phone as stored and as dialled at home: "905321112233|05321112233".</summary>
+    public string PhoneSearchKey { get; private set; } = string.Empty;
+
+    /// <summary>The shop's order number, the web shop's, and the parcel's tracking number.</summary>
+    public string NumberSearchKey { get; private set; } = string.Empty;
 
     public ICollection<TrackedOrderLine> Lines { get; private set; } = [];
 
@@ -455,17 +466,19 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private void RefreshSearchKey()
     {
-        var key = OrderSearchText.KeyOf([
-            Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ExternalOrderNumber,
-            CustomerName,
-            Phone,
-            NationalPhone(Phone),
-            TrackingNumber,
-            .. Lines.SelectMany(l => new[] { l.Personalization, l.ProductName }),
-        ]);
-        SearchKey = key.Length > SearchKeyMaxLength ? key[..SearchKeyMaxLength] : key;
+        CustomerSearchKey = Fit(OrderSearchText.Compact(CustomerName), CustomerSearchKeyMaxLength);
+        PhoneSearchKey = Fit(OrderSearchText.KeyOf([Phone, NationalPhone(Phone)]), PhoneSearchKeyMaxLength);
+        NumberSearchKey = Fit(
+            OrderSearchText.KeyOf([
+                Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ExternalOrderNumber,
+                TrackingNumber,
+            ]),
+            NumberSearchKeyMaxLength
+        );
     }
+
+    private static string Fit(string key, int maxLength) => key.Length > maxLength ? key[..maxLength] : key;
 
     /// <summary>
     /// A Turkish number as it is dialled at home, "05321112233", beside the stored "+905321112233" — so a phone typed

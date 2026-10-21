@@ -67,7 +67,12 @@ internal sealed class TrackedOrderReadModel
         return new TrackedOrderReadModel(stages, catalog, merchantId, timeProvider.GetShopToday());
     }
 
-    public TrackedOrderListItemDto ListItem(TrackedOrder order) =>
+    /// <param name="matching">
+    /// The pieces the list's filter is about, each with whether it holds the letters searched
+    /// (<see cref="TrackedOrderFilterExtensions.MatchingLinesAsync"/>): they come first — the letters' piece before the
+    /// rest — so the row shows what it was found by. Otherwise the pieces keep the order they were taken in.
+    /// </param>
+    public TrackedOrderListItemDto ListItem(TrackedOrder order, IReadOnlyDictionary<int, bool>? matching = null) =>
         new(
             order.Id,
             order.Number,
@@ -90,7 +95,12 @@ internal sealed class TrackedOrderReadModel
             order.TrackingNumber,
             order.TrackingLink,
             DelayDays(order),
-            [.. order.Lines.OrderBy(l => l.Id).Select(Line)]
+            [
+                .. order
+                    .Lines.OrderBy(l => Rank(matching, l.Id))
+                    .ThenBy(l => l.Id)
+                    .Select(Line),
+            ]
         );
 
     public TrackedOrderLineDto Line(TrackedOrderLine line)
@@ -120,6 +130,14 @@ internal sealed class TrackedOrderReadModel
             catalog.KindName,
             line.ExtraOptions
         );
+    }
+
+    /// <summary>The letters' piece, then the filter's other pieces, then the rest.</summary>
+    private static int Rank(IReadOnlyDictionary<int, bool>? matching, int lineId)
+    {
+        if (matching is null || !matching.TryGetValue(lineId, out var letters))
+            return 2;
+        return letters ? 0 : 1;
     }
 
     /// <summary>

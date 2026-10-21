@@ -1,16 +1,18 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { form, maxLength } from '@angular/forms/signals';
+import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CatalogFulfilment,
   GetTrackedOrdersParams,
   OrderChannel,
+  OrderSearchScope,
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
   TrackedOrderStatus,
+  TurkeyCity,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -35,6 +37,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { OrderArrivals } from '../order-arrivals';
 import { FULFILMENTS, labelled, ORDER_CHANNELS, statusSeverity } from '../order-labels';
+import { OrderProductFilter } from './product-filter/product-filter';
 
 /** The list's tabs: what the shop is working on, what is on its way, and the rest. */
 const VIEWS = ['open', 'shipped', 'closed', 'all'] as const;
@@ -54,11 +57,24 @@ interface Filters {
   productKindId: number | null;
   productGroupId: number | null;
   fulfilment: CatalogFulfilment | null;
+  productId: number | null;
   /** A stage's id, or 0 for "no stage given yet". */
   stageId: number | null;
   /** True or nothing: an unset switch is no filter, and the badge must not count it. */
   urgentOnly: true | null;
+  /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
+  city: string | null;
+  district: string | null;
 }
+
+/** Where the search box looks; "Everywhere" is the box's default and stays out of the address. */
+const SEARCH_SCOPES: readonly OrderSearchScope[] = [
+  'Everywhere',
+  'Personalization',
+  'Customer',
+  'Phone',
+  'Number',
+];
 
 /** Past this many days in the shop an order is late — the sheet's "sevk gecikme" turned red. */
 const LATE_AFTER_DAYS = 3;
@@ -68,7 +84,10 @@ const LATE_AFTER_DAYS = 3;
  *
  * <p><b>Found by the letters on a piece.</b> The search box takes "N K C", "NKC" or "n,k,c" alike, a name
  * with or without its marks, a phone, an order number — the server folds them one way
- * (`OrderSearchText`).</p>
+ * (`OrderSearchText`). Never by a product's name or a place: the kind, group, product, province and
+ * district filters find those, and the letters are looked for on the piece they chose. While something
+ * is typed, a choice under the panel says where the box looks — and narrows it: "nkc" in what is
+ * written only, so Cüneyt Dinkçi stops answering.</p>
  *
  * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
  * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
@@ -95,6 +114,7 @@ const LATE_AFTER_DAYS = 3;
     InputText,
     LoadError,
     NgTemplateOutlet,
+    OrderProductFilter,
     PageHeader,
     PhonePipe,
     RouterLink,
@@ -151,6 +171,28 @@ export class OrderList {
   protected readonly fulfilmentOptions = computed(() =>
     labelled(FULFILMENTS, 'fulfilment', this.t),
   );
+  /** Where the box can look — the choice under the panel while something is typed. */
+  protected readonly scopeOptions = computed(() =>
+    SEARCH_SCOPES.map((value) => ({
+      value,
+      label: this.t(`orderTracking.list.searchIn.${value}`),
+    })),
+  );
+
+  // The place list both channels store their provinces and districts by, so a pick matches exactly.
+  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
+  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
+  // As `{ name }`, not bare strings: the select's own filtering folds marks only for labelled options,
+  // and "istanbul" typed would otherwise miss "İstanbul".
+  protected readonly cityOptions = computed(() =>
+    this.places().map((place) => ({ name: place.city })),
+  );
+  protected readonly districtOptions = computed(() => {
+    const city = this.draft().city;
+    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
+    return (districts ?? []).map((name) => ({ name }));
+  });
+
   protected readonly viewOptions = computed(() =>
     VIEWS.map((value) => ({ value, label: this.t(`orderTracking.list.view.${value}`) })),
   );
@@ -164,8 +206,11 @@ export class OrderList {
       productKindId: null,
       productGroupId: null,
       fulfilment: null,
+      productId: null,
       stageId: null,
       urgentOnly: null,
+      city: null,
+      district: null,
     };
   }
 
@@ -174,7 +219,17 @@ export class OrderList {
 
   private readonly draft = signal<Filters>(this.fromAddress().filters);
 
-  protected readonly filterForm = form(this.draft, (path) => maxLength(path.search, 100));
+  /**
+   * Where the box looks — part of the search, not a filter of its own: kept out of the criteria, so it
+   * is neither counted on the badge nor cleared, and asked at once like the tab.
+   */
+  protected readonly searchIn = signal<OrderSearchScope>(this.fromAddress().searchIn);
+
+  protected readonly filterForm = form(this.draft, (path) => {
+    maxLength(path.search, 100);
+    // A district is one province's: there is nothing to pick from until the province is.
+    disabled(path.district, { when: ({ valueOf }) => valueOf(path.city) === null });
+  });
 
   constructor() {
     this.orders
@@ -187,13 +242,17 @@ export class OrderList {
           ...page,
           Statuses: STATUSES_OF[this.view()],
           SearchTerm: f.search?.trim() || undefined,
+          SearchIn: this.searchedIn(f.search),
           Channel: f.channel ?? undefined,
           ProductKindId: f.productKindId ?? undefined,
           ProductGroupId: f.productGroupId ?? undefined,
           Fulfilment: f.fulfilment ?? undefined,
+          ProductId: f.productId ?? undefined,
           StageId: f.stageId ? f.stageId : undefined,
           WithoutStage: f.stageId === 0 ? true : undefined,
           UrgentOnly: f.urgentOnly || undefined,
+          City: f.city ?? undefined,
+          District: f.district ?? undefined,
         }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
@@ -216,20 +275,93 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, urgentOnly: on ? true : null }));
   }
 
-  /** A group belongs to one kind: picking another kind lets go of a group of the old one. */
+  private readonly productFilter = viewChild.required(OrderProductFilter);
+
+  /**
+   * A group belongs to one kind, a product to its kind and groups: picking another kind lets go of a
+   * group and a product of the old one. One write, so one request.
+   */
   protected onKindChange(kindId: number | null): void {
-    this.draft.update((draft) => ({
-      ...draft,
-      productKindId: kindId,
-      productGroupId:
+    this.draft.update((draft) => {
+      const productGroupId =
         kindId !== null &&
         !this.setup()
           ?.kinds.find((kind) => kind.id === kindId)
           ?.groups.some((group) => group.id === draft.productGroupId)
           ? null
-          : draft.productGroupId,
+          : draft.productGroupId;
+      return {
+        ...draft,
+        productKindId: kindId,
+        productGroupId,
+        productId: this.productFits(kindId, productGroupId) ? draft.productId : null,
+      };
+    });
+  }
+
+  protected onGroupChange(groupId: number | null): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      productGroupId: groupId,
+      productId: this.productFits(draft.productKindId, groupId) ? draft.productId : null,
     }));
   }
+
+  /** Whether the chosen product is of this kind and in this group — any, where none is picked. */
+  private productFits(kindId: number | null, groupId: number | null): boolean {
+    const product = this.productFilter().picked();
+    return (
+      !product ||
+      ((kindId === null || product.kindId === kindId) &&
+        (groupId === null || product.groupIds.includes(groupId)))
+    );
+  }
+
+  /** Another province lets go of a district of the old one — one write, so one request. */
+  protected onCityChange(city: string | null): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      city,
+      district: city === draft.city ? draft.district : null,
+    }));
+  }
+
+  /** The place to send with the search: none for everywhere, and none for an empty box. */
+  private searchedIn(search: string | undefined): OrderSearchScope | undefined {
+    const scope = this.searchIn();
+    return search?.trim() && scope !== 'Everywhere' ? scope : undefined;
+  }
+
+  /** Whether the choice of where to look is shown: only while something is typed. */
+  protected readonly searching = computed(() => !!this.draft().search.trim());
+
+  /**
+   * What the choice cannot say on its own, while the box looks at what is written: what "everywhere"
+   * holds — the phone only when asked for — that a product's name is never searched, since that is
+   * what people try first, and which pieces the letters are looked for on when a piece filter is set.
+   */
+  protected readonly searchNote = computed(() => {
+    const f = this.draft();
+    const scope = this.searchIn();
+    if (!f.search.trim() || (scope !== 'Everywhere' && scope !== 'Personalization')) return null;
+    const setup = this.setup();
+    const kind = setup?.kinds.find((k) => k.id === f.productKindId);
+    const group = setup?.kinds.flatMap((k) => k.groups).find((g) => g.id === f.productGroupId);
+    const stage =
+      f.stageId === 0
+        ? this.t('orderTracking.list.withoutStage')
+        : setup?.stages.find((s) => s.id === f.stageId)?.name;
+    const pieces = [
+      this.productFilter().picked()?.name ?? kind?.name,
+      group?.name,
+      f.fulfilment ? this.t(`orderTracking.fulfilment.${f.fulfilment}`) : undefined,
+      stage,
+    ].filter((part): part is string => !!part);
+    const what = this.t(`orderTracking.list.searchNote.${scope}`);
+    return pieces.length
+      ? `${what} ${this.t('orderTracking.list.searchNote.pieces', { pieces: pieces.join(' · ') })}`
+      : what;
+  });
 
   /**
    * Enter on a desk opens the search in a tab of its own; a blank box opens nothing, so a reflex Enter
@@ -265,13 +397,17 @@ export class OrderList {
     return this.api.exportTrackedOrders({
       Statuses: STATUSES_OF[this.view()],
       SearchTerm: f.search?.trim() || undefined,
+      SearchIn: this.searchedIn(f.search),
       Channel: f.channel ?? undefined,
       ProductKindId: f.productKindId ?? undefined,
       ProductGroupId: f.productGroupId ?? undefined,
       Fulfilment: f.fulfilment ?? undefined,
+      ProductId: f.productId ?? undefined,
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
+      City: f.city ?? undefined,
+      District: f.district ?? undefined,
       Format: 'Excel',
     });
   };
@@ -307,7 +443,7 @@ export class OrderList {
     };
   }
 
-  private fromAddress(): { view: View; filters: Filters } {
+  private fromAddress(): { view: View; filters: Filters; searchIn: OrderSearchScope } {
     const query = this.route.snapshot.queryParamMap;
     const number = (key: string) => {
       const value = Number(query.get(key));
@@ -322,9 +458,15 @@ export class OrderList {
         productKindId: number('kind'),
         productGroupId: number('group'),
         fulfilment: (query.get('fulfilment') as CatalogFulfilment | null) ?? null,
+        productId: number('product'),
         stageId: number('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
+        city: query.get('city'),
+        district: query.get('district'),
       },
+      searchIn: SEARCH_SCOPES.includes(query.get('in') as OrderSearchScope)
+        ? (query.get('in') as OrderSearchScope)
+        : 'Everywhere',
     };
   }
 
@@ -336,8 +478,12 @@ export class OrderList {
       kind: f.productKindId ?? null,
       group: f.productGroupId ?? null,
       fulfilment: f.fulfilment ?? null,
+      product: f.productId ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
+      city: f.city ?? null,
+      district: f.district ?? null,
+      in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,
     };
   }
 }

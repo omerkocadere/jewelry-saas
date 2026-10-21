@@ -17,9 +17,13 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public int? ProductKindId { get; init; }
     public int? ProductGroupId { get; init; }
     public CatalogFulfilment? Fulfilment { get; init; }
+    public int? ProductId { get; init; }
+    public OrderSearchScope? SearchIn { get; init; }
     public int? StageId { get; init; }
     public bool? WithoutStage { get; init; }
     public bool? UrgentOnly { get; init; }
+    public string? City { get; init; }
+    public string? District { get; init; }
     public DateOnly? OrderedFrom { get; init; }
     public DateOnly? OrderedTo { get; init; }
     public string? SearchTerm { get; init; }
@@ -51,7 +55,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
 
         var read = await TrackedOrderReadModel.ForAsync(context, orders, timeProvider, cancellationToken);
         var rows = orders
-            .Select(read.ListItem)
+            .Select(order => read.ListItem(order))
             .SelectMany(order => order.Lines.Select(line => (Order: order, Line: line)))
             .ToList();
 

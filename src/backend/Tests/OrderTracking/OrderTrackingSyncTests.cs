@@ -453,7 +453,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Empty(page.Value.Items);
     }
 
-    /// <summary>The list finds the order by the letters on its piece, however they are typed.</summary>
+    /// <summary>The list finds the order by the letters on its piece, however they are typed, and by its phone when asked.</summary>
     [RequiresDockerFact]
     public async Task TheList_FindsAnOrderByItsLetters()
     {
@@ -465,9 +465,18 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop);
         var handler = new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now));
-        foreach (var typed in new[] { "nkc", "N, K, C", "6 numara", "Çalışkan", "caliskan", "0537 777", "+90537" })
+        foreach (var typed in new[] { "nkc", "N, K, C", "6 numara", "Çalışkan", "caliskan" })
         {
             var page = await handler.Handle(new GetTrackedOrdersQuery { SearchTerm = typed }, CancellationToken.None);
+            Assert.Single(page.Value.Items);
+        }
+
+        foreach (var typed in new[] { "0537 777", "+90537" })
+        {
+            var page = await handler.Handle(
+                new GetTrackedOrdersQuery { SearchTerm = typed, SearchIn = OrderSearchScope.Phone },
+                CancellationToken.None
+            );
             Assert.Single(page.Value.Items);
         }
 

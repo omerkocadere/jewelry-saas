@@ -1,0 +1,50 @@
+<!--
+  The search box is the select's own; what is typed in it goes to the server, which matches a name or
+  an alias. The select's own filtering stays on top of the answer, by the same two — in `en` case rules:
+  a Turkish browser's own would turn "İsimli" into "ısimli", and "isimli" typed would match nothing.
+-->
+<p-select
+  [(ngModel)]="value"
+  [options]="options()"
+  optionLabel="name"
+  optionValue="id"
+  [filter]="true"
+  filterBy="name,aliases"
+  filterLocale="en"
+  [resetFilterOnHide]="true"
+  [autofocusFilter]="!isMobile()"
+  [showClear]="true"
+  [loading]="products.isLoading()"
+  (onFilter)="term.set($event.filter ?? '')"
+  (onHide)="term.set('')"
+  (onShow)="opened.set(true)"
+  [placeholder]="t('orderTracking.field.product')"
+  [ariaLabel]="t('orderTracking.field.product')"
+  [filterPlaceholder]="t('orderTracking.picker.searchPlaceholder')"
+  [emptyMessage]="emptyMessage()"
+  [emptyFilterMessage]="t('orderTracking.picker.none')"
+  panelStyleClass="max-w-[calc(100vw-4rem)]"
+  fluid
+>
+  <!-- The picked one in full: a web-shop name runs long, and the box must say which piece it is. On a
+       phone it takes a second line rather than losing its end. -->
+  <ng-template #selectedItem let-product>
+    <span class="line-clamp-2 whitespace-normal">{{ product.name }}</span>
+  </ng-template>
+  <!-- The staff know a piece by its picture first. Never wider than the phone; a long name wraps. -->
+  <ng-template #item let-product>
+    <span class="flex w-full min-w-0 items-center gap-2">
+      @if (product.thumbnailUrl) {
+        <img
+          [src]="product.thumbnailUrl"
+          alt=""
+          width="32"
+          height="32"
+          loading="lazy"
+          class="rounded-border size-8 shrink-0 object-cover"
+        />
+      }
+      <span class="line-clamp-2 min-w-0 text-sm whitespace-normal">{{ product.name }}</span>
+    </span>
+  </ng-template>
+</p-select>

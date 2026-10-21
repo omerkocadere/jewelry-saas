@@ -52,13 +52,24 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   A catalogue product gone from ikas is retired, never deleted: old orders still point at it.
 - **The search is a substring match, on purpose** — the one exception besides ikas's own to
   `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"
-  in "N, K, C 6 numara", "unut" in "Unutkan"). It scans one pre-folded column (`TrackedOrder.SearchKey`,
-  rebuilt by every change), one shop's orders, open ones by default, after the other filters.
-  `OrderSearchText.Compact` folds the term and the key alike: letters and digits only, no marks, so
-  spacing and punctuation never matter — and the column is compared exactly (binary collation), since
-  Turkish case rules have nothing left to match and only slow the scan.
+  in "N, K, C 6 numara", "unut" in "Unutkan"). It scans pre-folded columns, rebuilt by every change — the
+  order's customer, phone and number keys (`TrackedOrder.*SearchKey`) and each piece's
+  (`TrackedOrderLine.SearchKey`, what is written on it) — one shop's orders, open ones by default, after
+  the other filters. `OrderSearchText.Compact` folds the term and the keys alike: letters and digits
+  only, no marks, so spacing and punctuation never matter — and the columns are compared exactly (binary
+  collation), since Turkish case rules have nothing left to match and only slow the scan.
+- **Where the box looks is a choice** (`OrderSearchScope`, the list's "Nerede aransın"): everywhere, or
+  only what is written, the customer, the phone or the numbers — "nkc" in what is written only does not
+  bring Cüneyt Dinkçi. **"Everywhere" leaves the phone out**: its digits would answer every number typed.
+- **Never searched: a product's name or a place.** "Altın Kaplama" is on nearly every piece, and "Ordu" or
+  "Adana" sit inside names; the kind, group, product, province and district filters find those. Province
+  and district match the place list exactly (`turkey-places.json`), which both channels store by.
+- **The piece filters describe one piece** (`TrackedOrderFilterExtensions.Filter`): kind, group,
+  stock-or-drawing, product and stage must all hold on the same line, and the letters are looked for on
+  that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. A row leads
+  with the piece it was found by (`MatchingLinesAsync`), so the screen shows why it came.
 - **Phones are stored in E.164** (`+905321234567`), from either channel (`AddressParser.NormalizePhone`);
-  the search key also holds the national form, so "0532 123" finds it.
+  the phone key also holds the national form, so "0532 123" finds it.
 - **Access**: every tenant role reads and enters orders, sets stages, logs calls and shipments; only
   `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages and the import window. The ikas
   connection (`/api/integrations/ikas/connection`) is one group for both modules
