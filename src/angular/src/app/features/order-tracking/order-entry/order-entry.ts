@@ -27,6 +27,7 @@ import {
   submitForBody,
   submitToApi,
 } from '@shared/forms';
+import { PhonePipe } from '@shared/phone';
 import { LoadError, PageHeader } from '@shared/ui';
 import { format, parseISO, startOfToday } from 'date-fns';
 import { lastValueFrom } from 'rxjs';
@@ -162,6 +163,7 @@ const ORDER_CARD: CardPassThrough = {
     LoadError,
     Message,
     PageHeader,
+    PhonePipe,
     ProductPicker,
     Select,
     SelectButton,
@@ -259,8 +261,9 @@ export class OrderEntry {
             const sent = await submitForBody(field, (o) => this.api.createTrackedOrder(command, o));
             if (sent.failure) return sent.failure;
             this.toast.success(this.t('orderTracking.entry.saved'));
-            // The next chat is waiting: a clean form, at the top.
-            this.draft.set(blank());
+            // The next chat is waiting: a clean form, at the top. `reset` clears what was touched too — a
+            // blank form still counted as touched would show every required field red.
+            field().reset(blank());
             window.scrollTo({ top: 0 });
             return undefined;
           }
@@ -339,6 +342,11 @@ export class OrderEntry {
   protected readonly parsing = signal(false);
   protected readonly warnings = signal<readonly AddressWarning[]>([]);
   protected readonly cityCandidates = signal<readonly string[]>([]);
+  /** Two districts or two numbers the message itself holds: the parser asks rather than guesses, and so does the form. */
+  protected readonly districtCandidates = signal<readonly string[]>([]);
+  protected readonly phoneCandidates = signal<readonly string[]>([]);
+  /** The district the message named, waiting for its province to be picked. */
+  private pendingDistrict: string | null = null;
 
   /** Splits the pasted message and fills what it found — never over a field already typed into. */
   protected async parse(): Promise<void> {
@@ -357,6 +365,9 @@ export class OrderEntry {
       }));
       this.warnings.set(parsed.warnings);
       this.cityCandidates.set(parsed.cityCandidates);
+      this.districtCandidates.set(parsed.districtCandidates);
+      this.phoneCandidates.set(parsed.phoneCandidates);
+      this.pendingDistrict = parsed.cityCandidates.length ? parsed.district : null;
     } catch {
       // The interceptor already said what went wrong; the fields stay as they were.
     } finally {
@@ -364,10 +375,31 @@ export class OrderEntry {
     }
   }
 
-  /** A province picked for a district that several provinces have. */
-  protected pickCandidate(city: string): void {
-    this.draft.update((d) => ({ ...d, city }));
+  /** A province picked for a district that several provinces have — and that district with it. */
+  protected pickCity(city: string): void {
+    const district = this.pendingDistrict;
+    this.draft.update((d) => ({ ...d, city, district: district ?? d.district }));
     this.cityCandidates.set([]);
+    this.answered('CityAmbiguous');
+  }
+
+  /** One of the two districts the message named. */
+  protected pickDistrict(district: string): void {
+    this.draft.update((d) => ({ ...d, district }));
+    this.districtCandidates.set([]);
+    this.answered('DistrictAmbiguous');
+  }
+
+  /** One of the two numbers the message held. */
+  protected pickPhone(phone: string): void {
+    this.draft.update((d) => ({ ...d, phone }));
+    this.phoneCandidates.set([]);
+    this.answered('PhoneAmbiguous');
+  }
+
+  /** A question the person answered stops being asked. */
+  private answered(warning: AddressWarning): void {
+    this.warnings.update((all) => all.filter((w) => w !== warning));
   }
 
   // ── the pieces ───────────────────────────────────────────────────────────

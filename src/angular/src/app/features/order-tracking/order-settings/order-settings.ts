@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import type { OrderTrackingSetupDto } from '@core/api/models';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -12,20 +13,31 @@ import { MappingsTab } from './mappings-tab/mappings-tab';
 import { StagesTab } from './stages-tab/stages-tab';
 import { SyncTab } from './sync-tab/sync-tab';
 
-const TABS = ['catalog', 'kinds', 'mappings', 'stages', 'sync'] as const;
+/** In the order the work is done: the products have to be read before they can be filed, under kinds that exist. */
+const TABS = ['sync', 'kinds', 'catalog', 'mappings', 'stages'] as const;
 type Tab = (typeof TABS)[number];
+
+/** Where a shop that opens this page has work waiting: the first step it has not done. */
+const landingTab = (setup: OrderTrackingSetupDto): Tab => {
+  if (!setup.status.catalogSyncedAt) return 'sync';
+  return setup.kinds.length ? 'catalog' : 'kinds';
+};
 
 /**
  * The owner's side of the panel: what the staff pick from and how the web shop's orders are read.
  *
  * <ul>
+ * <li><b>Bağlantı</b> — the ikas store, the last read, and how far back orders are taken.</li>
+ * <li><b>Tür ve grup</b> — Kolye › Tasma, the two taps the staff find a piece by.</li>
  * <li><b>Ürünler</b> — the web shop's products, each given a kind, its groups, and whether it is picked
  * from stock or drawn: the sheet's three columns, set once per product instead of on every order.</li>
- * <li><b>Tür ve grup</b> — Kolye › Tasma, the two taps the staff find a piece by.</li>
  * <li><b>Varyant eşleme</b> — which line column each of the web shop's variant types fills.</li>
  * <li><b>Üretim aşamaları</b> — "Hazırlanıyor", "P18", "Sevke hazır".</li>
- * <li><b>Bağlantı</b> — the ikas store, the last read, and how far back orders are taken.</li>
  * </ul>
+ *
+ * <p>The tabs run in the order the setup is done, and the page opens on the first one that still has work:
+ * the connection until the products are read, the kinds until there is one to file a product under, then
+ * the products. Decided once, when the setup first arrives — a tab that saves must not move the owner off it.</p>
  *
  * <p>One read of the setup feeds every tab; a tab that changes it asks for it again.</p>
  */
@@ -42,7 +54,7 @@ type Tab = (typeof TABS)[number];
     TabsModule,
   ],
   template: `
-    <div class="mx-auto flex max-w-5xl flex-col gap-4">
+    <div class="max-w-9xl mx-auto flex flex-col gap-4">
       <app-page-header
         [title]="t('orderTracking.settings.title')"
         [subtitle]="t('orderTracking.settings.subtitle')"
@@ -60,22 +72,22 @@ type Tab = (typeof TABS)[number];
             }
           </p-tablist>
           <p-tabpanels>
-            <p-tabpanel value="catalog">
-              @if (activeTab() === 'catalog') {
-                <app-catalog-tab [setup]="setup" />
-              }
+            <p-tabpanel value="sync">
+              <app-sync-tab [status]="setup.status" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="kinds">
               <app-kinds-tab [kinds]="setup.kinds" (changed)="reload()" />
+            </p-tabpanel>
+            <p-tabpanel value="catalog">
+              @if (activeTab() === 'catalog') {
+                <app-catalog-tab [setup]="setup" (openTab)="activeTab.set($event)" />
+              }
             </p-tabpanel>
             <p-tabpanel value="mappings">
               <app-mappings-tab [mappings]="setup.mappings" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="stages">
               <app-stages-tab [stages]="setup.stages" (changed)="reload()" />
-            </p-tabpanel>
-            <p-tabpanel value="sync">
-              <app-sync-tab [status]="setup.status" (changed)="reload()" />
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -94,16 +106,28 @@ export class OrderSettings {
   protected readonly tabs = TABS;
   /** `?tab=kinds` opens on that tab — the list's empty filters link straight to where they are set up. */
   readonly tab = input<string>();
-  protected readonly activeTab = linkedSignal<Tab>(() => {
-    const asked = this.tab();
-    return TABS.find((key) => key === asked) ?? 'catalog';
-  });
-
   private readonly setupResource = rxResource({
     // Suppressed: the page draws its own failure, with a retry.
     stream: () => this.api.getOrderTrackingSetup(suppressErrors()),
   });
   protected readonly setup = valueOr(this.setupResource, null);
+
+  /** Whether the setup has arrived — not what it holds, so a re-read of it does not count as news. */
+  private readonly loaded = computed(() => this.setup() !== null);
+
+  /**
+   * Set when the page opens or the setup first arrives, and from there only by a tap. Deliberately not a
+   * `computed` of the setup: saving on a tab re-reads it, and the owner would be moved off the tab they work on.
+   */
+  protected readonly activeTab = linkedSignal<{ asked: string | undefined; loaded: boolean }, Tab>({
+    source: () => ({ asked: this.tab(), loaded: this.loaded() }),
+    computation: ({ asked, loaded }) => {
+      const requested = TABS.find((key) => key === asked);
+      if (requested) return requested;
+      const setup = this.setup();
+      return loaded && setup ? landingTab(setup) : 'catalog';
+    },
+  });
   protected readonly failed = computed(() => !!this.setupResource.error() && !this.setup());
 
   protected reload(): void {

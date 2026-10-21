@@ -80,6 +80,7 @@
                     {{ t('orderTracking.entry.warning.' + warning) }}
                   </p-message>
                 }
+                <!-- What the message holds two answers for, offered as one tap each: never guessed. -->
                 @if (cityCandidates().length) {
                   <div
                     class="flex flex-wrap gap-1.5"
@@ -93,9 +94,50 @@
                         size="small"
                         severity="secondary"
                         [outlined]="true"
-                        (click)="pickCandidate(city)"
+                        (click)="pickCity(city)"
                       >
                         {{ city }}
+                      </button>
+                    }
+                  </div>
+                }
+                @if (districtCandidates().length) {
+                  <div
+                    class="flex flex-wrap gap-1.5"
+                    role="group"
+                    [attr.aria-label]="t('orderTracking.field.district')"
+                  >
+                    @for (district of districtCandidates(); track district) {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        (click)="pickDistrict(district)"
+                      >
+                        {{ district }}
+                      </button>
+                    }
+                  </div>
+                }
+                @if (phoneCandidates().length) {
+                  <div
+                    class="flex flex-wrap gap-1.5"
+                    role="group"
+                    [attr.aria-label]="t('orderTracking.field.phone')"
+                  >
+                    @for (phone of phoneCandidates(); track phone) {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        class="tabular-nums"
+                        (click)="pickPhone(phone)"
+                      >
+                        {{ phone | phone }}
                       </button>
                     }
                   </div>
