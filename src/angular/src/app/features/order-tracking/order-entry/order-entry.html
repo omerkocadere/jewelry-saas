@@ -38,19 +38,24 @@
         <p-card [header]="t('orderTracking.entry.customer')">
           <div class="@container">
             <div class="grid gap-3 @4xl:grid-cols-[2fr_3fr] @4xl:gap-6">
+              <!-- The same floating label as every field beside it, so both columns share one top edge.
+                   Side by side the box is as tall as the fields it is split into and no taller: it
+                   grows from a fixed floor (`h-20`, which the fields never undercut) to fill what is
+                   left above the button, so the button ends where the address ends. Not auto-resized:
+                   an inline height would beat that floor; a long message scrolls inside the box. -->
               <div class="flex flex-col gap-2">
-                <label for="ot-pasted" class="text-sm font-medium">{{
-                  t('orderTracking.entry.paste')
-                }}</label>
-                <textarea
-                  pTextarea
-                  id="ot-pasted"
-                  rows="4"
-                  [autoResize]="true"
-                  fluid
-                  [formField]="orderForm.pasted"
-                  [placeholder]="t('orderTracking.entry.pastePlaceholder')"
-                ></textarea>
+                <p-floatlabel variant="on" class="@4xl:flex @4xl:grow @4xl:flex-col">
+                  <textarea
+                    pTextarea
+                    id="ot-pasted"
+                    rows="4"
+                    fluid
+                    class="resize-none @4xl:h-20 @4xl:grow"
+                    [formField]="orderForm.pasted"
+                    [placeholder]="t('orderTracking.entry.pastePlaceholder')"
+                  ></textarea>
+                  <label for="ot-pasted">{{ t('orderTracking.entry.paste') }}</label>
+                </p-floatlabel>
                 <app-field-error
                   [field]="orderForm.pasted"
                   [label]="t('orderTracking.entry.paste')"
@@ -177,11 +182,16 @@
                       rows="2"
                       [autoResize]="true"
                       fluid
+                      class="block"
                       [formField]="orderForm.addressLine"
                     ></textarea>
                     <label for="ot-address">{{ t('orderTracking.field.address') }}</label>
                   </p-floatlabel>
+                  <!-- The last thing in the column: neither the line gap under an inline textarea (`block`)
+                       nor the gap above an empty message may push the column's foot below the box, or the
+                       button beside it ends lower than the address does. -->
                   <app-field-error
+                    class="empty:hidden"
                     [field]="orderForm.addressLine"
                     [label]="t('orderTracking.field.address')"
                   />
