@@ -2,6 +2,7 @@ using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Notifications.Delete;
 using KuyumSmart.Application.Notifications.GetList;
@@ -91,12 +92,13 @@ public sealed class Notifications : IEndpointGroup
     /// <remarks>
     /// Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
     /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
-    /// the payload typed as the list's are. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout
-    /// disconnects.
+    /// the payload typed as the list's are. For a user of a shop, 'order-arrived' events carry the shop's new orders
+    /// (an OrderArrival each). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
     /// </remarks>
     internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,
         INotificationEventBus notificationEventBus,
+        IOrderArrivalBus arrivals,
         ISender sender,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         ILogger<Notifications> logger,
@@ -109,12 +111,25 @@ public sealed class Notifications : IEndpointGroup
         // Subscribe before querying so no notification published between the two calls is missed.
         var reader = notificationEventBus.Subscribe(userId);
 
+        // A shop user's stream also carries the shop's new orders — the order panel's ring — on this one connection, not
+        // a second one per tab. Only the order panel publishes to this bus, behind its own module gate, so a shop without
+        // the panel listens to a channel nothing writes to. A platform admin has no shop and gets none.
+        var tenantId = currentUser.TenantId;
+        var arrivalReader = tenantId is { } shop ? arrivals.Subscribe(shop) : null;
+
+        void Unsubscribe()
+        {
+            notificationEventBus.Unsubscribe(userId, reader);
+            if (tenantId is { } shopId && arrivalReader is not null)
+                arrivals.Unsubscribe(shopId, arrivalReader);
+        }
+
         // Await the initial-state query before opening the stream so a failure can still return a
         // real HTTP error — once the SSE body starts streaming the response status is committed.
         var initialResult = await sender.Send(new GetNotificationsQuery(), ct);
         if (initialResult.IsFailure)
         {
-            notificationEventBus.Unsubscribe(userId, reader);
+            Unsubscribe();
             return CustomResults.Problem(initialResult);
         }
 
@@ -124,19 +139,32 @@ public sealed class Notifications : IEndpointGroup
             eventType: SseEventTypes.InitialState
         );
 
+        SseItem<string> Notification(NotificationSseEvent evt) =>
+            new(JsonSerializer.Serialize(evt, serializerOptions), eventType: SseEventTypes.Notification);
+
+        SseItem<string> OrderArrived(OrderArrival arrival) =>
+            new(JsonSerializer.Serialize(arrival, serializerOptions), eventType: SseEventTypes.OrderArrived);
+
         return TypedResults.ServerSentEvents(
-            ServerSentEventStream.Stream(
-                initialEvent,
-                reader,
-                evt => new SseItem<string>(
-                    JsonSerializer.Serialize(evt, serializerOptions),
-                    eventType: SseEventTypes.Notification
-                ),
-                () => notificationEventBus.Unsubscribe(userId, reader),
-                logger,
-                "notifications",
-                ct
-            )
+            arrivalReader is null
+                ? ServerSentEventStream.Stream(
+                    initialEvent,
+                    reader,
+                    Notification,
+                    Unsubscribe,
+                    logger,
+                    "notifications",
+                    ct
+                )
+                : ServerSentEventStream.Stream(
+                    initialEvent,
+                    ServerSentEventStream.Merge(reader, Notification, arrivalReader, OrderArrived, ct),
+                    item => item,
+                    Unsubscribe,
+                    logger,
+                    "notifications",
+                    ct
+                )
         );
     }
 }

@@ -11,12 +11,18 @@ untouched in every scenario.
 | ---------------------- | ----------------------- | ---------------- | -------------------- | --------------------------------- |
 | `QrScanEventBus`       | `IQrScanEventBus`       | `scanId` (int)   | `QrScanBusEvent`     | Real-time QR inventory scan feed  |
 | `NotificationEventBus` | `INotificationEventBus` | `userId` (int)   | `NotificationSseEvent` | Per-user notification push      |
-| `OrderArrivalBus`      | `IOrderArrivalBus`      | `tenantId` (int) | `OrderArrival`       | A new order rings the shop's open order lists ([ORDER-TRACKING.md](../order-tracking/ORDER-TRACKING.md)) |
+| `OrderArrivalBus`      | `IOrderArrivalBus`      | `tenantId` (int) | `OrderArrival`       | A new order rings the shop's open tabs ([ORDER-TRACKING.md](../order-tracking/ORDER-TRACKING.md)) |
 
 All three derive from `ChannelFanOutBus<T>`: multiple concurrent subscribers per key (multi-tab) via
 `ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The order bus is Bounded(100), DropOldest like
 the scan's — a missed ring costs nothing, the list re-reads on the next. Its publisher is also the
-Hangfire sync job, so on several servers a ring is heard only by pages on the server that ran the job.
+Hangfire sync job, so on several servers a ring is heard only by tabs on the server that ran the job.
+
+**One stream per tab.** The order bus has no endpoint of its own: `/api/Notifications/stream` subscribes a shop user
+to it too and merges the two buses into one reader (`ServerSentEventStream.Merge`), each event under its own type
+(`notification`, `order-arrived`). Over HTTP/1.1 (the dev server on `localhost`) a browser allows six connections per
+host across all its tabs; a second stream per tab filled that pool at the third tab and left ordinary requests
+pending. Add a new live feed to this stream the same way rather than opening another.
 
 A third stream, the price board's (a TV's, or the app's own), has no bus at all — see below.
 

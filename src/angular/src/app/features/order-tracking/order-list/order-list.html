@@ -7,8 +7,9 @@
   >
     <ng-template #actions>
       @let mobile = nav.isMobile();
-      <!-- The ring of a new order — on while the counter keeps the list open. A toggle shows "on" as a
-           warn outline; the count is what arrived since the page opened. -->
+      <!-- The ring of a new order. It is the site's, not this page's — it sounds on every page while the site
+           is open — and the same switch sits in the topbar beside the bell. A toggle shows "on" as a warn
+           outline. -->
       <button
         pButton
         type="button"
@@ -437,12 +438,12 @@
             </th>
             <th scope="col" pSortableColumn="orderedAt">
               {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
-              <!-- What the lines under the date mean. The "?" sits inside a sortable heading: its click
-                   stops at the help, or opening it would also sort the list. -->
-              <app-explain key="orderTracking.help.orderedAt" (click)="$event.stopPropagation()" />
             </th>
-            <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others. -->
-            <th scope="col" class="w-px">{{ t('orderTracking.field.customer') }}</th>
+            <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others.
+                 Never narrower than its heading on one line: an empty list has no box to hold it open. -->
+            <th scope="col" class="w-px whitespace-nowrap">
+              {{ t('orderTracking.field.customer') }}
+            </th>
             <th scope="col">{{ t('orderTracking.field.product') }}</th>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
             <th scope="col" class="text-right" pSortableColumn="total">

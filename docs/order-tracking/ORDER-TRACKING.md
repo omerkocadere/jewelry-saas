@@ -28,9 +28,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   met for the first time fills no column until the owner files it — the system never guesses a column
   from a name. An unfiled or ignored type is kept on the line as an extra option — nothing ikas sent
   is dropped.
-- **A new order rings every open page of the shop**: `IOrderArrivalBus`, an in-process bus keyed by the
-  shop, streamed at `GET /api/order-tracking/orders/stream`. No notification row is written — a few
-  hundred orders a week would drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
+- **A new order rings every open tab of the shop, on any page**: `IOrderArrivalBus`, an in-process bus keyed by the
+  shop, rides the bell's own stream (`GET /api/Notifications/stream`) as `order-arrived` events — the endpoint
+  subscribes a shop user to both buses and merges them (`ServerSentEventStream.Merge`), so a tab holds one long-lived
+  request, not two. The `OrderArrivals` service (`core/services`) listens to `NotificationManager.orderArrivals$`, so
+  it opens, closes and reconnects with the bell. No notification row is written — a few hundred orders a week would
+  drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
 - **The sync spends the shop's ikas call budget** with the Pazar Yeri screens — one app, one budget
   (`IkasShopReader` goes through `IkasAdminApi`, see [IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)).
 - **Addresses are checked against Turkey's 81 provinces and 973 districts**, embedded in the Application
@@ -108,8 +111,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   case-insensitive one would call them one name and refuse the whole sync turn.
 - **ikas keeps a phone as the customer typed it** ("+905…", "05…", "5…") — the translator normalizes it; a
   number that does not normalize is kept as typed.
-- **The ring needs a tap first**: browsers block audio until the page is touched, so the list has its own
-  "sound on" switch (per device, `localStorage`). A locked phone hears nothing — that is push, not built.
+- **The ring needs a tap first**: browsers block audio until the page is touched, so there is a "sound on" switch
+  (per device, `localStorage`) — in the topbar beside the bell, for a user of a shop with the module, and on the
+  order list. After a reload the switch is already on, but the audio starts only with the first touch anywhere on
+  the site; an order that arrives before it is not rung for (the list shows it). A closed tab and a locked phone
+  hear nothing — that is push, not built.
+- **One ring per order, however many tabs**: every open tab receives the order; the tabs claim it with the Web Locks
+  API (`order-ring-{id}`) and only the one that gets the claim rings. A tab the user has not touched cannot start
+  its audio and does not claim.
 
 ## Not built yet
 

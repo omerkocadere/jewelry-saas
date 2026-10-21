@@ -19,7 +19,6 @@ import type {
   ExportTrackedOrdersParams,
   GetOrderCatalogParams,
   GetTrackedOrdersParams,
-  OrderArrival,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
   PaginatedListOfTrackedOrderListItemDto,
@@ -32,7 +31,6 @@ import type {
   SetOrderImportFromCommand,
   SetTrackedOrderLineStageRequest,
   SetVariantMappingRequest,
-  Stream,
   SyncOrderTrackingNowCommand,
   TrackedOrderDetailDto,
   TurkeyCity,
@@ -282,40 +280,6 @@ export class OrderTrackingService {
       observe: 'body',
       params: filteredParams,
     }) as Observable<Blob>;
-  }
-  /**
-   * Server-Sent Events: an empty 'initial-state', then an 'order-arrived' event for each order the panel takes in —
-   * typed or from the web shop — and a 'ping' every 30 s.
-   * @summary Stream the shop's new orders
-   */
-  streamOrderArrivals<TData = OrderArrival>(options?: HttpClientBodyOptions): Observable<TData>;
-  streamOrderArrivals<TData = OrderArrival>(
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  streamOrderArrivals<TData = OrderArrival>(
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  streamOrderArrivals<TData = OrderArrival>(
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/order-tracking/orders/stream`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/order-tracking/orders/stream`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.get<TData>(`/api/order-tracking/orders/stream`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
   }
   /**
    * @summary Get one order in full

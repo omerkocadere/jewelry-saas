@@ -1,8 +1,3 @@
-using System.Net.ServerSentEvents;
-using System.Text.Json;
-using KuyumSmart.Application.Common;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
-using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
@@ -31,7 +26,6 @@ using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 using KuyumSmart.Application.OrderTracking.Setup.SyncNow;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Subscriptions;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -59,8 +53,6 @@ public class OrderTracking : IEndpointGroup
         staff
             .MapGet(ExportTrackedOrders, "orders/export")
             .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.OctetStream);
-
-        staff.MapGet(StreamOrderArrivals, "orders/stream").Produces<OrderArrival>(StatusCodes.Status200OK);
 
         staff
             .MapGet(GetTrackedOrder, "orders/{id:int}")
@@ -202,41 +194,6 @@ public class OrderTracking : IEndpointGroup
         return result.Match(
             bytes => ExportContentTypes.File(bytes, query.Format, $"siparisler-{today}"),
             CustomResults.Problem
-        );
-    }
-
-    /// <summary>Stream the shop's new orders</summary>
-    /// <remarks>
-    /// Server-Sent Events: an empty 'initial-state', then an 'order-arrived' event for each order the panel takes in —
-    /// typed or from the web shop — and a 'ping' every 30 s.
-    /// </remarks>
-    internal static IResult StreamOrderArrivals(
-        ICurrentUser currentUser,
-        IOrderArrivalBus arrivals,
-        IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
-        ILogger<OrderTracking> logger,
-        CancellationToken ct
-    )
-    {
-        if (currentUser.TenantId is not { } tenantId)
-            return Results.Forbid();
-
-        var reader = arrivals.Subscribe(tenantId);
-        var serializerOptions = jsonOptions.Value.SerializerOptions;
-
-        return TypedResults.ServerSentEvents(
-            ServerSentEventStream.Stream(
-                new SseItem<string>("{}", eventType: SseEventTypes.InitialState),
-                reader,
-                arrival => new SseItem<string>(
-                    JsonSerializer.Serialize(arrival, serializerOptions),
-                    eventType: SseEventTypes.OrderArrived
-                ),
-                () => arrivals.Unsubscribe(tenantId, reader),
-                logger,
-                "order-arrivals",
-                ct
-            )
         );
     }
 

@@ -1,6 +1,8 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -52,8 +54,48 @@ public static class OpenApiExtensions
             options.AddSchemaTransformer(static (schema, context, _) => DescribeParsableAsText(schema, context));
 
             options.AddSchemaTransformer(static (schema, context, _) => KeepNullOutOfEnums(schema, context));
+
+            options.AddDocumentTransformer(
+                static (document, context, ct) => NameStreamPayloadsAsync(document, context, ct)
+            );
         });
         return services;
+    }
+
+    /// <summary>
+    /// Payloads a stream carries that no endpoint returns, so the document would otherwise not name them: the
+    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/>, and the client types its handler
+    /// with the generated model.
+    /// </summary>
+    private static readonly Type[] StreamPayloads = [typeof(OrderArrival)];
+
+    private static async Task NameStreamPayloadsAsync(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken ct
+    )
+    {
+        foreach (var type in StreamPayloads)
+        {
+            var schema = await context.GetOrCreateSchemaAsync(type, cancellationToken: ct);
+
+            // An enum the payload shares with the rest of the contract comes out drawn inline here. Point it at the
+            // component the endpoints already name, or the client grows a second copy of it (`OrderArrivalChannel`
+            // beside `OrderChannel`).
+            foreach (var property in type.GetProperties())
+            {
+                var enumType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+                var key = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+                if (
+                    enumType.IsEnum
+                    && schema.Properties?.ContainsKey(key) == true
+                    && document.Components?.Schemas?.ContainsKey(enumType.Name) == true
+                )
+                    schema.Properties[key] = new OpenApiSchemaReference(enumType.Name, document);
+            }
+
+            document.AddComponent(type.Name, schema);
+        }
     }
 
     /// <summary>

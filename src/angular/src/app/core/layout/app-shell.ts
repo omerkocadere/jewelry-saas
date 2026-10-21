@@ -32,6 +32,7 @@ import { filter, map } from 'rxjs';
 import { ImpersonationBadge } from './impersonation-badge/impersonation-badge';
 import { flatten, getMenuItems } from './menu-items';
 import { NotificationBell } from './notification-bell/notification-bell';
+import { OrderSound } from './order-sound/order-sound';
 import { SidebarNav, type NavBadge } from './sidebar-nav/sidebar-nav';
 import { SubscriptionBanner } from './subscription-banner/subscription-banner';
 import { UserAvatarMenu } from './user-avatar-menu/user-avatar-menu';
@@ -126,6 +127,7 @@ const TOPBAR_HEIGHT = '3.5rem';
     SubscriptionBanner,
     ImpersonationBadge,
     NotificationBell,
+    OrderSound,
     WhatsappButton,
     UserAvatarMenu,
   ],

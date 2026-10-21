@@ -19,19 +19,13 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
+import { OrderArrivals } from '@core/services/order-arrivals';
 import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective, type Criteria } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
-import {
-  EmptyState,
-  Explain,
-  FilterPanel,
-  InfiniteScrollFooter,
-  LoadError,
-  PageHeader,
-} from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -44,7 +38,6 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
-import { OrderArrivals } from '../order-arrivals';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   FULFILMENTS,
@@ -110,8 +103,8 @@ const LATE_AFTER_DAYS = 3;
  * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
  * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
  *
- * <p><b>New orders ring.</b> A web order the sync takes in, or one a colleague types, refreshes the list
- * and — when the switch is on — plays the till's "cıng" ({@link OrderArrivals}).</p>
+ * <p><b>New orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked for again
+ * here. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
  *
  * <p><b>An order opens over the list</b>, in a drawer ({@link OrderDetail}): the filters and the place in
  * the list stay put while the shop goes from one order to the next. A row's number is also a link —
@@ -127,7 +120,6 @@ const LATE_AFTER_DAYS = 3;
     CurrencyPipe,
     DatePipe,
     EmptyState,
-    Explain,
     FilterPanel,
     FormsModule,
     IconField,
@@ -151,7 +143,7 @@ const LATE_AFTER_DAYS = 3;
     ToggleSwitch,
     Tooltip,
   ],
-  providers: [TableState, OrderArrivals],
+  providers: [TableState],
   templateUrl: './order-list.html',
 })
 export class OrderList {

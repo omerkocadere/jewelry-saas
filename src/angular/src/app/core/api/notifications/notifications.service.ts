@@ -196,8 +196,8 @@ export class NotificationsService {
   /**
    * Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
    * user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
-   * the payload typed as the list's are. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout
-   * disconnects.
+   * the payload typed as the list's are. For a user of a shop, 'order-arrived' events carry the shop's new orders
+   * (an OrderArrival each). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
    * @summary Stream real-time notifications (SSE)
    */
   streamNotifications<TData = NotificationSseEvent>(

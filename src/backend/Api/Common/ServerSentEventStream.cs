@@ -98,6 +98,59 @@ internal static partial class ServerSentEventStream
     }
 
     /// <summary>
+    /// Two buses on one stream: each drained as it fills and projected onto the wire, into the one reader
+    /// <see cref="Stream{T}"/> takes (with an identity <c>map</c>). The notification stream carries a shop's new orders
+    /// this way, so a tab holds one long-lived request, not two — over HTTP/1.1 a browser allows six per host across
+    /// all its tabs. The merged reader completes once both sources have; the request ending stops both.
+    /// </summary>
+    public static ChannelReader<SseItem<string>> Merge<TFirst, TSecond>(
+        ChannelReader<TFirst> first,
+        Func<TFirst, SseItem<string>> mapFirst,
+        ChannelReader<TSecond> second,
+        Func<TSecond, SseItem<string>> mapSecond,
+        CancellationToken ct
+    )
+    {
+        var merged = Channel.CreateUnbounded<SseItem<string>>(new UnboundedChannelOptions { SingleReader = true });
+
+        async Task CompleteWhenDrained()
+        {
+            try
+            {
+                await Task.WhenAll(
+                    Drain(first, mapFirst, merged.Writer, ct),
+                    Drain(second, mapSecond, merged.Writer, ct)
+                );
+            }
+            finally
+            {
+                merged.Writer.TryComplete();
+            }
+        }
+
+        _ = CompleteWhenDrained();
+        return merged.Reader;
+    }
+
+    private static async Task Drain<T>(
+        ChannelReader<T> reader,
+        Func<T, SseItem<string>> map,
+        ChannelWriter<SseItem<string>> writer,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            await foreach (var item in reader.ReadAllAsync(ct))
+                await writer.WriteAsync(map(item), ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // The client went away: the stream's own loop runs the unsubscribe.
+        }
+    }
+
+    /// <summary>
     /// Waits for the channel to have data, with a 30-second keepalive timeout.
     /// Returns <see langword="true"/> when items are available,
     /// <see langword="false"/> when the channel is complete or the client disconnected, and
