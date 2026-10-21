@@ -34,8 +34,8 @@ const toOption = (supplier: CounterpartyListItemDto): CounterpartyOptionDto => (
  * A shop does not have hundreds of wholesalers, so the first page is the list.</p>
  *
  * <p><b>The value is the card, not its id</b>, like the picker's: a purchase needs the name as much as
- * the id, and the open balance printed under the box is on it. It stays in the list while a search
- * narrows it to others, because the select can show only a name it finds among its options.</p>
+ * the id, and the open balance printed under the box is on it. The box names it from the card itself,
+ * so it keeps showing while a search lists others — the options are only what the server answered.</p>
  *
  * <p><b>Read when the panel opens, and again each time it does.</b> Nothing is asked for while the
  * box is shut: the purchases page builds two of these — its filter's and its dialog's — and a page
@@ -97,14 +97,7 @@ export class SupplierSelect {
         .pipe(map((page) => page.items.map((supplier) => toOption(supplier)))),
   });
 
-  private readonly found = valueOr(this.suppliers, [] as CounterpartyOptionDto[]);
-
-  protected readonly options = computed(() => {
-    const picked = this.counterparty();
-    const found = this.found();
-
-    return picked && !found.some((s) => s.id === picked.id) ? [picked, ...found] : found;
-  });
+  protected readonly options = valueOr(this.suppliers, [] as CounterpartyOptionDto[]);
 
   /**
    * What a panel with no rows says: that the list is on its way — the first opening has nothing to
