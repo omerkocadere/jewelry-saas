@@ -30,8 +30,6 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
         CatalogSyncedAt = at;
     }
 
-    public void OrdersChecked(DateTimeOffset until) => OrdersCheckedUntil = until;
-
     /// <summary>
     /// The next sync reads every web order since <see cref="ImportFrom"/> again — after a variant mapping changed, so the
     /// orders already here are filed by the new one.

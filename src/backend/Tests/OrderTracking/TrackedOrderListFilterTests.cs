@@ -75,7 +75,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         var kolye = OrderProductKind.Create("Kolye", 1);
         var bileklik = OrderProductKind.Create("Bileklik", 2);
         db.OrderProductKinds.AddRange(kolye, bileklik);
-        var workshop = ProductionStage.Create("Atölyede", 1, false);
+        var workshop = ProductionStage.Create("Atölyede", 1, false, true);
         db.ProductionStages.Add(workshop);
         await db.SaveChangesAsync();
 

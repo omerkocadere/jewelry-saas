@@ -124,6 +124,28 @@ public class IkasOrderTranslatorTests
         Assert.Single(translated.Lines);
     }
 
+    /// <summary>ikas cancels the lines one by one and leaves the order CREATED: the order is cancelled, and keeps them.</summary>
+    [Fact]
+    public void AnOrderWhoseEveryLineIsCancelled_IsCancelled_AndKeepsItsLines()
+    {
+        var translated = Translate(Order(lines: [Line("l-1", "CANCELLED"), Line("l-2", "CANCELLED")]));
+
+        Assert.Equal(TrackedOrderStatus.Cancelled, translated.Status);
+        Assert.Equal(["l-1", "l-2"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
+    /// <summary>A refund of the whole order: it came back, and the shop still sees what came back.</summary>
+    [Fact]
+    public void AnOrderRefundedWhole_IsReturned_AndKeepsItsLines()
+    {
+        var translated = Translate(
+            Order(status: "REFUNDED", packageStatus: "REFUNDED", lines: [Line("l-1", "REFUNDED")])
+        );
+
+        Assert.Equal(TrackedOrderStatus.Returned, translated.Status);
+        Assert.Equal(["l-1"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
     [Theory]
     [InlineData("CREATED", "READY_FOR_SHIPMENT", null, TrackedOrderStatus.Open)]
     [InlineData("CREATED", "UNFULFILLED", null, TrackedOrderStatus.Open)]

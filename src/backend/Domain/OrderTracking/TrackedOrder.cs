@@ -219,11 +219,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         if (changed.Count == 0)
             return false;
 
-        Record(
-            statusBefore != Status ? TrackedOrderEventKind.ShipmentUpdated : TrackedOrderEventKind.ChannelUpdated,
-            statusBefore != Status ? Status.ToString() : string.Join(',', changed),
-            now
-        );
+        // A new status is its own step; whatever else came with it — the address, the pieces — is named beside it.
+        if (statusBefore != Status)
+        {
+            Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
+            changed.Remove("Parcel");
+        }
+        if (changed.Count > 0)
+            Record(TrackedOrderEventKind.ChannelUpdated, string.Join(',', changed), now);
         RefreshSearchKey();
         return true;
     }

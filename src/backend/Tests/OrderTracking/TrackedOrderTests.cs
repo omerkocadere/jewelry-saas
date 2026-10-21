@@ -340,6 +340,26 @@ public class TrackedOrderTests
         Assert.Equal("Yeni adres", order.AddressLine);
     }
 
+    /// <summary>The parcel leaving and the address changing in one read: the timeline names both.</summary>
+    [Fact]
+    public void ANewStatus_DoesNotHideWhatElseTheWebShopChanged()
+    {
+        var order = Imported();
+
+        order.ApplyChannel(
+            Channel(TrackedOrderStatus.Shipped, "815962074690") with
+            {
+                Customer = Channel().Customer with { AddressLine = "Yeni Mah. 5" },
+            },
+            Now
+        );
+
+        Assert.Equal(
+            [(TrackedOrderEventKind.ShipmentUpdated, "Shipped"), (TrackedOrderEventKind.ChannelUpdated, "Address")],
+            order.Events.Skip(1).Select(e => (e.Kind, e.Detail))
+        );
+    }
+
     /// <summary>A cancelled order's pieces are not made any more: no line of it moves to a stage.</summary>
     [Fact]
     public void ACancelledOrder_TakesNoStage()

@@ -21,13 +21,13 @@ public sealed class ProductionStage : BaseAuditableEntity<int>, ITenantEntity
 
     private ProductionStage() { }
 
-    public static ProductionStage Create(string name, int sortOrder, bool isReadyToShip) =>
+    public static ProductionStage Create(string name, int sortOrder, bool isReadyToShip, bool isActive) =>
         new()
         {
             Name = name.Trim(),
             SortOrder = sortOrder,
             IsReadyToShip = isReadyToShip,
-            IsActive = true,
+            IsActive = isActive,
         };
 
     public void Update(string name, int sortOrder, bool isReadyToShip, bool isActive)

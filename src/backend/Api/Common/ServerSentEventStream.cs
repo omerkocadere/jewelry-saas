@@ -125,10 +125,13 @@ internal static partial class ServerSentEventStream
                     Drain(first, mapFirst, merged.Writer, ct),
                     Drain(second, mapSecond, merged.Writer, ct)
                 );
-            }
-            finally
-            {
                 merged.Writer.TryComplete();
+            }
+            catch (Exception ex)
+            {
+                // Handed to the reader, so the stream's own request fails with it and is logged — never a stream that
+                // ends with no word of why.
+                merged.Writer.TryComplete(ex);
             }
         }
 

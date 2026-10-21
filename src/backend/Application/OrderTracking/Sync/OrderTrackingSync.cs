@@ -170,7 +170,9 @@ public sealed class OrderTrackingSync(
     )
     {
         var startedAt = timeProvider.GetUtcNow();
-        var since = (settings.OrdersCheckedUntil ?? settings.ImportFrom) - Overlap;
+        var checkedUntil = settings.OrdersCheckedUntil;
+        var importFrom = settings.ImportFrom;
+        var since = (checkedUntil ?? importFrom) - Overlap;
 
         var read = await ikas.ListOrdersChangedSinceAsync(credentials, since, cancellationToken);
         if (read.IsFailure)
@@ -223,8 +225,15 @@ public sealed class OrderTrackingSync(
             }
         }
 
-        settings.OrdersChecked(startedAt);
         await context.SaveChangesAsync(cancellationToken);
+
+        // The checkpoint moves only from where this turn found it. An owner who changed a mapping or the import date
+        // while it read has asked for everything again (RereadOrders); writing the tracked row would put this turn's
+        // start over that request, and the next turn would read from here.
+        await context
+            .OrderTrackingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(s => s.TenantId == tenantId && s.OrdersCheckedUntil == checkedUntil && s.ImportFrom == importFrom)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.OrdersCheckedUntil, startedAt), cancellationToken);
 
         foreach (var order in added)
             arrivals.Publish(tenantId, new OrderArrival(order.Id));

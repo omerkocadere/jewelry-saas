@@ -388,14 +388,23 @@ export class OrderEntry {
     this.parsing.set(true);
     try {
       const parsed = await lastValueFrom(this.api.parseOrderAddress({ text: pasted }));
-      this.draft.update((d) => ({
-        ...d,
-        customerName: d.customerName || parsed.name || '',
-        phone: d.phone || parsed.phone || '',
-        city: parsed.city ?? d.city,
-        district: parsed.city ? this.districtIn(parsed.city, parsed.district) : d.district,
-        addressLine: d.addressLine || parsed.addressLine || '',
-      }));
+      this.draft.update((d) => {
+        const city = d.city ?? parsed.city;
+        return {
+          ...d,
+          customerName: d.customerName || parsed.name || '',
+          phone: d.phone || parsed.phone || '',
+          city,
+          // The message's district only where it lies in the province the form holds — never one the message put in
+          // another province beside a province picked by hand.
+          district:
+            d.district ??
+            (city !== null && (parsed.city ?? city) === city
+              ? this.districtIn(city, parsed.district)
+              : null),
+          addressLine: d.addressLine || parsed.addressLine || '',
+        };
+      });
       this.parsed.set(parsed);
     } catch {
       // The interceptor already said what went wrong; the fields stay as they were.

@@ -10,7 +10,8 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <para><b>"Hata yapamasın"</b>: a value the web shop offers for the product — a chain length, a figure — must be one of
 /// its values, so a 45 cm chain cannot be typed for a piece sold in 40, 50, 60 and 70. A column the product has no
 /// variant for (the plating, when the shop types it by hand) takes free text.</para>
-/// <para>A product retired from the web shop can stay on a line that already had it; a new line cannot pick it.</para>
+/// <para>A product retired from the web shop can stay on a line that already had it, and so can a value the web shop no
+/// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either.</para>
 /// <para>Checked here rather than in the validator because it reads the shop's catalogue; the answer is the same shape —
 /// one message per field, keyed <c>Lines[i].Size</c> — so the form marks the box.</para>
 /// </remarks>
@@ -32,17 +33,20 @@ internal static class TrackedOrderLineDrafts
         var fields = await context
             .VariantFieldMappings.AsNoTracking()
             .ToDictionaryAsync(m => m.VariantTypeName, m => m.Field, StringComparer.Ordinal, cancellationToken);
-        var kept = existing
-            .Where(l => l.CatalogProductId is not null)
-            .ToDictionary(l => l.Id, l => l.CatalogProductId!.Value);
+        var kept = existing.Where(l => l.CatalogProductId is not null).ToDictionary(l => l.Id);
 
         var errors = new Dictionary<string, string[]>();
         var drafts = new List<OrderLineDraft>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var keepsProduct = line.Id is { } id && kept.TryGetValue(id, out var had) && had == line.CatalogProductId;
-            if (!products.TryGetValue(line.CatalogProductId, out var product) || (!product.IsActive && !keepsProduct))
+            var had =
+                line.Id is { } id
+                && kept.TryGetValue(id, out var before)
+                && before.CatalogProductId == line.CatalogProductId
+                    ? before
+                    : null;
+            if (!products.TryGetValue(line.CatalogProductId, out var product) || (!product.IsActive && had is null))
             {
                 errors[$"Lines[{i}].CatalogProductId"] = [localizer["Validation.OrderTracking.Product.NotInCatalog"]];
                 continue;
@@ -61,7 +65,12 @@ internal static class TrackedOrderLineDrafts
             {
                 // A blank box is no choice made, not a value to check.
                 var offered = Offered(product, fields, field);
-                if (value.TrimToNull() is { } chosen && offered.Count > 0 && !offered.Contains(chosen))
+                if (
+                    value.TrimToNull() is { } chosen
+                    && offered.Count > 0
+                    && !offered.Contains(chosen)
+                    && chosen != (had is null ? null : ValueOf(had, field))
+                )
                     errors[$"Lines[{i}].{field}"] =
                     [
                         localizer.Format("Validation.OrderTracking.Value.NotOffered", string.Join(", ", offered)),
@@ -97,6 +106,19 @@ internal static class TrackedOrderLineDrafts
                 .SelectMany(v => v.Values)
                 .Distinct(StringComparer.Ordinal),
         ];
+
+    /// <summary>What a line already holds in one of the columns <see cref="Values"/> checks.</summary>
+    private static string? ValueOf(TrackedOrderLine line, LineField field) =>
+        field switch
+        {
+            LineField.Figure => line.Figure,
+            LineField.ChainType => line.ChainType,
+            LineField.Size => line.Size,
+            LineField.Plating => line.Plating,
+            LineField.StoneStyle => line.StoneStyle,
+            LineField.DesignTemplate => line.DesignTemplate,
+            _ => null,
+        };
 
     /// <summary>The columns a value is checked in. Not the personalization: what to write is the customer's, free text.</summary>
     private static IEnumerable<(LineField Field, string? Value)> Values(LineAttributes a) =>

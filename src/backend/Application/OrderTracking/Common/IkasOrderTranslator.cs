@@ -17,8 +17,8 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// or maps to <see cref="LineField.Ignored"/>, is kept as an extra option: nothing ikas sent is lost.</para>
 /// <para><b>The customer's text</b> — what they typed under "Harflerinizi yazınız" — is the personalization, joined to a
 /// variant mapped there too (a "Harf" chosen from a list).</para>
-/// <para><b>A line ikas cancelled</b> inside an order that goes on is left out; an order cancelled whole keeps its lines,
-/// so the shop still sees what it was.</para>
+/// <para><b>A line ikas cancelled or refunded</b> inside an order that goes on is left out; an order closed whole —
+/// cancelled, or every line of it closed — keeps its lines, so the shop still sees what it was.</para>
 /// </remarks>
 public static class IkasOrderTranslator
 {
@@ -38,10 +38,8 @@ public static class IkasOrderTranslator
     )
     {
         var status = StatusOf(order);
-        var lines =
-            status == TrackedOrderStatus.Cancelled
-                ? order.Lines
-                : order.Lines.Where(l => !OrderClosureRules.IsLineClosed(l.Status)).ToList();
+        var open = order.Lines.Where(l => !OrderClosureRules.IsLineClosed(l.Status)).ToList();
+        var lines = status == TrackedOrderStatus.Cancelled || open.Count == 0 ? order.Lines : open;
 
         return new ChannelOrder(
             order.Id,
@@ -76,16 +74,23 @@ public static class IkasOrderTranslator
 
     /// <summary>
     /// The parcel's state. ikas keeps the order's and the package's statuses apart and not always consistent (a
-    /// cash-on-delivery order cancelled before delivery keeps no <c>cancelledAt</c>), so both are read.
+    /// cash-on-delivery order cancelled before delivery keeps no <c>cancelledAt</c>), so both are read — and the lines:
+    /// ikas cancelling or refunding every line one by one leaves the order <c>CREATED</c> (OrderClosureRules).
     /// </summary>
     public static TrackedOrderStatus StatusOf(IkasTrackedOrder order)
     {
         var package = order.PackageStatus ?? string.Empty;
-        if (Returned.Contains(package) || order.Status == "REFUNDED")
+        var everyLineClosed = order.Lines.Count > 0 && order.Lines.All(l => OrderClosureRules.IsLineClosed(l.Status));
+        if (
+            Returned.Contains(package)
+            || order.Status == "REFUNDED"
+            || (everyLineClosed && order.Lines.Any(l => l.Status == "REFUNDED"))
+        )
             return TrackedOrderStatus.Returned;
         if (
             order.Status == "CANCELLED"
             || order.CancelledAt is not null
+            || everyLineClosed
             || IkasPackageStatuses.Closed.Contains(package)
         )
             return TrackedOrderStatus.Cancelled;

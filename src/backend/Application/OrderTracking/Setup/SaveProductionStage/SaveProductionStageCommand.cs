@@ -30,7 +30,7 @@ internal sealed class SaveProductionStageCommandHandler(IApplicationDbContext co
         }
         else
         {
-            stage = ProductionStage.Create(name, request.SortOrder, request.IsReadyToShip);
+            stage = ProductionStage.Create(name, request.SortOrder, request.IsReadyToShip, request.IsActive);
             context.ProductionStages.Add(stage);
         }
 

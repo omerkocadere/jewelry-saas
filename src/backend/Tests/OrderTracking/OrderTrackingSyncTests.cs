@@ -6,6 +6,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
+using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Sync;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Marketplace;
@@ -47,6 +48,9 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         public List<IkasTrackedOrder> Orders { get; } = [];
 
+        /// <summary>Runs while ikas is being read — what the owner does in the meantime.</summary>
+        public Func<Task>? WhileReading { get; set; }
+
         public Task<Result<string>> GetMerchantIdAsync(
             IkasCredentials credentials,
             CancellationToken cancellationToken
@@ -57,11 +61,16 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             CancellationToken cancellationToken
         ) => Task.FromResult(Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products]));
 
-        public Task<Result<IReadOnlyList<IkasTrackedOrder>>> ListOrdersChangedSinceAsync(
+        public async Task<Result<IReadOnlyList<IkasTrackedOrder>>> ListOrdersChangedSinceAsync(
             IkasCredentials credentials,
             DateTimeOffset since,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Result.Success<IReadOnlyList<IkasTrackedOrder>>([.. Orders]));
+        )
+        {
+            if (WhileReading is { } meanwhile)
+                await meanwhile();
+            return Result.Success<IReadOnlyList<IkasTrackedOrder>>([.. Orders]);
+        }
     }
 
     private sealed class Bus : IOrderArrivalBus
@@ -170,6 +179,50 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
     /// <summary>The sync runs with no session: a context that answers for no shop, as the job's does.</summary>
     private ApplicationDbContext JobContext() => fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+
+    /// <summary>
+    /// A re-read the owner asks for while a turn is reading — a variant type filed anew — outlives that turn: the turn
+    /// does not put its own checkpoint over it, so the next turn reads every order since the import date again.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AReReadAskedForDuringATurn_IsNotOverwrittenByIt()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus())
+                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+
+        store.WhileReading = async () =>
+        {
+            await using var owner = fixture.CreateContext(shop);
+            (await owner.OrderTrackingSettings.SingleAsync()).RereadOrders();
+            await owner.SaveChangesAsync();
+        };
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus())
+                .RunAsync(shop.TenantId.Value, refreshCatalog: false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.Null((await read.OrderTrackingSettings.SingleAsync()).OrdersCheckedUntil);
+    }
+
+    /// <summary>A turn left alone moves the checkpoint to its own start.</summary>
+    [RequiresDockerFact]
+    public async Task ATurn_MovesTheCheckpointToItsStart()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus())
+                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.Equal(Now, (await read.OrderTrackingSettings.SingleAsync()).OrdersCheckedUntil);
+    }
 
     [RequiresDockerFact]
     public async Task TheFirstTurn_TakesTheCatalogue_AndTheOrdersSinceTheImportDate_InOrder()
@@ -283,7 +336,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             stageId;
         await using (var db = fixture.CreateContext(shop))
         {
-            var stage = ProductionStage.Create("P18", 1, false);
+            var stage = ProductionStage.Create("P18", 1, false, true);
             db.ProductionStages.Add(stage);
             await db.SaveChangesAsync();
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync();
@@ -479,6 +532,94 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Contains("Lines[0].Size", created.Error.ValidationErrors!.Keys);
         Assert.Empty(await write.TrackedOrders.ToListAsync());
     }
+
+    /// <summary>
+    /// The web shop stops selling the 50 cm chain after the order was taken: the order can still be changed — its
+    /// address fixed — with the piece as the customer ordered it, but no piece can be moved onto the retired length.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AValueNoLongerSold_StaysOnTheLineThatHadIt_ButIsNotPickedAnew()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+
+        int orderId;
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var product = await write.OrderCatalogProducts.SingleAsync();
+            var created = await new CreateTrackedOrderCommandHandler(
+                write,
+                shop,
+                new Bus(),
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(Typed(product.Id, null, "50 cm"), CancellationToken.None);
+            orderId = created.Value;
+        }
+
+        store.Products[0] = store.Products[0] with
+        {
+            Variants = [new IkasVariantType("Zincir Uzunluğu", ["40 cm", "60 cm", "70 cm"])],
+        };
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, true, CancellationToken.None);
+
+        await using var edit = fixture.CreateContext(shop);
+        var line = (await edit.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId)).Lines.Single();
+        var handler = new UpdateTrackedOrderCommandHandler(edit, new FakeLocalizer(), new FixedTimeProvider(Now));
+
+        var kept = await handler.Handle(
+            Changed(orderId, Typed(line.CatalogProductId!.Value, line.Id, "50 cm")),
+            default
+        );
+        var moved = await handler.Handle(Changed(orderId, Typed(line.CatalogProductId.Value, null, "50 cm")), default);
+
+        Assert.True(kept.IsSuccess);
+        Assert.True(moved.IsFailure);
+        Assert.Contains("Lines[0].Size", moved.Error.ValidationErrors!.Keys);
+    }
+
+    private static CreateTrackedOrderCommand Typed(int productId, int? lineId, string size) =>
+        new()
+        {
+            CustomerName = "Ayşe Yılmaz",
+            Phone = "05321234567",
+            City = "İstanbul",
+            District = "Avcılar",
+            AddressLine = "Merkez Mah.",
+            Lines =
+            [
+                new TrackedOrderLineRequest(
+                    lineId,
+                    productId,
+                    1,
+                    1859m,
+                    "A B",
+                    null,
+                    null,
+                    size,
+                    null,
+                    null,
+                    null,
+                    false
+                ),
+            ],
+        };
+
+    /// <summary>The same form sent as an edit of the order, with the address fixed.</summary>
+    private static UpdateTrackedOrderCommand Changed(int orderId, CreateTrackedOrderCommand form) =>
+        new()
+        {
+            Id = orderId,
+            CustomerName = form.CustomerName,
+            Phone = form.Phone,
+            City = form.City,
+            District = form.District,
+            AddressLine = "Yeni Mah. 5",
+            Lines = form.Lines,
+        };
 
     /// <summary>A blank box is no choice: a piece with no plating chosen is not refused for it.</summary>
     [RequiresDockerFact]
