@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from '@core/auth/admin.guard';
+import { recordIdParam } from '@shared/routing/record-id';
 
 /**
  * Sipariş Takip — the order list, entering and changing an order, and the owner's settings.
@@ -32,6 +33,7 @@ export const orderTrackingRoutes: Routes = [
   },
   {
     path: ':id/edit',
+    canMatch: [recordIdParam()],
     loadComponent: () => import('./order-entry/order-entry').then((m) => m.OrderEntry),
     title: 'orderTrackingEdit',
   },

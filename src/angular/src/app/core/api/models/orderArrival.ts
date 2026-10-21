@@ -5,11 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { OrderChannel } from './orderChannel';
 
 export interface OrderArrival {
   orderId: number;
-  number: number;
-  channel: OrderChannel;
-  customerName: string;
 }

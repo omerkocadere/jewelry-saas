@@ -71,7 +71,7 @@ internal sealed class CreateTrackedOrderCommandHandler(
         context.TrackedOrders.Add(order);
         await context.SaveChangesAsync(cancellationToken);
 
-        arrivals.Publish(tenantId, new OrderArrival(order.Id, order.Number, order.Channel, order.CustomerName));
+        arrivals.Publish(tenantId, new OrderArrival(order.Id));
         return order.Id;
     }
 }

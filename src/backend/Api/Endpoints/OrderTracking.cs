@@ -81,7 +81,8 @@ public class OrderTracking : IEndpointGroup
         staff
             .MapPut(SetTrackedOrderLineStage, "orders/{id:int}/lines/{lineId:int}/stage")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff
             .MapPost(AddTrackedOrderCall, "orders/{id:int}/calls")

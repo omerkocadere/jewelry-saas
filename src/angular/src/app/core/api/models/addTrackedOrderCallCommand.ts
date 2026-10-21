@@ -9,8 +9,6 @@
 export interface AddTrackedOrderCallCommand {
   orderId: number;
   /** @nullable */
-  calledAt: string | null;
-  /** @nullable */
   note: string | null;
   /** @nullable */
   callBackOn: string | null;

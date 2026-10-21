@@ -816,7 +816,6 @@
   "PropertyName.StoneStyle": "Stones",
   "PropertyName.DesignTemplate": "Design template",
   "PropertyName.OrderedAt": "Order time",
-  "PropertyName.CalledAt": "Call time",
   "PropertyName.Carrier": "Carrier",
   "PropertyName.TrackingNumber": "Tracking number",
   "PropertyName.DeliveredOn": "Delivery date",

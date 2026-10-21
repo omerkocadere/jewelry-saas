@@ -78,22 +78,6 @@ public static class OpenApiExtensions
         foreach (var type in StreamPayloads)
         {
             var schema = await context.GetOrCreateSchemaAsync(type, cancellationToken: ct);
-
-            // An enum the payload shares with the rest of the contract comes out drawn inline here. Point it at the
-            // component the endpoints already name, or the client grows a second copy of it (`OrderArrivalChannel`
-            // beside `OrderChannel`).
-            foreach (var property in type.GetProperties())
-            {
-                var enumType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-                var key = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
-                if (
-                    enumType.IsEnum
-                    && schema.Properties?.ContainsKey(key) == true
-                    && document.Components?.Schemas?.ContainsKey(enumType.Name) == true
-                )
-                    schema.Properties[key] = new OpenApiSchemaReference(enumType.Name, document);
-            }
-
             document.AddComponent(type.Name, schema);
         }
     }

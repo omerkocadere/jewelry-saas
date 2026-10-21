@@ -21,8 +21,8 @@ async function render() {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  const escape = () =>
-    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const escape = (target: EventTarget = button) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   return { button, settle, escape };
 }
 
@@ -56,6 +56,21 @@ describe('Explain — the Escape key', () => {
     await vi.waitFor(() => expect(document.querySelector('.p-popover')).not.toBeNull());
 
     escape();
+    await settle();
+
+    await vi.waitFor(() => expect(document.querySelector('.p-popover')).toBeNull());
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it('closes only the help when the focus has left the trigger — a tap on its text', async () => {
+    const { button, settle, escape } = await render();
+    document.addEventListener('keydown', behind);
+
+    button.click();
+    await settle();
+    await vi.waitFor(() => expect(document.querySelector('.p-popover')).not.toBeNull());
+
+    escape(document.body);
     await settle();
 
     await vi.waitFor(() => expect(document.querySelector('.p-popover')).toBeNull());

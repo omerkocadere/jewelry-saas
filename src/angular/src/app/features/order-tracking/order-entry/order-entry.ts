@@ -196,10 +196,10 @@ export class OrderEntry {
   protected readonly today = startOfToday();
   protected readonly orderCard = ORDER_CARD;
 
-  /** The order being changed, or null for a new one. */
+  /** The order being changed, or null for a new one. The route lets only a record id in. */
   protected readonly orderId = (() => {
-    const id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
-    return Number.isInteger(id) && id > 0 ? id : null;
+    const id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+    return id === null ? null : Number(id);
   })();
 
   // ── what the form chooses from ───────────────────────────────────────────

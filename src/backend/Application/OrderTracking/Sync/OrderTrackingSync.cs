@@ -227,7 +227,7 @@ public sealed class OrderTrackingSync(
         await context.SaveChangesAsync(cancellationToken);
 
         foreach (var order in added)
-            arrivals.Publish(tenantId, new OrderArrival(order.Id, order.Number, order.Channel, order.CustomerName));
+            arrivals.Publish(tenantId, new OrderArrival(order.Id));
 
         if (added.Count > 0)
             logger.LogInformation(

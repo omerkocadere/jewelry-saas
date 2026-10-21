@@ -147,6 +147,18 @@ describe('TableState.watchTyping', () => {
     expect(table.appliedCriteria()).toEqual({ search: 'ba', status: 'READY' });
   });
 
+  it('waits out a keystroke in a number box, which writes its value with no input event', async () => {
+    const { table, filters, box } = await connect();
+
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    filters.set({ search: '', status: '5' });
+    await after(100);
+    expect(table.appliedCriteria()).toEqual({});
+
+    await after(500);
+    expect(table.appliedCriteria()).toEqual({ status: '5' });
+  });
+
   it('takes a switch as a pick: its input event is a plain Event, not an edit', async () => {
     const { table, filters, box } = await connect();
 

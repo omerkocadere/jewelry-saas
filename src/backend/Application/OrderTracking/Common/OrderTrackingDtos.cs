@@ -93,7 +93,6 @@ public sealed record TrackedOrderDetailDto(
 /// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>
 public sealed record CatalogProductDto(
     int Id,
-    string ExternalProductId,
     string Name,
     string? ThumbnailUrl,
     string? ImageUrl,

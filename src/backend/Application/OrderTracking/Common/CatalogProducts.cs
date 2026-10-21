@@ -8,7 +8,6 @@ internal static class CatalogProducts
     public static CatalogProductDto ToDto(OrderCatalogProduct product, string? merchantId) =>
         new(
             product.Id,
-            product.ExternalProductId,
             product.Name,
             IkasImages.Url(merchantId, product.ImageId, IkasImages.Thumbnail),
             IkasImages.Url(merchantId, product.ImageId, IkasImages.Full),

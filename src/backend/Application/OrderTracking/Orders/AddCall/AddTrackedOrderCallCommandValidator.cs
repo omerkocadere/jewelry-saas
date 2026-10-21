@@ -4,14 +4,9 @@ namespace KuyumSmart.Application.OrderTracking.Orders.AddCall;
 
 public sealed class AddTrackedOrderCallCommandValidator : AbstractValidator<AddTrackedOrderCallCommand>
 {
-    public AddTrackedOrderCallCommandValidator(ILocalizer localizer, TimeProvider timeProvider)
+    public AddTrackedOrderCallCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Note).MaximumLength(TrackedOrderCall.NoteMaxLength).WithName(localizer["PropertyName.Note"]);
-
-        RuleFor(x => x.CalledAt)
-            .LessThanOrEqualTo(_ => timeProvider.GetUtcNow().AddMinutes(10))
-            .WithName(localizer["PropertyName.CalledAt"])
-            .When(x => x.CalledAt is not null);
 
         // A call with nothing said and nothing planned is not worth a row.
         RuleFor(x => x)

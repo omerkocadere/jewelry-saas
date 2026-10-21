@@ -297,6 +297,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     {
         if (Lines.FirstOrDefault(l => l.Id == lineId) is not { } line)
             return Result.Failure(OrderTrackingErrors.LineNotFound);
+        if (Status == TrackedOrderStatus.Cancelled)
+            return Result.Failure(OrderTrackingErrors.Cancelled);
         if (line.ProductionStageId == stageId)
             return Result.Success();
 
@@ -306,9 +308,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>The shop called the customer.</summary>
-    public void RecordCall(DateTimeOffset calledAt, string? note, DateOnly? callBackOn, DateTimeOffset now)
+    public void RecordCall(string? note, DateOnly? callBackOn, DateTimeOffset now)
     {
-        Calls.Add(TrackedOrderCall.Create(calledAt, note, callBackOn));
+        Calls.Add(TrackedOrderCall.Create(now, note, callBackOn));
         Record(TrackedOrderEventKind.Called, note, now);
     }
 

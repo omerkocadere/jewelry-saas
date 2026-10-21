@@ -90,12 +90,7 @@ class FakeLocks {
   }
 }
 
-const arrival: OrderArrival = {
-  orderId: 41,
-  number: 1041,
-  channel: 'Web',
-  customerName: 'Ayşe Yılmaz',
-};
+const arrival: OrderArrival = { orderId: 41 };
 
 const shopUser = {
   id: 7,

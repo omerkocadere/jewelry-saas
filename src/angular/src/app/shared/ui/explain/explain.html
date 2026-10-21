@@ -10,7 +10,6 @@
   class="text-muted-color hover:text-color focus-visible:ring-primary-500 -my-1 inline-flex cursor-pointer items-center rounded-full p-1 align-middle transition-colors focus-visible:ring-2 focus-visible:outline-none"
   [attr.aria-label]="ariaLabel()"
   (click)="popover.toggle($event)"
-  (keydown.escape)="dismiss(popover, $event)"
 >
   <i class="pi pi-question-circle text-sm" aria-hidden="true"></i>
 </button>

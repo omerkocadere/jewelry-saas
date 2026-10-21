@@ -503,8 +503,21 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     const onInput = (event: Event) => {
       if (event instanceof InputEvent) this.#typing = true;
     };
+    // A number box (PrimeNG's InputNumber) cancels the keypress and writes the value itself, so no
+    // `input` event follows its keystrokes: the key that edits a text box is heard on its way down instead.
+    // A text box only — Space on a checkbox is a toggle, a pick.
+    const onKeydown = (event: KeyboardEvent) => {
+      const edits = event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete';
+      if (edits && event.target instanceof HTMLInputElement && event.target.type === 'text') {
+        this.#typing = true;
+      }
+    };
     host.addEventListener('input', onInput);
-    this.#injector.get(DestroyRef).onDestroy(() => host.removeEventListener('input', onInput));
+    host.addEventListener('keydown', onKeydown);
+    this.#injector.get(DestroyRef).onDestroy(() => {
+      host.removeEventListener('input', onInput);
+      host.removeEventListener('keydown', onKeydown);
+    });
   }
 
   /** What `debounced()` asks on every change: a promise to wait out, or nothing to apply it now. */

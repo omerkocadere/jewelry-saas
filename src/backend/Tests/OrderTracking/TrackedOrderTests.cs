@@ -340,6 +340,20 @@ public class TrackedOrderTests
         Assert.Equal("Yeni adres", order.AddressLine);
     }
 
+    /// <summary>A cancelled order's pieces are not made any more: no line of it moves to a stage.</summary>
+    [Fact]
+    public void ACancelledOrder_TakesNoStage()
+    {
+        var order = Imported();
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, null, [Draft("l-1")]), Now);
+        var line = Assert.Single(order.Lines);
+
+        var set = order.SetLineStage(line.Id, 4, "P18", Now);
+
+        Assert.Equal(OrderTrackingErrors.Cancelled, set.Error);
+        Assert.Null(line.ProductionStageId);
+    }
+
     /// <summary>A customer's note longer than its column is clipped, never a failed sync.</summary>
     [Fact]
     public void TextLongerThanItsColumn_IsClipped()

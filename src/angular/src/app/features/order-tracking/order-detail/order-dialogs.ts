@@ -93,7 +93,6 @@ export class OrderCallDialog {
             id,
             {
               orderId: id,
-              calledAt: null,
               note: text(d.note),
               callBackOn: formatDay(d.callBackOn) ?? null,
             },

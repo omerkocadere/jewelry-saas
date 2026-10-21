@@ -816,7 +816,6 @@
   "PropertyName.StoneStyle": "Steine",
   "PropertyName.DesignTemplate": "Designvorlage",
   "PropertyName.OrderedAt": "Bestellzeit",
-  "PropertyName.CalledAt": "Anrufzeit",
   "PropertyName.Carrier": "Versanddienst",
   "PropertyName.TrackingNumber": "Sendungsnummer",
   "PropertyName.DeliveredOn": "Zustelldatum",

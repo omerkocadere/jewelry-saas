@@ -10,7 +10,6 @@ import type { CatalogVariant } from './catalogVariant';
 
 export interface CatalogProductDto {
   id: number;
-  externalProductId: string;
   name: string;
   /** @nullable */
   thumbnailUrl: string | null;

@@ -816,7 +816,6 @@
   "PropertyName.StoneStyle": "Taş",
   "PropertyName.DesignTemplate": "Tasarım şablonu",
   "PropertyName.OrderedAt": "Sipariş zamanı",
-  "PropertyName.CalledAt": "Arama zamanı",
   "PropertyName.Carrier": "Kargo firması",
   "PropertyName.TrackingNumber": "Takip numarası",
   "PropertyName.DeliveredOn": "Teslim tarihi",
