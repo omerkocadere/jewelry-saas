@@ -207,19 +207,21 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// The web shop's current version of the order. Rewrites what the web shop owns, keeps what the shop decided, and
-    /// says whether anything changed.
+    /// says whether anything changed. The step it records names what the change was about (<see cref="ChannelParts"/>),
+    /// never the old values: a customer's previous phone or address is not kept in the order's history.
     /// </summary>
     public bool ApplyChannel(ChannelOrder source, DateTimeOffset now)
     {
-        var before = ChannelFingerprint();
+        var before = Parts();
         var statusBefore = Status;
         TakeChannel(source);
-        if (ChannelFingerprint() == before)
+        var changed = ChangedSince(before);
+        if (changed.Count == 0)
             return false;
 
         Record(
             statusBefore != Status ? TrackedOrderEventKind.ShipmentUpdated : TrackedOrderEventKind.ChannelUpdated,
-            statusBefore != Status ? Status.ToString() : null,
+            statusBefore != Status ? Status.ToString() : string.Join(',', changed),
             now
         );
         RefreshSearchKey();
@@ -247,6 +249,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
+        var before = Parts();
         var kept = Lines.ToDictionary(l => l.Id);
         var next = new List<TrackedOrderLine>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
@@ -271,7 +274,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         SetTerms(terms);
         SetPayment(paymentMethod, shippingFee, giftNote);
         Total = Lines.Sum(l => l.LineTotal) + ShippingFee;
-        Record(TrackedOrderEventKind.Edited, detail: null, now);
+        RecordEdit(before, now);
         RefreshSearchKey();
         return Result.Success();
     }
@@ -282,8 +285,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
+        var before = Parts();
         SetTerms(terms);
-        Record(TrackedOrderEventKind.Edited, detail: null, now);
+        RecordEdit(before, now);
         RefreshSearchKey();
         return Result.Success();
     }
@@ -316,8 +320,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
+        var before = Parts();
         SetShipment(shipment);
         Status = StatusOf(shipment);
+        if (ChangedSince(before).Count == 0)
+            return Result.Success();
+
         Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
         RefreshSearchKey();
         return Result.Success();
@@ -379,53 +387,99 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             Lines.Remove(gone);
     }
 
-    /// <summary>Everything the web shop owns, as one comparable value.</summary>
-    private string ChannelFingerprint() =>
-        string.Join(
-            '\u001f',
-            [
-                ExternalOrderNumber,
-                OrderedAt.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                CustomerOrderCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                CustomerName,
-                Phone,
-                City,
-                District,
-                AddressLine,
-                PaymentMethod?.ToString(),
-                ShippingFee.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Total.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                GiftNote,
-                CustomerNote,
-                Carrier,
-                TrackingNumber,
-                TrackingLink,
-                ShippedAt?.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                DeliveredAt?.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Status.ToString(),
-                CancelledAt?.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
-                .. Lines
-                    .OrderBy(l => l.ExternalLineId, StringComparer.Ordinal)
-                    .Select(l =>
-                        string.Join(
-                            '\u001e',
-                            l.ExternalLineId,
-                            l.ProductName,
-                            l.ImageId,
-                            l.Quantity,
-                            l.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                            l.Personalization,
-                            l.Figure,
-                            l.ChainType,
-                            l.Size,
-                            l.Plating,
-                            l.StoneStyle,
-                            l.DesignTemplate,
-                            string.Join(',', l.ExtraOptions.Select(o => $"{o.Name}={o.Value}"))
+    /// <summary>
+    /// Everything an order holds that someone can change, by what it is about, each part as one comparable value. The
+    /// names are what a step of the order's history says changed — the screen words them
+    /// (<c>orderTracking.event.part.*</c>) — and an edit that changes none of them leaves no step.
+    /// </summary>
+    private (string Part, string Value)[] Parts() => [.. ChannelParts(), .. TermsParts()];
+
+    /// <summary>The names of the parts that differ from <paramref name="before"/>, in the order of <see cref="Parts"/>.</summary>
+    private List<string> ChangedSince((string Part, string Value)[] before) =>
+        [.. Parts().Where((part, i) => part.Value != before[i].Value).Select(part => part.Part)];
+
+    /// <summary>A shop's edit, as one step naming what it touched; none when it touched nothing.</summary>
+    private void RecordEdit((string Part, string Value)[] before, DateTimeOffset now)
+    {
+        var changed = ChangedSince(before);
+        if (changed.Count > 0)
+            Record(TrackedOrderEventKind.Edited, string.Join(',', changed), now);
+    }
+
+    /// <summary>What the shop decides about an order — the same on a web order and a typed one.</summary>
+    private (string Part, string Value)[] TermsParts() =>
+        [
+            ("Kind", Kind.ToString()),
+            (
+                "ShipAfter",
+                SpecialShipDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                    ?? string.Empty
+            ),
+            ("Urgent", IsUrgent ? "1" : "0"),
+            ("Note", Note ?? string.Empty),
+            ("PaymentNote", PaymentNote ?? string.Empty),
+        ];
+
+    /// <summary>Everything the web shop owns, by what it is about — see <see cref="Parts"/>.</summary>
+    private (string Part, string Value)[] ChannelParts()
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        static string Join(params string?[] values) => string.Join('\u001f', values);
+
+        // The database keeps money to the kuruş ("1859.00"), the web shop's answer says "1859": the same amount, and no
+        // change. Written the way the database holds it, so a read that brought nothing new writes nothing.
+        string Money(decimal amount) =>
+            decimal.Round(amount, 2, MidpointRounding.AwayFromZero).ToString("F2", invariant);
+
+        return
+        [
+            ("Order", Join(ExternalOrderNumber, OrderedAt.ToUnixTimeSeconds().ToString(invariant))),
+            ("Count", CustomerOrderCount.ToString(invariant)),
+            ("Customer", Join(CustomerName, Phone)),
+            ("Address", Join(City, District, AddressLine)),
+            ("Payment", PaymentMethod?.ToString() ?? string.Empty),
+            ("Amount", Join(Money(ShippingFee), Money(Total))),
+            ("Notes", Join(GiftNote, CustomerNote)),
+            (
+                "Parcel",
+                Join(
+                    Carrier,
+                    TrackingNumber,
+                    TrackingLink,
+                    ShippedAt?.ToUnixTimeSeconds().ToString(invariant),
+                    DeliveredAt?.ToUnixTimeSeconds().ToString(invariant),
+                    Status.ToString(),
+                    CancelledAt?.ToUnixTimeSeconds().ToString(invariant)
+                )
+            ),
+            (
+                "Pieces",
+                string.Join(
+                    '\u001d',
+                    Lines
+                        .OrderBy(l => l.ExternalLineId, StringComparer.Ordinal)
+                        .Select(l =>
+                            string.Join(
+                                '\u001e',
+                                l.ExternalLineId,
+                                l.ProductName,
+                                l.ImageId,
+                                l.Quantity,
+                                Money(l.UnitPrice),
+                                l.Personalization,
+                                l.Figure,
+                                l.ChainType,
+                                l.Size,
+                                l.Plating,
+                                l.StoneStyle,
+                                l.DesignTemplate,
+                                string.Join(',', l.ExtraOptions.Select(o => $"{o.Name}={o.Value}"))
+                            )
                         )
-                    ),
-            ]
-        );
+                )
+            ),
+        ];
+    }
 
     private void SetCustomer(OrderCustomer customer)
     {

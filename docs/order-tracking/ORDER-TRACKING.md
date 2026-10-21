@@ -49,6 +49,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the panel's whole point is what the shop adds to an order over days. Web orders placed before
   `OrderTrackingSettings.ImportFrom` (the connect day minus 30 days by default) stay in ikas.
 - **An order is never deleted** — it is cancelled, and its timeline (`TrackedOrderEvent`) says who did it.
+- **A timeline step names what changed, never the values** (`TrackedOrder.Parts()`: Customer, Address, Amount …;
+  the screen words them under `orderTracking.event.part.*`). A web-shop change, a shop's edit and a typed
+  order's parcel each write a step only when a part differs, so reading the same order twice, or saving an
+  untouched form, leaves none. Money is compared to the kuruş: the database holds `1859.00`, ikas says `1859`.
+  A customer's old phone or address is not copied into the history.
   A catalogue product gone from ikas is retired, never deleted: old orders still point at it.
 - **The search is a substring match, on purpose** — the one exception besides ikas's own to
   `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"

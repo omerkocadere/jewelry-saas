@@ -270,6 +270,71 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Single(bus.Published);
     }
 
+    /// <summary>
+    /// ikas answering twice with the same order is no change. The order's history says "the web shop changed it" only
+    /// when it did — a step written on every read would bury the ones that matter. Money is the trap: the database holds
+    /// "1859.00" where the web shop's answer says "1859", and the order carries a value no field of the panel takes (kept
+    /// as an extra option), the one part that goes through the database as JSON.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSameOrderTwice_LeavesNoStepInTheHistory()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        var order = WebOrder("a", Now.AddDays(-2));
+        var line = order.Lines[0] with
+        {
+            VariantValues = [.. order.Lines[0].VariantValues, new IkasVariantValue("Hediye paketi", "Kutulu")],
+        };
+        store.Orders.Add(order with { Lines = [line] });
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var steps = await read.TrackedOrders.Include(o => o.Events).SelectMany(o => o.Events).ToListAsync();
+        Assert.Equal([TrackedOrderEventKind.Created], steps.Select(e => e.Kind));
+    }
+
+    /// <summary>
+    /// The same, for an order as a live store sends it: shipped and delivered, times to the millisecond, text with spaces at
+    /// its ends or doubled inside, amounts the database rounds to the kuruş. Whatever the database or the cleaning of a text
+    /// does to a value must not read as the web shop having changed it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ADeliveredOrderAsALiveStoreSendsIt_IsNoChangeTheSecondTime()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        var live = WebOrder("a", Now.AddDays(-3), tracking: "815962074690");
+        store.Orders.Add(
+            live with
+            {
+                OrderedAt = Now.AddDays(-3).AddMilliseconds(789),
+                ShippedAt = Now.AddDays(-2).AddMilliseconds(456),
+                DeliveredAt = Now.AddDays(-1).AddMilliseconds(123),
+                PackageStatus = "DELIVERED",
+                GiftNote = "  İyi ki varsın  ",
+                CustomerNote = "Kapıya bırakmayın ",
+                AddressLine = "Gül  sk.   3  D:4 ",
+                TrackingLink = "https://kargotakip.dhlecommerce.com.tr/?takipNo=815962074690",
+                ShippingFee = 59.995m,
+                Total = 1918.995m,
+            }
+        );
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var steps = await read.TrackedOrders.SelectMany(o => o.Events).ToListAsync();
+        Assert.Equal([TrackedOrderEventKind.Created], steps.Select(e => e.Kind));
+    }
+
     /// <summary>A typed order and a web order share one sequence: the shop's numbers never collide.</summary>
     [RequiresDockerFact]
     public async Task ATypedOrder_TakesTheNextNumberAfterTheWebOnes()

@@ -21,7 +21,7 @@ import {
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { PhonePipe } from '@shared/phone';
-import { Explain, LoadError, UserName } from '@shared/ui';
+import { Explain, ImagePreview, LoadError, UserName } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -66,6 +66,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     DrawerScrollBlocker,
     Explain,
     FormsModule,
+    ImagePreview,
     LoadError,
     OrderCallDialog,
     OrderNotesPanel,
@@ -169,11 +170,11 @@ export class OrderDetail {
   protected eventLabel(event: TrackedOrderEventDto): string {
     const what = this.t(`orderTracking.event.${event.kind}`);
     if (!event.detail) return what;
-    // A parcel's step carries the status it moved to, a web-shop step what it was about — names the server writes,
-    // worded here.
+    // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
+    // writes, worded here.
     if (event.kind === 'ShipmentUpdated')
       return `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`;
-    if (event.kind === 'ChannelUpdated') {
+    if (event.kind === 'ChannelUpdated' || event.kind === 'Edited') {
       const parts = event.detail
         .split(',')
         .map((part) => this.t(`orderTracking.event.part.${part}`));
