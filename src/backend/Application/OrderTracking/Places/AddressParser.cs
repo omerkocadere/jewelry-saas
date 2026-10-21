@@ -440,7 +440,8 @@ public static partial class AddressParser
         var source = text;
         var numbers = found.Select(f => f.Number!).Distinct().ToList();
         var marked = found.Where(f => FollowsPhoneLabel(source, f.Match)).Select(f => f.Number!).Distinct().ToList();
-        string? phone = numbers.Count == 1 ? numbers[0] : marked.Count == 1 ? marked[0] : null;
+        var phone = numbers.Count == 1 ? numbers[0] : null;
+        phone ??= marked.Count == 1 ? marked[0] : null;
 
         var at = found.First(f => phone is null || f.Number == phone).Match;
         var line = text[..at.Index].Count(c => c == '\n');
@@ -771,10 +772,9 @@ public static partial class AddressParser
     {
         for (var i = 0; i < words.Count; i++)
         {
-            var key = words[i];
             for (var n = 2; n <= MaxPlaceWords && i + n <= words.Count; n++)
             {
-                key += words[i + n - 1];
+                var key = string.Concat(words.GetRange(i, n));
                 if (TurkeyPlaces.FindCity(key) is not null || TurkeyPlaces.CitiesWithDistrict(key).Count > 0)
                     return true;
             }
