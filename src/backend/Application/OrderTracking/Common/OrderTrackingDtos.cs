@@ -103,7 +103,6 @@ public sealed record CatalogProductDto(
     int? KindId,
     IReadOnlyList<int> GroupIds,
     CatalogFulfilment? Fulfilment,
-    string? Aliases,
     IReadOnlyList<CatalogVariant> Variants
 );
 

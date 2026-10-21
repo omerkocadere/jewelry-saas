@@ -821,7 +821,6 @@
   "PropertyName.TrackingNumber": "Tracking number",
   "PropertyName.DeliveredOn": "Delivery date",
   "PropertyName.Fulfilment": "Stock / drawing",
-  "PropertyName.Aliases": "Other names",
   "PropertyName.Groups": "Groups",
   "PropertyName.Products": "Products",
   "PropertyName.Message": "Message",

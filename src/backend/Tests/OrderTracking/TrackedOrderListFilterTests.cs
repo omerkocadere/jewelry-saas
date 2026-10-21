@@ -36,7 +36,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     {
         var product = OrderCatalogProduct.FromChannel(name);
         product.TakeChannel(name, null, 1000m, null, true, []);
-        product.Classify(kindId, groupIds, fulfilment, null);
+        product.Classify(kindId, groupIds, fulfilment);
         return product;
     }
 

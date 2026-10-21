@@ -3,13 +3,12 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 
-/// <summary>The shop's classification of one product: its kind, its groups, stock or drawing, and the names staff call it.</summary>
+/// <summary>The shop's classification of one product: its kind, its groups, and stock or drawing.</summary>
 public sealed record UpdateCatalogProductCommand(
     int Id,
     int? KindId,
     IReadOnlyList<int> GroupIds,
-    CatalogFulfilment? Fulfilment,
-    string? Aliases
+    CatalogFulfilment? Fulfilment
 ) : ICommand, ITenantScoped;
 
 internal sealed class UpdateCatalogProductCommandHandler(IApplicationDbContext context)
@@ -28,7 +27,7 @@ internal sealed class UpdateCatalogProductCommandHandler(IApplicationDbContext c
         if (checkedGroups.IsFailure)
             return checkedGroups;
 
-        product.Classify(request.KindId, groups, request.Fulfilment, request.Aliases);
+        product.Classify(request.KindId, groups, request.Fulfilment);
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

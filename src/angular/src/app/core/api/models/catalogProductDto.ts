@@ -25,7 +25,5 @@ export interface CatalogProductDto {
   kindId: number | null;
   groupIds: number[];
   fulfilment: null | CatalogFulfilment;
-  /** @nullable */
-  aliases: string | null;
   variants: CatalogVariant[];
 }

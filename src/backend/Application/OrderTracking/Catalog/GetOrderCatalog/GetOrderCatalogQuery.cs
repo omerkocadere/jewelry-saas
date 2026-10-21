@@ -34,9 +34,9 @@ internal sealed class GetOrderCatalogQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
-        // A shop's catalogue is its web shop's products — tens, a few hundred — so a name or an alias is matched anywhere
-        // in it, the way the staff remember a piece: "tasma", "kesisen". Word by word, every word somewhere: "aile 3"
-        // finds "Aile Kolyesi ( 3 harfli )", where the whole term folded to one would not.
+        // A shop's catalogue is its web shop's products — tens, a few hundred — so a name is matched anywhere in it, the
+        // way the staff remember a piece: "kesisen". Word by word, every word somewhere: "aile 3" finds
+        // "Aile Kolyesi ( 3 harfli )", where the whole term folded to one would not.
         var products = context.OrderCatalogProducts.AsNoTracking();
         foreach (var word in Words(request.SearchTerm))
             products = products.Where(p => p.SearchKey.Contains(word));

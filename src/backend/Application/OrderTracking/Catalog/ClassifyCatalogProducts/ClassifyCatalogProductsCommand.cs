@@ -47,12 +47,7 @@ internal sealed class ClassifyCatalogProductsCommandHandler(IApplicationDbContex
 
             // Groups of another kind go with the old kind; the ones asked for are added.
             var keep = product.Groups.Select(g => g.GroupId).Where(g => groupKinds.GetValueOrDefault(g) == kindId);
-            product.Classify(
-                kindId,
-                [.. keep.Union(adding)],
-                request.Fulfilment ?? product.Fulfilment,
-                product.Aliases
-            );
+            product.Classify(kindId, [.. keep.Union(adding)], request.Fulfilment ?? product.Fulfilment);
         }
 
         await context.SaveChangesAsync(cancellationToken);

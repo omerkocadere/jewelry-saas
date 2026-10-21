@@ -12,7 +12,6 @@ public sealed class OrderCatalogProductConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.ImageId).HasMaxLength(TrackedOrder.ExternalIdMaxLength);
         builder.Property(p => p.Price).HasPrecision(18, 2);
         builder.Property(p => p.PersonalizationPrompt).HasMaxLength(OrderCatalogProduct.PromptMaxLength);
-        builder.Property(p => p.Aliases).HasMaxLength(OrderCatalogProduct.AliasesMaxLength);
         builder.Property(p => p.SearchKey).HasMaxLength(OrderCatalogProduct.SearchKeyMaxLength);
 
         // The values a product is sold in, read by the entry form whole: one JSON column.

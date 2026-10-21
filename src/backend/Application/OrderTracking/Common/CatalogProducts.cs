@@ -18,7 +18,6 @@ internal static class CatalogProducts
             product.KindId,
             [.. product.Groups.Select(g => g.GroupId).Order()],
             product.Fulfilment,
-            product.Aliases,
             product.Variants
         );
 

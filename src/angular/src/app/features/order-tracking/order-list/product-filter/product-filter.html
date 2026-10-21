@@ -1,7 +1,7 @@
 <!--
-  The search box is the select's own; what is typed in it goes to the server, which matches a name or
-  an alias. The select's own filtering stays on top of the answer, by the same two — with `filterLocale="en"`,
-  since the browser's own locale folds Turkish İ and I unevenly (see the order list's filters).
+  The search box is the select's own; what is typed in it goes to the server, which matches the name. The
+  select's own filtering stays on top of the answer, by the same — with `filterLocale="en"`, since the
+  browser's own locale folds Turkish İ and I unevenly (see the order list's filters).
 -->
 <p-select
   [(ngModel)]="value"
@@ -10,7 +10,7 @@
   optionValue="id"
   [filter]="true"
   filterLocale="en"
-  filterBy="name,aliases"
+  filterBy="name"
   [resetFilterOnHide]="true"
   [autofocusFilter]="!isMobile()"
   [showClear]="true"
