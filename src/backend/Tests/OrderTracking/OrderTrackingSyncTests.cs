@@ -141,6 +141,17 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         return shop;
     }
 
+    /// <summary>A connected shop whose owner has filed the two variant types its chain is sold in.</summary>
+    private async Task<FakeCurrentUser> ShopWithFiledTypesAsync()
+    {
+        var shop = await ConnectedShopAsync();
+        await using var owner = fixture.CreateContext(shop);
+        owner.VariantFieldMappings.Add(VariantFieldMapping.Create("Zincir Uzunluğu", LineField.Size));
+        owner.VariantFieldMappings.Add(VariantFieldMapping.Create("Tasarım Şablonu", LineField.DesignTemplate));
+        await owner.SaveChangesAsync();
+        return shop;
+    }
+
     private static OrderTrackingSync Sync(
         ApplicationDbContext db,
         Store store,
@@ -163,7 +174,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheFirstTurn_TakesTheCatalogue_AndTheOrdersSinceTheImportDate_InOrder()
     {
-        var shop = await ConnectedShopAsync();
+        var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         var bus = new Bus();
         store.Orders.Add(WebOrder("b", Now.AddDays(-1)));
@@ -184,11 +195,40 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Equal("N K C 6 numara kalp", line.Personalization);
         Assert.NotNull(line.CatalogProductId);
 
-        // The catalogue came first, its variant types filed under their guesses.
+        // The catalogue came first and left the owner's filing as it was.
         var mappings = await read.VariantFieldMappings.ToDictionaryAsync(m => m.VariantTypeName, m => m.Field);
         Assert.Equal(LineField.Size, mappings["Zincir Uzunluğu"]);
         Assert.Equal(LineField.DesignTemplate, mappings["Tasarım Şablonu"]);
         Assert.Equal("1 Numaralı", line.DesignTemplate);
+    }
+
+    /// <summary>
+    /// A variant type nobody has filed fills no column, whatever its name says: "Zincir Uzunluğu" reads like a size, but
+    /// the system does not guess for the shop. Its value is kept on the line as an extra until the owner files the type.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AVariantTypeNobodyFiled_FillsNoColumn_AndItsValueIsKeptOnTheLine()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus())
+                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var mappings = await read.VariantFieldMappings.ToListAsync();
+        Assert.All(mappings, m => Assert.Equal(LineField.Ignored, m.Field));
+        Assert.Equal(
+            ["Tasarım Şablonu", "Zincir Uzunluğu"],
+            mappings.Select(m => m.VariantTypeName).OrderBy(n => n, StringComparer.Ordinal)
+        );
+
+        var line = (await read.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
+        Assert.Null(line.Size);
+        Assert.Null(line.DesignTemplate);
+        Assert.Contains(line.ExtraOptions, o => o.Name == "Zincir Uzunluğu" && o.Value == "60 cm");
     }
 
     /// <summary>
@@ -231,7 +271,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheNextTurn_TakesIkassChanges_AndKeepsTheShopsStage()
     {
-        var shop = await ConnectedShopAsync();
+        var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
@@ -393,7 +433,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AValueTheProductIsNotSoldIn_IsRefused_OnItsField()
     {
-        var shop = await ConnectedShopAsync();
+        var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         await using (var db = JobContext())
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);

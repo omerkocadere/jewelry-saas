@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import type {
@@ -30,7 +30,7 @@ import {
 import { PhonePipe } from '@shared/phone';
 import { LoadError, PageHeader } from '@shared/ui';
 import { format, parseISO, startOfToday } from 'date-fns';
-import { lastValueFrom } from 'rxjs';
+import { debounceTime, filter, fromEvent, lastValueFrom, merge } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import type { CardPassThrough } from 'primeng/types/card';
@@ -306,6 +306,16 @@ export class OrderEntry {
   });
 
   constructor() {
+    // The owner files the web shop's variant types on the settings page, which is a tab away: a tab coming back to
+    // the front asks for the filing again, and the boxes below follow it.
+    merge(fromEvent(document, 'visibilitychange'), fromEvent(window, 'focus'))
+      .pipe(
+        filter(() => !document.hidden),
+        debounceTime(300),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.setupResource.reload());
+
     // An order typed earlier, into the form. A web order's pieces are the web shop's: back to the order.
     effect(() => {
       if (!this.existingResource.hasValue()) return;

@@ -24,9 +24,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   only when the whole turn is saved. The owner's "sync now" and a changed variant mapping queue a turn at
   once; a mapping change also re-reads every order since `ImportFrom`.
 - **ikas's variant types decide a line's columns**, not their position on a product: `VariantFieldMapping`
-  files each type name ("Zincir Uzunluğu", "HARF TÜRÜ") under a panel field once per shop, guessed on
-  first sight (`VariantFieldGuess`) and correctable by the owner. An unmapped or ignored type is kept on
-  the line as an extra option — nothing ikas sent is dropped.
+  files each type name ("Zincir Uzunluğu", "HARF TÜRÜ") under a panel field once per shop. A type
+  met for the first time fills no column until the owner files it — the system never guesses a column
+  from a name. An unfiled or ignored type is kept on the line as an extra option — nothing ikas sent
+  is dropped.
 - **A new order rings every open page of the shop**: `IOrderArrivalBus`, an in-process bus keyed by the
   shop, streamed at `GET /api/order-tracking/orders/stream`. No notification row is written — a few
   hundred orders a week would drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).

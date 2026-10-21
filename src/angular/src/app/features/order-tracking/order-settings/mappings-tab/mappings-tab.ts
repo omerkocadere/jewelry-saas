@@ -7,42 +7,58 @@ import { ToastHelper } from '@core/ui';
 import { EmptyState } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
 import { Select } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { LINE_FIELDS, labelled } from '../../order-labels';
 
 /**
  * Which line column each of the web shop's variant types fills — "Zincir Uzunluğu" is the size, "Figür
- * Çeşitleri" the figure. A type the catalogue met for the first time is filed under a guess from its name;
+ * Çeşitleri" the figure. A type the catalogue met for the first time fills no column until the owner files it;
  * changing one rereads the web orders already in the panel so they are filed the new way.
  */
 @Component({
   selector: 'app-mappings-tab',
-  imports: [EmptyState, FormsModule, Select],
+  imports: [EmptyState, FormsModule, Select, TableModule],
   template: `
-    <div class="flex flex-col gap-3">
+    <!-- Narrow: the name and the column it fills read as one line, not two ends of a screen. Order stays by name so
+         a row never moves when it is changed; the ones that fill no column are muted, so the filled ones stand out. -->
+    <div class="flex max-w-3xl flex-col gap-3">
       <p class="text-muted-color text-sm">{{ t('orderTracking.mappings.help') }}</p>
       @if (mappings().length) {
-        <ul class="divide-surface border-surface rounded-border divide-y border">
-          @for (mapping of mappings(); track mapping.id) {
-            <li class="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <span class="flex flex-col">
-                <span class="font-medium">{{ mapping.variantTypeName }}</span>
-                <span class="text-muted-color text-xs">
-                  {{ t('orderTracking.mappings.products', { count: mapping.productCount }) }}
+        <p-table [value]="rows()" dataKey="id" size="small" [rowHover]="true">
+          <ng-template #header>
+            <tr>
+              <th scope="col">{{ t('orderTracking.mappings.type') }}</th>
+              <th scope="col" class="w-52 sm:w-72">{{ t('orderTracking.mappings.column') }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-mapping>
+            <tr>
+              <td>
+                <span class="flex flex-col">
+                  <span class="font-medium">{{ mapping.variantTypeName }}</span>
+                  <span class="text-muted-color text-xs">
+                    {{ t('orderTracking.mappings.products', { count: mapping.productCount }) }}
+                  </span>
                 </span>
-              </span>
-              <p-select
-                [ngModel]="mapping.field"
-                (ngModelChange)="map(mapping, $event)"
-                [options]="fieldOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [ariaLabel]="mapping.variantTypeName"
-                [disabled]="saving() === mapping.id"
-                class="w-full sm:w-72"
-              />
-            </li>
-          }
-        </ul>
+              </td>
+              <td>
+                <p-select
+                  [ngModel]="mapping.field"
+                  (ngModelChange)="map(mapping, $event)"
+                  [options]="fieldOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ariaLabel]="mapping.variantTypeName"
+                  [disabled]="saving() === mapping.id"
+                  fluid
+                  [class]="
+                    mapping.field === 'Ignored' ? '[&_.p-select-label]:text-muted-color' : ''
+                  "
+                />
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
       } @else {
         <app-empty-state icon="pi pi-sitemap" [message]="t('orderTracking.mappings.none')" />
       }
@@ -55,6 +71,8 @@ export class MappingsTab {
   protected readonly t = injectT();
 
   readonly mappings = input.required<readonly VariantMappingDto[]>();
+  /** The table takes a mutable array; the input is read-only. */
+  protected readonly rows = computed(() => [...this.mappings()]);
   readonly changed = output<void>();
 
   protected readonly fieldOptions = computed(() => labelled(LINE_FIELDS, 'lineField', this.t));

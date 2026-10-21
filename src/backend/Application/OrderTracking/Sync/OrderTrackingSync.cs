@@ -137,7 +137,7 @@ public sealed class OrderTrackingSync(
         foreach (var gone in products.Values.Where(p => !inStore.Contains(p.ExternalProductId)))
             gone.Retire();
 
-        // A variant type met for the first time is filed under its best guess, which the owner can change.
+        // A variant type met for the first time fills no column until the owner files it: nobody guesses for the shop.
         var mapped = await context
             .VariantFieldMappings.IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(m => m.TenantId == tenantId)
@@ -150,7 +150,7 @@ public sealed class OrderTrackingSync(
         {
             if (known.Contains(type) || type.Length > VariantFieldMapping.NameMaxLength)
                 continue;
-            var mapping = VariantFieldMapping.Create(type, VariantFieldGuess.For(type));
+            var mapping = VariantFieldMapping.Create(type, LineField.Ignored);
             mapping.TenantId = tenantId;
             context.VariantFieldMappings.Add(mapping);
             known.Add(type);
