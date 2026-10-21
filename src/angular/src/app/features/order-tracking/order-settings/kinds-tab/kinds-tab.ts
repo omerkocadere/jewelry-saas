@@ -2,7 +2,7 @@ import { Component, computed, inject, input, output, signal, viewChild } from '@
 import type { ProductGroupDto, ProductKindDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy } from '@core/ui';
 import { lastValueFrom, type Observable } from 'rxjs';
 import { AutoFocus } from 'primeng/autofocus';
 import { ButtonDirective } from 'primeng/button';
@@ -224,15 +224,8 @@ export class KindsTab {
 
   /** One save, then the setup read again. False when it was refused — the interceptor said why. */
   private async run(save: () => Observable<unknown>): Promise<boolean> {
-    this.busy.set(true);
-    try {
-      await lastValueFrom(save());
-      return true;
-    } catch {
-      return false;
-    } finally {
-      this.busy.set(false);
-      this.changed.emit();
-    }
+    const saved = await runBusy(this.busy, () => lastValueFrom(save()));
+    this.changed.emit();
+    return saved;
   }
 }

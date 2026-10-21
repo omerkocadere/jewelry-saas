@@ -24,9 +24,10 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { InfiniteScroll, TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import { InfiniteScroll, runBusy, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { heldValue } from '@core/utils/resource-value';
 import { EmptyState, Explain, ImagePreview, InfiniteScrollFooter, LoadError } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { forkJoin, lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -41,7 +42,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { TableModule } from 'primeng/table';
-import { FULFILMENTS, labelled } from '../../order-labels';
+import { FULFILMENTS } from '../../order-labels';
 
 const PAGE_SIZE = 25;
 
@@ -118,7 +119,7 @@ export class CatalogTab {
 
   protected readonly kinds = computed(() => this.setup().kinds);
   protected readonly fulfilmentOptions = computed(() =>
-    labelled(FULFILMENTS, 'fulfilment', this.t),
+    labelledOptions(this.t, FULFILMENTS, 'orderTracking.fulfilment'),
   );
 
   /** Group names for a closed list: "Eş, Aile". */
@@ -315,32 +316,32 @@ export class CatalogTab {
   protected async apply(): Promise<void> {
     const count = this.selectedCount();
     const picked = [...this.table.selectedIds()];
-    this.applying.set(true);
-    try {
-      await lastValueFrom(
-        this.api.classifyCatalogProducts({
-          productIds: picked.map(Number),
-          kindId: this.bulkKind(),
-          addGroupIds: this.bulkGroups(),
-          fulfilment: this.bulkFulfilment(),
-        }),
-      );
-      this.toast.success(this.t('orderTracking.catalog.classified', { count }));
-      this.clearSelection();
-    } catch {
-      // The interceptor said why.
-    } finally {
-      this.applying.set(false);
-      // The rows the bulk rewrote were read before it: a table reads its page again, the cards start over, and
-      // an edit drawn over one of them would hide what was just stored.
-      this.edits.update((edits) => {
-        const next = new Map(edits);
-        for (const id of picked) next.delete(Number(id));
-        return next;
-      });
-      this.table.refresh();
-      this.countsTick.update((tick) => tick + 1);
-    }
+    // A refusal: the interceptor said why.
+    await runBusy(
+      this.applying,
+      () =>
+        lastValueFrom(
+          this.api.classifyCatalogProducts({
+            productIds: picked.map(Number),
+            kindId: this.bulkKind(),
+            addGroupIds: this.bulkGroups(),
+            fulfilment: this.bulkFulfilment(),
+          }),
+        ),
+      () => {
+        this.toast.success(this.t('orderTracking.catalog.classified', { count }));
+        this.clearSelection();
+      },
+    );
+    // Either way, the rows the bulk rewrote were read before it: a table reads its page again, the cards start
+    // over, and an edit drawn over one of them would hide what was just stored.
+    this.edits.update((edits) => {
+      const next = new Map(edits);
+      for (const id of picked) next.delete(Number(id));
+      return next;
+    });
+    this.table.refresh();
+    this.countsTick.update((tick) => tick + 1);
   }
 
   // ── table or cards ───────────────────────────────────────────────────────

@@ -5,10 +5,11 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { EmptyState } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { lastValueFrom } from 'rxjs';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { LINE_FIELDS, labelled } from '../../order-labels';
+import { LINE_FIELDS } from '../../order-labels';
 
 /**
  * Which line column each of the web shop's variant types fills — "Zincir Uzunluğu" is the size, "Figür
@@ -75,7 +76,9 @@ export class MappingsTab {
   protected readonly rows = computed(() => [...this.mappings()]);
   readonly changed = output<void>();
 
-  protected readonly fieldOptions = computed(() => labelled(LINE_FIELDS, 'lineField', this.t));
+  protected readonly fieldOptions = computed(() =>
+    labelledOptions(this.t, LINE_FIELDS, 'orderTracking.lineField'),
+  );
   protected readonly saving = signal<number | null>(null);
 
   protected async map(mapping: VariantMappingDto, field: LineField): Promise<void> {

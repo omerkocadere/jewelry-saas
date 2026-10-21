@@ -10,6 +10,7 @@ import type {
   OrderChannel,
   OrderKind,
   OrderPaymentMethod,
+  ParsedAddress,
   TrackedOrderDetailDto,
   TrackedOrderLineRequest,
   TurkeyCity,
@@ -29,7 +30,9 @@ import {
 } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { LoadError, PageHeader } from '@shared/ui';
-import { format, parseISO, startOfToday } from 'date-fns';
+import { formatDay, parseDay } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
+import { startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, merge } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -47,7 +50,6 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
 import {
   CHOICE_FIELDS,
-  labelled,
   offered,
   ORDER_CHANNELS,
   ORDER_KINDS,
@@ -212,9 +214,15 @@ export class OrderEntry {
     const city = this.draft().city;
     return this.places().find((p) => p.city === city)?.districts ?? [];
   });
-  protected readonly channelOptions = computed(() => labelled(ORDER_CHANNELS, 'channel', this.t));
-  protected readonly kindOptions = computed(() => labelled(ORDER_KINDS, 'kind', this.t));
-  protected readonly paymentOptions = computed(() => labelled(PAYMENT_METHODS, 'payment', this.t));
+  protected readonly channelOptions = computed(() =>
+    labelledOptions(this.t, ORDER_CHANNELS, 'orderTracking.channel'),
+  );
+  protected readonly kindOptions = computed(() =>
+    labelledOptions(this.t, ORDER_KINDS, 'orderTracking.kind'),
+  );
+  protected readonly paymentOptions = computed(() =>
+    labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
+  );
 
   // ── the order being edited ───────────────────────────────────────────────
 
@@ -332,17 +340,6 @@ export class OrderEntry {
       });
     });
 
-    // Another province: a district of the old one is no district of it.
-    effect(() => {
-      const city = this.draft().city;
-      const districts = this.places().find((p) => p.city === city)?.districts ?? [];
-      untracked(() => {
-        const district = this.draft().district;
-        if (district && !districts.includes(district) && this.places().length)
-          this.draft.update((d) => ({ ...d, district: null }));
-      });
-    });
-
     // The pieces' products, once read: their values to pick from, and the web shop's prompt.
     effect(() => {
       if (!this.existingProducts.hasValue()) return;
@@ -362,29 +359,27 @@ export class OrderEntry {
   // ── the address, pasted ──────────────────────────────────────────────────
 
   protected readonly parsing = signal(false);
-  private readonly warnings = signal<readonly AddressWarning[]>([]);
-  private readonly cityCandidates = signal<readonly string[]>([]);
-  /** Two districts or two numbers the message itself holds: the parser asks rather than guesses, and so does the form. */
-  private readonly districtCandidates = signal<readonly string[]>([]);
-  private readonly phoneCandidates = signal<readonly string[]>([]);
+  /**
+   * What the server read from the last message pasted — its questions and, where the message itself holds two
+   * districts or two numbers, the candidates: the parser asks rather than guesses, and so does the form.
+   */
+  private readonly parsed = signal<ParsedAddress | null>(null);
 
   // What is still asked: a question stops once its field has a value, however the value got there — a tap on an
   // answer, a pick from the list, a typed word.
   protected readonly openWarnings = computed(() => {
     const draft = this.draft();
-    return this.warnings().filter((warning) => !draft[ASKED_ABOUT[warning]]);
+    return (this.parsed()?.warnings ?? []).filter((warning) => !draft[ASKED_ABOUT[warning]]);
   });
   protected readonly openCityCandidates = computed(() =>
-    this.draft().city ? [] : this.cityCandidates(),
+    this.draft().city ? [] : (this.parsed()?.cityCandidates ?? []),
   );
   protected readonly openDistrictCandidates = computed(() =>
-    this.draft().district ? [] : this.districtCandidates(),
+    this.draft().district ? [] : (this.parsed()?.districtCandidates ?? []),
   );
   protected readonly openPhoneCandidates = computed(() =>
-    this.draft().phone ? [] : this.phoneCandidates(),
+    this.draft().phone ? [] : (this.parsed()?.phoneCandidates ?? []),
   );
-  /** The district the message named, waiting for its province to be picked. */
-  private pendingDistrict: string | null = null;
 
   /** Splits the pasted message and fills what it found — never over a field already typed into. */
   protected async parse(): Promise<void> {
@@ -398,14 +393,10 @@ export class OrderEntry {
         customerName: d.customerName || parsed.name || '',
         phone: d.phone || parsed.phone || '',
         city: parsed.city ?? d.city,
-        district: parsed.city ? parsed.district : d.district,
+        district: parsed.city ? this.districtIn(parsed.city, parsed.district) : d.district,
         addressLine: d.addressLine || parsed.addressLine || '',
       }));
-      this.warnings.set(parsed.warnings);
-      this.cityCandidates.set(parsed.cityCandidates);
-      this.districtCandidates.set(parsed.districtCandidates);
-      this.phoneCandidates.set(parsed.phoneCandidates);
-      this.pendingDistrict = parsed.cityCandidates.length ? parsed.district : null;
+      this.parsed.set(parsed);
     } catch {
       // The interceptor already said what went wrong; the fields stay as they were.
     } finally {
@@ -415,8 +406,29 @@ export class OrderEntry {
 
   /** A province picked for a district that several provinces have — and that district with it. */
   protected pickCity(city: string): void {
-    const district = this.pendingDistrict;
-    this.draft.update((d) => ({ ...d, city, district: district ?? d.district }));
+    // The district the message named, waiting for its province to be picked.
+    const parsed = this.parsed();
+    const named = parsed?.cityCandidates.length ? parsed.district : null;
+    this.draft.update((d) => ({
+      ...d,
+      city,
+      district: this.districtIn(city, named ?? d.district),
+    }));
+  }
+
+  /** Another province, from the list: a district of the old one is no district of it. */
+  protected onCityChange(city: string | null): void {
+    this.draft.update((d) => ({ ...d, city, district: this.districtIn(city, d.district) }));
+  }
+
+  /** The district, if the province has it — kept while the place list is still on its way. */
+  private districtIn(city: string | null, district: string | null): string | null {
+    const places = this.places();
+    return !district ||
+      !places.length ||
+      places.find((p) => p.city === city)?.districts.includes(district)
+      ? district
+      : null;
   }
 
   /** One of the two districts the message named. */
@@ -431,11 +443,7 @@ export class OrderEntry {
 
   /** The order was saved and the form is blank again: nothing of the last message is asked any more. */
   private forgetAsked(): void {
-    this.warnings.set([]);
-    this.cityCandidates.set([]);
-    this.districtCandidates.set([]);
-    this.phoneCandidates.set([]);
-    this.pendingDistrict = null;
+    this.parsed.set(null);
   }
 
   // ── the pieces ───────────────────────────────────────────────────────────
@@ -512,7 +520,7 @@ export class OrderEntry {
       shippingFee: d.shippingFee ?? 0,
       giftNote: text(d.giftNote),
       note: text(d.note),
-      specialShipDate: d.specialShipDate ? format(d.specialShipDate, 'yyyy-MM-dd') : null,
+      specialShipDate: formatDay(d.specialShipDate) ?? null,
       isUrgent: d.isUrgent,
       lines: d.lines.map((l): TrackedOrderLineRequest => ({
         id: l.id,
@@ -560,7 +568,7 @@ export class OrderEntry {
       addressLine: detail.addressLine,
       channel: o.channel,
       kind: o.kind,
-      specialShipDate: o.specialShipDate ? parseISO(o.specialShipDate) : null,
+      specialShipDate: o.specialShipDate ? parseDay(o.specialShipDate) : null,
       isUrgent: o.isUrgent,
       paymentMethod: o.paymentMethod,
       paymentNote: o.paymentNote ?? '',

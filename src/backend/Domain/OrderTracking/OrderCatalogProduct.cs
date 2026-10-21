@@ -64,12 +64,12 @@ public sealed class OrderCatalogProduct : BaseAuditableEntity<int>, ITenantEntit
         IReadOnlyList<CatalogVariant> variants
     )
     {
-        Name = Fit(name.Trim(), NameMaxLength);
+        Name = OrderText.Fit(name.Trim(), NameMaxLength);
         ImageId = imageId;
         Price = price;
         PersonalizationPrompt = string.IsNullOrWhiteSpace(personalizationPrompt)
             ? null
-            : Fit(personalizationPrompt.Trim(), PromptMaxLength);
+            : OrderText.Fit(personalizationPrompt.Trim(), PromptMaxLength);
         IsActive = isActive;
         Variants = [.. variants];
         RefreshSearchKey();
@@ -95,13 +95,7 @@ public sealed class OrderCatalogProduct : BaseAuditableEntity<int>, ITenantEntit
             Groups.Add(new OrderCatalogProductGroup(added));
     }
 
-    public void SetKind(int? kindId) => KindId = kindId;
-
-    public void SetFulfilment(CatalogFulfilment? fulfilment) => Fulfilment = fulfilment;
-
-    private void RefreshSearchKey() => SearchKey = Fit(OrderSearchText.KeyOf([Name]), SearchKeyMaxLength);
-
-    private static string Fit(string value, int maxLength) => value.Length > maxLength ? value[..maxLength] : value;
+    private void RefreshSearchKey() => SearchKey = OrderText.Fit(OrderSearchText.KeyOf([Name]), SearchKeyMaxLength);
 }
 
 /// <summary>A product's membership of a group — a product can sit in several ("Eş" and "Aile" both).</summary>

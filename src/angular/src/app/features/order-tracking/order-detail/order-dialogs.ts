@@ -6,14 +6,14 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { format, parseISO, startOfToday } from 'date-fns';
+import { formatDay } from '@shared/utils/date-range';
+import { parseISO, startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
 import { DatePresets } from '../date-presets';
 
-const day = (date: Date | null): string | null => (date ? format(date, 'yyyy-MM-dd') : null);
 const text = (value: string): string | null => value.trim() || null;
 
 /** The shop called the customer: what was said, and when to call again. */
@@ -91,7 +91,12 @@ export class OrderCallDialog {
         const failure = await submitToApi(field, (o) =>
           this.api.addTrackedOrderCall(
             id,
-            { orderId: id, calledAt: null, note: text(d.note), callBackOn: day(d.callBackOn) },
+            {
+              orderId: id,
+              calledAt: null,
+              note: text(d.note),
+              callBackOn: formatDay(d.callBackOn) ?? null,
+            },
             o,
           ),
         );
@@ -225,8 +230,8 @@ export class OrderShipmentDialog {
                 orderId: id,
                 carrier: text(d.carrier),
                 trackingNumber: text(d.trackingNumber),
-                shippedOn: day(d.shippedOn),
-                deliveredOn: day(d.deliveredOn),
+                shippedOn: formatDay(d.shippedOn) ?? null,
+                deliveredOn: formatDay(d.deliveredOn) ?? null,
               },
               o,
             ),

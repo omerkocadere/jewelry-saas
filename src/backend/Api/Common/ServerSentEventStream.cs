@@ -101,7 +101,9 @@ internal static partial class ServerSentEventStream
     /// Two buses on one stream: each drained as it fills and projected onto the wire, into the one reader
     /// <see cref="Stream{T}"/> takes (with an identity <c>map</c>). The notification stream carries a shop's new orders
     /// this way, so a tab holds one long-lived request, not two — over HTTP/1.1 a browser allows six per host across
-    /// all its tabs. The merged reader completes once both sources have; the request ending stops both.
+    /// all its tabs. The merged reader completes once both sources have; the request ending stops both. It holds one
+    /// item and makes the drains wait, so a slow client backs up into each bus's own channel and that bus's overflow
+    /// rule (drop-oldest for orders) still holds.
     /// </summary>
     public static ChannelReader<SseItem<string>> Merge<TFirst, TSecond>(
         ChannelReader<TFirst> first,
@@ -111,7 +113,9 @@ internal static partial class ServerSentEventStream
         CancellationToken ct
     )
     {
-        var merged = Channel.CreateUnbounded<SseItem<string>>(new UnboundedChannelOptions { SingleReader = true });
+        var merged = Channel.CreateBounded<SseItem<string>>(
+            new BoundedChannelOptions(1) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait }
+        );
 
         async Task CompleteWhenDrained()
         {

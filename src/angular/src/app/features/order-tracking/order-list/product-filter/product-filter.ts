@@ -21,8 +21,8 @@ const TYPING_PAUSE_MS = 250;
  * ürün var, birini seçin". PrimeNG's `p-select` with a search box over it, as the supplier box is.
  *
  * <p><b>Narrowed by the kind and group picked beside it</b>, so the Tasma's fourteen are the list.
- * What is typed in the box goes to the server, which finds a product by its name or the shop's other
- * names for it ("tasma", "F İbrahim"); retired products are listed too, since old orders point at
+ * What is typed in the box goes to the server, which finds a product by its name, word by word
+ * anywhere in it ("aile 3", "kesisen"); retired products are listed too, since old orders point at
  * them.</p>
  *
  * <p><b>The value is the product's id</b>, the one kept in the address. The product itself is read

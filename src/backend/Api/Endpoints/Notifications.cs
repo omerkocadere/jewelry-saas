@@ -1,5 +1,6 @@
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using System.Threading.Channels;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
@@ -113,14 +114,14 @@ public sealed class Notifications : IEndpointGroup
 
         // A shop user's stream also carries the shop's new orders — the order panel's ring — on this one connection, not
         // a second one per tab. Only the order panel publishes to this bus, behind its own module gate, so a shop without
-        // the panel listens to a channel nothing writes to. A platform admin has no shop and gets none.
+        // the panel listens to a channel nothing writes to. A platform admin has no shop: an already-finished reader.
         var tenantId = currentUser.TenantId;
-        var arrivalReader = tenantId is { } shop ? arrivals.Subscribe(shop) : null;
+        var arrivalReader = tenantId is { } shop ? arrivals.Subscribe(shop) : NoArrivals;
 
         void Unsubscribe()
         {
             notificationEventBus.Unsubscribe(userId, reader);
-            if (tenantId is { } shopId && arrivalReader is not null)
+            if (tenantId is { } shopId)
                 arrivals.Unsubscribe(shopId, arrivalReader);
         }
 
@@ -146,25 +147,25 @@ public sealed class Notifications : IEndpointGroup
             new(JsonSerializer.Serialize(arrival, serializerOptions), eventType: SseEventTypes.OrderArrived);
 
         return TypedResults.ServerSentEvents(
-            arrivalReader is null
-                ? ServerSentEventStream.Stream(
-                    initialEvent,
-                    reader,
-                    Notification,
-                    Unsubscribe,
-                    logger,
-                    "notifications",
-                    ct
-                )
-                : ServerSentEventStream.Stream(
-                    initialEvent,
-                    ServerSentEventStream.Merge(reader, Notification, arrivalReader, OrderArrived, ct),
-                    item => item,
-                    Unsubscribe,
-                    logger,
-                    "notifications",
-                    ct
-                )
+            ServerSentEventStream.Stream(
+                initialEvent,
+                ServerSentEventStream.Merge(reader, Notification, arrivalReader, OrderArrived, ct),
+                item => item,
+                Unsubscribe,
+                logger,
+                "notifications",
+                ct
+            )
         );
+    }
+
+    /// <summary>The order stream of a session with no shop: finished before it starts, so only the bell is left.</summary>
+    private static readonly ChannelReader<OrderArrival> NoArrivals = CompletedReader();
+
+    private static ChannelReader<OrderArrival> CompletedReader()
+    {
+        var channel = Channel.CreateUnbounded<OrderArrival>();
+        channel.Writer.Complete();
+        return channel.Reader;
     }
 }

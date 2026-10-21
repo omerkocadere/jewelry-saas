@@ -72,5 +72,5 @@ public static class OrderClosureRules
     public static bool IsClosedInPart(string? status) => status is PartiallyCancelled or PartiallyRefunded;
 
     /// <summary>ikas cancelled or refunded the line.</summary>
-    private static bool IsLineClosed(string lineStatus) => lineStatus is Cancelled or Refunded;
+    public static bool IsLineClosed(string? lineStatus) => lineStatus is Cancelled or Refunded;
 }

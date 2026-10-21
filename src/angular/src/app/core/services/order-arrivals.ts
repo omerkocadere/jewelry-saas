@@ -3,7 +3,8 @@ import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { OrderArrival } from '@core/api/models';
 import { SessionStore } from '@core/state';
-import { Subject } from 'rxjs';
+import { injectLocalStorage } from '@core/utils/local-storage';
+import { filter, Subject, throttleTime } from 'rxjs';
 import { NotificationManager } from './notification-manager';
 
 /** Where the "sound on" choice is kept — per browser, since the till's tab and a phone want it apart. */
@@ -17,6 +18,12 @@ const RING_CLAIM_MS = 5_000;
 
 /** How long a ring waits for the browser to start the audio before giving the order up. */
 const AUDIO_START_MS = 300;
+
+/**
+ * The least time between two rings. An ikas import publishes one arrival per order, hundreds at once: the first
+ * rings, and the rest of the burst stays quiet rather than ringing over itself.
+ */
+const RING_GAP_MS = 2_000;
 
 /**
  * New orders on the shop's panel, as they arrive — typed by a colleague or read in from the web shop — and the
@@ -43,13 +50,14 @@ const AUDIO_START_MS = 300;
 export class OrderArrivals {
   private readonly session = inject(SessionStore);
   private readonly document = inject(DOCUMENT);
+  private readonly storage = injectLocalStorage();
   private audio: AudioContext | null = null;
 
   /** Every new order, for a page that shows orders to refresh what it shows. */
   readonly arrived$ = new Subject<OrderArrival>();
 
   /** The sound is on in this browser. */
-  readonly soundOn = signal(readSound());
+  readonly soundOn = signal(this.storage.get(SOUND_KEY) === '1');
 
   /**
    * Whether this session has an order panel to hear: a user of a shop whose plan includes it. The switch is drawn
@@ -60,12 +68,15 @@ export class OrderArrivals {
   );
 
   constructor() {
-    inject(NotificationManager)
-      .orderArrivals$.pipe(takeUntilDestroyed())
-      .subscribe((arrival) => {
-        if (this.soundOn()) void this.ring(arrival.orderId);
-        this.arrived$.next(arrival);
-      });
+    const orders$ = inject(NotificationManager).orderArrivals$.pipe(takeUntilDestroyed());
+    orders$.subscribe((arrival) => this.arrived$.next(arrival));
+    // Every order reaches the pages; the ring sounds for the first of a burst and then once per gap at most.
+    orders$
+      .pipe(
+        filter(() => this.soundOn()),
+        throttleTime(RING_GAP_MS),
+      )
+      .subscribe((arrival) => void this.ring(arrival.orderId));
 
     const unlock = () => {
       if (this.soundOn()) void this.runningAudio();
@@ -85,7 +96,8 @@ export class OrderArrivals {
   toggleSound(): void {
     const on = !this.soundOn();
     this.soundOn.set(on);
-    writeSound(on);
+    // A private window keeps no storage; the switch then works for this visit.
+    this.storage.set(SOUND_KEY, on ? '1' : '0');
     if (on) void this.runningAudio().then((audio) => audio && playTones(audio));
   }
 
@@ -142,21 +154,5 @@ function playTones(audio: AudioContext): void {
     tone.connect(gain).connect(audio.destination);
     tone.start(start + offset);
     tone.stop(start + offset + 0.5);
-  }
-}
-
-function readSound(): boolean {
-  try {
-    return localStorage.getItem(SOUND_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSound(on: boolean): void {
-  try {
-    localStorage.setItem(SOUND_KEY, on ? '1' : '0');
-  } catch {
-    // A private window keeps no storage; the switch works for this visit.
   }
 }

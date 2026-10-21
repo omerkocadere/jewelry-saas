@@ -9,7 +9,7 @@ internal sealed record WireMerchant(string? Id);
 
 internal sealed record ListProductData(WireProductPage? ListProduct);
 
-internal sealed record WireProductPage(int Count, bool? HasNext, IReadOnlyList<WireProduct>? Data);
+internal sealed record WireProductPage(int Count, IReadOnlyList<WireProduct>? Data);
 
 internal sealed record WireProduct(
     string Id,
@@ -56,26 +56,12 @@ internal sealed record WireTrackedOrder(
     string? GiftPackageNote,
     decimal? TotalFinalPrice,
     WireCustomer? Customer,
-    WireTrackedAddress? ShippingAddress,
-    IReadOnlyList<WirePaymentType>? PaymentMethods,
-    IReadOnlyList<WireShippingFee>? ShippingLines,
+    WireAddress? ShippingAddress,
+    IReadOnlyList<WirePayment>? PaymentMethods,
+    IReadOnlyList<WireShippingLine>? ShippingLines,
     IReadOnlyList<WirePackage>? OrderPackages,
     IReadOnlyList<WireTrackedLine>? OrderLineItems
 );
-
-internal sealed record WireTrackedAddress(
-    string? FirstName,
-    string? LastName,
-    string? Phone,
-    string? AddressLine1,
-    string? AddressLine2,
-    WireNamed? City,
-    WireNamed? District
-);
-
-internal sealed record WirePaymentType(string? Type);
-
-internal sealed record WireShippingFee(decimal? FinalPrice);
 
 internal sealed record WirePackage(double? CreatedAt, WireTrackingInfo? TrackingInfo);
 

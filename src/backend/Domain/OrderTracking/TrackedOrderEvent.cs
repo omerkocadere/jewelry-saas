@@ -24,14 +24,6 @@ public sealed class TrackedOrderEvent : BaseAuditableEntity<int>
         {
             Kind = kind,
             At = at,
-            Detail = Fit(detail),
+            Detail = OrderText.Clean(detail, DetailMaxLength),
         };
-
-    /// <summary>Clipped to its column; a blank one is no detail.</summary>
-    private static string? Fit(string? detail)
-    {
-        if (string.IsNullOrWhiteSpace(detail))
-            return null;
-        return detail.Length > DetailMaxLength ? detail[..DetailMaxLength] : detail;
-    }
 }

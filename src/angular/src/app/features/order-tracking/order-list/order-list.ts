@@ -6,6 +6,7 @@ import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CatalogFulfilment,
+  ExportTrackedOrdersParams,
   GetTrackedOrdersParams,
   OrderChannel,
   OrderKind,
@@ -25,8 +26,11 @@ import { InfiniteScroll, TableState, TableStateDirective, type Criteria } from '
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
+import { isRecordId } from '@shared/routing/record-id';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { format } from 'date-fns';
+import { auditTime } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { IconField } from 'primeng/iconfield';
@@ -39,13 +43,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import { OrderDetail } from '../order-detail/order-detail';
-import {
-  FULFILMENTS,
-  labelled,
-  ORDER_CHANNELS,
-  ORDER_KINDS,
-  statusSeverity,
-} from '../order-labels';
+import { FULFILMENTS, ORDER_CHANNELS, ORDER_KINDS, statusSeverity } from '../order-labels';
 import { OrderProductFilter } from './product-filter/product-filter';
 
 /** The list's tabs: what the shop is working on, what is on its way, and the rest. */
@@ -89,6 +87,9 @@ const SEARCH_SCOPES: readonly OrderSearchScope[] = [
 
 /** Past this many days in the shop an order is late — the sheet's "sevk gecikme" turned red. */
 const LATE_AFTER_DAYS = 3;
+
+/** How long the list gathers new orders before asking again, so a burst of them is one request. */
+const ARRIVAL_REFRESH_MS = 1_000;
 
 /**
  * Every order of the shop, both channels, in one list: the panel's front page, kept open at the counter.
@@ -186,17 +187,18 @@ export class OrderList {
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
   ]);
-  protected readonly channelOptions = computed(() => labelled(ORDER_CHANNELS, 'channel', this.t));
-  protected readonly orderKindOptions = computed(() => labelled(ORDER_KINDS, 'kind', this.t));
+  protected readonly channelOptions = computed(() =>
+    labelledOptions(this.t, ORDER_CHANNELS, 'orderTracking.channel'),
+  );
+  protected readonly orderKindOptions = computed(() =>
+    labelledOptions(this.t, ORDER_KINDS, 'orderTracking.kind'),
+  );
   protected readonly fulfilmentOptions = computed(() =>
-    labelled(FULFILMENTS, 'fulfilment', this.t),
+    labelledOptions(this.t, FULFILMENTS, 'orderTracking.fulfilment'),
   );
   /** Where the box can look — the choice under the panel while something is typed. */
   protected readonly scopeOptions = computed(() =>
-    SEARCH_SCOPES.map((value) => ({
-      value,
-      label: this.t(`orderTracking.list.searchIn.${value}`),
-    })),
+    labelledOptions(this.t, SEARCH_SCOPES, 'orderTracking.list.searchIn'),
   );
 
   // The place list both channels store their provinces and districts by, so a pick matches exactly.
@@ -214,7 +216,7 @@ export class OrderList {
   });
 
   protected readonly viewOptions = computed(() =>
-    VIEWS.map((value) => ({ value, label: this.t(`orderTracking.list.view.${value}`) })),
+    labelledOptions(this.t, VIEWS, 'orderTracking.list.view'),
   );
 
   // ── the question, read from and written back to the address ──────────────
@@ -305,23 +307,7 @@ export class OrderList {
       .connectSource({
         criteria: this.draft,
         clear: () => this.draft.set(OrderList.noFilters()),
-        params: (f, page): GetTrackedOrdersParams => ({
-          ...page,
-          Statuses: STATUSES_OF[this.view()],
-          SearchTerm: f.search?.trim() || undefined,
-          SearchIn: this.searchedIn(f.search),
-          Channel: f.channel ?? undefined,
-          Kind: f.orderKind ?? undefined,
-          ProductKindId: f.productKindId ?? undefined,
-          ProductGroupId: f.productGroupId ?? undefined,
-          Fulfilment: f.fulfilment ?? undefined,
-          ProductId: f.productId ?? undefined,
-          StageId: f.stageId ? f.stageId : undefined,
-          WithoutStage: f.stageId === 0 ? true : undefined,
-          UrgentOnly: f.urgentOnly || undefined,
-          City: f.city ?? undefined,
-          District: f.district ?? undefined,
-        }),
+        params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
       });
@@ -335,8 +321,11 @@ export class OrderList {
       void this.router.navigate([], { queryParams, replaceUrl: true });
     });
 
-    // A new order: the list is asked again — from the top on a phone, where new orders are.
-    this.arrivals.arrived$.pipe(takeUntilDestroyed()).subscribe(() => this.orders.refresh());
+    // A new order: the list is asked again — from the top on a phone, where new orders are. An import publishes
+    // hundreds at once; the burst is one refresh, a second after it starts.
+    this.arrivals.arrived$
+      .pipe(auditTime(ARRIVAL_REFRESH_MS), takeUntilDestroyed())
+      .subscribe(() => this.orders.refresh());
   }
 
   protected setUrgentOnly(on: boolean): void {
@@ -392,6 +381,26 @@ export class OrderList {
       city,
       district: city === draft.city ? draft.district : null,
     }));
+  }
+
+  /** What the list asks the server, without the page: the tab and the filters — the list and its Excel alike. */
+  private question(f: Partial<Filters>): Omit<ExportTrackedOrdersParams, 'Format'> {
+    return {
+      Statuses: STATUSES_OF[this.view()],
+      SearchTerm: f.search?.trim() || undefined,
+      SearchIn: this.searchedIn(f.search),
+      Channel: f.channel ?? undefined,
+      Kind: f.orderKind ?? undefined,
+      ProductKindId: f.productKindId ?? undefined,
+      ProductGroupId: f.productGroupId ?? undefined,
+      Fulfilment: f.fulfilment ?? undefined,
+      ProductId: f.productId ?? undefined,
+      StageId: f.stageId ? f.stageId : undefined,
+      WithoutStage: f.stageId === 0 ? true : undefined,
+      UrgentOnly: f.urgentOnly || undefined,
+      City: f.city ?? undefined,
+      District: f.district ?? undefined,
+    };
   }
 
   /** The place to send with the search: none for everywhere, and none for an empty box. */
@@ -461,24 +470,7 @@ export class OrderList {
 
   /** The orders the list shows, as the Excel — the same filter, one row per piece. */
   protected readonly exportFn = () => {
-    const f = this.draft();
-    return this.api.exportTrackedOrders({
-      Statuses: STATUSES_OF[this.view()],
-      SearchTerm: f.search?.trim() || undefined,
-      SearchIn: this.searchedIn(f.search),
-      Channel: f.channel ?? undefined,
-      Kind: f.orderKind ?? undefined,
-      ProductKindId: f.productKindId ?? undefined,
-      ProductGroupId: f.productGroupId ?? undefined,
-      Fulfilment: f.fulfilment ?? undefined,
-      ProductId: f.productId ?? undefined,
-      StageId: f.stageId ? f.stageId : undefined,
-      WithoutStage: f.stageId === 0 ? true : undefined,
-      UrgentOnly: f.urgentOnly || undefined,
-      City: f.city ?? undefined,
-      District: f.district ?? undefined,
-      Format: 'Excel',
-    });
+    return this.api.exportTrackedOrders({ ...this.question(this.draft()), Format: 'Excel' });
   };
 
   protected readonly exportFileName = () => `siparisler-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
@@ -519,10 +511,7 @@ export class OrderList {
     order: number | null;
   } {
     const query = this.route.snapshot.queryParamMap;
-    const number = (key: string) => {
-      const value = Number(query.get(key));
-      return query.has(key) && Number.isInteger(value) ? value : null;
-    };
+    const id = (key: string) => (isRecordId(query.get(key)) ? Number(query.get(key)) : null);
     const view = query.get('view') as View | null;
     return {
       view: view && VIEWS.includes(view) ? view : 'open',
@@ -530,11 +519,12 @@ export class OrderList {
         search: query.get('q') ?? '',
         channel: (query.get('channel') as OrderChannel | null) ?? null,
         orderKind: (query.get('orderKind') as OrderKind | null) ?? null,
-        productKindId: number('kind'),
-        productGroupId: number('group'),
+        productKindId: id('kind'),
+        productGroupId: id('group'),
         fulfilment: (query.get('fulfilment') as CatalogFulfilment | null) ?? null,
-        productId: number('product'),
-        stageId: number('stage'),
+        productId: id('product'),
+        // 0 is "no stage given yet", not a record.
+        stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
         city: query.get('city'),
         district: query.get('district'),
@@ -542,7 +532,7 @@ export class OrderList {
       searchIn: SEARCH_SCOPES.includes(query.get('in') as OrderSearchScope)
         ? (query.get('in') as OrderSearchScope)
         : 'Everywhere',
-      order: number('order') || null,
+      order: id('order'),
     };
   }
 

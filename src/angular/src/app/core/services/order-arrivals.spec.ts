@@ -160,6 +160,16 @@ describe('OrderArrivals', () => {
     expect(seen).toEqual([arrival]);
   });
 
+  it('passes on every order of a burst, though the ring sounds for the first only', () => {
+    const { arrivals, stream } = signIn();
+    const seen: number[] = [];
+    arrivals.arrived$.subscribe((order) => seen.push(order.orderId));
+
+    for (const orderId of [41, 42, 43]) stream.send('order-arrived', { ...arrival, orderId });
+
+    expect(seen).toEqual([41, 42, 43]);
+  });
+
   describe('the ring', () => {
     const arrive = async () => {
       signIn().stream.send('order-arrived', arrival);
@@ -171,6 +181,22 @@ describe('OrderArrivals', () => {
 
       expect(FakeAudioContext.tones).toBe(2);
       expect(ringLocks()).toEqual(['order-ring-41']);
+    });
+
+    it('rings once for a burst — an import publishes hundreds at once — and again after the gap', async () => {
+      const { stream } = signIn();
+      for (const orderId of [41, 42, 43]) stream.send('order-arrived', { ...arrival, orderId });
+      await settle();
+
+      expect(FakeAudioContext.tones).toBe(2);
+      expect(ringLocks()).toEqual(['order-ring-41']);
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      stream.send('order-arrived', { ...arrival, orderId: 44 });
+      await settle();
+
+      expect(FakeAudioContext.tones).toBe(4);
+      expect(ringLocks()).toEqual(['order-ring-41', 'order-ring-44']);
     });
 
     it('stays silent when another tab of the browser has the order', async () => {

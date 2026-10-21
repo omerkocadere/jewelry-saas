@@ -8,10 +8,7 @@ import type {
   TrackedOrderStatus,
   VariantMappingDto,
 } from '@core/api/models';
-import type { TranslateFn } from '@core/i18n';
-
-/** A tag's colour by what the parcel's state asks of the shop: grey still here, blue on its way, green done. */
-type Severity = 'secondary' | 'info' | 'success' | 'warn' | 'danger';
+import type { TagSeverity } from 'primeng/types/tag';
 
 export const ORDER_STATUSES: readonly TrackedOrderStatus[] = [
   'Open',
@@ -59,7 +56,8 @@ export const CHOICE_FIELDS = [
 
 export type ChoiceField = (typeof CHOICE_FIELDS)[number];
 
-export const statusSeverity = (status: TrackedOrderStatus): Severity =>
+/** A tag's colour by what the parcel's state asks of the shop: grey still here, blue on its way, green done. */
+export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
   (
     ({
       Open: 'secondary',
@@ -67,17 +65,8 @@ export const statusSeverity = (status: TrackedOrderStatus): Severity =>
       Delivered: 'success',
       Cancelled: 'danger',
       Returned: 'warn',
-    }) satisfies Record<TrackedOrderStatus, Severity>
+    }) satisfies Record<TrackedOrderStatus, TagSeverity>
   )[status];
-
-/** Options for a select, labelled from `orderTracking.{prefix}.{value}`. */
-export function labelled<T extends string>(
-  values: readonly T[],
-  prefix: string,
-  t: TranslateFn,
-): { value: T; label: string }[] {
-  return values.map((value) => ({ value, label: t(`orderTracking.${prefix}.${value}`) }));
-}
 
 /**
  * The values a product is sold in for one column: every variant type of it the shop files there — the

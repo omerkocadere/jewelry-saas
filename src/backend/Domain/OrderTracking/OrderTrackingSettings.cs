@@ -24,9 +24,9 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
 
     public void SetImportFrom(DateTimeOffset importFrom) => ImportFrom = importFrom;
 
-    public void CatalogSynced(string? merchantId, DateTimeOffset at)
+    public void CatalogSynced(string merchantId, DateTimeOffset at)
     {
-        MerchantId = merchantId ?? MerchantId;
+        MerchantId = merchantId;
         CatalogSyncedAt = at;
     }
 

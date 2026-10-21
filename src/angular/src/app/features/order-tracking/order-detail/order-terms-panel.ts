@@ -3,14 +3,17 @@ import { FormsModule } from '@angular/forms';
 import type { OrderKind, TrackedOrderListItemDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
+import { runBusy } from '@core/ui';
 import { Explain } from '@shared/ui';
-import { format, parseISO, startOfToday } from 'date-fns';
+import { formatDay, parseDay } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
+import { startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { SelectButton } from 'primeng/selectbutton';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { lastValueFrom } from 'rxjs';
 import { DatePresets } from '../date-presets';
-import { labelled, ORDER_KINDS } from '../order-labels';
+import { ORDER_KINDS } from '../order-labels';
 import { termsBody, type OrderTermsChange } from './order-terms-body';
 
 /** What the three controls show: the order's kind, its ship-after day and whether it is urgent. */
@@ -104,13 +107,15 @@ export class OrderTermsPanel {
   /** A change was saved: the drawer reads the order again and tells the list. */
   readonly saved = output<void>();
 
-  protected readonly kindOptions = computed(() => labelled(ORDER_KINDS, 'kind', this.t));
+  protected readonly kindOptions = computed(() =>
+    labelledOptions(this.t, ORDER_KINDS, 'orderTracking.kind'),
+  );
 
   protected readonly shown = linkedSignal<TrackedOrderListItemDto, Shown>({
     source: this.order,
     computation: (order) => ({
       kind: order.kind,
-      shipAfter: order.specialShipDate ? parseISO(order.specialShipDate) : null,
+      shipAfter: order.specialShipDate ? parseDay(order.specialShipDate) : null,
       urgent: order.isUrgent,
     }),
   });
@@ -127,10 +132,7 @@ export class OrderTermsPanel {
   }
 
   protected setShipAfter(date: Date | null): void {
-    void this.save(
-      { shipAfter: date },
-      { specialShipDate: date ? format(date, 'yyyy-MM-dd') : null },
-    );
+    void this.save({ shipAfter: date }, { specialShipDate: formatDay(date) ?? null });
   }
 
   protected setUrgent(urgent: boolean): void {
@@ -140,16 +142,13 @@ export class OrderTermsPanel {
   private async save(shown: Partial<Shown>, change: OrderTermsChange): Promise<void> {
     const before = this.shown();
     this.shown.set({ ...before, ...shown });
-    this.saving.set(true);
-    try {
-      const order = this.order();
-      await lastValueFrom(this.api.updateTrackedOrderTerms(order.id, termsBody(order, change)));
-      this.saved.emit();
-    } catch {
-      // The interceptor said what went wrong; the control goes back to what the order holds.
-      this.shown.set(before);
-    } finally {
-      this.saving.set(false);
-    }
+    const order = this.order();
+    const sent = await runBusy(
+      this.saving,
+      () => lastValueFrom(this.api.updateTrackedOrderTerms(order.id, termsBody(order, change))),
+      () => this.saved.emit(),
+    );
+    // The interceptor said what went wrong; the control goes back to what the order holds.
+    if (!sent) this.shown.set(before);
   }
 }

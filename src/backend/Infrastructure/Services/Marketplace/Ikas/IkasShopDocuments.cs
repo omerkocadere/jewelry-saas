@@ -19,7 +19,6 @@ internal static class IkasShopDocuments
         query ListProducts($pagination: PaginationInput) {
           listProduct(pagination: $pagination) {
             count
-            hasNext
             data {
               id name deleted productOptionSetId
               variants {

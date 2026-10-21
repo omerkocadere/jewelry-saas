@@ -1,16 +1,26 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import type { OrderTrackingStatusDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/ui';
+import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { IkasConnectDialog } from '@shared/ikas/ikas-connect-dialog/ikas-connect-dialog';
-import { format, parseISO, subDays } from 'date-fns';
-import { lastValueFrom } from 'rxjs';
+import { formatDay, parseDay } from '@shared/utils/date-range';
+import { subDays } from 'date-fns';
+import { lastValueFrom, timer } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Message } from 'primeng/message';
@@ -142,6 +152,7 @@ export class SyncTab {
   private readonly api = inject(OrderTrackingService);
   private readonly connectionApi = inject(IkasConnectionService);
   private readonly toast = inject(ToastHelper);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
   readonly status = input.required<OrderTrackingStatusDto>();
@@ -158,45 +169,42 @@ export class SyncTab {
   protected readonly earliest = subDays(new Date(), 366);
 
   protected readonly importFrom = linkedSignal<Date | null>(() =>
-    parseISO(this.status().importFrom),
+    parseDay(this.status().importFrom),
   );
   protected readonly importFromChanged = computed(() => {
-    const picked = this.importFrom();
-    return !!picked && format(picked, 'yyyy-MM-dd') !== this.status().importFrom;
+    const picked = formatDay(this.importFrom());
+    return !!picked && picked !== this.status().importFrom;
   });
 
   protected readonly syncing = signal(false);
   protected readonly savingImportFrom = signal(false);
 
+  // A refusal, in both: the interceptor said why.
   protected async syncNow(): Promise<void> {
-    this.syncing.set(true);
-    try {
-      await lastValueFrom(this.api.syncOrderTrackingNow({ refreshCatalog: true }));
-      this.toast.info(this.t('orderTracking.sync.queued'));
-      // The read runs on the server's queue; the times are asked again shortly after.
-      setTimeout(() => this.changed.emit(), 5_000);
-    } catch {
-      // The interceptor said why.
-    } finally {
-      this.syncing.set(false);
-    }
+    await runBusy(
+      this.syncing,
+      () => lastValueFrom(this.api.syncOrderTrackingNow({ refreshCatalog: true })),
+      () => {
+        this.toast.info(this.t('orderTracking.sync.queued'));
+        // The read runs on the server's queue; the times are asked again shortly after — unless the tab is gone.
+        timer(5_000)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.changed.emit());
+      },
+    );
   }
 
   protected async saveImportFrom(): Promise<void> {
-    const picked = this.importFrom();
-    if (!picked) return;
-    this.savingImportFrom.set(true);
-    try {
-      await lastValueFrom(
-        this.api.setOrderImportFrom({ importFrom: format(picked, 'yyyy-MM-dd') }),
-      );
-      this.toast.success(this.t('orderTracking.sync.importFromSaved'));
-      this.changed.emit();
-    } catch {
-      // The interceptor said why.
-    } finally {
-      this.savingImportFrom.set(false);
-    }
+    const importFrom = formatDay(this.importFrom());
+    if (!importFrom) return;
+    await runBusy(
+      this.savingImportFrom,
+      () => lastValueFrom(this.api.setOrderImportFrom({ importFrom })),
+      () => {
+        this.toast.success(this.t('orderTracking.sync.importFromSaved'));
+        this.changed.emit();
+      },
+    );
   }
 
   protected onConnectionChanged(): void {

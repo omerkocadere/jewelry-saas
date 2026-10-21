@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -21,8 +22,6 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// </remarks>
 public static class IkasOrderTranslator
 {
-    private static readonly HashSet<string> LineGone = new(StringComparer.Ordinal) { "CANCELLED", "REFUNDED" };
-
     private static readonly HashSet<string> Returned = new(StringComparer.Ordinal)
     {
         "REFUNDED",
@@ -42,7 +41,7 @@ public static class IkasOrderTranslator
         var lines =
             status == TrackedOrderStatus.Cancelled
                 ? order.Lines
-                : order.Lines.Where(l => l.Status is null || !LineGone.Contains(l.Status)).ToList();
+                : order.Lines.Where(l => !OrderClosureRules.IsLineClosed(l.Status)).ToList();
 
         return new ChannelOrder(
             order.Id,

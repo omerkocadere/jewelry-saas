@@ -357,15 +357,15 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private void TakeChannel(ChannelOrder source)
     {
-        ExternalOrderNumber = Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
+        ExternalOrderNumber = OrderText.Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
         OrderedAt = source.OrderedAt;
         CustomerOrderCount = source.CustomerOrderCount;
         SetCustomer(source.Customer);
         PaymentMethod = source.PaymentMethod;
         ShippingFee = source.ShippingFee;
         Total = source.Total;
-        GiftNote = Clean(source.GiftNote, NoteMaxLength);
-        CustomerNote = Clean(source.CustomerNote, NoteMaxLength);
+        GiftNote = OrderText.Clean(source.GiftNote, NoteMaxLength);
+        CustomerNote = OrderText.Clean(source.CustomerNote, NoteMaxLength);
         SetShipment(source.Shipment);
         Status = source.Status;
         CancelledAt = source.CancelledAt;
@@ -483,11 +483,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private void SetCustomer(OrderCustomer customer)
     {
-        CustomerName = Clean(customer.Name, NameMaxLength) ?? string.Empty;
-        Phone = Clean(customer.Phone, PhoneMaxLength) ?? string.Empty;
-        City = Clean(customer.City, PlaceMaxLength) ?? string.Empty;
-        District = Clean(customer.District, PlaceMaxLength) ?? string.Empty;
-        AddressLine = Clean(customer.AddressLine, AddressMaxLength) ?? string.Empty;
+        CustomerName = OrderText.Clean(customer.Name, NameMaxLength) ?? string.Empty;
+        Phone = OrderText.Clean(customer.Phone, PhoneMaxLength) ?? string.Empty;
+        City = OrderText.Clean(customer.City, PlaceMaxLength) ?? string.Empty;
+        District = OrderText.Clean(customer.District, PlaceMaxLength) ?? string.Empty;
+        AddressLine = OrderText.Clean(customer.AddressLine, AddressMaxLength) ?? string.Empty;
     }
 
     private void SetTerms(OrderTerms terms)
@@ -495,22 +495,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Kind = terms.Kind;
         SpecialShipDate = terms.SpecialShipDate;
         IsUrgent = terms.IsUrgent;
-        Note = Clean(terms.Note, NoteMaxLength);
-        PaymentNote = Clean(terms.PaymentNote, NoteMaxLength);
+        Note = OrderText.Clean(terms.Note, NoteMaxLength);
+        PaymentNote = OrderText.Clean(terms.PaymentNote, NoteMaxLength);
     }
 
     private void SetPayment(OrderPaymentMethod? paymentMethod, decimal shippingFee, string? giftNote)
     {
         PaymentMethod = paymentMethod;
         ShippingFee = shippingFee;
-        GiftNote = Clean(giftNote, NoteMaxLength);
+        GiftNote = OrderText.Clean(giftNote, NoteMaxLength);
     }
 
     private void SetShipment(OrderShipment shipment)
     {
-        Carrier = Clean(shipment.Carrier, CarrierMaxLength);
-        TrackingNumber = Clean(shipment.TrackingNumber, TrackingNumberMaxLength);
-        TrackingLink = Clean(shipment.TrackingLink, TrackingLinkMaxLength);
+        Carrier = OrderText.Clean(shipment.Carrier, CarrierMaxLength);
+        TrackingNumber = OrderText.Clean(shipment.TrackingNumber, TrackingNumberMaxLength);
+        TrackingLink = OrderText.Clean(shipment.TrackingLink, TrackingLinkMaxLength);
         ShippedAt = shipment.ShippedAt;
         DeliveredAt = shipment.DeliveredAt;
     }
@@ -520,9 +520,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private void RefreshSearchKey()
     {
-        CustomerSearchKey = Fit(OrderSearchText.Compact(CustomerName), CustomerSearchKeyMaxLength);
-        PhoneSearchKey = Fit(OrderSearchText.KeyOf([Phone, NationalPhone(Phone)]), PhoneSearchKeyMaxLength);
-        NumberSearchKey = Fit(
+        CustomerSearchKey = OrderText.Fit(OrderSearchText.Compact(CustomerName), CustomerSearchKeyMaxLength);
+        PhoneSearchKey = OrderText.Fit(OrderSearchText.KeyOf([Phone, NationalPhone(Phone)]), PhoneSearchKeyMaxLength);
+        NumberSearchKey = OrderText.Fit(
             OrderSearchText.KeyOf([
                 Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ExternalOrderNumber,
@@ -532,21 +532,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         );
     }
 
-    private static string Fit(string key, int maxLength) => key.Length > maxLength ? key[..maxLength] : key;
-
     /// <summary>
     /// A Turkish number as it is dialled at home, "05321112233", beside the stored "+905321112233" — so a phone typed
     /// either way into the search finds the order.
     /// </summary>
     private static string? NationalPhone(string phone) =>
         phone.StartsWith("+90", StringComparison.Ordinal) && phone.Length > 3 ? "0" + phone[3..] : null;
-
-    /// <summary>Trimmed, clipped to its column — a web order's text is the customer's, of any length.</summary>
-    private static string? Clean(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-        var trimmed = value.Trim();
-        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
-    }
 }

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
+import { runBusy } from '@core/ui';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
@@ -198,16 +199,12 @@ export class StagesTab {
     const name = box.value.trim();
     if (!name) return;
     const stage = { name, sortOrder: this.rows().length, isReadyToShip: false, isActive: true };
-    this.busy.set(true);
-    try {
+    // A refusal leaves the name in the box; the interceptor said why.
+    await runBusy(this.busy, async () => {
       const id = await lastValueFrom(this.api.saveProductionStage({ id: null, ...stage }));
       this.rows.update((rows) => [...rows, { id, ...stage }]);
       box.value = '';
-    } catch {
-      // The interceptor said why; the name stays in the box.
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   private replace(stage: ProductionStageDto): void {

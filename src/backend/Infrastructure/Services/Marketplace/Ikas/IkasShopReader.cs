@@ -12,9 +12,6 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// </summary>
 internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
 {
-    /// <summary>ikas's largest page.</summary>
-    private const int PageLimit = IkasVariables.PageLimit;
-
     public async Task<Result<string>> GetMerchantIdAsync(
         IkasCredentials credentials,
         CancellationToken cancellationToken
@@ -74,7 +71,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             var result = await api.QueryAsync<ListProductData>(
                 credentials,
                 IkasShopDocuments.ListProducts,
-                new { pagination = new { page, limit = PageLimit } },
+                new { pagination = new { page, limit = IkasVariables.PageLimit } },
                 "listProducts",
                 cancellationToken
             );
@@ -85,7 +82,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             products.AddRange(read.Select(p => ToProduct(p, prompts)));
 
             var total = result.Value.ListProduct?.Count ?? 0;
-            anotherPage = read.Count >= PageLimit && products.Count < total;
+            anotherPage = read.Count >= IkasVariables.PageLimit && products.Count < total;
         } while (anotherPage);
 
         return products;
@@ -108,7 +105,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
                 IkasShopDocuments.ListTrackedOrders,
                 new
                 {
-                    pagination = new { page, limit = PageLimit },
+                    pagination = new { page, limit = IkasVariables.PageLimit },
                     updatedAt = new { gte = since.ToUnixTimeMilliseconds() },
                     sort = "-orderedAt",
                 },
@@ -122,7 +119,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             orders.AddRange(read.Select(ToOrder));
 
             var total = result.Value.ListOrder?.Count ?? 0;
-            anotherPage = read.Count >= PageLimit && orders.Count < total;
+            anotherPage = read.Count >= IkasVariables.PageLimit && orders.Count < total;
         } while (anotherPage);
 
         // A page boundary can move while the pages are read (an order changing mid-read); the same order is taken once.
@@ -186,11 +183,11 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
         return new IkasTrackedOrder(
             order.Id,
             order.OrderNumber.TrimToNull() ?? order.Id,
-            Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
+            IkasOrderMapper.Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
             order.Status,
             order.OrderPackageStatus,
-            Instant(order.CancelledAt),
-            Instant(order.DeliveredAt),
+            IkasOrderMapper.Instant(order.CancelledAt),
+            IkasOrderMapper.Instant(order.DeliveredAt),
             (int)Math.Max(1, order.CustomerOrderCount ?? 1),
             recipient ?? string.Empty,
             address?.Phone.TrimToNull() ?? order.Customer?.Phone.TrimToNull() ?? string.Empty,
@@ -208,7 +205,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             package?.TrackingInfo?.CargoCompany.TrimToNull(),
             package?.TrackingInfo?.TrackingNumber.TrimToNull(),
             package?.TrackingInfo?.TrackingLink.TrimToNull(),
-            Instant(package?.CreatedAt),
+            IkasOrderMapper.Instant(package?.CreatedAt),
             [.. (order.OrderLineItems ?? []).Select(ToLine)]
         );
     }
@@ -239,7 +236,4 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
                     .Where(o => o.Value.Length > 0),
             ]
         );
-
-    private static DateTimeOffset? Instant(double? epochMilliseconds) =>
-        epochMilliseconds is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null;
 }

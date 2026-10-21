@@ -185,6 +185,7 @@
                       <p-select
                         inputId="ot-city"
                         [formField]="orderForm.city"
+                        (onChange)="onCityChange($event.value)"
                         [options]="cityOptions()"
                         [filter]="true"
                         [resetFilterOnHide]="true"

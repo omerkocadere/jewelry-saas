@@ -113,32 +113,21 @@ public sealed class TrackedOrderLine : BaseEntity<int>
         CatalogProductId = draft.CatalogProductId;
         ExternalProductId = draft.ExternalProductId;
         ExternalLineId = draft.ExternalLineId;
-        ProductName = Clean(draft.ProductName, NameMaxLength) ?? string.Empty;
+        ProductName = OrderText.Clean(draft.ProductName, NameMaxLength) ?? string.Empty;
         ImageId = draft.ImageId;
         Quantity = draft.Quantity;
         UnitPrice = draft.UnitPrice;
-        Personalization = Clean(draft.Attributes.Personalization, PersonalizationMaxLength);
-        Figure = Clean(draft.Attributes.Figure, AttributeMaxLength);
-        ChainType = Clean(draft.Attributes.ChainType, AttributeMaxLength);
-        Size = Clean(draft.Attributes.Size, AttributeMaxLength);
-        Plating = Clean(draft.Attributes.Plating, AttributeMaxLength);
-        StoneStyle = Clean(draft.Attributes.StoneStyle, AttributeMaxLength);
-        DesignTemplate = Clean(draft.Attributes.DesignTemplate, AttributeMaxLength);
+        Personalization = OrderText.Clean(draft.Attributes.Personalization, PersonalizationMaxLength);
+        Figure = OrderText.Clean(draft.Attributes.Figure, AttributeMaxLength);
+        ChainType = OrderText.Clean(draft.Attributes.ChainType, AttributeMaxLength);
+        Size = OrderText.Clean(draft.Attributes.Size, AttributeMaxLength);
+        Plating = OrderText.Clean(draft.Attributes.Plating, AttributeMaxLength);
+        StoneStyle = OrderText.Clean(draft.Attributes.StoneStyle, AttributeMaxLength);
+        DesignTemplate = OrderText.Clean(draft.Attributes.DesignTemplate, AttributeMaxLength);
         FontByImage = draft.FontByImage;
         ExtraOptions = [.. draft.ExtraOptions ?? []];
         SearchKey = OrderSearchText.Compact(Personalization);
     }
 
     internal void SetStage(int? stageId) => ProductionStageId = stageId;
-
-    internal void LinkCatalog(int catalogProductId) => CatalogProductId = catalogProductId;
-
-    /// <summary>Trimmed, clipped to its column — a web order's text is the customer's, of any length.</summary>
-    private static string? Clean(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-        var trimmed = value.Trim();
-        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
-    }
 }
