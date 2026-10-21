@@ -223,16 +223,18 @@
           <h3 id="order-pieces" class="font-semibold">{{ t('orderTracking.entry.pieces') }}</h3>
           <ul class="flex flex-col gap-3">
             @for (line of o.lines; track line.id) {
-              <li class="border-surface rounded-border flex flex-col gap-3 border p-3 sm:flex-row">
+              <li class="border-surface rounded-border flex gap-3 border p-3">
                 @if (line.imageUrl) {
-                  <a [href]="line.imageUrl" target="_blank" rel="noopener" class="shrink-0">
-                    <img
-                      [src]="line.imageUrl"
-                      [alt]="line.productName"
-                      class="rounded-border aspect-square w-full object-cover sm:w-40"
-                      loading="lazy"
-                    />
-                  </a>
+                  <!-- Beside the text on a phone as on a desk, and small there: a full-width picture above the
+                       text made one piece of a long order most of a screen. A tap opens it whole, in the
+                       viewer every other picture in the app opens in (never a tab of its own). -->
+                  <app-image-preview
+                    [src]="line.imageUrl"
+                    [alt]="line.productName"
+                    imageClass="rounded-border size-20 object-cover sm:size-40"
+                    triggerClass="shrink-0"
+                    loading="lazy"
+                  />
                 }
                 <div class="flex min-w-0 flex-1 flex-col gap-2">
                   <div class="flex flex-wrap items-baseline gap-2">
