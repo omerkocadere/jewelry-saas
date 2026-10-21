@@ -77,6 +77,7 @@ public sealed record IkasLineState(string Status, decimal Quantity);
 /// <param name="OrderedAt">When the customer placed it.</param>
 /// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
 /// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
+/// <param name="PaymentMethod">ikas <c>OrderPaymentMethodEnum</c> of the order's first payment — an order can hold several, which the order's own page lists.</param>
 /// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c> — where the parcel is.</param>
 /// <param name="TotalFinalPrice">What the customer pays.</param>
 /// <param name="CurrencyCode">ISO code of the order's currency.</param>
@@ -91,6 +92,7 @@ public sealed record IkasOrderListItemDto(
     DateTimeOffset OrderedAt,
     string Status,
     string? PaymentStatus,
+    string? PaymentMethod,
     string? PackageStatus,
     decimal TotalFinalPrice,
     string CurrencyCode,

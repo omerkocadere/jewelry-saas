@@ -69,6 +69,7 @@ import {
 } from '@shared/invoicing/invoice-labels';
 import {
   IKAS_PACKAGE_STATUSES,
+  ikasLabel,
   orderTags,
   type IkasOrderTags,
 } from '@shared/marketplace/ikas-labels';
@@ -113,6 +114,11 @@ interface SearchHint {
 /** An order with its tags worked out once per fetch, not once per change detection. */
 interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
+  /**
+   * How the order is paid, in words — "Kapıda nakit" tells a courier who collects from a transfer not yet in,
+   * which "Ödeme bekleniyor" does not. Null when ikas sent no payment.
+   */
+  readonly paymentMethod: string | null;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
   readonly invoiceTag: InvoiceTag | null;
   /**
@@ -425,6 +431,9 @@ export class IkasOrders {
       return {
         order,
         ...orderTags(order, this.t),
+        paymentMethod: order.paymentMethod
+          ? ikasLabel('paymentMethod', order.paymentMethod, this.t)
+          : null,
         invoiceTag: invoiceTag(order.invoice ?? null, this.t),
         invoiceKind: invoiceKindText(order.invoice, this.t),
         hint: hintOf(order),
@@ -599,10 +608,7 @@ export class IkasOrders {
     return Object.fromEntries(
       COUNTED.map((preset, i) => {
         const period = periods?.[i];
-        return [
-          preset,
-          period && this.figure.format(period.count),
-        ];
+        return [preset, period && this.figure.format(period.count)];
       }),
     );
   });

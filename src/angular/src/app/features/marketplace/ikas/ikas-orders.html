@@ -241,10 +241,11 @@
       @if (listFailure(); as message) {
         <app-load-error [message]="message" (retry)="orders.retry()" />
       } @else if (nav.isMobile()) {
-        <!-- ── Phone: two lines an order, one box for all of them ─────────────────
-             Number and name on the first line with the total, the moment and the states on the second:
-             nothing on a line of its own. The payment shows only when it is not "paid", and the invoice
-             only when there is one — what is usual is not repeated on every row. -->
+        <!-- ── Phone: three lines an order, one box for all of them ───────────────
+             Number and name on the first line with the total, the moment and the invoice on the second,
+             the parcel, the payment and how it is paid on the third. The states are always there — a
+             paid order is still a parcel, and "paid" is still the answer — and wrap rather than cut when
+             the three do not fit 375 px. The invoice shows only when there is one. -->
         @if (rows().length) {
           <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
             @for (row of rows(); track row.order.id) {
@@ -276,22 +277,9 @@
                     {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
                   </span>
 
-                  <!-- One line, never two: the moment and the one state that wants doing — the payment
-                       while it is not in, else where the parcel is. -->
-                  <span class="flex min-w-0 items-center gap-2 overflow-hidden text-sm">
-                    <span class="shrink-0 whitespace-nowrap tabular-nums">
-                      {{ order.orderedAt | date: 'dd.MM.yyyy' }}
-                      <span class="text-muted-color ms-1">{{
-                        order.orderedAt | date: 'HH:mm'
-                      }}</span>
-                    </span>
-                    @if (row.leadTag; as tag) {
-                      <p-tag
-                        [value]="tag.label"
-                        [severity]="tag.severity"
-                        class="min-w-0 truncate"
-                      />
-                    }
+                  <span class="text-sm whitespace-nowrap tabular-nums">
+                    {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                    <span class="text-muted-color ms-1">{{ order.orderedAt | date: 'HH:mm' }}</span>
                   </span>
                   <span class="text-sm">
                     @if (order.invoiceCount) {
@@ -312,6 +300,12 @@
                       }
                       <span class="sr-only">{{ tag.label }}</span>
                     }
+                  </span>
+                  <span class="col-span-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <ng-container
+                      [ngTemplateOutlet]="orderStates"
+                      [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
                   </span>
                   <!-- Only while a search is answered by what the row does not show. -->
                   @if (row.hint; as hint) {
@@ -372,16 +366,20 @@
                 <th scope="col">{{ t('marketplace.ikas.order') }}</th>
                 <th scope="col">{{ t('marketplace.ikas.date') }}</th>
                 <th scope="col">{{ t('marketplace.ikas.customer') }}</th>
-                <!-- One status column until `xl`, two from there. Below 1280 px the open sidebar leaves
-                     the table about 770 px — a tablet's width — and two tag columns there wrap
-                     "Ödeme bekleniyor" onto a second line on every unpaid row. The one column shows
-                     what the phone row shows: the payment while it is not in, else the parcel. -->
+                <!-- One status column until `xl`, three from there. Below 1280 px the open sidebar leaves
+                     the table about 770 px — a tablet's width — and three columns there wrap
+                     "Ödeme bekleniyor" onto a second line on every unpaid row. The one column holds
+                     what the phone row holds — the parcel, the payment, how it is paid — one under the
+                     other, so no screen hides a state. -->
                 <th scope="col" class="xl:hidden">{{ t('marketplace.ikas.status') }}</th>
                 <th scope="col" class="hidden xl:table-cell">
                   {{ t('marketplace.ikas.packageStatusLabel') }}
                 </th>
                 <th scope="col" class="hidden xl:table-cell">
                   {{ t('marketplace.ikas.payment') }}
+                </th>
+                <th scope="col" class="hidden xl:table-cell">
+                  {{ t('marketplace.ikas.paymentMethodLabel') }}
                 </th>
                 <th scope="col" class="text-center">{{ t('marketplace.ikas.invoice') }}</th>
                 <th scope="col" class="text-right">{{ t('marketplace.ikas.amount') }}</th>
@@ -420,13 +418,12 @@
                   </span>
                 </td>
                 <td class="xl:hidden">
-                  @if (row.leadTag; as tag) {
-                    <p-tag
-                      [value]="tag.label"
-                      [severity]="tag.severity"
-                      class="whitespace-nowrap"
+                  <span class="flex flex-col items-start gap-1">
+                    <ng-container
+                      [ngTemplateOutlet]="orderStates"
+                      [ngTemplateOutletContext]="{ $implicit: row }"
                     />
-                  }
+                  </span>
                 </td>
                 <td class="hidden xl:table-cell">
                   @if (row.packageTag; as tag) {
@@ -446,6 +443,7 @@
                     />
                   }
                 </td>
+                <td class="hidden whitespace-nowrap xl:table-cell">{{ row.paymentMethod }}</td>
                 <!-- Whether ikas holds an invoice for it: the question this screen was built to answer. -->
                 <td class="text-center whitespace-nowrap">
                   @if (order.invoiceCount) {
@@ -478,8 +476,8 @@
 
             <ng-template #emptymessage>
               <tr>
-                <!-- Eight cells in a row, one status shape hidden at any width. -->
-                <td colspan="8">
+                <!-- Nine cells in a row, one status shape hidden at any width. -->
+                <td colspan="9">
                   <app-empty-state
                     icon="pi pi-shopping-bag"
                     [message]="
@@ -549,6 +547,22 @@
     </p-datepicker>
     <label for="ikasRange">{{ t('marketplace.ikas.range') }}</label>
   </p-floatlabel>
+</ng-template>
+
+<!-- An order's states, one after the other: where the parcel is, whether the money is in, and how it is
+     paid. The phone lays them in a wrapping row, the narrow table in a column — each lays its own container
+     around this. How it is paid is plain text: it is read, not scanned, and a tag colour would be one more
+     meaning to learn. -->
+<ng-template #orderStates let-row>
+  @if (row.packageTag; as tag) {
+    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+  }
+  @if (row.paymentTag; as tag) {
+    <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+  }
+  @if (row.paymentMethod; as method) {
+    <span class="text-muted-color text-sm whitespace-nowrap">{{ method }}</span>
+  }
 </ng-template>
 
 <!-- A period as the phone's period list shows it: its name, and the orders it holds. -->

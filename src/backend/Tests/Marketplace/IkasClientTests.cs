@@ -76,6 +76,7 @@ public class IkasClientTests
           "orderPaymentStatus":"WAITING","orderPackageStatus":"UNFULFILLED","totalFinalPrice":1798.2,"currencyCode":"TRY",
           "customer":{"fullName":"Ayşe Yılmaz","email":"ayse@example.com","phone":"+905321112233"},
           "billingAddress":{"firstName":"Ayşe","lastName":"Yılmaz","company":null,"taxNumber":null},
+          "paymentMethods":[{"type":"CASH_ON_DELIVERY"}],
           "invoices":[]
         }]}}}
         """;
@@ -278,6 +279,46 @@ public class IkasClientTests
         Assert.Equal(("+905321112233", "ayse@example.com"), (order.CustomerPhone, order.CustomerEmail));
         Assert.False(order.IsCorporate);
         Assert.Equal(0, order.InvoiceCount);
+        // "Ödeme bekleniyor" alone cannot tell a courier who collects from a transfer not yet in.
+        Assert.Equal(("WAITING", "CASH_ON_DELIVERY"), (order.PaymentStatus, order.PaymentMethod));
+    }
+
+    [Fact]
+    public async Task TheListAsksIkasForEachOrdersPaymentMethod()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Contains("paymentMethods { type }", wire.LastGraphQl.Body);
+    }
+
+    [Fact]
+    public async Task AnOrderWithNoPayment_HasNoMethod_AndAnEmptyTypeIsNone()
+    {
+        var unpaid = OneOrder.Replace(
+            "\"paymentMethods\":[{\"type\":\"CASH_ON_DELIVERY\"}]",
+            "\"paymentMethods\":[{\"type\":\" \"},{\"type\":\"MONEY_ORDER\"}]"
+        );
+        var noPayments = OneOrder.Replace(
+            "\"paymentMethods\":[{\"type\":\"CASH_ON_DELIVERY\"}]",
+            "\"paymentMethods\":null"
+        );
+
+        var second = Assert.Single(
+            (await Build(Answering(_ => Json(unpaid))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None))
+                .Value
+                .Items
+        );
+        var none = Assert.Single(
+            (await Build(Answering(_ => Json(noPayments))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None))
+                .Value
+                .Items
+        );
+
+        // A blank type is skipped, as a checkout form's empty field is everywhere else.
+        Assert.Equal("MONEY_ORDER", second.PaymentMethod);
+        Assert.Null(none.PaymentMethod);
     }
 
     [Fact]

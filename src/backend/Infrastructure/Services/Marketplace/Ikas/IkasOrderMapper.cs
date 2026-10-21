@@ -16,6 +16,7 @@ internal static class IkasOrderMapper
             Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
             order.Status ?? "UNKNOWN",
             order.OrderPaymentStatus,
+            order.PaymentMethods?.Select(p => p.Type.TrimToNull()).FirstOrDefault(type => type is not null),
             order.OrderPackageStatus,
             order.TotalFinalPrice ?? 0,
             order.CurrencyCode ?? "TRY",

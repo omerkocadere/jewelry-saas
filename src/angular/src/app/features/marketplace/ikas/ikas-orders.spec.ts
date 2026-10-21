@@ -286,6 +286,72 @@ describe('IkasOrders', () => {
     expect(asked.length).toBe(askedBefore);
   });
 
+  /**
+   * "Ödeme bekleniyor" alone cannot tell a courier who collects from a transfer not yet in — and a paid
+   * order is still a parcel to send. The row keeps all three, whatever the payment says.
+   */
+  it('shows an order its parcel, its payment and how it is paid — paid or not', async () => {
+    const order = (id: string, paymentStatus: string, paymentMethod: string | null) => ({
+      id,
+      orderNumber: id,
+      orderedAt: '2026-10-01T07:00:00Z',
+      status: 'CREATED',
+      paymentStatus,
+      paymentMethod,
+      packageStatus: 'READY_FOR_SHIPMENT',
+      totalFinalPrice: 1377.5,
+      currencyCode: 'TRY',
+      customerName: 'Seval Demirci',
+      isCorporate: false,
+      invoiceCount: 0,
+      customerPhone: null,
+      customerEmail: null,
+      invoice: null,
+    });
+    const service = TestBed.inject(MarketplaceIkasService) as unknown as {
+      getIkasOrders: (params: GetIkasOrdersParams) => unknown;
+    };
+    service.getIkasOrders = () =>
+      of({
+        ...NO_ORDERS,
+        totalCount: 3,
+        totalPages: 1,
+        items: [
+          order('4481', 'PAID', 'CREDIT_CARD'),
+          order('4480', 'WAITING', 'CASH_ON_DELIVERY'),
+          order('4479', 'PAID', null),
+        ],
+      });
+    const { fixture, el, settle } = await render();
+    await settle();
+    const page = fixture.componentInstance as unknown as {
+      rows: () => {
+        paymentTag: { label: string } | null;
+        packageTag: unknown;
+        paymentMethod: string | null;
+      }[];
+    };
+
+    const [paid, unpaid, noMethod] = page.rows();
+    expect(paid.paymentMethod).toBe('marketplace.ikas.paymentMethod.CREDIT_CARD');
+    expect(unpaid.paymentMethod).toBe('marketplace.ikas.paymentMethod.CASH_ON_DELIVERY');
+    expect(noMethod.paymentMethod).toBeNull();
+    for (const row of page.rows()) {
+      expect(row.packageTag).not.toBeNull();
+      expect(row.paymentTag).not.toBeNull();
+    }
+    // The paid order is not reduced to its parcel any more: its payment is on screen too.
+    for (const text of [
+      'marketplace.ikas.packageStatus.READY_FOR_SHIPMENT',
+      'marketplace.ikas.paymentStatus.PAID',
+      'marketplace.ikas.paymentStatus.WAITING',
+      'marketplace.ikas.paymentMethod.CREDIT_CARD',
+      'marketplace.ikas.paymentMethod.CASH_ON_DELIVERY',
+      'marketplace.ikas.paymentMethodLabel',
+    ])
+      expect(el.textContent).toContain(text);
+  });
+
   it('points at the phone a search matched', async () => {
     const { el, filters, settle } = await render();
 

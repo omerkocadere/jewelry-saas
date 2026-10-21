@@ -267,6 +267,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
                                 Now,
                                 "CREATED",
                                 "PAID",
+                                "CREDIT_CARD",
                                 "DELIVERED",
                                 1500m,
                                 "TRY",

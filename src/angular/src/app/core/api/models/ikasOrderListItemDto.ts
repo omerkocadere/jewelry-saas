@@ -16,6 +16,8 @@ export interface IkasOrderListItemDto {
   /** @nullable */
   paymentStatus: string | null;
   /** @nullable */
+  paymentMethod: string | null;
+  /** @nullable */
   packageStatus: string | null;
   totalFinalPrice: number;
   currencyCode: string;

@@ -54,15 +54,14 @@ describe('ikas labels', () => {
       expect(orderTags(order('CANCELLED', 'CANCELLED', 'WAITING'), t)).toEqual({
         packageTag: { label: '«marketplace.ikas.cancelled»', severity: 'danger' },
         paymentTag: { label: '«marketplace.ikas.notCollected»', severity: 'secondary' },
-        leadTag: { label: '«marketplace.ikas.cancelled»', severity: 'danger' },
       });
     });
 
-    it('keeps a refund on a cancelled order, and still leads with the cancellation', () => {
+    it('keeps a refund on a cancelled order beside the cancellation', () => {
       const tags = orderTags(order('CANCELLED', 'CANCELLED', 'REFUNDED'), t);
 
+      expect(tags.packageTag?.label).toBe('«marketplace.ikas.cancelled»');
       expect(tags.paymentTag?.label).toBe('«marketplace.ikas.paymentStatus.REFUNDED»');
-      expect(tags.leadTag?.label).toBe('«marketplace.ikas.cancelled»');
     });
 
     it('trusts the order over a parcel state ikas left behind', () => {
@@ -71,22 +70,26 @@ describe('ikas labels', () => {
       );
       expect(
         orderTags({ ...order('CREATED', 'UNFULFILLED', 'WAITING'), cancelledAt: '2026-10-01' }, t)
-          .leadTag?.label,
+          .packageTag?.label,
       ).toBe('«marketplace.ikas.cancelled»');
     });
 
-    it('leads an open order with the payment while it is not in, else with the parcel', () => {
-      expect(orderTags(order('CREATED', 'UNFULFILLED', 'WAITING'), t).leadTag?.label).toBe(
-        '«marketplace.ikas.paymentStatus.WAITING»',
-      );
-      expect(orderTags(order('CREATED', 'READY_FOR_SHIPMENT', 'PAID'), t).leadTag?.label).toBe(
-        '«marketplace.ikas.packageStatus.READY_FOR_SHIPMENT»',
-      );
+    // Every screen shows both, whatever the payment says: a paid order is not a parcel to forget.
+    it('gives an open order its parcel and its payment, paid or not', () => {
+      const waiting = orderTags(order('CREATED', 'UNFULFILLED', 'WAITING'), t);
+      expect(waiting.packageTag?.label).toBe('«marketplace.ikas.packageStatus.UNFULFILLED»');
+      expect(waiting.paymentTag?.label).toBe('«marketplace.ikas.paymentStatus.WAITING»');
+
+      const paid = orderTags(order('CREATED', 'READY_FOR_SHIPMENT', 'PAID'), t);
+      expect(paid.packageTag?.label).toBe('«marketplace.ikas.packageStatus.READY_FOR_SHIPMENT»');
+      expect(paid.paymentTag?.label).toBe('«marketplace.ikas.paymentStatus.PAID»');
     });
   });
 
   it('names the invoice types ikas really sends — who it was cut to', () => {
-    expect(ikasLabel('invoiceType', 'INDIVIDUAL', t)).toBe('«marketplace.ikas.invoiceType.INDIVIDUAL»');
+    expect(ikasLabel('invoiceType', 'INDIVIDUAL', t)).toBe(
+      '«marketplace.ikas.invoiceType.INDIVIDUAL»',
+    );
     expect(ikasLabel('invoiceType', 'COMPANY', t)).toBe('«marketplace.ikas.invoiceType.COMPANY»');
     expect(ikasLabel('invoiceType', 'SALE', t)).toBe('SALE');
   });
