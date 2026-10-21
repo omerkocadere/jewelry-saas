@@ -94,7 +94,7 @@ internal sealed class TrackedOrderReadModel
             order.Note,
             order.TrackingNumber,
             order.TrackingLink,
-            DelayDays(order),
+            DelayDays(order, _today),
             [
                 .. order
                     .Lines.OrderBy(l => Rank(matching, l.Id))
@@ -141,14 +141,18 @@ internal sealed class TrackedOrderReadModel
     }
 
     /// <summary>
-    /// Shop days from the order to the day it left — shipped, or cancelled — and to today while it is still here. Never
-    /// below zero.
+    /// Shop days the order has waited to go: from the day it was due to leave — the day it was placed, or the ship-after
+    /// day the customer asked for when that is later — to the day it left (shipped, cancelled or delivered), and to today
+    /// while it is still here. Never below zero, so an order asked to wait reads 0 until its day comes.
     /// </summary>
-    private int DelayDays(TrackedOrder order)
+    internal static int DelayDays(TrackedOrder order, DateOnly today)
     {
-        var from = DateOnly.FromDateTime(order.OrderedAt.AtShop().DateTime);
+        var due = DateOnly.FromDateTime(order.OrderedAt.AtShop().DateTime);
+        if (order.SpecialShipDate is { } shipAfter && shipAfter > due)
+            due = shipAfter;
+
         var left = order.ShippedAt ?? order.CancelledAt ?? order.DeliveredAt;
-        var to = left is { } at ? DateOnly.FromDateTime(at.AtShop().DateTime) : _today;
-        return Math.Max(0, to.DayNumber - from.DayNumber);
+        var to = left is { } at ? DateOnly.FromDateTime(at.AtShop().DateTime) : today;
+        return Math.Max(0, to.DayNumber - due.DayNumber);
     }
 }

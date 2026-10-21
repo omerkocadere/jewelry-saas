@@ -31,7 +31,7 @@ public sealed record TrackedOrderLineDto(
 );
 
 /// <summary>An order as the list shows it.</summary>
-/// <param name="DelayDays">Shop days from the order to its shipping — to today while it is still here.</param>
+/// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,

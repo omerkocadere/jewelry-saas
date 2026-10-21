@@ -70,6 +70,20 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   with the piece it was found by (`MatchingLinesAsync`), so the screen shows why it came.
 - **Phones are stored in E.164** (`+905321234567`), from either channel (`AddressParser.NormalizePhone`);
   the phone key also holds the national form, so "0532 123" finds it.
+- **"Sevk gecikme" counts from the day an order is due to leave** (`TrackedOrderReadModel.DelayDays`): the
+  day it was placed, or its ship-after date when that is later — whole days on the shop's calendar, to the
+  day it shipped (or was cancelled or delivered), else to today. An order the customer asked to wait reads
+  nothing until its day, so it never turns red for a delay nobody caused. The list reds it past three days
+  (`LATE_AFTER_DAYS`), and the Excel prints the same figure.
+- **The shop's decisions are edited in the drawer, where they are read — never in a dialog over it.** The
+  kind (a new sale or a resend after a return), the ship-after day and urgency are three controls that save
+  as they are changed (`OrderTermsPanel`); the two notes under "Notlar" open as boxes by the pencil
+  (`OrderNotesPanel`), each named for its use — "Ödeme notu" for the money, "Sipariş notu" for what to do
+  before it ships — with the example as a hint inside the box, not in the label. Both send the five values
+  together (`termsBody`) and lock while the read after a save is out, so a second change never sends the
+  old ones. The list tags a resend (most orders are new sales, so it tags only the exception) and filters by
+  it ("Sipariş türü" — `orderKind` in the address; `kind` there is the product's). Help beside a figure is
+  `<app-explain>`, never a tooltip: the counter is worked from a phone.
 - **Access**: every tenant role reads and enters orders, sets stages, logs calls and shipments; only
   `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages and the import window. The ikas
   connection (`/api/integrations/ikas/connection`) is one group for both modules
@@ -103,3 +117,12 @@ Stock by letter, invoicing, repair records, a customer's own order form, push no
   sits inside "altın".
 - **Initials, "Ö R" finding "Ömer"**: unclear from the transcript whether it was asked for; advised against,
   since every two-letter search would bring unrelated names.
+
+**To ask Ünal Bey before the go-live:**
+
+- **How many orders a day** reach the web shop, and how many a shift are typed from WhatsApp. The import
+  window (the last 30 days) and the list's page size are sized by it.
+- **How old is the oldest order not yet shipped?** The window is the last 30 days and nothing outside it is
+  taken: a web order older than that, still waiting, stays in ikas. Decided 2026-10-21 not to take waiting
+  orders of any age — a shop with years of unpaid ones would fill the "Hazırlanan" tab with them. If he has
+  some that are real work, the owner moves the date back under "Katalog ve ayarlar".
