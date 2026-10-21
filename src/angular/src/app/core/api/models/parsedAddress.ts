@@ -19,5 +19,7 @@ export interface ParsedAddress {
   /** @nullable */
   addressLine: string | null;
   cityCandidates: string[];
+  districtCandidates: string[];
+  phoneCandidates: string[];
   warnings: AddressWarning[];
 }

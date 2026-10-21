@@ -14,4 +14,6 @@ export const AddressWarning = {
   CityMissing: 'CityMissing',
   CityAmbiguous: 'CityAmbiguous',
   DistrictMissing: 'DistrictMissing',
+  DistrictAmbiguous: 'DistrictAmbiguous',
+  PhoneAmbiguous: 'PhoneAmbiguous',
 } as const;
