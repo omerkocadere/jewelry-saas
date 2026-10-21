@@ -28,10 +28,11 @@ import {
   submitToApi,
 } from '@shared/forms';
 import { LoadError, PageHeader } from '@shared/ui';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, startOfToday } from 'date-fns';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
+import type { CardPassThrough } from 'primeng/types/card';
 import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -42,6 +43,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { DatePresets } from '../date-presets';
 import {
   CHOICE_FIELDS,
   labelled,
@@ -113,6 +115,19 @@ const blank = (): Draft => ({
 const text = (value: string | null | undefined): string | null => value?.trim() || null;
 
 /**
+ * The order's own card. On a phone it is the sticky footer alone. On a desk the card is one window
+ * tall at most (its column caps it, as the counter's fiş does): the fields scroll inside it and the
+ * total and the save stay where the eye left them. The 1 px of padding keeps a focused field's ring
+ * from being cut by the scroller.
+ */
+const ORDER_CARD: CardPassThrough = {
+  ...STICKY_CARD_FOOTER,
+  root: { class: 'min-h-0 flex-1' },
+  body: { class: 'flex min-h-0 flex-1 flex-col' },
+  content: { class: 'min-h-0 flex-1 @4xl:-m-1 @4xl:overflow-y-auto @4xl:p-1' },
+};
+
+/**
  * Enters an order taken in a WhatsApp chat — or changes one already typed — so that someone who has
  * never done it gets it right after ten minutes' showing: "hata yapamasın".
  *
@@ -140,6 +155,7 @@ const text = (value: string | null | undefined): string | null => value?.trim() 
     Checkbox,
     CurrencyPipe,
     DatePicker,
+    DatePresets,
     FloatLabel,
     InputNumber,
     InputText,
@@ -162,7 +178,8 @@ export class OrderEntry {
   protected readonly nav = inject(NavigationStore);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
-  protected readonly stickyFooter = STICKY_CARD_FOOTER;
+  protected readonly today = startOfToday();
+  protected readonly orderCard = ORDER_CARD;
 
   /** The order being changed, or null for a new one. */
   protected readonly orderId = (() => {
@@ -255,7 +272,7 @@ export class OrderEntry {
           if (failure) return failure;
           this.toast.success(this.t('orderTracking.entry.updated'));
           try {
-            await this.router.navigate(['/order-tracking', id]);
+            await this.router.navigate(['/order-tracking'], { queryParams: { order: id } });
           } catch {
             // Saved either way; staying on the form is harmless.
           }
@@ -274,13 +291,16 @@ export class OrderEntry {
   });
 
   constructor() {
-    // An order typed earlier, into the form. A web order's pieces are the web shop's: its own page.
+    // An order typed earlier, into the form. A web order's pieces are the web shop's: back to the order.
     effect(() => {
       if (!this.existingResource.hasValue()) return;
       const detail = this.existingResource.value();
       untracked(() => {
         if (!detail.isManual) {
-          void this.router.navigate(['/order-tracking', detail.order.id], { replaceUrl: true });
+          void this.router.navigate(['/order-tracking'], {
+            queryParams: { order: detail.order.id },
+            replaceUrl: true,
+          });
           return;
         }
         this.draft.set(OrderEntry.fromDetail(detail));

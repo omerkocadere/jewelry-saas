@@ -203,6 +203,17 @@
         [showClear]="true"
         fluid
       />
+      <!-- A new sale or a resend after a return — most orders are the first, so the rows tag only the second. -->
+      <p-select
+        [formField]="filterForm.orderKind"
+        [options]="orderKindOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.kind')"
+        [ariaLabel]="t('orderTracking.field.kind')"
+        [showClear]="true"
+        fluid
+      />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
            where "Ordu" or "Adana" would answer for every name that holds it.
            Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's
@@ -327,7 +338,8 @@
           @let stage = stageOf(order);
           <li>
             <a
-              [routerLink]="['/order-tracking', order.id]"
+              [href]="orderLink(order.id)"
+              (click)="openOrder($event, order.id)"
               class="hover:bg-emphasis flex w-full items-start gap-3 px-3 py-2.5 text-left"
             >
               <ng-container
@@ -358,6 +370,9 @@
                 <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
                   @if (order.channel === 'Web') {
                     <p-tag [value]="t('orderTracking.channel.Web')" severity="secondary" />
+                  }
+                  @if (order.kind === 'ResendAfterReturn') {
+                    <p-tag [value]="t('orderTracking.kind.ResendAfterReturn')" severity="warn" />
                   }
                   @if (stage) {
                     <p-tag [value]="stage.label" [severity]="stage.ready ? 'success' : 'warn'" />
@@ -422,6 +437,9 @@
             </th>
             <th scope="col" pSortableColumn="orderedAt">
               {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
+              <!-- What the lines under the date mean. The "?" sits inside a sortable heading: its click
+                   stops at the help, or opening it would also sort the list. -->
+              <app-explain key="orderTracking.help.orderedAt" (click)="$event.stopPropagation()" />
             </th>
             <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others. -->
             <th scope="col" class="w-px">{{ t('orderTracking.field.customer') }}</th>
@@ -436,12 +454,12 @@
         <ng-template #body let-order>
           @let line = order.lines[0];
           @let stage = stageOf(order);
-          <tr class="cursor-pointer" (click)="router.navigate(['/order-tracking', order.id])">
+          <tr class="cursor-pointer" (click)="openOrderId.set(order.id)">
             <td class="whitespace-nowrap">
               <a
-                [routerLink]="['/order-tracking', order.id]"
+                [href]="orderLink(order.id)"
                 class="font-medium tabular-nums"
-                (click)="$event.stopPropagation()"
+                (click)="openOrder($event, order.id)"
               >
                 #{{ order.number }}
                 <span class="sr-only">{{ t('common.viewDetails') }}</span>
@@ -459,13 +477,13 @@
             <td class="whitespace-nowrap tabular-nums">
               {{ order.orderedAt | date: 'dd.MM.yyyy' }}
               <span class="text-muted-color ms-2">{{ order.orderedAt | date: 'HH:mm' }}</span>
-              <div class="text-sm">
+              <div class="flex flex-wrap gap-x-2 text-sm">
                 <ng-container
                   [ngTemplateOutlet]="delay"
                   [ngTemplateOutletContext]="{ $implicit: order }"
                 />
                 @if (order.specialShipDate) {
-                  <span class="text-accent-info ms-1">
+                  <span class="text-accent-info">
                     {{
                       t('orderTracking.list.shipAfter', {
                         date: (order.specialShipDate | date: 'dd.MM'),
@@ -483,8 +501,20 @@
                     <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
                     <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
                   }
+                  @if (order.kind === 'ResendAfterReturn') {
+                    <p-tag [value]="t('orderTracking.kind.ResendAfterReturn')" severity="warn" />
+                  }
                   @if (order.customerOrderCount > 1) {
-                    <p-tag [value]="'×' + order.customerOrderCount" severity="info" />
+                    <p-tag
+                      [value]="
+                        t('orderTracking.list.orderCount', { count: order.customerOrderCount })
+                      "
+                      [pTooltip]="
+                        t('orderTracking.list.orderCountHint', { count: order.customerOrderCount })
+                      "
+                      tooltipPosition="bottom"
+                      severity="info"
+                    />
                   }
                 </div>
                 <!-- The place gets a width of its own, so the number starts at the same spot on every row. -->
@@ -553,3 +583,10 @@
     </p-card>
   }
 </div>
+
+<app-order-detail
+  [orderId]="openOrderId()"
+  (orderIdChange)="onOrderChange($event)"
+  [stages]="stages()"
+  (changed)="onOrderSaved()"
+/>

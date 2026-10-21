@@ -1,166 +1,25 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { Component, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
-import type { OrderKind, TrackedOrderDetailDto } from '@core/api/models';
+import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
-import { SelectButton } from 'primeng/selectbutton';
 import { Textarea } from 'primeng/textarea';
-import { ToggleSwitch } from 'primeng/toggleswitch';
-import { labelled, ORDER_KINDS } from '../order-labels';
+import { DatePresets } from '../date-presets';
 
 const day = (date: Date | null): string | null => (date ? format(date, 'yyyy-MM-dd') : null);
 const text = (value: string): string | null => value.trim() || null;
 
-/**
- * What the shop decides about any order — a web order's only editable part: a new sale or a resend, the
- * day it may not ship before, urgency, the shop's note and the payment note.
- */
-@Component({
-  selector: 'app-order-terms-dialog',
-  imports: [
-    AppDialog,
-    DatePicker,
-    FloatLabel,
-    InputText,
-    SelectButton,
-    SIGNAL_FORM,
-    Textarea,
-    ToggleSwitch,
-  ],
-  template: `
-    <app-dialog
-      [(visible)]="visible"
-      [title]="t('orderTracking.terms.title')"
-      icon="pi-pencil"
-      [busy]="termsForm().submitting()"
-      width="max-w-lg"
-      submitFor="orderTermsForm"
-      [submitLabel]="t('common.save')"
-    >
-      <form id="orderTermsForm" [formRoot]="termsForm" class="mt-2 flex flex-col gap-4">
-        <p-selectbutton
-          [formField]="termsForm.kind"
-          [options]="kindOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [allowEmpty]="false"
-          [attr.aria-label]="t('orderTracking.field.kind')"
-        />
-        <p-floatlabel variant="on">
-          <p-datepicker
-            inputId="ot-terms-ship"
-            [formField]="termsForm.specialShipDate"
-            [showIcon]="true"
-            [showClear]="true"
-            dateFormat="dd.mm.yy"
-            fluid
-          />
-          <label for="ot-terms-ship">{{ t('orderTracking.field.specialShipDate') }}</label>
-        </p-floatlabel>
-        <div class="flex items-center gap-2">
-          <p-toggleswitch [formField]="termsForm.isUrgent" inputId="ot-terms-urgent" />
-          <label for="ot-terms-urgent">{{ t('orderTracking.field.urgent') }}</label>
-        </div>
-        <div class="flex flex-col gap-1">
-          <p-floatlabel variant="on">
-            <input pInputText id="ot-terms-payment" fluid [formField]="termsForm.paymentNote" />
-            <label for="ot-terms-payment">{{ t('orderTracking.field.paymentNote') }}</label>
-          </p-floatlabel>
-          <app-field-error
-            [field]="termsForm.paymentNote"
-            [label]="t('orderTracking.field.paymentNote')"
-          />
-        </div>
-        <div class="flex flex-col gap-1">
-          <p-floatlabel variant="on">
-            <textarea
-              pTextarea
-              id="ot-terms-note"
-              rows="3"
-              [autoResize]="true"
-              fluid
-              [formField]="termsForm.note"
-            ></textarea>
-            <label for="ot-terms-note">{{ t('orderTracking.field.note') }}</label>
-          </p-floatlabel>
-          <app-field-error [field]="termsForm.note" [label]="t('orderTracking.field.note')" />
-        </div>
-        <app-field-error [field]="termsForm" />
-      </form>
-    </app-dialog>
-  `,
-})
-export class OrderTermsDialog {
-  private readonly api = inject(OrderTrackingService);
-  private readonly toast = inject(ToastHelper);
-  protected readonly t = injectT();
-
-  readonly visible = model.required<boolean>();
-  readonly order = input.required<TrackedOrderDetailDto>();
-  readonly saved = output<void>();
-
-  protected readonly kindOptions = computed(() => labelled(ORDER_KINDS, 'kind', this.t));
-
-  private readonly draft = linkedSignal({
-    source: () => ({ open: this.visible(), order: this.order().order }),
-    computation: ({ order }) => ({
-      kind: order.kind as OrderKind,
-      specialShipDate: order.specialShipDate
-        ? parseISO(order.specialShipDate)
-        : (null as Date | null),
-      isUrgent: order.isUrgent,
-      note: order.note ?? '',
-      paymentNote: order.paymentNote ?? '',
-    }),
-  });
-
-  protected readonly termsForm = form(
-    this.draft,
-    (path) => {
-      maxLength(path.note, 1000);
-      maxLength(path.paymentNote, 1000);
-    },
-    {
-      submission: {
-        action: async (field) => {
-          const id = this.order().order.id;
-          const d = this.draft();
-          const failure = await submitToApi(field, (o) =>
-            this.api.updateTrackedOrderTerms(
-              id,
-              {
-                id,
-                kind: d.kind,
-                specialShipDate: day(d.specialShipDate),
-                isUrgent: d.isUrgent,
-                note: text(d.note),
-                paymentNote: text(d.paymentNote),
-              },
-              o,
-            ),
-          );
-          if (failure) return failure;
-          this.toast.success(this.t('orderTracking.terms.saved'));
-          this.visible.set(false);
-          this.saved.emit();
-          return undefined;
-        },
-      },
-    },
-  );
-}
-
 /** The shop called the customer: what was said, and when to call again. */
 @Component({
   selector: 'app-order-call-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, SIGNAL_FORM, Textarea],
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM, Textarea],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -187,14 +46,21 @@ export class OrderTermsDialog {
           <app-field-error [field]="callForm.note" [label]="t('orderTracking.call.note')" />
         </div>
         <p-floatlabel variant="on">
+          <!-- A call back is a day to come: never one already gone. -->
           <p-datepicker
+            #callBack
             inputId="ot-call-back"
             [formField]="callForm.callBackOn"
+            [minDate]="today"
             [showIcon]="true"
             [showClear]="true"
-            dateFormat="dd.mm.yy"
+            [showButtonBar]="true"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="callBack" [days]="[0, 1, 3, 7]" />
+            </ng-template>
+          </p-datepicker>
           <label for="ot-call-back">{{ t('orderTracking.call.callBackOn') }}</label>
         </p-floatlabel>
         <app-field-error [field]="callForm" />
@@ -206,6 +72,7 @@ export class OrderCallDialog {
   private readonly api = inject(OrderTrackingService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
+  protected readonly today = startOfToday();
 
   readonly visible = model.required<boolean>();
   readonly orderId = input.required<number>();
@@ -241,7 +108,7 @@ export class OrderCallDialog {
 /** The parcel of an order typed in the panel, as the shop handed it to the carrier. */
 @Component({
   selector: 'app-order-shipment-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, InputText, SIGNAL_FORM],
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, InputText, SIGNAL_FORM],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -274,26 +141,40 @@ export class OrderCallDialog {
           />
         </div>
         <p-floatlabel variant="on">
+          <!-- What happened to the parcel: today at the latest, and delivered no earlier than sent. -->
           <p-datepicker
+            #shippedOn
             inputId="ot-ship-on"
             [formField]="shipmentForm.shippedOn"
+            [maxDate]="today"
             [showIcon]="true"
             [showClear]="true"
-            dateFormat="dd.mm.yy"
+            [showButtonBar]="true"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="shippedOn" [days]="[0, -1, -2]" />
+            </ng-template>
+          </p-datepicker>
           <label for="ot-ship-on">{{ t('orderTracking.field.shippedOn') }}</label>
         </p-floatlabel>
         <div class="flex flex-col gap-1">
           <p-floatlabel variant="on">
             <p-datepicker
+              #deliveredOn
               inputId="ot-delivered-on"
               [formField]="shipmentForm.deliveredOn"
+              [minDate]="shipmentForm.shippedOn().value()"
+              [maxDate]="today"
               [showIcon]="true"
               [showClear]="true"
-              dateFormat="dd.mm.yy"
+              [showButtonBar]="true"
               fluid
-            />
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="deliveredOn" [days]="[0, -1, -2]" />
+              </ng-template>
+            </p-datepicker>
             <label for="ot-delivered-on">{{ t('orderTracking.field.deliveredOn') }}</label>
           </p-floatlabel>
           <app-field-error
@@ -310,6 +191,7 @@ export class OrderShipmentDialog {
   private readonly api = inject(OrderTrackingService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
+  protected readonly today = startOfToday();
 
   readonly visible = model.required<boolean>();
   readonly order = input.required<TrackedOrderDetailDto>();

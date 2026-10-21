@@ -44,4 +44,17 @@ export class Explain {
    * otherwise offer nine identical buttons and no way to tell which figure each one belongs to.</p>
    */
   protected readonly ariaLabel = computed(() => `${this.title()} — ${this.t('common.help')}`);
+
+  /**
+   * Escape closes the help, and only the help.
+   *
+   * <p>PrimeNG's popover listens for Escape on the document, and so do the drawer and the dialog this sits
+   * in: one keypress would close the order the help was opened beside. While the help is open the key stops
+   * here; with it closed, Escape goes on to whatever is behind, as it always did.</p>
+   */
+  protected dismiss(popover: Popover, event: Event): void {
+    if (!popover.overlayVisible()) return;
+    event.stopPropagation();
+    popover.hide();
+  }
 }

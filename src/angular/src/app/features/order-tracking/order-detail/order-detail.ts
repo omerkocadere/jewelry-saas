@@ -1,50 +1,76 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { TrackedOrderEventDto, TrackedOrderLineDto } from '@core/api/models';
+import { RouterLink } from '@angular/router';
+import type {
+  ProductionStageDto,
+  TrackedOrderEventDto,
+  TrackedOrderLineDto,
+} from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import {
+  CLOSE_BUTTON_PROPS,
+  ConfirmDialogHelper,
+  DrawerScrollBlocker,
+  injectModalHistory,
+  ToastHelper,
+} from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { PhonePipe } from '@shared/phone';
-import { LoadError, PageHeader, UserName } from '@shared/ui';
+import { Explain, LoadError, UserName } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
-import { Card } from 'primeng/card';
+import { DrawerModule } from 'primeng/drawer';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { statusSeverity } from '../order-labels';
-import { OrderCallDialog, OrderShipmentDialog, OrderTermsDialog } from './order-dialogs';
+import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
+import { OrderNotesPanel } from './order-notes-panel';
+import { OrderTermsPanel } from './order-terms-panel';
 
 /**
- * One order in full: who and where, every piece with its picture and what to write on it, the production
- * stage of each, the calls to the customer, and the order's timeline — who did what, when.
+ * One order in full, in a drawer over the list: who and where, every piece with its picture and what to
+ * write on it, the production stage of each, the calls to the customer, and the order's timeline — who did
+ * what, when.
+ *
+ * <p><b>Over the list, not a page of its own.</b> The shop goes through its orders one after another —
+ * open, move a piece on, close, the next — and the list keeps its filters and its place behind. A link
+ * may still open one: `?order=` on the list (see `OrderList.order`), which is also what a row's number
+ * opens in a second tab.</p>
+ *
+ * <p><b>Read whole, without scrolling, on a desk.</b> A wide panel in two columns: the order and its
+ * pieces on the left, the calls and the timeline — which only grow — beside them. A phone stacks the
+ * same, full width.</p>
  *
  * <p><b>A piece's stage is set where it is read</b>: the list beside each piece saves as it is picked, the
  * way a sheet's cell is filled in. "Sevke hazır" on one piece and "P18" on the other is the case it is for.</p>
  *
  * <p><b>What the shop may change follows who owns the order</b> (`TrackedOrder`): an order typed here is
  * edited whole and cancelled here; a web order's customer, pieces and parcel are the web shop's, and only
- * the shop's own decisions — the kind, the ship-after date, urgency, its notes — are edited here.</p>
+ * the shop's own decisions — the kind, the ship-after date, urgency, its notes — are edited here. Those
+ * are edited where they are read, never in a dialog over the drawer: `OrderTermsPanel` for the first
+ * three, `OrderNotesPanel` for the notes.</p>
  */
 @Component({
   selector: 'app-order-detail',
   imports: [
     ButtonDirective,
-    Card,
     CurrencyPipe,
     DatePipe,
+    DrawerModule,
+    DrawerScrollBlocker,
+    Explain,
     FormsModule,
     LoadError,
     OrderCallDialog,
+    OrderNotesPanel,
     OrderShipmentDialog,
-    OrderTermsDialog,
-    PageHeader,
+    OrderTermsPanel,
     PhonePipe,
     RouterLink,
     Select,
@@ -61,27 +87,39 @@ export class OrderDetail {
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
-  protected readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+  /** The order on screen; null closes the drawer. */
+  readonly orderId = model<number | null>(null);
+
+  /** The shop's stages — the list has them already, for its own filter. */
+  readonly stages = input<ProductionStageDto[]>([]);
+
+  /** Something on the order was saved — its row in the list says otherwise now. */
+  readonly changed = output<void>();
+
+  protected readonly isOpen = computed(() => this.orderId() !== null);
+
+  constructor() {
+    // Back closes the order instead of leaving the list — the rule every modal here follows.
+    injectModalHistory(this.isOpen, () => {
+      this.orderId.set(null);
+      return true;
+    });
+  }
 
   private readonly orderResource = rxResource({
-    params: () => (Number.isInteger(this.id) && this.id > 0 ? this.id : undefined),
-    // Suppressed: the page draws its own failure, with a retry.
+    params: () => this.orderId() ?? undefined,
+    // Suppressed: the drawer draws its own failure, with a retry.
     stream: ({ params }) => this.api.getTrackedOrder(params, suppressErrors()),
   });
   protected readonly detail = valueOr(this.orderResource, null);
   protected readonly failed = computed(() => !!this.orderResource.error());
   protected readonly loading = this.orderResource.isLoading;
 
-  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
-  private readonly setup = valueOr(this.setupResource, null);
+  /** The stages a piece can be moved to: the active ones. */
+  protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
 
-  /** The stages a piece can be moved to: the active ones, and the one it stands on if retired since. */
-  protected readonly stageOptions = computed(() =>
-    (this.setup()?.stages ?? []).filter((stage) => stage.isActive),
-  );
-
-  protected readonly termsOpen = signal(false);
   protected readonly callOpen = signal(false);
   protected readonly shipmentOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
@@ -90,22 +128,32 @@ export class OrderDetail {
     this.orderResource.reload();
   }
 
+  /** A dialog saved: the order is read again, and the list told. */
+  protected saved(): void {
+    this.reload();
+    this.changed.emit();
+  }
+
   /** Moves one piece to a stage — saved as it is picked, read back so the timeline shows it. */
   protected async setStage(line: TrackedOrderLineDto, stageId: number | null): Promise<void> {
+    const orderId = this.orderId();
+    if (orderId === null) return;
     this.movingLine.set(line.id);
     try {
-      await lastValueFrom(this.api.setTrackedOrderLineStage(this.id, line.id, { stageId }));
-      this.reload();
+      await lastValueFrom(this.api.setTrackedOrderLineStage(orderId, line.id, { stageId }));
+      this.changed.emit();
     } catch {
       // The interceptor said what went wrong; the read below puts the list back as it was.
-      this.reload();
     } finally {
       this.movingLine.set(null);
+      this.reload();
     }
   }
 
   protected cancel(): void {
-    this.confirm.confirmAction(() => this.api.cancelTrackedOrder(this.id), {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.confirm.confirmAction(() => this.api.cancelTrackedOrder(orderId), {
       header: this.t('orderTracking.detail.cancelTitle'),
       message: this.t('orderTracking.detail.cancelMessage'),
       successMessage: this.t('orderTracking.detail.cancelled'),
@@ -113,7 +161,7 @@ export class OrderDetail {
       acceptLabel: this.t('orderTracking.detail.cancel'),
       acceptIcon: 'pi pi-times-circle',
       acceptSeverity: 'danger',
-      onSuccess: () => this.reload(),
+      onSuccess: () => this.saved(),
     });
   }
 
@@ -121,10 +169,17 @@ export class OrderDetail {
   protected eventLabel(event: TrackedOrderEventDto): string {
     const what = this.t(`orderTracking.event.${event.kind}`);
     if (!event.detail) return what;
-    // A parcel's step carries the status it moved to — a name the server writes, worded here.
-    return event.kind === 'ShipmentUpdated'
-      ? `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`
-      : `${what}: ${event.detail}`;
+    // A parcel's step carries the status it moved to, a web-shop step what it was about — names the server writes,
+    // worded here.
+    if (event.kind === 'ShipmentUpdated')
+      return `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`;
+    if (event.kind === 'ChannelUpdated') {
+      const parts = event.detail
+        .split(',')
+        .map((part) => this.t(`orderTracking.event.part.${part}`));
+      return `${what}: ${parts.join(', ')}`;
+    }
+    return `${what}: ${event.detail}`;
   }
 
   protected attributes(line: TrackedOrderLineDto): { label: string; value: string }[] {
@@ -146,10 +201,6 @@ export class OrderDetail {
       .concat(line.extraOptions.map((option) => ({ label: option.name, value: option.value })));
   }
 
-  protected copied(): void {
-    this.toast.info(this.t('orderTracking.detail.copied'));
-  }
-
   /** The address as the carrier's form wants it, for a paste into the DHL page. */
   protected async copyAddress(): Promise<void> {
     const d = this.detail();
@@ -159,7 +210,7 @@ export class OrderDetail {
       await navigator.clipboard.writeText(
         `${o.customerName}\n${o.phone}\n${d.addressLine}\n${o.district} / ${o.city}`,
       );
-      this.copied();
+      this.toast.info(this.t('orderTracking.detail.copied'));
     } catch {
       // No clipboard in this browser; the address is on the screen to copy by hand.
     }

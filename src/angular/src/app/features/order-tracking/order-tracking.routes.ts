@@ -2,12 +2,13 @@ import { Routes } from '@angular/router';
 import { adminGuard } from '@core/auth/admin.guard';
 
 /**
- * Sipariş Takip — the order list, entering and changing an order, one order in full, and the owner's
- * settings. `tenantRoleGuard` and `moduleGuard('OrderTracking')` are applied at the loadChildren boundary in
+ * Sipariş Takip — the order list, entering and changing an order, and the owner's settings.
+ * `tenantRoleGuard` and `moduleGuard('OrderTracking')` are applied at the loadChildren boundary in
  * app.routes.ts.
  *
- * Pages, not dialogs: an order is entered on a phone at the counter, a step at a time, and an order's own
- * address is a link the shop can open in a second tab beside the list.
+ * Entering an order is a page, not a dialog: it is done on a phone at the counter, a step at a time. One
+ * order in full is not a page at all — it opens in a drawer over the list, and `/order-tracking?order=`
+ * is its address (`OrderList`).
  */
 export const orderTrackingRoutes: Routes = [
   {
@@ -28,11 +29,6 @@ export const orderTrackingRoutes: Routes = [
     canMatch: [adminGuard],
     loadComponent: () => import('./order-settings/order-settings').then((m) => m.OrderSettings),
     title: 'orderTrackingSettings',
-  },
-  {
-    path: ':id',
-    loadComponent: () => import('./order-detail/order-detail').then((m) => m.OrderDetail),
-    title: 'orderTrackingOrder',
   },
   {
     path: ':id/edit',

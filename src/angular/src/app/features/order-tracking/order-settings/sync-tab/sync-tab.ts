@@ -14,6 +14,7 @@ import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Message } from 'primeng/message';
+import { DatePresets } from '../../date-presets';
 
 /**
  * The web shop the panel reads: the ikas store's connection (the same one the online orders use), when
@@ -21,7 +22,15 @@ import { Message } from 'primeng/message';
  */
 @Component({
   selector: 'app-sync-tab',
-  imports: [ButtonDirective, DatePicker, DatePipe, FormsModule, IkasConnectDialog, Message],
+  imports: [
+    ButtonDirective,
+    DatePicker,
+    DatePipe,
+    DatePresets,
+    FormsModule,
+    IkasConnectDialog,
+    Message,
+  ],
   template: `
     <div class="flex flex-col gap-4">
       @if (!status().isConnected) {
@@ -88,13 +97,22 @@ import { Message } from 'primeng/message';
         <p class="text-muted-color text-sm">{{ t('orderTracking.sync.importFromHelp') }}</p>
         <div class="flex flex-wrap items-center gap-2">
           <p-datepicker
+            #importFromPicker
             [(ngModel)]="importFrom"
             [maxDate]="today"
             [minDate]="earliest"
-            dateFormat="dd.mm.yy"
             [showIcon]="true"
+            [showButtonBar]="true"
             [ariaLabel]="t('orderTracking.sync.importFrom')"
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets
+                [picker]="importFromPicker"
+                [days]="[0, -7, -30, -90]"
+                [clearable]="false"
+              />
+            </ng-template>
+          </p-datepicker>
           <button
             pButton
             type="button"
