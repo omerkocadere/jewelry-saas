@@ -2,7 +2,7 @@ import { Environment } from './environment.interface';
 
 export const environment: Environment = {
   production: false,
-  // The backend on this machine, straight: `npm run start:local`. A browser-only session — and the only
+  // The backend on this machine, straight: `npm start`. A browser-only session — and the only
   // way in to a backend run as Production (Manage-KuyumSmart.ps1, PROD), whose session cookie is SameSite=Lax and
   // so never rides from localhost to the api.kuyumsmart.com tunnel, another site.
   apiUrl: 'http://localhost:5122',

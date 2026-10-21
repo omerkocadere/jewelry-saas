@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     1  Development · this machine — the test database (KuyumSmartTest), no tunnel. The frontend talks to
-       localhost:5122 straight (`npm run start:local`).
+       localhost:5122 straight (`npm start`).
     2  Development · from a phone too — the test database, plus the Cloudflare tunnel: frontend.kuyumsmart.com and
        api.kuyumsmart.com reach this machine, which is what a phone needs (QR scan, mobile AI Studio).
     3  PRODUCTION · this machine — asks for "PROD" first. Everything it does is REAL:
@@ -1323,7 +1323,7 @@ function Invoke-Launch {
     try {
         $tabs += Start-Tab $apiTab $apiPath (($backendSetup + $apiRun) -join "`n") $(if ($prod) { $tabColors.Prod } else { $tabColors.Backend })
         Start-Sleep -Milliseconds 500
-        $tabs += Start-Tab "Angular" $angularPath $(if ($Mode -eq "Phone") { "npm start" } else { "npm run start:local" }) $tabColors.Frontend
+        $tabs += Start-Tab "Angular" $angularPath $(if ($Mode -eq "Phone") { "npm run start:tunnel" } else { "npm start" }) $tabColors.Frontend
         if ($Mode -eq "Phone") {
             Start-Sleep -Milliseconds 500
             $tabs += Start-Tab "Cloudflare Tunnel" $PSScriptRoot "cloudflared tunnel run kuyumsmart" $tabColors.Tunnel

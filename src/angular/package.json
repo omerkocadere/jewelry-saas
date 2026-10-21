@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve --port 4201",
-    "start:local": "ng serve --port 4201 --configuration local",
+    "start": "ng serve --port 4201 --configuration local",
+    "start:tunnel": "ng serve --port 4201",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
