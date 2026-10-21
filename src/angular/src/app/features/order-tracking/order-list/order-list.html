@@ -59,27 +59,13 @@
     </ng-template>
   </app-page-header>
 
-  <div class="-mx-1 overflow-x-auto px-1">
-    <p-selectbutton
-      [options]="viewOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [allowEmpty]="false"
-      [(ngModel)]="view"
-      [attr.aria-label]="t('orderTracking.list.views')"
-      [pt]="{
-        pcToggleButton: { root: { class: 'whitespace-nowrap' } },
-      }"
-    />
-  </div>
-
-  <!-- The search is the one box kept in reach while the panel is folded, so on a wide card it sits in the
-       header's line beside the count. On a desk Enter — or the icon at its end — sends the search to a tab of
-       its own and this list lets go of it: the shop's Alt+Tab between its main list and a lookup. A phone has
-       no second tab to go to; there Enter only puts the keyboard away. -->
-  <app-filter-panel barInline [exportFn]="exportFn" [exportFileName]="exportFileName">
-    <div filterBar>
-      <p-iconfield>
+  <!-- The bar stays in reach while the panel is folded: the search and the tabs beside it, in the header's
+       line on a wide card (`barWide`), on a line of their own below it. On a desk Enter — or the icon at the
+       box's end — sends the search to a tab of its own and this list lets go of it: the shop's Alt+Tab between
+       its main list and a lookup. A phone has no second tab to go to; there Enter only puts the keyboard away. -->
+  <app-filter-panel barInline barWide [exportFn]="exportFn" [exportFileName]="exportFileName">
+    <div filterBar class="flex flex-col gap-2 md:flex-row md:items-center">
+      <p-iconfield class="md:w-72">
         <p-inputicon class="pi pi-search" />
         <input
           pInputText
@@ -105,6 +91,21 @@
           </p-inputicon>
         }
       </p-iconfield>
+      <!-- On a phone the card's padding leaves 311 px: the four tabs fit it a step smaller, not on two lines. -->
+      <div class="-mx-1 overflow-x-auto px-1">
+        <p-selectbutton
+          [options]="viewOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [(ngModel)]="view"
+          [size]="nav.isMobile() ? 'small' : undefined"
+          [attr.aria-label]="t('orderTracking.list.views')"
+          [pt]="{
+            pcToggleButton: { root: { class: 'whitespace-nowrap' } },
+          }"
+        />
+      </div>
     </div>
 
     <!-- Six boxes and a switch: a row of them on a wide desk, never three stretched across it. -->
@@ -243,11 +244,11 @@
   </app-filter-panel>
 
   <!-- Where the box looks, while something is typed — under the panel, so it shows with the panel folded too:
-       everywhere, or only in what is written, the customer, the phone or the numbers ("nkc" in what is written
-       only does not bring Cüneyt Dinkçi). The note says what the choice cannot: that the product's name is never
-       searched, and which pieces the letters are looked for on. -->
+       everywhere, or only what is written, the customer, the phone or the numbers ("nkc" in what is written
+       only does not bring Cüneyt Dinkçi). Beside it, what the choice cannot say: that the product's name is
+       never searched, and which pieces the letters are looked for on. -->
   @if (searching()) {
-    <div class="-mt-2 flex flex-col gap-1.5 px-1">
+    <div class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
       <p-selectbutton
         [options]="scopeOptions()"
         optionLabel="label"
@@ -258,7 +259,7 @@
         [attr.aria-label]="t('orderTracking.list.searchIn.label')"
       />
       @if (searchNote(); as note) {
-        <p class="text-muted-color flex items-start gap-2 text-sm" role="status">
+        <p class="text-muted-color flex min-w-0 items-start gap-2 text-sm" role="status">
           <i class="pi pi-info-circle mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ note }}</span>
         </p>
@@ -455,7 +456,8 @@
               }
             </td>
             <td class="whitespace-nowrap tabular-nums">
-              {{ order.orderedAt | date: 'dd.MM.yyyy HH:mm' }}
+              {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+              <span class="text-muted-color ms-2">{{ order.orderedAt | date: 'HH:mm' }}</span>
               <div class="text-sm">
                 <ng-container
                   [ngTemplateOutlet]="delay"

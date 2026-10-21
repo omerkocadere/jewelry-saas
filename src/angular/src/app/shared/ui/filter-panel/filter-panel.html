@@ -20,10 +20,7 @@
       <!-- With the bar inline, this group is a slot of a set least width, so the box after it starts
            at the same place while the slot's content comes and goes: a badge, "0" or "131" records.
            6rem holds a badge and "1.234 kayıt"; a longer count or a screen's `summary` widens it. -->
-      <span
-        class="flex flex-wrap items-center gap-2 flex-1 min-w-0"
-        [class]="barInline() ? '@2xl:flex-none @2xl:min-w-24' : ''"
-      >
+      <span class="flex flex-wrap items-center gap-2 flex-1 min-w-0" [class]="inline().slot">
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
         }
@@ -52,7 +49,7 @@
         @if (tableState.shortCriteriaWarning()) {
           <span
             class="flex items-center gap-1 text-sm font-medium text-accent-primary ml-2"
-            [class]="barInline() ? '@2xl:hidden' : ''"
+            [class]="inline().slotWarning"
           >
             <ng-container [ngTemplateOutlet]="shortWarning" />
           </span>
@@ -74,9 +71,7 @@
       <fieldset
         role="group"
         class="order-last min-w-0 basis-full cursor-auto empty:hidden"
-        [class]="
-          barInline() ? '@2xl:order-0 @2xl:basis-52 @2xl:grow @2xl:max-w-80 @2xl:me-auto' : ''
-        "
+        [class]="inline().bar"
         [attr.aria-label]="t('common.filters')"
         (click)="$event.stopPropagation()"
         (keydown)="$event.stopPropagation()"
@@ -88,7 +83,8 @@
            cut there, rather than pushing the buttons onto a second line. -->
       @if (barInline() && tableState.shortCriteriaWarning()) {
         <span
-          class="hidden @2xl:flex basis-0 grow min-w-0 items-center gap-1 text-sm font-medium text-accent-primary"
+          class="basis-0 grow min-w-0 items-center gap-1 text-sm font-medium text-accent-primary"
+          [class]="inline().barWarning"
           [title]="t('common.filterMinLength', { min: tableState.minLengthValue() })"
         >
           <ng-container [ngTemplateOutlet]="shortWarning" />
