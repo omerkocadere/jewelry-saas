@@ -3775,7 +3775,7 @@
   "orderTracking.catalog.aliasesHint": "e.g. tasma",
   "orderTracking.catalog.bulkLabel": "Bulk action on the selected products",
   "orderTracking.catalog.bulkHint": "Fields you leave empty stay as they are.",
-  "orderTracking.kinds.help": "Staff find a piece by its type, then its group: Necklace › Collar.",
+  "orderTracking.kinds.help": "Staff find a piece by its type, then its group: Necklace › Collar. Tap a name to rename or remove it.",
   "orderTracking.kinds.newKind": "New type (e.g. Necklace)",
   "orderTracking.kinds.addKind": "Add type",
   "orderTracking.kinds.newGroup": "New group",

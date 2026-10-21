@@ -3775,7 +3775,7 @@
   "orderTracking.catalog.aliasesHint": "ör. tasma, F İbrahim",
   "orderTracking.catalog.bulkLabel": "Seçili ürünlere toplu işlem",
   "orderTracking.catalog.bulkHint": "Boş bıraktığınız alanlar olduğu gibi kalır.",
-  "orderTracking.kinds.help": "Personel bir ürünü önce türüne, sonra grubuna dokunarak bulur: Kolye › Tasma.",
+  "orderTracking.kinds.help": "Personel bir ürünü önce türüne, sonra grubuna dokunarak bulur: Kolye › Tasma. Değiştirmek ya da silmek için ada dokunun.",
   "orderTracking.kinds.newKind": "Yeni tür (ör. Kolye)",
   "orderTracking.kinds.addKind": "Tür ekle",
   "orderTracking.kinds.newGroup": "Yeni grup",

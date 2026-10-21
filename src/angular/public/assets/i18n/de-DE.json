@@ -3775,7 +3775,7 @@
   "orderTracking.catalog.aliasesHint": "z. B. tasma",
   "orderTracking.catalog.bulkLabel": "Sammelaktion für die ausgewählten Produkte",
   "orderTracking.catalog.bulkHint": "Leere Felder bleiben unverändert.",
-  "orderTracking.kinds.help": "Das Personal findet ein Stück über Art, dann Gruppe: Kette › Halsband.",
+  "orderTracking.kinds.help": "Das Personal findet ein Stück über Art, dann Gruppe: Kette › Halsband. Zum Umbenennen oder Löschen auf einen Namen tippen.",
   "orderTracking.kinds.newKind": "Neue Art (z. B. Kette)",
   "orderTracking.kinds.addKind": "Art hinzufügen",
   "orderTracking.kinds.newGroup": "Neue Gruppe",
