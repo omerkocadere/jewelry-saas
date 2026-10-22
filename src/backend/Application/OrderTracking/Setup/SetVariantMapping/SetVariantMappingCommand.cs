@@ -39,7 +39,7 @@ internal sealed class SetVariantMappingCommandHandler(
         settings.RereadOrders();
         await context.SaveChangesAsync(cancellationToken);
 
-        sync.RunNow(tenantId, refreshCatalog: false);
+        sync.RunNow(tenantId);
         return Result.Success();
     }
 }

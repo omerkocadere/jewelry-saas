@@ -19,8 +19,11 @@ namespace KuyumSmart.Application.OrderTracking.Sync;
 /// it takes ikas's changes (<see cref="TrackedOrder.ApplyChannel"/>), keeping everything the shop decided; new, it gets
 /// the shop's next number. Orders placed before <see cref="OrderTrackingSettings.ImportFrom"/> stay in ikas.</para>
 /// <para><b>Runs with no session</b> — every read names the shop, every new row is stamped with it.</para>
-/// <para><b>A shop's own trouble ends its turn, never the job</b>: credentials ikas refuses, ikas not answering. The
-/// next turn tries again.</para>
+/// <para><b>A shop's own trouble ends its turn, never the job.</b> ikas not answering: the next turn tries again. A
+/// connection ikas refuses — the app removed from the store, a secret no longer valid — no turn can get past, so it is
+/// not asked again until the owner connects the store anew (<see cref="OrderTrackingSettings.ConnectionRefusedAt"/>);
+/// asked every turn, it would only feed the error rate at which ikas locks an app out, and the panel says so instead
+/// of the web orders quietly stopping.</para>
 /// </remarks>
 public sealed class OrderTrackingSync(
     IApplicationDbContext context,
@@ -35,15 +38,24 @@ public sealed class OrderTrackingSync(
     /// <summary>How far before the last turn's start the next one reads again.</summary>
     public static readonly TimeSpan Overlap = TimeSpan.FromMinutes(5);
 
-    /// <summary>The catalogue is read again at most this often by the schedule; the owner's button reads it at once.</summary>
+    /// <summary>
+    /// The catalogue is read again at most this often by the schedule; the owner's button reads it at the next turn
+    /// (<see cref="OrderTrackingSettings.CatalogAsked"/>).
+    /// </summary>
     public static readonly TimeSpan CatalogEvery = TimeSpan.FromHours(12);
 
-    /// <summary>The shops with an ikas store connected — the ones the schedule may have work for.</summary>
+    /// <summary>
+    /// The shops with an ikas store connected and not refused — the ones the schedule may have work for.
+    /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
+        var refused = context
+            .OrderTrackingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(s => s.ConnectionRefusedAt != null)
+            .Select(s => s.TenantId);
         var connected = await context
             .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(c => c.Channel == MarketplaceChannel.Ikas)
+            .Where(c => c.Channel == MarketplaceChannel.Ikas && !refused.Contains(c.TenantId))
             .Select(c => c.TenantId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -59,24 +71,26 @@ public sealed class OrderTrackingSync(
     }
 
     /// <summary>The shop's turn.</summary>
-    /// <param name="refreshCatalog">Read the products now, however recently they were read.</param>
-    public async Task RunAsync(int tenantId, bool refreshCatalog, CancellationToken cancellationToken)
+    public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
     {
         if (!await MayRunAsync(tenantId, cancellationToken))
+            return;
+
+        var now = timeProvider.GetUtcNow();
+        var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(context, tenantId, now, cancellationToken);
+        if (settings.ConnectionRefusedAt is not null)
             return;
 
         var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
         if (credentials.IsFailure)
         {
-            logger.LogWarning("Order tracking sync skipped shop {TenantId}: {Error}", tenantId, credentials.Error.Code);
+            await FailedAsync("credentials", tenantId, settings, credentials.Error, cancellationToken);
             return;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(context, tenantId, now, cancellationToken);
         var catalogRead = false;
 
-        if (refreshCatalog || settings.CatalogSyncedAt is not { } synced || now - synced >= CatalogEvery)
+        if (settings.CatalogAsked || settings.CatalogSyncedAt is not { } synced || now - synced >= CatalogEvery)
         {
             if (!await SyncCatalogAsync(tenantId, credentials.Value, settings, cancellationToken))
                 return;
@@ -102,11 +116,11 @@ public sealed class OrderTrackingSync(
     {
         var merchant = await ikas.GetMerchantIdAsync(credentials, cancellationToken);
         if (merchant.IsFailure)
-            return Failed("merchant", tenantId, merchant.Error);
+            return await FailedAsync("merchant", tenantId, settings, merchant.Error, cancellationToken);
 
         var read = await ikas.ListProductsAsync(credentials, cancellationToken);
         if (read.IsFailure)
-            return Failed("products", tenantId, read.Error);
+            return await FailedAsync("products", tenantId, settings, read.Error, cancellationToken);
 
         var products = await context
             .OrderCatalogProducts.IgnoreQueryFilters([QueryFilters.Tenant])
@@ -170,14 +184,13 @@ public sealed class OrderTrackingSync(
     )
     {
         var startedAt = timeProvider.GetUtcNow();
-        var checkedUntil = settings.OrdersCheckedUntil;
-        var importFrom = settings.ImportFrom;
-        var since = (checkedUntil ?? importFrom) - Overlap;
+        var rereads = settings.RereadRequests;
+        var since = (settings.OrdersCheckedUntil ?? settings.ImportFrom) - Overlap;
 
         var read = await ikas.ListOrdersChangedSinceAsync(credentials, since, cancellationToken);
         if (read.IsFailure)
         {
-            Failed("orders", tenantId, read.Error);
+            await FailedAsync("orders", tenantId, settings, read.Error, cancellationToken);
             return;
         }
 
@@ -227,16 +240,16 @@ public sealed class OrderTrackingSync(
 
         await context.SaveChangesAsync(cancellationToken);
 
-        // The checkpoint moves only from where this turn found it. An owner who changed a mapping or the import date
-        // while it read has asked for everything again (RereadOrders); writing the tracked row would put this turn's
-        // start over that request, and the next turn would read from here.
+        // The checkpoint moves only if no re-read was asked for since the settings were read. An owner who changed a
+        // mapping or the import date meanwhile has asked for everything again (RereadOrders), and this turn may have
+        // filed its orders the old way; writing the tracked row would put this turn's start over that request.
         await context
             .OrderTrackingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(s => s.TenantId == tenantId && s.OrdersCheckedUntil == checkedUntil && s.ImportFrom == importFrom)
+            .Where(s => s.TenantId == tenantId && s.RereadRequests == rereads)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.OrdersCheckedUntil, startedAt), cancellationToken);
 
         foreach (var order in added)
-            arrivals.Publish(tenantId, new OrderArrival(order.Id));
+            arrivals.Publish(tenantId, new OrderArrival(order.Id, EnteredBy: null));
 
         if (added.Count > 0)
             logger.LogInformation(
@@ -252,8 +265,35 @@ public sealed class OrderTrackingSync(
             .Where(p => p.TenantId == tenantId)
             .ToDictionaryAsync(p => p.ExternalProductId, p => p.Id, cancellationToken);
 
-    private bool Failed(string what, int tenantId, Error error)
+    /// <summary>The answers that mean the connection itself is gone: only connecting the store again gets past them.</summary>
+    private static readonly HashSet<string> Refusals =
+    [
+        MarketplaceErrors.NotConnected.Code,
+        MarketplaceErrors.CredentialsRejected.Code,
+        MarketplaceErrors.CredentialsUnreadable.Code,
+    ];
+
+    /// <summary>Ends the turn — and the sync for the shop, when ikas refused the connection. Always false.</summary>
+    private async Task<bool> FailedAsync(
+        string what,
+        int tenantId,
+        OrderTrackingSettings settings,
+        Error error,
+        CancellationToken cancellationToken
+    )
     {
+        if (Refusals.Contains(error.Code))
+        {
+            settings.ConnectionRefused(timeProvider.GetUtcNow());
+            await context.SaveChangesAsync(cancellationToken);
+            logger.LogWarning(
+                "Order tracking sync stopped for shop {TenantId}: its ikas connection was refused ({Error})",
+                tenantId,
+                error.Code
+            );
+            return false;
+        }
+
         logger.LogWarning(
             "Order tracking sync could not read the {What} of shop {TenantId}: {Error}",
             what,

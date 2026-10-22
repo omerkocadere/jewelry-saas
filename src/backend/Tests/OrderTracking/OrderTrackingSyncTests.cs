@@ -51,15 +51,21 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         /// <summary>Runs while ikas is being read — what the owner does in the meantime.</summary>
         public Func<Task>? WhileReading { get; set; }
 
+        /// <summary>What ikas answers every call with instead, while set — a connection it refuses.</summary>
+        public Error? Refusal { get; set; }
+
+        /// <summary>How many times ikas was asked anything.</summary>
+        public int Calls { get; set; }
+
         public Task<Result<string>> GetMerchantIdAsync(
             IkasCredentials credentials,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Result.Success("merchant-1"));
+        ) => Task.FromResult(Answer(() => Result.Success("merchant-1")));
 
         public Task<Result<IReadOnlyList<IkasCatalogProduct>>> ListProductsAsync(
             IkasCredentials credentials,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products]));
+        ) => Task.FromResult(Answer(() => Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products])));
 
         public async Task<Result<IReadOnlyList<IkasTrackedOrder>>> ListOrdersChangedSinceAsync(
             IkasCredentials credentials,
@@ -69,7 +75,13 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         {
             if (WhileReading is { } meanwhile)
                 await meanwhile();
-            return Result.Success<IReadOnlyList<IkasTrackedOrder>>([.. Orders]);
+            return Answer(() => Result.Success<IReadOnlyList<IkasTrackedOrder>>([.. Orders]));
+        }
+
+        private Result<T> Answer<T>(Func<Result<T>> answer)
+        {
+            Calls++;
+            return Refusal is { } refusal ? Result.Failure<T>(refusal) : answer();
         }
     }
 
@@ -88,12 +100,14 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         string id,
         DateTimeOffset orderedAt,
         string size = "60 cm",
-        string? tracking = null
+        string? tracking = null,
+        DateTimeOffset? updatedAt = null
     ) =>
         new(
             id,
             $"10{id}",
             orderedAt,
+            updatedAt,
             "CREATED",
             tracking is null ? "READY_FOR_SHIPMENT" : "FULFILLED",
             null,
@@ -191,8 +205,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
         await using (var db = JobContext())
-            await Sync(db, store, new Bus())
-                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         store.WhileReading = async () =>
         {
@@ -201,11 +214,86 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             await owner.SaveChangesAsync();
         };
         await using (var db = JobContext())
-            await Sync(db, store, new Bus())
-                .RunAsync(shop.TenantId.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         Assert.Null((await read.OrderTrackingSettings.SingleAsync()).OrdersCheckedUntil);
+    }
+
+    /// <summary>
+    /// The same during a turn that began with no checkpoint — the first, or one a re-read started: the request writes
+    /// null over null, and the turn still leaves the checkpoint unset.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AReReadAskedForDuringATurnWithNoCheckpoint_IsNotOverwrittenByIt()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
+        store.WhileReading = async () =>
+        {
+            await using var owner = fixture.CreateContext(shop);
+            (await owner.OrderTrackingSettings.SingleAsync()).RereadOrders();
+            await owner.SaveChangesAsync();
+        };
+
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.Null((await read.OrderTrackingSettings.SingleAsync()).OrdersCheckedUntil);
+    }
+
+    /// <summary>
+    /// A store whose app was removed from ikas: the turn stops the sync for the shop, the schedule leaves the shop out,
+    /// and nothing asks ikas again until the store is connected anew — then the schedule takes it back.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AConnectionIkasRefuses_StopsTheSync_UntilTheStoreIsConnectedAgain()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store { Refusal = MarketplaceErrors.CredentialsRejected };
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        await using (var read = fixture.CreateContext(shop))
+            Assert.Equal(Now, (await read.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
+
+        store.Calls = 0;
+        await using (var db = JobContext())
+        {
+            var sync = Sync(db, store, new Bus());
+            Assert.DoesNotContain(shop.TenantId.Value, await sync.ShopsAsync(CancellationToken.None));
+            await sync.RunAsync(shop.TenantId.Value, CancellationToken.None);
+        }
+        Assert.Equal(0, store.Calls);
+
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            (await owner.OrderTrackingSettings.SingleAsync()).ConnectionRestored();
+            await owner.SaveChangesAsync();
+        }
+        await using (var db = JobContext())
+            Assert.Contains(shop.TenantId.Value, await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None));
+    }
+
+    /// <summary>ikas not answering is not a refusal: the next turn simply tries again.</summary>
+    [RequiresDockerFact]
+    public async Task IkasNotAnswering_LeavesTheSyncOn()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        store.Refusal = MarketplaceErrors.Unavailable;
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using (var read = fixture.CreateContext(shop))
+            Assert.Null((await read.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
+        await using (var db = JobContext())
+            Assert.Contains(shop.TenantId.Value, await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None));
     }
 
     /// <summary>A turn left alone moves the checkpoint to its own start.</summary>
@@ -217,8 +305,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
 
         await using (var db = JobContext())
-            await Sync(db, store, new Bus())
-                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         Assert.Equal(Now, (await read.OrderTrackingSettings.SingleAsync()).OrdersCheckedUntil);
@@ -235,7 +322,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         store.Orders.Add(WebOrder("old", Now.AddDays(-45)));
 
         await using (var db = JobContext())
-            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var orders = await read.TrackedOrders.Include(o => o.Lines).OrderBy(o => o.Number).ToListAsync();
@@ -267,8 +354,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
 
         await using (var db = JobContext())
-            await Sync(db, store, new Bus())
-                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var mappings = await read.VariantFieldMappings.ToListAsync();
@@ -310,8 +396,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         );
 
         await using (var db = JobContext())
-            await Sync(db, store, new Bus())
-                .RunAsync(shop.TenantId!.Value, refreshCatalog: false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var names = await read.VariantFieldMappings.Select(m => m.VariantTypeName).ToListAsync();
@@ -329,7 +414,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
         await using (var db = JobContext())
-            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int orderId,
             lineId,
@@ -350,7 +435,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         store.Orders[0] = WebOrder("a", Now.AddDays(-2), size: "70 cm", tracking: "815962074690");
         await using (var db = JobContext())
-            await Sync(db, store, bus).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
+            await Sync(db, store, bus).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var updated = await read.TrackedOrders.Include(o => o.Lines).SingleAsync();
@@ -382,13 +467,43 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         store.Orders.Add(order with { Lines = [line] });
 
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var steps = await read.TrackedOrders.Include(o => o.Events).SelectMany(o => o.Events).ToListAsync();
         Assert.Equal([TrackedOrderEventKind.Created], steps.Select(e => e.Kind));
+    }
+
+    /// <summary>
+    /// A variant type filed under another column refiles the orders already here, but the web shop changed none of them:
+    /// the same version read again moves the value and writes no "updated in the web shop" step.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AVariantTypeFiledAnew_RefilesTheOrder_WithoutAWebShopStep()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-2), updatedAt: Now.AddDays(-2)));
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            (await owner.VariantFieldMappings.SingleAsync(m => m.VariantTypeName == "Zincir Uzunluğu")).MapTo(
+                LineField.Figure
+            );
+            (await owner.OrderTrackingSettings.SingleAsync()).RereadOrders();
+            await owner.SaveChangesAsync();
+        }
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var order = await read.TrackedOrders.Include(o => o.Lines).Include(o => o.Events).SingleAsync();
+        Assert.Equal(("60 cm", null), (order.Lines.Single().Figure, order.Lines.Single().Size));
+        Assert.Equal([TrackedOrderEventKind.Created], order.Events.Select(e => e.Kind));
     }
 
     /// <summary>
@@ -419,9 +534,9 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         );
 
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var steps = await read.TrackedOrders.SelectMany(o => o.Events).ToListAsync();
@@ -437,7 +552,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
         await using (var db = JobContext())
-            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var write = fixture.CreateContext(shop);
         var product = await write.OrderCatalogProducts.SingleAsync();
@@ -489,7 +604,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var write = fixture.CreateContext(shop);
         var product = await write.OrderCatalogProducts.SingleAsync();
@@ -543,7 +658,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int orderId;
         await using (var write = fixture.CreateContext(shop))
@@ -563,8 +678,13 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         {
             Variants = [new IkasVariantType("Zincir Uzunluğu", ["40 cm", "60 cm", "70 cm"])],
         };
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
+            await owner.SaveChangesAsync();
+        }
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, true, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var edit = fixture.CreateContext(shop);
         var line = (await edit.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId)).Lines.Single();
@@ -579,6 +699,66 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.True(kept.IsSuccess);
         Assert.True(moved.IsFailure);
         Assert.Contains("Lines[0].Size", moved.Error.ValidationErrors!.Keys);
+    }
+
+    /// <summary>
+    /// The web shop renames the product after a typed order was taken: fixing the order's address keeps the piece as it
+    /// was taken, and the history names only the address.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AProductRenamedSince_LeavesAnEditedTypedOrderAsItWasTaken()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        int orderId;
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var product = await write.OrderCatalogProducts.SingleAsync();
+            var created = await new CreateTrackedOrderCommandHandler(
+                write,
+                shop,
+                new Bus(),
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(Typed(product.Id, null, "50 cm"), CancellationToken.None);
+            orderId = created.Value;
+        }
+
+        store.Products[0] = store.Products[0] with { Name = "Aile Kolyesi Yeni", MainImageId = "img-2" };
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
+            await owner.SaveChangesAsync();
+        }
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using (var edit = fixture.CreateContext(shop))
+        {
+            var line = (
+                await edit.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId)
+            ).Lines.Single();
+            var edited = await new UpdateTrackedOrderCommandHandler(
+                edit,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(Changed(orderId, Typed(line.CatalogProductId!.Value, line.Id, "50 cm")), default);
+            Assert.True(edited.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var order = await read
+            .TrackedOrders.Include(o => o.Lines)
+            .Include(o => o.Events)
+            .SingleAsync(o => o.Id == orderId);
+        Assert.Equal(
+            ("Aile Kolyesi ( 3 harfli )", "img-1"),
+            (order.Lines.Single().ProductName, order.Lines.Single().ImageId)
+        );
+        Assert.Equal("Address", order.Events.Single(e => e.Kind == TrackedOrderEventKind.Edited).Detail);
     }
 
     private static CreateTrackedOrderCommand Typed(int productId, int? lineId, string size) =>
@@ -627,7 +807,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ConnectedShopAsync();
         await using (var db = JobContext())
-            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var write = fixture.CreateContext(shop);
         var product = await write.OrderCatalogProducts.SingleAsync();
@@ -659,7 +839,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ConnectedShopAsync();
         await using (var db = JobContext())
-            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, true, CancellationToken.None);
+            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var handler = new GetOrderCatalogQueryHandler(read);
@@ -687,7 +867,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         var other = FakeCurrentUser.AShop();
         await using var read = fixture.CreateContext(other);
@@ -707,7 +887,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
         await using (var db = JobContext())
-            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         var handler = new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now));
@@ -739,7 +919,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         await using (var db = JobContext())
             await Sync(db, store, new Bus(), TenantModules.Marketplace)
-                .RunAsync(shop.TenantId!.Value, false, CancellationToken.None);
+                .RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
         Assert.Empty(await read.TrackedOrders.ToListAsync());

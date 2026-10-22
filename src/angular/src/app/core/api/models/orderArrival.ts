@@ -8,4 +8,6 @@
 
 export interface OrderArrival {
   orderId: number;
+  /** @nullable */
+  enteredBy: number | null;
 }

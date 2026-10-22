@@ -476,7 +476,7 @@
   "Notification.NotFound": "{0} ID'li bildirim bulunamadı.",
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
   "Subscription.Module.CoreNotEnabled": "Bu ekran aboneliğinizde yer almıyor.",
-  "Validation.SubscriptionPlan.Modules.NoProductArea": "Plan en az bir alan açmalı: Temel (her şey) veya Pazar Yeri (ikas).",
+  "Validation.SubscriptionPlan.Modules.NoProductArea": "Plan en az bir alan açmalı: Temel (her şey), Pazar Yeri (ikas) veya Sipariş Takip.",
   "PropertyName.Modules": "Modüller",
   "PropertyName.ProductLimit": "Ürün limiti",
   "Marketplace.Access.ModuleNotEnabled": "Pazar Yeri Siparişleri bu işletmenin abonelik planında etkin değil.",

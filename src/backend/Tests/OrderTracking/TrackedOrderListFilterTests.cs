@@ -85,7 +85,12 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         // Every name holds "Altın Kaplama", as the web shop's do: a search for it must find no order.
-        var tasmaKolye = Product("Harfli Tasma Kolye - 14 Ayar Altın Kaplama", kolye.Id, [tasma.Id], CatalogFulfilment.Stock);
+        var tasmaKolye = Product(
+            "Harfli Tasma Kolye - 14 Ayar Altın Kaplama",
+            kolye.Id,
+            [tasma.Id],
+            CatalogFulfilment.Stock
+        );
         var aileKolye = Product("Aile Kolyesi - 14 Ayar Altın Kaplama", kolye.Id, [aile.Id], CatalogFulfilment.Drawing);
         var bracelet = Product("Harfli Bileklik - 14 Ayar Altın Kaplama", bileklik.Id, [], CatalogFulfilment.Stock);
         db.OrderCatalogProducts.AddRange(tasmaKolye, aileKolye, bracelet);
@@ -97,7 +102,17 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         );
         await db.SaveChangesAsync();
 
-        return new Shop(user, kolye.Id, bileklik.Id, tasma.Id, aile.Id, tasmaKolye.Id, aileKolye.Id, bracelet.Id, workshop.Id);
+        return new Shop(
+            user,
+            kolye.Id,
+            bileklik.Id,
+            tasma.Id,
+            aile.Id,
+            tasmaKolye.Id,
+            aileKolye.Id,
+            bracelet.Id,
+            workshop.Id
+        );
     }
 
     private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(Shop shop, GetTrackedOrdersQuery query)
@@ -114,6 +129,38 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     /// <summary>The numbers of the orders found, in order: "1,2" — "" for none.</summary>
     private async Task<string> NumbersAsync(Shop shop, GetTrackedOrdersQuery query) =>
         string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number).Order());
+
+    /// <summary>
+    /// A row names the stage its order waits on: the least advanced piece's. The necklace at the workshop does not hide a
+    /// bracelet with no stage yet — the row says "no stage" until both are at the workshop.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheRowsStage_IsItsLeastAdvancedPiece()
+    {
+        var shop = await ShopAsync();
+
+        async Task StageAsync(Func<IEnumerable<TrackedOrderLine>, TrackedOrderLine> pick)
+        {
+            await using var db = fixture.CreateContext(shop.User);
+            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
+            Assert.True(
+                order.SetLineStage(pick(order.Lines.OrderBy(l => l.Id)).Id, shop.Workshop, "Atölyede", Now).IsSuccess
+            );
+            await db.SaveChangesAsync();
+        }
+
+        await StageAsync(lines => lines.First());
+        Assert.Equal(
+            new TrackedOrderStageDto(null, false),
+            (await ListAsync(shop, new())).Single(o => o.Number == 1).Stage
+        );
+
+        await StageAsync(lines => lines.Last());
+        Assert.Equal(
+            new TrackedOrderStageDto("Atölyede", false),
+            (await ListAsync(shop, new())).Single(o => o.Number == 1).Stage
+        );
+    }
 
     /// <summary>"Bileklikteki NKC'yi getirme" — the other way round: letters on the necklace do not bring the bracelet.</summary>
     [RequiresDockerFact]
@@ -183,13 +230,22 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         }
 
         Assert.Equal("3,4", await NumbersAsync(shop, new() { SearchTerm = "nkc" }));
-        Assert.Equal("4", await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Personalization }));
+        Assert.Equal(
+            "4",
+            await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Personalization })
+        );
         Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Customer }));
         Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3" }));
         Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Number }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Personalization }));
+        Assert.Equal(
+            "",
+            await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Personalization })
+        );
         Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "0532 111" }));
-        Assert.Equal("1,2,3,4", await NumbersAsync(shop, new() { SearchTerm = "0532 111", SearchIn = OrderSearchScope.Phone }));
+        Assert.Equal(
+            "1,2,3,4",
+            await NumbersAsync(shop, new() { SearchTerm = "0532 111", SearchIn = OrderSearchScope.Phone })
+        );
     }
 
     /// <summary>The parcel's province and district, as the sheet's "ALICI İL" and "ALICI İLÇE" columns narrow it.</summary>
@@ -211,7 +267,18 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal("1,2,4", await NumbersAsync(shop, new() { City = "İstanbul" }));
         Assert.Equal("4", await NumbersAsync(shop, new() { City = "İstanbul", District = "Beylikdüzü" }));
         Assert.Equal("", await NumbersAsync(shop, new() { City = "Ankara", District = "Beylikdüzü" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { City = "Ankara", SearchTerm = "a", ProductKindId = shop.Kolye }));
+        Assert.Equal(
+            "3",
+            await NumbersAsync(
+                shop,
+                new()
+                {
+                    City = "Ankara",
+                    SearchTerm = "a",
+                    ProductKindId = shop.Kolye,
+                }
+            )
+        );
         // The box never looks at the place — a filter does: "Ordu" or "Adana" would otherwise answer for every name
         // that holds it.
         Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "keçiören" }));
@@ -227,9 +294,18 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     {
         var shop = await ShopAsync();
 
-        Assert.Equal("1", await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Stock }));
-        Assert.Equal("2", await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Drawing }));
-        Assert.Equal("", await NumbersAsync(shop, new() { ProductKindId = shop.Bileklik, Fulfilment = CatalogFulfilment.Drawing }));
+        Assert.Equal(
+            "1",
+            await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Stock })
+        );
+        Assert.Equal(
+            "2",
+            await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Drawing })
+        );
+        Assert.Equal(
+            "",
+            await NumbersAsync(shop, new() { ProductKindId = shop.Bileklik, Fulfilment = CatalogFulfilment.Drawing })
+        );
         Assert.Equal("1", await NumbersAsync(shop, new() { ProductGroupId = shop.Tasma }));
         Assert.Equal("2", await NumbersAsync(shop, new() { ProductGroupId = shop.Aile }));
     }

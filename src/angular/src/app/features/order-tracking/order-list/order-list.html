@@ -60,6 +60,24 @@
     </ng-template>
   </app-page-header>
 
+  <!-- Said where the orders are read, not only in the settings: the web orders stop, and the list must not look
+       merely quiet. Reconnecting is the owner's. -->
+  @if (connectionRefused()) {
+    <p-message severity="error" class="w-full">
+      <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>{{ t('orderTracking.list.connectionRefused') }}</span>
+        @if (isOwner()) {
+          <a
+            routerLink="/order-tracking/settings"
+            [queryParams]="{ tab: 'sync' }"
+            class="font-medium underline"
+            >{{ t('orderTracking.list.reconnect') }}</a
+          >
+        }
+      </span>
+    </p-message>
+  }
+
   <!-- The bar stays in reach while the panel is folded: the search and the tabs beside it, in the header's
        line on a wide card (`barWide`), on a line of their own below it. On a desk Enter — or the icon at the
        box's end — sends the search to a tab of its own and this list lets go of it: the shop's Alt+Tab between
@@ -92,7 +110,8 @@
           </p-inputicon>
         }
       </p-iconfield>
-      <!-- On a phone the card's padding leaves 311 px: the four tabs fit it a step smaller, not on two lines. -->
+      <!-- On a phone the card's padding leaves 311 px: the four tabs fit it a step smaller, not on two lines —
+           and a phone keeps the desk's size, so the desk has the same step. -->
       <div class="-mx-1 overflow-x-auto px-1">
         <p-selectbutton
           [options]="viewOptions()"
@@ -100,7 +119,7 @@
           optionValue="value"
           [allowEmpty]="false"
           [(ngModel)]="view"
-          [size]="nav.isMobile() ? 'small' : undefined"
+          size="small"
           [attr.aria-label]="t('orderTracking.list.views')"
           [pt]="{
             pcToggleButton: { root: { class: 'whitespace-nowrap' } },
@@ -317,13 +336,13 @@
   </ng-template>
 
   <ng-template #delay let-order>
-    @if (order.status === 'Open' && order.delayDays > 0) {
+    @if (order.status === 'Open' && order.delayDays; as days) {
       <span
         class="whitespace-nowrap tabular-nums"
-        [class.text-accent-error]="order.delayDays > lateAfterDays"
-        [class.font-semibold]="order.delayDays > lateAfterDays"
+        [class.text-accent-error]="days > lateAfterDays"
+        [class.font-semibold]="days > lateAfterDays"
       >
-        {{ t('orderTracking.list.days', { count: order.delayDays }) }}
+        {{ t('orderTracking.list.days', { count: days }) }}
       </span>
     }
   </ng-template>
@@ -466,11 +485,11 @@
                 <span class="sr-only">{{ t('common.viewDetails') }}</span>
               </a>
               @if (order.externalOrderNumber) {
-                <div class="text-muted-color text-xs">
+                <div class="text-muted-color text-sm">
                   {{ t('orderTracking.channel.Web') }} {{ order.externalOrderNumber }}
                 </div>
               } @else {
-                <div class="text-muted-color text-xs">
+                <div class="text-muted-color text-sm">
                   {{ t('orderTracking.channel.' + order.channel) }}
                 </div>
               }
@@ -510,10 +529,9 @@
                       [value]="
                         t('orderTracking.list.orderCount', { count: order.customerOrderCount })
                       "
-                      [pTooltip]="
+                      [attr.aria-label]="
                         t('orderTracking.list.orderCountHint', { count: order.customerOrderCount })
                       "
-                      tooltipPosition="bottom"
                       severity="info"
                     />
                   }
@@ -541,7 +559,7 @@
                   @if (line?.personalization) {
                     <div class="truncate font-semibold">{{ line.personalization }}</div>
                   }
-                  <div class="text-muted-color truncate text-xs">
+                  <div class="text-muted-color truncate text-sm">
                     {{ attributesOf(line) }}
                   </div>
                 </div>
@@ -557,7 +575,7 @@
                 />
               }
               @if (line?.fulfilment) {
-                <div class="text-muted-color mt-1 text-xs">
+                <div class="text-muted-color mt-1 text-sm">
                   {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
                 </div>
               }
@@ -565,7 +583,7 @@
             <td class="text-right whitespace-nowrap tabular-nums">
               {{ order.total | currency: 'TRY' : 'symbol-narrow' }}
               @if (order.paymentMethod) {
-                <div class="text-muted-color text-xs">
+                <div class="text-muted-color text-sm">
                   {{ t('orderTracking.payment.' + order.paymentMethod) }}
                 </div>
               }

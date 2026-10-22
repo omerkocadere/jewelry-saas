@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Closures;
 using KuyumSmart.Application.OrderTracking.Places;
@@ -68,7 +67,8 @@ public static class IkasOrderTranslator
                 order.ShippedAt,
                 order.DeliveredAt
             ),
-            order.CancelledAt
+            order.CancelledAt,
+            order.UpdatedAt
         );
     }
 

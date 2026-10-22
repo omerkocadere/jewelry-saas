@@ -13,4 +13,6 @@ export interface OrderTrackingStatusDto {
   ordersCheckedUntil: string | null;
   /** @nullable */
   catalogSyncedAt: string | null;
+  /** @nullable */
+  connectionRefusedAt: string | null;
 }

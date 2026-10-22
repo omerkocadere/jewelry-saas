@@ -30,8 +30,14 @@ public sealed record TrackedOrderLineDto(
     IReadOnlyList<LineOption> ExtraOptions
 );
 
+/// <summary>The stage an open order waits on: its least advanced piece's.</summary>
+/// <param name="Name">Null when a piece has no stage yet — that piece is the least advanced.</param>
+/// <param name="IsReadyToShip">Every piece is ready: the order waits only for the carrier.</param>
+public sealed record TrackedOrderStageDto(string? Name, bool IsReadyToShip);
+
 /// <summary>An order as the list shows it.</summary>
-/// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here.</param>
+/// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
+/// <param name="Stage">The stage it waits on; null once it has left, or with no pieces.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -53,7 +59,8 @@ public sealed record TrackedOrderListItemDto(
     string? Note,
     string? TrackingNumber,
     string? TrackingLink,
-    int DelayDays,
+    int? DelayDays,
+    TrackedOrderStageDto? Stage,
     IReadOnlyList<TrackedOrderLineDto> Lines
 );
 
@@ -116,11 +123,13 @@ public sealed record VariantMappingDto(int Id, string VariantTypeName, LineField
 
 /// <summary>Where the sync stands.</summary>
 /// <param name="IsConnected">The shop's ikas store is connected — the sync and the catalogue need it.</param>
+/// <param name="ConnectionRefusedAt">When ikas refused the connection; the sync waits for the store to be connected again.</param>
 public sealed record OrderTrackingStatusDto(
     bool IsConnected,
     DateOnly ImportFrom,
     DateTimeOffset? OrdersCheckedUntil,
-    DateTimeOffset? CatalogSyncedAt
+    DateTimeOffset? CatalogSyncedAt,
+    DateTimeOffset? ConnectionRefusedAt
 );
 
 /// <summary>Everything the panel's forms and its settings screen choose from, in one read.</summary>

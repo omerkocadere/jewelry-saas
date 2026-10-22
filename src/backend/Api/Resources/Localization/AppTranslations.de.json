@@ -476,7 +476,7 @@
   "Notification.NotFound": "Die Benachrichtigung mit der ID {0} wurde nicht gefunden.",
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
   "Subscription.Module.CoreNotEnabled": "Diese Ansicht ist nicht Teil Ihres Abonnementplans.",
-  "Validation.SubscriptionPlan.Modules.NoProductArea": "Ein Plan muss mindestens einen Bereich öffnen: Basis (alles) oder Marktplatz (ikas).",
+  "Validation.SubscriptionPlan.Modules.NoProductArea": "Ein Plan muss mindestens einen Bereich öffnen: Basis (alles), Marktplatz (ikas) oder Auftragsverfolgung.",
   "PropertyName.Modules": "Module",
   "PropertyName.ProductLimit": "Produktlimit",
   "Marketplace.Access.ModuleNotEnabled": "Marktplatz-Bestellungen sind im Abonnementplan dieses Mandanten nicht aktiviert.",

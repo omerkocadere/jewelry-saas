@@ -95,12 +95,8 @@ internal sealed class TrackedOrderReadModel
             order.TrackingNumber,
             order.TrackingLink,
             DelayDays(order, _today),
-            [
-                .. order
-                    .Lines.OrderBy(l => Rank(matching, l.Id))
-                    .ThenBy(l => l.Id)
-                    .Select(Line),
-            ]
+            WaitingStage(order),
+            [.. order.Lines.OrderBy(l => Rank(matching, l.Id)).ThenBy(l => l.Id).Select(Line)]
         );
 
     public TrackedOrderLineDto Line(TrackedOrderLine line)
@@ -132,6 +128,30 @@ internal sealed class TrackedOrderReadModel
         );
     }
 
+    /// <summary>
+    /// The stage an open order waits on: its least advanced piece's — one with no stage yet before any, then the stages
+    /// not ready before the ready ones, each in the shop's order of them.
+    /// </summary>
+    private TrackedOrderStageDto? WaitingStage(TrackedOrder order)
+    {
+        if (order.Status != TrackedOrderStatus.Open || order.Lines.Count == 0)
+            return null;
+
+        var stages = order
+            .Lines.Select(l => l.ProductionStageId is { } id ? _stages.GetValueOrDefault(id) : null)
+            .ToList();
+        if (stages.Exists(s => s is null))
+            return new TrackedOrderStageDto(null, false);
+
+        var least = stages
+            .OfType<ProductionStage>()
+            .OrderBy(s => s.IsReadyToShip)
+            .ThenBy(s => s.SortOrder)
+            .ThenBy(s => s.Id)
+            .First();
+        return new TrackedOrderStageDto(least.Name, least.IsReadyToShip);
+    }
+
     /// <summary>The letters' piece, then the filter's other pieces, then the rest.</summary>
     private static int Rank(IReadOnlyDictionary<int, bool>? matching, int lineId)
     {
@@ -143,15 +163,20 @@ internal sealed class TrackedOrderReadModel
     /// <summary>
     /// Shop days the order has waited to go: from the day it was due to leave — the day it was placed, or the ship-after
     /// day the customer asked for when that is later — to the day it left (shipped, cancelled or delivered), and to today
-    /// while it is still here. Never below zero, so an order asked to wait reads 0 until its day comes.
+    /// while it is still here. Never below zero, so an order asked to wait reads 0 until its day comes. Null for an order
+    /// that left on a day the web shop did not say — cancelled at the door, or shipped with no parcel number: it is not
+    /// still waiting, and today is not its day.
     /// </summary>
-    internal static int DelayDays(TrackedOrder order, DateOnly today)
+    internal static int? DelayDays(TrackedOrder order, DateOnly today)
     {
         var due = DateOnly.FromDateTime(order.OrderedAt.AtShop().DateTime);
         if (order.SpecialShipDate is { } shipAfter && shipAfter > due)
             due = shipAfter;
 
         var left = order.ShippedAt ?? order.CancelledAt ?? order.DeliveredAt;
+        if (left is null && order.Status != TrackedOrderStatus.Open)
+            return null;
+
         var to = left is { } at ? DateOnly.FromDateTime(at.AtShop().DateTime) : today;
         return Math.Max(0, to.DayNumber - due.DayNumber);
     }

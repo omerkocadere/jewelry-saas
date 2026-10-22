@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { OrderKind, TrackedOrderListItemDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -120,9 +120,13 @@ export class OrderTermsPanel {
     }),
   });
 
-  private readonly saving = signal(false);
+  /**
+   * A change to the order's terms is on its way — from these controls or the notes beside them. Both send
+   * all five values (`termsBody`), so neither sends again until the other's has landed and been read back.
+   */
+  readonly saving = model(false);
 
-  /** A cancelled order is closed to change; every other waits for its own save to be read back. */
+  /** A cancelled order is closed to change; every other waits for the last save to be read back. */
   protected readonly locked = computed(
     () => this.order().status === 'Cancelled' || this.saving() || this.busy(),
   );

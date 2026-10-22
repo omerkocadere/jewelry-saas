@@ -12,9 +12,14 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// <para><b>Two minutes</b>: a web order shows on the panel — and rings — within about two minutes of being placed, as
 /// the shop asked ("dakika dakika"). Each turn reads only what changed since the last, a call or two to ikas, well
 /// inside its budget of fifty calls in ten seconds per app.</para>
+/// <para><b>Its own queue</b> (<see cref="Queue"/>), served only by its own server (<c>HangfireServiceExtensions</c>): an
+/// AI render waiting for a worker never holds up a web order, and a server on older code — which serves only the
+/// default queue — never takes a job it cannot load. A shop whose last turn is still waiting for a worker gets no
+/// second one (<see cref="WaitingShopTurns"/>).</para>
 /// <para><b>One turn per shop at a time</b>, under the shop's lock (<c>sp_getapplock</c> through Hangfire's storage): a
 /// turn still reading when the next is due — or the owner's "sync now" — leaves at once instead of bringing an order
-/// in twice. The database's unique index on ikas's order id is the second guard.</para>
+/// in twice. What the owner asked for is in the shop's settings, so the next turn does it. The database's unique index
+/// on ikas's order id is the second guard.</para>
 /// <para><b>Never retried by Hangfire</b>: the schedule is the retry, and a turn takes up where the last one stopped.
 /// Registered by its own type: Hangfire reads these attributes off the type it was handed.</para>
 /// </remarks>
@@ -26,19 +31,29 @@ public sealed class OrderTrackingSyncJob(
     ILogger<OrderTrackingSyncJob> logger
 ) : IOrderTrackingSyncScheduler
 {
+    /// <summary>The queue the sync's jobs go to, and the only one its server serves.</summary>
+    public const string Queue = "order-tracking";
+
+    /// <summary>
+    /// How many shops are read at once. A turn is a call or two to ikas and over in seconds, so two keep up with many
+    /// shops in two minutes — and one is left while the other waits on a slow ikas.
+    /// </summary>
+    public const int Workers = 2;
+
     public const string RecurringJobId = "order-tracking-sync";
 
     public const string Schedule = "*/2 * * * *";
 
-    /// <summary>Hands each shop with an ikas store and the panel its own turn.</summary>
+    /// <summary>Hands each shop with an ikas store and the panel its own turn, unless one is already waiting.</summary>
     public async Task DispatchAsync(CancellationToken cancellationToken)
     {
-        foreach (var tenantId in await sync.ShopsAsync(cancellationToken))
-            jobs.Enqueue<OrderTrackingSyncJob>(job => job.RunShopAsync(tenantId, false, CancellationToken.None));
+        var waiting = Waiting();
+        foreach (var tenantId in (await sync.ShopsAsync(cancellationToken)).Where(shop => !waiting.Contains(shop)))
+            Enqueue(tenantId);
     }
 
     /// <summary>One shop's turn, under the shop's lock — or nothing, if another turn holds it.</summary>
-    public async Task RunShopAsync(int tenantId, bool refreshCatalog, CancellationToken cancellationToken)
+    public async Task RunShopAsync(int tenantId, CancellationToken cancellationToken)
     {
         using var connection = storage.GetConnection();
 
@@ -57,10 +72,21 @@ public sealed class OrderTrackingSyncJob(
         }
 
         using (shopLock)
-            await sync.RunAsync(tenantId, refreshCatalog, cancellationToken);
+            await sync.RunAsync(tenantId, cancellationToken);
     }
 
-    /// <summary>A turn now, queued like a scheduled one — the owner's "sync now", or a changed mapping.</summary>
-    public void RunNow(int tenantId, bool refreshCatalog) =>
-        jobs.Enqueue<OrderTrackingSyncJob>(job => job.RunShopAsync(tenantId, refreshCatalog, CancellationToken.None));
+    /// <summary>
+    /// A turn now, queued like a scheduled one — the owner's "sync now", or a changed setting. A turn already waiting
+    /// for a worker will read the settings it was asked through, so none is added beside it.
+    /// </summary>
+    public void RunNow(int tenantId)
+    {
+        if (!Waiting().Contains(tenantId))
+            Enqueue(tenantId);
+    }
+
+    private HashSet<int> Waiting() => WaitingShopTurns.In<OrderTrackingSyncJob>(storage, Queue, nameof(RunShopAsync));
+
+    private void Enqueue(int tenantId) =>
+        jobs.Enqueue<OrderTrackingSyncJob>(Queue, job => job.RunShopAsync(tenantId, CancellationToken.None));
 }

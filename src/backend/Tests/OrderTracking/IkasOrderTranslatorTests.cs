@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -43,6 +42,7 @@ public class IkasOrderTranslatorTests
             "o-1",
             "1001",
             new DateTimeOffset(2026, 10, 7, 21, 0, 0, TimeSpan.Zero),
+            UpdatedAt: null,
             status,
             packageStatus,
             CancelledAt: null,

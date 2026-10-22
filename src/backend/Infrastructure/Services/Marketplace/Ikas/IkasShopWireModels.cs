@@ -47,6 +47,7 @@ internal sealed record WireTrackedOrder(
     string Id,
     string? OrderNumber,
     double? OrderedAt,
+    double? UpdatedAt,
     string? Status,
     string? OrderPackageStatus,
     double? CancelledAt,

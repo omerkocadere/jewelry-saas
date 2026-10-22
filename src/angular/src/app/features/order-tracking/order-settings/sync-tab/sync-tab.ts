@@ -47,6 +47,11 @@ import { DatePresets } from '../../date-presets';
         <p-message severity="warn" class="w-full">{{
           t('orderTracking.sync.notConnected')
         }}</p-message>
+      } @else if (status().connectionRefusedAt; as refusedAt) {
+        <!-- ikas refused the store's connection: the sync has stopped until it is connected again, below. -->
+        <p-message severity="error" class="w-full">{{
+          t('orderTracking.sync.refused', { date: refusedAt | date: 'dd.MM.yyyy HH:mm' })
+        }}</p-message>
       }
 
       <section class="flex flex-col gap-2">
@@ -94,7 +99,7 @@ import { DatePresets } from '../../date-presets';
           pButton
           type="button"
           class="self-start"
-          [disabled]="!status().isConnected || syncing()"
+          [disabled]="!status().isConnected || !!status().connectionRefusedAt || syncing()"
           (click)="syncNow()"
         >
           <i [class]="syncing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" aria-hidden="true"></i>
@@ -168,9 +173,18 @@ export class SyncTab {
   /** A year back — the server's limit (`SetOrderImportFromCommandValidator.MaxDaysBack`). */
   protected readonly earliest = subDays(new Date(), 366);
 
-  protected readonly importFrom = linkedSignal<Date | null>(() =>
-    parseDay(this.status().importFrom),
-  );
+  /**
+   * The stored day — a `computed`, so the setup read again with the same day (after a sync, or a save on
+   * another tab) is no change to what reads it. A source written as a function would be: a
+   * `linkedSignal` re-runs whenever a signal its source reads changes, whatever the source returns.
+   */
+  private readonly storedImportFrom = computed(() => this.status().importFrom);
+
+  /** The day picked, starting from the stored one — and starting over only when a new day is stored. */
+  protected readonly importFrom = linkedSignal<string, Date | null>({
+    source: this.storedImportFrom,
+    computation: (stored) => parseDay(stored),
+  });
   protected readonly importFromChanged = computed(() => {
     const picked = formatDay(this.importFrom());
     return !!picked && picked !== this.status().importFrom;

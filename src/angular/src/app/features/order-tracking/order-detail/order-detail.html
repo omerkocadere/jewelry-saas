@@ -136,9 +136,9 @@
               <dd class="tabular-nums">
                 {{ o.orderedAt | date: 'dd.MM.yyyy' }}
                 <span class="text-muted-color ms-1">{{ o.orderedAt | date: 'HH:mm' }}</span>
-                @if (o.status === 'Open' && o.delayDays > 0) {
+                @if (o.status === 'Open' && o.delayDays; as days) {
                   <span class="text-muted-color ms-1"
-                    >({{ t('orderTracking.list.days', { count: o.delayDays }) }})</span
+                    >({{ t('orderTracking.list.days', { count: days }) }})</span
                   >
                 }
               </dd>
@@ -212,11 +212,21 @@
           </dl>
 
           <!-- How the order is to be handled — always these three, changed where they are read. -->
-          <app-order-terms-panel [order]="o" [busy]="loading()" (saved)="saved()" />
+          <app-order-terms-panel
+            [order]="o"
+            [busy]="loading()"
+            [(saving)]="termsSaving"
+            (saved)="saved()"
+          />
         </section>
 
         <!-- ── Every note in one place, each named: the shop's two and the customer's two ── -->
-        <app-order-notes-panel [detail]="d" [busy]="loading()" (saved)="saved()" />
+        <app-order-notes-panel
+          [detail]="d"
+          [busy]="loading()"
+          [(saving)]="termsSaving"
+          (saved)="saved()"
+        />
 
         <!-- ── The pieces: the picture to make it from, the letters, and its stage ── -->
         <section class="flex flex-col gap-2" aria-labelledby="order-pieces">

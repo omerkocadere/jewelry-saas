@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { form } from '@angular/forms/signals';
 import type {
   CatalogFulfilment,
   CatalogProductDto,
@@ -26,7 +27,15 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, runBusy, TableState, TableStateDirective, ToastHelper } from '@core/ui';
 import { heldValue } from '@core/utils/resource-value';
-import { EmptyState, Explain, ImagePreview, InfiniteScrollFooter, LoadError } from '@shared/ui';
+import { SIGNAL_FORM } from '@shared/forms';
+import {
+  EmptyState,
+  Explain,
+  FilterPanel,
+  ImagePreview,
+  InfiniteScrollFooter,
+  LoadError,
+} from '@shared/ui';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { forkJoin, lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
@@ -79,6 +88,7 @@ type CatalogPatch = Partial<Pick<CatalogProductDto, 'kindId' | 'groupIds' | 'ful
     Checkbox,
     EmptyState,
     Explain,
+    FilterPanel,
     FloatLabel,
     FormsModule,
     IconField,
@@ -93,6 +103,7 @@ type CatalogPatch = Partial<Pick<CatalogProductDto, 'kindId' | 'groupIds' | 'ful
     ProgressBar,
     Select,
     SelectButton,
+    SIGNAL_FORM,
     Skeleton,
     TableModule,
     TableStateDirective,
@@ -198,9 +209,18 @@ export class CatalogTab {
 
   // ── the question ─────────────────────────────────────────────────────────
 
-  protected readonly search = signal('');
-  protected readonly kindFilter = signal<number | null>(null);
-  protected readonly view = signal<CatalogView>('all');
+  private static noFilters() {
+    return { search: '', kindId: null as number | null, view: 'all' as CatalogView };
+  }
+
+  /**
+   * The search, the kind and the work-list switch. "Only the missing ones" is a filter here, not a tab: it is
+   * counted on the panel's badge and "clear" lets go of it, since what it narrows to is the same products.
+   */
+  private readonly criteria = signal(CatalogTab.noFilters());
+
+  /** A filter form has no validators — the model *is* the criteria. */
+  protected readonly filterForm = form(this.criteria);
 
   protected readonly viewOptions = computed(() => [
     { value: 'all' as const, label: this.t('orderTracking.catalog.view.all') },
@@ -210,18 +230,17 @@ export class CatalogTab {
     },
   ]);
 
-  private readonly criteria = computed(() => ({
-    search: this.search().trim(),
-    kindId: this.kindFilter(),
-    missingOnly: this.view() === 'missing',
-  }));
-
   protected readonly failed = computed(() => this.table.viewFailed());
   /** A filter is on, so an empty list may only mean "nothing matches" — and can be cleared. */
   protected readonly filtered = computed(() => this.table.activeFilterCount() > 0);
 
   protected showMissing(): void {
-    this.view.set('missing');
+    this.criteria.update((criteria) => ({ ...criteria, view: 'missing' }));
+  }
+
+  /** The panel's refresh reads the rows again; the figures above them are asked with it. */
+  protected recount(): void {
+    this.countsTick.update((tick) => tick + 1);
   }
 
   // ── the rows ─────────────────────────────────────────────────────────────
@@ -229,10 +248,11 @@ export class CatalogTab {
   /**
    * What the shop has just changed on a row, drawn over the row as it was read: what is stored, since each change
    * is saved first. A page read afterwards brings the same values, so a scroll adding a screenful or a page turn
-   * leaves it be. It is dropped when the question changes, and for the rows a bulk apply has just rewritten.
+   * leaves it be. It is dropped when the question asked changes — not at each keystroke, which the table waits
+   * out — and for the rows a bulk apply has just rewritten.
    */
   private readonly edits = linkedSignal<unknown, ReadonlyMap<number, CatalogPatch>>({
-    source: this.criteria,
+    source: this.table.appliedCriteria,
     computation: () => new Map(),
   });
 
@@ -357,18 +377,14 @@ export class CatalogTab {
       .withInfiniteScroll(() => this.wide() === false)
       .connectSource({
         criteria: this.criteria,
-        clear: () => {
-          this.search.set('');
-          this.kindFilter.set(null);
-          this.view.set('all');
-        },
+        clear: () => this.criteria.set(CatalogTab.noFilters()),
         params: (f, page): GetOrderCatalogParams => ({
           ...page,
           SearchTerm: f.search,
           KindId: f.kindId,
           // Only what the shop still sells is ever "missing": a retired product needs no filing.
-          ActiveOnly: f.missingOnly ? true : undefined,
-          UnclassifiedOnly: f.missingOnly ? true : undefined,
+          ActiveOnly: f.view === 'missing' ? true : undefined,
+          UnclassifiedOnly: f.view === 'missing' ? true : undefined,
         }),
         // Suppressed: the tab draws its own failure, with a retry.
         fetch: (params) => this.api.getOrderCatalog(params, suppressErrors()),

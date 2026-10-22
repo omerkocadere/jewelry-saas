@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, model, output } from '@angular/core';
+import { Component, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -201,14 +201,21 @@ export class OrderShipmentDialog {
   readonly order = input.required<TrackedOrderDetailDto>();
   readonly saved = output<void>();
 
+  /**
+   * Each opening starts from the parcel as the order holds it — and only the opening: the order is read
+   * again after a change in the drawer behind (a stage, urgency), and a tracking number half typed stays.
+   */
   private readonly draft = linkedSignal({
-    source: () => ({ open: this.visible(), order: this.order() }),
-    computation: ({ order }) => ({
-      carrier: order.carrier ?? 'DHL eCommerce',
-      trackingNumber: order.order.trackingNumber ?? '',
-      shippedOn: order.shippedAt ? parseISO(order.shippedAt) : (null as Date | null),
-      deliveredOn: order.deliveredAt ? parseISO(order.deliveredAt) : (null as Date | null),
-    }),
+    source: this.visible,
+    computation: () => {
+      const order = untracked(this.order);
+      return {
+        carrier: order.carrier ?? 'DHL eCommerce',
+        trackingNumber: order.order.trackingNumber ?? '',
+        shippedOn: order.shippedAt ? parseISO(order.shippedAt) : (null as Date | null),
+        deliveredOn: order.deliveredAt ? parseISO(order.deliveredAt) : (null as Date | null),
+      };
+    },
   });
 
   protected readonly shipmentForm = form(

@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.OrderTracking.Common;
 
 namespace KuyumSmart.Infrastructure.Services;
 

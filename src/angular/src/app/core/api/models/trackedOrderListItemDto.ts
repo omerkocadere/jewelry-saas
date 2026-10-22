@@ -9,6 +9,7 @@ import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { TrackedOrderLineDto } from './trackedOrderLineDto';
+import type { TrackedOrderStageDto } from './trackedOrderStageDto';
 import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export interface TrackedOrderListItemDto {
@@ -38,6 +39,8 @@ export interface TrackedOrderListItemDto {
   trackingNumber: string | null;
   /** @nullable */
   trackingLink: string | null;
-  delayDays: number;
+  /** @nullable */
+  delayDays: number | null;
+  stage: null | TrackedOrderStageDto;
   lines: TrackedOrderLineDto[];
 }

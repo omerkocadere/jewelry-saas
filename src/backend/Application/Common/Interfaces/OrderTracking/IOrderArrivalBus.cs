@@ -1,9 +1,7 @@
 using System.Threading.Channels;
+using KuyumSmart.Application.OrderTracking.Common;
 
 namespace KuyumSmart.Application.Common.Interfaces.OrderTracking;
-
-/// <summary>A new order on the shop's panel — for the open pages to ring and refresh.</summary>
-public sealed record OrderArrival(int OrderId);
 
 /// <summary>
 /// In-process fan-out of new orders to every page a shop has open on the panel, keyed by the shop. Nothing is stored:

@@ -24,6 +24,7 @@ public sealed record OrderShipment(
 );
 
 /// <summary>An order as the web shop has it now — everything the shop does not decide itself.</summary>
+/// <param name="ChangedAt">When the web shop last changed it — which version of the order this is.</param>
 public sealed record ChannelOrder(
     string ExternalOrderId,
     string ExternalOrderNumber,
@@ -38,7 +39,8 @@ public sealed record ChannelOrder(
     int CustomerOrderCount,
     TrackedOrderStatus Status,
     OrderShipment Shipment,
-    DateTimeOffset? CancelledAt
+    DateTimeOffset? CancelledAt,
+    DateTimeOffset? ChangedAt
 );
 
 /// <summary>
@@ -136,6 +138,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    /// <summary>When the web shop last changed the order, as of the version taken. Null for one typed in the panel.</summary>
+    public DateTimeOffset? ChannelChangedAt { get; private set; }
+
     /// <summary>The customer's name, folded for the search.</summary>
     public string CustomerSearchKey { get; private set; } = string.Empty;
 
@@ -210,22 +215,27 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// says whether anything changed. The step it records names what the change was about (<see cref="ChannelParts"/>),
     /// never the old values: a customer's previous phone or address is not kept in the order's history.
     /// </summary>
+    /// <remarks>
+    /// The same version read again records no step even when the pieces now read differently: the shop filed a variant
+    /// type anew and the order was read again, but the web shop changed nothing, and its history says only what it did.
+    /// </remarks>
     public bool ApplyChannel(ChannelOrder source, DateTimeOffset now)
     {
         var before = Parts();
         var statusBefore = Status;
+        var sameVersion = source.ChangedAt is not null && source.ChangedAt == ChannelChangedAt;
         TakeChannel(source);
         var changed = ChangedSince(before);
         if (changed.Count == 0)
             return false;
 
         // A new status is its own step; whatever else came with it — the address, the pieces — is named beside it.
-        if (statusBefore != Status)
+        if (!sameVersion && statusBefore != Status)
         {
             Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
             changed.Remove("Parcel");
         }
-        if (changed.Count > 0)
+        if (!sameVersion && changed.Count > 0)
             Record(TrackedOrderEventKind.ChannelUpdated, string.Join(',', changed), now);
         RefreshSearchKey();
         return true;
@@ -374,6 +384,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         SetShipment(source.Shipment);
         Status = source.Status;
         CancelledAt = source.CancelledAt;
+        ChannelChangedAt = source.ChangedAt;
 
         // Lines are matched by the web shop's line id, so a line keeps the stage and the punta mark the shop gave it.
         var existing = Lines.Where(l => l.ExternalLineId is not null).ToDictionary(l => l.ExternalLineId!);

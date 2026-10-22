@@ -12,7 +12,7 @@
           }
           <app-explain key="orderTracking.help.ready" />
         </h3>
-        @if (missingCount() > 0 && view() !== 'missing') {
+        @if (missingCount() > 0 && filterForm.view().value() !== 'missing') {
           <button
             pButton
             type="button"
@@ -60,38 +60,46 @@
   }
 
   <!-- ── What to look at ── -->
-  <div class="flex flex-col gap-2 @xl:flex-row @xl:items-center">
-    <p-iconfield class="@xl:w-72">
-      <p-inputicon class="pi pi-search" />
-      <input
-        pInputText
-        type="search"
-        fluid
-        [(ngModel)]="search"
-        [placeholder]="t('orderTracking.picker.searchPlaceholder')"
-        [attr.aria-label]="t('orderTracking.picker.searchPlaceholder')"
+  <!-- The search and the work-list switch stay on screen while the panel is folded — the switch is how the
+       owner gets to what is left; the kind opens from the panel's header. Two controls, so the bar takes the
+       header's line only on a wide card. Nothing scrolls sideways at 375 px: the two short options fit. -->
+  <app-filter-panel barInline barWide (refreshed)="recount()">
+    <div filterBar class="flex flex-col gap-2 md:flex-row md:items-center">
+      <p-iconfield class="md:w-72">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.search"
+          [placeholder]="t('orderTracking.picker.searchPlaceholder')"
+          [attr.aria-label]="t('orderTracking.picker.searchPlaceholder')"
+        />
+      </p-iconfield>
+      <p-selectbutton
+        [formField]="filterForm.view"
+        [options]="viewOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [attr.aria-label]="t('orderTracking.catalog.viewLabel')"
+        [pt]="{ pcToggleButton: { root: { class: 'whitespace-nowrap' } } }"
       />
-    </p-iconfield>
-    <p-select
-      [(ngModel)]="kindFilter"
-      [options]="kinds()"
-      optionLabel="name"
-      optionValue="id"
-      [placeholder]="t('orderTracking.field.productKind')"
-      [ariaLabel]="t('orderTracking.field.productKind')"
-      [showClear]="true"
-      class="@xl:w-56"
-    />
-    <p-selectbutton
-      [(ngModel)]="view"
-      [options]="viewOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [allowEmpty]="false"
-      size="small"
-      [attr.aria-label]="t('orderTracking.catalog.viewLabel')"
-    />
-  </div>
+    </div>
+
+    <form [formRoot]="filterForm" class="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+      <p-select
+        [formField]="filterForm.kindId"
+        [options]="kinds()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('orderTracking.field.productKind')"
+        [ariaLabel]="t('orderTracking.field.productKind')"
+        [showClear]="true"
+        class="sm:w-56"
+      />
+    </form>
+  </app-filter-panel>
 
   <!-- ── The products ── -->
   @if (failed()) {
@@ -137,7 +145,7 @@
       [paginator]="true"
       [(rows)]="table.pageSize"
       [(first)]="table.first"
-      [rowsPerPageOptions]="[25, 50, 100]"
+      [rowsPerPageOptions]="[25, 50]"
       [showCurrentPageReport]="true"
       [currentPageReportTemplate]="t('common.pageReport')"
       [totalRecords]="table.totalCount()"
@@ -255,7 +263,7 @@
               [ngTemplateOutletContext]="{ $implicit: product, floating: true }"
             />
             <div class="flex flex-col gap-1">
-              <span class="text-muted-color text-xs">
+              <span class="text-muted-color text-sm">
                 {{ t('orderTracking.catalog.col.fulfilment') }}
               </span>
               <ng-container
@@ -372,7 +380,7 @@
       <label [for]="'ot-pick-' + product.id" class="cursor-pointer font-medium">
         {{ product.name }}
       </label>
-      <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+      <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
         @if (!product.isActive) {
           <p-tag [value]="t('orderTracking.catalog.retired')" severity="secondary" />
         } @else if (missing(product); as lack) {
@@ -388,7 +396,7 @@
         }
       </span>
       @if (variantNames(product); as names) {
-        <span class="text-muted-color text-xs">{{ names }}</span>
+        <span class="text-muted-color text-sm">{{ names }}</span>
       }
     </div>
   </div>

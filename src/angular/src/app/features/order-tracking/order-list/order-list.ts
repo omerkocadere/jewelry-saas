@@ -36,12 +36,12 @@ import { Card } from 'primeng/card';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { Tooltip } from 'primeng/tooltip';
 import { OrderDetail } from '../order-detail/order-detail';
 import { FULFILMENTS, ORDER_CHANNELS, ORDER_KINDS, statusSeverity } from '../order-labels';
 import { OrderProductFilter } from './product-filter/product-filter';
@@ -129,6 +129,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     InputIcon,
     InputText,
     LoadError,
+    Message,
     NgTemplateOutlet,
     OrderDetail,
     OrderProductFilter,
@@ -142,7 +143,6 @@ const ARRIVAL_REFRESH_MS = 1_000;
     TableStateDirective,
     Tag,
     ToggleSwitch,
-    Tooltip,
   ],
   providers: [TableState],
   templateUrl: './order-list.html',
@@ -166,6 +166,9 @@ export class OrderList {
 
   private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
   private readonly setup = valueOr(this.setupResource, null);
+
+  /** ikas refused the store's connection: the web orders have stopped coming until it is connected again. */
+  protected readonly connectionRefused = computed(() => !!this.setup()?.status.connectionRefusedAt);
 
   protected readonly kindOptions = computed(() => this.setup()?.kinds ?? []);
   protected readonly groupOptions = computed(() => {
@@ -387,7 +390,7 @@ export class OrderList {
   private question(f: Partial<Filters>): Omit<ExportTrackedOrdersParams, 'Format'> {
     return {
       Statuses: STATUSES_OF[this.view()],
-      SearchTerm: f.search?.trim() || undefined,
+      SearchTerm: f.search,
       SearchIn: this.searchedIn(f.search),
       Channel: f.channel ?? undefined,
       Kind: f.orderKind ?? undefined,
@@ -492,15 +495,13 @@ export class OrderList {
       : '';
   }
 
-  /** The stage the order waits on: the least advanced of its pieces. */
+  /** The stage the order waits on — its least advanced piece's, which the server picks — as a tag says it. */
   protected stageOf(order: TrackedOrderListItemDto): { label: string; ready: boolean } | null {
-    if (order.status !== 'Open' || order.lines.length === 0) return null;
-    if (order.lines.every((line) => line.isReadyToShip))
-      return { label: order.lines[0].stageName ?? '', ready: true };
-    const waiting = order.lines.find((line) => !line.isReadyToShip);
+    const stage = order.stage;
+    if (!stage) return null;
     return {
-      label: waiting?.stageName ?? this.t('orderTracking.list.withoutStage'),
-      ready: false,
+      label: stage.name ?? this.t('orderTracking.list.withoutStage'),
+      ready: stage.isReadyToShip,
     };
   }
 

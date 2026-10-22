@@ -1,14 +1,18 @@
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import type { ProductGroupDto, ProductKindDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, runBusy } from '@core/ui';
-import { lastValueFrom, type Observable } from 'rxjs';
+import { ConfirmDialogHelper } from '@core/ui';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AutoFocus } from 'primeng/autofocus';
 import { ButtonDirective } from 'primeng/button';
 import { Chip } from 'primeng/chip';
 import { InputText } from 'primeng/inputtext';
 import { Popover } from 'primeng/popover';
+
+/** The longest name a kind or a group takes — `OrderProductKind.NameMaxLength`, `OrderProductGroup.NameMaxLength`. */
+const NAME_MAX = 100;
 
 /** What the popover is typing: a name already there (`item`), a new group of `kind`, or a new kind. */
 interface Editing {
@@ -24,7 +28,7 @@ interface Editing {
  */
 @Component({
   selector: 'app-kinds-tab',
-  imports: [AutoFocus, ButtonDirective, Chip, InputText, Popover],
+  imports: [AutoFocus, ButtonDirective, Chip, InputText, Popover, SIGNAL_FORM],
   template: `
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -93,17 +97,19 @@ interface Editing {
 
     <p-popover #editor (onShow)="shown.set(true)" (onHide)="shown.set(false)">
       @if (editing(); as editing) {
-        <form class="flex w-64 flex-col gap-3" (submit)="$event.preventDefault(); save(box)">
-          <label class="text-sm font-medium" for="ot-kind-name">{{ title() }}</label>
-          <input
-            #box
-            pInputText
-            id="ot-kind-name"
-            class="w-full"
-            autocomplete="off"
-            [value]="editing.item?.name ?? ''"
-            [pAutoFocus]="true"
-          />
+        <form class="flex w-64 flex-col gap-3" [formRoot]="nameForm">
+          <div class="flex flex-col gap-1">
+            <label class="text-sm font-medium" for="ot-kind-name">{{ title() }}</label>
+            <input
+              pInputText
+              id="ot-kind-name"
+              class="w-full"
+              autocomplete="off"
+              [formField]="nameForm.name"
+              [pAutoFocus]="true"
+            />
+            <app-field-error [field]="nameForm.name" [label]="title()" />
+          </div>
           <div class="flex items-center gap-2">
             @if (editing.item; as item) {
               <button
@@ -112,7 +118,7 @@ interface Editing {
                 size="small"
                 severity="danger"
                 [text]="true"
-                [disabled]="busy()"
+                [disabled]="nameForm().submitting()"
                 (click)="remove(item)"
               >
                 <i class="pi pi-trash" aria-hidden="true"></i>
@@ -130,10 +136,11 @@ interface Editing {
             >
               {{ t('common.cancel') }}
             </button>
-            <button pButton type="submit" size="small" [disabled]="busy()">
+            <button pButton type="submit" size="small" [disabled]="nameForm().submitting()">
               {{ editing.item ? t('common.save') : t('common.add') }}
             </button>
           </div>
+          <app-field-error [field]="nameForm" />
         </form>
       }
     </p-popover>
@@ -148,9 +155,20 @@ export class KindsTab {
   readonly changed = output<void>();
 
   protected readonly popover = viewChild.required<Popover>('editor');
-  protected readonly busy = signal(false);
   protected readonly editing = signal<Editing | null>(null);
   protected readonly shown = signal(false);
+
+  private readonly draft = signal({ name: '' });
+
+  /** The popover's one box. Mirrors the Save*Command validators: a name, at most {@link NAME_MAX}. */
+  protected readonly nameForm = form(
+    this.draft,
+    (path) => {
+      requiredWhenTouched(path.name);
+      maxLength(path.name, NAME_MAX);
+    },
+    { submission: { action: (field) => this.save(field) } },
+  );
 
   protected readonly title = computed(() => {
     const editing = this.editing();
@@ -167,41 +185,55 @@ export class KindsTab {
     return this.shown() && this.editing()?.item === item;
   }
 
-  /** A tap on a name opens the popover under it; a tap while one is open closes it. */
+  /**
+   * A tap on a name opens the popover under it, its box holding that name; a tap while one is open closes it.
+   * The box starts untouched: the popover is no dialog, so nothing else clears what the last one left.
+   */
   protected open(event: Event, editing: Editing): void {
     if (this.shown()) return this.popover().hide();
     this.editing.set(editing);
+    this.draft.set({ name: editing.item?.name ?? '' });
+    this.nameForm().reset();
     this.popover().show(event);
   }
 
   /**
    * Enter or the button. A name already there is renamed and the popover closes; a new one is added and the
-   * box empties for the next, so a kind's groups are typed one after another.
+   * box empties for the next, so a kind's groups are typed one after another. A refusal stays under the box.
    */
-  protected async save(box: HTMLInputElement): Promise<void> {
+  private async save(field: FieldTree<{ name: string }>) {
     const editing = this.editing();
-    const name = box.value.trim();
-    if (!editing || !name) return;
+    if (!editing) return undefined;
+    const name = this.draft().name.trim();
     const { item, kind } = editing;
+
     if (item) {
-      this.popover().hide();
-      if (name !== item.name)
-        await this.run(() =>
+      if (name !== item.name) {
+        const failure = await submitToApi(field, (o) =>
           'groups' in item
-            ? this.api.saveProductKind({ id: item.id, name, sortOrder: item.sortOrder })
-            : this.api.saveProductGroup({ ...item, name }),
+            ? this.api.saveProductKind({ id: item.id, name, sortOrder: item.sortOrder }, o)
+            : this.api.saveProductGroup({ ...item, name }, o),
         );
-      return;
+        if (failure) return failure;
+        this.changed.emit();
+      }
+      this.popover().hide();
+      return undefined;
     }
-    box.value = '';
+
     // Counted from the latest read, not the kind the popover opened on: the groups typed since are in it.
     const groups = this.kinds().find((k) => k.id === kind?.id)?.groups.length ?? 0;
-    const sent = await this.run(() =>
+    const failure = await submitToApi(field, (o) =>
       kind
-        ? this.api.saveProductGroup({ id: null, kindId: kind.id, name, sortOrder: groups })
-        : this.api.saveProductKind({ id: null, name, sortOrder: this.kinds().length }),
+        ? this.api.saveProductGroup({ id: null, kindId: kind.id, name, sortOrder: groups }, o)
+        : this.api.saveProductKind({ id: null, name, sortOrder: this.kinds().length }, o),
     );
-    if (!sent) box.value = name;
+    if (failure) return failure;
+
+    this.draft.set({ name: '' });
+    this.nameForm().reset();
+    this.changed.emit();
+    return undefined;
   }
 
   protected remove(item: ProductKindDto | ProductGroupDto): void {
@@ -220,12 +252,5 @@ export class KindsTab {
         onSuccess: () => this.changed.emit(),
       },
     );
-  }
-
-  /** One save, then the setup read again. False when it was refused — the interceptor said why. */
-  private async run(save: () => Observable<unknown>): Promise<boolean> {
-    const saved = await runBusy(this.busy, () => lastValueFrom(save()));
-    this.changed.emit();
-    return saved;
   }
 }

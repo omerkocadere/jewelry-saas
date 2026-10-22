@@ -60,6 +60,8 @@ async function render(held: TrackedOrderDetailDto) {
     update,
     saved,
     settle,
+    /** The drawer reads the order again — after a piece moved to a stage, say: the same order, a new object. */
+    reread: (next: TrackedOrderDetailDto) => fixture.componentRef.setInput('detail', next),
     pencil: () =>
       host.querySelector<HTMLButtonElement>('button[aria-label="orderTracking.notes.edit"]'),
     boxes: () => [...host.querySelectorAll<HTMLTextAreaElement>('textarea')],
@@ -143,6 +145,20 @@ describe('OrderNotesPanel', () => {
     );
     await settle();
     expect(host.querySelector('form')).toBeNull();
+  });
+
+  it('keeps what is typed when the order is read again while the boxes are open', async () => {
+    const held = detail({ note: 'Görsel' });
+    const { pencil, boxes, reread, settle } = await render(held);
+
+    pencil()!.click();
+    await settle();
+    type(boxes()[1], 'Görsel atıldı, onay bekleniyor');
+    await settle();
+    reread({ ...held, order: { ...held.order } });
+    await settle();
+
+    expect(boxes()[1].value).toBe('Görsel atıldı, onay bekleniyor');
   });
 
   it('lets Escape close the edit without letting it reach the drawer behind', async () => {

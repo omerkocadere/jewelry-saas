@@ -25,8 +25,6 @@ export type GetTrackedOrdersParams = {
   UrgentOnly?: boolean;
   City?: string;
   District?: string;
-  OrderedFrom?: string;
-  OrderedTo?: string;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

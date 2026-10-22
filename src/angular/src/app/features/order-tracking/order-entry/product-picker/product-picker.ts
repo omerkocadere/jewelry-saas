@@ -22,8 +22,8 @@ const ALL = 0;
 
 /**
  * Finds the piece a customer ordered the way the staff remember it: a tap on its kind (Kolye), a tap on its
- * group (Tasma), and the pictures — or three letters of its name or of a name they call it by ("tasma",
- * "kesişen"). The web shop's products only, the ones still sold.
+ * group (Tasma), and the pictures — or three letters of its name ("tasma", "kesişen"). The web shop's
+ * products only, the ones still sold.
  *
  * <p>A drawer over the order: full screen on a phone, a side panel on a desk. Picking a product closes it
  * and hands the product to the order.</p>
@@ -61,10 +61,10 @@ export class ProductPicker {
   private readonly term = toSignal(
     toObservable(this.search).pipe(
       debounceTime(250),
-      map((text) => text.trim()),
+      map((text) => text.trim() || undefined),
       distinctUntilChanged(),
     ),
-    { initialValue: '' },
+    { initialValue: undefined },
   );
 
   protected readonly kindOptions = computed(() => [
@@ -86,7 +86,7 @@ export class ProductPicker {
             ActiveOnly: true,
             KindId: this.kindId() || undefined,
             GroupId: this.groupId() || undefined,
-            SearchTerm: this.term() || undefined,
+            SearchTerm: this.term(),
             PageSize: 50,
           }
         : undefined,

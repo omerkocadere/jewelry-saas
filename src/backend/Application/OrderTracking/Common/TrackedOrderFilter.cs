@@ -45,10 +45,6 @@ public interface ITrackedOrderFilter
     /// <summary>The parcel's district, as the place list names it.</summary>
     string? District { get; }
 
-    DateOnly? OrderedFrom { get; }
-
-    DateOnly? OrderedTo { get; }
-
     /// <summary>
     /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
     /// spaced or punctuated (<see cref="OrderSearchText"/>). Never the product's name.
@@ -62,8 +58,8 @@ public interface ITrackedOrderFilter
 internal static class TrackedOrderFilterExtensions
 {
     /// <remarks>
-    /// <para><b>The search is a substring match, on purpose</b> — the one exception to "a search box matches a prefix"
-    /// besides ikas's own. The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
+    /// <para><b>The search is a substring match, on purpose</b> — with the catalogue's and ikas's own, an exception to "a
+    /// search box matches a prefix". The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
     /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one shop's
     /// orders, the open ones by default, narrowed by the other filters first, from pre-folded columns — the order's
     /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a shop taking 1,500
@@ -80,8 +76,6 @@ internal static class TrackedOrderFilterExtensions
     )
     {
         var term = OrderSearchText.Compact(filter.SearchTerm);
-        var from = filter.OrderedFrom?.AtShopMidnight();
-        var to = filter.OrderedTo?.AddDays(1).AtShopMidnight();
         var piece = filter.Piece(context);
         var scope = filter.SearchIn ?? OrderSearchScope.Everywhere;
         var inLetters = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization;
@@ -97,8 +91,6 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
-            .WhereIf(from, o => o.OrderedAt >= from!.Value)
-            .WhereIf(to, o => o.OrderedAt < to!.Value)
             .WhereIf(
                 term.Length > 0,
                 o =>
@@ -121,10 +113,9 @@ internal static class TrackedOrderFilterExtensions
     )
     {
         var scope = filter.SearchIn ?? OrderSearchScope.Everywhere;
-        var term =
-            scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
-                ? OrderSearchText.Compact(filter.SearchTerm)
-                : string.Empty;
+        var term = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
+            ? OrderSearchText.Compact(filter.SearchTerm)
+            : string.Empty;
         if (orderIds.Count == 0 || (term.Length == 0 && !filter.NarrowsThePiece()))
             return new Dictionary<int, bool>();
 
@@ -162,7 +153,10 @@ internal static class TrackedOrderFilterExtensions
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
-            && (groupId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Groups.Any(g => g.GroupId == groupId)))
+            && (
+                groupId == null
+                || catalog.Any(p => p.Id == l.CatalogProductId && p.Groups.Any(g => g.GroupId == groupId))
+            )
             && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
             && (productId == null || l.CatalogProductId == productId)
             && (stageId == null || l.ProductionStageId == stageId)

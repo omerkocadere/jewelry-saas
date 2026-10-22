@@ -81,7 +81,7 @@
                 <span class="flex flex-1 flex-col gap-0.5 p-2">
                   <span class="text-sm leading-tight font-medium">{{ product.name }}</span>
                   @if (product.price !== null) {
-                    <span class="text-muted-color text-xs tabular-nums">
+                    <span class="text-muted-color text-sm tabular-nums">
                       {{ product.price | currency: 'TRY' : 'symbol-narrow' }}
                     </span>
                   }

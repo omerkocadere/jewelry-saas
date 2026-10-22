@@ -24,8 +24,6 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public bool? UrgentOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
-    public DateOnly? OrderedFrom { get; init; }
-    public DateOnly? OrderedTo { get; init; }
     public string? SearchTerm { get; init; }
     public ExportFormat? Format { get; init; }
 }

@@ -7,7 +7,9 @@ import {
   Injector,
   input,
   linkedSignal,
+  model,
   output,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
@@ -52,7 +54,7 @@ interface Note {
             severity="secondary"
             [text]="true"
             [iconOnly]="true"
-            [disabled]="busy()"
+            [disabled]="busy() || saving()"
             [attr.aria-label]="t('orderTracking.notes.edit')"
             (click)="edit()"
           >
@@ -104,12 +106,12 @@ interface Note {
               type="button"
               severity="secondary"
               [text]="true"
-              [disabled]="notesForm().submitting()"
+              [disabled]="saving()"
               (click)="editing.set(false)"
             >
               {{ t('common.cancel') }}
             </button>
-            <button pButton type="submit" [disabled]="notesForm().submitting()">
+            <button pButton type="submit" [disabled]="saving() || busy()">
               <i
                 [class]="notesForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
                 aria-hidden="true"
@@ -146,9 +148,22 @@ export class OrderNotesPanel {
   /** The notes were saved: the drawer reads the order again and tells the list. */
   readonly saved = output<void>();
 
+  /**
+   * A change to the order's terms is on its way — these notes or the controls above them. Both send all
+   * five values (`termsBody`), so neither sends again until the other's has landed and been read back.
+   */
+  readonly saving = model(false);
+
+  /**
+   * Which order the drawer shows — a `computed`, so the same order read again (a new object after any
+   * save in the drawer) is no change to what reads it. A source written as a function would be: a
+   * `linkedSignal` re-runs whenever a signal its source reads changes, whatever the source returns.
+   */
+  private readonly orderId = computed(() => this.detail().order.id);
+
   /** Another order opened in the drawer closes an edit left open on this one. */
   protected readonly editing = linkedSignal({
-    source: () => this.detail().order.id,
+    source: this.orderId,
     computation: () => false,
   });
 
@@ -174,13 +189,16 @@ export class OrderNotesPanel {
     this.editing() ? this.notes().filter((note) => !note.isShops) : this.notes(),
   );
 
-  /** Each opening starts from what the order holds, never from an earlier half-typed draft. */
+  /**
+   * Each opening starts from what the order holds, never from an earlier half-typed draft — and only the
+   * opening: the order read again while the boxes are open (a piece moved to a stage) keeps what is typed.
+   */
   private readonly draft = linkedSignal({
-    source: () => ({ open: this.editing(), order: this.detail().order }),
-    computation: ({ order }) => ({
-      paymentNote: order.paymentNote ?? '',
-      note: order.note ?? '',
-    }),
+    source: this.editing,
+    computation: () => {
+      const order = untracked(() => this.detail().order);
+      return { paymentNote: order.paymentNote ?? '', note: order.note ?? '' };
+    },
   });
 
   protected readonly notesForm = form(
@@ -194,6 +212,7 @@ export class OrderNotesPanel {
         action: async (field) => {
           const order = this.detail().order;
           const d = this.draft();
+          this.saving.set(true);
           const failure = await submitToApi(field, (o) =>
             this.api.updateTrackedOrderTerms(
               order.id,
@@ -203,7 +222,7 @@ export class OrderNotesPanel {
               }),
               o,
             ),
-          );
+          ).finally(() => this.saving.set(false));
           if (failure) return failure;
           this.editing.set(false);
           this.saved.emit();

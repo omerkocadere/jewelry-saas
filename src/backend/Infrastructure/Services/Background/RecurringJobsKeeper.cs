@@ -61,9 +61,10 @@ internal sealed class RecurringJobsKeeper(
             InvoiceAutoIssueJob.Schedule
         );
 
-        // The order-tracking panel's web shops, every two minutes.
+        // The order-tracking panel's web shops, every two minutes, on their own queue.
         recurringJobs.AddOrUpdate<OrderTrackingSyncJob>(
             OrderTrackingSyncJob.RecurringJobId,
+            OrderTrackingSyncJob.Queue,
             job => job.DispatchAsync(CancellationToken.None),
             OrderTrackingSyncJob.Schedule
         );

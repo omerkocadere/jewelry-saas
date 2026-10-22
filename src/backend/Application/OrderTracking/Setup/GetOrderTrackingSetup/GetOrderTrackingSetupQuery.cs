@@ -88,7 +88,8 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
                 connected,
                 DateOnly.FromDateTime(importFrom.AtShop().DateTime),
                 settings?.OrdersCheckedUntil,
-                settings?.CatalogSyncedAt
+                settings?.CatalogSyncedAt,
+                settings?.ConnectionRefusedAt
             )
         );
     }

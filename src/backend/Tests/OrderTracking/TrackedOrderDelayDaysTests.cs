@@ -49,7 +49,8 @@ public class TrackedOrderDelayDaysTests
                 1,
                 status,
                 new OrderShipment(null, null, null, shippedAt, null),
-                cancelledAt
+                cancelledAt,
+                null
             ),
             orderedAt
         );
@@ -120,6 +121,20 @@ public class TrackedOrderDelayDaysTests
 
         Assert.Equal(2, TrackedOrderReadModel.DelayDays(shipped, Today));
         Assert.Equal(1, TrackedOrderReadModel.DelayDays(cancelled, Today));
+    }
+
+    /// <summary>
+    /// Gone on a day the web shop did not say — cancelled at the door, shipped with no parcel number: it is not still
+    /// waiting, so it has no count, rather than one that grows every day.
+    /// </summary>
+    [Fact]
+    public void AnOrderThatLeftOnAnUnknownDay_HasNoCount()
+    {
+        var cancelled = Order(NoonOn(10), status: TrackedOrderStatus.Cancelled);
+        var shipped = Order(NoonOn(10), status: TrackedOrderStatus.Shipped);
+
+        Assert.Null(TrackedOrderReadModel.DelayDays(cancelled, Today));
+        Assert.Null(TrackedOrderReadModel.DelayDays(shipped, Today));
     }
 
     /// <summary>It left before the day it was asked to wait for: no negative days, just zero.</summary>

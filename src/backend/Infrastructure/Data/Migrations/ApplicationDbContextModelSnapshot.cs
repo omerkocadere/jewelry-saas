@@ -2706,7 +2706,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("CatalogAsked")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("CatalogSyncedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ConnectionRefusedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")
@@ -2730,6 +2736,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<DateTimeOffset?>("OrdersCheckedUntil")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("RereadRequests")
+                        .HasColumnType("int");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
@@ -2809,6 +2818,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("Channel")
                         .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ChannelChangedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("City")
                         .IsRequired()

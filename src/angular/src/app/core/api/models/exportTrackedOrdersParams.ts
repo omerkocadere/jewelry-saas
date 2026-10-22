@@ -26,8 +26,6 @@ export type ExportTrackedOrdersParams = {
   UrgentOnly?: boolean;
   City?: string;
   District?: string;
-  OrderedFrom?: string;
-  OrderedTo?: string;
   SearchTerm?: string;
   Format?: ExportFormat;
 };

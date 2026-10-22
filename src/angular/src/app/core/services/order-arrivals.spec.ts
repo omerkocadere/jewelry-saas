@@ -90,7 +90,7 @@ class FakeLocks {
   }
 }
 
-const arrival: OrderArrival = { orderId: 41 };
+const arrival: OrderArrival = { orderId: 41, enteredBy: null };
 
 const shopUser = {
   id: 7,
@@ -200,6 +200,26 @@ describe('OrderArrivals', () => {
       await arrive();
 
       expect(FakeAudioContext.tones).toBe(0);
+    });
+
+    it('stays silent for an order the reader typed, though the pages still hear of it', async () => {
+      const { arrivals, stream } = signIn();
+      const seen: number[] = [];
+      arrivals.arrived$.subscribe((order) => seen.push(order.orderId));
+
+      stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id });
+      await settle();
+
+      expect(seen).toEqual([41]);
+      expect(FakeAudioContext.tones).toBe(0);
+      expect(ringLocks()).toEqual([]);
+    });
+
+    it('rings for an order a colleague typed', async () => {
+      signIn().stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id + 1 });
+      await settle();
+
+      expect(FakeAudioContext.tones).toBe(2);
     });
 
     it('stays silent while the sound is off', async () => {

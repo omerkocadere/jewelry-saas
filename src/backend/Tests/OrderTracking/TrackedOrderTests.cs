@@ -25,7 +25,8 @@ public class TrackedOrderTests
     private static ChannelOrder Channel(
         TrackedOrderStatus status = TrackedOrderStatus.Open,
         string? tracking = null,
-        OrderLineDraft[]? lines = null
+        OrderLineDraft[]? lines = null,
+        DateTimeOffset? changedAt = null
     ) =>
         new(
             "o-1",
@@ -41,7 +42,8 @@ public class TrackedOrderTests
             1,
             status,
             new OrderShipment(tracking is null ? null : "DHL eCommerce", tracking, null, null, null),
-            null
+            null,
+            changedAt
         );
 
     /// <summary>A web order as the panel holds it, with its lines given database ids.</summary>
@@ -52,6 +54,35 @@ public class TrackedOrderTests
         foreach (var line in order.Lines)
             line.Id = id++;
         return order;
+    }
+
+    /// <summary>
+    /// The web shop's same version, filed anew by the shop (a variant type moved to another column): the piece takes the
+    /// new filing, and the history says nothing the web shop did not do.
+    /// </summary>
+    [Fact]
+    public void TheSameVersionFiledAnew_ChangesThePiece_WithoutAStep()
+    {
+        var version = Now.AddDays(-1);
+        var order = TrackedOrder.Import(1, Channel(changedAt: version), Now);
+
+        Assert.True(order.ApplyChannel(Channel(changedAt: version, lines: [Draft("l-1", size: "60 cm")]), Now));
+        Assert.Equal("60 cm", order.Lines.Single().Size);
+        Assert.Equal([TrackedOrderEventKind.Created], order.Events.Select(e => e.Kind));
+    }
+
+    /// <summary>A newer version with the same change is the web shop's own, and says so.</summary>
+    [Fact]
+    public void ANewerVersion_RecordsTheWebShopsChange()
+    {
+        var order = TrackedOrder.Import(1, Channel(changedAt: Now.AddDays(-1)), Now);
+
+        order.ApplyChannel(Channel(changedAt: Now, lines: [Draft("l-1", size: "60 cm")]), Now);
+
+        Assert.Equal(
+            [TrackedOrderEventKind.Created, TrackedOrderEventKind.ChannelUpdated],
+            order.Events.Select(e => e.Kind)
+        );
     }
 
     [Fact]

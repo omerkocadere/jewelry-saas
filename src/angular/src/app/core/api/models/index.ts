@@ -520,6 +520,7 @@ export * from './trackedOrderEventKind';
 export * from './trackedOrderLineDto';
 export * from './trackedOrderLineRequest';
 export * from './trackedOrderListItemDto';
+export * from './trackedOrderStageDto';
 export * from './trackedOrderStatus';
 export * from './transferRequestDetailDto';
 export * from './transferRequestItemDto';

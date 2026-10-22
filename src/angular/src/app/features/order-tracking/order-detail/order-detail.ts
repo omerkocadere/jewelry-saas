@@ -125,6 +125,9 @@ export class OrderDetail {
   protected readonly shipmentOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
 
+  /** The terms or the notes are being saved — the two panels wait for each other (`termsBody`). */
+  protected readonly termsSaving = signal(false);
+
   protected reload(): void {
     this.orderResource.reload();
   }

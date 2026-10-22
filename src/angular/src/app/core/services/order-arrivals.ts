@@ -70,10 +70,11 @@ export class OrderArrivals {
   constructor() {
     const orders$ = inject(NotificationManager).orderArrivals$.pipe(takeUntilDestroyed());
     orders$.subscribe((arrival) => this.arrived$.next(arrival));
-    // Every order reaches the pages; the ring sounds for the first of a burst and then once per gap at most.
+    // Every order reaches the pages; the ring sounds for the first of a burst and then once per gap at most —
+    // never for one the reader typed themselves, which they know of: twenty orders in a sitting, twenty rings.
     orders$
       .pipe(
-        filter(() => this.soundOn()),
+        filter((arrival) => this.soundOn() && arrival.enteredBy !== this.session.user()?.id),
         throttleTime(RING_GAP_MS),
       )
       .subscribe((arrival) => void this.ring(arrival.orderId));

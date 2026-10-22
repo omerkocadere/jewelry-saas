@@ -41,7 +41,7 @@ internal static class IkasShopDocuments
           listOrder(pagination: $pagination, updatedAt: $updatedAt, sort: $sort) {
             count
             data {
-              id orderNumber orderedAt status orderPackageStatus cancelledAt deliveredAt customerOrderCount
+              id orderNumber orderedAt updatedAt status orderPackageStatus cancelledAt deliveredAt customerOrderCount
               note giftPackageNote totalFinalPrice
               customer { fullName phone }
               shippingAddress { firstName lastName phone addressLine1 addressLine2 city { name } district { name } }

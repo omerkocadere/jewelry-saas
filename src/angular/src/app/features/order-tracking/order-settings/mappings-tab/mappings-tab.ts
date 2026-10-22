@@ -37,7 +37,7 @@ import { LINE_FIELDS } from '../../order-labels';
               <td>
                 <span class="flex flex-col">
                   <span class="font-medium">{{ mapping.variantTypeName }}</span>
-                  <span class="text-muted-color text-xs">
+                  <span class="text-muted-color text-sm">
                     {{ t('orderTracking.mappings.products', { count: mapping.productCount }) }}
                   </span>
                 </span>

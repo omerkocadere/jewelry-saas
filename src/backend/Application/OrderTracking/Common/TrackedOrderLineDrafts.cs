@@ -3,8 +3,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>
-/// The form's pieces as order lines — each a product of the catalogue, its name and picture copied, every chosen value
-/// one the product is sold in.
+/// The form's pieces as order lines — each a product of the catalogue, its name and picture copied when the piece is
+/// new or changes product, every chosen value one the product is sold in.
 /// </summary>
 /// <remarks>
 /// <para><b>"Hata yapamasın"</b>: a value the web shop offers for the product — a chain length, a figure — must be one of
@@ -77,12 +77,13 @@ internal static class TrackedOrderLineDrafts
                     ];
             }
 
+            var (name, imageId) = Snapshot(product, had);
             drafts.Add(
                 new OrderLineDraft(
                     product.Id,
                     product.ExternalProductId,
-                    product.Name,
-                    product.ImageId,
+                    name,
+                    imageId,
                     line.Quantity,
                     line.UnitPrice,
                     attributes,
@@ -93,6 +94,13 @@ internal static class TrackedOrderLineDrafts
 
         return errors.Count > 0 ? Result.Failure<List<OrderLineDraft>>(Error.FieldValidation(errors)) : drafts;
     }
+
+    /// <summary>
+    /// The name and picture a line carries: the ones it was taken with while it stays on its product — an order from March
+    /// reads as it was taken however the web shop renames the product since — else the catalogue's today.
+    /// </summary>
+    private static (string Name, string? ImageId) Snapshot(OrderCatalogProduct product, TrackedOrderLine? had) =>
+        had is null ? (product.Name, product.ImageId) : (had.ProductName, had.ImageId);
 
     /// <summary>The values the product is sold in for one column: every variant type of it the shop files there.</summary>
     public static IReadOnlyList<string> Offered(

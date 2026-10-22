@@ -1,15 +1,19 @@
 import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { runBusy } from '@core/ui';
+import { requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+
+/** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
+const NAME_MAX = 100;
 
 /**
  * The steps a piece goes through before it ships, named as the shop names them — "Hazırlanıyor", the
@@ -25,7 +29,15 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
  */
 @Component({
   selector: 'app-stages-tab',
-  imports: [ButtonDirective, FormsModule, InputGroup, InputText, TableModule, ToggleSwitch],
+  imports: [
+    ButtonDirective,
+    FormsModule,
+    InputGroup,
+    InputText,
+    SIGNAL_FORM,
+    TableModule,
+    ToggleSwitch,
+  ],
   template: `
     <!-- Narrow, as the variant tab's list is: a name and its two switches read as one line, each switch under the
          heading that names it instead of a label repeated on every row. -->
@@ -104,25 +116,23 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
           </tr>
         </ng-template>
       </p-table>
-      <p-inputgroup>
-        <input
-          #newStage
-          pInputText
-          [placeholder]="t('orderTracking.stages.new')"
-          [attr.aria-label]="t('orderTracking.stages.new')"
-          (keydown.enter)="$event.preventDefault(); add(newStage)"
-        />
-        <button
-          pButton
-          type="button"
-          severity="success"
-          [disabled]="busy()"
-          (click)="add(newStage)"
-        >
-          <i class="pi pi-plus" aria-hidden="true"></i>
-          {{ t('orderTracking.stages.add') }}
-        </button>
-      </p-inputgroup>
+      <form class="flex flex-col gap-1" [formRoot]="newStageForm">
+        <p-inputgroup>
+          <input
+            pInputText
+            autocomplete="off"
+            [formField]="newStageForm.name"
+            [placeholder]="t('orderTracking.stages.new')"
+            [attr.aria-label]="t('orderTracking.stages.new')"
+          />
+          <button pButton type="submit" severity="success" [disabled]="newStageForm().submitting()">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            {{ t('orderTracking.stages.add') }}
+          </button>
+        </p-inputgroup>
+        <app-field-error [field]="newStageForm.name" [label]="t('orderTracking.field.stage')" />
+        <app-field-error [field]="newStageForm" />
+      </form>
     </div>
   `,
 })
@@ -141,7 +151,17 @@ export class StagesTab {
   /** A row keeps its box — and the focus in it — when its stage changes. */
   protected readonly byId = (_: number, stage: ProductionStageDto): number => stage.id;
 
-  protected readonly busy = signal(false);
+  private readonly newStage = signal({ name: '' });
+
+  /** The box under the list. Mirrors SaveProductionStageCommandValidator: a name, at most {@link NAME_MAX}. */
+  protected readonly newStageForm = form(
+    this.newStage,
+    (path) => {
+      requiredWhenTouched(path.name);
+      maxLength(path.name, NAME_MAX);
+    },
+    { submission: { action: (field) => this.add(field) } },
+  );
 
   /** What is typed in a name box and not saved yet, by stage. */
   private readonly typed = signal<ReadonlyMap<number, string>>(new Map());
@@ -195,16 +215,19 @@ export class StagesTab {
     }
   }
 
-  protected async add(box: HTMLInputElement): Promise<void> {
-    const name = box.value.trim();
-    if (!name) return;
+  /** Enter or the button. A refusal leaves the name in the box and says why under it. */
+  private async add(field: FieldTree<{ name: string }>) {
+    const name = this.newStage().name.trim();
     const stage = { name, sortOrder: this.rows().length, isReadyToShip: false, isActive: true };
-    // A refusal leaves the name in the box; the interceptor said why.
-    await runBusy(this.busy, async () => {
-      const id = await lastValueFrom(this.api.saveProductionStage({ id: null, ...stage }));
-      this.rows.update((rows) => [...rows, { id, ...stage }]);
-      box.value = '';
-    });
+    const sent = await submitForBody(field, (o) =>
+      this.api.saveProductionStage({ id: null, ...stage }, o),
+    );
+    if (sent.failure) return sent.failure;
+
+    this.rows.update((rows) => [...rows, { id: sent.body, ...stage }]);
+    this.newStage.set({ name: '' });
+    this.newStageForm().reset();
+    return undefined;
   }
 
   private replace(stage: ProductionStageDto): void {

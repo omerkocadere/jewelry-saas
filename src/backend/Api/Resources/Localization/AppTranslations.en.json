@@ -476,7 +476,7 @@
   "Notification.NotFound": "Notification with ID {0} was not found.",
   "InventoryStock.Get.NotFound": "Inventory scan session with ID {0} was not found.",
   "Subscription.Module.CoreNotEnabled": "This screen is not part of your subscription plan.",
-  "Validation.SubscriptionPlan.Modules.NoProductArea": "A plan must open at least one area: Core (everything) or Marketplace (ikas).",
+  "Validation.SubscriptionPlan.Modules.NoProductArea": "A plan must open at least one area: Core (everything), Marketplace (ikas) or Order Tracking.",
   "PropertyName.Modules": "Modules",
   "PropertyName.ProductLimit": "Product limit",
   "Marketplace.Access.ModuleNotEnabled": "Marketplace orders are not enabled for this tenant's subscription plan.",

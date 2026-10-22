@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
@@ -184,6 +185,7 @@ internal sealed class IkasShopReader(IkasAdminApi api) : IIkasShopReader
             order.Id,
             order.OrderNumber.TrimToNull() ?? order.Id,
             IkasOrderMapper.Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
+            IkasOrderMapper.Instant(order.UpdatedAt),
             order.Status,
             order.OrderPackageStatus,
             IkasOrderMapper.Instant(order.CancelledAt),

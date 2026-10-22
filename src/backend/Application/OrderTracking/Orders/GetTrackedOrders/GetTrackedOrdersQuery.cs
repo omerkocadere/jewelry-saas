@@ -35,8 +35,6 @@ public sealed record GetTrackedOrdersQuery
     public bool? UrgentOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
-    public DateOnly? OrderedFrom { get; init; }
-    public DateOnly? OrderedTo { get; init; }
 }
 
 internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
@@ -55,11 +53,7 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
             .PageByAsync(request, cancellationToken);
 
         var read = await TrackedOrderReadModel.ForAsync(context, page.Items, timeProvider, cancellationToken);
-        var matching = await context.MatchingLinesAsync(
-            request,
-            [.. page.Items.Select(o => o.Id)],
-            cancellationToken
-        );
+        var matching = await context.MatchingLinesAsync(request, [.. page.Items.Select(o => o.Id)], cancellationToken);
         return page.Map(order => read.ListItem(order, matching));
     }
 }

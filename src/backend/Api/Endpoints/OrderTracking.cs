@@ -41,6 +41,10 @@ public class OrderTracking : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        // Nothing about an order is kept, the browser's cache included: an order carries the buyer's name, phone and
+        // address, and the counter's phone is shared.
+        groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
+
         // ===== Every shop role: the staff enter and move orders =====
         var staff = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 

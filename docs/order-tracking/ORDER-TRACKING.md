@@ -18,11 +18,24 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   read from the shop's ikas store by the sync and stored. Both take the shop's next `Number`
   (`TrackedOrderNumbering`, a counter row per shop) — the number the shop says on the phone.
 - **The sync** (`OrderTrackingSyncJob`, Hangfire): a dispatcher every two minutes queues one turn per
-  shop with the module and an ikas connection, each under a per-shop app lock. A turn
-  (`OrderTrackingSync`) reads the catalogue when it is 12 h old or an order names a product it has not
-  met, then every order ikas changed since the last turn's start minus five minutes. The checkpoint moves
-  only when the whole turn is saved. The owner's "sync now" and a changed variant mapping queue a turn at
-  once; a mapping change also re-reads every order since `ImportFrom`.
+  shop with the module and an ikas connection, each under a per-shop app lock, on its own `order-tracking`
+  queue and server (two workers) so AI renders never hold a web order up; a shop whose last turn is still
+  waiting for a worker gets no second one. A turn (`OrderTrackingSync`) reads the catalogue when it is
+  12 h old, when the owner asked for it, or when an order names a product it has not met, then every order
+  ikas changed since the last turn's start minus five minutes. The checkpoint moves only when the whole
+  turn is saved, and only if no re-read was asked for meanwhile (`OrderTrackingSettings.RereadRequests`).
+- **What the owner asks for is kept in the settings, not handed to a job**: "sync now" sets `CatalogAsked`,
+  a changed variant mapping or import date calls `RereadOrders` (every order since `ImportFrom` again), and
+  then a turn is queued. A turn that finds the shop busy leaves; the next one, at most two minutes on, does
+  what was asked.
+- **A connection ikas refuses stops the sync for the shop** (`OrderTrackingSettings.ConnectionRefusedAt`): the app
+  removed from the store, a secret no longer valid. No turn asks ikas again — asked every two minutes it would only
+  feed the error rate at which ikas locks an app out — and the order list and the connection tab say the web orders
+  have stopped. Connecting the store again (`ConnectIkasCommand`) lifts it, as it lifts automatic invoicing's halt.
+  ikas not answering is not a refusal: the next turn simply tries again.
+- **A re-read after a mapping change writes no history step** when ikas has not changed the order: each
+  order keeps the version ikas last changed it at (`ChannelChangedAt`, ikas's `updatedAt`), and the same
+  version read again only refiles its pieces.
 - **ikas's variant types decide a line's columns**, not their position on a product: `VariantFieldMapping`
   files each type name ("Zincir Uzunluğu", "HARF TÜRÜ") under a panel field once per shop. A type
   met for the first time fills no column until the owner files it — the system never guesses a column
@@ -59,14 +72,18 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   untouched form, leaves none. Money is compared to the kuruş: the database holds `1859.00`, ikas says `1859`.
   A customer's old phone or address is not copied into the history.
   A catalogue product gone from ikas is retired, never deleted: old orders still point at it.
-- **The search is a substring match, on purpose** — the one exception besides ikas's own to
-  `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"
+- **The search is a substring match, on purpose** — with the catalogue's (below) and ikas's own, the
+  exceptions to `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"
   in "N, K, C 6 numara", "unut" in "Unutkan"). It scans pre-folded columns, rebuilt by every change — the
   order's customer, phone and number keys (`TrackedOrder.*SearchKey`) and each piece's
   (`TrackedOrderLine.SearchKey`, what is written on it) — one shop's orders, open ones by default, after
   the other filters. `OrderSearchText.Compact` folds the term and the keys alike: letters and digits
   only, no marks, so spacing and punctuation never matter — and the columns are compared exactly (binary
   collation), since Turkish case rules have nothing left to match and only slow the scan.
+- **The catalogue is searched the same way** (`GetOrderCatalogQuery`: the product picker, the list's product
+  filter, the settings' catalogue tab) — word by word, each word anywhere in the folded name, so "aile 3"
+  finds "Aile Kolyesi ( 3 harfli )". A shop's catalogue is its web shop's products, tens to a few hundred:
+  scanning them costs nothing an index would save.
 - **Where the box looks is a choice** (`OrderSearchScope`, the list's "Nerede aransın"): everywhere, or
   only what is written, the customer, the phone or the numbers — "nkc" in what is written only does not
   bring Cüneyt Dinkçi. **"Everywhere" leaves the phone out**: its digits would answer every number typed.
@@ -119,6 +136,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **One ring per order, however many tabs**: every open tab receives the order; the tabs claim it with the Web Locks
   API (`order-ring-{id}`) and only the one that gets the claim rings. A tab the user has not touched cannot start
   its audio and does not claim.
+- **No ring for an order you typed yourself**: an arrival names who typed it (`OrderArrival.EnteredBy`, null for a
+  web order); the author's own pages refresh but stay quiet — twenty orders typed in a sitting are not twenty rings.
 
 ## Not built yet
 
