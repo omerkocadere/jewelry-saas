@@ -81,8 +81,9 @@ export class SessionStore {
   readonly storeId = computed(() => this.#user()?.storeId ?? null);
 
   /**
-   * Modules in the tenant's plan: `Core` (the counter — everything) and `Marketplace` (the online
-   * orders). Empty for SuperAdmin, who has no tenant, and for a tenant without a plan.
+   * Modules in the tenant's plan: `Core` (the counter — everything), `Marketplace` (the online orders)
+   * and `OrderTracking` (the order panel). Empty for SuperAdmin, who has no tenant, and for a tenant
+   * without a plan.
    */
   readonly enabledModules = computed(() => this.#user()?.enabledModules ?? []);
 
@@ -94,15 +95,17 @@ export class SessionStore {
 
   /**
    * Where this session starts: the first screen its plan opens. The counter's home when there is one;
-   * a shop that bought only the online orders starts on them; a session with neither — no plan yet —
-   * on its profile, which every account reaches.
+   * a web shop on the order panel starts on its orders; a shop that bought only the online orders on
+   * them; a session with none — no plan yet — on its profile, which every account reaches.
    */
   readonly landingPath = computed(() =>
     this.canUseModule('Core')
       ? '/home'
-      : this.canUseModule('Marketplace')
-        ? '/marketplace/ikas'
-        : '/profile',
+      : this.canUseModule('OrderTracking')
+        ? '/order-tracking'
+        : this.canUseModule('Marketplace')
+          ? '/marketplace/ikas'
+          : '/profile',
   );
 
   /**

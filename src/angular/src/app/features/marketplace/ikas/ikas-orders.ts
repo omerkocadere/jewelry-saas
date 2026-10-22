@@ -13,6 +13,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
@@ -59,7 +60,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
+import { IkasConnectDialog } from '@shared/ikas/ikas-connect-dialog/ikas-connect-dialog';
 import {
   invoiceKindText,
   invoiceTag,
@@ -68,6 +69,7 @@ import {
 } from '@shared/invoicing/invoice-labels';
 import {
   IKAS_PACKAGE_STATUSES,
+  ikasLabel,
   orderTags,
   type IkasOrderTags,
 } from '@shared/marketplace/ikas-labels';
@@ -112,6 +114,11 @@ interface SearchHint {
 /** An order with its tags worked out once per fetch, not once per change detection. */
 interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
+  /**
+   * How the order is paid, in words — "Kapıda nakit" tells a courier who collects from a transfer not yet in,
+   * which "Ödeme bekleniyor" does not. Null when ikas sent no payment.
+   */
+  readonly paymentMethod: string | null;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
   readonly invoiceTag: InvoiceTag | null;
   /**
@@ -198,6 +205,7 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
 })
 export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
+  private readonly connectionApi = inject(IkasConnectionService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);
   private readonly invoicingSettingsApi = inject(InvoicingService);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
@@ -211,7 +219,7 @@ export class IkasOrders {
 
   /** Suppressed: a failure here is drawn as the page's own load error, with its retry. */
   private readonly connectionResource = rxResource({
-    stream: () => this.api.getIkasConnection(suppressErrors()),
+    stream: () => this.connectionApi.getIkasConnection(suppressErrors()),
   });
 
   protected readonly connection = valueOr(this.connectionResource, null);
@@ -371,7 +379,7 @@ export class IkasOrders {
         minLength: 2,
         params: (f, page): GetIkasOrdersParams | undefined => {
           if (!this.ready()) return undefined;
-          const searchTerm = f.search?.trim() || undefined;
+          const searchTerm = f.search;
           // A search reads every day the shop has: the days are not sent, nor asked of again as they move.
           const range = searchTerm ? undefined : IkasOrders.rangeOf(this.period(), this.today());
           return {
@@ -423,6 +431,9 @@ export class IkasOrders {
       return {
         order,
         ...orderTags(order, this.t),
+        paymentMethod: order.paymentMethod
+          ? ikasLabel('paymentMethod', order.paymentMethod, this.t)
+          : null,
         invoiceTag: invoiceTag(order.invoice ?? null, this.t),
         invoiceKind: invoiceKindText(order.invoice, this.t),
         hint: hintOf(order),
@@ -597,10 +608,7 @@ export class IkasOrders {
     return Object.fromEntries(
       COUNTED.map((preset, i) => {
         const period = periods?.[i];
-        return [
-          preset,
-          period && this.figure.format(period.count),
-        ];
+        return [preset, period && this.figure.format(period.count)];
       }),
     );
   });

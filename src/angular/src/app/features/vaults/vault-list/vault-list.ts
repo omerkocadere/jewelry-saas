@@ -85,7 +85,7 @@ export class VaultList {
           ...page,
           StoreId: f.storeId ?? undefined,
           IsActive: f.isActive ?? undefined,
-          SearchTerm: f.searchTerm || undefined,
+          SearchTerm: f.searchTerm,
         }),
         // Suppressed because the template renders the failure inline — otherwise one failed page
         // reaches the user twice.

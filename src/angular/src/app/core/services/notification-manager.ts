@@ -1,5 +1,5 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
+import type { NotificationDto, NotificationSseEvent, OrderArrival } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
@@ -19,6 +19,11 @@ export class NotificationManager {
   /** Fires for each raw SSE notification event — use this to react to new notifications
    *  without triggering on read/clear operations that also mutate the notifications signal. */
   readonly sseEvents$ = this.#sseEvents.asObservable();
+
+  readonly #orderArrivals = new Subject<OrderArrival>();
+  /** A shop's new orders, which ride this stream for a user of a shop — the order panel's ring reads them
+   *  (`OrderArrivals`). One stream per tab: a second one per tab filled a browser's six HTTP/1.1 connections. */
+  readonly orderArrivals$ = this.#orderArrivals.asObservable();
 
   readonly #streamResynced = new Subject<void>();
   /** Fires when the SSE stream seeds its server snapshot after connect/reconnect.
@@ -94,6 +99,11 @@ export class NotificationManager {
         prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev],
       );
       this.#sseEvents.next(data);
+    });
+
+    this.eventSource.addEventListener('order-arrived', (event) => {
+      const arrival = parseSseData<OrderArrival>(event);
+      if (arrival) this.#orderArrivals.next(arrival);
     });
 
     // We bypass the browser's built-in EventSource retry and reconnect on our own backoff,

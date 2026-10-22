@@ -206,11 +206,18 @@ export class QuickSaleDialog {
    * Where the till would start for this store — see `defaultDrawerId`: the store's kasa, the only
    * drawer, or the one this counter last sold from; otherwise none, and the seller picks. The same
    * start the till and the collection dialog make, so a seller moving between them finds the same
-   * drawer already chosen. `linkedSignal` so a hand pick holds until the list itself changes.
+   * drawer already chosen. A hand pick holds while the list still has it, as the till's does
+   * (`SaleDraft.vaultId`): picking also remembers the drawer, and a computation that tracked the
+   * memory would start over on that very write — back on the kasa, with the select still showing
+   * the pick and the sale rung up in the kasa.
    */
-  protected readonly vaultId = linkedSignal<number | null>(() =>
-    defaultDrawerId(this.storeDrawers(), this.rememberedDrawer.id()),
-  );
+  protected readonly vaultId = linkedSignal<VaultSummaryDto[], number | null>({
+    source: this.storeDrawers,
+    computation: (list, previous) =>
+      previous?.value != null && list.some((drawer) => drawer.id === previous.value)
+        ? previous.value
+        : defaultDrawerId(list, untracked(this.rememberedDrawer.id)),
+  });
 
   /** A drawer picked by hand is also this counter's drawer next time — the till remembers it too. */
   protected chooseDrawer(vaultId: number | null): void {

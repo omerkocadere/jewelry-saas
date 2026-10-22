@@ -73,6 +73,15 @@ const KASA: VaultSummaryDto = {
   rates: [],
 };
 
+/** A second drawer in the same store — the back-room safe the seller can also sell through. */
+const BACK: VaultSummaryDto = { ...KASA, id: 4, name: 'Arka Kasa', isStoreDefault: false };
+
+/** This device's remembered drawer — a pick writes it, as the real one does. */
+function rememberedDrawer() {
+  const id = signal<number | null>(null);
+  return { id, remember: (vaultId: number | null) => id.set(vaultId) };
+}
+
 /** The fiş is written: the server answers with its id. */
 const sold = (): Observable<number> => of(41);
 
@@ -138,6 +147,8 @@ interface DialogSeams {
   identification: IdentificationFlow;
   customer: { set(customer: CounterpartyOptionDto | null): void };
   approvalHeld(): boolean;
+  vaultId(): number | null;
+  chooseDrawer(vaultId: number | null): void;
 }
 
 /** The identification prompt the dialog draws, answered the way its two dialogs answer it. */
@@ -171,6 +182,13 @@ describe('QuickSaleDialog', () => {
   beforeEach(() => {
     livePriceOn = (rateLockId) =>
       of({ price: rateLockId === 'lock-1' ? LIVE_PRICE : LIVE_PRICE_MOVED });
+  });
+
+  /** The drawers the seller works — the store's kasa alone, unless a test gives more. */
+  let myVaults: VaultSummaryDto[];
+
+  beforeEach(() => {
+    myVaults = [KASA];
   });
 
   /** The dialog, open, on a server that hands out lock-1, lock-2, … and answers each fiş in turn. */
@@ -208,11 +226,12 @@ describe('QuickSaleDialog', () => {
         { provide: ProductsService, useValue: { getProductById } as unknown as ProductsService },
         {
           provide: VaultsService,
-          useValue: { getMyVaults: () => of([KASA]) } as unknown as VaultsService,
+          useValue: { getMyVaults: () => of(myVaults) } as unknown as VaultsService,
         },
         { provide: CounterpartiesService, useValue: { searchCounterparties: () => of([]) } },
         { provide: LookupData, useValue: { preferredCurrency: signal('TRY') } },
-        { provide: RememberedDrawer, useValue: { id: signal(null), remember: vi.fn() } },
+        // Remembers for real: the pick writing it is what once started the choice over.
+        { provide: RememberedDrawer, useValue: rememberedDrawer() },
         { provide: ToastHelper, useValue: { success: vi.fn() } },
       ],
     });
@@ -271,6 +290,24 @@ describe('QuickSaleDialog', () => {
         })),
     };
   }
+
+  /**
+   * Picking a drawer also remembers it for next time — and that write must not start the choice over:
+   * the dialog fell back to the store's kasa while its select still showed the pick, and the fiş went
+   * out on the kasa.
+   */
+  it('sells through the drawer the seller picked, not the store kasa it started on', async () => {
+    myVaults = [KASA, BACK];
+    const { dialog, sell, commands, flush } = await open(sold);
+    expect(dialog.vaultId()).toBe(KASA.id);
+
+    dialog.chooseDrawer(BACK.id);
+    await flush();
+    await sell();
+
+    expect(dialog.vaultId()).toBe(BACK.id);
+    expect(commands()[0].vaultId).toBe(BACK.id);
+  });
 
   it('sends a typed price plainly, on the lock the dialog opened for it', async () => {
     const { dialog, sell, sent, openRateLock } = await open(sold);

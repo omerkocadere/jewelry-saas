@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TableState } from './table.state';
+import { sameRequest, stripEmpty, TableState } from './table.state';
 
 interface Row {
   id: number;
@@ -79,6 +79,98 @@ describe('TableState.appliedCriteria', () => {
 });
 
 /**
+ * The filter panel tells the state which element holds the filter boxes. What was typed there waits
+ * out the debounce — a request a letter would be wasteful — and a pick is asked at once.
+ */
+describe('TableState.watchTyping', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [TableState] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function connect() {
+    const table = TestBed.inject(TableState<Row>);
+    const filters = signal({ search: '', status: null as string | null });
+    const host = document.createElement('div');
+    const box = host.appendChild(document.createElement('input'));
+    table.watchTyping(host);
+    table.connectSource({
+      criteria: filters,
+      params: (f, page) => ({ ...page, ...f }),
+      fetch: () => of(NO_ROWS),
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    TestBed.tick();
+    return { table, filters, box };
+  }
+
+  const typeInto = (box: HTMLElement) =>
+    box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+
+  async function after(ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
+    TestBed.tick();
+  }
+
+  it('waits out the debounce for a keystroke', async () => {
+    const { table, filters, box } = await connect();
+
+    typeInto(box);
+    filters.set({ search: 'ba', status: null });
+    await after(100);
+    expect(table.appliedCriteria()).toEqual({});
+
+    await after(500);
+    expect(table.appliedCriteria()).toEqual({ search: 'ba' });
+  });
+
+  it('asks a pick at once', async () => {
+    const { table, filters } = await connect();
+
+    filters.set({ search: '', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+
+  it('does not let a pick inherit the keystroke before it', async () => {
+    const { table, filters, box } = await connect();
+
+    typeInto(box);
+    filters.set({ search: 'ba', status: null });
+    await after(600);
+    filters.set({ search: 'ba', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ search: 'ba', status: 'READY' });
+  });
+
+  it('waits out a keystroke in a number box, which writes its value with no input event', async () => {
+    const { table, filters, box } = await connect();
+
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    filters.set({ search: '', status: '5' });
+    await after(100);
+    expect(table.appliedCriteria()).toEqual({});
+
+    await after(500);
+    expect(table.appliedCriteria()).toEqual({ status: '5' });
+  });
+
+  it('takes a switch as a pick: its input event is a plain Event, not an edit', async () => {
+    const { table, filters, box } = await connect();
+
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    filters.set({ search: '', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+});
+
+/**
  * `loadMoreError` is a failed `loadMore()`: rows already on screen, and the grid's footer offers the
  * retry. A paginated table's second page is not that — it is the whole view, and its failure is the
  * list's failure, for the screen's own error state to show.
@@ -122,5 +214,97 @@ describe('TableState.loadMoreError', () => {
 
     expect(table.status()).toBe('error');
     expect(table.loadMoreError()).toBe(false);
+  });
+});
+
+/**
+ * Selection is of the rows the screen shows: the page where it pages, everything loaded so far where it
+ * scrolls. A card ticked on the first screenful must still be there to untick once a second has been
+ * read — `setSelection` and `pageSelection` once looked at the last page alone, so it could not be.
+ */
+describe('TableState selection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [TableState] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const PAGES: Record<number, Row[]> = { 1: [{ id: 1 }, { id: 2 }], 2: [{ id: 3 }, { id: 4 }] };
+
+  async function onSecondPage(infiniteScroll: boolean) {
+    const table = TestBed.inject(TableState<Row>);
+    if (infiniteScroll) table.withInfiniteScroll();
+    table.withPageSize(2).withSelection();
+    table.connectSource({
+      params: (_, page) => page,
+      fetch: ({ PageNumber }) =>
+        of({
+          ...NO_ROWS,
+          pageNumber: PageNumber ?? 1,
+          items: PAGES[PageNumber ?? 1],
+          totalCount: 4,
+          hasNextPage: (PageNumber ?? 1) === 1,
+        }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    table.setSelection([{ id: 1 }]);
+
+    table.loadMore();
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    return table;
+  }
+
+  it('sees a row picked on an earlier screenful of a scrolling list', async () => {
+    const table = await onSecondPage(true);
+
+    expect(table.pageSelection().map((row) => row.id)).toEqual([1]);
+  });
+
+  it('lets a row of an earlier screenful be unpicked', async () => {
+    const table = await onSecondPage(true);
+
+    table.setSelection([]);
+
+    expect([...table.selectedIds()]).toEqual([]);
+  });
+
+  it('picks and unpicks among everything loaded, leaving no one else out', async () => {
+    const table = await onSecondPage(true);
+
+    table.setSelection([{ id: 1 }, { id: 4 }]);
+    expect([...table.selectedIds()].sort()).toEqual([1, 4]);
+
+    table.setSelection([{ id: 4 }]);
+    expect([...table.selectedIds()]).toEqual([4]);
+  });
+
+  it('keeps a row of another page when a paginated page is changed', async () => {
+    const table = await onSecondPage(false);
+
+    // The second page is the view; the first page's pick is not on it, but is not lost.
+    expect(table.pageSelection()).toEqual([]);
+    table.setSelection([{ id: 3 }]);
+
+    expect([...table.selectedIds()].sort()).toEqual([1, 3]);
+  });
+});
+
+describe('a text filter, as every list sends it', () => {
+  it('goes out trimmed, and as nothing when it is only spaces', () => {
+    expect(stripEmpty({ search: '  nkc ', city: '', note: '   ', page: 0 })).toEqual({
+      search: 'nkc',
+      city: undefined,
+      note: undefined,
+      page: 0,
+    });
+  });
+
+  it('asks nothing new for a space typed after the word', () => {
+    expect(sameRequest({ search: 'nkc' }, { search: 'nkc ' })).toBe(true);
+    expect(sameRequest({ search: '' }, { search: '  ' })).toBe(true);
+    expect(sameRequest({ search: 'nkc' }, { search: 'nk' })).toBe(false);
   });
 });

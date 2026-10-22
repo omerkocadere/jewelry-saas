@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -6,7 +7,10 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace;
 
 internal static class MarketplaceServiceExtensions
 {
-    /// <summary>The shop's online channels — ikas today. Their orders are read live; nothing here runs in the background.</summary>
+    /// <summary>
+    /// The shop's online channels — ikas today. The online orders read them live; the tracking panel's sync reads them
+    /// every few minutes (<c>OrderTrackingSyncJob</c>). Nothing here writes to a channel but an invoice.
+    /// </summary>
     internal static IServiceCollection AddMarketplaceInfrastructure(this IServiceCollection services)
     {
         // One budget per process: it counts every shop's calls to ikas, whichever request makes them.
@@ -22,6 +26,7 @@ internal static class MarketplaceServiceExtensions
 
         services.AddTransient<IkasSearchReader>();
         services.AddTransient<IIkasClient, IkasClient>();
+        services.AddTransient<IIkasShopReader, IkasShopReader>();
 
         return services;
     }
@@ -29,7 +34,8 @@ internal static class MarketplaceServiceExtensions
     private static void ConfigureIkasHttp(IHttpClientBuilder builder) =>
         builder
             .ConfigureHttpClient(
-                (provider, client) => client.Timeout = provider.GetRequiredService<IOptions<IkasOptions>>().Value.Timeout
+                (provider, client) =>
+                    client.Timeout = provider.GetRequiredService<IOptions<IkasOptions>>().Value.Timeout
             )
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 }

@@ -57,6 +57,33 @@ public class ModuleGateEndpointFilterTests
         Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.Core | TenantModules.Marketplace));
     }
 
+    /// <summary>
+    /// A group serving two modules — the ikas connection, which the online orders and the tracking panel share — opens to
+    /// a plan with either of them, and to no other.
+    /// </summary>
+    [Theory]
+    [InlineData(TenantModules.OrderTracking, true)]
+    [InlineData(TenantModules.Marketplace, true)]
+    [InlineData(TenantModules.Core, false)]
+    public async Task AGroupOfTwoModules_OpensToAPlanWithEither(TenantModules plan, bool opens)
+    {
+        var result = await Call(TenantModules.Marketplace | TenantModules.OrderTracking, plan);
+
+        if (opens)
+            Assert.IsType<Ok>(result);
+        else
+            Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ProblemHttpResult>(result).StatusCode);
+    }
+
+    /// <summary>A tracking-panel-only shop — a web shop with no counter — is refused the counter.</summary>
+    [Fact]
+    public async Task ATrackingOnlyShop_IsRefusedTheCounter()
+    {
+        var result = await Call(TenantModules.Core, TenantModules.OrderTracking);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ProblemHttpResult>(result).StatusCode);
+    }
+
     /// <summary>A platform admin, or an anonymous caller, has no plan to check — the endpoint's own policy decides.</summary>
     [Fact]
     public async Task ARequestWithNoShop_IsNotTheGatesToRefuse()
@@ -151,8 +178,28 @@ public class ModuleGateEndpointFilterTests
             ["MarketplaceIkas", "MarketplaceInvoicing"],
             groups.Where(g => g.Value == TenantModules.Marketplace).Select(g => g.Key).Order(StringComparer.Ordinal)
         );
+        // The tracking panel, and the ikas connection it shares with the online orders — open to a plan with either.
+        Assert.Equal(
+            ["OrderTracking"],
+            groups.Where(g => g.Value == TenantModules.OrderTracking).Select(g => g.Key).Order(StringComparer.Ordinal)
+        );
+        Assert.Equal(
+            ["IkasConnection"],
+            groups
+                .Where(g => g.Value == (TenantModules.Marketplace | TenantModules.OrderTracking))
+                .Select(g => g.Key)
+                .Order(StringComparer.Ordinal)
+        );
         Assert.All(
-            groups.Where(g => g.Value is not (TenantModules.None or TenantModules.Marketplace)),
+            groups.Where(g =>
+                g.Value
+                    is not (
+                        TenantModules.None
+                        or TenantModules.Marketplace
+                        or TenantModules.OrderTracking
+                        or (TenantModules.Marketplace | TenantModules.OrderTracking)
+                    )
+            ),
             g => Assert.Equal(TenantModules.Core, g.Value)
         );
     }

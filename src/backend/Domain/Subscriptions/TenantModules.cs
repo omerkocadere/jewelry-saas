@@ -1,15 +1,16 @@
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// The product areas a plan opens. Two, and deliberately no more: a plan is the counter, the online orders, or
-/// both. Combined as bit flags for compact storage.
+/// The product areas a plan opens: the counter, the online orders, and the order-tracking panel — any of them, in any
+/// combination. Combined as bit flags for compact storage.
 /// </summary>
 /// <remarks>
 /// <para>Each endpoint group names the area it belongs to (<c>IEndpointGroup.RequiredModule</c>, Core by default),
 /// and one endpoint filter refuses a shop whose plan lacks it; the menu locks the same rows.</para>
 /// <para>RFID, AI Studio, e-commerce, e-invoice and accounting were modules of their own once. They were folded
 /// into <see cref="Core"/> (migration <c>CollapseModulesToCoreAndMarketplace</c>): every screen of the counter is
-/// part of "everything", and the online orders are the only thing sold apart from it.</para>
+/// part of "everything". An area is a module only when a shop buys it apart from the counter — the online orders, and
+/// the tracking panel a web shop with no counter at all runs its orders on.</para>
 /// </remarks>
 [Flags]
 public enum TenantModules
@@ -22,6 +23,12 @@ public enum TenantModules
 
     /// <summary>Pazar Yeri Siparişleri — the shop's online orders (ikas today), read live from the channel.</summary>
     Marketplace = 1 << 1,
+
+    /// <summary>
+    /// Sipariş Takip — one list of every order, typed from WhatsApp or read in from the web shop, tracked through
+    /// production and shipping.
+    /// </summary>
+    OrderTracking = 1 << 2,
 }
 
 /// <summary>

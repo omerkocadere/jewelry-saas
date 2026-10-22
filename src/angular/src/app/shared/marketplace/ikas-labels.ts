@@ -97,12 +97,7 @@ export const paymentStatusTag = (value: string | null, t: TranslateFn) =>
 export interface IkasOrderTags {
   readonly packageTag: IkasTag | null;
   readonly paymentTag: IkasTag | null;
-  /** The one state a row with room for one shows: the cancellation, else an unsettled payment, else the parcel. */
-  readonly leadTag: IkasTag | null;
 }
-
-/** Payment states that are not the usual "paid" and say something the parcel does not. */
-const UNSETTLED = new Set(['WAITING', 'PARTIALLY_PAID', 'FAILED', 'REFUNDED']);
 
 /**
  * The states of one order, reconciled. ikas keeps three — the order's, the parcel's, the payment's —
@@ -130,9 +125,8 @@ export function orderTags(
     cancelled && order.paymentStatus === 'WAITING'
       ? { label: t('marketplace.ikas.notCollected'), severity: 'secondary' }
       : paymentStatusTag(order.paymentStatus, t);
-  const unsettled = !cancelled && UNSETTLED.has(order.paymentStatus ?? '');
 
-  return { packageTag, paymentTag, leadTag: unsettled ? paymentTag : packageTag };
+  return { packageTag, paymentTag };
 }
 
 /** A payment method or an invoice type, named — or as ikas spells it, when this release does not know it. */

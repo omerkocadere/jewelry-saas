@@ -64,6 +64,7 @@ are not references — propose deleting them.
 | `pos/STOCK-PURCHASES.md` | Goods bought by weight from a supplier: unbarcoded jewellery in a drawer, the supplier card and who may see it, labelling a piece out, and the stock labour cost that is deliberately not built |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules`, endpoint-group module gating |
 | `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, and the invoice engine an order and a fiş share (Phase 2): modes, the live lock, duplicates, the orders' automatic run |
+| `order-tracking/ORDER-TRACKING.md` | Sipariş Takip: the stored order panel, field ownership between panel and ikas, the sync, address checks, its substring search |
 | `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API: the vendor PDF summarised, and what its test service settled |
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
@@ -80,7 +81,7 @@ are not references — propose deleting them.
 | `DASHBOARD-THRESHOLDS.md` | The numbers on the owner's reports (`/home`, `/reports/*`) that decide what the reader is told |
 | `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
 | `platform/PWA-SETUP.md` | Manifest, icons, service worker policy, the static files' cache headers |
-| `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |
+| `platform/SSE-SCALING.md` | The SSE buses and how far they scale |
 | `platform/RATE-LIMITING.md` | Global budget, named `RateLimitPolicies`, partitions, when an endpoint needs one |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |

@@ -1,0 +1,108 @@
+<p-drawer
+  appScrollBlocker
+  [(visible)]="visible"
+  position="right"
+  [header]="t('orderTracking.picker.title')"
+  [blockScroll]="true"
+  styleClass="w-full md:w-[min(80rem,96vw)]"
+  [ariaCloseLabel]="t('common.close')"
+>
+  <div class="flex flex-col gap-3">
+    <!-- A tap on the kind, a tap on the group: the pictures narrow to the fourteen necklaces of one group. -->
+    @if (kinds().length) {
+      <div class="overflow-x-auto">
+        <p-selectbutton
+          [options]="kindOptions()"
+          optionLabel="name"
+          optionValue="id"
+          [allowEmpty]="false"
+          [ngModel]="kindId()"
+          (ngModelChange)="onKind($event)"
+          [attr.aria-label]="t('orderTracking.field.productKind')"
+          [pt]="{ pcToggleButton: { root: { class: 'whitespace-nowrap' } } }"
+        />
+      </div>
+    }
+    @if (groupOptions().length) {
+      <div class="overflow-x-auto">
+        <p-selectbutton
+          [options]="groupOptions()"
+          optionLabel="name"
+          optionValue="id"
+          [allowEmpty]="false"
+          [(ngModel)]="groupId"
+          [attr.aria-label]="t('orderTracking.field.productGroup')"
+          [pt]="{ pcToggleButton: { root: { class: 'whitespace-nowrap' } } }"
+        />
+      </div>
+    }
+
+    <p-iconfield iconPosition="left">
+      <p-inputicon class="pi pi-search" />
+      <input
+        pInputText
+        type="search"
+        fluid
+        [(ngModel)]="search"
+        [placeholder]="t('orderTracking.picker.searchPlaceholder')"
+        [attr.aria-label]="t('orderTracking.picker.searchPlaceholder')"
+      />
+    </p-iconfield>
+
+    @if (failed()) {
+      <app-load-error [message]="t('orderTracking.picker.loadFailed')" (retry)="retry()" />
+    } @else if (page(); as page) {
+      @if (page.items.length) {
+        <ul
+          class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          [class.opacity-60]="loading()"
+        >
+          @for (product of page.items; track product.id) {
+            <li>
+              <button
+                type="button"
+                class="border-surface hover:bg-emphasis rounded-border flex h-full w-full flex-col overflow-hidden border text-left"
+                (click)="pick(product)"
+              >
+                @if (product.imageUrl) {
+                  <img
+                    [src]="product.imageUrl"
+                    alt=""
+                    loading="lazy"
+                    class="bg-emphasis aspect-square w-full object-cover"
+                  />
+                } @else {
+                  <span
+                    class="bg-emphasis text-muted-color flex aspect-square w-full items-center justify-center"
+                    aria-hidden="true"
+                    ><i class="pi pi-image text-2xl"></i
+                  ></span>
+                }
+                <span class="flex flex-1 flex-col gap-0.5 p-2">
+                  <span class="text-sm leading-tight font-medium">{{ product.name }}</span>
+                  @if (product.price !== null) {
+                    <span class="text-muted-color text-sm tabular-nums">
+                      {{ product.price | currency: 'TRY' : 'symbol-narrow' }}
+                    </span>
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (page.totalCount > page.items.length) {
+          <p class="text-muted-color text-center text-sm">
+            {{ t('orderTracking.picker.narrow', { count: page.totalCount }) }}
+          </p>
+        }
+      } @else {
+        <app-empty-state icon="pi pi-images" [message]="t('orderTracking.picker.none')" />
+      }
+    } @else if (loading()) {
+      <output class="text-muted-color flex justify-center py-12">
+        <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>
+        <span class="sr-only">{{ t('common.loading') }}</span>
+      </output>
+    }
+  </div>
+</p-drawer>

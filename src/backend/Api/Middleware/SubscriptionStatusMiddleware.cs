@@ -76,6 +76,10 @@ public sealed partial class SubscriptionStatusMiddleware(
         // The online orders — for a shop that bought only them, all there is to read. Connecting, replacing and
         // removing the store are writes, and stay closed.
         "/api/marketplace",
+        // The tracking panel likewise: a suspended shop still reads its orders, and enters or changes none.
+        "/api/order-tracking",
+        // Whether the shop's ikas store is connected — read by both screens above. Connecting is a write.
+        "/api/integrations/ikas",
         // How the shop invoices: read by the settings screen whatever the plan. Changing them is a write.
         "/api/invoicing",
     ];

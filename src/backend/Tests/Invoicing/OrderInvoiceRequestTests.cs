@@ -237,6 +237,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 o.OrderedAt,
                 o.Status,
                 o.PaymentStatus,
+                null,
                 o.PackageStatus,
                 o.TotalFinalPrice,
                 o.CurrencyCode,

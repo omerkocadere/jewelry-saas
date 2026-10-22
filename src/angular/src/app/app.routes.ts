@@ -111,6 +111,16 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/marketplace/marketplace.routes').then((m) => m.marketplaceRoutes),
       },
+      {
+        // Sipariş Takip — a web shop's orders, typed from WhatsApp or read in from ikas. Every tenant role
+        // enters and moves orders; the panel's settings are the owner's, and that is the endpoints' policy.
+        path: 'order-tracking',
+        canMatch: [tenantRoleGuard, moduleGuard('OrderTracking')],
+        loadChildren: () =>
+          import('./features/order-tracking/order-tracking.routes').then(
+            (m) => m.orderTrackingRoutes,
+          ),
+      },
       // Platform routes - SuperAdmin only
       // canMatch: bundle is never downloaded for non-SuperAdmin users
       {

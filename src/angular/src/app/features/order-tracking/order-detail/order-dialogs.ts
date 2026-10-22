@@ -1,0 +1,254 @@
+import { Component, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
+import { form, maxLength } from '@angular/forms/signals';
+import type { TrackedOrderDetailDto } from '@core/api/models';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
+import { SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { AppDialog } from '@shared/ui';
+import { formatDay } from '@shared/utils/date-range';
+import { parseISO, startOfToday } from 'date-fns';
+import { DatePicker } from 'primeng/datepicker';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Textarea } from 'primeng/textarea';
+import { DatePresets } from '../date-presets';
+
+const text = (value: string): string | null => value.trim() || null;
+
+/** The shop called the customer: what was said, and when to call again. */
+@Component({
+  selector: 'app-order-call-dialog',
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM, Textarea],
+  template: `
+    <app-dialog
+      [(visible)]="visible"
+      [title]="t('orderTracking.call.title')"
+      icon="pi-phone"
+      [busy]="callForm().submitting()"
+      width="max-w-md"
+      submitFor="orderCallForm"
+      [submitLabel]="t('common.save')"
+    >
+      <form id="orderCallForm" [formRoot]="callForm" class="mt-2 flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <textarea
+              pTextarea
+              id="ot-call-note"
+              rows="3"
+              [autoResize]="true"
+              fluid
+              [formField]="callForm.note"
+            ></textarea>
+            <label for="ot-call-note">{{ t('orderTracking.call.note') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="callForm.note" [label]="t('orderTracking.call.note')" />
+        </div>
+        <p-floatlabel variant="on">
+          <!-- A call back is a day to come: never one already gone. -->
+          <p-datepicker
+            #callBack
+            inputId="ot-call-back"
+            [formField]="callForm.callBackOn"
+            [minDate]="today"
+            [showIcon]="true"
+            [showClear]="true"
+            [showButtonBar]="true"
+            fluid
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="callBack" [days]="[0, 1, 3, 7]" />
+            </ng-template>
+          </p-datepicker>
+          <label for="ot-call-back">{{ t('orderTracking.call.callBackOn') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="callForm" />
+      </form>
+    </app-dialog>
+  `,
+})
+export class OrderCallDialog {
+  private readonly api = inject(OrderTrackingService);
+  private readonly toast = inject(ToastHelper);
+  protected readonly t = injectT();
+  protected readonly today = startOfToday();
+
+  readonly visible = model.required<boolean>();
+  readonly orderId = input.required<number>();
+  readonly saved = output<void>();
+
+  private readonly draft = linkedSignal({
+    source: this.visible,
+    computation: () => ({ note: '', callBackOn: null as Date | null }),
+  });
+
+  protected readonly callForm = form(this.draft, (path) => maxLength(path.note, 1000), {
+    submission: {
+      action: async (field) => {
+        const id = this.orderId();
+        const d = this.draft();
+        const failure = await submitToApi(field, (o) =>
+          this.api.addTrackedOrderCall(
+            id,
+            {
+              orderId: id,
+              note: text(d.note),
+              callBackOn: formatDay(d.callBackOn) ?? null,
+            },
+            o,
+          ),
+        );
+        if (failure) return failure;
+        this.toast.success(this.t('orderTracking.call.saved'));
+        this.visible.set(false);
+        this.saved.emit();
+        return undefined;
+      },
+    },
+  });
+}
+
+/** The parcel of an order typed in the panel, as the shop handed it to the carrier. */
+@Component({
+  selector: 'app-order-shipment-dialog',
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, InputText, SIGNAL_FORM],
+  template: `
+    <app-dialog
+      [(visible)]="visible"
+      [title]="t('orderTracking.shipment.title')"
+      icon="pi-truck"
+      [busy]="shipmentForm().submitting()"
+      width="max-w-md"
+      submitFor="orderShipmentForm"
+      [submitLabel]="t('common.save')"
+    >
+      <form id="orderShipmentForm" [formRoot]="shipmentForm" class="mt-2 flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <input pInputText id="ot-ship-carrier" fluid [formField]="shipmentForm.carrier" />
+            <label for="ot-ship-carrier">{{ t('orderTracking.field.carrier') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="shipmentForm.carrier"
+            [label]="t('orderTracking.field.carrier')"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <input pInputText id="ot-ship-number" fluid [formField]="shipmentForm.trackingNumber" />
+            <label for="ot-ship-number">{{ t('orderTracking.field.trackingNumber') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="shipmentForm.trackingNumber"
+            [label]="t('orderTracking.field.trackingNumber')"
+          />
+        </div>
+        <p-floatlabel variant="on">
+          <!-- What happened to the parcel: today at the latest, and delivered no earlier than sent. -->
+          <p-datepicker
+            #shippedOn
+            inputId="ot-ship-on"
+            [formField]="shipmentForm.shippedOn"
+            [maxDate]="today"
+            [showIcon]="true"
+            [showClear]="true"
+            [showButtonBar]="true"
+            fluid
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="shippedOn" [days]="[0, -1, -2]" />
+            </ng-template>
+          </p-datepicker>
+          <label for="ot-ship-on">{{ t('orderTracking.field.shippedOn') }}</label>
+        </p-floatlabel>
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <p-datepicker
+              #deliveredOn
+              inputId="ot-delivered-on"
+              [formField]="shipmentForm.deliveredOn"
+              [minDate]="shipmentForm.shippedOn().value()"
+              [maxDate]="today"
+              [showIcon]="true"
+              [showClear]="true"
+              [showButtonBar]="true"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="deliveredOn" [days]="[0, -1, -2]" />
+              </ng-template>
+            </p-datepicker>
+            <label for="ot-delivered-on">{{ t('orderTracking.field.deliveredOn') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="shipmentForm.deliveredOn"
+            [label]="t('orderTracking.field.deliveredOn')"
+          />
+        </div>
+        <app-field-error [field]="shipmentForm" />
+      </form>
+    </app-dialog>
+  `,
+})
+export class OrderShipmentDialog {
+  private readonly api = inject(OrderTrackingService);
+  private readonly toast = inject(ToastHelper);
+  protected readonly t = injectT();
+  protected readonly today = startOfToday();
+
+  readonly visible = model.required<boolean>();
+  readonly order = input.required<TrackedOrderDetailDto>();
+  readonly saved = output<void>();
+
+  /**
+   * Each opening starts from the parcel as the order holds it — and only the opening: the order is read
+   * again after a change in the drawer behind (a stage, urgency), and a tracking number half typed stays.
+   */
+  private readonly draft = linkedSignal({
+    source: this.visible,
+    computation: () => {
+      const order = untracked(this.order);
+      return {
+        carrier: order.carrier ?? 'DHL eCommerce',
+        trackingNumber: order.order.trackingNumber ?? '',
+        shippedOn: order.shippedAt ? parseISO(order.shippedAt) : (null as Date | null),
+        deliveredOn: order.deliveredAt ? parseISO(order.deliveredAt) : (null as Date | null),
+      };
+    },
+  });
+
+  protected readonly shipmentForm = form(
+    this.draft,
+    (path) => {
+      maxLength(path.carrier, 100);
+      maxLength(path.trackingNumber, 100);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const id = this.order().order.id;
+          const d = this.draft();
+          const failure = await submitToApi(field, (o) =>
+            this.api.recordTrackedOrderShipment(
+              id,
+              {
+                orderId: id,
+                carrier: text(d.carrier),
+                trackingNumber: text(d.trackingNumber),
+                shippedOn: formatDay(d.shippedOn) ?? null,
+                deliveredOn: formatDay(d.deliveredOn) ?? null,
+              },
+              o,
+            ),
+          );
+          if (failure) return failure;
+          this.toast.success(this.t('orderTracking.shipment.saved'));
+          this.visible.set(false);
+          this.saved.emit();
+          return undefined;
+        },
+      },
+    },
+  );
+}

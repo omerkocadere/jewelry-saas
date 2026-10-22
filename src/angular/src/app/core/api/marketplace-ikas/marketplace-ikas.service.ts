@@ -13,10 +13,8 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
-  ConnectIkasCommand,
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
-  IkasConnectionDto,
   IkasOrderCountsDto,
   IkasOrderDetailDto,
   IkasOrderList,
@@ -139,109 +137,6 @@ function filterParams(
 @Injectable({ providedIn: 'root' })
 export class MarketplaceIkasService {
   private readonly http = inject(HttpClient);
-  /**
-   * Whether an ikas store is connected and usable on this server. Never carries the secret.
-   * @summary Get the shop's ikas connection
-   */
-  getIkasConnection<TData = IkasConnectionDto>(options?: HttpClientBodyOptions): Observable<TData>;
-  getIkasConnection<TData = IkasConnectionDto>(
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  getIkasConnection<TData = IkasConnectionDto>(
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  getIkasConnection<TData = IkasConnectionDto>(
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/marketplace/ikas/connection`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/marketplace/ikas/connection`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.get<TData>(`/api/marketplace/ikas/connection`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * Checks the client ID and secret against ikas first and saves them only if ikas accepts them. Replaces the
-   * credentials of a store already connected.
-   * @summary Connect the shop's ikas store
-   */
-  connectIkas<TData = IkasConnectionDto>(
-    connectIkasCommand: ConnectIkasCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  connectIkas<TData = IkasConnectionDto>(
-    connectIkasCommand: ConnectIkasCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  connectIkas<TData = IkasConnectionDto>(
-    connectIkasCommand: ConnectIkasCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  connectIkas<TData = IkasConnectionDto>(
-    connectIkasCommand: ConnectIkasCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.put<TData>(`/api/marketplace/ikas/connection`, connectIkasCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.put<TData>(`/api/marketplace/ikas/connection`, connectIkasCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.put<TData>(`/api/marketplace/ikas/connection`, connectIkasCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * @summary Disconnect the shop's ikas store
-   */
-  disconnectIkas<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
-  disconnectIkas<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
-  disconnectIkas<TData = void>(
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  disconnectIkas<TData = void>(
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(`/api/marketplace/ikas/connection`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(`/api/marketplace/ikas/connection`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.delete<TData>(`/api/marketplace/ikas/connection`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
   /**
    * Orders placed in the given days (the shop's calendar, last day included), newest first, read live from ikas.
    * @summary List the shop's ikas orders

@@ -1,0 +1,173 @@
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Domain.OrderTracking;
+
+namespace KuyumSmart.Tests.OrderTracking;
+
+/// <summary>
+/// An ikas order read as the panel's: its variant values filed by type name — chain length is the first variant of one
+/// product and the third of the next — the customer's text as the personalization, nothing ikas sent lost.
+/// </summary>
+public class IkasOrderTranslatorTests
+{
+    private static readonly Dictionary<string, LineField> Fields = new(StringComparer.Ordinal)
+    {
+        ["Zincir Uzunluğu"] = LineField.Size,
+        ["Zincir Çeşidi"] = LineField.ChainType,
+        ["Figür Çeşitleri"] = LineField.Figure,
+        ["Tasarım Şablonu"] = LineField.Ignored,
+    };
+
+    private static IkasTrackedLine Line(string id, string? status = null, params IkasVariantValue[] values) =>
+        new(
+            id,
+            status,
+            "p-1",
+            "Baş Harf Eş Kolyesi",
+            "img-1",
+            1,
+            1299m,
+            values,
+            [new IkasTextOption("harflerinizi yazınız", "K İ")]
+        );
+
+    private static IkasTrackedOrder Order(
+        string? status = "CREATED",
+        string? packageStatus = "READY_FOR_SHIPMENT",
+        string? paymentType = "CASH_ON_DELIVERY",
+        string? tracking = null,
+        DateTimeOffset? deliveredAt = null,
+        IkasTrackedLine[]? lines = null
+    ) =>
+        new(
+            "o-1",
+            "1001",
+            new DateTimeOffset(2026, 10, 7, 21, 0, 0, TimeSpan.Zero),
+            UpdatedAt: null,
+            status,
+            packageStatus,
+            CancelledAt: null,
+            deliveredAt,
+            CustomerOrderCount: 2,
+            "Pınar Deniz",
+            "+905530130182",
+            "İstanbul",
+            "Silivri",
+            "Gül sk. 3",
+            paymentType,
+            ShippingFee: 60m,
+            Total: 1359m,
+            GiftNote: "İyi ki varsın",
+            CustomerNote: null,
+            tracking is null ? null : "DHL eCommerce",
+            tracking,
+            TrackingLink: null,
+            ShippedAt: null,
+            lines is { Length: > 0 }
+                ? lines
+                :
+                [
+                    Line(
+                        "l-1",
+                        null,
+                        new IkasVariantValue("Figür Çeşitleri", "Boş Kalp"),
+                        new IkasVariantValue("Zincir Uzunluğu", "70 cm"),
+                        new IkasVariantValue("Zincir Çeşidi", "Singapur ( KALIN ) Zincir"),
+                        new IkasVariantValue("Tasarım Şablonu", "1 Numaralı")
+                    ),
+                ]
+        );
+
+    private static ChannelOrder Translate(IkasTrackedOrder order) =>
+        IkasOrderTranslator.Translate(order, Fields, new Dictionary<string, int> { ["p-1"] = 7 });
+
+    [Fact]
+    public void VariantValues_AreFiledByTheirTypeName()
+    {
+        var line = Assert.Single(Translate(Order()).Lines);
+
+        Assert.Equal("Boş Kalp", line.Attributes.Figure);
+        Assert.Equal("70 cm", line.Attributes.Size);
+        Assert.Equal("Singapur ( KALIN ) Zincir", line.Attributes.ChainType);
+        Assert.Equal(7, line.CatalogProductId);
+        Assert.Equal("l-1", line.ExternalLineId);
+    }
+
+    [Fact]
+    public void TheCustomersText_IsThePersonalization() =>
+        Assert.Equal("K İ", Assert.Single(Translate(Order()).Lines).Attributes.Personalization);
+
+    /// <summary>A type mapped nowhere, or ignored, is kept on the line — never dropped.</summary>
+    [Fact]
+    public void AnIgnoredType_IsKeptAsAnExtraOption()
+    {
+        var option = Assert.Single(Assert.Single(Translate(Order()).Lines).ExtraOptions!);
+
+        Assert.Equal("Tasarım Şablonu", option.Name);
+        Assert.Equal("1 Numaralı", option.Value);
+    }
+
+    [Fact]
+    public void ALineCancelledInsideAnOrderThatGoesOn_IsLeftOut()
+    {
+        var order = Order(lines: [Line("l-1"), Line("l-2", "CANCELLED")]);
+
+        Assert.Equal(["l-1"], Translate(order).Lines.Select(l => l.ExternalLineId));
+    }
+
+    [Fact]
+    public void AnOrderCancelledWhole_KeepsItsLines()
+    {
+        var order = Order(status: "CANCELLED", packageStatus: "CANCELLED", lines: [Line("l-1", "CANCELLED")]);
+
+        var translated = Translate(order);
+        Assert.Equal(TrackedOrderStatus.Cancelled, translated.Status);
+        Assert.Single(translated.Lines);
+    }
+
+    /// <summary>ikas cancels the lines one by one and leaves the order CREATED: the order is cancelled, and keeps them.</summary>
+    [Fact]
+    public void AnOrderWhoseEveryLineIsCancelled_IsCancelled_AndKeepsItsLines()
+    {
+        var translated = Translate(Order(lines: [Line("l-1", "CANCELLED"), Line("l-2", "CANCELLED")]));
+
+        Assert.Equal(TrackedOrderStatus.Cancelled, translated.Status);
+        Assert.Equal(["l-1", "l-2"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
+    /// <summary>A refund of the whole order: it came back, and the shop still sees what came back.</summary>
+    [Fact]
+    public void AnOrderRefundedWhole_IsReturned_AndKeepsItsLines()
+    {
+        var translated = Translate(
+            Order(status: "REFUNDED", packageStatus: "REFUNDED", lines: [Line("l-1", "REFUNDED")])
+        );
+
+        Assert.Equal(TrackedOrderStatus.Returned, translated.Status);
+        Assert.Equal(["l-1"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
+    [Theory]
+    [InlineData("CREATED", "READY_FOR_SHIPMENT", null, TrackedOrderStatus.Open)]
+    [InlineData("CREATED", "UNFULFILLED", null, TrackedOrderStatus.Open)]
+    [InlineData("CREATED", "FULFILLED", "815962074690", TrackedOrderStatus.Shipped)]
+    [InlineData("CREATED", "READY_FOR_SHIPMENT", "815962074690", TrackedOrderStatus.Shipped)]
+    [InlineData("CREATED", "DELIVERED", "815962074690", TrackedOrderStatus.Delivered)]
+    [InlineData("CANCELLED", "CANCELLED", null, TrackedOrderStatus.Cancelled)]
+    [InlineData("REFUNDED", "REFUNDED", null, TrackedOrderStatus.Returned)]
+    [InlineData("CREATED", "UNABLE_TO_DELIVER", "815962074690", TrackedOrderStatus.Returned)]
+    public void TheParcelsState_IsReadFromBothStatuses(
+        string status,
+        string packageStatus,
+        string? tracking,
+        TrackedOrderStatus expected
+    ) => Assert.Equal(expected, Translate(Order(status, packageStatus, tracking: tracking)).Status);
+
+    [Theory]
+    [InlineData("CASH_ON_DELIVERY", OrderPaymentMethod.CashOnDelivery)]
+    [InlineData("CREDIT_CARD_ON_DELIVERY", OrderPaymentMethod.CardOnDelivery)]
+    [InlineData("CREDIT_CARD", OrderPaymentMethod.CreditCard)]
+    [InlineData("MONEY_ORDER", OrderPaymentMethod.BankTransfer)]
+    [InlineData("SOMETHING_NEW", OrderPaymentMethod.Other)]
+    public void PaymentTypes_AreTheShops(string type, OrderPaymentMethod method) =>
+        Assert.Equal(method, Translate(Order(paymentType: type)).PaymentMethod);
+}

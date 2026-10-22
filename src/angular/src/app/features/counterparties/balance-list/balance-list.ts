@@ -162,7 +162,7 @@ export class BalanceList {
           AgedUnit: this.agedUnit(),
           BalanceState: f.balanceState,
           Role: f.role,
-          SearchTerm: f.searchTerm || undefined,
+          SearchTerm: f.searchTerm,
         }),
         // Suppressed because the template renders the failure inline — otherwise one failed page
         // reaches the user twice.
@@ -195,7 +195,7 @@ export class BalanceList {
         query: {
           BalanceState: applied.balanceState ?? undefined,
           Role: applied.role ?? undefined,
-          SearchTerm: applied.searchTerm || undefined,
+          SearchTerm: applied.searchTerm,
         },
         reload: this.table.reloads(),
       };

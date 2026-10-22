@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.Marketplace;
 public class IkasSubscriptionGateTests
 {
     [Theory]
-    [InlineData("/api/marketplace/ikas/connection")]
+    [InlineData("/api/integrations/ikas/connection")]
     [InlineData("/api/marketplace/ikas/orders")]
     [InlineData("/api/marketplace/ikas/orders/counts")]
     [InlineData("/api/marketplace/ikas/orders/o-1")]
@@ -20,6 +20,8 @@ public class IkasSubscriptionGateTests
     [InlineData("/api/marketplace/invoicing/unresolved")]
     // How it invoices, as the route is spelled: the group is named Invoicing, and a path is matched whatever its case.
     [InlineData("/api/Invoicing/settings")]
+    [InlineData("/api/order-tracking/orders")]
+    [InlineData("/api/order-tracking/orders/7")]
     public async Task ASuspendedShop_StillReadsItsOrders_ButNotWhenDownToPayment(string path)
     {
         Assert.True(await SubscriptionGate.LetsThroughAsync("GET", path, AccessLevel.ReadOnly));
@@ -30,7 +32,9 @@ public class IkasSubscriptionGateTests
     [InlineData("PUT")]
     [InlineData("DELETE")]
     public async Task ASuspendedShop_CannotChangeItsConnection(string method) =>
-        Assert.False(await SubscriptionGate.LetsThroughAsync(method, "/api/marketplace/ikas/connection", AccessLevel.ReadOnly));
+        Assert.False(
+            await SubscriptionGate.LetsThroughAsync(method, "/api/integrations/ikas/connection", AccessLevel.ReadOnly)
+        );
 
     /// <summary>Issuing an invoice is a write like any other: a suspended shop issues none, by hand or otherwise.</summary>
     [Theory]
@@ -43,6 +47,10 @@ public class IkasSubscriptionGateTests
     [InlineData("POST", "/api/Sales/1/invoice")]
     [InlineData("POST", "/api/Sales/1/invoice/refresh")]
     [InlineData("GET", "/api/Sales/1/invoice/file")]
+    // The tracking panel: entering, changing or moving an order is a write.
+    [InlineData("POST", "/api/order-tracking/orders")]
+    [InlineData("PUT", "/api/order-tracking/orders/7")]
+    [InlineData("PUT", "/api/order-tracking/orders/7/lines/3/stage")]
     public async Task ASuspendedShop_CannotInvoiceOrChangeHowItInvoices(string method, string path) =>
         Assert.False(await SubscriptionGate.LetsThroughAsync(method, path, AccessLevel.ReadOnly));
 }

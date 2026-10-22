@@ -22,6 +22,9 @@ public static class SseEventTypes
     /// <summary>Emitted for each real-time per-user notification push.</summary>
     public const string Notification = "notification";
 
+    /// <summary>A new order on the shop's tracking panel — typed, or read in from the web shop.</summary>
+    public const string OrderArrived = "order-arrived";
+
     /// <summary>Keepalive heartbeat — sent every 30 s when no real event is pending. Clients should ignore it.</summary>
     public const string Ping = "ping";
 

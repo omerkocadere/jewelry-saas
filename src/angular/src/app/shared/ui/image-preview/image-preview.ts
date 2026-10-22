@@ -1,4 +1,13 @@
-import { booleanAttribute, Component, computed, input, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Refresh } from '@primeicons/angular/refresh';
 import { Replay } from '@primeicons/angular/replay';
 import { SearchMinus } from '@primeicons/angular/search-minus';
@@ -138,4 +147,26 @@ export class ImagePreview {
   readonly loading = input<'lazy' | 'eager' | null>(null);
 
   protected readonly open = signal(false);
+
+  /**
+   * One Escape closes the viewer and nothing behind it.
+   *
+   * The focus stays on the thumbnail that opened the viewer, so Escape never reaches Gallery's own
+   * handler: it goes up to the document, where a Drawer or Dialog around the thumbnail listens for it
+   * and closes — taking the viewer, which lives inside it, along. So while the viewer is open the key
+   * is taken on the way down (capture phase, before the document's own listeners) and used here.
+   */
+  constructor() {
+    const document = inject(DOCUMENT);
+    effect((onCleanup) => {
+      if (!this.open()) return;
+      const closeOnEscape = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.open.set(false);
+      };
+      document.addEventListener('keydown', closeOnEscape, { capture: true });
+      onCleanup(() => document.removeEventListener('keydown', closeOnEscape, { capture: true }));
+    });
+  }
 }

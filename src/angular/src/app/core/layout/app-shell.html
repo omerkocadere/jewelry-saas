@@ -153,6 +153,7 @@
                 [menuItems]="userMenuItems()"
               />
               <app-whatsapp-button />
+              <app-order-sound />
               <app-notification-bell />
               <!-- No logout button here: the avatar menu beside it already ends with Logout, and
                    the same destructive action twice in one row is a misclick waiting to happen. -->
@@ -238,6 +239,7 @@
 
         <div class="flex shrink-0 items-center gap-1 sm:gap-2">
           <app-whatsapp-button />
+          <app-order-sound />
           <!-- Merged bell: transfer event feed plus the subscription status section in the popover. -->
           <app-notification-bell />
           <app-user-avatar-menu

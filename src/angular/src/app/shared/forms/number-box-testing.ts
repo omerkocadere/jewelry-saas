@@ -54,6 +54,10 @@ export function numberBox(input: HTMLInputElement) {
  * that is the event the number box reads a typed character from.
  */
 function press(input: HTMLInputElement, key: string, code: number): void {
+  // `keyCode` and `which` are deprecated, and they are what the number box reads
+  // (`event.which || event.keyCode`): a spec that left them out would type into a box that hears
+  // nothing.
+  /* eslint-disable @typescript-eslint/no-deprecated */
   const init: KeyboardEventInit = {
     key,
     keyCode: code,
@@ -61,6 +65,7 @@ function press(input: HTMLInputElement, key: string, code: number): void {
     bubbles: true,
     cancelable: true,
   };
+  /* eslint-enable @typescript-eslint/no-deprecated */
 
   input.dispatchEvent(new KeyboardEvent('keydown', init));
   input.dispatchEvent(new KeyboardEvent('keypress', { ...init, charCode: code }));

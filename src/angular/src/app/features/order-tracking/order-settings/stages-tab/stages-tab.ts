@@ -1,0 +1,240 @@
+import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { form, maxLength, type FieldTree } from '@angular/forms/signals';
+import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { injectT } from '@core/i18n';
+import { requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
+import { lastValueFrom } from 'rxjs';
+import { ButtonDirective } from 'primeng/button';
+import { InputGroup } from 'primeng/inputgroup';
+import { InputText } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { ToggleSwitch } from 'primeng/toggleswitch';
+
+/** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
+const NAME_MAX = 100;
+
+/**
+ * The steps a piece goes through before it ships, named as the shop names them — "Hazırlanıyor", the
+ * workshop "P18", "Sevke hazır". One marked "ready to ship" tells the list the piece waits only for the
+ * carrier. A stage is retired rather than removed, so the pieces already on it still read.
+ *
+ * <p><b>A switch saves as it is tapped; a name saves when the owner says so.</b> A switch is one decision. A name
+ * is typed, and a half-typed or mistyped one must not be stored on its way past the box: it waits for "Kaydet"
+ * (or Enter), and "İptal" (or Escape) gives the stored one back.</p>
+ *
+ * <p><b>Nothing is read again.</b> A change is shown at once and sent; if the server refuses it the row goes back
+ * to what it was. The answer to a new stage is its id, so it joins the list without a read either.</p>
+ */
+@Component({
+  selector: 'app-stages-tab',
+  imports: [
+    ButtonDirective,
+    FormsModule,
+    InputGroup,
+    InputText,
+    SIGNAL_FORM,
+    TableModule,
+    ToggleSwitch,
+  ],
+  template: `
+    <!-- Narrow, as the variant tab's list is: a name and its two switches read as one line, each switch under the
+         heading that names it instead of a label repeated on every row. -->
+    <div class="@container flex max-w-3xl flex-col gap-3">
+      <p class="text-muted-color text-sm">{{ t('orderTracking.stages.help') }}</p>
+      <p-table [value]="rows()" dataKey="id" size="small" [rowHover]="true" [rowTrackBy]="byId">
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('orderTracking.field.stage') }}</th>
+            <th scope="col" class="w-20 text-center sm:w-28">
+              {{ t('orderTracking.stages.readyToShip') }}
+            </th>
+            <th scope="col" class="w-20 text-center sm:w-28">
+              {{ t('orderTracking.stages.active') }}
+            </th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-stage>
+          <tr>
+            <td>
+              <!-- Beside the box where the row has the room, so the row keeps its height; under it where it has
+                   not — the two switches take the rest of a phone's width. -->
+              <div class="flex flex-col gap-1 @lg:flex-row @lg:items-center @lg:gap-2">
+                <input
+                  pInputText
+                  fluid
+                  class="@lg:min-w-0 @lg:flex-1"
+                  [class.line-through]="!stage.isActive"
+                  [ngModel]="nameOf(stage)"
+                  (ngModelChange)="type(stage, $event)"
+                  (keydown.enter)="rename(stage)"
+                  (keydown.escape)="undo(stage)"
+                  [attr.aria-label]="t('orderTracking.field.stage')"
+                />
+                @if (isTyped(stage)) {
+                  <div class="flex justify-end gap-1 @lg:shrink-0">
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      severity="secondary"
+                      [text]="true"
+                      (click)="undo(stage)"
+                    >
+                      {{ t('common.cancel') }}
+                    </button>
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      [disabled]="!nameOf(stage).trim()"
+                      (click)="rename(stage)"
+                    >
+                      {{ t('common.save') }}
+                    </button>
+                  </div>
+                }
+              </div>
+            </td>
+            <td class="text-center">
+              <p-toggleswitch
+                [ngModel]="stage.isReadyToShip"
+                (ngModelChange)="save(stage, { isReadyToShip: $event })"
+                [inputId]="'ot-ready-' + stage.id"
+                [ariaLabel]="t('orderTracking.stages.readyToShip') + ': ' + stage.name"
+              />
+            </td>
+            <td class="text-center">
+              <p-toggleswitch
+                [ngModel]="stage.isActive"
+                (ngModelChange)="save(stage, { isActive: $event })"
+                [inputId]="'ot-active-' + stage.id"
+                [ariaLabel]="t('orderTracking.stages.active') + ': ' + stage.name"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+      <form class="flex flex-col gap-1" [formRoot]="newStageForm">
+        <p-inputgroup>
+          <input
+            pInputText
+            autocomplete="off"
+            [formField]="newStageForm.name"
+            [placeholder]="t('orderTracking.stages.new')"
+            [attr.aria-label]="t('orderTracking.stages.new')"
+          />
+          <button pButton type="submit" severity="success" [disabled]="newStageForm().submitting()">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            {{ t('orderTracking.stages.add') }}
+          </button>
+        </p-inputgroup>
+        <app-field-error [field]="newStageForm.name" [label]="t('orderTracking.field.stage')" />
+        <app-field-error [field]="newStageForm" />
+      </form>
+    </div>
+  `,
+})
+export class StagesTab {
+  private readonly api = inject(OrderTrackingService);
+  protected readonly t = injectT();
+
+  readonly stages = input.required<readonly ProductionStageDto[]>();
+
+  /**
+   * The list as it is shown: the page's, changed in place as the owner changes it. A fresh read of the setup
+   * (another tab saved) hands over the server's list again and this follows it.
+   */
+  protected readonly rows = linkedSignal(() => [...this.stages()]);
+
+  /** A row keeps its box — and the focus in it — when its stage changes. */
+  protected readonly byId = (_: number, stage: ProductionStageDto): number => stage.id;
+
+  private readonly newStage = signal({ name: '' });
+
+  /** The box under the list. Mirrors SaveProductionStageCommandValidator: a name, at most {@link NAME_MAX}. */
+  protected readonly newStageForm = form(
+    this.newStage,
+    (path) => {
+      requiredWhenTouched(path.name);
+      maxLength(path.name, NAME_MAX);
+    },
+    { submission: { action: (field) => this.add(field) } },
+  );
+
+  /** What is typed in a name box and not saved yet, by stage. */
+  private readonly typed = signal<ReadonlyMap<number, string>>(new Map());
+
+  // ── a name ───────────────────────────────────────────────────────────────
+
+  protected nameOf(stage: ProductionStageDto): string {
+    return this.typed().get(stage.id) ?? stage.name;
+  }
+
+  /** The box holds something other than the stored name — so there is something to save or to give up. */
+  protected isTyped(stage: ProductionStageDto): boolean {
+    const text = this.typed().get(stage.id);
+    return text !== undefined && text.trim() !== stage.name;
+  }
+
+  protected type(stage: ProductionStageDto, text: string): void {
+    this.typed.update((typed) => new Map(typed).set(stage.id, text));
+  }
+
+  /** Gives the stored name back. */
+  protected undo(stage: ProductionStageDto): void {
+    this.typed.update((typed) => {
+      const next = new Map(typed);
+      next.delete(stage.id);
+      return next;
+    });
+  }
+
+  protected rename(stage: ProductionStageDto): void {
+    const name = this.nameOf(stage).trim();
+    if (!name || name === stage.name) return;
+    void this.save(stage, { name });
+  }
+
+  // ── the changes ──────────────────────────────────────────────────────────
+
+  /** Shows the change at once and sends it; a refusal puts the row back, and a rename keeps what was typed. */
+  protected async save(
+    stage: ProductionStageDto,
+    change: Partial<ProductionStageDto>,
+  ): Promise<void> {
+    this.replace({ ...stage, ...change });
+    if (change.name !== undefined) this.undo(stage);
+    try {
+      await lastValueFrom(this.api.saveProductionStage(StagesTab.command({ ...stage, ...change })));
+    } catch {
+      // The interceptor said why.
+      this.replace(stage);
+      if (change.name !== undefined) this.type(stage, change.name);
+    }
+  }
+
+  /** Enter or the button. A refusal leaves the name in the box and says why under it. */
+  private async add(field: FieldTree<{ name: string }>) {
+    const name = this.newStage().name.trim();
+    const stage = { name, sortOrder: this.rows().length, isReadyToShip: false, isActive: true };
+    const sent = await submitForBody(field, (o) =>
+      this.api.saveProductionStage({ id: null, ...stage }, o),
+    );
+    if (sent.failure) return sent.failure;
+
+    this.rows.update((rows) => [...rows, { id: sent.body, ...stage }]);
+    this.newStage.set({ name: '' });
+    this.newStageForm().reset();
+    return undefined;
+  }
+
+  private replace(stage: ProductionStageDto): void {
+    this.rows.update((rows) => rows.map((row) => (row.id === stage.id ? stage : row)));
+  }
+
+  private static command(stage: ProductionStageDto): SaveProductionStageCommand {
+    return { ...stage, name: stage.name.trim() };
+  }
+}

@@ -1,8 +1,9 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
   booleanAttribute,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   output,
@@ -23,7 +24,16 @@ import { ExportButton } from '../export-button/export-button';
 // re-export would ride along in each of their chunks unused.
 @Component({
   selector: 'app-filter-panel',
-  imports: [Badge, Panel, ButtonDirective, Card, Tooltip, DecimalPipe, ExportButton],
+  imports: [
+    Badge,
+    Panel,
+    ButtonDirective,
+    Card,
+    Tooltip,
+    DecimalPipe,
+    NgTemplateOutlet,
+    ExportButton,
+  ],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
@@ -65,6 +75,34 @@ export class FilterPanel {
    */
   readonly barInline = input(false, { transform: booleanAttribute });
 
+  /**
+   * With `barInline`, a bar of two controls — the order list's search and its tabs: it takes the header's
+   * line only from a 72rem card, and as wide as its controls ask rather than the one box's 20rem. Measured:
+   * the title, the count, a 18rem search, four tabs and the buttons take ~1,080 px.
+   */
+  readonly barWide = input(false, { transform: booleanAttribute });
+
+  /**
+   * The container-query classes for an inline bar, spelled out whole so Tailwind finds them: the slot
+   * before the bar, the warning inside it, the bar itself, and the warning after it.
+   */
+  protected readonly inline = computed(() => {
+    if (!this.barInline()) return { slot: '', slotWarning: '', bar: '', barWarning: 'hidden' };
+    return this.barWide()
+      ? {
+          slot: '@6xl:flex-none @6xl:min-w-24',
+          slotWarning: '@6xl:hidden',
+          bar: '@6xl:order-0 @6xl:basis-auto @6xl:grow-0 @6xl:me-auto',
+          barWarning: 'hidden @6xl:flex',
+        }
+      : {
+          slot: '@2xl:flex-none @2xl:min-w-24',
+          slotWarning: '@2xl:hidden',
+          bar: '@2xl:order-0 @2xl:basis-52 @2xl:grow @2xl:max-w-80 @2xl:me-auto',
+          barWarning: 'hidden @2xl:flex',
+        };
+  });
+
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
   /**
    * File name for the downloaded export. Accepts a factory so callers can stamp a fresh
@@ -72,6 +110,11 @@ export class FilterPanel {
    * first render.
    */
   readonly exportFileName = input<string | (() => string)>('export.xlsx');
+
+  constructor() {
+    // The boxes this panel holds are the ones typed into: the table waits out a keystroke, not a pick.
+    this.tableState.watchTyping(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+  }
 
   protected onRefreshClick(e: Event): void {
     e.stopPropagation();

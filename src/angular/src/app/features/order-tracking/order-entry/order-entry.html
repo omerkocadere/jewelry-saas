@@ -1,0 +1,608 @@
+<!-- On a phone the three cards stack, the save under the thumb at the foot of the last. On a desk the
+     page is two columns from its very top, as the counter's is: who and what on the left, the order's
+     own terms beside them in a column pinned under the topbar. The pinned column starts where it
+     sticks, so it can be exactly one window tall — started under the header, its foot and the save
+     on it sat below the fold with no way to scroll them up.
+
+     Every width is the container's, not the window's: the open rail takes ~224 px, so `lg:` fires
+     where the two columns no longer fit. Each card's own width decides its columns (the `@container`
+     inside it), because a card is a different width on a phone, in the left column and in the right. -->
+<div class="@container max-w-9xl mx-auto">
+  <form
+    [formRoot]="orderForm"
+    id="order-entry"
+    class="flex flex-col gap-4 @4xl:flex-row @4xl:items-start"
+    novalidate
+  >
+    <div class="flex min-w-0 flex-1 flex-col gap-4">
+      <app-page-header
+        [title]="
+          orderId === null ? t('orderTracking.entry.newTitle') : t('orderTracking.entry.editTitle')
+        "
+        [subtitle]="t('orderTracking.entry.subtitle')"
+        tagline
+        backTo="/order-tracking"
+        [preferHistory]="orderId !== null"
+      />
+
+      @if (loadFailed()) {
+        <app-load-error [message]="t('orderTracking.detail.loadFailed')" (retry)="retryLoad()" />
+      } @else if (loadingExisting()) {
+        <output class="text-muted-color flex justify-center py-12">
+          <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>
+          <span class="sr-only">{{ t('common.loading') }}</span>
+        </output>
+      } @else {
+        <!-- ── Who: pasted from the chat, split on our own server, checked here ── -->
+        <!-- The chat on the left, what it was split into on the right, once the card is wide enough. -->
+        <p-card [header]="t('orderTracking.entry.customer')">
+          <div class="@container">
+            <div class="grid gap-3 @4xl:grid-cols-[2fr_3fr] @4xl:gap-6">
+              <!-- The same floating label as every field beside it, so both columns share one top edge.
+                   Side by side the box is as tall as the fields it is split into and no taller: it
+                   grows from a fixed floor (`h-20`, which the fields never undercut) to fill what is
+                   left above the button, so the button ends where the address ends. Not auto-resized:
+                   an inline height would beat that floor; a long message scrolls inside the box. -->
+              <div class="flex flex-col gap-2">
+                <p-floatlabel variant="on" class="@4xl:flex @4xl:grow @4xl:flex-col">
+                  <textarea
+                    pTextarea
+                    id="ot-pasted"
+                    rows="4"
+                    fluid
+                    class="resize-none @4xl:h-20 @4xl:grow"
+                    [formField]="orderForm.pasted"
+                    [placeholder]="t('orderTracking.entry.pastePlaceholder')"
+                  ></textarea>
+                  <label for="ot-pasted">{{ t('orderTracking.entry.paste') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="orderForm.pasted"
+                  [label]="t('orderTracking.entry.paste')"
+                />
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  [outlined]="true"
+                  class="self-start"
+                  [disabled]="parsing() || !orderForm.pasted().value().trim()"
+                  (click)="parse()"
+                >
+                  <i
+                    [class]="parsing() ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
+                    aria-hidden="true"
+                  ></i>
+                  {{ t('orderTracking.entry.split') }}
+                </button>
+                @for (warning of openWarnings(); track warning) {
+                  <p-message severity="warn" size="small">
+                    {{ t('orderTracking.entry.warning.' + warning) }}
+                  </p-message>
+                }
+                <!-- What the message holds two answers for, offered as one tap each: never guessed. -->
+                @if (openCityCandidates().length) {
+                  <div
+                    class="flex flex-wrap gap-1.5"
+                    role="group"
+                    [attr.aria-label]="t('orderTracking.field.city')"
+                  >
+                    @for (city of openCityCandidates(); track city) {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        (click)="pickCity(city)"
+                      >
+                        {{ city }}
+                      </button>
+                    }
+                  </div>
+                }
+                @if (openDistrictCandidates().length) {
+                  <div
+                    class="flex flex-wrap gap-1.5"
+                    role="group"
+                    [attr.aria-label]="t('orderTracking.field.district')"
+                  >
+                    @for (district of openDistrictCandidates(); track district) {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        (click)="pickDistrict(district)"
+                      >
+                        {{ district }}
+                      </button>
+                    }
+                  </div>
+                }
+                @if (openPhoneCandidates().length) {
+                  <div
+                    class="flex flex-wrap gap-1.5"
+                    role="group"
+                    [attr.aria-label]="t('orderTracking.field.phone')"
+                  >
+                    @for (phone of openPhoneCandidates(); track phone) {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        class="tabular-nums"
+                        (click)="pickPhone(phone)"
+                      >
+                        {{ phone | phone }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+                  <div class="flex flex-col gap-1">
+                    <p-floatlabel variant="on">
+                      <input
+                        pInputText
+                        id="ot-name"
+                        fluid
+                        [formField]="orderForm.customerName"
+                        autocomplete="off"
+                      />
+                      <label for="ot-name">{{ t('orderTracking.field.customer') }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="orderForm.customerName"
+                      [label]="t('orderTracking.field.customer')"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <p-floatlabel variant="on">
+                      <input
+                        pInputText
+                        id="ot-phone"
+                        type="tel"
+                        inputmode="tel"
+                        fluid
+                        [formField]="orderForm.phone"
+                        autocomplete="off"
+                      />
+                      <label for="ot-phone">{{ t('orderTracking.field.phone') }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="orderForm.phone"
+                      [label]="t('orderTracking.field.phone')"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <p-floatlabel variant="on">
+                      <p-select
+                        inputId="ot-city"
+                        [formField]="orderForm.city"
+                        (onChange)="onCityChange($event.value)"
+                        [options]="cityOptions()"
+                        [filter]="true"
+                        [resetFilterOnHide]="true"
+                        fluid
+                      />
+                      <label for="ot-city">{{ t('orderTracking.field.city') }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="orderForm.city"
+                      [label]="t('orderTracking.field.city')"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <!-- Only the chosen province's districts: "Avcılar" cannot be filed under Ankara. -->
+                    <p-floatlabel variant="on">
+                      <p-select
+                        inputId="ot-district"
+                        [formField]="orderForm.district"
+                        [options]="districtOptions()"
+                        [filter]="true"
+                        [resetFilterOnHide]="true"
+                        fluid
+                      />
+                      <label for="ot-district">{{ t('orderTracking.field.district') }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="orderForm.district"
+                      [label]="t('orderTracking.field.district')"
+                    />
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <p-floatlabel variant="on">
+                    <textarea
+                      pTextarea
+                      id="ot-address"
+                      rows="2"
+                      [autoResize]="true"
+                      fluid
+                      class="block"
+                      [formField]="orderForm.addressLine"
+                    ></textarea>
+                    <label for="ot-address">{{ t('orderTracking.field.address') }}</label>
+                  </p-floatlabel>
+                  <!-- The last thing in the column: neither the line gap under an inline textarea (`block`)
+                       nor the gap above an empty message may push the column's foot below the box, or the
+                       button beside it ends lower than the address does. -->
+                  <app-field-error
+                    class="empty:hidden"
+                    [field]="orderForm.addressLine"
+                    [label]="t('orderTracking.field.address')"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </p-card>
+
+        <!-- ── What: each piece picked by its picture, made as the web shop sells it ── -->
+        <p-card [header]="t('orderTracking.entry.pieces')">
+          <div class="@container flex flex-col gap-4">
+            @for (line of orderForm.lines; track line; let i = $index) {
+              @let piece = line().value();
+              <!-- On a desk a piece is its picture, a square beside two lines: what it is, how many and at what price
+                   (every piece's count and price in the same place, so a long order reads down like a table), then
+                   what is written on it and how it is made. The columns of the second line are the same width on
+                   every piece. On a phone the same fields stack: the piece, what is written and chosen, then the
+                   count and the price. The head is `contents` on a desk, so its picture and name take cells of the
+                   card's own grid. -->
+              <div
+                class="border-surface rounded-border relative grid grid-cols-2 gap-3 border p-3 @3xl:grid-cols-[6rem_minmax(0,1fr)_10rem_11rem_auto] @3xl:items-center"
+              >
+                <div class="order-1 col-span-2 flex min-w-0 items-start gap-3 pr-10 @3xl:contents">
+                  @if (piece.product.thumbnailUrl) {
+                    <img
+                      [src]="piece.product.thumbnailUrl"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="rounded-border size-16 shrink-0 object-cover @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @3xl:size-24"
+                    />
+                  } @else {
+                    <span
+                      class="bg-emphasis text-muted-color rounded-border flex size-16 shrink-0 items-center justify-center @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @3xl:size-24"
+                      aria-hidden="true"
+                      ><i class="pi pi-image text-2xl"></i
+                    ></span>
+                  }
+                  <div class="flex min-w-0 flex-1 flex-col gap-1 @3xl:col-start-2 @3xl:row-start-1">
+                    <span class="font-medium">{{ piece.product.name }}</span>
+                    <!-- The punta goes with the piece, not with the boxes below it: it says how the text is cut. -->
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [text]="true"
+                        (click)="changeProduct(i)"
+                      >
+                        <i class="pi pi-sync" aria-hidden="true"></i>
+                        {{ t('orderTracking.entry.changeProduct') }}
+                      </button>
+                      <div class="flex items-center gap-2 text-sm">
+                        <p-checkbox
+                          [binary]="true"
+                          [formField]="line.fontByImage"
+                          [inputId]="'ot-font-' + i"
+                        />
+                        <label [for]="'ot-font-' + i">{{
+                          t('orderTracking.field.fontByImage')
+                        }}</label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  class="order-3 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-none @3xl:col-start-3 @3xl:row-start-1"
+                >
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      [inputId]="'ot-qty-' + i"
+                      [formField]="line.quantity"
+                      [showButtons]="true"
+                      buttonLayout="horizontal"
+                      [min]="0"
+                      fluid
+                    />
+                    <label [for]="'ot-qty-' + i">{{ t('orderTracking.field.quantity') }}</label>
+                  </p-floatlabel>
+                  <app-field-error
+                    [field]="line.quantity"
+                    [label]="t('orderTracking.field.quantity')"
+                  />
+                </div>
+                <div
+                  class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-none @3xl:col-start-4 @3xl:row-start-1"
+                >
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      [inputId]="'ot-price-' + i"
+                      [formField]="line.unitPrice"
+                      mode="currency"
+                      currency="TRY"
+                      [locale]="locale"
+                      [min]="0"
+                      fluid
+                    />
+                    <label [for]="'ot-price-' + i">{{ t('orderTracking.field.unitPrice') }}</label>
+                  </p-floatlabel>
+                  <app-field-error
+                    [field]="line.unitPrice"
+                    [label]="t('orderTracking.field.unitPrice')"
+                  />
+                </div>
+
+                <button
+                  pButton
+                  type="button"
+                  severity="danger"
+                  [text]="true"
+                  [iconOnly]="true"
+                  class="absolute top-2 right-2 @3xl:static @3xl:col-start-5 @3xl:row-start-1"
+                  [attr.aria-label]="t('orderTracking.entry.removePiece')"
+                  (click)="removeLine(i)"
+                >
+                  <i class="pi pi-trash" aria-hidden="true"></i>
+                </button>
+
+                <div
+                  class="order-2 col-span-2 grid grid-cols-1 items-start gap-3 @xl:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] @3xl:order-none @3xl:col-span-4 @3xl:col-start-2 @3xl:row-start-2"
+                >
+                  <div class="flex flex-col gap-1 @xl:col-span-2">
+                    <p-floatlabel variant="on">
+                      <input
+                        pInputText
+                        [id]="'ot-text-' + i"
+                        fluid
+                        autocomplete="off"
+                        [formField]="line.personalization"
+                      />
+                      <label [for]="'ot-text-' + i">{{
+                        piece.product.personalizationPrompt ||
+                          t('orderTracking.field.personalization')
+                      }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="line.personalization"
+                      [label]="t('orderTracking.field.personalization')"
+                    />
+                  </div>
+                  <!-- The product's own values, one list a column it has; a column it has none for is not drawn. -->
+                  @for (choice of choiceFields; track choice.field) {
+                    @let field = choice.field;
+                    @let options = choices(i, field);
+                    @if (options.length) {
+                      <div class="flex flex-col gap-1">
+                        <p-floatlabel variant="on">
+                          <p-select
+                            [inputId]="'ot-' + field + '-' + i"
+                            [formField]="line[choice.key]"
+                            [options]="options"
+                            [showClear]="true"
+                            fluid
+                          />
+                          <label [for]="'ot-' + field + '-' + i">{{
+                            t('orderTracking.lineField.' + field)
+                          }}</label>
+                        </p-floatlabel>
+                        <app-field-error
+                          [field]="line[choice.key]"
+                          [label]="t('orderTracking.lineField.' + field)"
+                        />
+                      </div>
+                    } @else if (field === 'Plating') {
+                      <!-- The plating is typed when the web shop does not sell the piece in a choice of it. -->
+                      <div class="flex flex-col gap-1">
+                        <p-floatlabel variant="on">
+                          <input
+                            pInputText
+                            [id]="'ot-plating-' + i"
+                            fluid
+                            [formField]="line.plating"
+                          />
+                          <label [for]="'ot-plating-' + i">{{
+                            t('orderTracking.lineField.Plating')
+                          }}</label>
+                        </p-floatlabel>
+                        <app-field-error
+                          [field]="line.plating"
+                          [label]="t('orderTracking.lineField.Plating')"
+                        />
+                      </div>
+                    }
+                  }
+                </div>
+              </div>
+            }
+
+            <button pButton type="button" severity="success" [outlined]="true" (click)="addLine()">
+              <i class="pi pi-plus" aria-hidden="true"></i>
+              {{ t('orderTracking.entry.addPiece') }}
+            </button>
+            <app-field-error [field]="orderForm.lines" [label]="t('orderTracking.entry.pieces')" />
+          </div>
+        </p-card>
+      }
+    </div>
+
+    @if (!loadFailed() && !loadingExisting()) {
+      <!-- ── How: the kind, the dates, the payment, the notes — and the save. Under the thumb on a
+           phone; on a desk the fields scroll inside the card and the total and the save stay put. ── -->
+      <div
+        class="flex flex-col @4xl:sticky @4xl:top-[calc(var(--topbar)+1rem)] @4xl:max-h-[calc(100dvh-var(--topbar)-2rem)] @4xl:w-88 @4xl:shrink-0 @6xl:w-104"
+      >
+        <p-card
+          class="flex min-h-0 flex-1 flex-col"
+          [header]="t('orderTracking.entry.order')"
+          [pt]="orderCard"
+        >
+          <div class="@container flex flex-col gap-3">
+            <p-selectbutton
+              [formField]="orderForm.kind"
+              [options]="kindOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [allowEmpty]="false"
+              [attr.aria-label]="t('orderTracking.field.kind')"
+            />
+            <div class="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="ot-channel"
+                    [formField]="orderForm.channel"
+                    [options]="channelOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    fluid
+                  />
+                  <label for="ot-channel">{{ t('orderTracking.field.channel') }}</label>
+                </p-floatlabel>
+              </div>
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-datepicker
+                    #shipAfter
+                    inputId="ot-ship-after"
+                    [formField]="orderForm.specialShipDate"
+                    [minDate]="today"
+                    [showIcon]="true"
+                    [showClear]="true"
+                    [showButtonBar]="true"
+                    [placeholder]="t('orderTracking.hint.shipAfter')"
+                    fluid
+                  >
+                    <ng-template #buttonbar>
+                      <app-date-presets [picker]="shipAfter" [days]="[0, 1, 3, 7]" />
+                    </ng-template>
+                  </p-datepicker>
+                  <label for="ot-ship-after">{{ t('orderTracking.field.specialShipDate') }}</label>
+                </p-floatlabel>
+              </div>
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="ot-payment"
+                    [formField]="orderForm.paymentMethod"
+                    [options]="paymentOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    fluid
+                  />
+                  <label for="ot-payment">{{ t('orderTracking.field.paymentMethod') }}</label>
+                </p-floatlabel>
+              </div>
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-inputnumber
+                    inputId="ot-shipping"
+                    [formField]="orderForm.shippingFee"
+                    mode="currency"
+                    currency="TRY"
+                    [locale]="locale"
+                    [min]="0"
+                    fluid
+                  />
+                  <label for="ot-shipping">{{ t('orderTracking.field.shippingFee') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="orderForm.shippingFee"
+                  [label]="t('orderTracking.field.shippingFee')"
+                />
+              </div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p-floatlabel variant="on">
+                <textarea
+                  pTextarea
+                  id="ot-payment-note"
+                  rows="2"
+                  [autoResize]="true"
+                  fluid
+                  [formField]="orderForm.paymentNote"
+                  [placeholder]="t('orderTracking.notes.paymentHint')"
+                ></textarea>
+                <label for="ot-payment-note">{{ t('orderTracking.field.paymentNote') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="orderForm.paymentNote"
+                [label]="t('orderTracking.field.paymentNote')"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <p-floatlabel variant="on">
+                <textarea
+                  pTextarea
+                  id="ot-note"
+                  rows="2"
+                  [autoResize]="true"
+                  fluid
+                  [formField]="orderForm.note"
+                  [placeholder]="t('orderTracking.notes.orderHint')"
+                ></textarea>
+                <label for="ot-note">{{ t('orderTracking.field.note') }}</label>
+              </p-floatlabel>
+              <app-field-error [field]="orderForm.note" [label]="t('orderTracking.field.note')" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <p-floatlabel variant="on">
+                <input pInputText id="ot-gift" fluid [formField]="orderForm.giftNote" />
+                <label for="ot-gift">{{ t('orderTracking.field.giftNote') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="orderForm.giftNote"
+                [label]="t('orderTracking.field.giftNote')"
+              />
+            </div>
+            <div class="flex items-center gap-2">
+              <p-toggleswitch [formField]="orderForm.isUrgent" inputId="ot-urgent-entry" />
+              <label for="ot-urgent-entry">{{ t('orderTracking.field.urgent') }}</label>
+            </div>
+
+            <!-- A rejected save that belongs to no single field. -->
+            <app-field-error [field]="orderForm" />
+          </div>
+
+          <ng-template #footer>
+            <div class="flex items-center justify-between gap-3">
+              <span class="font-semibold tabular-nums">
+                {{ t('orderTracking.field.total') }}:
+                {{ total() | currency: 'TRY' : 'symbol-narrow' }}
+              </span>
+              <button
+                pButton
+                type="submit"
+                form="order-entry"
+                [disabled]="orderForm().submitting() || !orderForm.lines().value().length"
+              >
+                <i
+                  [class]="orderForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+                  aria-hidden="true"
+                ></i>
+                {{ t('orderTracking.entry.save') }}
+              </button>
+            </div>
+          </ng-template>
+        </p-card>
+      </div>
+    }
+  </form>
+</div>
+
+<app-product-picker
+  [(visible)]="pickerOpen"
+  [kinds]="setup()?.kinds ?? []"
+  (picked)="onPicked($event)"
+/>

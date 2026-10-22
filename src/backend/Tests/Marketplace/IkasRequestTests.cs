@@ -12,6 +12,7 @@ using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
 using KuyumSmart.Infrastructure.Services.Security;
@@ -267,6 +268,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
                                 Now,
                                 "CREATED",
                                 "PAID",
+                                "CREDIT_CARD",
                                 "DELIVERED",
                                 1500m,
                                 "TRY",
@@ -300,11 +302,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
             Counted = search;
             return Task.FromResult(
                 Result.Success(
-                    new IkasOrderCountsDto([
-                        .. search.Periods.Select(
-                            (_, i) => new IkasPeriodCountDto((i + 1) * 10)
-                        ),
-                    ])
+                    new IkasOrderCountsDto([.. search.Periods.Select((_, i) => new IkasPeriodCountDto((i + 1) * 10))])
                 )
             );
         }
@@ -358,6 +356,25 @@ public class IkasRequestTests(SqlServerFixture fixture)
             new ConnectIkasCommand(" client-1 ", secret),
             CancellationToken.None
         );
+    }
+
+    /// <summary>The order panel's sync, stopped when ikas refused the old connection, reads again with the new one.</summary>
+    [RequiresDockerFact]
+    public async Task ConnectingAgain_RestartsTheOrderPanelsStoppedSync()
+    {
+        var admin = FakeCurrentUser.AShop();
+        await using (var db = fixture.CreateContext(admin))
+        {
+            var tracking = OrderTrackingSettings.Start(Now.AddDays(-30));
+            tracking.ConnectionRefused(Now.AddHours(-1));
+            db.OrderTrackingSettings.Add(tracking);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True((await ConnectAsync(admin, new FakeIkas())).IsSuccess);
+
+        await using var check = fixture.CreateContext(admin);
+        Assert.Null((await check.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
     }
 
     [RequiresDockerFact]

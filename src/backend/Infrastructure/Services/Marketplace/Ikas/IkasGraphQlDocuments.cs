@@ -14,7 +14,10 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// </remarks>
 internal static class IkasGraphQlDocuments
 {
-    /// <summary>The list: what a row shows, the invoice ids to count them, and the phone and e-mail ikas's search matches.</summary>
+    /// <summary>
+    /// The list: what a row shows — its payment's method too, the same <c>paymentMethods</c> field <see cref="GetOrder"/>
+    /// reads — the invoice ids to count them, and the phone and e-mail ikas's search matches.
+    /// </summary>
     public const string ListOrders = """
         query ListOrders(
           $pagination: PaginationInput
@@ -42,6 +45,7 @@ internal static class IkasGraphQlDocuments
               currencyCode
               customer { fullName email phone }
               billingAddress { firstName lastName company taxNumber phone }
+              paymentMethods { type }
               invoices { id }
             }
           }

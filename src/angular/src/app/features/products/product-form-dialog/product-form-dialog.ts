@@ -534,19 +534,16 @@ export class ProductFormDialog {
           if (files.length > 0) this.upload.begin();
 
           const failure = await submitToApi(field, ({ context }) => {
-            // NOTE: reportProgress is deprecated in Angular v22 in favor of reportUploadProgress /
-            // reportDownloadProgress, but the released v22 package does NOT yet implement those
-            // options in the XHR backend — it only checks req.reportProgress. Keep reportProgress
-            // until Angular ships the full implementation.
+            // Upload events only: the answer is an id or nothing, so there is no download to follow.
             const request$: Observable<HttpEvent<number | null>> = isUpdate
               ? this.http.put<null>(PRODUCT_API.UPDATE(this.productId()!), formData, {
                   context,
-                  reportProgress: true,
+                  reportUploadProgress: true,
                   observe: 'events',
                 })
               : this.http.post<number>(PRODUCT_API.CREATE, formData, {
                   context,
-                  reportProgress: true,
+                  reportUploadProgress: true,
                   observe: 'events',
                 });
 

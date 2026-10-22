@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
+import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -85,10 +86,10 @@ describe('IkasOrders', () => {
         // invoice; these tests sign in as staff, who ask neither.
         { provide: InvoicingService, useValue: { getInvoicingSettings: () => of(null) } },
         { provide: MarketplaceInvoicingService, useValue: {} },
+        { provide: IkasConnectionService, useValue: { getIkasConnection: () => of(CONNECTED) } },
         {
           provide: MarketplaceIkasService,
           useValue: {
-            getIkasConnection: () => of(CONNECTED),
             getIkasOrders: (params: GetIkasOrdersParams) => {
               asked.push(params);
               return of({ ...NO_ORDERS, searchScanLimit: scanLimit });
@@ -123,7 +124,14 @@ describe('IkasOrders', () => {
     };
     const settle = () => flush(600);
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, filters, flush, settle, el };
+    // A keystroke into the box, as a reader makes it: the filter panel waits out only those.
+    const type = async (text: string) => {
+      const box = el.querySelector('input[type=search]') as HTMLInputElement;
+      box.value = text;
+      box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await flush(100);
+    };
+    return { fixture, filters, flush, settle, el, type };
   }
 
   it('opens on the last three days, and counts the four periods, once each', async () => {
@@ -160,12 +168,9 @@ describe('IkasOrders', () => {
   });
 
   it('asks once for a typed name, not once per key — over every day, with no counts for the periods', async () => {
-    const { filters, flush, settle } = await render();
+    const { filters, type, settle } = await render();
 
-    for (const typed of ['B', 'Ba', 'Baş', 'Başak']) {
-      filters.search().value.set(typed);
-      await flush(100);
-    }
+    for (const typed of ['B', 'Ba', 'Baş', 'Başak']) await type(typed);
     await settle();
 
     expect(asked.slice(1)).toEqual([
@@ -279,6 +284,72 @@ describe('IkasOrders', () => {
     // Said beside the tag, as the invoice was drawn: e-Fatura here, not the e-Arşiv most orders get.
     expect(page.rows()[0].invoiceKind).toBe('invoicing.kind.EInvoice');
     expect(asked.length).toBe(askedBefore);
+  });
+
+  /**
+   * "Ödeme bekleniyor" alone cannot tell a courier who collects from a transfer not yet in — and a paid
+   * order is still a parcel to send. The row keeps all three, whatever the payment says.
+   */
+  it('shows an order its parcel, its payment and how it is paid — paid or not', async () => {
+    const order = (id: string, paymentStatus: string, paymentMethod: string | null) => ({
+      id,
+      orderNumber: id,
+      orderedAt: '2026-10-01T07:00:00Z',
+      status: 'CREATED',
+      paymentStatus,
+      paymentMethod,
+      packageStatus: 'READY_FOR_SHIPMENT',
+      totalFinalPrice: 1377.5,
+      currencyCode: 'TRY',
+      customerName: 'Seval Demirci',
+      isCorporate: false,
+      invoiceCount: 0,
+      customerPhone: null,
+      customerEmail: null,
+      invoice: null,
+    });
+    const service = TestBed.inject(MarketplaceIkasService) as unknown as {
+      getIkasOrders: (params: GetIkasOrdersParams) => unknown;
+    };
+    service.getIkasOrders = () =>
+      of({
+        ...NO_ORDERS,
+        totalCount: 3,
+        totalPages: 1,
+        items: [
+          order('4481', 'PAID', 'CREDIT_CARD'),
+          order('4480', 'WAITING', 'CASH_ON_DELIVERY'),
+          order('4479', 'PAID', null),
+        ],
+      });
+    const { fixture, el, settle } = await render();
+    await settle();
+    const page = fixture.componentInstance as unknown as {
+      rows: () => {
+        paymentTag: { label: string } | null;
+        packageTag: unknown;
+        paymentMethod: string | null;
+      }[];
+    };
+
+    const [paid, unpaid, noMethod] = page.rows();
+    expect(paid.paymentMethod).toBe('marketplace.ikas.paymentMethod.CREDIT_CARD');
+    expect(unpaid.paymentMethod).toBe('marketplace.ikas.paymentMethod.CASH_ON_DELIVERY');
+    expect(noMethod.paymentMethod).toBeNull();
+    for (const row of page.rows()) {
+      expect(row.packageTag).not.toBeNull();
+      expect(row.paymentTag).not.toBeNull();
+    }
+    // The paid order is not reduced to its parcel any more: its payment is on screen too.
+    for (const text of [
+      'marketplace.ikas.packageStatus.READY_FOR_SHIPMENT',
+      'marketplace.ikas.paymentStatus.PAID',
+      'marketplace.ikas.paymentStatus.WAITING',
+      'marketplace.ikas.paymentMethod.CREDIT_CARD',
+      'marketplace.ikas.paymentMethod.CASH_ON_DELIVERY',
+      'marketplace.ikas.paymentMethodLabel',
+    ])
+      expect(el.textContent).toContain(text);
   });
 
   it('points at the phone a search matched', async () => {

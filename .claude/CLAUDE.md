@@ -55,6 +55,14 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
   authoritative; frontend validation is UX.
 - **Never hand-edit `src/angular/src/app/core/api/`** — Orval generates it with `clean: true`, so
   anything added there is wiped. Regenerate it yourself after a contract change; never ask the user to.
+- **5122 and 4201 are the user's: use them if the work needs it, but leave them as you found
+  them.** They start the backend (`dotnet watch`) and the frontend (`npm start`) from
+  `Manage-KuyumSmart.ps1` and watch those tabs. When you stop one (by PID, command line read
+  first), put it back when you are done — the same command with the same flags — confirm it
+  answers, and say in the same message what you stopped and restored. Never leave a test build on
+  5122 or the port empty: the user's own start then fails with "address already in use". Check
+  the port first, another session may be on it; when 5122 is not needed, use another port
+  (5123+, 4300+) and close it by PID.
 
 ---
 
@@ -82,8 +90,8 @@ Ordered — don't skip or reorder. Layer detail lives in the rules files.
 ```powershell
 .\Manage-KuyumSmart.ps1                # asks: 1 this machine · 2 + phone (tunnel) · 3 PROD here · 4 PROD migrations · 5/6 publish test/prod · 7 close leftovers
 cd src/backend/Api && dotnet run       # backend → http://localhost:5122 (launch profile = Development)
-cd src/angular && npm start            # frontend → http://localhost:4201, API via the tunnel
-cd src/angular && npm run start:local  # same, API at http://localhost:5122 directly
+cd src/angular && npm start               # frontend → http://localhost:4201, API at http://localhost:5122 directly
+cd src/angular && npm run start:tunnel    # same, API via the tunnel (a phone)
 ```
 
 **Done means** compiles clean, lints clean, backend tests green:
@@ -129,8 +137,8 @@ and confirmed first.
 
 **A local run writes to `KuyumSmartTest`.** `DatabaseServiceExtensions` uses `ProdConnection` only
 when the environment is Production. Browser tests therefore create, record and cancel real data
-there. Don't stub a flow, and don't stop to ask which database it is. With `npm start` the session
-cookie lives on `api.kuyumsmart.com`, not `localhost`.
+there. Don't stub a flow, and don't stop to ask which database it is. With `npm run start:tunnel` the
+session cookie lives on `api.kuyumsmart.com`, not `localhost`.
 **That holds only under the launch profile.** `--no-launch-profile`, or the dll run without
 `ASPNETCORE_ENVIRONMENT=Development`, boots Production against PROD (seeder and Hangfire included).
 Check the log for `Hosting environment: Development` before sending any request.

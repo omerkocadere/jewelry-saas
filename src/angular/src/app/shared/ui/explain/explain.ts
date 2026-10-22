@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, DOCUMENT, effect, inject, input, viewChild } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { Popover } from 'primeng/popover';
 
@@ -44,4 +44,30 @@ export class Explain {
    * otherwise offer nine identical buttons and no way to tell which figure each one belongs to.</p>
    */
   protected readonly ariaLabel = computed(() => `${this.title()} — ${this.t('common.help')}`);
+
+  private readonly popover = viewChild.required(Popover);
+
+  /**
+   * Escape closes the help, and only the help.
+   *
+   * <p>PrimeNG's popover listens for Escape on the document, and so do the drawer and the dialog this sits
+   * in: one keypress would close the order the help was opened beside. While the help is open the key is
+   * taken on the way down (capture phase, ahead of the document's own listeners) wherever the focus is — on
+   * the trigger, inside the help, or on the page after a tap on its text. With it closed, Escape goes on to
+   * whatever is behind, as it always did.</p>
+   */
+  constructor() {
+    const document = inject(DOCUMENT);
+    effect((onCleanup) => {
+      const popover = this.popover();
+      if (!popover.overlayVisible()) return;
+      const closeOnEscape = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        popover.hide();
+      };
+      document.addEventListener('keydown', closeOnEscape, { capture: true });
+      onCleanup(() => document.removeEventListener('keydown', closeOnEscape, { capture: true }));
+    });
+  }
 }

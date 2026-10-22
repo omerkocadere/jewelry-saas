@@ -1,6 +1,9 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.OrderTracking.Common;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -52,8 +55,32 @@ public static class OpenApiExtensions
             options.AddSchemaTransformer(static (schema, context, _) => DescribeParsableAsText(schema, context));
 
             options.AddSchemaTransformer(static (schema, context, _) => KeepNullOutOfEnums(schema, context));
+
+            options.AddDocumentTransformer(
+                static (document, context, ct) => NameStreamPayloadsAsync(document, context, ct)
+            );
         });
         return services;
+    }
+
+    /// <summary>
+    /// Payloads a stream carries that no endpoint returns, so the document would otherwise not name them: the
+    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/>, and the client types its handler
+    /// with the generated model.
+    /// </summary>
+    private static readonly Type[] StreamPayloads = [typeof(OrderArrival)];
+
+    private static async Task NameStreamPayloadsAsync(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken ct
+    )
+    {
+        foreach (var type in StreamPayloads)
+        {
+            var schema = await context.GetOrCreateSchemaAsync(type, cancellationToken: ct);
+            document.AddComponent(type.Name, schema);
+        }
     }
 
     /// <summary>

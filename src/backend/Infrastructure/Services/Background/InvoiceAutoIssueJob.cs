@@ -60,22 +60,8 @@ public sealed class InvoiceAutoIssueJob(
     }
 
     /// <summary>The shops with a turn in the queue that no worker has taken yet.</summary>
-    private HashSet<int> WaitingShops()
-    {
-        var monitoring = storage.GetMonitoringApi();
-        var count = (int)Math.Min(monitoring.EnqueuedCount(Queue), int.MaxValue);
-        if (count == 0)
-            return [];
-
-        return
-        [
-            .. monitoring
-                .EnqueuedJobs(Queue, 0, count)
-                .Select(entry => entry.Value?.Job)
-                .Where(job => job?.Type == typeof(InvoiceAutoIssueJob) && job.Method.Name == nameof(RunShopAsync))
-                .Select(job => (int)job!.Args[0]),
-        ];
-    }
+    private HashSet<int> WaitingShops() =>
+        WaitingShopTurns.In<InvoiceAutoIssueJob>(storage, Queue, nameof(RunShopAsync));
 
     /// <summary>One shop's turn, under the shop's lock — or nothing, if another turn holds it.</summary>
     public async Task RunShopAsync(int tenantId, CancellationToken cancellationToken)

@@ -86,6 +86,10 @@ internal sealed class ConnectIkasCommandHandler(
         if (invoicing?.AutoIssueHalt == AutoIssueHalt.IkasConnection)
             invoicing.LiftAutoIssueHalt();
 
+        // So does the order panel's sync, stopped when ikas refused the old connection.
+        var tracking = await context.OrderTrackingSettings.FirstOrDefaultAsync(cancellationToken);
+        tracking?.ConnectionRestored();
+
         await context.SaveChangesAsync(cancellationToken);
         return connection;
     }

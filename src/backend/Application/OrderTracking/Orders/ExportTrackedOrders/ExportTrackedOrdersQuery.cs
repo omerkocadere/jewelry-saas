@@ -1,0 +1,112 @@
+using System.Globalization;
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Domain.OrderTracking;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
+
+/// <summary>
+/// The orders the list shows, as a spreadsheet — one row per piece, the columns of the shop's own order sheet.
+/// </summary>
+public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, ITrackedOrderFilter
+{
+    public TrackedOrderStatus[]? Statuses { get; init; }
+    public OrderChannel? Channel { get; init; }
+    public OrderKind? Kind { get; init; }
+    public int? ProductKindId { get; init; }
+    public int? ProductGroupId { get; init; }
+    public CatalogFulfilment? Fulfilment { get; init; }
+    public int? ProductId { get; init; }
+    public OrderSearchScope? SearchIn { get; init; }
+    public int? StageId { get; init; }
+    public bool? WithoutStage { get; init; }
+    public bool? UrgentOnly { get; init; }
+    public string? City { get; init; }
+    public string? District { get; init; }
+    public string? SearchTerm { get; init; }
+    public ExportFormat? Format { get; init; }
+}
+
+internal sealed class ExportTrackedOrdersQueryHandler(
+    IApplicationDbContext context,
+    ILocalizer localizer,
+    TimeProvider timeProvider,
+    [FromKeyedServices(ExportFormat.Excel)] IExportBuilder excelBuilder,
+    [FromKeyedServices(ExportFormat.Csv)] IExportBuilder csvBuilder
+) : IQueryHandler<ExportTrackedOrdersQuery, byte[]>
+{
+    /// <summary>Two years of a busy shop's open orders; a sheet past this is not one anyone reads.</summary>
+    private const int ExportLimit = 20_000;
+
+    public async Task<Result<byte[]>> Handle(ExportTrackedOrdersQuery request, CancellationToken cancellationToken)
+    {
+        var orders = await context
+            .TrackedOrders.AsNoTracking()
+            .Filter(request, context)
+            .OrderByDescending(o => o.OrderedAt)
+            .ThenByDescending(o => o.Id)
+            .Take(ExportLimit)
+            .Include(o => o.Lines)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var read = await TrackedOrderReadModel.ForAsync(context, orders, timeProvider, cancellationToken);
+        var rows = orders
+            .Select(order => read.ListItem(order))
+            .SelectMany(order => order.Lines.Select(line => (Order: order, Line: line)))
+            .ToList();
+
+        string Label(string key) => localizer[$"Export.OrderTracking.{key}"];
+        string Local(DateTimeOffset at) => at.AtShop().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        (string, Func<(TrackedOrderListItemDto Order, TrackedOrderLineDto Line), object?>)[] columns =
+        [
+            (Label("Number"), r => r.Order.Number),
+            (Label("Channel"), r => localizer[$"Export.OrderTracking.Channel.{r.Order.Channel}"]),
+            (Label("Kind"), r => localizer[$"Export.OrderTracking.Kind.{r.Order.Kind}"]),
+            (Label("WebNumber"), r => r.Order.ExternalOrderNumber),
+            (Label("OrderedAt"), r => Local(r.Order.OrderedAt)),
+            (Label("DelayDays"), r => r.Order.DelayDays),
+            (
+                Label("SpecialShipDate"),
+                r => r.Order.SpecialShipDate?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+            ),
+            (Label("Urgent"), r => r.Order.IsUrgent ? localizer["Export.Yes"] : null),
+            (Label("ProductKind"), r => r.Line.KindName),
+            (
+                Label("Fulfilment"),
+                r => r.Line.Fulfilment is { } f ? localizer[$"Export.OrderTracking.Fulfilment.{f}"] : null
+            ),
+            (Label("Product"), r => r.Line.ProductName),
+            (Label("Quantity"), r => r.Line.Quantity),
+            (Label("Personalization"), r => r.Line.Personalization),
+            (Label("Figure"), r => r.Line.Figure),
+            (Label("ChainType"), r => r.Line.ChainType),
+            (Label("Size"), r => r.Line.Size),
+            (Label("Plating"), r => r.Line.Plating),
+            (Label("StoneStyle"), r => r.Line.StoneStyle),
+            (Label("DesignTemplate"), r => r.Line.DesignTemplate),
+            (Label("FontByImage"), r => r.Line.FontByImage ? localizer["Export.Yes"] : null),
+            (Label("Stage"), r => r.Line.StageName),
+            (Label("Note"), r => r.Order.Note),
+            (Label("PaymentNote"), r => r.Order.PaymentNote),
+            (Label("Customer"), r => r.Order.CustomerName),
+            (Label("CustomerOrderCount"), r => r.Order.CustomerOrderCount),
+            (Label("City"), r => r.Order.City),
+            (Label("District"), r => r.Order.District),
+            (Label("Phone"), r => r.Order.Phone),
+            (Label("Status"), r => localizer[$"Export.OrderTracking.Status.{r.Order.Status}"]),
+            (Label("TrackingNumber"), r => r.Order.TrackingNumber),
+            (Label("UnitPrice"), r => r.Line.UnitPrice),
+            (Label("Total"), r => r.Order.Total),
+            (
+                Label("PaymentMethod"),
+                r => r.Order.PaymentMethod is { } m ? localizer[$"Export.OrderTracking.Payment.{m}"] : null
+            ),
+        ];
+
+        var builder = request.Format == ExportFormat.Csv ? csvBuilder : excelBuilder;
+        return builder.Build(rows, columns);
+    }
+}

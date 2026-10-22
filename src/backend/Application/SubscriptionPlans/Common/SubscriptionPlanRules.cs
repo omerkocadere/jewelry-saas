@@ -7,7 +7,10 @@ public interface ISubscriptionPlanFields
 {
     string Name { get; }
 
-    /// <summary>The modules the plan opens, one name each: the counter (Core), the online orders (Marketplace), or both.</summary>
+    /// <summary>
+    /// The modules the plan opens, one name each: the counter (Core), the online orders (Marketplace), the order panel
+    /// (OrderTracking), or any of them together.
+    /// </summary>
     IReadOnlyList<TenantModules> EnabledModules { get; }
 
     int? DefaultProductLimit { get; }
@@ -33,7 +36,8 @@ internal static class SubscriptionPlanRules
             .WithName(localizer["PropertyName.ProductLimit"])
             .When(x => x.DefaultProductLimit.HasValue);
 
-        // Core is not implied: a plan must open the counter, the online orders, or both — or it opens no screen.
+        // Core is not implied: a plan must open at least one product area — the counter, the online orders, the tracking
+        // panel — or it opens no screen.
         validator
             .RuleFor(x => x.EnabledModules)
             .Must(modules => modules is not null && modules.Combine() != TenantModules.None)

@@ -1,5 +1,6 @@
 import {
   computed,
+  DestroyRef,
   debounced,
   inject,
   Injector,
@@ -46,7 +47,10 @@ export type Criteria<T> = { [K in keyof T]: Exclude<T[K], null> | undefined };
 export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> = Page<TDto>> {
   /** Filter values. Debounced, and emptied keys dropped, before they reach `params`. */
   criteria?: Signal<TCriteria>;
-  /** Debounce on criteria changes. Default 500ms. */
+  /**
+   * How long a typed change waits before it is asked. Default 300ms. A pick — from a list, the
+   * calendar, a switch — is asked at once; see {@link TableState.watchTyping}.
+   */
   debounceMs?: number;
   /** Skip the request while a text field is shorter than this, and warn instead. 0 disables. */
   minLength?: number;
@@ -59,7 +63,7 @@ export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> 
   fetch: (params: NoInfer<TParams>) => Observable<TPage>;
 }
 
-const DEFAULT_DEBOUNCE_MS = 500;
+const DEFAULT_DEBOUNCE_MS = 300;
 const DEFAULT_PAGE_SIZE = 10;
 
 /**
@@ -77,9 +81,13 @@ const FIXED_PAGE: PageParams = { PageNumber: 1, PageSize: 1 };
  */
 const isEmpty = (value: unknown): boolean => !isFilterValueActive(value);
 
-/** Treat `null`, `undefined` and `''` alike, so typing then clearing a field does not refetch. */
+/**
+ * Treat `null`, `undefined` and `''` alike, so typing then clearing a field does not refetch — and a
+ * text by its trimmed self, so a space typed after a word does not either.
+ */
 function normalizeForCompare(value: unknown): unknown {
   if (isEmpty(value)) return undefined;
+  if (typeof value === 'string') return value.trim();
   if (Array.isArray(value)) return value.map(normalizeForCompare);
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
@@ -98,8 +106,9 @@ export const sameRequest = <T>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
 /**
- * Turns an empty value into `undefined` so callers can write `f.categoryId` instead of
- * `f.categoryId ?? undefined` at every key, and {@link Criteria} is true at runtime.
+ * Turns an empty value into `undefined` and trims a text, so callers can write `f.categoryId`
+ * instead of `f.categoryId ?? undefined` — and `f.search` instead of `f.search?.trim() || undefined`
+ * — at every key, and {@link Criteria} is true at runtime. A text of spaces only is empty.
  *
  * `undefined` and not `null`, because that is the only one the generated client drops before the
  * wire — `null` and `''` both reach the query string as an empty value. `null` comes from the
@@ -114,21 +123,29 @@ export const sameRequest = <T>(a: T, b: T): boolean =>
  */
 export function stripEmpty<T extends object>(values: T): Criteria<T> {
   return Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key, isEmpty(value) ? undefined : value]),
+    Object.entries(values).map(([key, value]) => [key, sendable(value)]),
   ) as Criteria<T>;
+}
+
+/** A filter value as it goes out: empty as `undefined`, a text trimmed — every list's search box at once. */
+function sendable(value: unknown): unknown {
+  if (isEmpty(value)) return undefined;
+  return typeof value === 'string' ? value.trim() : value;
 }
 
 function hasTooShortText(values: object, minLength: number): boolean {
   if (minLength <= 0) return false;
   return Object.values(values).some(
-    (value) => typeof value === 'string' && value.length > 0 && value.length < minLength,
+    (value) =>
+      typeof value === 'string' && value.trim().length > 0 && value.trim().length < minLength,
   );
 }
 
 function countActive(values: object, minLength: number): number {
   const min = Math.max(minLength, 1);
   return Object.values(values).filter(
-    (value) => isFilterValueActive(value) && (typeof value !== 'string' || value.length >= min),
+    (value) =>
+      isFilterValueActive(value) && (typeof value !== 'string' || value.trim().length >= min),
   ).length;
 }
 
@@ -209,6 +226,11 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   #tableRef?: Table;
 
   // ── what is being asked for ──────────────────────────────────────────────
+
+  /** Whether the filter boxes are listened to, and whether the last change came from a keystroke.
+   *  Plain fields: only the debounce's own effect reads them, right after the event that set them. */
+  #hearsTyping = false;
+  #typing = false;
 
   /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
    * load carries a pre-seeded form's values rather than waiting out the debounce. */
@@ -472,7 +494,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
       this.#debouncedCriteria.set(
         debounced(
           source.criteria as Signal<Record<string, unknown>>,
-          source.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+          () => this.#waitOut(source.debounceMs ?? DEFAULT_DEBOUNCE_MS),
           { injector: this.#injector, equal: sameRequest },
         ),
       );
@@ -480,6 +502,44 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
 
     this.#source.set(source as unknown as ErasedSource<TDto, TPage>);
     return this;
+  }
+
+  /**
+   * Listen to the filter boxes inside `host`: a change that follows a keystroke typed there waits out
+   * the debounce, and any other — a pick from a list, a date from the calendar, a switch — is asked at
+   * once. The filter panel calls this for its screen. Without a call every change waits, as it always
+   * did for a source whose filters nobody listens to.
+   */
+  watchTyping(host: HTMLElement): void {
+    this.#hearsTyping = true;
+    // Only editing text is an `InputEvent`; a checkbox or a switch reports its toggle as a plain `Event`.
+    const onInput = (event: Event) => {
+      if (event instanceof InputEvent) this.#typing = true;
+    };
+    // A number box (PrimeNG's InputNumber) cancels the keypress and writes the value itself, so no
+    // `input` event follows its keystrokes: the key that edits a text box is heard on its way down instead.
+    // A text box only — Space on a checkbox is a toggle, a pick.
+    const onKeydown = (event: KeyboardEvent) => {
+      const edits = event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete';
+      if (edits && event.target instanceof HTMLInputElement && event.target.type === 'text') {
+        this.#typing = true;
+      }
+    };
+    host.addEventListener('input', onInput);
+    host.addEventListener('keydown', onKeydown);
+    this.#injector.get(DestroyRef).onDestroy(() => {
+      host.removeEventListener('input', onInput);
+      host.removeEventListener('keydown', onKeydown);
+    });
+  }
+
+  /** What `debounced()` asks on every change: a promise to wait out, or nothing to apply it now. */
+  #waitOut(ms: number): Promise<void> | void {
+    const typed = this.#typing;
+    // One keystroke explains one change; the next pick must not inherit it.
+    this.#typing = false;
+    if (this.#hearsTyping && !typed) return;
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /** Rows per page. Also callable at runtime, e.g. when a grid/table toggle changes it. */
@@ -558,7 +618,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     const source = this.#source();
     source?.clear?.();
     // Apply the cleared criteria now instead of waiting out the debounce. Otherwise the sort reset
-    // below lands first and the filters follow half a second later — one click, two requests. When
+    // below lands first and the filters follow a debounce later — one click, two requests. When
     // the debounce does resolve it produces the same values, and `equal` drops it.
     this.#criteria.set(stripEmpty(source?.criteria?.() ?? {}));
     this.sortField.set(undefined);
@@ -592,10 +652,13 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   /** Every selected DTO across all pages. Use this for bulk actions. */
   readonly selection = computed<TDto[]>(() => Array.from(this.#selected().values()));
 
-  /** Selected DTOs on the current page, as the objects PrimeNG rendered — it matches by reference. */
+  /**
+   * Selected DTOs among the rows the screen shows ({@link visibleItems}: the page where it pages, everything
+   * loaded so far where it scrolls), as the objects PrimeNG rendered — it matches by reference.
+   */
   readonly pageSelection = computed<TDto[]>(() => {
     const selected = this.#selected();
-    return this.items().filter((item) => selected.has(this.#idSelector(item)));
+    return this.visibleItems().filter((item) => selected.has(this.#idSelector(item)));
   });
 
   /** Selected ids — use `.size` for counts and badges. */
@@ -604,13 +667,14 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   );
 
   /**
-   * `<p-table (selectionChange)>` handler. PrimeNG only reports the current page, so this replaces
-   * that page's slice and leaves the other pages alone.
+   * `<p-table (selectionChange)>` handler. PrimeNG only reports the rows on screen, so this replaces
+   * that slice ({@link visibleItems}) and leaves the rest alone. Where the list scrolls the slice is every
+   * row loaded so far, not the last screenful: a row picked earlier can still be unpicked.
    */
   setSelection(items: TDto[]): void {
-    const currentPage = new Set(this.items().map((item) => this.#idSelector(item)));
+    const shown = new Set(this.visibleItems().map((item) => this.#idSelector(item)));
     const next = new Map(this.#selected());
-    for (const id of currentPage) next.delete(id);
+    for (const id of shown) next.delete(id);
     for (const item of items) next.set(this.#idSelector(item), item);
     this.#selected.set(next);
   }

@@ -90,11 +90,14 @@ public static class PayFlexCodes
     /// A refusal's code as PayFlex itself gave it, the one a screen may show as PayFlex's: ours mapped back to its own, an
     /// envelope state to its number.
     /// </summary>
-    public static string AsGiven(string code) =>
-        code == SenderUnitRefused ? InvalidField
-        : code.StartsWith(EnvelopeMark, StringComparison.Ordinal) && int.TryParse(code.AsSpan(1), out var status)
+    public static string AsGiven(string code)
+    {
+        if (code == SenderUnitRefused)
+            return InvalidField;
+        return code.StartsWith(EnvelopeMark, StringComparison.Ordinal) && int.TryParse(code.AsSpan(1), out var status)
             ? status.ToString(CultureInfo.InvariantCulture)
-        : code;
+            : code;
+    }
 
     /// <summary>
     /// What a refusal kept under <paramref name="code"/> (<see cref="OfRefusal"/>) tells the owner, at the send and at the

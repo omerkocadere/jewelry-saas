@@ -222,7 +222,10 @@ describe('SupplierSelect', { timeout: 15_000 }, () => {
   });
 
   it('keeps the picked supplier in the box while a search shows others', async () => {
-    const { getCounterparties, host, detect, settle, open, text } = await render([SETTLED, OWED]);
+    const { getCounterparties, host, detect, settle, open, rows, text } = await render([
+      SETTLED,
+      OWED,
+    ]);
 
     host.picked.set({ ...OWED });
     await settle();
@@ -234,8 +237,10 @@ describe('SupplierSelect', { timeout: 15_000 }, () => {
     await AFTER_TYPING();
     await settle();
 
-    // The search was answered, and its answer does not hold the picked card.
+    // The search was answered, and its answer does not hold the picked card: the list is that answer
+    // and nothing else, while the box still names the pick.
     expect(getCounterparties.mock.calls.at(-1)?.[0].SearchTerm).toBe('salih');
+    expect(rows()).toEqual(['Salih Atölye Bakiye yok']);
     expect(text()).toContain('Veysel Toptan');
   });
 

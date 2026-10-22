@@ -101,6 +101,12 @@ export const appConfig: ApplicationConfig = {
       // `appendTo="body"`. Needed app-wide because dialogs and drawers create stacking contexts that
       // would otherwise clip any select/popover opened inside them.
       overlayAppendTo: 'body',
+      // A dropdown's list keeps the wheel at its end: the browser would hand the rest of the scroll
+      // to the page under it, and the list being read would stay put while the page slid away.
+      pt: {
+        select: { listContainer: { class: 'overscroll-contain' } },
+        autoComplete: { listContainer: { class: 'overscroll-contain' } },
+      },
       theme: {
         preset: KuyumPreset,
         options: {
