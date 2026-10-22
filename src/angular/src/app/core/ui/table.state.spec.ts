@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TableState } from './table.state';
+import { sameRequest, stripEmpty, TableState } from './table.state';
 
 interface Row {
   id: number;
@@ -289,5 +289,22 @@ describe('TableState selection', () => {
     table.setSelection([{ id: 3 }]);
 
     expect([...table.selectedIds()].sort()).toEqual([1, 3]);
+  });
+});
+
+describe('a text filter, as every list sends it', () => {
+  it('goes out trimmed, and as nothing when it is only spaces', () => {
+    expect(stripEmpty({ search: '  nkc ', city: '', note: '   ', page: 0 })).toEqual({
+      search: 'nkc',
+      city: undefined,
+      note: undefined,
+      page: 0,
+    });
+  });
+
+  it('asks nothing new for a space typed after the word', () => {
+    expect(sameRequest({ search: 'nkc' }, { search: 'nkc ' })).toBe(true);
+    expect(sameRequest({ search: '' }, { search: '  ' })).toBe(true);
+    expect(sameRequest({ search: 'nkc' }, { search: 'nk' })).toBe(false);
   });
 });

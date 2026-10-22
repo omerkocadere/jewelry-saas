@@ -379,7 +379,7 @@ export class IkasOrders {
         minLength: 2,
         params: (f, page): GetIkasOrdersParams | undefined => {
           if (!this.ready()) return undefined;
-          const searchTerm = f.search?.trim() || undefined;
+          const searchTerm = f.search;
           // A search reads every day the shop has: the days are not sent, nor asked of again as they move.
           const range = searchTerm ? undefined : IkasOrders.rangeOf(this.period(), this.today());
           return {

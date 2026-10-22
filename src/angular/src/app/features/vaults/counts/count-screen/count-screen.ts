@@ -144,13 +144,22 @@ export class CountScreen {
 
   /**
    * What the seller has typed, by line id — held here rather than written straight to the server.
-   * Cleared whenever the sheet reloads, so a saved figure is read back from the server rather than
-   * kept as a local copy free to drift from it.
+   * When the sheet reloads, a figure the server now holds is let go, so a saved figure is read back
+   * from the server rather than kept as a local copy free to drift from it; one it does not hold yet
+   * stays. A save reloads with every figure stored, and the list empties; a line added mid-count
+   * reloads with none of them stored, and ten figures typed and not yet saved stay where they were.
    */
   protected readonly typed = linkedSignal<VaultCountDto | undefined, Record<number, number | null>>(
     {
       source: this.count,
-      computation: () => ({}),
+      computation: (count, previous) => {
+        const unsaved: Record<number, number | null> = {};
+        for (const line of count?.lines ?? []) {
+          const figure = previous?.value[line.id];
+          if (figure !== undefined && figure !== line.countedQuantity) unsaved[line.id] = figure;
+        }
+        return unsaved;
+      },
     },
   );
 

@@ -172,7 +172,7 @@ export class CounterpartyList {
         clear: () => this.filters.set(noFilters()),
         params: (f, page): GetCounterpartiesParams => ({
           ...page,
-          SearchTerm: f.searchTerm || undefined,
+          SearchTerm: f.searchTerm,
           Type: f.type,
           // The door decides whose cards are asked for; the suppliers' own filter narrows theirs.
           ...(this.kind() === 'supplier'

@@ -10,7 +10,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { of, type Observable } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CountScreen } from './count-screen';
 
 const LINE: VaultCountLineDto = {
@@ -43,6 +43,13 @@ const SHEET: VaultCountDto = {
   lines: [LINE],
 };
 
+/** The sheet as the server holds it at each read — a test moves it on as the server would. */
+let served: VaultCountDto;
+
+beforeEach(() => {
+  served = SHEET;
+});
+
 /** What the confirmation helper was handed — the write it will run, and what it says first. */
 type ConfirmCall = [
   () => Observable<unknown>,
@@ -52,6 +59,9 @@ type ConfirmCall = [
 /** The screen's own seams, reached the way a template would reach them. */
 interface CountScreenSeams {
   setCounted(line: VaultCountLineDto, value: number | null): void;
+  typed(): Record<number, number | null>;
+  save(): Promise<void>;
+  onLineAdded(): void;
   resultVisible(): boolean;
   resultCountId(): number | null;
 }
@@ -75,7 +85,7 @@ async function render() {
           },
         ],
       }),
-    getCount: () => of(SHEET),
+    getCount: () => of(served),
     recordLines: vi.fn<(countId: number) => Observable<void>>(() => of(undefined)),
     closeCount: vi.fn<(countId: number) => Observable<void>>(() => of(undefined)),
   };
@@ -140,7 +150,7 @@ async function render() {
     await settle();
   };
 
-  return { api, confirmAction, screen, countAndClose };
+  return { api, confirmAction, screen, settle, countAndClose };
 }
 
 describe('CountScreen closing a sheet', () => {
@@ -173,5 +183,34 @@ describe('CountScreen closing a sheet', () => {
     expect(api.closeCount).toHaveBeenCalledWith(7);
     expect(screen.resultCountId()).toBe(7);
     expect(screen.resultVisible()).toBe(true);
+  });
+});
+
+describe('CountScreen keeping what was typed', () => {
+  const ADDED: VaultCountLineDto = { ...LINE, id: 4, expectedQuantity: 0 };
+
+  // Ten figures typed, then "satır ekle" for two çeyrek the book had no row for: the sheet is read
+  // again with the new row, and the figures not yet saved must still be in their boxes.
+  it('keeps the figures not yet saved when a line is added', async () => {
+    const { screen, settle } = await render();
+    screen.setCounted(LINE, 18);
+
+    served = { ...SHEET, lines: [LINE, ADDED] };
+    screen.onLineAdded();
+    await settle();
+
+    expect(screen.typed()).toEqual({ [LINE.id]: 18 });
+  });
+
+  it('lets a saved figure go, to be read back from the server', async () => {
+    const { api, screen, settle } = await render();
+    screen.setCounted(LINE, 18);
+
+    served = { ...SHEET, lines: [{ ...LINE, countedQuantity: 18 }] };
+    await screen.save();
+    await settle();
+
+    expect(api.recordLines).toHaveBeenCalledTimes(1);
+    expect(screen.typed()).toEqual({});
   });
 });

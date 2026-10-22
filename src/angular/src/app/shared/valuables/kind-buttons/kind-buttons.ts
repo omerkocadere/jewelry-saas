@@ -6,7 +6,6 @@ import {
   inject,
   input,
   output,
-  untracked,
 } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { kindIcon, kindOfShelf, kindTone, type ValuableShelf } from '../valuable';
@@ -127,16 +126,18 @@ export class KindButtons<T extends string> {
   private focusedKind: string | null = null;
 
   constructor() {
-    // A write: it moves focus and the strip's scroll. Run as the form swaps, which is when the open
-    // kind changes.
+    // It moves focus and the strip's scroll, as the form swaps — which is when the open kind changes.
+    // Measured first and moved after, so the browser lays the page out once rather than again between
+    // the reading and the moving.
     afterRenderEffect({
-      write: () => {
+      earlyRead: () => {
         const active = this.active();
-
-        untracked(() => {
-          this.keepFocus();
-          if (active !== null) this.revealOpen();
-        });
+        return { refocus: this.lostFocus(), reveal: active === null ? null : this.offCentre() };
+      },
+      write: (plan) => {
+        const { refocus, reveal } = plan();
+        refocus?.focus({ preventScroll: true });
+        reveal?.strip.scrollBy({ left: reveal.left });
       },
     });
   }
@@ -151,34 +152,36 @@ export class KindButtons<T extends string> {
     if (to !== null && !this.host.nativeElement.contains(to)) this.focusedKind = null;
   }
 
-  /** Focus back on the pressed kind, in whichever form now draws it — but only if it was lost. */
-  private keepFocus(): void {
+  /** The pressed kind's button in whichever form now draws it, when focus was lost — else null. */
+  private lostFocus(): HTMLElement | null {
     const current = this.document.activeElement;
 
-    if (this.focusedKind === null || (current !== null && current !== this.document.body)) return;
+    if (this.focusedKind === null || (current !== null && current !== this.document.body))
+      return null;
 
-    this.host.nativeElement
-      .querySelector<HTMLElement>(`button[data-kind="${this.focusedKind}"]`)
-      ?.focus({ preventScroll: true });
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `button[data-kind="${this.focusedKind}"]`,
+    );
   }
 
   /**
-   * The open chip into the middle of the strip, when it is not already in view. A phone's strip is
-   * wider than the screen, and a tray opened from the grid on Sarrafiye or Havale left its own chip
-   * past the edge — nothing on screen said which kind the tiles were. Along the strip only: the page
-   * does not move. A strip that wraps has nothing to scroll, and this does nothing there.
+   * How far the strip scrolls to bring the open chip into its middle, when it is not already in
+   * view. A phone's strip is wider than the screen, and a tray opened from the grid on Sarrafiye or
+   * Havale left its own chip past the edge — nothing on screen said which kind the tiles were. Along
+   * the strip only: the page does not move. A strip that wraps has nothing to scroll, and this does
+   * nothing there.
    */
-  private revealOpen(): void {
+  private offCentre(): { strip: Element; left: number } | null {
     const strip = this.host.nativeElement.querySelector('[data-strip]');
     const chip = strip?.querySelector('[aria-pressed="true"]');
 
-    if (!strip || !chip) return;
+    if (!strip || !chip) return null;
 
     const along = strip.getBoundingClientRect();
     const open = chip.getBoundingClientRect();
 
-    if (open.left >= along.left && open.right <= along.right) return;
+    if (open.left >= along.left && open.right <= along.right) return null;
 
-    strip.scrollBy({ left: open.left - along.left - (along.width - open.width) / 2 });
+    return { strip, left: open.left - along.left - (along.width - open.width) / 2 };
   }
 }

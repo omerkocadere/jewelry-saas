@@ -91,7 +91,7 @@ export function orderInvoiceParams(
   period: ListPeriod,
   search: string | undefined,
 ): { From?: string; To?: string; SearchTerm?: string } {
-  return { ...periodWindow(period), SearchTerm: search?.trim() || undefined };
+  return { ...periodWindow(period), SearchTerm: search };
 }
 
 /**

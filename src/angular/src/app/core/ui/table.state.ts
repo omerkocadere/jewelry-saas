@@ -81,9 +81,13 @@ const FIXED_PAGE: PageParams = { PageNumber: 1, PageSize: 1 };
  */
 const isEmpty = (value: unknown): boolean => !isFilterValueActive(value);
 
-/** Treat `null`, `undefined` and `''` alike, so typing then clearing a field does not refetch. */
+/**
+ * Treat `null`, `undefined` and `''` alike, so typing then clearing a field does not refetch — and a
+ * text by its trimmed self, so a space typed after a word does not either.
+ */
 function normalizeForCompare(value: unknown): unknown {
   if (isEmpty(value)) return undefined;
+  if (typeof value === 'string') return value.trim();
   if (Array.isArray(value)) return value.map(normalizeForCompare);
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
@@ -102,8 +106,9 @@ export const sameRequest = <T>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
 /**
- * Turns an empty value into `undefined` so callers can write `f.categoryId` instead of
- * `f.categoryId ?? undefined` at every key, and {@link Criteria} is true at runtime.
+ * Turns an empty value into `undefined` and trims a text, so callers can write `f.categoryId`
+ * instead of `f.categoryId ?? undefined` — and `f.search` instead of `f.search?.trim() || undefined`
+ * — at every key, and {@link Criteria} is true at runtime. A text of spaces only is empty.
  *
  * `undefined` and not `null`, because that is the only one the generated client drops before the
  * wire — `null` and `''` both reach the query string as an empty value. `null` comes from the
@@ -118,21 +123,29 @@ export const sameRequest = <T>(a: T, b: T): boolean =>
  */
 export function stripEmpty<T extends object>(values: T): Criteria<T> {
   return Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key, isEmpty(value) ? undefined : value]),
+    Object.entries(values).map(([key, value]) => [key, sendable(value)]),
   ) as Criteria<T>;
+}
+
+/** A filter value as it goes out: empty as `undefined`, a text trimmed — every list's search box at once. */
+function sendable(value: unknown): unknown {
+  if (isEmpty(value)) return undefined;
+  return typeof value === 'string' ? value.trim() : value;
 }
 
 function hasTooShortText(values: object, minLength: number): boolean {
   if (minLength <= 0) return false;
   return Object.values(values).some(
-    (value) => typeof value === 'string' && value.length > 0 && value.length < minLength,
+    (value) =>
+      typeof value === 'string' && value.trim().length > 0 && value.trim().length < minLength,
   );
 }
 
 function countActive(values: object, minLength: number): number {
   const min = Math.max(minLength, 1);
   return Object.values(values).filter(
-    (value) => isFilterValueActive(value) && (typeof value !== 'string' || value.length >= min),
+    (value) =>
+      isFilterValueActive(value) && (typeof value !== 'string' || value.trim().length >= min),
   ).length;
 }
 
@@ -605,7 +618,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     const source = this.#source();
     source?.clear?.();
     // Apply the cleared criteria now instead of waiting out the debounce. Otherwise the sort reset
-    // below lands first and the filters follow half a second later — one click, two requests. When
+    // below lands first and the filters follow a debounce later — one click, two requests. When
     // the debounce does resolve it produces the same values, and `equal` drops it.
     this.#criteria.set(stripEmpty(source?.criteria?.() ?? {}));
     this.sortField.set(undefined);
