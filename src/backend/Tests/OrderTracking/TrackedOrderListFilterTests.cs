@@ -57,14 +57,14 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             number,
             Now.AddHours(-number),
             new OrderCustomer(customer, "05321112233", city, district, "Merkez mah."),
-            new OrderTerms(OrderKind.NewSale, null, false, null, null),
+            new OrderTerms(null, false, null, null),
             null,
             0m,
             null,
             lines,
             1,
             Now
-        );
+        ).Value;
 
     private async Task<Shop> ShopAsync()
     {
@@ -191,7 +191,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             var bracelet = emel.Lines.Single(l => l.CatalogProductId == shop.Bracelet);
             emel.EditManual(
                 new OrderCustomer(emel.CustomerName, emel.Phone, emel.City, emel.District, emel.AddressLine),
-                new OrderTerms(OrderKind.NewSale, null, false, null, null),
+                new OrderTerms(null, false, null, null),
                 null,
                 0m,
                 null,

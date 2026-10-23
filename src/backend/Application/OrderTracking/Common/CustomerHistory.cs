@@ -18,16 +18,9 @@ public static class CustomerHistory
         int? exceptOrderId,
         CancellationToken cancellationToken
     ) =>
-        // An order saved before customers had keys belongs to no customer — not to every other key-less one.
-        customerKey.Length == 0
-            ? Task.FromResult(0)
-            : context.TrackedOrders.CountAsync(
-                o =>
-                    o.CustomerKey == customerKey
-                    && o.Id != exceptOrderId
-                    && o.Channel == OrderChannel.WhatsApp
-                    && o.Kind == OrderKind.NewSale
-                    && o.Status != TrackedOrderStatus.Cancelled,
+        WhatsAppOrdersOf(context, customerKey, exceptOrderId)
+            .CountAsync(
+                o => o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled,
                 cancellationToken
             );
 
@@ -38,28 +31,36 @@ public static class CustomerHistory
         int? exceptOrderId,
         CancellationToken cancellationToken
     ) =>
-        customerKey.Length == 0
-            ? Task.FromResult(0)
-            : context.TrackedOrders.CountAsync(
-                o => o.CustomerKey == customerKey && o.Id != exceptOrderId && o.Status == TrackedOrderStatus.Returned,
-                cancellationToken
-            );
+        OrdersOf(context, customerKey, exceptOrderId)
+            .CountAsync(o => o.Status == TrackedOrderStatus.Returned, cancellationToken);
 
-    /// <summary>
-    /// The customer's other WhatsApp orders, any state — what moves with them when their name or phone is set right.
-    /// </summary>
+    /// <summary>How many other WhatsApp orders the customer has (<see cref="WhatsAppOrdersOf"/>).</summary>
     public static Task<int> OtherOrdersAsync(
         IApplicationDbContext context,
         string customerKey,
         int exceptOrderId,
         CancellationToken cancellationToken
+    ) => WhatsAppOrdersOf(context, customerKey, exceptOrderId).CountAsync(cancellationToken);
+
+    /// <summary>
+    /// The customer's other WhatsApp orders, any state — what moves with them when their name or phone is set right. A
+    /// web order is the web shop's.
+    /// </summary>
+    public static IQueryable<TrackedOrder> WhatsAppOrdersOf(
+        IApplicationDbContext context,
+        string customerKey,
+        int? exceptOrderId
+    ) => OrdersOf(context, customerKey, exceptOrderId).Where(o => o.Channel == OrderChannel.WhatsApp);
+
+    private static IQueryable<TrackedOrder> OrdersOf(
+        IApplicationDbContext context,
+        string customerKey,
+        int? exceptOrderId
     ) =>
+        // An order saved before customers had keys belongs to no customer — not to every other key-less one.
         customerKey.Length == 0
-            ? Task.FromResult(0)
-            : context.TrackedOrders.CountAsync(
-                o => o.CustomerKey == customerKey && o.Id != exceptOrderId && o.Channel == OrderChannel.WhatsApp,
-                cancellationToken
-            );
+            ? context.TrackedOrders.Where(_ => false)
+            : context.TrackedOrders.Where(o => o.CustomerKey == customerKey && o.Id != exceptOrderId);
 
     /// <summary>
     /// A customer's WhatsApp orders counted again, oldest first, as each was counted when it came: a new sale is the

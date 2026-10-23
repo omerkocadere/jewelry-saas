@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
@@ -22,17 +23,9 @@ internal sealed class SetTrackedOrderLinesStageCommandHandler(IApplicationDbCont
         CancellationToken cancellationToken
     )
     {
-        string? stageName = null;
-        if (request.StageId is { } stageId)
-        {
-            // A retired stage keeps the lines already on it, and takes no new ones.
-            stageName = await context
-                .ProductionStages.Where(s => s.Id == stageId && s.IsActive)
-                .Select(s => s.Name)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (stageName is null)
-                return Result.Failure<SetLinesStageResult>(OrderTrackingErrors.StageNotFound);
-        }
+        var stageName = await ProductionStageLookup.ActiveNameAsync(context, request.StageId, cancellationToken);
+        if (stageName.IsFailure)
+            return Result.Failure<SetLinesStageResult>(stageName.Error);
 
         var ids = request.LineIds.ToHashSet();
         var orders = await context
@@ -47,7 +40,7 @@ internal sealed class SetTrackedOrderLinesStageCommandHandler(IApplicationDbCont
         foreach (var order in orders)
         {
             var mine = order.Lines.Where(l => ids.Contains(l.Id)).Select(l => l.Id).ToList();
-            var set = order.SetLinesStage(mine, request.StageId, stageName, now);
+            var set = order.SetLinesStage(mine, request.StageId, stageName.Value, now);
             // A piece already at the stage is no move and no skip: it is where it was asked to be.
             if (set.IsSuccess)
                 moved += mine.Count;

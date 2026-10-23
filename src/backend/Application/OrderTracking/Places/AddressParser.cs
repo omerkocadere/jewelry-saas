@@ -864,6 +864,6 @@ public static partial class AddressParser
     private static partial Regex SpaceSeparator();
 
     // Marks that draw nothing: left-to-right and right-to-left marks, embeddings and isolates, the byte order mark.
-    [GeneratedRegex("[‎‏‪-‮⁦-⁩﻿]")]
+    [GeneratedRegex("[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]")]
     private static partial Regex InvisibleMark();
 }

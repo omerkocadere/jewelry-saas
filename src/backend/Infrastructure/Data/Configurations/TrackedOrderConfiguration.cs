@@ -54,7 +54,8 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .IsUnique()
             .HasFilter("[ExternalOrderId] IS NOT NULL");
 
-        // The list: a shop's orders by status, newest first — the default view is the open ones.
+        // The list: a shop's orders newest first — the default view, every status — and a status's own, newest first.
+        builder.HasIndex(o => new { o.TenantId, o.OrderedAt });
         builder.HasIndex(o => new
         {
             o.TenantId,

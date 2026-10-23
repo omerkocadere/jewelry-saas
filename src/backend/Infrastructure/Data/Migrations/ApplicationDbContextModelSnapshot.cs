@@ -2996,6 +2996,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Number")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "OrderedAt");
+
                     b.HasIndex("TenantId", "SourceOrderId");
 
                     b.HasIndex("TenantId", "Status", "OrderedAt");

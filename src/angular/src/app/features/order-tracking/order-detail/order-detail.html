@@ -38,7 +38,7 @@
             <span>{{ t('orderTracking.call.add') }}</span>
           }
         </button>
-        @if (d.order.status === 'Returned' && !resent()) {
+        @if (d.canResend) {
           <!-- The parcel came back and the customer wants it after all: a new order, a new parcel. -->
           <button
             pButton
@@ -55,7 +55,7 @@
             }
           </button>
         }
-        @if (d.order.status === 'Delivered') {
+        @if (d.canRepair) {
           <!-- A delivered piece back for repair: the entry form, filled from this order, saves a new one. -->
           <a
             pButton

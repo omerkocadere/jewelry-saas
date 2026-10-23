@@ -39,18 +39,16 @@ internal sealed class CreateTrackedOrderCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateTrackedOrderCommand request, CancellationToken cancellationToken)
     {
+        TrackedOrder? repairOf = null;
         if (request.RepairOf is { } sourceId)
         {
-            var sourceStatus = await context
-                .TrackedOrders.Where(o => o.Id == sourceId)
-                .Select(o => (TrackedOrderStatus?)o.Status)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (sourceStatus is null)
+            repairOf = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == sourceId, cancellationToken);
+            if (repairOf is null)
                 return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
-            if (sourceStatus != TrackedOrderStatus.Delivered)
-                return Result.Failure<int>(OrderTrackingErrors.NotDelivered);
+            // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+            if (repairOf.CanRepair() is { IsFailure: true } refused)
+                return Result.Failure<int>(refused.Error);
         }
-        var kind = request.RepairOf is null ? OrderKind.NewSale : OrderKind.Repair;
 
         var drafts = await TrackedOrderLineDrafts.BuildAsync(context, request.Lines, [], localizer, cancellationToken);
         if (drafts.IsFailure)
@@ -68,14 +66,14 @@ internal sealed class CreateTrackedOrderCommandHandler(
             cancellationToken
         );
         // A repair is no new purchase: the customer's count is what it was.
-        var customerOrderCount = kind == OrderKind.NewSale ? earlier + 1 : earlier;
+        var customerOrderCount = repairOf is null ? earlier + 1 : earlier;
 
         var number = await TrackedOrderNumbering.ReserveAsync(context, tenantId, 1, cancellationToken);
         var order = TrackedOrder.Enter(
             number,
             request.OrderedAt ?? now,
             customer,
-            TrackedOrderFormRules.TermsOf(request, kind),
+            TrackedOrderFormRules.TermsOf(request),
             request.PaymentMethod,
             request.ShippingFee,
             request.GiftNote,
@@ -83,12 +81,15 @@ internal sealed class CreateTrackedOrderCommandHandler(
             customerOrderCount,
             now,
             request.PaymentStatus,
-            request.RepairOf
+            repairOf
         );
-        context.TrackedOrders.Add(order);
+        if (order.IsFailure)
+            return Result.Failure<int>(order.Error);
+
+        context.TrackedOrders.Add(order.Value);
         await context.SaveChangesAsync(cancellationToken);
 
-        arrivals.Publish(tenantId, new OrderArrival(order.Id, currentUser.UserId));
-        return order.Id;
+        arrivals.Publish(tenantId, new OrderArrival(order.Value.Id, currentUser.UserId));
+        return order.Value.Id;
     }
 }

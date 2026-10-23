@@ -1,6 +1,4 @@
 using KuyumSmart.Application.OrderTracking.Common;
-using KuyumSmart.Application.OrderTracking.Places;
-using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 
@@ -22,7 +20,7 @@ internal sealed class GetCustomerHistoryQueryHandler(IApplicationDbContext conte
         CancellationToken cancellationToken
     )
     {
-        var key = TrackedOrder.KeyOf(request.Name, AddressParser.NormalizePhone(request.Phone) ?? request.Phone.Trim());
+        var key = TrackedOrderFormRules.CustomerKeyOf(request.Name, request.Phone);
         return new CustomerHistoryDto(
             await CustomerHistory.NewSalesBeforeAsync(context, key, null, cancellationToken),
             await CustomerHistory.ReturnsAsync(context, key, null, cancellationToken),

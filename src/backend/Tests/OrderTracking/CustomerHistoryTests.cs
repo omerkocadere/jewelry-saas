@@ -179,11 +179,11 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         );
         Assert.Equal(2, all.Value.TotalCount);
 
-        var byName = await new GetOrderCustomersQueryHandler(read).Handle(
-            new GetOrderCustomersQuery { Name = "GÖNÜL POLAT", Phone = "05377770011" },
+        var byName = await new GetCustomerHistoryQueryHandler(read).Handle(
+            new GetCustomerHistoryQuery("GÖNÜL POLAT", "05377770011"),
             CancellationToken.None
         );
-        Assert.Equal(2, Assert.Single(byName.Value.Items).OrderCount);
+        Assert.Equal(2, byName.Value.OrderCount);
     }
 
     /// <summary>

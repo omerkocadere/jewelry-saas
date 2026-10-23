@@ -62,7 +62,9 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
-        var others = await OthersOfAsync(order, cancellationToken);
+        var others = await CustomerHistory
+            .WhatsAppOrdersOf(context, savedKey, order.Id)
+            .ToListAsync(cancellationToken);
 
         // The same key spelt otherwise ("Ahmet ornek", "Ahmet Örnek") is the same customer, set right everywhere.
         // Another key, with other orders to the customer, is the shop's to say.
@@ -70,57 +72,44 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         if (key != savedKey && others.Count > 0 && request.CustomerChange is null)
             return Result.Failure(OrderTrackingErrors.CustomerChangeUnstated);
 
-        // This order alone to another customer: counted among that customer's orders.
-        int? count =
-            correction || order.Kind != OrderKind.NewSale
-                ? null
-                : await CustomerHistory.NewSalesBeforeAsync(context, key, order.Id, cancellationToken) + 1;
-
+        var now = timeProvider.GetUtcNow();
         var edited = order.EditManual(
             customer,
-            TrackedOrderFormRules.TermsOf(request, order.Kind),
+            TrackedOrderFormRules.TermsOf(request),
             request.PaymentMethod,
             request.ShippingFee,
             request.GiftNote,
             drafts.Value,
             [.. request.Lines.Select(l => l.Id)],
-            timeProvider.GetUtcNow(),
-            request.PaymentStatus,
-            count
+            now,
+            request.PaymentStatus
         );
         if (edited.IsFailure)
             return edited;
 
-        if (correction && others.Count > 0)
+        if (correction)
         {
-            var now = timeProvider.GetUtcNow();
             foreach (var other in others)
                 other.CorrectCustomer(order.CustomerName, order.Phone, now);
+        }
 
-            // Set right to a customer the shop already has: one customer now, counted again in order.
-            if (key != savedKey)
+        // Another key: the order joins that customer's purchases — all of this customer's with it, on a correction — and
+        // whoever it leaves is counted without it. Both in the order the purchases came.
+        if (key != savedKey)
+        {
+            var joined = await CustomerHistory.WhatsAppOrdersOf(context, key, order.Id).ToListAsync(cancellationToken);
+            if (correction)
             {
-                var joined = await context
-                    .TrackedOrders.Where(o =>
-                        o.CustomerKey == key && o.Channel == OrderChannel.WhatsApp && o.Id != order.Id
-                    )
-                    .ToListAsync(cancellationToken);
-                if (joined.Count > 0)
-                    CustomerHistory.Recount([order, .. others, .. joined]);
+                CustomerHistory.Recount([order, .. others, .. joined]);
+            }
+            else
+            {
+                CustomerHistory.Recount(others);
+                CustomerHistory.Recount([order, .. joined]);
             }
         }
 
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
-
-    /// <summary>The customer's other WhatsApp orders — what a correction moves with them. A web order is the web shop's.</summary>
-    private async Task<List<TrackedOrder>> OthersOfAsync(TrackedOrder order, CancellationToken cancellationToken) =>
-        order.CustomerKey.Length == 0
-            ? []
-            : await context
-                .TrackedOrders.Where(o =>
-                    o.CustomerKey == order.CustomerKey && o.Id != order.Id && o.Channel == OrderChannel.WhatsApp
-                )
-                .ToListAsync(cancellationToken);
 }

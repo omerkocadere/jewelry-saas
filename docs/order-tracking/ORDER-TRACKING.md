@@ -60,7 +60,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **Nothing is written to ikas.** The panel only reads the store: products, the merchant id, orders.
 - **Each field has one owner.** What the web shop says — customer, address, lines, amounts, payment,
   cancellation, carrier, delivery — belongs to ikas; the sync rewrites it and the panel cannot edit it on a
-  web order. What the shop decides — the kind, a ship-after date, urgency, its notes, each line's stage —
+  web order. What the shop decides — a ship-after date, urgency, its notes, each line's stage —
   belongs to the panel, and the sync never touches it (`TrackedOrder.ApplyChannel`). A WhatsApp order
   belongs to the panel whole.
 - **Orders are stored**, unlike the Pazar Yeri screens' ([IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)):
@@ -117,9 +117,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   resend aside: the handler checks, and a filtered unique index (`[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND
   [Status] <> 4`) refuses the second row of a race. "Tamir / bakım gönder" on a delivered order opens the entry form filled from it (`?repairOf=`), free,
   the note saying what is to be done (required); saved, it is kind `Repair` with its source — its pieces go
-  through the typed-line check like any typed order's. Neither raises the customer's order count. The drawer
-  links each order to its source and its copies; the list tags every non-sale kind and "Sipariş türü" filters
-  all three.
+  through the typed-line check like any typed order's. Neither raises the customer's order count. The kind is set
+  once, where the order is made (`TrackedOrder.Enter` with `repairOf`, `ResendOf`, `Import`); `OrderTerms` carries
+  none. The entity owns both rules (`CanResend`, `CanRepair`), and the drawer offers the two actions by the
+  server's `CanResend` / `CanRepair`, never by its own reading of the status. The drawer links each order to its
+  source and its copies; the list tags every non-sale kind and "Sipariş türü" filters all three.
 - **The list is a row per piece; the order's own cells span its pieces.** The server still pages orders, so a page
   never cuts one in two: the desk table draws the rows from `pieceRows` and spans the order's cells with PrimeNG's
   `rowGroupMode="rowspan"`. Its sort puts the group field in front of the column clicked (and sorts by the group
@@ -129,7 +131,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `TrackedOrderLine.StageSetAt`) are separate columns, and both always show on a phone.
 - **Ticked pieces move to a stage together** (`SetTrackedOrderLinesStageCommand`, `PUT lines/stage`, at most 200):
   the line ids the screen ticked, one history step per order; only an open order's pieces move — a cancelled order's,
-  or one whose parcel has left, are passed over and counted, never a reason to refuse the rest. A phone ticks through
+  or one whose parcel has left, are passed over and counted, never a reason to refuse the rest. The drawer's one
+  piece (`TrackedOrder.SetLineStage`) is held to the same rule and refused with `NotOpen`. A phone ticks through
   "Seç"; the ticks survive the next page and a refresh, and go when the filters change.
 - **The list's other filters**: the order day (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the shop's days), "Kargo durumu", "Ödeme yöntemi" and "Ödeme durumu", "Aranacaklar" (the latest call's
@@ -145,9 +148,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **Each order holds its own copy of the customer, so a name or phone edited on one order is a customer question**
   (`UpdateTrackedOrderCommand.CustomerChange`). The same key spelt otherwise ("Ahmet ornek" → "Ahmet Örnek") is set
   right on the customer's other WhatsApp orders unasked. Another key, when the customer has other WhatsApp orders,
-  must say which it is — `Correction` (all of them follow; joining a customer the shop already has recounts
-  "N. sipariş" by order date, `CustomerHistory.Recount`) or `AnotherCustomer` (this order alone) — or the save is
-  refused (`CustomerChangeUnstated`). The address stays each order's own, and a web order is never touched.
+  must say which it is — `Correction` (all of them follow) or `AnotherCustomer` (this order alone) — or the save is
+  refused (`CustomerChangeUnstated`). Whenever the key changes, "N. sipariş" is counted again by order date
+  (`CustomerHistory.Recount`) for every customer the order joins or leaves. The address stays each order's own, and a web order is never touched.
 - **"Güncellendi" is on a piece and never goes** (`TrackedOrderLine.MarkedUpdatedAt`): the edit form's switch per
   piece marks it as the order is saved, with a history step of its own; an edit with the switch off keeps the
   mark, and the switch shows it on and locked.

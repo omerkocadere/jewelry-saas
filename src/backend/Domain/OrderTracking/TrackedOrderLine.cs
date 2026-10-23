@@ -144,28 +144,26 @@ public sealed class TrackedOrderLine : BaseEntity<int>
     /// The same piece going out again — a resend after a return: its product, values and options as they are, without
     /// the catalogue's check a typed piece goes through, and with no stage: it starts its own way through the workshop.
     /// </summary>
-    internal static TrackedOrderLine CopyOf(TrackedOrderLine line) =>
-        From(
-            new OrderLineDraft(
-                line.CatalogProductId,
-                line.ExternalProductId,
-                line.ProductName,
-                line.ImageId,
-                line.Quantity,
-                line.UnitPrice,
-                new LineAttributes(
-                    line.Personalization,
-                    line.Figure,
-                    line.ChainType,
-                    line.Size,
-                    line.Plating,
-                    line.StoneStyle,
-                    line.DesignTemplate
-                ),
-                line.FontByImage,
-                ExternalLineId: null,
-                line.ExtraOptions
-            )
+    internal static OrderLineDraft DraftOf(TrackedOrderLine line) =>
+        new(
+            line.CatalogProductId,
+            line.ExternalProductId,
+            line.ProductName,
+            line.ImageId,
+            line.Quantity,
+            line.UnitPrice,
+            new LineAttributes(
+                line.Personalization,
+                line.Figure,
+                line.ChainType,
+                line.Size,
+                line.Plating,
+                line.StoneStyle,
+                line.DesignTemplate
+            ),
+            line.FontByImage,
+            ExternalLineId: null,
+            line.ExtraOptions
         );
 
     /// <summary>Marks the piece updated; true only the first time — a mark once set stays as it was.</summary>

@@ -82,7 +82,7 @@ internal static class TrackedOrderFilterExtensions
     /// <para><b>The search is a substring match, on purpose</b> — with the catalogue's and ikas's own, an exception to "a
     /// search box matches a prefix". The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
     /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one shop's
-    /// orders, the open ones by default, narrowed by the other filters first, from pre-folded columns — the order's
+    /// orders, narrowed by the other filters first, from pre-folded columns — the order's
     /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a shop taking 1,500
     /// orders a week has under 80,000 a year.</para>
     /// <para><b>The search can be narrowed to one place</b> (<see cref="ITrackedOrderFilter.SearchIn"/>): "nkc" looked for

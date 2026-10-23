@@ -165,14 +165,6 @@ export class OrderDetail {
     }
   }
 
-  /** The order has been sent again already — the resend action is not offered twice. */
-  protected readonly resent = computed(
-    () =>
-      this.detail()?.copies.some(
-        (copy) => copy.kind === 'ResendAfterReturn' && copy.status !== 'Cancelled',
-      ) ?? false,
-  );
-
   /**
    * "İadeden yeniden sevk et": asked first — a new order and a new parcel are made — then the new order opens in the
    * drawer, the list told.

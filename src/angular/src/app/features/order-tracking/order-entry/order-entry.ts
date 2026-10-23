@@ -30,7 +30,7 @@ import {
   submitForBody,
   submitToApi,
 } from '@shared/forms';
-import { PhonePipe } from '@shared/phone';
+import { PhonePipe, phoneDigits } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
 import { formatDay, parseDay } from '@shared/utils/date-range';
@@ -258,7 +258,7 @@ export class OrderEntry {
       const draft = this.draft();
       const name = draft.customerName.trim();
       const phone = draft.phone.trim();
-      if (name.length < 2 || phone.replace(/\D/g, '').length < 10) return undefined;
+      if (name.length < 2 || (phoneDigits(phone)?.length ?? 0) < 10) return undefined;
       const saved = this.savedCustomer();
       if (this.orderId !== null && (!saved || (saved.name === name && saved.phone === phone)))
         return undefined;
@@ -702,7 +702,7 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
-        markUpdated: l.markUpdated && l.markedUpdatedAt === null,
+        markUpdated: l.markUpdated,
       })),
     };
   }

@@ -24,7 +24,7 @@ internal sealed class UpdateTrackedOrderTermsCommandHandler(IApplicationDbContex
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
         var edited = order.EditTerms(
-            new OrderTerms(order.Kind, request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
+            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
             timeProvider.GetUtcNow()
         );
         if (edited.IsFailure)

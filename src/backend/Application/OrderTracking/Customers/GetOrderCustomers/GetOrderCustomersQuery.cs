@@ -1,4 +1,3 @@
-using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
@@ -22,16 +21,9 @@ public sealed record OrderCustomerDto(
 /// <summary>
 /// The shop's WhatsApp customers, read from their orders — one row per customer, with the name, phone and address of
 /// their latest order, newest first. The entry form fills a returning customer from it; the "WhatsApp müşterileri" page
-/// lists it. <see cref="QueryParamsBase.SearchTerm"/> finds a customer by name or phone, however typed; a name and a
-/// phone together ask for that one customer.
+/// lists it. <see cref="QueryParamsBase.SearchTerm"/> finds a customer by name or phone, however typed.
 /// </summary>
-public sealed record GetOrderCustomersQuery : QueryParamsBase, IQuery<PaginatedList<OrderCustomerDto>>, ITenantScoped
-{
-    /// <summary>With <see cref="Phone"/>: the one customer this name and phone are.</summary>
-    public string? Name { get; init; }
-
-    public string? Phone { get; init; }
-}
+public sealed record GetOrderCustomersQuery : QueryParamsBase, IQuery<PaginatedList<OrderCustomerDto>>, ITenantScoped;
 
 internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetOrderCustomersQuery, PaginatedList<OrderCustomerDto>>
@@ -42,14 +34,8 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
     )
     {
         var term = OrderSearchText.Compact(request.SearchTerm);
-        var key =
-            string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Phone)
-                ? null
-                : TrackedOrder.KeyOf(request.Name, AddressParser.NormalizePhone(request.Phone) ?? request.Phone.Trim());
-
         var orders = context
             .TrackedOrders.Where(o => o.Channel == OrderChannel.WhatsApp && o.CustomerKey != "")
-            .WhereIf(key, o => o.CustomerKey == key)
             .WhereIf(term.Length > 0, o => o.CustomerSearchKey.Contains(term) || o.PhoneSearchKey.Contains(term));
         var customers = orders
             .GroupBy(o => o.CustomerKey)

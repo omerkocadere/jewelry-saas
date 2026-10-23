@@ -561,7 +561,7 @@
                     <p-checkbox
                       [inputId]="'ot-pick-' + line.id"
                       [binary]="true"
-                      [ngModel]="isPicked(line.id)"
+                      [ngModel]="pickedIds().has(line.id)"
                       (ngModelChange)="togglePiece(order, line)"
                     />
                     <ng-container

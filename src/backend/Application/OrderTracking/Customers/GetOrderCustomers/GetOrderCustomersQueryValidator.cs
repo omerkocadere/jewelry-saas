@@ -8,7 +8,5 @@ public sealed class GetOrderCustomersQueryValidator : AbstractValidator<GetOrder
     {
         this.ApplyPagingRules(localizer);
         this.ApplySearchTermRule(TrackedOrder.NameMaxLength, localizer);
-        RuleFor(x => x.Name).MaximumLength(TrackedOrder.NameMaxLength).WithName(localizer["PropertyName.CustomerName"]);
-        RuleFor(x => x.Phone).MaximumLength(TrackedOrder.PhoneMaxLength).WithName(localizer["PropertyName.Phone"]);
     }
 }

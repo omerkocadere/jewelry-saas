@@ -55,7 +55,7 @@ public class TrackedOrderDelayDaysTests
             orderedAt
         );
         if (shipAfter is not null)
-            order.EditTerms(new OrderTerms(OrderKind.NewSale, shipAfter, false, null, null), orderedAt);
+            order.EditTerms(new OrderTerms(shipAfter, false, null, null), orderedAt);
         return order;
     }
 

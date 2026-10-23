@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
@@ -16,19 +17,11 @@ internal sealed class SetTrackedOrderLineStageCommandHandler(IApplicationDbConte
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
-        string? stageName = null;
-        if (request.StageId is { } stageId)
-        {
-            // A retired stage keeps the lines already on it, and takes no new ones.
-            stageName = await context
-                .ProductionStages.Where(s => s.Id == stageId && s.IsActive)
-                .Select(s => s.Name)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (stageName is null)
-                return Result.Failure(OrderTrackingErrors.StageNotFound);
-        }
+        var stageName = await ProductionStageLookup.ActiveNameAsync(context, request.StageId, cancellationToken);
+        if (stageName.IsFailure)
+            return stageName;
 
-        var set = order.SetLineStage(request.LineId, request.StageId, stageName, timeProvider.GetUtcNow());
+        var set = order.SetLineStage(request.LineId, request.StageId, stageName.Value, timeProvider.GetUtcNow());
         if (set.IsFailure)
             return set;
 

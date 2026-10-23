@@ -157,14 +157,18 @@ internal static class TrackedOrderFormRules
         var city = TurkeyPlaces.FindCity(form.City) ?? form.City;
         return new OrderCustomer(
             form.CustomerName,
-            AddressParser.NormalizePhone(form.Phone) ?? form.Phone.Trim(),
+            PhoneOf(form.Phone),
             city,
             TurkeyPlaces.FindDistrict(city, form.District) ?? form.District,
             form.AddressLine
         );
     }
 
-    /// <param name="kind">How the order came to be — never the form's: typed, resent or repaired.</param>
-    public static OrderTerms TermsOf(ITrackedOrderForm form, OrderKind kind) =>
-        new(kind, form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
+    /// <summary>The customer a typed name and phone are — the key an order saved with them carries.</summary>
+    public static string CustomerKeyOf(string name, string phone) => TrackedOrder.KeyOf(name, PhoneOf(phone));
+
+    private static string PhoneOf(string phone) => AddressParser.NormalizePhone(phone) ?? phone.Trim();
+
+    public static OrderTerms TermsOf(ITrackedOrderForm form) =>
+        new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
 }

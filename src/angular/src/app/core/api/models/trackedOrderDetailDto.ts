@@ -35,4 +35,6 @@ export interface TrackedOrderDetailDto {
   customerOtherOrders: number;
   source: null | OrderLinkDto;
   copies: OrderLinkDto[];
+  canResend: boolean;
+  canRepair: boolean;
 }

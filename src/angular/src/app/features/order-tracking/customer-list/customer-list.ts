@@ -77,7 +77,7 @@ export class CustomerList {
   }
 
   protected readonly failure = computed(() =>
-    this.customers.status() === 'error' && !this.customers.loadMoreError()
+    this.customers.viewFailed()
       ? problemMessage(this.customers.error(), this.t('orderTracking.customers.loadFailed'))
       : null,
   );

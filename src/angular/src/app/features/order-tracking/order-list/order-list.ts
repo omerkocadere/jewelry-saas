@@ -34,6 +34,7 @@ import { OrderArrivals } from '@core/services/order-arrivals';
 import { NavigationStore, SessionStore } from '@core/state';
 import {
   InfiniteScroll,
+  runBusy,
   TableState,
   TableStateDirective,
   ToastHelper,
@@ -570,7 +571,7 @@ export class OrderList {
   }
 
   protected readonly listFailure = computed(() =>
-    this.orders.status() === 'error' && !this.orders.loadMoreError()
+    this.orders.viewFailed()
       ? problemMessage(this.orders.error(), this.t('orderTracking.list.loadFailed'))
       : null,
   );
@@ -616,9 +617,8 @@ export class OrderList {
   protected readonly batchStageId = signal<number | null>(null);
   protected readonly applying = signal(false);
 
-  protected isPicked(lineId: number): boolean {
-    return this.selected().some((row) => row.line.id === lineId);
-  }
+  /** The ticked pieces' ids — a phone's checkbox asks of each piece it draws. */
+  protected readonly pickedIds = computed(() => new Set(this.selected().map((row) => row.line.id)));
 
   protected togglePiece(order: TrackedOrderListItemDto, line: PieceRow['line']): void {
     this.selected.update((rows) =>
@@ -637,8 +637,8 @@ export class OrderList {
   protected async applyStage(): Promise<void> {
     const stageId = this.batchStageId();
     if (stageId === null || !this.selected().length) return;
-    this.applying.set(true);
-    try {
+    // A failure keeps the ticks for another try; the interceptor said why.
+    await runBusy(this.applying, async () => {
       const result = await lastValueFrom(
         this.api.setTrackedOrderLinesStage({
           lineIds: this.selected().map((row) => row.line.id),
@@ -655,11 +655,7 @@ export class OrderList {
       this.selected.set([]);
       this.selecting.set(false);
       this.orders.refresh();
-    } catch {
-      // The interceptor said why; the ticks stay for another try.
-    } finally {
-      this.applying.set(false);
-    }
+    });
   }
 
   /**

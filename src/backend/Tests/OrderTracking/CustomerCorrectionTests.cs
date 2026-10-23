@@ -186,6 +186,27 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         Assert.Equal(1, orders[second].CustomerOrderCount);
     }
 
+    /// <summary>
+    /// The order taken to another customer leaves its own purchases and joins theirs, in the order they came: Ahmet's
+    /// later order is his first now, and Mehmet's — after this one — his second.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnotherCustomer_CountsBothCustomersAgain_InTheOrderTheyCame()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var mehmet = await EnterAsync(shop, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
+
+        Assert.True(
+            (await EditAsync(shop, first, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
+        );
+
+        var orders = await OrdersAsync(shop);
+        Assert.Equal(1, orders[second].CustomerOrderCount);
+        Assert.Equal([1, 2], [orders[first].CustomerOrderCount, orders[mehmet].CustomerOrderCount]);
+    }
+
     /// <summary>The customer set right: their orders follow the new name and phone, counted as they were.</summary>
     [RequiresDockerFact]
     public async Task ACorrection_MovesEveryWhatsAppOrderOfTheCustomer()

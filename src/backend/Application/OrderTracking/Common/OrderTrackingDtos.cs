@@ -88,6 +88,8 @@ public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrd
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
 /// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
+/// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
+/// <param name="CanRepair">"Tamir / bakım gönder" is offered: the order was delivered.</param>
 public sealed record TrackedOrderDetailDto(
     TrackedOrderListItemDto Order,
     bool IsManual,
@@ -105,7 +107,9 @@ public sealed record TrackedOrderDetailDto(
     int CustomerReturnCount,
     int CustomerOtherOrders,
     OrderLinkDto? Source,
-    IReadOnlyList<OrderLinkDto> Copies
+    IReadOnlyList<OrderLinkDto> Copies,
+    bool CanResend,
+    bool CanRepair
 );
 
 /// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>

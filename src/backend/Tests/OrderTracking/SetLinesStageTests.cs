@@ -19,14 +19,14 @@ public class SetLinesStageTests(SqlServerFixture fixture)
             number,
             Now,
             new OrderCustomer("Ayşe Yılmaz", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(OrderKind.NewSale, null, false, null, null),
+            new OrderTerms(null, false, null, null),
             null,
             0m,
             null,
             [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("N K C"))],
             1,
             Now
-        );
+        ).Value;
 
     [RequiresDockerFact]
     public async Task ABatch_SkipsACancelledOrdersPieces_AndMovesTheRest()
