@@ -1,15 +1,16 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   AddressWarning,
   CatalogProductDto,
   CreateTrackedOrderCommand,
-  OrderChannel,
-  OrderKind,
+  CustomerChange,
+  OrderCustomerDto,
   OrderPaymentMethod,
+  OrderPaymentStatus,
   ParsedAddress,
   TrackedOrderDetailDto,
   TrackedOrderLineRequest,
@@ -23,17 +24,20 @@ import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
   atLeast,
+  requiredWhen,
   requiredWhenTouched,
   SIGNAL_FORM,
   submitForBody,
   submitToApi,
 } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
+import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { startOfToday } from 'date-fns';
-import { debounceTime, filter, fromEvent, lastValueFrom, merge } from 'rxjs';
+import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
+import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import type { CardPassThrough } from 'primeng/types/card';
@@ -43,19 +47,20 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
+import { RadioButton } from 'primeng/radiobutton';
 import { Select } from 'primeng/select';
-import { SelectButton } from 'primeng/selectbutton';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
+import { NoteChoices, withNote } from '../note-choices';
 import {
   CHOICE_FIELDS,
   offered,
-  ORDER_CHANNELS,
-  ORDER_KINDS,
+  ORDER_PAYMENT_STATUSES,
   PAYMENT_METHODS,
   type ChoiceField,
 } from '../order-labels';
+import { customerEditOf } from './customer-edit';
 import { ProductPicker } from './product-picker/product-picker';
 
 /** One piece as the form holds it: the product picked, and what to make it as. */
@@ -74,6 +79,10 @@ interface LineDraft {
   stoneStyle: string | null;
   designTemplate: string | null;
   fontByImage: boolean;
+  /** "Güncellendi": the shop says this piece changed — sent on an edit; once saved it stays. */
+  markUpdated: boolean;
+  /** When the piece was marked updated, if it was: its switch then stays on and cannot be turned off. */
+  markedUpdatedAt: string | null;
 }
 
 interface Draft {
@@ -83,16 +92,17 @@ interface Draft {
   city: string | null;
   district: string | null;
   addressLine: string;
-  channel: OrderChannel;
-  kind: OrderKind;
   specialShipDate: Date | null;
   isUrgent: boolean;
   paymentMethod: OrderPaymentMethod | null;
+  paymentStatus: OrderPaymentStatus | null;
   paymentNote: string;
   shippingFee: number | null;
   giftNote: string;
   note: string;
   lines: LineDraft[];
+  /** On an edit to another name or phone of a customer with other orders: which it is — sent only then. */
+  customerChange: CustomerChange | null;
 }
 
 const blank = (): Draft => ({
@@ -102,16 +112,16 @@ const blank = (): Draft => ({
   city: null,
   district: null,
   addressLine: '',
-  channel: 'WhatsApp',
-  kind: 'NewSale',
   specialShipDate: null,
   isUrgent: false,
   paymentMethod: null,
+  paymentStatus: null,
   paymentNote: '',
   shippingFee: 0,
   giftNote: '',
   note: '',
   lines: [],
+  customerChange: null,
 });
 
 /** A field's value as the server takes it: trimmed, and no text at all as null. */
@@ -164,10 +174,14 @@ const ORDER_CARD: CardPassThrough = {
 @Component({
   selector: 'app-order-entry',
   imports: [
+    RadioButton,
+    RouterLink,
+    AutoComplete,
     ButtonDirective,
     Card,
     Checkbox,
     CurrencyPipe,
+    DatePipe,
     DatePicker,
     DatePresets,
     FloatLabel,
@@ -175,11 +189,11 @@ const ORDER_CARD: CardPassThrough = {
     InputText,
     LoadError,
     Message,
+    NoteChoices,
     PageHeader,
     PhonePipe,
     ProductPicker,
     Select,
-    SelectButton,
     SIGNAL_FORM,
     Textarea,
     ToggleSwitch,
@@ -208,26 +222,143 @@ export class OrderEntry {
   private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
   private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
   protected readonly setup = valueOr(this.setupResource, null);
+  // ── a returning WhatsApp customer ────────────────────────────────────────
+
+  /** The "Kayıtlı müşteri" box: a customer picked from the shop's earlier WhatsApp orders. */
+  private readonly customerSearch = signal({ picked: null as OrderCustomerDto | null });
+  protected readonly customerSearchForm = form(this.customerSearch);
+  protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
+
+  protected async searchCustomers(event: AutoCompleteCompleteEvent): Promise<void> {
+    const page = await lastValueFrom(
+      this.api.getOrderCustomers({ SearchTerm: event.query.trim(), PageSize: 8 }, suppressErrors()),
+    ).catch(() => null);
+    this.customerSuggestions.set(page?.items ?? []);
+  }
+
+  /** A customer picked: their name, phone and latest address fill the form — each still editable. */
+  protected pickCustomer(customer: OrderCustomerDto): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      customerName: customer.name,
+      phone: customer.phone,
+      city: customer.city,
+      district: customer.district,
+      addressLine: customer.addressLine,
+    }));
+    this.customerSearch.set({ picked: null });
+  }
+
+  /**
+   * The name and phone typed, once both are there — the customer they are. Compared by value, so a change elsewhere
+   * in the form asks nothing. On an edit, only once they differ from the order's own.
+   */
+  private readonly typedCustomer = computed(
+    () => {
+      const draft = this.draft();
+      const name = draft.customerName.trim();
+      const phone = draft.phone.trim();
+      if (name.length < 2 || phone.replace(/\D/g, '').length < 10) return undefined;
+      const saved = this.savedCustomer();
+      if (this.orderId !== null && (!saved || (saved.name === name && saved.phone === phone)))
+        return undefined;
+      return { name, phone };
+    },
+    { equal: (a, b) => a?.name === b?.name && a?.phone === b?.phone },
+  );
+
+  // A short wait inside the stream: a new name or phone typed drops the wait before anything is asked. The answer
+  // carries what it was asked of, so one about the name typed before decides nothing.
+  private readonly knownCustomerResource = rxResource({
+    params: () => this.typedCustomer(),
+    stream: ({ params }) =>
+      timer(400).pipe(
+        switchMap(() =>
+          this.api.getCustomerHistory({ name: params.name, phone: params.phone }, suppressErrors()),
+        ),
+        map((history) => ({ ...history, ...params })),
+      ),
+  });
+  private readonly knownCustomers = valueOr(this.knownCustomerResource, null);
+
+  /** This customer as the shop knows them: their earlier WhatsApp orders and their returns, either channel. */
+  protected readonly knownCustomer = computed(() => {
+    const typed = this.typedCustomer();
+    const known = this.knownCustomers();
+    return this.orderId === null &&
+      typed &&
+      known?.name === typed.name &&
+      known.phone === typed.phone
+      ? known
+      : null;
+  });
+
+  /** The edited order's customer as saved, and their other WhatsApp orders. */
+  private readonly savedCustomer = computed(() => {
+    if (this.orderId === null || !this.existingResource.hasValue()) return null;
+    const detail = this.existingResource.value();
+    return {
+      key: detail.order.customerKey,
+      name: detail.order.customerName,
+      phone: detail.order.phone,
+      others: detail.customerOtherOrders,
+    };
+  });
+
+  /**
+   * Another name or phone on an edit: the same customer spelt otherwise is set right on their other orders (said under
+   * the boxes); another customer, when they have other orders, is the shop's to say.
+   */
+  protected readonly customerChanges: readonly CustomerChange[] = ['Correction', 'AnotherCustomer'];
+
+  protected readonly customerEdit = computed(() =>
+    customerEditOf(this.savedCustomer(), this.typedCustomer(), this.knownCustomers() ?? undefined),
+  );
+
+  /** The shop's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
+  protected readonly readyChoices = computed(() => this.setup()?.choices);
+
+  /** The shop's platings that hold what is typed in a plating box — all of them for an empty box or the arrow. */
+  protected readonly platingSuggestions = signal<string[]>([]);
+
+  protected suggestPlatings(event: AutoCompleteCompleteEvent): void {
+    const typed = event.query.trim().toLocaleLowerCase('tr');
+    const all = this.readyChoices()?.platingChoices ?? [];
+    this.platingSuggestions.set(
+      typed ? all.filter((choice) => choice.toLocaleLowerCase('tr').includes(typed)) : [...all],
+    );
+  }
+
+  /** A ready-made note tapped under its box: added to what the box holds. */
+  protected addNote(box: 'paymentNote' | 'note', note: string): void {
+    this.draft.update((draft) => ({ ...draft, [box]: withNote(draft[box], note) }));
+  }
 
   protected readonly cityOptions = computed(() => this.places().map((p) => p.city));
   protected readonly districtOptions = computed(() => {
     const city = this.draft().city;
     return this.places().find((p) => p.city === city)?.districts ?? [];
   });
-  protected readonly channelOptions = computed(() =>
-    labelledOptions(this.t, ORDER_CHANNELS, 'orderTracking.channel'),
-  );
-  protected readonly kindOptions = computed(() =>
-    labelledOptions(this.t, ORDER_KINDS, 'orderTracking.kind'),
-  );
   protected readonly paymentOptions = computed(() =>
     labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
+  );
+  protected readonly paymentStatusOptions = computed(() =>
+    labelledOptions(this.t, ORDER_PAYMENT_STATUSES, 'orderTracking.paymentStatus'),
   );
 
   // ── the order being edited ───────────────────────────────────────────────
 
+  /**
+   * "Tamir / bakım gönder": the delivered order a repair follows — `?repairOf=` — read to fill the new order with its
+   * customer and pieces. The repair is a new order of its own; the source stays as it is.
+   */
+  protected readonly repairOf = (() => {
+    const id = inject(ActivatedRoute).snapshot.queryParamMap.get('repairOf');
+    return this.orderId === null && isRecordId(id) ? Number(id) : null;
+  })();
+
   private readonly existingResource = rxResource({
-    params: () => this.orderId ?? undefined,
+    params: () => this.orderId ?? this.repairOf ?? undefined,
     // Suppressed: the page draws its own failure, with a retry.
     stream: ({ params }) => this.api.getTrackedOrder(params, suppressErrors()),
   });
@@ -246,7 +377,10 @@ export class OrderEntry {
     stream: ({ params }) => this.api.getOrderCatalog(params),
   });
   protected readonly loadingExisting = computed(
-    () => this.orderId !== null && !this.existingResource.hasValue() && !this.loadFailed(),
+    () =>
+      (this.orderId !== null || this.repairOf !== null) &&
+      !this.existingResource.hasValue() &&
+      !this.loadFailed(),
   );
 
   // ── the form ─────────────────────────────────────────────────────────────
@@ -263,6 +397,11 @@ export class OrderEntry {
       // The district list is the province's: nothing to choose from before one is chosen.
       disabled(path.district, { when: ({ valueOf }) => !valueOf(path.city) });
       requiredWhenTouched(path.addressLine);
+      requiredWhen(
+        path.customerChange,
+        () => this.customerEdit()?.kind === 'ask',
+        'customerChangeRequired',
+      );
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
@@ -270,6 +409,10 @@ export class OrderEntry {
         atLeast(line.quantity, 1);
         atLeast(line.unitPrice, 0);
         maxLength(line.personalization, 500);
+        // A mark once saved stays: the switch shows it on and is closed to change.
+        disabled(line.markUpdated, {
+          when: ({ valueOf }) => valueOf(line.markedUpdatedAt) !== null,
+        });
       });
     },
     {
@@ -290,7 +433,16 @@ export class OrderEntry {
 
           const id = this.orderId;
           const failure = await submitToApi(field, (o) =>
-            this.api.updateTrackedOrder(id, { ...command, id }, o),
+            this.api.updateTrackedOrder(
+              id,
+              {
+                ...command,
+                id,
+                customerChange:
+                  this.customerEdit()?.kind === 'ask' ? this.draft().customerChange : null,
+              },
+              o,
+            ),
           );
           if (failure) return failure;
           this.toast.success(this.t('orderTracking.entry.updated'));
@@ -329,6 +481,10 @@ export class OrderEntry {
       if (!this.existingResource.hasValue()) return;
       const detail = this.existingResource.value();
       untracked(() => {
+        if (this.repairOf !== null) {
+          this.draft.set(OrderEntry.repairOfDetail(detail));
+          return;
+        }
         if (!detail.isManual) {
           void this.router.navigate(['/order-tracking'], {
             queryParams: { order: detail.order.id },
@@ -486,6 +642,8 @@ export class OrderEntry {
           quantity: lines[index].quantity,
           personalization: lines[index].personalization,
           fontByImage: lines[index].fontByImage,
+          markUpdated: lines[index].markUpdated,
+          markedUpdatedAt: lines[index].markedUpdatedAt,
         };
       }
       return { ...d, lines };
@@ -517,14 +675,14 @@ export class OrderEntry {
   private command(): CreateTrackedOrderCommand {
     const d = this.draft();
     return {
-      channel: d.channel,
-      kind: d.kind,
+      repairOf: this.repairOf,
       customerName: d.customerName.trim(),
       phone: d.phone.trim(),
       city: d.city ?? '',
       district: d.district ?? '',
       addressLine: d.addressLine.trim(),
       paymentMethod: d.paymentMethod,
+      paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
       shippingFee: d.shippingFee ?? 0,
       giftNote: text(d.giftNote),
@@ -544,6 +702,7 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
+        markUpdated: l.markUpdated && l.markedUpdatedAt === null,
       })),
     };
   }
@@ -563,6 +722,38 @@ export class OrderEntry {
       stoneStyle: null,
       designTemplate: null,
       fontByImage: false,
+      markUpdated: false,
+      markedUpdatedAt: null,
+    };
+  }
+
+  /** The number of the order a repair follows, once it is read. */
+  protected readonly repairNumber = computed(() =>
+    this.repairOf !== null && this.existingResource.hasValue()
+      ? this.existingResource.value().order.number
+      : null,
+  );
+
+  /**
+   * A repair, filled from the delivered order it follows: the customer and the pieces as new pieces, free; the shop says
+   * what is to be done in the note, and decides the rest anew.
+   */
+  private static repairOfDetail(detail: TrackedOrderDetailDto): Draft {
+    const source = OrderEntry.fromDetail(detail);
+    return {
+      ...blank(),
+      customerName: source.customerName,
+      phone: source.phone,
+      city: source.city,
+      district: source.district,
+      addressLine: source.addressLine,
+      lines: source.lines.map((line) => ({
+        ...line,
+        id: null,
+        unitPrice: 0,
+        markUpdated: false,
+        markedUpdatedAt: null,
+      })),
     };
   }
 
@@ -575,11 +766,10 @@ export class OrderEntry {
       city: o.city,
       district: o.district,
       addressLine: detail.addressLine,
-      channel: o.channel,
-      kind: o.kind,
       specialShipDate: o.specialShipDate ? parseDay(o.specialShipDate) : null,
       isUrgent: o.isUrgent,
       paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
       paymentNote: o.paymentNote ?? '',
       shippingFee: detail.shippingFee,
       giftNote: detail.giftNote ?? '',
@@ -606,6 +796,8 @@ export class OrderEntry {
           stoneStyle: l.stoneStyle,
           designTemplate: l.designTemplate,
           fontByImage: l.fontByImage,
+          markUpdated: l.markedUpdatedAt !== null,
+          markedUpdatedAt: l.markedUpdatedAt,
         })),
     };
   }

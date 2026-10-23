@@ -43,4 +43,9 @@ export interface TrackedOrderLineDto {
   /** @nullable */
   kindName: string | null;
   extraOptions: LineOption[];
+  /** @nullable */
+  stageSetAt: string | null;
+  isMatch: boolean;
+  /** @nullable */
+  markedUpdatedAt: string | null;
 }

@@ -1,0 +1,144 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('orderTracking.customers.title')"
+    [subtitle]="t('orderTracking.customers.subtitle')"
+    tagline
+    backTo="/order-tracking"
+  />
+
+  <app-filter-panel barInline>
+    <div filterBar>
+      <p-iconfield>
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.search"
+          [placeholder]="t('orderTracking.customers.search')"
+          [attr.aria-label]="t('orderTracking.customers.search')"
+        />
+      </p-iconfield>
+    </div>
+  </app-filter-panel>
+
+  @if (failure(); as message) {
+    <app-load-error [message]="message" (retry)="customers.retry()" />
+  } @else if (nav.isMobile()) {
+    <!-- ── Phone: two lines a customer — who, then how they buy ── -->
+    @if (customers.visibleItems().length) {
+      <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+        @for (customer of customers.visibleItems(); track customer.key) {
+          <li>
+            <button
+              type="button"
+              class="hover:bg-emphasis flex w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
+              (click)="open(customer)"
+            >
+              <span class="flex min-w-0 items-baseline gap-2">
+                <span class="truncate font-medium">{{ customer.name }}</span>
+                <span class="text-muted-color ms-auto shrink-0 text-sm tabular-nums">{{
+                  customer.phone | phone
+                }}</span>
+              </span>
+              <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+                <p-tag
+                  [value]="t('orderTracking.customers.orders', { count: customer.orderCount })"
+                  severity="secondary"
+                />
+                @if (customer.returnCount > 0) {
+                  <p-tag
+                    [value]="t('orderTracking.customers.returns', { count: customer.returnCount })"
+                    severity="danger"
+                  />
+                }
+                <span class="text-muted-color truncate"
+                  >{{ customer.district }} / {{ customer.city }} ·
+                  {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}</span
+                >
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (customers.isEmpty() && customers.hasValue()) {
+      <app-empty-state icon="pi pi-users" [message]="t('orderTracking.customers.none')" />
+    }
+    @if (customers.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="customers.status() === 'loading'"
+        (scrolled)="customers.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="customers"
+      [endOfResultsLabel]="t('orderTracking.customers.allShown')"
+    />
+  } @else {
+    <p-card>
+      <p-table
+        [appTableState]="customers"
+        [value]="customers.items()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="customers.pageSize"
+        [(first)]="customers.first"
+        [rowsPerPageOptions]="[25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="customers.totalCount()"
+        [loading]="customers.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('orderTracking.field.customer') }}</th>
+            <th scope="col">{{ t('orderTracking.field.phone') }}</th>
+            <th scope="col">{{ t('orderTracking.field.city') }}</th>
+            <th scope="col" class="text-right">{{ t('orderTracking.customers.orderCount') }}</th>
+            <th scope="col" class="text-right">{{ t('orderTracking.customers.returnCount') }}</th>
+            <th scope="col">{{ t('orderTracking.customers.lastOrder') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-customer>
+          <tr class="cursor-pointer" (click)="open(customer)">
+            <td>
+              <button
+                type="button"
+                class="cursor-pointer font-medium"
+                (click)="open(customer); $event.stopPropagation()"
+              >
+                {{ customer.name }}
+              </button>
+            </td>
+            <td class="whitespace-nowrap tabular-nums">{{ customer.phone | phone }}</td>
+            <td>{{ customer.district }} / {{ customer.city }}</td>
+            <td class="text-right tabular-nums">{{ customer.orderCount }}</td>
+            <td
+              class="text-right tabular-nums"
+              [class.text-accent-error]="customer.returnCount > 0"
+              [class.font-semibold]="customer.returnCount > 0"
+            >
+              {{ customer.returnCount }}
+            </td>
+            <td class="whitespace-nowrap tabular-nums">
+              {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6">
+              <app-empty-state icon="pi pi-users" [message]="t('orderTracking.customers.none')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>

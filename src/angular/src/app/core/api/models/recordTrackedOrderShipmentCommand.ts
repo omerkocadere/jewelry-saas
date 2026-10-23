@@ -16,4 +16,6 @@ export interface RecordTrackedOrderShipmentCommand {
   shippedOn: string | null;
   /** @nullable */
   deliveredOn: string | null;
+  /** @nullable */
+  returnedOn?: string | null;
 }

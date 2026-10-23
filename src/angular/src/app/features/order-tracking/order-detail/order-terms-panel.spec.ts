@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { OrderKind, TrackedOrderListItemDto } from '@core/api/models';
+import type { TrackedOrderListItemDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { providePrimeNG } from 'primeng/config';
@@ -9,10 +9,9 @@ import { OrderTermsPanel } from './order-terms-panel';
 
 /** The panel's own methods and signals, which a template reaches and a spec has to as well. */
 interface Internals {
-  setKind(kind: OrderKind): void;
   setShipAfter(date: Date | null): void;
   setUrgent(urgent: boolean): void;
-  shown(): { kind: OrderKind; shipAfter: Date | null; urgent: boolean };
+  shown(): { shipAfter: Date | null; urgent: boolean };
   locked(): boolean;
 }
 
@@ -75,7 +74,6 @@ describe('OrderTermsPanel', () => {
     await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith(7, {
       id: 7,
-      kind: 'NewSale',
       specialShipDate: null,
       isUrgent: true,
       note: 'Görsel atılacak',
@@ -104,11 +102,11 @@ describe('OrderTermsPanel', () => {
     );
     const { panel, saved } = await render(order(), refused);
 
-    panel.setKind('ResendAfterReturn');
-    expect(panel.shown().kind).toBe('ResendAfterReturn');
+    panel.setUrgent(true);
+    expect(panel.shown().urgent).toBe(true);
 
     await vi.waitFor(() => expect(refused).toHaveBeenCalled());
-    await vi.waitFor(() => expect(panel.shown().kind).toBe('NewSale'));
+    await vi.waitFor(() => expect(panel.shown().urgent).toBe(false));
     expect(saved).not.toHaveBeenCalled();
   });
 

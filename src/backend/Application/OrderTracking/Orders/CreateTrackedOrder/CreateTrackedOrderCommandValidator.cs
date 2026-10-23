@@ -6,8 +6,6 @@ public sealed class CreateTrackedOrderCommandValidator : AbstractValidator<Creat
 {
     public CreateTrackedOrderCommandValidator(ILocalizer localizer, TimeProvider timeProvider)
     {
-        RuleFor(x => x.Channel).IsInEnum().WithName(localizer["PropertyName.OrderChannel"]);
-
         // An order cannot have been placed tomorrow; a few minutes of clock between the phone and the server can.
         RuleFor(x => x.OrderedAt)
             .LessThanOrEqualTo(_ => timeProvider.GetUtcNow().AddMinutes(10))
@@ -15,5 +13,8 @@ public sealed class CreateTrackedOrderCommandValidator : AbstractValidator<Creat
             .When(x => x.OrderedAt is not null);
 
         TrackedOrderFormRules.Apply(this, localizer);
+
+        // A repair says what is to be done — "kilidi kırık" — in the order's note.
+        RuleFor(x => x.Note).NotEmpty().WithName(localizer["PropertyName.Note"]).When(x => x.RepairOf is not null);
     }
 }

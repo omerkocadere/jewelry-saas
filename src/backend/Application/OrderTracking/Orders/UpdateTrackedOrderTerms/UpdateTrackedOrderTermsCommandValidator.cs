@@ -6,7 +6,6 @@ public sealed class UpdateTrackedOrderTermsCommandValidator : AbstractValidator<
 {
     public UpdateTrackedOrderTermsCommandValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.Kind).IsInEnum().WithName(localizer["PropertyName.OrderKind"]);
         RuleFor(x => x.Note).MaximumLength(TrackedOrder.NoteMaxLength).WithName(localizer["PropertyName.Note"]);
         RuleFor(x => x.PaymentNote)
             .MaximumLength(TrackedOrder.NoteMaxLength)

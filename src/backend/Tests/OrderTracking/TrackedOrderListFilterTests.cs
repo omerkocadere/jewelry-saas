@@ -55,7 +55,6 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     ) =>
         TrackedOrder.Enter(
             number,
-            OrderChannel.WhatsApp,
             Now.AddHours(-number),
             new OrderCustomer(customer, "05321112233", city, district, "Merkez mah."),
             new OrderTerms(OrderKind.NewSale, null, false, null, null),
@@ -131,35 +130,160 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number).Order());
 
     /// <summary>
-    /// A row names the stage its order waits on: the least advanced piece's. The necklace at the workshop does not hide a
-    /// bracelet with no stage yet — the row says "no stage" until both are at the workshop.
+    /// A row is a piece: the order still lists every piece, and the ones the filter chose are marked, so the shop sees
+    /// what brought the order and what else is on it.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheRowsStage_IsItsLeastAdvancedPiece()
+    public async Task AMatchedPiece_IsMarked_AndTheOthersAreStillListed()
     {
         var shop = await ShopAsync();
 
-        async Task StageAsync(Func<IEnumerable<TrackedOrderLine>, TrackedOrderLine> pick)
+        var emel = (await ListAsync(shop, new GetTrackedOrdersQuery { ProductKindId = shop.Bileklik })).Single(o =>
+            o.Number == 1
+        );
+        Assert.Equal(2, emel.Lines.Count);
+        Assert.True(emel.Lines.Single(l => l.ProductName.StartsWith("Harfli Bileklik")).IsMatch);
+        Assert.False(emel.Lines.Single(l => l.ProductName.StartsWith("Harfli Tasma")).IsMatch);
+
+        var unfiltered = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.All(unfiltered.SelectMany(o => o.Lines), l => Assert.False(l.IsMatch));
+    }
+
+    /// <summary>
+    /// A day is the shop's: an order placed at 00:00 in Istanbul (21:00 UTC the evening before) is that morning's order,
+    /// and one placed at 23:00 the evening before is not.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheOrderDay_IsTheShopsDay()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext(shop.User))
         {
-            await using var db = fixture.CreateContext(shop.User);
-            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
-            Assert.True(
-                order.SetLineStage(pick(order.Lines.OrderBy(l => l.Id)).Id, shop.Workshop, "Atölyede", Now).IsSuccess
+            var product = await db.OrderCatalogProducts.FirstAsync(p => p.Id == shop.Bracelet);
+            // Now − 12 h = 2026-10-20 21:00 UTC = 21.10 00:00 in Istanbul; Now − 13 h = 20.10 23:00 there.
+            db.TrackedOrders.AddRange(
+                Order(12, "Gece Yarısı", Piece(product, null)),
+                Order(13, "Akşam", Piece(product, null))
             );
             await db.SaveChangesAsync();
         }
 
-        await StageAsync(lines => lines.First());
+        var day = new DateOnly(2026, 10, 21);
+        Assert.Equal("1,2,12", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = day, To = day }));
         Assert.Equal(
-            new TrackedOrderStageDto(null, false),
-            (await ListAsync(shop, new())).Single(o => o.Number == 1).Stage
+            "13",
+            await NumbersAsync(shop, new GetTrackedOrdersQuery { From = day.AddDays(-1), To = day.AddDays(-1) })
+        );
+    }
+
+    /// <summary>
+    /// "Güncellenenler" is a piece filter: with "Bileklik" picked, an order whose updated piece is the necklace is not
+    /// found.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task UpdatedOnly_IsAPieceFilter()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext(shop.User))
+        {
+            var emel = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
+            var necklace = emel.Lines.Single(l => l.CatalogProductId == shop.TasmaKolye);
+            var bracelet = emel.Lines.Single(l => l.CatalogProductId == shop.Bracelet);
+            emel.EditManual(
+                new OrderCustomer(emel.CustomerName, emel.Phone, emel.City, emel.District, emel.AddressLine),
+                new OrderTerms(OrderKind.NewSale, null, false, null, null),
+                null,
+                0m,
+                null,
+                [
+                    Piece(await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye), "H-A-H") with
+                    {
+                        MarkUpdated = true,
+                    },
+                    Piece(await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.Bracelet), null),
+                ],
+                [necklace.Id, bracelet.Id],
+                Now
+            );
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true }));
+        Assert.Equal(
+            "1",
+            await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true, ProductKindId = shop.Kolye })
+        );
+        Assert.Equal(
+            "",
+            await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true, ProductKindId = shop.Bileklik })
+        );
+    }
+
+    /// <summary>"Havale bekleniyor" is a transfer not yet in: the method and the state, each a filter.</summary>
+    [RequiresDockerFact]
+    public async Task PaymentFilters_FindAwaitedTransfers()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext(shop.User))
+        {
+            var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
+            orders[0].ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now);
+            orders[1].ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(
+            "1",
+            await NumbersAsync(
+                shop,
+                new GetTrackedOrdersQuery
+                {
+                    PaymentMethod = OrderPaymentMethod.BankTransfer,
+                    PaymentStatus = OrderPaymentStatus.Awaiting,
+                }
+            )
+        );
+        Assert.Equal(
+            "1,2",
+            await NumbersAsync(shop, new GetTrackedOrdersQuery { PaymentMethod = OrderPaymentMethod.BankTransfer })
+        );
+    }
+
+    /// <summary>"Aranacaklar": a call-back day today or past is work for today; next week's is not.</summary>
+    [RequiresDockerFact]
+    public async Task ADueCallBack_IsFound_AndAFutureOneIsNot()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext(shop.User))
+        {
+            var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
+            // Now is 21.10 in the shop: Emel's is due today, Berfin's on the 25th.
+            orders[0].RecordCall("Arayacağız", new DateOnly(2026, 10, 21), Now);
+            orders[1].RecordCall("Arayacağız", new DateOnly(2026, 10, 25), Now);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBackDue = true }));
+        var rows = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.True(rows.Single(o => o.Number == 1).CallBackDue);
+        Assert.False(rows.Single(o => o.Number == 2).CallBackDue);
+    }
+
+    /// <summary>The list pages orders, not pieces: a page never cuts an order in two.</summary>
+    [RequiresDockerFact]
+    public async Task APage_HoldsWholeOrders()
+    {
+        var shop = await ShopAsync();
+        await using var read = fixture.CreateContext(shop.User);
+
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery { PageNumber = 1, PageSize = 1 },
+            CancellationToken.None
         );
 
-        await StageAsync(lines => lines.Last());
-        Assert.Equal(
-            new TrackedOrderStageDto("Atölyede", false),
-            (await ListAsync(shop, new())).Single(o => o.Number == 1).Stage
-        );
+        var order = Assert.Single(page.Value.Items);
+        Assert.Equal(2, order.Lines.Count);
+        Assert.Equal(2, page.Value.TotalCount);
     }
 
     /// <summary>"Bileklikteki NKC'yi getirme" — the other way round: letters on the necklace do not bring the bracelet.</summary>

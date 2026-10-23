@@ -31,6 +31,31 @@ public static class OrderTrackingErrors
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
 
+    public static readonly Error CustomerChangeUnstated = Error.Conflict(
+        "OrderTracking.Order.CustomerChangeUnstated",
+        "The customer has other orders: say whether their details are being corrected or the order is another customer's."
+    );
+
+    public static readonly Error NotOpen = Error.Conflict(
+        "OrderTracking.Order.NotOpen",
+        "The order has left the shop; its pieces are past production."
+    );
+
+    public static readonly Error NotReturned = Error.Conflict(
+        "OrderTracking.Order.NotReturned",
+        "Only an order that came back can be sent again."
+    );
+
+    public static readonly Error AlreadyResent = Error.Conflict(
+        "OrderTracking.Order.AlreadyResent",
+        "This returned order has been sent again already."
+    );
+
+    public static readonly Error NotDelivered = Error.Conflict(
+        "OrderTracking.Order.NotDelivered",
+        "Only a delivered order can be sent for repair."
+    );
+
     // ─── Catalogue and lookups ────────────────────────────────────────────────
     public static readonly Error ProductNotFound = Error.NotFound(
         "OrderTracking.Catalog.ProductNotFound",

@@ -2,6 +2,8 @@ using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
+using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
@@ -9,7 +11,10 @@ using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
+using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
+using KuyumSmart.Application.OrderTracking.Orders.UpdatePayment;
 using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 using KuyumSmart.Application.OrderTracking.Places;
@@ -22,6 +27,7 @@ using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.SetImportFrom;
+using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 using KuyumSmart.Application.OrderTracking.Setup.SyncNow;
 using KuyumSmart.Domain.OrderTracking;
@@ -89,6 +95,25 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff
+            .MapPost(ResendTrackedOrder, "orders/{id:int}/resend")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(UpdateTrackedOrderPayment, "orders/{id:int}/payment")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(SetTrackedOrderLinesStage, "lines/stage")
+            .Produces<SetLinesStageResult>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
             .MapPost(AddTrackedOrderCall, "orders/{id:int}/calls")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
@@ -114,6 +139,16 @@ public class OrderTracking : IEndpointGroup
             .ProducesValidationProblem();
 
         staff.MapGet(GetTurkeyPlaces, "places").Produces<IReadOnlyList<TurkeyCity>>(StatusCodes.Status200OK);
+
+        staff
+            .MapGet(GetCustomerHistory, "customers/history")
+            .Produces<CustomerHistoryDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
+        staff
+            .MapGet(GetOrderCustomers, "customers")
+            .Produces<PaginatedList<OrderCustomerDto>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         staff.MapGet(GetOrderCatalog, "catalog").Produces<PaginatedList<CatalogProductDto>>(StatusCodes.Status200OK);
 
@@ -177,6 +212,8 @@ public class OrderTracking : IEndpointGroup
             .MapPut(SetOrderImportFrom, "import-from")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem();
+
+        owner.MapPut(SetOrderChoices, "choices").Produces(StatusCodes.Status204NoContent).ProducesValidationProblem();
     }
 
     /// <summary>List the shop's orders</summary>
@@ -234,6 +271,56 @@ public class OrderTracking : IEndpointGroup
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Send a returned order again</summary>
+    /// <remarks>A new WhatsApp order of the same customer and pieces — a parcel of its own. Once per returned order.</remarks>
+    internal static async Task<IResult> ResendTrackedOrder(ISender sender, int id)
+    {
+        var result = await sender.Send(new ResendTrackedOrderCommand(id));
+        return result.Match(
+            newId => Results.Created($"/api/order-tracking/orders/{newId}", newId),
+            CustomResults.Problem
+        );
+    }
+
+    /// <summary>Change a WhatsApp order's payment</summary>
+    /// <remarks>How the customer pays and whether the money is in. A web order's payment is the web shop's.</remarks>
+    internal static async Task<IResult> UpdateTrackedOrderPayment(
+        ISender sender,
+        int id,
+        UpdateTrackedOrderPaymentCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Get a customer's history by name and phone</summary>
+    /// <remarks>Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.</remarks>
+    internal static async Task<IResult> GetCustomerHistory(ISender sender, string name, string phone)
+    {
+        var result = await sender.Send(new GetCustomerHistoryQuery(name, phone));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>List the shop's WhatsApp customers</summary>
+    /// <remarks>One row per customer — the phone and the name — with their latest order's address, newest first.</remarks>
+    internal static async Task<IResult> GetOrderCustomers(ISender sender, [AsParameters] GetOrderCustomersQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Move many pieces to a production stage at once</summary>
+    /// <remarks>The pieces the list ticked, of any orders. A cancelled order's are passed over and counted.</remarks>
+    internal static async Task<IResult> SetTrackedOrderLinesStage(
+        ISender sender,
+        SetTrackedOrderLinesStageCommand command
+    )
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Move a piece of an order to a production stage</summary>
@@ -375,6 +462,14 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Set how far back web orders are brought in</summary>
     internal static async Task<IResult> SetOrderImportFrom(ISender sender, SetOrderImportFromCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Set the shop's ready-made choices</summary>
+    /// <remarks>The platings and the notes the order forms offer, each list whole. The forms still take any text.</remarks>
+    internal static async Task<IResult> SetOrderChoices(ISender sender, SetOrderChoicesCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

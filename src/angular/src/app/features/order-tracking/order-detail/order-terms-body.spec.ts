@@ -15,7 +15,6 @@ describe('termsBody', () => {
   it('sends what the order holds, changed in only the one place asked', () => {
     expect(termsBody(ORDER, { isUrgent: false })).toEqual({
       id: 7,
-      kind: 'NewSale',
       specialShipDate: '2026-10-30',
       isUrgent: false,
       note: 'Görsel atılacak',

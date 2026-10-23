@@ -16,11 +16,15 @@ import type {
   AddTrackedOrderCallCommand,
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
+  CustomerHistoryDto,
   ExportTrackedOrdersParams,
+  GetCustomerHistoryParams,
   GetOrderCatalogParams,
+  GetOrderCustomersParams,
   GetTrackedOrdersParams,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
+  PaginatedListOfOrderCustomerDto,
   PaginatedListOfTrackedOrderListItemDto,
   ParseOrderAddressQuery,
   ParsedAddress,
@@ -28,14 +32,18 @@ import type {
   SaveProductGroupCommand,
   SaveProductKindCommand,
   SaveProductionStageCommand,
+  SetLinesStageResult,
+  SetOrderChoicesCommand,
   SetOrderImportFromCommand,
   SetTrackedOrderLineStageRequest,
+  SetTrackedOrderLinesStageCommand,
   SetVariantMappingRequest,
   SyncOrderTrackingNowCommand,
   TrackedOrderDetailDto,
   TurkeyCity,
   UpdateCatalogProductCommand,
   UpdateTrackedOrderCommand,
+  UpdateTrackedOrderPaymentCommand,
   UpdateTrackedOrderTermsCommand,
 } from '../models';
 
@@ -475,6 +483,151 @@ export class OrderTrackingService {
     );
   }
   /**
+   * A new WhatsApp order of the same customer and pieces — a parcel of its own. Once per returned order.
+   * @summary Send a returned order again
+   */
+  resendTrackedOrder<TData = number>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  resendTrackedOrder<TData = number>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  resendTrackedOrder<TData = number>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  resendTrackedOrder<TData = number>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/resend`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/resend`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/orders/${id}/resend`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * How the customer pays and whether the money is in. A web order's payment is the web shop's.
+   * @summary Change a WhatsApp order's payment
+   */
+  updateTrackedOrderPayment<TData = void>(
+    id: number,
+    updateTrackedOrderPaymentCommand: UpdateTrackedOrderPaymentCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateTrackedOrderPayment<TData = void>(
+    id: number,
+    updateTrackedOrderPaymentCommand: UpdateTrackedOrderPaymentCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateTrackedOrderPayment<TData = void>(
+    id: number,
+    updateTrackedOrderPaymentCommand: UpdateTrackedOrderPaymentCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateTrackedOrderPayment<TData = void>(
+    id: number,
+    updateTrackedOrderPaymentCommand: UpdateTrackedOrderPaymentCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/payment`,
+        updateTrackedOrderPaymentCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/payment`,
+        updateTrackedOrderPaymentCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/orders/${id}/payment`,
+      updateTrackedOrderPaymentCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * The pieces the list ticked, of any orders. A cancelled order's are passed over and counted.
+   * @summary Move many pieces to a production stage at once
+   */
+  setTrackedOrderLinesStage<TData = SetLinesStageResult>(
+    setTrackedOrderLinesStageCommand: SetTrackedOrderLinesStageCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setTrackedOrderLinesStage<TData = SetLinesStageResult>(
+    setTrackedOrderLinesStageCommand: SetTrackedOrderLinesStageCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setTrackedOrderLinesStage<TData = SetLinesStageResult>(
+    setTrackedOrderLinesStageCommand: SetTrackedOrderLinesStageCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setTrackedOrderLinesStage<TData = SetLinesStageResult>(
+    setTrackedOrderLinesStageCommand: SetTrackedOrderLinesStageCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/lines/stage`,
+        setTrackedOrderLinesStageCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/lines/stage`,
+        setTrackedOrderLinesStageCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/lines/stage`,
+      setTrackedOrderLinesStageCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
    * @summary Record a call to the customer
    */
   addTrackedOrderCall<TData = void>(
@@ -686,6 +839,94 @@ export class OrderTrackingService {
     return this.http.get<TData>(`/api/order-tracking/places`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
+    });
+  }
+  /**
+   * Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.
+   * @summary Get a customer's history by name and phone
+   */
+  getCustomerHistory<TData = CustomerHistoryDto>(
+    params: GetCustomerHistoryParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getCustomerHistory<TData = CustomerHistoryDto>(
+    params: GetCustomerHistoryParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCustomerHistory<TData = CustomerHistoryDto>(
+    params: GetCustomerHistoryParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCustomerHistory<TData = CustomerHistoryDto>(
+    params: GetCustomerHistoryParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/customers/history`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/customers/history`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/customers/history`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * One row per customer — the phone and the name — with their latest order's address, newest first.
+   * @summary List the shop's WhatsApp customers
+   */
+  getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
+    params?: GetOrderCustomersParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
+    params?: GetOrderCustomersParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
+    params?: GetOrderCustomersParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
+    params?: GetOrderCustomersParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/customers`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/customers`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/customers`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
     });
   }
   /**
@@ -1167,6 +1408,45 @@ export class OrderTrackingService {
     }
 
     return this.http.put<TData>(`/api/order-tracking/import-from`, setOrderImportFromCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The platings and the notes the order forms offer, each list whole. The forms still take any text.
+   * @summary Set the shop's ready-made choices
+   */
+  setOrderChoices<TData = void>(
+    setOrderChoicesCommand: SetOrderChoicesCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setOrderChoices<TData = void>(
+    setOrderChoicesCommand: SetOrderChoicesCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setOrderChoices<TData = void>(
+    setOrderChoicesCommand: SetOrderChoicesCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setOrderChoices<TData = void>(
+    setOrderChoicesCommand: SetOrderChoicesCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/order-tracking/choices`, setOrderChoicesCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/order-tracking/choices`, setOrderChoicesCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/order-tracking/choices`, setOrderChoicesCommand, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

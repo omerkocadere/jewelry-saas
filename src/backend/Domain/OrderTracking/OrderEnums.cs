@@ -8,13 +8,18 @@ public enum OrderChannel
 }
 
 /// <summary>
-/// A new sale, or a piece sent again after it came back — a cash-on-delivery parcel the customer did not take, paid by
-/// transfer and resent. A resend needs no production: the piece is already on the shelf.
+/// How an order came to be — never picked by hand: a typed order is a new sale; a resend after a return and a repair
+/// are made from the order they follow (<see cref="TrackedOrder.SourceOrderId"/>), each a new parcel of its own.
 /// </summary>
 public enum OrderKind
 {
     NewSale = 1,
+
+    /// <summary>A parcel that came back and is sent again — a cash-on-delivery the customer did not take, paid by transfer.</summary>
     ResendAfterReturn = 2,
+
+    /// <summary>A delivered piece sent back to the customer repaired or serviced — usually free.</summary>
+    Repair = 3,
 }
 
 /// <summary>Where the parcel is. Production is per line (<see cref="ProductionStage"/>), not here.</summary>
@@ -38,6 +43,28 @@ public enum OrderPaymentMethod
     CreditCard = 3,
     BankTransfer = 4,
     Other = 5,
+}
+
+/// <summary>
+/// Whether a WhatsApp order's money is in: "Havale bekleniyor" — the customer promised a transfer — then "geldi". A web
+/// order's payment is the web shop's and has none here.
+/// </summary>
+public enum OrderPaymentStatus
+{
+    Awaiting = 1,
+    Received = 2,
+}
+
+/// <summary>
+/// Another name or phone typed on a WhatsApp order whose customer has other orders: the shop says which it is.
+/// </summary>
+public enum CustomerChange
+{
+    /// <summary>"Müşterinin bilgisini düzelt": the same person, set right on every WhatsApp order of theirs.</summary>
+    Correction = 1,
+
+    /// <summary>"Bu sipariş başka bir müşterinin": this order alone moves to the customer typed.</summary>
+    AnotherCustomer = 2,
 }
 
 /// <summary>Where the list's search box looks: everywhere, or only in one of the places an order is known by.</summary>
@@ -101,4 +128,7 @@ public enum TrackedOrderEventKind
     Cancelled = 5,
     Called = 6,
     ChannelUpdated = 7,
+
+    /// <summary>The shop marked a piece "Güncellendi" — the detail names the piece.</summary>
+    PieceMarkedUpdated = 8,
 }

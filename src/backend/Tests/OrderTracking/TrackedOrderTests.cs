@@ -125,7 +125,6 @@ public class TrackedOrderTests
     {
         var order = TrackedOrder.Enter(
             2,
-            OrderChannel.WhatsApp,
             Now,
             new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
             new OrderTerms(OrderKind.NewSale, null, false, null, null),
@@ -227,6 +226,137 @@ public class TrackedOrderTests
         Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
     }
 
+    /// <summary>"P18" is the punta of the 18th: the day a piece entered its stage is kept with it, and goes with it.</summary>
+    [Fact]
+    public void SettingAStage_StampsTheDay_AndClearingItClearsIt()
+    {
+        var order = Typed();
+        var line = Assert.Single(order.Lines);
+
+        order.SetLineStage(line.Id, 7, "P18", Now);
+        Assert.Equal(Now, line.StageSetAt);
+
+        order.SetLineStage(line.Id, null, null, Now.AddDays(1));
+        Assert.Null(line.StageSetAt);
+    }
+
+    /// <summary>
+    /// A parcel that came back and is sent again is a new order — two DHL shipments, two rows: the same customer and
+    /// pieces, no stage yet, the money awaited by transfer, and a link to the order it came from.
+    /// </summary>
+    [Fact]
+    public void AResend_CopiesTheReturnedOrder_IntoANewWhatsAppOrder()
+    {
+        var source = Typed();
+        source.Id = 5;
+        var piece = Assert.Single(source.Lines);
+        source.SetLineStage(piece.Id, 7, "P18", Now);
+        source.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now);
+
+        var copy = TrackedOrder.ResendOf(source, 99, 3, Now.AddDays(4)).Value;
+
+        Assert.Equal(99, copy.Number);
+        Assert.Equal(OrderChannel.WhatsApp, copy.Channel);
+        Assert.Equal(OrderKind.ResendAfterReturn, copy.Kind);
+        Assert.Equal(5, copy.SourceOrderId);
+        Assert.Equal(TrackedOrderStatus.Open, copy.Status);
+        Assert.Equal(OrderPaymentMethod.BankTransfer, copy.PaymentMethod);
+        Assert.Equal(OrderPaymentStatus.Awaiting, copy.PaymentStatus);
+        Assert.Equal(source.CustomerName, copy.CustomerName);
+        Assert.Equal(source.ShippingFee, copy.ShippingFee);
+        Assert.Equal(3, copy.CustomerOrderCount);
+        var copied = Assert.Single(copy.Lines);
+        Assert.Equal(piece.Personalization, copied.Personalization);
+        Assert.Equal(piece.ProductName, copied.ProductName);
+        Assert.Null(copied.ProductionStageId);
+        Assert.Equal(TrackedOrderStatus.Returned, source.Status);
+    }
+
+    [Fact]
+    public void OnlyAReturnedOrder_IsResent() =>
+        Assert.Equal(OrderTrackingErrors.NotReturned, TrackedOrder.ResendOf(Typed(), 99, 1, Now).Error);
+
+    /// <summary>
+    /// "Havale bekleniyor", then "geldi": a WhatsApp order's payment changes in one step; saying it again changes
+    /// nothing; a web order's payment is the web shop's.
+    /// </summary>
+    [Fact]
+    public void APaymentChange_IsOneStep_AndAWebOrderRefusesIt()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.True(order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now).IsSuccess);
+        Assert.Equal(OrderPaymentStatus.Awaiting, order.PaymentStatus);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal("Payment", order.Events.Last().Detail);
+
+        order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now);
+        Assert.Equal(steps + 1, order.Events.Count);
+
+        Assert.Equal(
+            OrderTrackingErrors.ChannelOwned,
+            Imported().ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now).Error
+        );
+    }
+
+    /// <summary>The latest call decides whether the customer is to be called again: a later call without a day ends it.</summary>
+    [Fact]
+    public void TheLatestCall_DecidesTheCallBack()
+    {
+        var order = Typed();
+
+        order.RecordCall("Havale yapacak", new DateOnly(2026, 10, 31), Now);
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+
+        order.RecordCall("Havale geldi", null, Now.AddDays(1));
+        Assert.Null(order.CallBackOn);
+    }
+
+    /// <summary>Ticked pieces move together, one step for the order; a piece not ticked stays where it is.</summary>
+    [Fact]
+    public void SetLinesStage_MovesOnlyTheNamedPieces_InOneStep()
+    {
+        var order = TrackedOrder.Enter(
+            3,
+            Now,
+            new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+            new OrderTerms(OrderKind.NewSale, null, false, null, null),
+            null,
+            0m,
+            null,
+            [Draft("a"), Draft("b")],
+            1,
+            Now
+        );
+        var (first, second) = (order.Lines.First(), order.Lines.Last());
+        first.Id = 1;
+        second.Id = 2;
+        var steps = order.Events.Count;
+
+        var moved = order.SetLinesStage([2], 7, "P18", Now);
+
+        Assert.Equal(1, moved.Value);
+        Assert.Equal(7, second.ProductionStageId);
+        Assert.Null(first.ProductionStageId);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.StageChanged, order.Events.Last().Kind);
+    }
+
+    /// <summary>A typed order's parcel that came back is returned — not a production stage, and not delivered.</summary>
+    [Fact]
+    public void ATypedParcelThatCameBack_IsReturned()
+    {
+        var order = Typed();
+
+        order.RecordShipment(new OrderShipment("DHL", "123", null, Now, null, Now.AddDays(3)), Now);
+
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+        Assert.Equal(Now.AddDays(3), order.ReturnedAt);
+        Assert.Equal(TrackedOrderEventKind.ShipmentUpdated, order.Events.Last().Kind);
+        Assert.Equal("Returned", order.Events.Last().Detail);
+    }
+
     /// <summary>A customer ordering again changes the count on their earlier orders — and only that.</summary>
     [Fact]
     public void ACustomersNextOrder_IsRecordedAsTheCountAlone()
@@ -304,7 +434,6 @@ public class TrackedOrderTests
     {
         var order = TrackedOrder.Enter(
             12,
-            OrderChannel.WhatsApp,
             Now,
             // Stored as the handlers store it, E.164 (AddressParser.NormalizePhone).
             new OrderCustomer("Ozan Unutkan", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
@@ -335,7 +464,6 @@ public class TrackedOrderTests
     {
         var order = TrackedOrder.Enter(
             12,
-            OrderChannel.WhatsApp,
             Now,
             new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
             new OrderTerms(OrderKind.NewSale, null, false, null, null),
@@ -369,6 +497,52 @@ public class TrackedOrderTests
         Assert.Equal("A B nazar", kept.Personalization);
         Assert.Equal("abnazar", kept.SearchKey);
         Assert.Equal("Yeni adres", order.AddressLine);
+    }
+
+    /// <summary>
+    /// "Güncellendi" is on the piece the shop says changed, saved with its switch on — and it never goes: an edit with the
+    /// switch off keeps it, and writes no second step.
+    /// </summary>
+    [Fact]
+    public void APieceMarkedUpdated_StaysMarked_WhenEditedWithTheSwitchOff()
+    {
+        var order = TrackedOrder.Enter(
+            12,
+            Now,
+            new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+            new OrderTerms(OrderKind.NewSale, null, false, null, null),
+            null,
+            0m,
+            null,
+            [Draft("a"), Draft("b")],
+            1,
+            Now
+        );
+        var (first, second) = (order.Lines.First(), order.Lines.Last());
+        first.Id = 1;
+        second.Id = 2;
+        OrderCustomer Customer() => new("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah.");
+        var terms = new OrderTerms(OrderKind.NewSale, null, false, null, null);
+
+        order.EditManual(
+            Customer(),
+            terms,
+            null,
+            0m,
+            null,
+            [Draft("a", "X Y") with { MarkUpdated = true }, Draft("b")],
+            [1, 2],
+            Now
+        );
+
+        Assert.Equal(Now, first.MarkedUpdatedAt);
+        Assert.Null(second.MarkedUpdatedAt);
+        Assert.Single(order.Events, e => e.Kind == TrackedOrderEventKind.PieceMarkedUpdated);
+
+        order.EditManual(Customer(), terms, null, 0m, null, [Draft("a", "X Y Z"), Draft("b")], [1, 2], Now.AddDays(1));
+
+        Assert.Equal(Now, first.MarkedUpdatedAt);
+        Assert.Single(order.Events, e => e.Kind == TrackedOrderEventKind.PieceMarkedUpdated);
     }
 
     /// <summary>The parcel leaving and the address changing in one read: the timeline names both.</summary>

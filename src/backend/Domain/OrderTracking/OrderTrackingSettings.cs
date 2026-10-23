@@ -1,9 +1,18 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
-/// <summary>The shop's order-tracking settings: how far back web orders are taken, and where the sync has read to.</summary>
+/// <summary>
+/// The shop's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
+/// choices the order forms offer.
+/// </summary>
 public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEntity
 {
     public const int MerchantIdMaxLength = 64;
+
+    /// <summary>How many ready-made choices one list holds — a handful is what a tap-to-pick list is for.</summary>
+    public const int ChoicesMax = 30;
+
+    /// <summary>One choice's length: a plating's name or a short note, never a paragraph.</summary>
+    public const int ChoiceMaxLength = 200;
 
     public int TenantId { get; set; }
 
@@ -37,7 +46,39 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public DateTimeOffset? ConnectionRefusedAt { get; private set; }
 
+    /// <summary>
+    /// The platings a typed piece is offered when its product sells none in the web shop — "14K altın 0,10 mikron". The
+    /// box still takes any text: a list to pick from, not a rule.
+    /// </summary>
+    public List<string> PlatingChoices { get; private set; } = [];
+
+    /// <summary>Payment notes the shop writes again and again — "Görselden sonra havale bekleniyor".</summary>
+    public List<string> PaymentNoteChoices { get; private set; } = [];
+
+    /// <summary>Order notes the shop writes again and again — "Kargo öncesi görsel atılacak".</summary>
+    public List<string> OrderNoteChoices { get; private set; } = [];
+
     private OrderTrackingSettings() { }
+
+    /// <summary>The shop's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order.</summary>
+    public void SetChoices(
+        IEnumerable<string> plating,
+        IEnumerable<string> paymentNotes,
+        IEnumerable<string> orderNotes
+    )
+    {
+        PlatingChoices = Tidy(plating);
+        PaymentNoteChoices = Tidy(paymentNotes);
+        OrderNoteChoices = Tidy(orderNotes);
+    }
+
+    private static List<string> Tidy(IEnumerable<string> choices) =>
+        [
+            .. choices
+                .Select(choice => OrderText.Clean(choice, ChoiceMaxLength))
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal),
+        ];
 
     /// <summary>ikas refused the connection: no turn asks it again until it is connected anew. The first refusal's time stays.</summary>
     public void ConnectionRefused(DateTimeOffset at) => ConnectionRefusedAt ??= at;

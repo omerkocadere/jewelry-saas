@@ -35,6 +35,9 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with a piece no stage has been given yet.</summary>
     bool? WithoutStage { get; }
 
+    /// <summary>"Güncellenenler": orders with a piece the shop marked updated.</summary>
+    bool? UpdatedOnly { get; }
+
     bool? UrgentOnly { get; }
 
     /// <summary>
@@ -44,6 +47,24 @@ public interface ITrackedOrderFilter
 
     /// <summary>The parcel's district, as the place list names it.</summary>
     string? District { get; }
+
+    /// <summary>How the customer pays — "Havale/EFT" with <see cref="PaymentStatus"/> Awaiting is "havale bekleniyor".</summary>
+    OrderPaymentMethod? PaymentMethod { get; }
+
+    /// <summary>Whether a WhatsApp order's money is in.</summary>
+    OrderPaymentStatus? PaymentStatus { get; }
+
+    /// <summary>One customer's orders — the phone and the folded name (<see cref="TrackedOrder.CustomerKey"/>).</summary>
+    string? CustomerKey { get; }
+
+    /// <summary>"Aranacaklar": orders whose latest call set a call-back day that has come (today or before).</summary>
+    bool? CallBackDue { get; }
+
+    /// <summary>Orders placed on or after this day — the shop's day (Europe/Istanbul), not UTC's.</summary>
+    DateOnly? From { get; }
+
+    /// <summary>Orders placed on or before this day, the whole of it.</summary>
+    DateOnly? To { get; }
 
     /// <summary>
     /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
@@ -72,7 +93,8 @@ internal static class TrackedOrderFilterExtensions
     public static IQueryable<TrackedOrder> Filter(
         this IQueryable<TrackedOrder> orders,
         ITrackedOrderFilter filter,
-        IApplicationDbContext context
+        IApplicationDbContext context,
+        DateOnly today
     )
     {
         var term = OrderSearchText.Compact(filter.SearchTerm);
@@ -89,8 +111,14 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.Kind, o => o.Kind == filter.Kind!.Value)
             .WhereIf(filter.NarrowsThePiece(), o => o.Lines.AsQueryable().Any(piece))
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
+            .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
+            .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
+            .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
+            .WhereIf(filter.CallBackDue == true, o => o.CallBackOn != null && o.CallBackOn <= today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
+            .WhereIf(filter.From, o => o.OrderedAt >= filter.From!.Value.AtShopMidnight())
+            .WhereIf(filter.To, o => o.OrderedAt < filter.To!.Value.AddDays(1).AtShopMidnight())
             .WhereIf(
                 term.Length > 0,
                 o =>
@@ -132,7 +160,8 @@ internal static class TrackedOrderFilterExtensions
         || filter.Fulfilment is not null
         || filter.ProductId is not null
         || filter.StageId is not null
-        || filter.WithoutStage == true;
+        || filter.WithoutStage == true
+        || filter.UpdatedOnly == true;
 
     /// <summary>
     /// A piece answering every piece filter at once. Each test stands aside when its filter is not set: the parameters
@@ -150,6 +179,7 @@ internal static class TrackedOrderFilterExtensions
         var productId = filter.ProductId;
         var stageId = filter.StageId;
         var withoutStage = filter.WithoutStage == true;
+        var updatedOnly = filter.UpdatedOnly == true;
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
@@ -160,6 +190,7 @@ internal static class TrackedOrderFilterExtensions
             && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
             && (productId == null || l.CatalogProductId == productId)
             && (stageId == null || l.ProductionStageId == stageId)
-            && (!withoutStage || l.ProductionStageId == null);
+            && (!withoutStage || l.ProductionStageId == null)
+            && (!updatedOnly || l.MarkedUpdatedAt != null);
     }
 }

@@ -1,5 +1,13 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
@@ -10,6 +18,8 @@ import type {
   GetTrackedOrdersParams,
   OrderChannel,
   OrderKind,
+  OrderPaymentMethod,
+  OrderPaymentStatus,
   OrderSearchScope,
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
@@ -22,44 +32,67 @@ import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective, type Criteria } from '@core/ui';
+import {
+  InfiniteScroll,
+  TableState,
+  TableStateDirective,
+  ToastHelper,
+  type Criteria,
+} from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
+import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { format } from 'date-fns';
-import { auditTime } from 'rxjs';
+import { auditTime, lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
+import { Paginator } from 'primeng/paginator';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { OrderDetail } from '../order-detail/order-detail';
-import { FULFILMENTS, ORDER_CHANNELS, ORDER_KINDS, statusSeverity } from '../order-labels';
+import {
+  FULFILMENTS,
+  ORDER_CHANNELS,
+  ORDER_KINDS,
+  ORDER_PAYMENT_STATUSES,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  statusSeverity,
+} from '../order-labels';
+import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
 
-/** The list's tabs: what the shop is working on, what is on its way, and the rest. */
-const VIEWS = ['open', 'shipped', 'closed', 'all'] as const;
-type View = (typeof VIEWS)[number];
-
-const STATUSES_OF: Record<View, TrackedOrderStatus[] | undefined> = {
-  open: ['Open'],
-  shipped: ['Shipped'],
-  closed: ['Delivered', 'Cancelled', 'Returned'],
-  all: undefined,
-};
+/** The order-day periods the list offers, beside "Tümü" — the Faturalar list's. */
+const PERIODS = ['today', 'week', 'month', 'custom'] as const;
+type Period = (typeof PERIODS)[number];
 
 /** What the filter panel holds — every one of it in the address, so a search opens in a second tab as it is. */
 interface Filters {
   search: string;
+  /** Where the parcel is. None by default: the list opens on every order, so a name typed is always found. */
+  status: TrackedOrderStatus | null;
+  /**
+   * The order day: today, this week, this month or a range of days — a filter like the others (the list has no
+   * tabs any more). Null is "Tümü", so the badge counts only a period actually chosen.
+   */
+  period: Period | null;
+  /** The range's two ends, while the period is "Aralık". */
+  from: Date | null;
+  to: Date | null;
   channel: OrderChannel | null;
   /** A new sale or a resend after a return — not the product's kind, which is `productKindId`. */
   orderKind: OrderKind | null;
@@ -71,6 +104,15 @@ interface Filters {
   stageId: number | null;
   /** True or nothing: an unset switch is no filter, and the badge must not count it. */
   urgentOnly: true | null;
+  /** One customer's orders — "N. sipariş" or the drawer's return warning tapped. Not a box in the panel. */
+  customerKey: string | null;
+  paymentMethod: OrderPaymentMethod | null;
+  /** Whether a WhatsApp order's money is in; with "Havale/EFT", "Bekleniyor" is "havale bekleniyor". */
+  paymentStatus: OrderPaymentStatus | null;
+  /** "Güncellenenler": orders with a piece marked updated — a piece filter, held on the same piece as the others. */
+  updatedOnly: true | null;
+  /** "Aranacaklar": orders whose call-back day has come. True or nothing, like the urgent switch. */
+  callBackDue: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
   city: string | null;
   district: string | null;
@@ -118,7 +160,9 @@ const ARRIVAL_REFRESH_MS = 1_000;
   imports: [
     ButtonDirective,
     Card,
+    Checkbox,
     CurrencyPipe,
+    DatePicker,
     DatePipe,
     EmptyState,
     FilterPanel,
@@ -134,6 +178,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     OrderDetail,
     OrderProductFilter,
     PageHeader,
+    Paginator,
     PhonePipe,
     RouterLink,
     Select,
@@ -155,6 +200,7 @@ export class OrderList {
     TableState<TrackedOrderListItemDto, PaginatedListOfTrackedOrderListItemDto>,
   );
   protected readonly arrivals = inject(OrderArrivals);
+  private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
@@ -186,6 +232,8 @@ export class OrderList {
   );
   /** Every stage, for the drawer's piece-by-piece picker. */
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
+  /** The shop's ready-made notes, for the drawer's note boxes. */
+  protected readonly noteChoices = computed(() => this.setup()?.choices);
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
@@ -218,8 +266,17 @@ export class OrderList {
     return (districts ?? []).map((name) => ({ name }));
   });
 
-  protected readonly viewOptions = computed(() =>
-    labelledOptions(this.t, VIEWS, 'orderTracking.list.view'),
+  protected readonly statusOptions = computed(() =>
+    labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),
+  );
+  protected readonly paymentOptions = computed(() =>
+    labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
+  );
+  protected readonly paymentStatusOptions = computed(() =>
+    labelledOptions(this.t, ORDER_PAYMENT_STATUSES, 'orderTracking.paymentStatus'),
+  );
+  protected readonly periodOptions = computed(() =>
+    datePresetOptions(['all', ...PERIODS] as const, this.t),
   );
 
   // ── the question, read from and written back to the address ──────────────
@@ -227,6 +284,10 @@ export class OrderList {
   private static noFilters(): Filters {
     return {
       search: '',
+      status: null,
+      period: null,
+      from: null,
+      to: null,
       channel: null,
       orderKind: null,
       productKindId: null,
@@ -235,19 +296,21 @@ export class OrderList {
       productId: null,
       stageId: null,
       urgentOnly: null,
+      callBackDue: null,
+      updatedOnly: null,
+      customerKey: null,
+      paymentMethod: null,
+      paymentStatus: null,
       city: null,
       district: null,
     };
   }
 
-  /** The tab — asked at once, kept out of the debounced filters and out of "clear", as a period is. */
-  protected readonly view = signal<View>(this.fromAddress().view);
-
   private readonly draft = signal<Filters>(this.fromAddress().filters);
 
   /**
    * Where the box looks — part of the search, not a filter of its own: kept out of the criteria, so it
-   * is neither counted on the badge nor cleared, and asked at once like the tab.
+   * is neither counted on the badge nor cleared, and asked at once.
    */
   protected readonly searchIn = signal<OrderSearchScope>(this.fromAddress().searchIn);
 
@@ -292,6 +355,11 @@ export class OrderList {
    */
   protected openOrder(event: MouseEvent, orderId: number): void {
     event.stopPropagation();
+    // A phone picking pieces opens nothing: a tap on a piece ticks it.
+    if (this.selecting()) {
+      event.preventDefault();
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     this.openOrderId.set(orderId);
@@ -318,7 +386,7 @@ export class OrderList {
     // The address follows the question, so a second tab — or a link sent to a colleague — opens the same.
     effect(() => {
       const queryParams = {
-        ...this.toAddress(this.view(), this.orders.appliedCriteria() as Criteria<Filters>),
+        ...this.toAddress(this.orders.appliedCriteria() as Criteria<Filters>),
         order: this.linkedOrder(),
       };
       void this.router.navigate([], { queryParams, replaceUrl: true });
@@ -333,6 +401,23 @@ export class OrderList {
 
   protected setUrgentOnly(on: boolean): void {
     this.draft.update((draft) => ({ ...draft, urgentOnly: on ? true : null }));
+  }
+
+  /** One customer's orders: from a row's "N. sipariş" or the drawer, which closes so the list shows. */
+  protected showCustomer(customerKey: string | null, event?: Event): void {
+    event?.stopPropagation();
+    // An order saved before customers had keys belongs to no customer.
+    if (customerKey === '') return;
+    this.draft.update((draft) => ({ ...draft, customerKey }));
+    if (customerKey !== null) this.onOrderChange(null);
+  }
+
+  protected setUpdatedOnly(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, updatedOnly: on ? true : null }));
+  }
+
+  protected setCallBackDue(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, callBackDue: on ? true : null }));
   }
 
   private readonly productFilter = viewChild.required(OrderProductFilter);
@@ -377,6 +462,19 @@ export class OrderList {
     );
   }
 
+  /**
+   * A period picked: "Tümü" is no period, and leaving "Aralık" lets go of its two days — one write, so one
+   * request.
+   */
+  protected onPeriodChange(preset: Period | 'all'): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      period: preset === 'all' ? null : preset,
+      from: preset === 'custom' ? draft.from : null,
+      to: preset === 'custom' ? draft.to : null,
+    }));
+  }
+
   /** Another province lets go of a district of the old one — one write, so one request. */
   protected onCityChange(city: string | null): void {
     this.draft.update((draft) => ({
@@ -386,10 +484,11 @@ export class OrderList {
     }));
   }
 
-  /** What the list asks the server, without the page: the tab and the filters — the list and its Excel alike. */
+  /** What the list asks the server, without the page: the filters — the list and its Excel alike. */
   private question(f: Partial<Filters>): Omit<ExportTrackedOrdersParams, 'Format'> {
     return {
-      Statuses: STATUSES_OF[this.view()],
+      Statuses: f.status ? [f.status] : undefined,
+      ...presetWindow(f.period ?? 'all', f.from, f.to),
       SearchTerm: f.search,
       SearchIn: this.searchedIn(f.search),
       Channel: f.channel ?? undefined,
@@ -401,6 +500,11 @@ export class OrderList {
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
+      CallBackDue: f.callBackDue || undefined,
+      UpdatedOnly: f.updatedOnly || undefined,
+      CustomerKey: f.customerKey ?? undefined,
+      PaymentMethod: f.paymentMethod ?? undefined,
+      PaymentStatus: f.paymentStatus ?? undefined,
       City: f.city ?? undefined,
       District: f.district ?? undefined,
     };
@@ -459,7 +563,7 @@ export class OrderList {
   /** The same list, with everything chosen, in a tab of its own — and this one back to the whole list. */
   protected openInNewTab(): void {
     const tree = this.router.createUrlTree(['/order-tracking'], {
-      queryParams: this.toAddress(this.view(), this.draft()),
+      queryParams: this.toAddress(this.draft()),
     });
     window.open(this.router.serializeUrl(tree), '_blank', 'noopener');
     this.draft.update((draft) => ({ ...draft, search: '' }));
@@ -478,12 +582,102 @@ export class OrderList {
 
   protected readonly exportFileName = () => `siparisler-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
 
-  /** What a row says about its pieces in one line: the first piece's name and letters, and how many more. */
-  protected lineSummary(order: TrackedOrderListItemDto): string {
-    const first = order.lines[0];
-    if (!first) return '';
-    const more = order.lines.length > 1 ? ` +${order.lines.length - 1}` : '';
-    return `${first.productName}${first.quantity > 1 ? ` ×${first.quantity}` : ''}${more}`;
+  /** The rows the desk table draws: a row per piece, each order's together. */
+  protected readonly rows = computed(() => pieceRows(this.orders.items()));
+  protected readonly pieceGroup = PIECE_GROUP;
+
+  /** The desk table's sort, without the group PrimeNG puts in front of the column clicked. */
+  protected sortOrders(event: Parameters<typeof sortOfOrders>[0]): void {
+    const sort = sortOfOrders(event);
+    if (sort) this.orders.onSort(sort);
+  }
+
+  // ── tick pieces, set one stage ───────────────────────────────────────────
+
+  /**
+   * The pieces ticked — let go of when the question changes (a filter, the search); kept through the phone's next page
+   * and a refresh for a new order, for as long as their piece is listed.
+   */
+  protected readonly selected = linkedSignal<
+    { criteria: unknown; orders: readonly TrackedOrderListItemDto[] },
+    PieceRow[]
+  >({
+    source: () => ({ criteria: this.orders.appliedCriteria(), orders: this.orders.visibleItems() }),
+    computation: (source, previous) =>
+      previous && previous.source.criteria === source.criteria
+        ? keepTicks(previous.value, source.orders)
+        : [],
+  });
+
+  /** On a phone the list is a list of links: "Seç" turns its pieces into checkboxes until "Bitti". */
+  protected readonly selecting = signal(false);
+
+  /** The stage the ticked pieces move to — 0 is "no stage" — picked in the bar under the list. */
+  protected readonly batchStageId = signal<number | null>(null);
+  protected readonly applying = signal(false);
+
+  protected isPicked(lineId: number): boolean {
+    return this.selected().some((row) => row.line.id === lineId);
+  }
+
+  protected togglePiece(order: TrackedOrderListItemDto, line: PieceRow['line']): void {
+    this.selected.update((rows) =>
+      rows.some((row) => row.line.id === line.id)
+        ? rows.filter((row) => row.line.id !== line.id)
+        : [...rows, { order, line }],
+    );
+  }
+
+  protected toggleSelecting(): void {
+    this.selecting.update((on) => !on);
+    this.selected.set([]);
+  }
+
+  /** Moves every ticked piece at once; a cancelled order's pieces are passed over, and the toast says how many. */
+  protected async applyStage(): Promise<void> {
+    const stageId = this.batchStageId();
+    if (stageId === null || !this.selected().length) return;
+    this.applying.set(true);
+    try {
+      const result = await lastValueFrom(
+        this.api.setTrackedOrderLinesStage({
+          lineIds: this.selected().map((row) => row.line.id),
+          stageId: stageId === 0 ? null : stageId,
+        }),
+      );
+      const stage =
+        stageId === 0
+          ? this.t('orderTracking.list.withoutStage')
+          : (this.stages().find((s) => s.id === stageId)?.name ?? '');
+      this.toast.success(this.t('orderTracking.batch.done', { count: result.moved, stage }));
+      if (result.skipped > 0)
+        this.toast.warn(this.t('orderTracking.batch.skipped', { count: result.skipped }));
+      this.selected.set([]);
+      this.selecting.set(false);
+      this.orders.refresh();
+    } catch {
+      // The interceptor said why; the ticks stay for another try.
+    } finally {
+      this.applying.set(false);
+    }
+  }
+
+  /**
+   * What a row says of the money, when anything is awaited: "Havale bekleniyor" for a promised transfer, else
+   * "Ödeme bekleniyor". A received or unsaid payment says nothing — the row stays short.
+   */
+  protected paymentTag(order: TrackedOrderListItemDto): string | null {
+    if (order.paymentStatus !== 'Awaiting') return null;
+    return this.t(
+      order.paymentMethod === 'BankTransfer'
+        ? 'orderTracking.list.transferAwaited'
+        : 'orderTracking.paymentStatus.Awaiting',
+    );
+  }
+
+  /** A piece's name, and how many of it — "Harf Kolye ×2". */
+  protected pieceName(line: TrackedOrderListItemDto['lines'][number]): string {
+    return `${line.productName}${line.quantity > 1 ? ` ×${line.quantity}` : ''}`;
   }
 
   /** The line's chosen values in a row: figure, size, chain, plating — what the eye checks against the picture. */
@@ -495,29 +689,27 @@ export class OrderList {
       : '';
   }
 
-  /** The stage the order waits on — its least advanced piece's, which the server picks — as a tag says it. */
-  protected stageOf(order: TrackedOrderListItemDto): { label: string; ready: boolean } | null {
-    const stage = order.stage;
-    if (!stage) return null;
-    return {
-      label: stage.name ?? this.t('orderTracking.list.withoutStage'),
-      ready: stage.isReadyToShip,
-    };
-  }
-
   private fromAddress(): {
-    view: View;
     filters: Filters;
     searchIn: OrderSearchScope;
     order: number | null;
   } {
     const query = this.route.snapshot.queryParamMap;
     const id = (key: string) => (isRecordId(query.get(key)) ? Number(query.get(key)) : null);
-    const view = query.get('view') as View | null;
+    const status = query.get('status') as TrackedOrderStatus | null;
+    const period = query.get('period') as Period | null;
+    // A day in the address, as `formatDay` writes it; anything else is no day.
+    const day = (key: string) => {
+      const value = query.get(key);
+      return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseDay(value) : null;
+    };
     return {
-      view: view && VIEWS.includes(view) ? view : 'open',
       filters: {
         search: query.get('q') ?? '',
+        status: status && ORDER_STATUSES.includes(status) ? status : null,
+        period: period && PERIODS.includes(period) ? period : null,
+        from: period === 'custom' ? day('from') : null,
+        to: period === 'custom' ? day('to') : null,
         channel: (query.get('channel') as OrderChannel | null) ?? null,
         orderKind: (query.get('orderKind') as OrderKind | null) ?? null,
         productKindId: id('kind'),
@@ -527,6 +719,11 @@ export class OrderList {
         // 0 is "no stage given yet", not a record.
         stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
+        callBackDue: query.get('callback') === '1' ? true : null,
+        updatedOnly: query.get('updated') === '1' ? true : null,
+        customerKey: query.get('customer'),
+        paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
+        paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
         city: query.get('city'),
         district: query.get('district'),
       },
@@ -537,10 +734,13 @@ export class OrderList {
     };
   }
 
-  private toAddress(view: View, f: Partial<Filters>): Record<string, string | number | null> {
+  private toAddress(f: Partial<Filters>): Record<string, string | number | null> {
     return {
-      view: view === 'open' ? null : view,
       q: f.search?.trim() || null,
+      status: f.status ?? null,
+      period: f.period ?? null,
+      from: f.period === 'custom' ? (formatDay(f.from) ?? null) : null,
+      to: f.period === 'custom' ? (formatDay(f.to) ?? null) : null,
       channel: f.channel ?? null,
       orderKind: f.orderKind ?? null,
       kind: f.productKindId ?? null,
@@ -549,6 +749,11 @@ export class OrderList {
       product: f.productId ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
+      callback: f.callBackDue ? 1 : null,
+      updated: f.updatedOnly ? 1 : null,
+      customer: f.customerKey ?? null,
+      payment: f.paymentMethod ?? null,
+      paid: f.paymentStatus ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
       in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,

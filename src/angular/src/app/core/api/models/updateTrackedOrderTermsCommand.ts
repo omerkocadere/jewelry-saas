@@ -5,11 +5,9 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { OrderKind } from './orderKind';
 
 export interface UpdateTrackedOrderTermsCommand {
   id: number;
-  kind: OrderKind;
   /** @nullable */
   specialShipDate: string | null;
   isUrgent: boolean;

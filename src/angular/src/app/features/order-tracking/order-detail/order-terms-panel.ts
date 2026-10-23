@@ -1,33 +1,29 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { OrderKind, TrackedOrderListItemDto } from '@core/api/models';
+import type { TrackedOrderListItemDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { runBusy } from '@core/ui';
 import { Explain } from '@shared/ui';
 import { formatDay, parseDay } from '@shared/utils/date-range';
-import { labelledOptions } from '@shared/utils/labelled-options';
 import { startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
-import { SelectButton } from 'primeng/selectbutton';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { lastValueFrom } from 'rxjs';
 import { DatePresets } from '../date-presets';
-import { ORDER_KINDS } from '../order-labels';
 import { termsBody, type OrderTermsChange } from './order-terms-body';
 
-/** What the three controls show: the order's kind, its ship-after day and whether it is urgent. */
+/** What the two controls show: the order's ship-after day and whether it is urgent. */
 interface Shown {
-  kind: OrderKind;
   shipAfter: Date | null;
   urgent: boolean;
 }
 
 /**
- * How an order is to be handled — a new sale or a resend after a return, the day it may not ship before,
+ * How an order is to be handled — the day it may not ship before,
  * urgency — each changed where it is read and saved as it is changed, the way a piece's stage is.
  *
- * <p><b>Always the same three controls in the same places</b>, so setting one never moves anything else in
+ * <p><b>Always the same two controls in the same places</b>, so setting one never moves anything else in
  * the drawer. They lock while a save or the read after it is out: every change travels with the order's
  * other values (`termsBody`), and a second change before the first has been read back would send the old
  * ones.</p>
@@ -37,28 +33,13 @@ interface Shown {
  */
 @Component({
   selector: 'app-order-terms-panel',
-  imports: [DatePicker, DatePresets, Explain, FormsModule, SelectButton, ToggleSwitch],
+  imports: [DatePicker, DatePresets, Explain, FormsModule, ToggleSwitch],
   template: `
     <div
       class="flex flex-wrap items-end gap-x-6 gap-y-3"
       role="group"
       [attr.aria-label]="t('orderTracking.terms.group')"
     >
-      <div class="flex flex-col gap-1">
-        <span id="ot-terms-kind-label" class="text-muted-color text-sm">
-          {{ t('orderTracking.field.kind') }}<app-explain key="orderTracking.help.kind" />
-        </span>
-        <p-selectbutton
-          [ngModel]="shown().kind"
-          (ngModelChange)="setKind($event)"
-          [options]="kindOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [allowEmpty]="false"
-          [disabled]="locked()"
-          ariaLabelledBy="ot-terms-kind-label"
-        />
-      </div>
       <div class="flex flex-col gap-1">
         <label for="ot-terms-ship-after" class="text-muted-color text-sm">
           {{ t('orderTracking.field.specialShipDate')
@@ -107,14 +88,9 @@ export class OrderTermsPanel {
   /** A change was saved: the drawer reads the order again and tells the list. */
   readonly saved = output<void>();
 
-  protected readonly kindOptions = computed(() =>
-    labelledOptions(this.t, ORDER_KINDS, 'orderTracking.kind'),
-  );
-
   protected readonly shown = linkedSignal<TrackedOrderListItemDto, Shown>({
     source: this.order,
     computation: (order) => ({
-      kind: order.kind,
       shipAfter: order.specialShipDate ? parseDay(order.specialShipDate) : null,
       urgent: order.isUrgent,
     }),
@@ -130,10 +106,6 @@ export class OrderTermsPanel {
   protected readonly locked = computed(
     () => this.order().status === 'Cancelled' || this.saving() || this.busy(),
   );
-
-  protected setKind(kind: OrderKind): void {
-    void this.save({ kind }, { kind });
-  }
 
   protected setShipAfter(date: Date | null): void {
     void this.save({ shipAfter: date }, { specialShipDate: formatDay(date) ?? null });

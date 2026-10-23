@@ -11,6 +11,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.ExternalOrderNumber).HasMaxLength(TrackedOrder.ExternalIdMaxLength);
         builder.Property(o => o.CustomerName).HasMaxLength(TrackedOrder.NameMaxLength);
         builder.Property(o => o.Phone).HasMaxLength(TrackedOrder.PhoneMaxLength);
+        builder.Property(o => o.CustomerKey).HasMaxLength(TrackedOrder.CustomerKeyMaxLength);
         builder.Property(o => o.City).HasMaxLength(TrackedOrder.PlaceMaxLength);
         builder.Property(o => o.District).HasMaxLength(TrackedOrder.PlaceMaxLength);
         builder.Property(o => o.AddressLine).HasMaxLength(TrackedOrder.AddressMaxLength);
@@ -60,5 +61,28 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             o.Status,
             o.OrderedAt,
         });
+
+        // A customer's earlier orders and returns are read by this key, on every order opened and entered.
+        builder.HasIndex(o => new { o.TenantId, o.CustomerKey });
+
+        // A resend or a repair points at the order it follows; that order is never deleted from under it.
+        builder
+            .HasOne<TrackedOrder>()
+            .WithMany()
+            .HasForeignKey(o => o.SourceOrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The drawer's copies of an order — its resends and its repairs: the filtered index below holds only resends.
+        builder.HasIndex(o => new { o.TenantId, o.SourceOrderId });
+
+        // A returned order is sent again once — a cancelled resend aside: two tabs past the handler's check, the second
+        // row is refused here.
+        builder
+            .HasIndex(o => o.SourceOrderId)
+            .HasFilter(
+                $"[{nameof(TrackedOrder.Kind)}] = {(int)OrderKind.ResendAfterReturn} AND [{nameof(TrackedOrder.SourceOrderId)}] IS NOT NULL AND [{nameof(TrackedOrder.Status)}] <> {(int)TrackedOrderStatus.Cancelled}"
+            )
+            .IsUnique()
+            .HasDatabaseName("IX_TrackedOrders_SourceOrderId_Resend");
     }
 }

@@ -4,14 +4,15 @@ namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 
 /// <summary>
 /// The parcel of an order typed in the panel, as the shop handed it to the carrier: the carrier, the tracking number, the
-/// days it left and arrived. A web order's parcel comes from the web shop.
+/// days it left and arrived — or came back. A web order's parcel comes from the web shop.
 /// </summary>
 public sealed record RecordTrackedOrderShipmentCommand(
     int OrderId,
     string? Carrier,
     string? TrackingNumber,
     DateOnly? ShippedOn,
-    DateOnly? DeliveredOn
+    DateOnly? DeliveredOn,
+    DateOnly? ReturnedOn = null
 ) : ICommand, ITenantScoped;
 
 internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
@@ -29,7 +30,8 @@ internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbCon
                 request.TrackingNumber,
                 TrackingLink: null,
                 request.ShippedOn?.AtShopMidnight(),
-                request.DeliveredOn?.AtShopMidnight()
+                request.DeliveredOn?.AtShopMidnight(),
+                request.ReturnedOn?.AtShopMidnight()
             ),
             timeProvider.GetUtcNow()
         );

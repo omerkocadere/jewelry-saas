@@ -6,6 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <summary>A piece of an order typed in the panel.</summary>
 /// <param name="Id">The line this one replaces when an order is edited — it keeps its production stage. Null for a new one.</param>
 /// <param name="CatalogProductId">The catalogue product — every piece is one of the web shop's products.</param>
+/// <param name="MarkUpdated">"Güncellendi" switched on for this piece as an order is edited; ignored on a new order.</param>
 public sealed record TrackedOrderLineRequest(
     int? Id,
     int CatalogProductId,
@@ -18,19 +19,20 @@ public sealed record TrackedOrderLineRequest(
     string? Plating,
     string? StoneStyle,
     string? DesignTemplate,
-    bool FontByImage
+    bool FontByImage,
+    bool MarkUpdated = false
 );
 
 /// <summary>An order as the panel's form sends it — for a new one and for an edit.</summary>
 public interface ITrackedOrderForm
 {
-    OrderKind Kind { get; }
     string CustomerName { get; }
     string Phone { get; }
     string City { get; }
     string District { get; }
     string AddressLine { get; }
     OrderPaymentMethod? PaymentMethod { get; }
+    OrderPaymentStatus? PaymentStatus { get; }
     string? PaymentNote { get; }
     decimal ShippingFee { get; }
     string? GiftNote { get; }
@@ -50,8 +52,6 @@ internal static class TrackedOrderFormRules
     public static void Apply<T>(AbstractValidator<T> validator, ILocalizer localizer)
         where T : ITrackedOrderForm
     {
-        validator.RuleFor(x => x.Kind).IsInEnum().WithName(localizer["PropertyName.OrderKind"]);
-
         validator
             .RuleFor(x => x.CustomerName)
             .NotEmpty()
@@ -92,6 +92,7 @@ internal static class TrackedOrderFormRules
             .WithName(localizer["PropertyName.Address"]);
 
         validator.RuleFor(x => x.PaymentMethod).IsInEnum().WithName(localizer["PropertyName.PaymentMethod"]);
+        validator.RuleFor(x => x.PaymentStatus).IsInEnum().WithName(localizer["PropertyName.PaymentStatus"]);
         validator
             .RuleFor(x => x.PaymentNote)
             .MaximumLength(TrackedOrder.NoteMaxLength)
@@ -163,6 +164,7 @@ internal static class TrackedOrderFormRules
         );
     }
 
-    public static OrderTerms TermsOf(ITrackedOrderForm form) =>
-        new(form.Kind, form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
+    /// <param name="kind">How the order came to be — never the form's: typed, resent or repaired.</param>
+    public static OrderTerms TermsOf(ITrackedOrderForm form, OrderKind kind) =>
+        new(kind, form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
 }

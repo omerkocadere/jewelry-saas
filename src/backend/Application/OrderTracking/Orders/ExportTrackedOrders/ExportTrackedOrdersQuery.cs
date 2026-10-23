@@ -12,6 +12,12 @@ namespace KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, ITrackedOrderFilter
 {
     public TrackedOrderStatus[]? Statuses { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+    public bool? CallBackDue { get; init; }
+    public string? CustomerKey { get; init; }
+    public OrderPaymentMethod? PaymentMethod { get; init; }
+    public OrderPaymentStatus? PaymentStatus { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
     public int? ProductKindId { get; init; }
@@ -21,6 +27,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public OrderSearchScope? SearchIn { get; init; }
     public int? StageId { get; init; }
     public bool? WithoutStage { get; init; }
+    public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
@@ -43,7 +50,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
     {
         var orders = await context
             .TrackedOrders.AsNoTracking()
-            .Filter(request, context)
+            .Filter(request, context, timeProvider.GetShopToday())
             .OrderByDescending(o => o.OrderedAt)
             .ThenByDescending(o => o.Id)
             .Take(ExportLimit)

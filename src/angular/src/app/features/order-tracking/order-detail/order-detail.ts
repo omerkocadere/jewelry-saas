@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type {
+  OrderChoicesDto,
   ProductionStageDto,
   TrackedOrderEventDto,
   TrackedOrderLineDto,
@@ -22,8 +23,9 @@ import {
 import { valueOr } from '@core/utils/resource-value';
 import { PhonePipe } from '@shared/phone';
 import { Explain, ImagePreview, LoadError, UserName } from '@shared/ui';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, tap } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
+import { Message } from 'primeng/message';
 import { DrawerModule } from 'primeng/drawer';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
@@ -31,6 +33,7 @@ import { TimelineModule } from 'primeng/timeline';
 import { statusSeverity } from '../order-labels';
 import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderNotesPanel } from './order-notes-panel';
+import { OrderPaymentPanel } from './order-payment-panel';
 import { OrderTermsPanel } from './order-terms-panel';
 
 /**
@@ -68,8 +71,10 @@ import { OrderTermsPanel } from './order-terms-panel';
     FormsModule,
     ImagePreview,
     LoadError,
+    Message,
     OrderCallDialog,
     OrderNotesPanel,
+    OrderPaymentPanel,
     OrderShipmentDialog,
     OrderTermsPanel,
     PhonePipe,
@@ -96,8 +101,14 @@ export class OrderDetail {
   /** The shop's stages — the list has them already, for its own filter. */
   readonly stages = input<ProductionStageDto[]>([]);
 
+  /** The shop's ready-made notes — the list has them already, from the same read. */
+  readonly noteChoices = input<OrderChoicesDto>();
+
   /** Something on the order was saved — its row in the list says otherwise now. */
   readonly changed = output<void>();
+
+  /** "N. sipariş" or the return warning was tapped: the list behind shows this customer's orders. */
+  readonly customerPicked = output<string>();
 
   protected readonly isOpen = computed(() => this.orderId() !== null);
 
@@ -152,6 +163,38 @@ export class OrderDetail {
       this.movingLine.set(null);
       this.reload();
     }
+  }
+
+  /** The order has been sent again already — the resend action is not offered twice. */
+  protected readonly resent = computed(
+    () =>
+      this.detail()?.copies.some(
+        (copy) => copy.kind === 'ResendAfterReturn' && copy.status !== 'Cancelled',
+      ) ?? false,
+  );
+
+  /**
+   * "İadeden yeniden sevk et": asked first — a new order and a new parcel are made — then the new order opens in the
+   * drawer, the list told.
+   */
+  protected resend(): void {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    let made: number | null = null;
+    this.confirm.confirmAction(
+      () => this.api.resendTrackedOrder(orderId).pipe(tap((id) => (made = id))),
+      {
+        header: this.t('orderTracking.detail.resendTitle'),
+        message: this.t('orderTracking.detail.resendMessage'),
+        successMessage: this.t('orderTracking.detail.resent'),
+        acceptLabel: this.t('orderTracking.detail.resend'),
+        acceptIcon: 'pi pi-replay',
+        onSuccess: () => {
+          this.saved();
+          if (made !== null) this.orderId.set(made);
+        },
+      },
+    );
   }
 
   protected cancel(): void {

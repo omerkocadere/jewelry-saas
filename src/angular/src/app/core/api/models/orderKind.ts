@@ -11,4 +11,5 @@ export type OrderKind = (typeof OrderKind)[keyof typeof OrderKind];
 export const OrderKind = {
   NewSale: 'NewSale',
   ResendAfterReturn: 'ResendAfterReturn',
+  Repair: 'Repair',
 } as const;

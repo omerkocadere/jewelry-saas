@@ -87,7 +87,8 @@ internal static class TrackedOrderLineDrafts
                     line.Quantity,
                     line.UnitPrice,
                     attributes,
-                    line.FontByImage
+                    line.FontByImage,
+                    MarkUpdated: line.MarkUpdated
                 )
             );
         }

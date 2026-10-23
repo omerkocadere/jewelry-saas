@@ -8,6 +8,7 @@ import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
 import { TabsModule } from 'primeng/tabs';
 import { CatalogTab } from './catalog-tab/catalog-tab';
+import { ChoicesTab } from './choices-tab/choices-tab';
 import { KindsTab } from './kinds-tab/kinds-tab';
 import { MappingsTab } from './mappings-tab/mappings-tab';
 import { StagesTab } from './stages-tab/stages-tab';
@@ -17,7 +18,7 @@ import { SyncTab } from './sync-tab/sync-tab';
  * In the order they are used: the products are what the owner comes back to, the connection is set once. Where the
  * page opens does not follow this order — see {@link landingTab}.
  */
-const TABS = ['catalog', 'kinds', 'mappings', 'stages', 'sync'] as const;
+const TABS = ['catalog', 'kinds', 'mappings', 'stages', 'choices', 'sync'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Where a shop that opens this page has work waiting: the first step it has not done. */
@@ -35,6 +36,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
  * <li><b>Tür ve grup</b> — Kolye › Tasma, the two taps the staff find a piece by.</li>
  * <li><b>Varyant eşleme</b> — which line column each of the web shop's variant types fills.</li>
  * <li><b>Üretim aşamaları</b> — "Hazırlanıyor", "P18", "Sevke hazır".</li>
+ * <li><b>Hazır seçenekler</b> — the platings and the notes the order forms offer to pick instead of typing.</li>
  * <li><b>Bağlantı</b> — the ikas store, the last read, and how far back orders are taken.</li>
  * </ul>
  *
@@ -49,6 +51,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
   selector: 'app-order-settings',
   imports: [
     CatalogTab,
+    ChoicesTab,
     KindsTab,
     LoadError,
     MappingsTab,
@@ -89,6 +92,9 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
             </p-tabpanel>
             <p-tabpanel value="stages">
               <app-stages-tab [stages]="setup.stages" />
+            </p-tabpanel>
+            <p-tabpanel value="choices">
+              <app-choices-tab [choices]="setup.choices" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="sync">
               <app-sync-tab [status]="setup.status" (changed)="reload()" />

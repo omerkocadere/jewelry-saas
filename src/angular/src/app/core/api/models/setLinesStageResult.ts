@@ -6,8 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export interface TrackedOrderStageDto {
-  /** @nullable */
-  name: string | null;
-  isReadyToShip: boolean;
+export interface SetLinesStageResult {
+  moved: number;
+  skipped: number;
 }

@@ -6,6 +6,8 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <summary>One piece of an order, with what the shop decided about its product.</summary>
 /// <param name="ThumbnailUrl">The product's picture, small — null when the shop's store is not known yet.</param>
 /// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
+/// <param name="StageSetAt">When the piece entered its stage — "P18 · 18.10".</param>
+/// <param name="IsMatch">The list's filters or its letters chose this piece — the row shows why the order came.</param>
 public sealed record TrackedOrderLineDto(
     int Id,
     int? CatalogProductId,
@@ -27,17 +29,15 @@ public sealed record TrackedOrderLineDto(
     bool IsReadyToShip,
     CatalogFulfilment? Fulfilment,
     string? KindName,
-    IReadOnlyList<LineOption> ExtraOptions
+    IReadOnlyList<LineOption> ExtraOptions,
+    DateTimeOffset? StageSetAt,
+    bool IsMatch,
+    DateTimeOffset? MarkedUpdatedAt
 );
-
-/// <summary>The stage an open order waits on: its least advanced piece's.</summary>
-/// <param name="Name">Null when a piece has no stage yet — that piece is the least advanced.</param>
-/// <param name="IsReadyToShip">Every piece is ready: the order waits only for the carrier.</param>
-public sealed record TrackedOrderStageDto(string? Name, bool IsReadyToShip);
 
 /// <summary>An order as the list shows it.</summary>
 /// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
-/// <param name="Stage">The stage it waits on; null once it has left, or with no pieces.</param>
+/// <param name="CallBackDue">The latest call's call-back day has come — the customer is to be called today.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -60,8 +60,10 @@ public sealed record TrackedOrderListItemDto(
     string? TrackingNumber,
     string? TrackingLink,
     int? DelayDays,
-    TrackedOrderStageDto? Stage,
-    IReadOnlyList<TrackedOrderLineDto> Lines
+    IReadOnlyList<TrackedOrderLineDto> Lines,
+    bool CallBackDue,
+    OrderPaymentStatus? PaymentStatus,
+    string CustomerKey
 );
 
 /// <summary>The shop called the customer.</summary>
@@ -81,7 +83,11 @@ public sealed record TrackedOrderEventDto(
     UserDisplay? By
 );
 
+/// <summary>Another order this one is tied to — the one a resend or a repair was made from, or made from it.</summary>
+public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrderStatus Status);
+
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
+/// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
 public sealed record TrackedOrderDetailDto(
     TrackedOrderListItemDto Order,
     bool IsManual,
@@ -92,9 +98,14 @@ public sealed record TrackedOrderDetailDto(
     string? Carrier,
     DateTimeOffset? ShippedAt,
     DateTimeOffset? DeliveredAt,
+    DateTimeOffset? ReturnedAt,
     DateTimeOffset? CancelledAt,
     IReadOnlyList<TrackedOrderCallDto> Calls,
-    IReadOnlyList<TrackedOrderEventDto> Events
+    IReadOnlyList<TrackedOrderEventDto> Events,
+    int CustomerReturnCount,
+    int CustomerOtherOrders,
+    OrderLinkDto? Source,
+    IReadOnlyList<OrderLinkDto> Copies
 );
 
 /// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>
@@ -137,5 +148,13 @@ public sealed record OrderTrackingSetupDto(
     IReadOnlyList<ProductKindDto> Kinds,
     IReadOnlyList<ProductionStageDto> Stages,
     IReadOnlyList<VariantMappingDto> Mappings,
-    OrderTrackingStatusDto Status
+    OrderTrackingStatusDto Status,
+    OrderChoicesDto Choices
+);
+
+/// <summary>The shop's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
+public sealed record OrderChoicesDto(
+    IReadOnlyList<string> PlatingChoices,
+    IReadOnlyList<string> PaymentNoteChoices,
+    IReadOnlyList<string> OrderNoteChoices
 );

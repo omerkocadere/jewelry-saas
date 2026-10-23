@@ -23,6 +23,7 @@ public sealed record LineAttributes(
 );
 
 /// <summary>A line as it arrives — typed in the panel, or read from the web shop.</summary>
+/// <param name="MarkUpdated">The shop says this piece changed — "Güncellendi", on an edit; a mark once set stays.</param>
 public sealed record OrderLineDraft(
     int? CatalogProductId,
     string? ExternalProductId,
@@ -33,7 +34,8 @@ public sealed record OrderLineDraft(
     LineAttributes Attributes,
     bool FontByImage = false,
     string? ExternalLineId = null,
-    IReadOnlyList<LineOption>? ExtraOptions = null
+    IReadOnlyList<LineOption>? ExtraOptions = null,
+    bool MarkUpdated = false
 );
 
 /// <summary>One piece of an order: which product, how many, and what to write on it.</summary>
@@ -88,6 +90,15 @@ public sealed class TrackedOrderLine : BaseEntity<int>
 
     public int? ProductionStageId { get; private set; }
 
+    /// <summary>
+    /// When the shop said this piece changed after the order was taken — "Güncellendi". Never cleared: the workshop sees
+    /// that the piece is not as first written.
+    /// </summary>
+    public DateTimeOffset? MarkedUpdatedAt { get; private set; }
+
+    /// <summary>When the piece entered its stage — "P18" is the punta of the 18th. Null with no stage.</summary>
+    public DateTimeOffset? StageSetAt { get; private set; }
+
     public List<LineOption> ExtraOptions { get; private set; } = [];
 
     /// <summary>
@@ -129,5 +140,46 @@ public sealed class TrackedOrderLine : BaseEntity<int>
         SearchKey = OrderSearchText.Compact(Personalization);
     }
 
-    internal void SetStage(int? stageId) => ProductionStageId = stageId;
+    /// <summary>
+    /// The same piece going out again — a resend after a return: its product, values and options as they are, without
+    /// the catalogue's check a typed piece goes through, and with no stage: it starts its own way through the workshop.
+    /// </summary>
+    internal static TrackedOrderLine CopyOf(TrackedOrderLine line) =>
+        From(
+            new OrderLineDraft(
+                line.CatalogProductId,
+                line.ExternalProductId,
+                line.ProductName,
+                line.ImageId,
+                line.Quantity,
+                line.UnitPrice,
+                new LineAttributes(
+                    line.Personalization,
+                    line.Figure,
+                    line.ChainType,
+                    line.Size,
+                    line.Plating,
+                    line.StoneStyle,
+                    line.DesignTemplate
+                ),
+                line.FontByImage,
+                ExternalLineId: null,
+                line.ExtraOptions
+            )
+        );
+
+    /// <summary>Marks the piece updated; true only the first time — a mark once set stays as it was.</summary>
+    internal bool MarkUpdated(DateTimeOffset now)
+    {
+        if (MarkedUpdatedAt is not null)
+            return false;
+        MarkedUpdatedAt = now;
+        return true;
+    }
+
+    internal void SetStage(int? stageId, DateTimeOffset now)
+    {
+        ProductionStageId = stageId;
+        StageSetAt = stageId is null ? null : now;
+    }
 }

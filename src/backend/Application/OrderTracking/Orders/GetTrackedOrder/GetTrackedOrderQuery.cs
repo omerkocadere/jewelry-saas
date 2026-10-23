@@ -41,6 +41,7 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             order.Carrier,
             order.ShippedAt,
             order.DeliveredAt,
+            order.ReturnedAt,
             order.CancelledAt,
             [
                 .. order
@@ -59,7 +60,18 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .Events.OrderByDescending(e => e.At)
                     .ThenByDescending(e => e.Id)
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
-            ]
+            ],
+            await CustomerHistory.ReturnsAsync(context, order.CustomerKey, order.Id, cancellationToken),
+            await CustomerHistory.OtherOrdersAsync(context, order.CustomerKey, order.Id, cancellationToken),
+            await context
+                .TrackedOrders.Where(o => o.Id == order.SourceOrderId)
+                .Select(o => new OrderLinkDto(o.Id, o.Number, o.Kind, o.Status))
+                .FirstOrDefaultAsync(cancellationToken),
+            await context
+                .TrackedOrders.Where(o => o.SourceOrderId == order.Id)
+                .OrderBy(o => o.Id)
+                .Select(o => new OrderLinkDto(o.Id, o.Number, o.Kind, o.Status))
+                .ToListAsync(cancellationToken)
         );
     }
 }

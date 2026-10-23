@@ -1,5 +1,5 @@
 import { Component, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
-import { form, maxLength } from '@angular/forms/signals';
+import { disabled, form, maxLength } from '@angular/forms/signals';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -186,6 +186,31 @@ export class OrderCallDialog {
             [label]="t('orderTracking.field.deliveredOn')"
           />
         </div>
+        <!-- A parcel that came back was not delivered: either day locks the other while it is set. -->
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <p-datepicker
+              #returnedOn
+              inputId="ot-returned-on"
+              [formField]="shipmentForm.returnedOn"
+              [minDate]="shipmentForm.shippedOn().value()"
+              [maxDate]="today"
+              [showIcon]="true"
+              [showClear]="true"
+              [showButtonBar]="true"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="returnedOn" [days]="[0, -1, -2]" />
+              </ng-template>
+            </p-datepicker>
+            <label for="ot-returned-on">{{ t('orderTracking.field.returnedOn') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="shipmentForm.returnedOn"
+            [label]="t('orderTracking.field.returnedOn')"
+          />
+        </div>
         <app-field-error [field]="shipmentForm" />
       </form>
     </app-dialog>
@@ -214,6 +239,7 @@ export class OrderShipmentDialog {
         trackingNumber: order.order.trackingNumber ?? '',
         shippedOn: order.shippedAt ? parseISO(order.shippedAt) : (null as Date | null),
         deliveredOn: order.deliveredAt ? parseISO(order.deliveredAt) : (null as Date | null),
+        returnedOn: order.returnedAt ? parseISO(order.returnedAt) : (null as Date | null),
       };
     },
   });
@@ -223,6 +249,8 @@ export class OrderShipmentDialog {
     (path) => {
       maxLength(path.carrier, 100);
       maxLength(path.trackingNumber, 100);
+      disabled(path.deliveredOn, { when: ({ valueOf }) => valueOf(path.returnedOn) !== null });
+      disabled(path.returnedOn, { when: ({ valueOf }) => valueOf(path.deliveredOn) !== null });
     },
     {
       submission: {
@@ -238,6 +266,7 @@ export class OrderShipmentDialog {
                 trackingNumber: text(d.trackingNumber),
                 shippedOn: formatDay(d.shippedOn) ?? null,
                 deliveredOn: formatDay(d.deliveredOn) ?? null,
+                returnedOn: formatDay(d.returnedOn) ?? null,
               },
               o,
             ),

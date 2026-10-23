@@ -38,6 +38,40 @@
             <span>{{ t('orderTracking.call.add') }}</span>
           }
         </button>
+        @if (d.order.status === 'Returned' && !resent()) {
+          <!-- The parcel came back and the customer wants it after all: a new order, a new parcel. -->
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [text]="true"
+            [iconOnly]="mobile"
+            [attr.aria-label]="t('orderTracking.detail.resend')"
+            (click)="resend()"
+          >
+            <i class="pi pi-replay" aria-hidden="true"></i>
+            @if (!mobile) {
+              <span>{{ t('orderTracking.detail.resend') }}</span>
+            }
+          </button>
+        }
+        @if (d.order.status === 'Delivered') {
+          <!-- A delivered piece back for repair: the entry form, filled from this order, saves a new one. -->
+          <a
+            pButton
+            severity="secondary"
+            [text]="true"
+            [iconOnly]="mobile"
+            routerLink="/order-tracking/new"
+            [queryParams]="{ repairOf: d.order.id }"
+            [attr.aria-label]="t('orderTracking.detail.repair')"
+          >
+            <i class="pi pi-wrench" aria-hidden="true"></i>
+            @if (!mobile) {
+              <span>{{ t('orderTracking.detail.repair') }}</span>
+            }
+          </a>
+        }
         @if (open) {
           @if (d.isManual) {
             <a
@@ -91,8 +125,8 @@
               [severity]="statusSeverity(o.status)"
             />
             <p-tag [value]="t('orderTracking.channel.' + o.channel)" severity="secondary" />
-            @if (o.kind === 'ResendAfterReturn') {
-              <p-tag [value]="t('orderTracking.kind.ResendAfterReturn')" severity="warn" />
+            @if (o.kind !== 'NewSale') {
+              <p-tag [value]="t('orderTracking.kind.' + o.kind)" severity="warn" />
             }
             @if (o.isUrgent) {
               <p-tag
@@ -108,6 +142,54 @@
             }
           </div>
 
+          <!-- The orders this one is tied to: the one it was made from, and those made from it. -->
+          @if (d.source || d.copies.length) {
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              @if (d.source; as source) {
+                <span>
+                  {{ t('orderTracking.detail.madeFrom.' + o.kind) }}
+                  <button
+                    type="button"
+                    class="text-primary cursor-pointer font-medium hover:underline"
+                    (click)="orderId.set(source.id)"
+                  >
+                    #{{ source.number }}
+                  </button>
+                </span>
+              }
+              @for (copy of d.copies; track copy.id) {
+                <span>
+                  {{ t('orderTracking.detail.copy.' + copy.kind) }}
+                  <button
+                    type="button"
+                    class="text-primary cursor-pointer font-medium hover:underline"
+                    (click)="orderId.set(copy.id)"
+                  >
+                    #{{ copy.number }}
+                  </button>
+                </span>
+              }
+            </div>
+          }
+
+          <!-- An earlier order of this customer came back: ask for the money before sending (Ünal Bey). -->
+          @if (d.customerReturnCount > 0) {
+            <p-message severity="warn" class="w-full">
+              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{{
+                  t('orderTracking.detail.returnWarning', { count: d.customerReturnCount })
+                }}</span>
+                <button
+                  type="button"
+                  class="cursor-pointer font-medium underline"
+                  (click)="customerPicked.emit(o.customerKey)"
+                >
+                  {{ t('orderTracking.detail.customerOrders') }}
+                </button>
+              </span>
+            </p-message>
+          }
+
           <!-- Every field in its own place on every order: a value the order lacks reads "—" rather
                than leave a gap the next fields slide into, so a date typed in never moves the phone. -->
           <dl class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
@@ -115,10 +197,15 @@
               <dt class="text-muted-color">{{ t('orderTracking.field.customer') }}</dt>
               <dd class="font-medium">
                 {{ o.customerName }}
-                @if (o.customerOrderCount > 1) {
-                  <span class="text-muted-color ms-1 font-normal">{{
-                    t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
-                  }}</span>
+                @if (o.customerOrderCount > 1 && o.customerKey) {
+                  <!-- The customer's other orders, in the list behind the drawer. -->
+                  <button
+                    type="button"
+                    class="text-primary ms-1 cursor-pointer font-normal hover:underline"
+                    (click)="customerPicked.emit(o.customerKey)"
+                  >
+                    {{ t('orderTracking.detail.orderCount', { count: o.customerOrderCount }) }}
+                  </button>
                 }
               </dd>
             </div>
@@ -158,14 +245,16 @@
                 }
               </dd>
             </div>
-            <div>
-              <dt class="text-muted-color">{{ t('orderTracking.field.paymentMethod') }}</dt>
+            <!-- A WhatsApp order's payment is changed here, where it is read; a web order's is the web shop's. -->
+            <div class="sm:col-span-2">
+              <dt class="text-muted-color">{{ t('orderTracking.field.payment') }}</dt>
               <dd>
-                @if (o.paymentMethod) {
-                  {{ t('orderTracking.payment.' + o.paymentMethod) }}
-                } @else {
-                  <span class="text-muted-color">—</span>
-                }
+                <app-order-payment-panel
+                  [order]="o"
+                  [editable]="d.isManual"
+                  [busy]="loading()"
+                  (saved)="saved()"
+                />
               </dd>
             </div>
             <div class="sm:col-span-2">
@@ -188,6 +277,12 @@
                   }
                 } @else {
                   <span class="text-muted-color">—</span>
+                }
+                @if (d.returnedAt) {
+                  <span class="text-accent-warn block"
+                    >{{ t('orderTracking.field.returnedOn') }}:
+                    {{ d.returnedAt | date: 'dd.MM.yyyy' }}</span
+                  >
                 }
               </dd>
             </div>
@@ -223,6 +318,7 @@
         <!-- ── Every note in one place, each named: the shop's two and the customer's two ── -->
         <app-order-notes-panel
           [detail]="d"
+          [choices]="noteChoices()"
           [busy]="loading()"
           [(saving)]="termsSaving"
           (saved)="saved()"
@@ -277,6 +373,19 @@
                       </dd>
                     }
                   </dl>
+                  @if (line.markedUpdatedAt) {
+                    <!-- "Güncellendi": the piece changed after the order was taken. -->
+                    <span class="inline-flex items-center gap-1.5">
+                      <p-tag
+                        [value]="t('orderTracking.field.markUpdated')"
+                        severity="info"
+                        icon="pi pi-pencil"
+                      />
+                      <span class="text-muted-color text-sm tabular-nums">{{
+                        line.markedUpdatedAt | date: 'dd.MM.yyyy'
+                      }}</span>
+                    </span>
+                  }
                   @if (o.status === 'Open') {
                     <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
                     <p-select
@@ -291,10 +400,21 @@
                       [disabled]="movingLine() === line.id"
                       class="w-full sm:w-72"
                     />
+                    @if (line.stageSetAt) {
+                      <!-- "P18" is the punta of the 18th: the day the piece entered its stage. -->
+                      <span class="text-muted-color text-sm">{{
+                        t('orderTracking.detail.stageSince', {
+                          day: line.stageSetAt | date: 'dd.MM.yyyy',
+                        })
+                      }}</span>
+                    }
                   } @else if (line.stageName) {
                     <span class="text-sm"
-                      >{{ t('orderTracking.field.stage') }}: {{ line.stageName }}</span
-                    >
+                      >{{ t('orderTracking.field.stage') }}: {{ line.stageName }}
+                      @if (line.stageSetAt) {
+                        · {{ line.stageSetAt | date: 'dd.MM' }}
+                      }
+                    </span>
                   }
                 </div>
               </li>

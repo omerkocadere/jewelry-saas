@@ -2734,8 +2734,26 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.PrimitiveCollection<string>("OrderNoteChoices")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
+
                     b.Property<DateTimeOffset?>("OrdersCheckedUntil")
                         .HasColumnType("datetimeoffset");
+
+                    b.PrimitiveCollection<string>("PaymentNoteChoices")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
+
+                    b.PrimitiveCollection<string>("PlatingChoices")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
 
                     b.Property<int>("RereadRequests")
                         .HasColumnType("int");
@@ -2809,6 +2827,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateOnly?>("CallBackOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2832,6 +2853,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
+
+                    b.Property<string>("CustomerKey")
+                        .IsRequired()
+                        .HasMaxLength(231)
+                        .HasColumnType("nvarchar(231)");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
@@ -2906,6 +2932,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int?>("PaymentStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2917,12 +2946,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(61)")
                         .UseCollation("Latin1_General_100_BIN2");
 
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset?>("ShippedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<decimal>("ShippingFee")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("SourceOrderId")
+                        .HasColumnType("int");
 
                     b.Property<DateOnly?>("SpecialShipDate")
                         .HasColumnType("date");
@@ -2947,12 +2982,21 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SourceOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TrackedOrders_SourceOrderId_Resend")
+                        .HasFilter("[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND [Status] <> 4");
+
+                    b.HasIndex("TenantId", "CustomerKey");
+
                     b.HasIndex("TenantId", "ExternalOrderId")
                         .IsUnique()
                         .HasFilter("[ExternalOrderId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "SourceOrderId");
 
                     b.HasIndex("TenantId", "Status", "OrderedAt");
 
@@ -3090,6 +3134,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTimeOffset?>("MarkedUpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Personalization")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3118,6 +3165,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<string>("Size")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("StageSetAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("StoneStyle")
                         .HasMaxLength(200)
@@ -6012,6 +6062,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("KindId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrder", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SourceOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderCall", b =>

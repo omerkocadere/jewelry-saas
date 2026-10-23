@@ -9,11 +9,19 @@ import type { CatalogFulfilment } from './catalogFulfilment';
 import type { ExportFormat } from './exportFormat';
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
+import type { OrderPaymentMethod } from './orderPaymentMethod';
+import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { OrderSearchScope } from './orderSearchScope';
 import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export type ExportTrackedOrdersParams = {
   Statuses?: TrackedOrderStatus[];
+  From?: string;
+  To?: string;
+  CallBackDue?: boolean;
+  CustomerKey?: string;
+  PaymentMethod?: OrderPaymentMethod;
+  PaymentStatus?: OrderPaymentStatus;
   Channel?: OrderChannel;
   Kind?: OrderKind;
   ProductKindId?: number;
@@ -23,6 +31,7 @@ export type ExportTrackedOrdersParams = {
   SearchIn?: OrderSearchScope;
   StageId?: number;
   WithoutStage?: boolean;
+  UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
   City?: string;
   District?: string;
