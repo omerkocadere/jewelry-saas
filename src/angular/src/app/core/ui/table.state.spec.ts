@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { createEnvironmentInjector, DestroyRef, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +95,9 @@ describe('TableState.watchTyping', () => {
     const filters = signal({ search: '', status: null as string | null });
     const host = document.createElement('div');
     const box = host.appendChild(document.createElement('input'));
-    table.watchTyping(host);
+    // The panel's own lifetime, apart from the state's — as a filter panel inside an `@if` has.
+    const panel = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    table.watchTyping(host, panel.get(DestroyRef));
     table.connectSource({
       criteria: filters,
       params: (f, page) => ({ ...page, ...f }),
@@ -103,7 +105,7 @@ describe('TableState.watchTyping', () => {
     });
     await vi.advanceTimersByTimeAsync(600);
     TestBed.tick();
-    return { table, filters, box };
+    return { table, filters, box, panel };
   }
 
   const typeInto = (box: HTMLElement) =>
@@ -157,6 +159,29 @@ describe('TableState.watchTyping', () => {
 
     await after(500);
     expect(table.appliedCriteria()).toEqual({ status: '5' });
+  });
+
+  it('does not hold up a later pick for a keystroke that changed nothing', async () => {
+    const { table, filters, box } = await connect();
+
+    // Backspace in an empty box: a key that edits, and no change follows it.
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    await after(2000);
+    filters.set({ search: '', status: 'READY' });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+
+  it('stops listening when the panel goes, though the state stays', async () => {
+    const { table, filters, box, panel } = await connect();
+
+    panel.destroy();
+    typeInto(box);
+    filters.set({ search: 'ba', status: null });
+    await after(0);
+
+    expect(table.appliedCriteria()).toEqual({ search: 'ba' });
   });
 
   it('takes a switch as a pick: its input event is a plain Event, not an edit', async () => {

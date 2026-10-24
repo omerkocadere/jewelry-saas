@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -9,8 +10,12 @@ namespace KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
 /// </summary>
 public sealed record ResendTrackedOrderCommand(int SourceId) : ICommand<int>, ITenantScoped;
 
-internal sealed class ResendTrackedOrderCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<ResendTrackedOrderCommand, int>
+internal sealed class ResendTrackedOrderCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IOrderArrivalBus arrivals,
+    TimeProvider timeProvider
+) : ICommandHandler<ResendTrackedOrderCommand, int>
 {
     public async Task<Result<int>> Handle(ResendTrackedOrderCommand request, CancellationToken cancellationToken)
     {
@@ -45,6 +50,9 @@ internal sealed class ResendTrackedOrderCommandHandler(IApplicationDbContext con
                 return Result.Failure<int>(OrderTrackingErrors.AlreadyResent);
             throw;
         }
+
+        // A new order on the panel, as one typed in the form: the colleagues' lists ask again.
+        arrivals.Publish(source.TenantId, new OrderArrival(copy.Value.Id, currentUser.UserId));
         return copy.Value.Id;
     }
 

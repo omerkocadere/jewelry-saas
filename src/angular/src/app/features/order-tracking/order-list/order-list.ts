@@ -49,7 +49,7 @@ import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { format } from 'date-fns';
-import { auditTime, lastValueFrom } from 'rxjs';
+import { auditTime, lastValueFrom, merge } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -394,8 +394,9 @@ export class OrderList {
     });
 
     // A new order: the list is asked again — from the top on a phone, where new orders are. An import publishes
-    // hundreds at once; the burst is one refresh, a second after it starts.
-    this.arrivals.arrived$
+    // hundreds at once; the burst is one refresh, a second after it starts. The stream coming back after a gap asks
+    // too: the orders that arrived meanwhile were announced to nobody.
+    merge(this.arrivals.arrived$, this.arrivals.resynced$)
       .pipe(auditTime(ARRIVAL_REFRESH_MS), takeUntilDestroyed())
       .subscribe(() => this.orders.refresh());
   }
@@ -596,8 +597,9 @@ export class OrderList {
   // ── tick pieces, set one stage ───────────────────────────────────────────
 
   /**
-   * The pieces ticked — let go of when the question changes (a filter, the search); kept through the phone's next page
-   * and a refresh for a new order, for as long as their piece is listed.
+   * The pieces ticked — let go of when the question changes (a filter, the search); kept through the phone's next page,
+   * the desk's paging and a refresh for a new order (`keepTicks`). The desk's header box ticks its page and leaves the
+   * other pages' ticks alone (`selectionPageOnly`).
    */
   protected readonly selected = linkedSignal<
     { criteria: unknown; orders: readonly TrackedOrderListItemDto[] },

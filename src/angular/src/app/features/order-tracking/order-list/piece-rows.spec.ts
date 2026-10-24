@@ -25,16 +25,17 @@ describe('pieceRows', () => {
 });
 
 describe('keepTicks', () => {
-  // The phone's next page and a refresh for a new order bring new objects: a tick stays while its piece is listed.
-  it('keeps the ticks whose piece is still listed, on the fresh rows, and lets go of the rest', () => {
+  // A refresh restarts the phone's list at page one, and the desk shows one page: a tick off screen stays.
+  it('keeps every tick, the ones on screen on the fresh rows', () => {
     const before = pieceRows([order(7, [71, 72]), order(8, [81])]);
     const ticked = [before[1], before[2]];
     const after = [order(7, [71, 72]), order(9, [91])];
 
     const kept = keepTicks(ticked, after);
 
-    expect(kept.map((row) => row.line.id)).toEqual([72]);
+    expect(kept.map((row) => row.line.id)).toEqual([72, 81]);
     expect(kept[0].order).toBe(after[0]);
+    expect(kept[1]).toBe(before[2]);
   });
 });
 

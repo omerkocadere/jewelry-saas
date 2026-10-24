@@ -3723,6 +3723,8 @@
   "orderTracking.entry.pieces": "Ürünler",
   "orderTracking.entry.addPiece": "Ürün ekle",
   "orderTracking.entry.changeProduct": "Ürünü değiştir",
+  "orderTracking.entry.notInCatalog.kept": "Katalogda yok: ürünü değiştirmezseniz olduğu gibi kalır",
+  "orderTracking.entry.notInCatalog.pick": "Katalogda yok: göndermek için ürünü seçin",
   "orderTracking.entry.removePiece": "Ürünü çıkar",
   "orderTracking.entry.order": "Sipariş bilgileri",
   "orderTracking.entry.save": "Kaydet",

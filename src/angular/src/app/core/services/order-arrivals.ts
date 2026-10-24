@@ -56,6 +56,12 @@ export class OrderArrivals {
   /** Every new order, for a page that shows orders to refresh what it shows. */
   readonly arrived$ = new Subject<OrderArrival>();
 
+  /**
+   * The stream came back — after a locked phone, a dropped network: an order that arrived meanwhile was announced to
+   * nobody, so a page that shows orders asks again.
+   */
+  readonly resynced$ = inject(NotificationManager).streamResynced$;
+
   /** The sound is on in this browser. */
   readonly soundOn = signal(this.storage.get(SOUND_KEY) === '1');
 

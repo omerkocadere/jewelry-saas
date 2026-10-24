@@ -3,6 +3,7 @@ import {
   booleanAttribute,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -113,7 +114,10 @@ export class FilterPanel {
 
   constructor() {
     // The boxes this panel holds are the ones typed into: the table waits out a keystroke, not a pick.
-    this.tableState.watchTyping(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    this.tableState.watchTyping(
+      inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+      inject(DestroyRef),
+    );
   }
 
   protected onRefreshClick(e: Event): void {

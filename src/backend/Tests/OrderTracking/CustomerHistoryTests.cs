@@ -3,6 +3,7 @@ using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
+using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -35,7 +36,13 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         return product;
     }
 
-    private async Task<int> EnterAsync(FakeCurrentUser shop, string name, string phone, string address = "Çınarlı mah.")
+    private async Task<int> EnterAsync(
+        FakeCurrentUser shop,
+        string name,
+        string phone,
+        string address = "Çınarlı mah.",
+        DateTimeOffset? orderedAt = null
+    )
     {
         await using var write = fixture.CreateContext(shop);
         var product = await write.OrderCatalogProducts.FirstAsync();
@@ -48,6 +55,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         ).Handle(
             new CreateTrackedOrderCommand
             {
+                OrderedAt = orderedAt,
                 CustomerName = name,
                 Phone = phone,
                 City = "Kocaeli",
@@ -184,6 +192,56 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             CancellationToken.None
         );
         Assert.Equal(2, byName.Value.OrderCount);
+    }
+
+    /// <summary>
+    /// An order typed today from last week's chat is not the customer's latest: the address picked up is the one of the
+    /// order placed last, the date the list sorts by.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACustomersLatestAddress_IsTheLastOrdered_NotTheLastTyped()
+    {
+        var shop = await ShopAsync();
+        await EnterAsync(shop, "Gönül Polat", "0537 777 00 11", "Yeni adres");
+        await EnterAsync(shop, "Gönül Polat", "0537 777 00 11", "Eski adres", Now.AddDays(-7));
+
+        await using var read = fixture.CreateContext(shop);
+        var page = await new GetOrderCustomersQueryHandler(read).Handle(
+            new GetOrderCustomersQuery(),
+            CancellationToken.None
+        );
+
+        var gonul = Assert.Single(page.Value.Items);
+        Assert.Equal("Yeni adres", gonul.AddressLine);
+        Assert.Equal(Now, gonul.LastOrderedAt);
+    }
+
+    /// <summary>
+    /// A cancelled sale was no purchase: the customer's second order becomes their first, and the next one typed is the
+    /// second — never two orders reading "2. sipariş".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACancelledSale_CountsNoOneAfterIt()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-2));
+        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-1));
+
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(first),
+                CancellationToken.None
+            );
+            Assert.True(cancelled.IsSuccess);
+        }
+        var third = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+
+        await using var read = fixture.CreateContext(shop);
+        var counts = await read.TrackedOrders.ToDictionaryAsync(o => o.Id, o => o.CustomerOrderCount);
+        Assert.Equal(1, counts[first]);
+        Assert.Equal(1, counts[second]);
+        Assert.Equal(2, counts[third]);
     }
 
     /// <summary>

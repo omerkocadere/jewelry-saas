@@ -5,11 +5,14 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>A piece of an order typed in the panel.</summary>
 /// <param name="Id">The line this one replaces when an order is edited — it keeps its production stage. Null for a new one.</param>
-/// <param name="CatalogProductId">The catalogue product — every piece is one of the web shop's products.</param>
+/// <param name="CatalogProductId">
+/// The catalogue product — every piece is one of the web shop's products. Null only for a piece of the order being
+/// edited that the catalogue never knew (a web order's, copied by a resend): it stays the product it is.
+/// </param>
 /// <param name="MarkUpdated">"Güncellendi" switched on for this piece as an order is edited; ignored on a new order.</param>
 public sealed record TrackedOrderLineRequest(
     int? Id,
-    int CatalogProductId,
+    int? CatalogProductId,
     int Quantity,
     decimal UnitPrice,
     string? Personalization,

@@ -18,15 +18,17 @@ export const pieceRows = (orders: readonly TrackedOrderListItemDto[]): PieceRow[
   orders.flatMap((order) => order.lines.map((line) => ({ order, line })));
 
 /**
- * The ticked pieces still listed after the list was read again — the phone's next page, a refresh for a new order — on
- * the fresh rows. A piece no longer listed lets its tick go.
+ * Every ticked piece after the list was read again — the phone's next page, a refresh for a new order, the desk's next
+ * page — the ones on screen on their fresh rows. A piece not on screen keeps its tick: a refresh restarts the phone's
+ * list at its first page and the desk shows one page, and sixty pieces ticked down the list must not quietly become
+ * twenty-five. The server passes over a piece no longer open and says how many.
  */
 export const keepTicks = (
   ticked: readonly PieceRow[],
   orders: readonly TrackedOrderListItemDto[],
 ): PieceRow[] => {
   const rows = new Map(pieceRows(orders).map((row) => [row.line.id, row]));
-  return ticked.flatMap((row) => rows.get(row.line.id) ?? []);
+  return ticked.map((row) => rows.get(row.line.id) ?? row);
 };
 
 /**

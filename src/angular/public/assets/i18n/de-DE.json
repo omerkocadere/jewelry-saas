@@ -3723,6 +3723,8 @@
   "orderTracking.entry.pieces": "Artikel",
   "orderTracking.entry.addPiece": "Artikel hinzufügen",
   "orderTracking.entry.changeProduct": "Produkt ändern",
+  "orderTracking.entry.notInCatalog.kept": "Nicht im Katalog: bleibt unverändert, solange Sie das Produkt nicht ändern",
+  "orderTracking.entry.notInCatalog.pick": "Nicht im Katalog: wählen Sie das Produkt, um es zu senden",
   "orderTracking.entry.removePiece": "Artikel entfernen",
   "orderTracking.entry.order": "Auftragsdetails",
   "orderTracking.entry.save": "Speichern",

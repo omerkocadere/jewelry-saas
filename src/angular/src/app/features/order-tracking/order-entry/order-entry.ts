@@ -66,7 +66,11 @@ import { ProductPicker } from './product-picker/product-picker';
 /** One piece as the form holds it: the product picked, and what to make it as. */
 interface LineDraft {
   id: number | null;
-  catalogProductId: number;
+  /**
+   * Null for a piece the catalogue never knew — a web order's, copied by a resend: saved again it stays the product it
+   * is; "Ürünü değiştir" gives it one.
+   */
+  catalogProductId: number | null;
   product: Pick<CatalogProductDto, 'name' | 'thumbnailUrl' | 'personalizationPrompt' | 'variants'>;
   quantity: number | null;
   unitPrice: number | null;
@@ -504,7 +508,8 @@ export class OrderEntry {
         this.draft.update((d) => ({
           ...d,
           lines: d.lines.map((l) => {
-            const product = products.get(l.catalogProductId);
+            const product =
+              l.catalogProductId === null ? undefined : products.get(l.catalogProductId);
             return product ? { ...l, product } : l;
           }),
         })),
@@ -650,6 +655,13 @@ export class OrderEntry {
     });
   }
 
+  /** What a piece with no catalogue product was made as — the values no list draws a box for. */
+  protected uncataloguedValues(line: LineDraft): string {
+    return [line.figure, line.size, line.chainType, line.stoneStyle, line.designTemplate]
+      .filter((value): value is string => !!value)
+      .join(' · ');
+  }
+
   protected removeLine(index: number): void {
     this.draft.update((d) => ({ ...d, lines: d.lines.filter((_, i) => i !== index) }));
   }
@@ -774,31 +786,30 @@ export class OrderEntry {
       shippingFee: detail.shippingFee,
       giftNote: detail.giftNote ?? '',
       note: o.note ?? '',
-      lines: o.lines
-        .filter((l) => l.catalogProductId !== null)
-        .map((l) => ({
-          id: l.id,
-          catalogProductId: l.catalogProductId!,
-          // The product as it was ordered; its values come with the setup's catalogue read on change.
-          product: {
-            name: l.productName,
-            thumbnailUrl: l.thumbnailUrl,
-            personalizationPrompt: null,
-            variants: [],
-          },
-          quantity: l.quantity,
-          unitPrice: l.unitPrice,
-          personalization: l.personalization ?? '',
-          figure: l.figure,
-          chainType: l.chainType,
-          size: l.size,
-          plating: l.plating ?? '',
-          stoneStyle: l.stoneStyle,
-          designTemplate: l.designTemplate,
-          fontByImage: l.fontByImage,
-          markUpdated: l.markedUpdatedAt !== null,
-          markedUpdatedAt: l.markedUpdatedAt,
-        })),
+      // Every piece, one the catalogue never knew too: a piece left out of the form would be deleted by the save.
+      lines: o.lines.map((l) => ({
+        id: l.id,
+        catalogProductId: l.catalogProductId,
+        // The product as it was ordered; its values come with the setup's catalogue read on change.
+        product: {
+          name: l.productName,
+          thumbnailUrl: l.thumbnailUrl,
+          personalizationPrompt: null,
+          variants: [],
+        },
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        personalization: l.personalization ?? '',
+        figure: l.figure,
+        chainType: l.chainType,
+        size: l.size,
+        plating: l.plating ?? '',
+        stoneStyle: l.stoneStyle,
+        designTemplate: l.designTemplate,
+        fontByImage: l.fontByImage,
+        markUpdated: l.markedUpdatedAt !== null,
+        markedUpdatedAt: l.markedUpdatedAt,
+      })),
     };
   }
 }

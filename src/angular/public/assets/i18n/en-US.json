@@ -3723,6 +3723,8 @@
   "orderTracking.entry.pieces": "Items",
   "orderTracking.entry.addPiece": "Add an item",
   "orderTracking.entry.changeProduct": "Change product",
+  "orderTracking.entry.notInCatalog.kept": "Not in the catalogue: it stays as it is unless you change the product",
+  "orderTracking.entry.notInCatalog.pick": "Not in the catalogue: pick the product to send it",
   "orderTracking.entry.removePiece": "Remove item",
   "orderTracking.entry.order": "Order details",
   "orderTracking.entry.save": "Save",

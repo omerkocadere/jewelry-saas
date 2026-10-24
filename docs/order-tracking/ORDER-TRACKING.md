@@ -23,8 +23,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   queue and server (two workers) so AI renders never hold a web order up; a shop whose last turn is still
   waiting for a worker gets no second one. A turn (`OrderTrackingSync`) reads the catalogue when it is
   12 h old, when the owner asked for it, or when an order names a product it has not met, then every order
-  ikas changed since the last turn's start minus five minutes. The checkpoint moves only when the whole
+  ikas changed since the last turn's start minus five minutes. A catalogue read that fails ends the turn before
+  any order is taken in — an order for a product not yet read would keep no link to it (no kind, no group).
+  The checkpoint moves only when the whole
   turn is saved, and only if no re-read was asked for meanwhile (`OrderTrackingSettings.RereadRequests`).
+- **A web order's status is its parcel's** (`IkasOrderTranslator.StatusOf`). Refunded, a refund asked for or
+  accepted, or undeliverable is Returned; cancelled (or a cancel asked for) is Cancelled. A **partial** refund or
+  cancel decides nothing: the order goes on with the pieces left — the closed line is left out — and reads where
+  its parcel is, so "resend" never copies the pieces the customer kept.
 - **What the owner asks for is kept in the settings, not handed to a job**: "sync now" sets `CatalogAsked`,
   a changed variant mapping or import date calls `RereadOrders` (every order since `ImportFrom` again), and
   then a turn is queued. A turn that finds the shop busy leaves; the next one, at most two minutes on, does
@@ -46,7 +52,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   shop, rides the bell's own stream (`GET /api/Notifications/stream`) as `order-arrived` events — the endpoint
   subscribes a shop user to both buses and merges them (`ServerSentEventStream.Merge`), so a tab holds one long-lived
   request, not two. The `OrderArrivals` service (`core/services`) listens to `NotificationManager.orderArrivals$`, so
-  it opens, closes and reconnects with the bell. No notification row is written — a few hundred orders a week would
+  it opens, closes and reconnects with the bell. An order announced while a tab's stream was down (a locked phone,
+  a dropped network) reached nobody, so the list asks again when the stream comes back (`OrderArrivals.resynced$`).
+  A resend announces itself like a typed order. No notification row is written — a few hundred orders a week would
   drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
 - **The sync spends the shop's ikas call budget** with the Pazar Yeri screens — one app, one budget
   (`IkasShopReader` goes through `IkasAdminApi`, see [IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)).
@@ -117,7 +125,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   resend aside: the handler checks, and a filtered unique index (`[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND
   [Status] <> 4`) refuses the second row of a race. "Tamir / bakım gönder" on a delivered order opens the entry form filled from it (`?repairOf=`), free,
   the note saying what is to be done (required); saved, it is kind `Repair` with its source — its pieces go
-  through the typed-line check like any typed order's. Neither raises the customer's order count. The kind is set
+  through the typed-line check like any typed order's. A resent piece keeps the web shop's extra options through
+  an edit, and a web piece the catalogue never knew (`CatalogProductId` null) stays on the resend as the product it
+  is: the edit form shows it and sends it back with a null product, which only an existing such line may do — a new
+  order or a repair must pick a product for it. Neither raises the customer's order count. The kind is set
   once, where the order is made (`TrackedOrder.Enter` with `repairOf`, `ResendOf`, `Import`); `OrderTerms` carries
   none. The entity owns both rules (`CanResend`, `CanRepair`), and the drawer offers the two actions by the
   server's `CanResend` / `CanRepair`, never by its own reading of the status. The drawer links each order to its
@@ -133,7 +144,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the line ids the screen ticked, one history step per order; only an open order's pieces move — a cancelled order's,
   or one whose parcel has left, are passed over and counted, never a reason to refuse the rest. The drawer's one
   piece (`TrackedOrder.SetLineStage`) is held to the same rule and refused with `NotOpen`. A phone ticks through
-  "Seç"; the ticks survive the next page and a refresh, and go when the filters change.
+  "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
+  the table's `selectionPageOnly`) — and go when the filters change.
 - **The list's other filters**: the order day (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the shop's days), "Kargo durumu", "Ödeme yöntemi" and "Ödeme durumu", "Aranacaklar" (the latest call's
   call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (a piece filter), and
@@ -144,13 +156,15 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   customer's WhatsApp new sales; a web order's is ikas's own. An earlier return of the same customer, either
   channel, is warned of in the drawer and in the entry form (`GetCustomerHistoryQuery`, by the name and phone typed —
   a customer whose only order came from the web shop included), where a returning customer is picked from
-  "Kayıtlı müşteri ara" and fills the form. "WhatsApp müşterileri" lists them, newest first.
+  "Kayıtlı müşteri ara" and fills the form. "WhatsApp müşterileri" lists them, newest first, each with the name,
+  phone and address of the order they placed last — by order date, not by when it was typed.
 - **Each order holds its own copy of the customer, so a name or phone edited on one order is a customer question**
   (`UpdateTrackedOrderCommand.CustomerChange`). The same key spelt otherwise ("Ahmet ornek" → "Ahmet Örnek") is set
   right on the customer's other WhatsApp orders unasked. Another key, when the customer has other WhatsApp orders,
   must say which it is — `Correction` (all of them follow) or `AnotherCustomer` (this order alone) — or the save is
   refused (`CustomerChangeUnstated`). Whenever the key changes, "N. sipariş" is counted again by order date
-  (`CustomerHistory.Recount`) for every customer the order joins or leaves. The address stays each order's own, and a web order is never touched.
+  (`CustomerHistory.Recount`) for every customer the order joins or leaves — and for the customer of a new sale
+  that is cancelled, which was no purchase. The address stays each order's own, and a web order is never touched.
 - **"Güncellendi" is on a piece and never goes** (`TrackedOrderLine.MarkedUpdatedAt`): the edit form's switch per
   piece marks it as the order is saved, with a history step of its own; an edit with the switch off keeps the
   mark, and the switch shows it on and locked.

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
@@ -17,6 +18,16 @@ internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext con
         var cancelled = order.Cancel(timeProvider.GetUtcNow());
         if (cancelled.IsFailure)
             return cancelled;
+
+        // A cancelled sale was no purchase: the customer's later orders count without it, and the next one typed takes
+        // the number after them.
+        if (order.Kind == OrderKind.NewSale)
+        {
+            var others = await CustomerHistory
+                .WhatsAppOrdersOf(context, order.CustomerKey, order.Id)
+                .ToListAsync(cancellationToken);
+            CustomerHistory.Recount([order, .. others]);
+        }
 
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();

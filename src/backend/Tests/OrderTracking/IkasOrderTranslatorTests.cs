@@ -146,6 +146,39 @@ public class IkasOrderTranslatorTests
         Assert.Equal(["l-1"], translated.Lines.Select(l => l.ExternalLineId));
     }
 
+    /// <summary>
+    /// One piece of two refunded after delivery: the order was delivered and goes on with the piece kept — not a return
+    /// whose "resend" would copy the piece the customer kept.
+    /// </summary>
+    [Fact]
+    public void APartialRefund_LeavesTheOrderWhereItsParcelIs_WithThePieceKept()
+    {
+        var translated = Translate(
+            Order(
+                status: "PARTIALLY_REFUNDED",
+                packageStatus: "PARTIALLY_REFUNDED",
+                tracking: "815962074690",
+                deliveredAt: new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero),
+                lines: [Line("l-1", "REFUNDED"), Line("l-2", "DELIVERED")]
+            )
+        );
+
+        Assert.Equal(TrackedOrderStatus.Delivered, translated.Status);
+        Assert.Equal(["l-2"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
+    /// <summary>One piece of two cancelled before it left: the other is still to be made.</summary>
+    [Fact]
+    public void APartialCancel_LeavesTheOrderOpen_WithThePieceLeft()
+    {
+        var translated = Translate(
+            Order(packageStatus: "PARTIALLY_CANCELLED", lines: [Line("l-1", "CANCELLED"), Line("l-2")])
+        );
+
+        Assert.Equal(TrackedOrderStatus.Open, translated.Status);
+        Assert.Equal(["l-2"], translated.Lines.Select(l => l.ExternalLineId));
+    }
+
     [Theory]
     [InlineData("CREATED", "READY_FOR_SHIPMENT", null, TrackedOrderStatus.Open)]
     [InlineData("CREATED", "UNFULFILLED", null, TrackedOrderStatus.Open)]

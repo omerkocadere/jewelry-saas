@@ -196,13 +196,18 @@ public sealed class OrderTrackingSync(
 
         var catalogIds = await CatalogIdsAsync(tenantId, cancellationToken);
 
-        // An order for a product the catalogue has not met yet: the product was added in ikas since the last read.
+        // An order for a product the catalogue has not met yet: the product was added in ikas since the last read. A read
+        // that fails ends the turn before the checkpoint moves — taken in now, the piece would keep no link to its product
+        // (no kind, no group) until ikas happened to change the order again.
         if (
             !catalogRead
             && read.Value.SelectMany(o => o.Lines).Any(l => l.ProductId is { } id && !catalogIds.ContainsKey(id))
-            && await SyncCatalogAsync(tenantId, credentials, settings, cancellationToken)
         )
+        {
+            if (!await SyncCatalogAsync(tenantId, credentials, settings, cancellationToken))
+                return;
             catalogIds = await CatalogIdsAsync(tenantId, cancellationToken);
+        }
 
         var fields = await context
             .VariantFieldMappings.IgnoreQueryFilters([QueryFilters.Tenant])

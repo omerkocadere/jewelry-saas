@@ -2,6 +2,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -26,22 +27,32 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         public void Unsubscribe(int tenantId, System.Threading.Channels.ChannelReader<OrderArrival> reader) =>
             throw new NotSupportedException();
 
-        public void Publish(int tenantId, OrderArrival arrival) { }
+        public List<OrderArrival> Published { get; } = [];
+
+        public void Publish(int tenantId, OrderArrival arrival) => Published.Add(arrival);
     }
 
+    private static ResendTrackedOrderCommandHandler Resend(
+        KuyumSmart.Application.Common.Interfaces.IApplicationDbContext context,
+        FakeCurrentUser shop,
+        Bus? bus = null
+    ) => new(context, shop, bus ?? new Bus(), new FixedTimeProvider(Now));
+
     private static TrackedOrder Order(int number, int? productId) =>
-        TrackedOrder.Enter(
-            number,
-            Now,
-            new OrderCustomer("Ümran Altuğ", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            OrderPaymentMethod.CashOnDelivery,
-            50m,
-            null,
-            [new OrderLineDraft(productId, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("Ü A"))],
-            1,
-            Now
-        ).Value;
+        TrackedOrder
+            .Enter(
+                number,
+                Now,
+                new OrderCustomer("Ümran Altuğ", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                OrderPaymentMethod.CashOnDelivery,
+                50m,
+                null,
+                [new OrderLineDraft(productId, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("Ü A"))],
+                1,
+                Now
+            )
+            .Value;
 
     /// <summary>A shop with one product and one order, the order brought to the given parcel state.</summary>
     private async Task<(FakeCurrentUser Shop, int OrderId, int ProductId)> ShopAsync(Func<TrackedOrder, Result>? state)
@@ -74,19 +85,15 @@ public class OrderCopiesTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var first = await new ResendTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new ResendTrackedOrderCommand(orderId),
-                CancellationToken.None
-            );
+            var first = await Resend(write, shop)
+                .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.True(first.IsSuccess);
         }
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var second = await new ResendTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new ResendTrackedOrderCommand(orderId),
-                CancellationToken.None
-            );
+            var second = await Resend(write, shop)
+                .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.Equal(OrderTrackingErrors.AlreadyResent, second.Error);
         }
 
@@ -163,7 +170,6 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         Assert.Equal(orderId, repair.SourceOrderId);
     }
 
-    /// <summary>A resend made by mistake and cancelled leaves the returned order free to be sent again.</summary>
     /// <summary>An order not returned is refused before a number is taken: the shop's numbers keep no gap.</summary>
     [RequiresDockerFact]
     public async Task AResendOfAnOrderNotReturned_TakesNoNumber()
@@ -172,10 +178,8 @@ public class OrderCopiesTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var result = await new ResendTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new ResendTrackedOrderCommand(orderId),
-                CancellationToken.None
-            );
+            var result = await Resend(write, shop)
+                .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.Equal(OrderTrackingErrors.NotReturned, result.Error);
         }
 
@@ -194,6 +198,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         return detail.Value.CanResend;
     }
 
+    /// <summary>A resend made by mistake and cancelled leaves the returned order free to be sent again.</summary>
     [RequiresDockerFact]
     public async Task ACancelledResend_FreesItsSource()
     {
@@ -203,10 +208,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         await using (var write = fixture.CreateContext(shop))
         {
             first = (
-                await new ResendTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                    new ResendTrackedOrderCommand(orderId),
-                    CancellationToken.None
-                )
+                await Resend(write, shop).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None)
             ).Value;
         }
         Assert.False(await OffersResendAsync(shop, orderId));
@@ -219,11 +221,185 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         Assert.True(await OffersResendAsync(shop, orderId));
 
         await using var again = fixture.CreateContext(shop);
-        var second = await new ResendTrackedOrderCommandHandler(again, new FixedTimeProvider(Now)).Handle(
-            new ResendTrackedOrderCommand(orderId),
+        var second = await Resend(again, shop).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
+
+        Assert.True(second.IsSuccess);
+    }
+
+    /// <summary>A resend is a new order on the panel, as one typed in the form: the colleagues' lists ask again.</summary>
+    [RequiresDockerFact]
+    public async Task AResend_IsAnnouncedAsANewOrder()
+    {
+        var (shop, orderId, _) = await ShopAsync(Returned);
+        var bus = new Bus();
+
+        await using var write = fixture.CreateContext(shop);
+        var copy = await Resend(write, shop, bus)
+            .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
+
+        var arrival = Assert.Single(bus.Published);
+        Assert.Equal(copy.Value, arrival.OrderId);
+        Assert.Equal(shop.UserId, arrival.EnteredBy);
+    }
+
+    /// <summary>
+    /// A returned web order sent again, then edited: a piece the catalogue never knew stays — it has no product to pick
+    /// again — and every piece keeps the web shop's options it came with.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEditedResendOfAWebOrder_KeepsEveryPieceAndItsOptions()
+    {
+        var shop = FakeCurrentUser.AShop();
+        int sourceId;
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var product = OrderCatalogProduct.FromChannel("p-1");
+            product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
+            db.OrderCatalogProducts.Add(product);
+            await db.SaveChangesAsync();
+
+            LineOption[] charm = [new() { Name = "1. CHARM", Value = "Nazar" }];
+            var source = TrackedOrder.Import(
+                901,
+                new ChannelOrder(
+                    "ikas-1",
+                    "4410",
+                    Now,
+                    new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+                    [
+                        new OrderLineDraft(
+                            product.Id,
+                            "p-1",
+                            "Harf Kolye",
+                            null,
+                            1,
+                            1000m,
+                            new LineAttributes("A Y"),
+                            ExternalLineId: "l-1",
+                            ExtraOptions: charm
+                        ),
+                        new OrderLineDraft(
+                            null,
+                            "p-gone",
+                            "Eski Bileklik",
+                            null,
+                            1,
+                            800m,
+                            new LineAttributes("M"),
+                            ExternalLineId: "l-2",
+                            ExtraOptions: charm
+                        ),
+                    ],
+                    60m,
+                    1860m,
+                    OrderPaymentMethod.CashOnDelivery,
+                    null,
+                    null,
+                    3,
+                    TrackedOrderStatus.Returned,
+                    new OrderShipment("DHL", "1", null, Now, null),
+                    null,
+                    Now
+                ),
+                Now
+            );
+            db.TrackedOrders.Add(source);
+            await db.SaveChangesAsync();
+            sourceId = source.Id;
+        }
+
+        int resendId;
+        await using (var write = fixture.CreateContext(shop))
+        {
+            resendId = (
+                await Resend(write, shop).Handle(new ResendTrackedOrderCommand(sourceId), CancellationToken.None)
+            ).Value;
+        }
+
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var lines = await write
+                .TrackedOrders.Where(o => o.Id == resendId)
+                .SelectMany(o => o.Lines)
+                .OrderBy(l => l.Id)
+                .ToListAsync();
+            var edited = await new UpdateTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(
+                new UpdateTrackedOrderCommand
+                {
+                    Id = resendId,
+                    CustomerName = "Ayşe Yılmaz",
+                    Phone = "0532 000 11 22",
+                    City = "İstanbul",
+                    District = "Avcılar",
+                    AddressLine = "Yeni adres",
+                    ShippingFee = 60m,
+                    Lines =
+                    [
+                        .. lines.Select(l => new TrackedOrderLineRequest(
+                            l.Id,
+                            l.CatalogProductId,
+                            2,
+                            l.UnitPrice,
+                            l.Personalization,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            false
+                        )),
+                    ],
+                },
+                CancellationToken.None
+            );
+            Assert.True(edited.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var pieces = await read
+            .TrackedOrders.Where(o => o.Id == resendId)
+            .SelectMany(o => o.Lines)
+            .OrderBy(l => l.Id)
+            .ToListAsync();
+        Assert.Equal(["Harf Kolye", "Eski Bileklik"], pieces.Select(l => l.ProductName));
+        Assert.All(pieces, l => Assert.Equal(2, l.Quantity));
+        Assert.All(pieces, l => Assert.Equal("Nazar", Assert.Single(l.ExtraOptions).Value));
+        Assert.Equal("p-gone", pieces[1].ExternalProductId);
+    }
+
+    /// <summary>A new order cannot take a piece the catalogue does not know: there is no product to make it as.</summary>
+    [RequiresDockerFact]
+    public async Task ANewOrder_RefusesAPieceWithoutAProduct()
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using var write = fixture.CreateContext(shop);
+        var created = await new CreateTrackedOrderCommandHandler(
+            write,
+            shop,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            new CreateTrackedOrderCommand
+            {
+                CustomerName = "Ayşe Yılmaz",
+                Phone = "0532 000 11 22",
+                City = "İstanbul",
+                District = "Avcılar",
+                AddressLine = "Merkez mah.",
+                Lines =
+                [
+                    new TrackedOrderLineRequest(null, null, 1, 0m, null, null, null, null, null, null, null, false),
+                ],
+            },
             CancellationToken.None
         );
 
-        Assert.True(second.IsSuccess);
+        Assert.Contains("Lines[0].CatalogProductId", created.Error.ValidationErrors!.Keys);
     }
 }

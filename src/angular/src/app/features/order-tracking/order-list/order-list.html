@@ -626,6 +626,7 @@
         [appTableState]="orders"
         [value]="rows()"
         [(selection)]="selected"
+        [selectionPageOnly]="true"
         [lazy]="true"
         [loading]="orders.status() === 'loading'"
         dataKey="line.id"

@@ -54,6 +54,9 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         /// <summary>What ikas answers every call with instead, while set — a connection it refuses.</summary>
         public Error? Refusal { get; set; }
 
+        /// <summary>What ikas answers the product list with instead, while set — the orders still come.</summary>
+        public Error? ProductsFailure { get; set; }
+
         /// <summary>How many times ikas was asked anything.</summary>
         public int Calls { get; set; }
 
@@ -65,7 +68,14 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         public Task<Result<IReadOnlyList<IkasCatalogProduct>>> ListProductsAsync(
             IkasCredentials credentials,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Answer(() => Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products])));
+        ) =>
+            Task.FromResult(
+                Answer(() =>
+                    ProductsFailure is { } failure
+                        ? Result.Failure<IReadOnlyList<IkasCatalogProduct>>(failure)
+                        : Result.Success<IReadOnlyList<IkasCatalogProduct>>([.. Products])
+                )
+            );
 
         public async Task<Result<IReadOnlyList<IkasTrackedOrder>>> ListOrdersChangedSinceAsync(
             IkasCredentials credentials,
@@ -294,6 +304,40 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             Assert.Null((await read.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
         await using (var db = JobContext())
             Assert.Contains(shop.TenantId.Value, await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None));
+    }
+
+    /// <summary>
+    /// An order for a product added in ikas since the last catalogue read, while the product list does not answer: the
+    /// turn takes nothing in — the piece would keep no link to its product — and the next turn takes it, linked.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnOrderForANewProduct_WaitsForTheCatalogue()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        var order = WebOrder("a", Now.AddDays(-1));
+        store.Orders.Add(order with { Lines = [order.Lines[0] with { ProductId = "p-2" }] });
+        store.Products.Add(store.Products[0] with { Id = "p-2", Name = "Bileklik" });
+        store.ProductsFailure = MarketplaceErrors.Unavailable;
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using (var read = fixture.CreateContext(shop))
+            Assert.False(await read.TrackedOrders.AnyAsync());
+
+        store.ProductsFailure = null;
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using var after = fixture.CreateContext(shop);
+        var line = await after.TrackedOrders.SelectMany(o => o.Lines).SingleAsync();
+        Assert.Equal(
+            await after.OrderCatalogProducts.Where(p => p.ExternalProductId == "p-2").Select(p => p.Id).SingleAsync(),
+            line.CatalogProductId
+        );
     }
 
     /// <summary>A turn left alone moves the checkpoint to its own start.</summary>

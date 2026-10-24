@@ -42,7 +42,9 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             .Select(g => new CustomerRow
             {
                 Key = g.Key,
-                LastId = g.Max(o => o.Id),
+                // The latest by when it was ordered, as the list is sorted: an order typed today from last week's chat
+                // holds last week's address.
+                LastId = g.OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id).Select(o => o.Id).First(),
                 LastOrderedAt = g.Max(o => o.OrderedAt),
                 OrderCount = g.Count(o => o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled),
             })
