@@ -55,9 +55,9 @@ import { OrderTermsPanel } from './order-terms-panel';
  *
  * <p><b>What the shop may change follows who owns the order</b> (`TrackedOrder`): an order typed here is
  * edited whole and cancelled here; a web order's customer, pieces and parcel are the web shop's, and only
- * the shop's own decisions — the kind, the ship-after date, urgency, its notes — are edited here. Those
- * are edited where they are read, never in a dialog over the drawer: `OrderTermsPanel` for the first
- * three, `OrderNotesPanel` for the notes.</p>
+ * the shop's own decisions — the ship-after date, urgency, its notes — are edited here. Those are edited
+ * where they are read, never in a dialog over the drawer: `OrderTermsPanel` for the first two,
+ * `OrderNotesPanel` for the notes.</p>
  */
 @Component({
   selector: 'app-order-detail',

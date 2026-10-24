@@ -95,7 +95,7 @@ interface Filters {
   from: Date | null;
   to: Date | null;
   channel: OrderChannel | null;
-  /** A new sale or a resend after a return — not the product's kind, which is `productKindId`. */
+  /** How the order came to be — a new sale, a resend after a return, a repair — not the product's kind (`productKindId`). */
   orderKind: OrderKind | null;
   productKindId: number | null;
   productGroupId: number | null;
@@ -612,8 +612,14 @@ export class OrderList {
         : [],
   });
 
-  /** On a phone the list is a list of links: "Seç" turns its pieces into checkboxes until "Bitti". */
-  protected readonly selecting = signal(false);
+  /**
+   * On a phone the list is a list of links: "Seç" turns its pieces into checkboxes until "Bitti". Leaving the phone's
+   * layout ends it — the wider table has no "Bitti", and its order links would stay dead.
+   */
+  protected readonly selecting = linkedSignal({
+    source: this.nav.isMobile,
+    computation: () => false,
+  });
 
   /** The stage the ticked pieces move to — 0 is "no stage" — picked in the bar under the list. */
   protected readonly batchStageId = signal<number | null>(null);

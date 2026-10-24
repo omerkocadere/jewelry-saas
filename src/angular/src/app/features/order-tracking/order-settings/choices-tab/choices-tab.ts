@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { form, type FieldTree } from '@angular/forms/signals';
 import type { OrderChoicesDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -20,6 +20,14 @@ const LISTS = [
   { key: 'paymentNoteChoices', name: 'paymentNotes' },
   { key: 'orderNoteChoices', name: 'orderNotes' },
 ] as const satisfies readonly { key: keyof OrderChoicesDto; name: string }[];
+
+/** The same choices in the same order, list by list. */
+function sameChoices(a: OrderChoicesDto, b: OrderChoicesDto): boolean {
+  return LISTS.every(
+    ({ key }) =>
+      a[key].length === b[key].length && a[key].every((choice, i) => choice === b[key][i]),
+  );
+}
 
 /**
  * What the order forms offer to pick instead of typing: the shop's platings ("14K altın 0,10 mikron") and the notes it
@@ -83,12 +91,21 @@ export class ChoicesTab {
   /** Saved: the page reads the setup again, so the order forms opened next offer the new lists. */
   readonly changed = output();
 
-  /** The lists as the owner edits them; a fresh read of the setup hands over the stored ones again. */
-  private readonly draft = linkedSignal(() => ({
-    platingChoices: [...this.choices().platingChoices],
-    paymentNoteChoices: [...this.choices().paymentNoteChoices],
-    orderNoteChoices: [...this.choices().orderNoteChoices],
-  }));
+  /**
+   * The stored lists, compared by value — so the setup read again unchanged (after a sync, or a save on another tab)
+   * is no change to what reads it, and what is being typed here stays.
+   */
+  private readonly stored = computed(() => this.choices(), { equal: sameChoices });
+
+  /** The lists as the owner edits them, starting over only when other lists are stored. */
+  private readonly draft = linkedSignal(() => {
+    const stored = this.stored();
+    return {
+      platingChoices: [...stored.platingChoices],
+      paymentNoteChoices: [...stored.paymentNoteChoices],
+      orderNoteChoices: [...stored.orderNoteChoices],
+    };
+  });
 
   protected readonly choicesForm = form(this.draft, {
     submission: { action: (field) => this.save(field) },

@@ -62,9 +62,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
-        var others = await CustomerHistory
-            .WhatsAppOrdersOf(context, savedKey, order.Id)
-            .ToListAsync(cancellationToken);
+        var others = await CustomerHistory.WhatsAppOrdersOf(context, savedKey, order.Id).ToListAsync(cancellationToken);
 
         // The same key spelt otherwise ("Ahmet ornek", "Ahmet Örnek") is the same customer, set right everywhere.
         // Another key, with other orders to the customer, is the shop's to say.
@@ -73,6 +71,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             return Result.Failure(OrderTrackingErrors.CustomerChangeUnstated);
 
         var now = timeProvider.GetUtcNow();
+        var spelt = (order.CustomerName, order.Phone);
         var edited = order.EditManual(
             customer,
             TrackedOrderFormRules.TermsOf(request),
@@ -87,7 +86,9 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         if (edited.IsFailure)
             return edited;
 
-        if (correction)
+        // Only a spelling this edit changed is carried over: an edit of the address alone leaves the customer's other
+        // orders as they are, however each is spelt.
+        if (correction && (order.CustomerName, order.Phone) != spelt)
         {
             foreach (var other in others)
                 other.CorrectCustomer(order.CustomerName, order.Phone, now);

@@ -68,7 +68,7 @@ internal sealed class TrackedOrderReadModel
     }
 
     /// <param name="matching">
-    /// The pieces the list's filter is about, each with whether it holds the letters searched
+    /// The pieces that brought the order, each with whether it holds the letters searched
     /// (<see cref="TrackedOrderFilterExtensions.MatchingLinesAsync"/>): they come first — the letters' piece before the
     /// rest — so the row shows what it was found by. Otherwise the pieces keep the order they were taken in.
     /// </param>

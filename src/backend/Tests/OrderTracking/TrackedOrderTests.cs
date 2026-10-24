@@ -124,18 +124,20 @@ public class TrackedOrderTests
     /// <summary>A typed order, as the shop entered it from a chat.</summary>
     private static TrackedOrder Typed()
     {
-        var order = TrackedOrder.Enter(
-            2,
-            Now,
-            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
-            new OrderTerms(null, false, null, null),
-            OrderPaymentMethod.CardOnDelivery,
-            50m,
-            null,
-            [Draft("l-1")],
-            1,
-            Now
-        ).Value;
+        var order = TrackedOrder
+            .Enter(
+                2,
+                Now,
+                new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
+                new OrderTerms(null, false, null, null),
+                OrderPaymentMethod.CardOnDelivery,
+                50m,
+                null,
+                [Draft("l-1")],
+                1,
+                Now
+            )
+            .Value;
         foreach (var line in order.Lines)
             line.Id = 1;
         return order;
@@ -147,10 +149,7 @@ public class TrackedOrderTests
     {
         var order = Imported();
 
-        order.EditTerms(
-            new OrderTerms(new DateOnly(2026, 10, 30), true, "Görsel atılacak", null),
-            Now
-        );
+        order.EditTerms(new OrderTerms(new DateOnly(2026, 10, 30), true, "Görsel atılacak", null), Now);
 
         Assert.Equal("ShipAfter,Urgent,Note", order.Events.Last().Detail);
         Assert.Equal(TrackedOrderEventKind.Edited, order.Events.Last().Kind);
@@ -319,10 +318,14 @@ public class TrackedOrderTests
         Assert.True(order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now).IsSuccess);
         Assert.Equal(OrderPaymentStatus.Awaiting, order.PaymentStatus);
         Assert.Equal(steps + 1, order.Events.Count);
-        Assert.Equal("Payment", order.Events.Last().Detail);
+        Assert.Equal("Payment,PaymentStatus", order.Events.Last().Detail);
 
         order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now);
         Assert.Equal(steps + 1, order.Events.Count);
+
+        // "Geldi": the money came, the method did not change — the step says so.
+        order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now);
+        Assert.Equal("PaymentStatus", order.Events.Last().Detail);
 
         Assert.Equal(
             OrderTrackingErrors.ChannelOwned,
@@ -347,18 +350,20 @@ public class TrackedOrderTests
     [Fact]
     public void SetLinesStage_MovesOnlyTheNamedPieces_InOneStep()
     {
-        var order = TrackedOrder.Enter(
-            3,
-            Now,
-            new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [Draft("a"), Draft("b")],
-            1,
-            Now
-        ).Value;
+        var order = TrackedOrder
+            .Enter(
+                3,
+                Now,
+                new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [Draft("a"), Draft("b")],
+                1,
+                Now
+            )
+            .Value;
         var (first, second) = (order.Lines.First(), order.Lines.Last());
         first.Id = 1;
         second.Id = 2;
@@ -405,10 +410,7 @@ public class TrackedOrderTests
         var order = Imported();
         var line = Assert.Single(order.Lines);
         order.SetLineStage(line.Id, 4, "P18", Now);
-        order.EditTerms(
-            new OrderTerms(new DateOnly(2026, 10, 20), true, "Kargo öncesi görsel atılacak", null),
-            Now
-        );
+        order.EditTerms(new OrderTerms(new DateOnly(2026, 10, 20), true, "Kargo öncesi görsel atılacak", null), Now);
 
         var changed = order.ApplyChannel(
             Channel(TrackedOrderStatus.Shipped, "815962074690", [Draft("l-1", size: "60 cm")]),
@@ -462,19 +464,21 @@ public class TrackedOrderTests
     [Fact]
     public void AnOrderIsFound_ByItsLettersAndItsCustomer()
     {
-        var order = TrackedOrder.Enter(
-            12,
-            Now,
-            // Stored as the handlers store it, E.164 (AddressParser.NormalizePhone).
-            new OrderCustomer("Ozan Unutkan", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            OrderPaymentMethod.BankTransfer,
-            60m,
-            null,
-            [Draft("x", "N, K, C 6 numara kalp")],
-            1,
-            Now
-        ).Value;
+        var order = TrackedOrder
+            .Enter(
+                12,
+                Now,
+                // Stored as the handlers store it, E.164 (AddressParser.NormalizePhone).
+                new OrderCustomer("Ozan Unutkan", "+905321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                OrderPaymentMethod.BankTransfer,
+                60m,
+                null,
+                [Draft("x", "N, K, C 6 numara kalp")],
+                1,
+                Now
+            )
+            .Value;
 
         var line = Assert.Single(order.Lines);
         Assert.Equal("nkc6numarakalp", line.SearchKey);
@@ -492,18 +496,20 @@ public class TrackedOrderTests
     [Fact]
     public void EditingATypedOrder_KeepsTheStagesOfTheLinesItKeeps()
     {
-        var order = TrackedOrder.Enter(
-            12,
-            Now,
-            new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [Draft("a"), Draft("b")],
-            1,
-            Now
-        ).Value;
+        var order = TrackedOrder
+            .Enter(
+                12,
+                Now,
+                new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [Draft("a"), Draft("b")],
+                1,
+                Now
+            )
+            .Value;
         var first = order.Lines.First();
         first.Id = 1;
         order.Lines.Last().Id = 2;
@@ -536,18 +542,20 @@ public class TrackedOrderTests
     [Fact]
     public void APieceMarkedUpdated_StaysMarked_WhenEditedWithTheSwitchOff()
     {
-        var order = TrackedOrder.Enter(
-            12,
-            Now,
-            new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [Draft("a"), Draft("b")],
-            1,
-            Now
-        ).Value;
+        var order = TrackedOrder
+            .Enter(
+                12,
+                Now,
+                new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [Draft("a"), Draft("b")],
+                1,
+                Now
+            )
+            .Value;
         var (first, second) = (order.Lines.First(), order.Lines.Last());
         first.Id = 1;
         second.Id = 2;

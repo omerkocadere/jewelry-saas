@@ -1,8 +1,3 @@
-<!--
-  The overlay is appended to the document body because a picker is as likely to sit in a sticky
-  bottom bar or a dialog as on an open page, and an overlay rendered inside a clipped ancestor is
-  one nobody can read on a phone.
--->
 <p-autocomplete
   [ngModel]="selection()"
   (ngModelChange)="onModelChange($event)"
@@ -19,7 +14,6 @@
   [ariaLabel]="placeholder()"
   [scrollHeight]="scrollHeight()"
   [emptyMessage]="emptyMessage()"
-  appendTo="body"
   fluid
 >
   <ng-template #item let-option>

@@ -234,8 +234,9 @@ export class OrderEntry {
   protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
 
   protected async searchCustomers(event: AutoCompleteCompleteEvent): Promise<void> {
+    // Not suppressed: the box has no failure of its own to show, so the interceptor says it once.
     const page = await lastValueFrom(
-      this.api.getOrderCustomers({ SearchTerm: event.query.trim(), PageSize: 8 }, suppressErrors()),
+      this.api.getOrderCustomers({ SearchTerm: event.query.trim(), PageSize: 8 }),
     ).catch(() => null);
     this.customerSuggestions.set(page?.items ?? []);
   }
@@ -272,14 +273,13 @@ export class OrderEntry {
   );
 
   // A short wait inside the stream: a new name or phone typed drops the wait before anything is asked. The answer
-  // carries what it was asked of, so one about the name typed before decides nothing.
+  // carries what it was asked of, so one about the name typed before decides nothing. Not suppressed: a failed read
+  // would otherwise hide the "take the payment first" warning without a word.
   private readonly knownCustomerResource = rxResource({
     params: () => this.typedCustomer(),
     stream: ({ params }) =>
       timer(400).pipe(
-        switchMap(() =>
-          this.api.getCustomerHistory({ name: params.name, phone: params.phone }, suppressErrors()),
-        ),
+        switchMap(() => this.api.getCustomerHistory({ name: params.name, phone: params.phone })),
         map((history) => ({ ...history, ...params })),
       ),
   });
@@ -426,6 +426,19 @@ export class OrderEntry {
           if (this.orderId === null) {
             const sent = await submitForBody(field, (o) => this.api.createTrackedOrder(command, o));
             if (sent.failure) return sent.failure;
+            // A repair follows one delivered order: the form is that order's, not the next chat's — the repair opens
+            // on the list instead, so the next order typed is not another repair of it.
+            if (this.repairOf !== null) {
+              this.toast.success(this.t('orderTracking.entry.repairSaved'));
+              try {
+                await this.router.navigate(['/order-tracking'], {
+                  queryParams: { order: sent.body },
+                });
+              } catch {
+                // Saved either way; staying on the form is harmless.
+              }
+              return undefined;
+            }
             this.toast.success(this.t('orderTracking.entry.saved'));
             // The next chat is waiting: a clean form, at the top. `reset` clears what was touched too — a
             // blank form still counted as touched would show every required field red.

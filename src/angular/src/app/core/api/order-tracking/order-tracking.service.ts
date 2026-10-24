@@ -577,7 +577,7 @@ export class OrderTrackingService {
     );
   }
   /**
-   * The pieces the list ticked, of any orders. A cancelled order's are passed over and counted.
+   * The pieces the list ticked, of any orders. Only an open order's move; the others are passed over and counted.
    * @summary Move many pieces to a production stage at once
    */
   setTrackedOrderLinesStage<TData = SetLinesStageResult>(

@@ -109,6 +109,35 @@ public class TrackedOrderShipmentValidationTests
         Validator
             .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", Shipped, null, Shipped.AddDays(4)))
             .ShouldNotHaveAnyValidationErrors();
+
+    /// <summary>A day at the calendar's edge is refused, not thrown on when it becomes the shop's midnight.</summary>
+    [Fact]
+    public void ADayOutsideTheCalendar_IsRefused()
+    {
+        var result = Validator.TestValidate(
+            new RecordTrackedOrderShipmentCommand(1, "DHL", "123", DateOnly.MinValue, null, DateOnly.MinValue)
+        );
+        result.ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        result.ShouldHaveValidationErrorFor(x => x.ReturnedOn);
+    }
+}
+
+/// <summary>An edit of a typed order.</summary>
+public class TrackedOrderEditValidationTests
+{
+    /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
+    [Fact]
+    public void AnUnknownCustomerChange_IsRefused() =>
+        new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator(
+            new FakeLocalizer()
+        )
+            .TestValidate(
+                new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
+                {
+                    CustomerChange = (KuyumSmart.Domain.OrderTracking.CustomerChange)99,
+                }
+            )
+            .ShouldHaveValidationErrorFor(x => x.CustomerChange);
 }
 
 /// <summary>The order list's own question.</summary>

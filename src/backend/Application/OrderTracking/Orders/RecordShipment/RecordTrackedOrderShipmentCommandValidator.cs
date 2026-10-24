@@ -13,6 +13,11 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .MaximumLength(TrackedOrder.TrackingNumberMaxLength)
             .WithName(localizer["PropertyName.TrackingNumber"]);
 
+        // Each day becomes the shop's midnight, which the calendar's edges cannot hold.
+        RuleFor(x => x.ShippedOn).InsideTheCalendar(localizer).WithName(localizer["PropertyName.ShippedOn"]);
+        RuleFor(x => x.DeliveredOn).InsideTheCalendar(localizer).WithName(localizer["PropertyName.DeliveredOn"]);
+        RuleFor(x => x.ReturnedOn).InsideTheCalendar(localizer).WithName(localizer["PropertyName.ReturnedOn"]);
+
         // A parcel arrives after it leaves.
         RuleFor(x => x.DeliveredOn)
             .GreaterThanOrEqualTo(x => x.ShippedOn!.Value)

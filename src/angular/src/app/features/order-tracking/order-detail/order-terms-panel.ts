@@ -98,7 +98,7 @@ export class OrderTermsPanel {
 
   /**
    * A change to the order's terms is on its way — from these controls or the notes beside them. Both send
-   * all five values (`termsBody`), so neither sends again until the other's has landed and been read back.
+   * all four values (`termsBody`), so neither sends again until the other's has landed and been read back.
    */
   readonly saving = model(false);
 

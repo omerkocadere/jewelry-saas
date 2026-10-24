@@ -48,7 +48,7 @@ public sealed record ChannelOrder(
 /// <remarks>
 /// <para><b>Two owners, never crossing.</b> A web order's customer, address, lines, prices, cancellation and parcel belong
 /// to the web shop: the sync rewrites them (<see cref="ApplyChannel"/>) and the panel cannot edit them. What the shop
-/// decides — the kind, a ship-after date, urgency, its note, the payment note, each line's production stage and
+/// decides — a ship-after date, urgency, its note, the payment note, each line's production stage and
 /// "görsele göre punta" — belongs to the panel, and the sync never touches it. An order typed in the panel belongs to
 /// the panel whole.</para>
 /// <para><b>Nothing is written back to the web shop.</b> The panel reads it; WhatsApp orders live only here.</para>
@@ -599,7 +599,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ("Count", CustomerOrderCount.ToString(invariant)),
             ("Customer", Join(CustomerName, Phone)),
             ("Address", Join(City, District, AddressLine)),
-            ("Payment", Join(PaymentMethod?.ToString(), PaymentStatus?.ToString())),
+            ("Payment", PaymentMethod?.ToString() ?? string.Empty),
+            ("PaymentStatus", PaymentStatus?.ToString() ?? string.Empty),
             ("Amount", Join(Money(ShippingFee), Money(Total))),
             ("Notes", Join(GiftNote, CustomerNote)),
             (

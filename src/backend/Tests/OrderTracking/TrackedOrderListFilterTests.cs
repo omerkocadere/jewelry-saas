@@ -53,18 +53,20 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         string district,
         params OrderLineDraft[] lines
     ) =>
-        TrackedOrder.Enter(
-            number,
-            Now.AddHours(-number),
-            new OrderCustomer(customer, "05321112233", city, district, "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            lines,
-            1,
-            Now
-        ).Value;
+        TrackedOrder
+            .Enter(
+                number,
+                Now.AddHours(-number),
+                new OrderCustomer(customer, "05321112233", city, district, "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                lines,
+                1,
+                Now
+            )
+            .Value;
 
     private async Task<Shop> ShopAsync()
     {
@@ -147,6 +149,23 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
 
         var unfiltered = await ListAsync(shop, new GetTrackedOrdersQuery());
         Assert.All(unfiltered.SelectMany(o => o.Lines), l => Assert.False(l.IsMatch));
+    }
+
+    /// <summary>
+    /// With no piece filter, the letters alone choose: the bracelet reading "M P A B H S" is marked and Berfin's necklace
+    /// is not; an order found by its customer's name was brought by no piece.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASearchAlone_MarksOnlyThePieceHoldingTheLetters()
+    {
+        var shop = await ShopAsync();
+
+        var berfin = (await ListAsync(shop, new GetTrackedOrdersQuery { SearchTerm = "mpabhs" })).Single();
+        Assert.True(berfin.Lines.Single(l => l.ProductName.StartsWith("Harfli Bileklik")).IsMatch);
+        Assert.False(berfin.Lines.Single(l => l.ProductName.StartsWith("Aile Kolyesi")).IsMatch);
+
+        var byName = (await ListAsync(shop, new GetTrackedOrdersQuery { SearchTerm = "Berfin" })).Single();
+        Assert.All(byName.Lines, l => Assert.False(l.IsMatch));
     }
 
     /// <summary>

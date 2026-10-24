@@ -114,6 +114,7 @@
                 (click)="open(customer); $event.stopPropagation()"
               >
                 {{ customer.name }}
+                <span class="sr-only">{{ t('common.viewDetails') }}</span>
               </button>
             </td>
             <td class="whitespace-nowrap tabular-nums">{{ customer.phone | phone }}</td>

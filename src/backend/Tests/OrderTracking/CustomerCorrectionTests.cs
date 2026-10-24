@@ -152,6 +152,24 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         Assert.Equal([1, 2], [orders[first].CustomerOrderCount, orders[second].CustomerOrderCount]);
     }
 
+    /// <summary>
+    /// An edit that leaves the name as it was spelt carries nothing over: "Ahmet Örnek" on the first order is not
+    /// rewritten to the second's "Ahmet ornek" because the second was saved again.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEditThatKeepsTheSpelling_LeavesTheCustomersOtherOrdersAlone()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(shop, "Ahmet ornek", "0532 111 22 33", "Kapı");
+
+        Assert.True((await EditAsync(shop, second, "Ahmet ornek", "0532 111 22 33")).IsSuccess);
+
+        var orders = await OrdersAsync(shop);
+        Assert.Equal("Ahmet Örnek", orders[first].CustomerName);
+        Assert.DoesNotContain(orders[first].Events, e => e.Kind == TrackedOrderEventKind.Edited);
+    }
+
     [RequiresDockerFact]
     public async Task AnotherName_OnACustomerWithOtherOrders_IsRefused_UntilTheShopSaysWhichItIs()
     {

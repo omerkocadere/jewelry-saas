@@ -313,7 +313,7 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>Move many pieces to a production stage at once</summary>
-    /// <remarks>The pieces the list ticked, of any orders. A cancelled order's are passed over and counted.</remarks>
+    /// <remarks>The pieces the list ticked, of any orders. Only an open order's move; the others are passed over and counted.</remarks>
     internal static async Task<IResult> SetTrackedOrderLinesStage(
         ISender sender,
         SetTrackedOrderLinesStageCommand command

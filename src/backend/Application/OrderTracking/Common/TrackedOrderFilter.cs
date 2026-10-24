@@ -130,8 +130,9 @@ internal static class TrackedOrderFilterExtensions
     }
 
     /// <summary>
-    /// Of these orders' pieces, the ones the filter is about — each with whether it also holds the letters searched — so
-    /// a row leads with the piece it was found by. Empty when nothing narrows to a piece.
+    /// Of these orders' pieces, the ones that brought the order — the piece filters' choice, or with none set the pieces
+    /// holding the letters searched — each with whether it holds those letters, so a row leads with the piece it was
+    /// found by. Empty when nothing narrows to a piece.
     /// </summary>
     public static async Task<IReadOnlyDictionary<int, bool>> MatchingLinesAsync(
         this IApplicationDbContext context,
@@ -144,12 +145,15 @@ internal static class TrackedOrderFilterExtensions
         var term = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
             ? OrderSearchText.Compact(filter.SearchTerm)
             : string.Empty;
-        if (orderIds.Count == 0 || (term.Length == 0 && !filter.NarrowsThePiece()))
+        var narrows = filter.NarrowsThePiece();
+        if (orderIds.Count == 0 || (term.Length == 0 && !narrows))
             return new Dictionary<int, bool>();
 
+        // With no piece filter every piece passes it: only the letters chose one — the others are listed, not marked.
         return await context
             .TrackedOrders.Where(o => orderIds.Contains(o.Id))
             .SelectMany(o => o.Lines.AsQueryable().Where(filter.Piece(context)))
+            .WhereIf(!narrows, l => l.SearchKey.Contains(term))
             .Select(l => new { l.Id, Letters = term.Length > 0 && l.SearchKey.Contains(term) })
             .ToDictionaryAsync(l => l.Id, l => l.Letters, cancellationToken);
     }
