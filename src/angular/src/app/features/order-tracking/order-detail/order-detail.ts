@@ -12,7 +12,7 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { NavigationStore } from '@core/state';
+import { NavigationStore, SessionStore } from '@core/state';
 import {
   CLOSE_BUTTON_PROPS,
   ConfirmDialogHelper,
@@ -91,6 +91,8 @@ export class OrderDetail {
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly nav = inject(NavigationStore);
+  /** Deleting an order loses its history: the owner's alone. */
+  protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
@@ -201,6 +203,25 @@ export class OrderDetail {
       acceptIcon: 'pi pi-times-circle',
       acceptSeverity: 'danger',
       onSuccess: () => this.saved(),
+    });
+  }
+
+  /** "Siparişi sil": a cancelled WhatsApp order opened by mistake, gone for good — the drawer closes on it. */
+  protected remove(number: number): void {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.confirm.confirmAction(() => this.api.deleteTrackedOrder(orderId), {
+      header: this.t('orderTracking.detail.delete'),
+      message: this.t('orderTracking.detail.deleteMessage', { number }),
+      successMessage: this.t('orderTracking.detail.deleted'),
+      severity: 'error',
+      acceptLabel: this.t('orderTracking.detail.delete'),
+      acceptIcon: 'pi pi-trash',
+      acceptSeverity: 'danger',
+      onSuccess: () => {
+        this.orderId.set(null);
+        this.changed.emit();
+      },
     });
   }
 

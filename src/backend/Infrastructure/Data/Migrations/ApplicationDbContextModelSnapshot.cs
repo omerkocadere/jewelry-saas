@@ -2854,6 +2854,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CustomerKey")
                         .IsRequired()
                         .HasMaxLength(231)
@@ -2981,6 +2984,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("SourceOrderId")
                         .IsUnique()
@@ -3246,6 +3251,79 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("VariantFieldMappings");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.WhatsAppCustomer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("AddressAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AddressLine")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(231)
+                        .HasColumnType("nvarchar(231)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PhoneSearchKey")
+                        .IsRequired()
+                        .HasMaxLength(61)
+                        .HasColumnType("nvarchar(61)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("SearchKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("WhatsAppCustomers");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
@@ -6068,10 +6146,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrder", b =>
                 {
+                    b.HasOne("KuyumSmart.Domain.OrderTracking.WhatsAppCustomer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrder", null)
                         .WithMany()
                         .HasForeignKey("SourceOrderId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderCall", b =>

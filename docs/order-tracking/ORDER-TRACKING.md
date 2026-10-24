@@ -81,8 +81,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   untouched form, leaves none. Money is compared to the kuruş: the database holds `1859.00`, ikas says `1859`.
   A customer's old phone or address is not copied into the history.
   A catalogue product gone from ikas is retired, never deleted: old orders still point at it.
-- **The search is a substring match, on purpose** — with the catalogue's (below) and ikas's own, the
-  exceptions to `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"
+- **The search is a substring match, on purpose** — with the catalogue's (below), the WhatsApp customers' (the
+  same folded keys on `WhatsAppCustomer`) and ikas's own, the exceptions to `.claude/rules/backend.md` → *Search boxes*. The shop finds an order by letters anywhere on a piece ("NKC"
   in "N, K, C 6 numara", "unut" in "Unutkan"). It scans pre-folded columns, rebuilt by every change — the
   order's customer, phone and number keys (`TrackedOrder.*SearchKey`) and each piece's
   (`TrackedOrderLine.SearchKey`, what is written on it) — one shop's orders, every one by default, after
@@ -150,21 +150,27 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   in the shop's days), "Kargo durumu", "Ödeme yöntemi" and "Ödeme durumu", "Aranacaklar" (the latest call's
   call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (a piece filter), and
   one customer (`CustomerKey`, from "N. sipariş" or the drawer's return warning).
-- **A WhatsApp customer is the same phone and the same name** (`TrackedOrder.CustomerKey` = the E.164 phone and
-  the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"); no customer table — everything is
-  read from the orders (`CustomerHistory`, `GetOrderCustomersQuery`). A WhatsApp order's "N. sipariş" counts the
-  customer's WhatsApp new sales; a web order's is ikas's own. An earlier return of the same customer, either
-  channel, is warned of in the drawer and in the entry form (`GetCustomerHistoryQuery`, by the name and phone typed —
-  a customer whose only order came from the web shop included), where a returning customer is picked from
-  "Kayıtlı müşteri ara" and fills the form. "WhatsApp müşterileri" lists them, newest first, each with the name,
-  phone and address of the order they placed last — by order date, not by when it was typed.
-- **Each order holds its own copy of the customer, so a name or phone edited on one order is a customer question**
-  (`UpdateTrackedOrderCommand.CustomerChange`). The same key spelt otherwise ("Ahmet ornek" → "Ahmet Örnek") is set
-  right on the customer's other WhatsApp orders unasked. Another key, when the customer has other WhatsApp orders,
-  must say which it is — `Correction` (all of them follow) or `AnotherCustomer` (this order alone) — or the save is
-  refused (`CustomerChangeUnstated`). Whenever the key changes, "N. sipariş" is counted again by order date
-  (`CustomerHistory.Recount`) for every customer the order joins or leaves — and for the customer of a new sale
-  that is cancelled, which was no purchase. The address stays each order's own, and a web order is never touched.
+- **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and
+  the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
+  someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
+  shop's and has none. Every change to a record goes through `WhatsAppCustomers` (find-or-make, rename with the
+  orders, merge, the save that survives two tabs making the same new customer). "N. sipariş" counts the record's
+  WhatsApp new sales; a web order's is ikas's own. An earlier return, either channel, is the record's WhatsApp orders
+  plus web orders of the same `CustomerKey` (`CustomerHistory.ReturnsAsync`) — warned of in the drawer and the entry
+  form. A new order finds its record by key or makes one, and keeps its own typed spelling.
+- **Each order holds its own copy of the customer** (the parcel's label). The record's name and phone are written
+  onto its orders only on a correction — the customers page's dialog, or an order edit:
+  `UpdateTrackedOrderCommand.CustomerChange`. The same key spelt otherwise is set right unasked. Another key, when
+  the customer has other WhatsApp orders, must say which it is — `Correction` (the record and all its orders follow;
+  a record already holding the new key takes them in, a merge) or `AnotherCustomer` (this order alone) — or the save
+  is refused (`CustomerChangeUnstated`). The dialog refuses another record's key unless `Merge` is set. "N. sipariş"
+  is counted again by order date (`CustomerHistory.Recount`) for every record an order joins or leaves.
+- **The record's address is the last one** (`WhatsAppCustomer.AddressAt`): an order's address replaces it only when
+  the order is no older than it — an order typed today from last week's chat holds last week's door — and the
+  dialog's address is the newest. The address is never written onto orders: a shipped parcel went where it went.
+- **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
+  order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
+  from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
 - **"Güncellendi" is on a piece and never goes** (`TrackedOrderLine.MarkedUpdatedAt`): the edit form's switch per
   piece marks it as the order is saved, with a history step of its own; an edit with the switch off keeps the
   mark, and the switch shows it on and locked.
@@ -175,7 +181,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   piece whose product sells no plating in ikas offers the list and takes any text; the shop's two note boxes, in the
   entry form and in the drawer, offer theirs as one-tap buttons that add the note on a line of its own
   (`withNote`, never twice). A product's own ikas plating values still win over the list.
-- **Access**: every tenant role reads and enters orders, sets stages, logs calls and shipments; only
+- **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets
+  stages, logs calls and shipments; only the owner deletes an order; only
   `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages, the ready-made choices and the import window. The ikas
   connection (`/api/integrations/ikas/connection`) is one group for both modules
   (`Marketplace | OrderTracking`) — see [SUBSCRIPTION-BILLING-SYSTEM.md § Module gating](../SUBSCRIPTION-BILLING-SYSTEM.md#module-gating).
@@ -188,9 +195,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   Unicode space to a plain one and drops the marks before reading, or the number lands in the address.
 - **The page is never machine-translated** (`translate="no"` and `<meta name="google" content="notranslate">` in
   `index.html`): a translating browser turned "Üretim aşaması" into nonsense on a shop's laptop.
-- **Orders saved before `OrderCustomerKey` have an empty `CustomerKey`** until they are edited: `CustomerHistory`
-  answers nothing for an empty key — otherwise every key-less order would share one "customer" — and they are not
-  listed as one (no backfill — test data only).
+- **WhatsApp orders saved before the register have no `CustomerId`** (KuyumSmartTest only — PROD had none): they
+  belong to no customer until they are edited, when the edit finds or makes their record. No backfill.
 - **A typed line's choice must be one of the product's own ikas values** for a field the product has a
   variant for; a field it has none for takes free text. The check reads the catalogue, so it lives in the
   handlers (`TrackedOrderLineDrafts`), not the validator — same field-keyed 400. A blank choice is no

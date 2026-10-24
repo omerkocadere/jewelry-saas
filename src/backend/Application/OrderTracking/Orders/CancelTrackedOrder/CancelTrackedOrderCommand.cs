@@ -23,11 +23,21 @@ internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext con
         // the number after them.
         if (order.Kind == OrderKind.NewSale)
         {
-            var others = await CustomerHistory
-                .WhatsAppOrdersOf(context, order.CustomerKey, order.Id)
-                .ToListAsync(cancellationToken);
+            List<TrackedOrder> others = order.CustomerId is { } customerId
+                ? await WhatsAppCustomers
+                    .OrdersOf(context, customerId)
+                    .Where(o => o.Id != order.Id)
+                    .ToListAsync(cancellationToken)
+                : [];
             CustomerHistory.Recount([order, .. others]);
         }
+
+        // A cancelled order's address was maybe a slip — the customer keeps the door they had.
+        if (
+            order.CustomerId is { } id
+            && await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == id, cancellationToken) is { } customer
+        )
+            await WhatsAppCustomers.GiveBackAddressAsync(context, customer, order, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();

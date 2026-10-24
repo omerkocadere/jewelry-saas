@@ -41,6 +41,9 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.Total).HasPrecision(18, 2);
         builder.Ignore(o => o.IsManual);
 
+        // A WhatsApp order's customer: a record with orders is never deleted from under them.
+        builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Calls).WithOne().HasForeignKey(c => c.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);

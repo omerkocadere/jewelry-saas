@@ -114,6 +114,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The order this one was made from — the returned order a resend follows, the delivered one a repair does.</summary>
     public int? SourceOrderId { get; private set; }
 
+    /// <summary>The WhatsApp customer this order is for. A web order's is null: its customer is the web shop's.</summary>
+    public int? CustomerId { get; private set; }
+
+    public WhatsAppCustomer? Customer { get; private set; }
+
     /// <summary>
     /// Who the customer is, for their earlier orders and returns: the phone and the name, folded
     /// (<see cref="KeyOf"/>) — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir". Two Ahmet Yılmaz on two
@@ -244,6 +249,26 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Only a returned order is sent again — asked before a number is taken for the copy.</summary>
     public Result CanResend() =>
         Status == TrackedOrderStatus.Returned ? Result.Success() : Result.Failure(OrderTrackingErrors.NotReturned);
+
+    /// <summary>The order is this customer's — set before the record has an id when both are new.</summary>
+    public void BelongTo(WhatsAppCustomer customer)
+    {
+        Customer = customer;
+        CustomerId = customer.Id == 0 ? null : customer.Id;
+    }
+
+    /// <summary>
+    /// Only a typed order opened by mistake is deleted: cancelled first, so a slip of the finger loses nothing. A web
+    /// order is the web shop's — the next sync would bring it back.
+    /// </summary>
+    public Result CanDelete()
+    {
+        if (!IsManual)
+            return Result.Failure(OrderTrackingErrors.ChannelOwned);
+        return Status == TrackedOrderStatus.Cancelled
+            ? Result.Success()
+            : Result.Failure(OrderTrackingErrors.NotCancelled);
+    }
 
     /// <summary>Only a delivered order comes back for a repair — asked before a number is taken for it.</summary>
     public Result CanRepair() =>
@@ -701,6 +726,6 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// A Turkish number as it is dialled at home, "05321112233", beside the stored "+905321112233" — so a phone typed
     /// either way into the search finds the order.
     /// </summary>
-    private static string? NationalPhone(string phone) =>
+    internal static string? NationalPhone(string phone) =>
         phone.StartsWith("+90", StringComparison.Ordinal) && phone.Length > 3 ? "0" + phone[3..] : null;
 }

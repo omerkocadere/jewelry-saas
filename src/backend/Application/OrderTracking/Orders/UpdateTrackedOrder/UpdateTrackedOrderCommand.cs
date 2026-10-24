@@ -62,11 +62,17 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
-        var others = await CustomerHistory.WhatsAppOrdersOf(context, savedKey, order.Id).ToListAsync(cancellationToken);
+        var record = order.CustomerId is { } customerId
+            ? await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken)
+            : null;
+        List<TrackedOrder> others = record is null
+            ? []
+            : await WhatsAppCustomers
+                .OrdersOf(context, record.Id)
+                .Where(o => o.Id != order.Id)
+                .ToListAsync(cancellationToken);
 
-        // The same key spelt otherwise ("Ahmet ornek", "Ahmet Örnek") is the same customer, set right everywhere.
         // Another key, with other orders to the customer, is the shop's to say.
-        var correction = key == savedKey || request.CustomerChange == CustomerChange.Correction;
         if (key != savedKey && others.Count > 0 && request.CustomerChange is null)
             return Result.Failure(OrderTrackingErrors.CustomerChangeUnstated);
 
@@ -86,31 +92,101 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         if (edited.IsFailure)
             return edited;
 
-        // Only a spelling this edit changed is carried over: an edit of the address alone leaves the customer's other
-        // orders as they are, however each is spelt.
-        if (correction && (order.CustomerName, order.Phone) != spelt)
-        {
-            foreach (var other in others)
-                other.CorrectCustomer(order.CustomerName, order.Phone, now);
-        }
-
-        // Another key: the order joins that customer's purchases — all of this customer's with it, on a correction — and
-        // whoever it leaves is counted without it. Both in the order the purchases came.
-        if (key != savedKey)
-        {
-            var joined = await CustomerHistory.WhatsAppOrdersOf(context, key, order.Id).ToListAsync(cancellationToken);
-            if (correction)
-            {
-                CustomerHistory.Recount([order, .. others, .. joined]);
-            }
-            else
-            {
-                CustomerHistory.Recount(others);
-                CustomerHistory.Recount([order, .. joined]);
-            }
-        }
-
-        await context.SaveChangesAsync(cancellationToken);
+        await LinkCustomerAsync(order, record, others, savedKey, spelt, request.CustomerChange, now, cancellationToken);
+        await WhatsAppCustomers.SaveAsync(context, cancellationToken);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// The edited order's customer record, after the edit: set right with all their orders, joined to the customer the
+    /// shop already has under the new key, or left for another customer — the order's address offered to whichever.
+    /// </summary>
+    private async Task LinkCustomerAsync(
+        TrackedOrder order,
+        WhatsAppCustomer? record,
+        List<TrackedOrder> others,
+        string savedKey,
+        (string Name, string Phone) spelt,
+        CustomerChange? change,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        // An order saved before customers were records joins the record of its phone and name.
+        if (record is null)
+        {
+            await JoinAsync(order, cancellationToken);
+            return;
+        }
+
+        if (order.CustomerKey == savedKey)
+        {
+            // The same customer spelt otherwise ("Ahmet ornek", "Ahmet Örnek") is set right everywhere — only a spelling
+            // this edit changed: an edit of the address alone leaves the customer as they are, however each is spelt.
+            if ((order.CustomerName, order.Phone) != spelt)
+                await WhatsAppCustomers.RenameAsync(
+                    context,
+                    record,
+                    order.CustomerName,
+                    order.Phone,
+                    now,
+                    cancellationToken
+                );
+            record.TakeAddressOf(order);
+            return;
+        }
+
+        // This order alone to the customer typed; the one it leaves is counted without it and gets its own door back.
+        // With nothing else to leave, it is the record itself set right — below — not an empty record left behind.
+        if (change == CustomerChange.AnotherCustomer && others.Count > 0)
+        {
+            CustomerHistory.Recount(others);
+            await WhatsAppCustomers.GiveBackAddressAsync(context, record, order, cancellationToken);
+            await JoinAsync(order, cancellationToken);
+            return;
+        }
+
+        // The customer set right — asked, or with nothing else to move. A customer the shop already has under the new
+        // key takes them in: one person, one record.
+        var existing = await context.WhatsAppCustomers.FirstOrDefaultAsync(
+            c => c.Key == order.CustomerKey && c.Id != record.Id,
+            cancellationToken
+        );
+        if (existing is null)
+        {
+            await WhatsAppCustomers.RenameAsync(
+                context,
+                record,
+                order.CustomerName,
+                order.Phone,
+                now,
+                cancellationToken
+            );
+            record.TakeAddressOf(order);
+            return;
+        }
+        await WhatsAppCustomers.MergeAsync(context, record, existing, now, cancellationToken);
+        existing.TakeAddressOf(order);
+    }
+
+    /// <summary>The order to the record of its phone and name — found or made — counted among their orders.</summary>
+    private async Task JoinAsync(TrackedOrder order, CancellationToken cancellationToken)
+    {
+        var target = await WhatsAppCustomers.FindOrMakeAsync(
+            context,
+            order.CustomerName,
+            order.Phone,
+            cancellationToken
+        );
+        List<TrackedOrder> theirs =
+            target.Id == 0
+                ? []
+                : await WhatsAppCustomers
+                    .OrdersOf(context, target.Id)
+                    .Where(o => o.Id != order.Id)
+                    .ToListAsync(cancellationToken);
+        order.BelongTo(target);
+        target.TakeAddressOf(order);
+        CustomerHistory.Recount([order, .. theirs]);
     }
 }

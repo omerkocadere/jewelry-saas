@@ -37,4 +37,5 @@ export interface TrackedOrderDetailDto {
   copies: OrderLinkDto[];
   canResend: boolean;
   canRepair: boolean;
+  canDelete: boolean;
 }

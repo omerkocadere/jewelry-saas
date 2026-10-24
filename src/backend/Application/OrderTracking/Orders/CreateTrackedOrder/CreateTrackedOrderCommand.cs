@@ -58,10 +58,12 @@ internal sealed class CreateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var now = timeProvider.GetUtcNow();
 
+        // The customer's record — found by the phone and folded name, or made with this order.
+        var record = await WhatsAppCustomers.FindOrMakeAsync(context, customer.Name, customer.Phone, cancellationToken);
         // The customer's own WhatsApp purchases, this one included — the sheet's "müşteri sipariş sayısı".
         var earlier = await CustomerHistory.NewSalesBeforeAsync(
             context,
-            TrackedOrder.KeyOf(customer.Name, customer.Phone),
+            record.Id == 0 ? null : record.Id,
             null,
             cancellationToken
         );
@@ -86,8 +88,10 @@ internal sealed class CreateTrackedOrderCommandHandler(
         if (order.IsFailure)
             return Result.Failure<int>(order.Error);
 
+        order.Value.BelongTo(record);
+        record.TakeAddressOf(order.Value);
         context.TrackedOrders.Add(order.Value);
-        await context.SaveChangesAsync(cancellationToken);
+        await WhatsAppCustomers.SaveAsync(context, cancellationToken);
 
         arrivals.Publish(tenantId, new OrderArrival(order.Value.Id, currentUser.UserId));
         return order.Value.Id;

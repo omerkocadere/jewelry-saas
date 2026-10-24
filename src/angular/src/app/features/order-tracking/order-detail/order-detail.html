@@ -429,6 +429,20 @@
               {{ t('orderTracking.detail.cancel') }}
             </button>
           </div>
+        } @else if (d.canDelete && isOwner()) {
+          <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
+          <div class="flex justify-end">
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [outlined]="true"
+              (click)="remove(o.number)"
+            >
+              <i class="pi pi-trash" aria-hidden="true"></i>
+              {{ t('orderTracking.detail.delete') }}
+            </button>
+          </div>
         }
       </div>
 

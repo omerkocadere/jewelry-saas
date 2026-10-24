@@ -36,6 +36,31 @@ public static class OrderTrackingErrors
         "The customer has other orders: say whether their details are being corrected or the order is another customer's."
     );
 
+    public static readonly Error CustomerNotFound = Error.NotFound(
+        "OrderTracking.Customer.NotFound",
+        "The customer was not found."
+    );
+
+    public static readonly Error CustomerExists = Error.Conflict(
+        "OrderTracking.Customer.Exists",
+        "A customer with this phone and name is already recorded."
+    );
+
+    public static readonly Error CustomerHasOrders = Error.Conflict(
+        "OrderTracking.Customer.HasOrders",
+        "The customer has orders; merge the record into the right customer instead."
+    );
+
+    public static readonly Error NotCancelled = Error.Conflict(
+        "OrderTracking.Order.NotCancelled",
+        "Only a cancelled order can be deleted."
+    );
+
+    public static readonly Error HasCopies = Error.Conflict(
+        "OrderTracking.Order.HasCopies",
+        "A resend or a repair was made from this order; it cannot be deleted."
+    );
+
     public static readonly Error NotOpen = Error.Conflict(
         "OrderTracking.Order.NotOpen",
         "The order has left the shop; its pieces are past production."

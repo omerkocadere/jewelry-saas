@@ -14,6 +14,7 @@ import type { Observable } from 'rxjs';
 
 import type {
   AddTrackedOrderCallCommand,
+  AddWhatsAppCustomerCommand,
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
@@ -45,6 +46,8 @@ import type {
   UpdateTrackedOrderCommand,
   UpdateTrackedOrderPaymentCommand,
   UpdateTrackedOrderTermsCommand,
+  UpdateWhatsAppCustomerCommand,
+  WhatsAppCustomerDto,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -365,6 +368,42 @@ export class OrderTrackingService {
     }
 
     return this.http.put<TData>(`/api/order-tracking/orders/${id}`, updateTrackedOrderCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Only a cancelled WhatsApp order with no resend or repair made from it. The owner's.
+   * @summary Delete an order typed in the panel
+   */
+  deleteTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  deleteTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/orders/${id}`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
@@ -927,6 +966,178 @@ export class OrderTrackingService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+  /**
+   * A customer recorded before their first order. The same phone and name already recorded is refused.
+   * @summary Add a WhatsApp customer
+   */
+  addWhatsAppCustomer<TData = number>(
+    addWhatsAppCustomerCommand: AddWhatsAppCustomerCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  addWhatsAppCustomer<TData = number>(
+    addWhatsAppCustomerCommand: AddWhatsAppCustomerCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  addWhatsAppCustomer<TData = number>(
+    addWhatsAppCustomerCommand: AddWhatsAppCustomerCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  addWhatsAppCustomer<TData = number>(
+    addWhatsAppCustomerCommand: AddWhatsAppCustomerCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/customers`, addWhatsAppCustomerCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/customers`, addWhatsAppCustomerCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/customers`, addWhatsAppCustomerCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Get a WhatsApp customer
+   */
+  getWhatsAppCustomer<TData = WhatsAppCustomerDto>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getWhatsAppCustomer<TData = WhatsAppCustomerDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getWhatsAppCustomer<TData = WhatsAppCustomerDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getWhatsAppCustomer<TData = WhatsAppCustomerDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/customers/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/customers/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/customers/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The name and phone follow on every WhatsApp order of theirs; the address is the record's own. Another recorded
+   * customer's phone and name is refused unless the two are merged.
+   * @summary Change a WhatsApp customer
+   */
+  updateWhatsAppCustomer<TData = void>(
+    id: number,
+    updateWhatsAppCustomerCommand: UpdateWhatsAppCustomerCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updateWhatsAppCustomer<TData = void>(
+    id: number,
+    updateWhatsAppCustomerCommand: UpdateWhatsAppCustomerCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updateWhatsAppCustomer<TData = void>(
+    id: number,
+    updateWhatsAppCustomerCommand: UpdateWhatsAppCustomerCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updateWhatsAppCustomer<TData = void>(
+    id: number,
+    updateWhatsAppCustomerCommand: UpdateWhatsAppCustomerCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/customers/${id}`,
+        updateWhatsAppCustomerCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/customers/${id}`,
+        updateWhatsAppCustomerCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/customers/${id}`,
+      updateWhatsAppCustomerCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * Only a record with no order at all — one opened by mistake.
+   * @summary Delete a WhatsApp customer
+   */
+  deleteWhatsAppCustomer<TData = void>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  deleteWhatsAppCustomer<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteWhatsAppCustomer<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteWhatsAppCustomer<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/customers/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/customers/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/customers/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
   /**

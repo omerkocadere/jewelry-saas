@@ -25,6 +25,13 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
         if (order is null)
             return Result.Failure<TrackedOrderDetailDto>(OrderTrackingErrors.OrderNotFound);
 
+        // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
+        var customerId =
+            order.CustomerId
+            ?? await context
+                .WhatsAppCustomers.Where(c => order.CustomerKey != "" && c.Key == order.CustomerKey)
+                .Select(c => (int?)c.Id)
+                .FirstOrDefaultAsync(cancellationToken);
         var read = await TrackedOrderReadModel.ForAsync(context, [order], timeProvider, cancellationToken);
         var names = await context.Users.ResolveAsync(
             order.Calls.Select(c => c.CreatedBy).Concat(order.Events.Select(e => e.CreatedBy)),
@@ -68,8 +75,8 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .ThenByDescending(e => e.Id)
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
             ],
-            await CustomerHistory.ReturnsAsync(context, order.CustomerKey, order.Id, cancellationToken),
-            await CustomerHistory.OtherOrdersAsync(context, order.CustomerKey, order.Id, cancellationToken),
+            await CustomerHistory.ReturnsAsync(context, customerId, order.CustomerKey, order.Id, cancellationToken),
+            await CustomerHistory.OtherOrdersAsync(context, order.CustomerId, order.Id, cancellationToken),
             order.SourceOrderId is not { } sourceId
                 ? null
                 : await context
@@ -78,7 +85,8 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .FirstOrDefaultAsync(cancellationToken),
             copies,
             order.CanResend().IsSuccess && !resent,
-            order.CanRepair().IsSuccess
+            order.CanRepair().IsSuccess,
+            order.CanDelete().IsSuccess && copies.Count == 0
         );
     }
 }

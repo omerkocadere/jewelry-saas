@@ -21,9 +21,13 @@ internal sealed class GetCustomerHistoryQueryHandler(IApplicationDbContext conte
     )
     {
         var key = TrackedOrderFormRules.CustomerKeyOf(request.Name, request.Phone);
+        var customerId = await context
+            .WhatsAppCustomers.Where(c => c.Key == key)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
         return new CustomerHistoryDto(
-            await CustomerHistory.NewSalesBeforeAsync(context, key, null, cancellationToken),
-            await CustomerHistory.ReturnsAsync(context, key, null, cancellationToken),
+            await CustomerHistory.NewSalesBeforeAsync(context, customerId, null, cancellationToken),
+            await CustomerHistory.ReturnsAsync(context, customerId, key, null, cancellationToken),
             key
         );
     }

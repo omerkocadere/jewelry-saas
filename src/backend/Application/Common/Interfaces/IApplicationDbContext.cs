@@ -90,6 +90,7 @@ public interface IApplicationDbContext
 
     // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order.
     DbSet<TrackedOrder> TrackedOrders { get; }
+    DbSet<WhatsAppCustomer> WhatsAppCustomers { get; }
     DbSet<OrderCatalogProduct> OrderCatalogProducts { get; }
     DbSet<OrderProductKind> OrderProductKinds { get; }
     DbSet<OrderProductGroup> OrderProductGroups { get; }

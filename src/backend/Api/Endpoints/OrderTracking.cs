@@ -2,11 +2,16 @@ using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Customers.AddCustomer;
+using KuyumSmart.Application.OrderTracking.Customers.DeleteCustomer;
+using KuyumSmart.Application.OrderTracking.Customers.GetCustomer;
 using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
+using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
@@ -150,6 +155,30 @@ public class OrderTracking : IEndpointGroup
             .Produces<PaginatedList<OrderCustomerDto>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
+        staff
+            .MapGet(GetWhatsAppCustomer, "customers/{id:int}")
+            .Produces<WhatsAppCustomerDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapPost(AddWhatsAppCustomer, "customers")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(UpdateWhatsAppCustomer, "customers/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapDelete(DeleteWhatsAppCustomer, "customers/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         staff.MapGet(GetOrderCatalog, "catalog").Produces<PaginatedList<CatalogProductDto>>(StatusCodes.Status200OK);
 
         staff.MapGet(GetOrderTrackingSetup, "setup").Produces<OrderTrackingSetupDto>(StatusCodes.Status200OK);
@@ -212,6 +241,13 @@ public class OrderTracking : IEndpointGroup
             .MapPut(SetOrderImportFrom, "import-from")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem();
+
+        // Deleting an order loses its history: the owner's, and only a cancelled WhatsApp one. Cancelling is everyone's.
+        owner
+            .MapDelete(DeleteTrackedOrder, "orders/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner.MapPut(SetOrderChoices, "choices").Produces(StatusCodes.Status204NoContent).ProducesValidationProblem();
     }
@@ -310,6 +346,52 @@ public class OrderTracking : IEndpointGroup
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get a WhatsApp customer</summary>
+    internal static async Task<IResult> GetWhatsAppCustomer(ISender sender, int id)
+    {
+        var result = await sender.Send(new GetWhatsAppCustomerQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Add a WhatsApp customer</summary>
+    /// <remarks>A customer recorded before their first order. The same phone and name already recorded is refused.</remarks>
+    internal static async Task<IResult> AddWhatsAppCustomer(ISender sender, AddWhatsAppCustomerCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(id => Results.Created($"/api/order-tracking/customers/{id}", id), CustomResults.Problem);
+    }
+
+    /// <summary>Change a WhatsApp customer</summary>
+    /// <remarks>
+    /// The name and phone follow on every WhatsApp order of theirs; the address is the record's own. Another recorded
+    /// customer's phone and name is refused unless the two are merged.
+    /// </remarks>
+    internal static async Task<IResult> UpdateWhatsAppCustomer(
+        ISender sender,
+        int id,
+        UpdateWhatsAppCustomerCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a WhatsApp customer</summary>
+    /// <remarks>Only a record with no order at all — one opened by mistake.</remarks>
+    internal static async Task<IResult> DeleteWhatsAppCustomer(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteWhatsAppCustomerCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete an order typed in the panel</summary>
+    /// <remarks>Only a cancelled WhatsApp order with no resend or repair made from it. The owner's.</remarks>
+    internal static async Task<IResult> DeleteTrackedOrder(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteTrackedOrderCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Move many pieces to a production stage at once</summary>

@@ -26,11 +26,16 @@ public sealed record TrackedOrderLineRequest(
     bool MarkUpdated = false
 );
 
-/// <summary>An order as the panel's form sends it — for a new one and for an edit.</summary>
-public interface ITrackedOrderForm
+/// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>
+public interface ICustomerNameAndPhone
 {
     string CustomerName { get; }
     string Phone { get; }
+}
+
+/// <summary>An order as the panel's form sends it — for a new one and for an edit.</summary>
+public interface ITrackedOrderForm : ICustomerNameAndPhone
+{
     string City { get; }
     string District { get; }
     string AddressLine { get; }
@@ -55,20 +60,7 @@ internal static class TrackedOrderFormRules
     public static void Apply<T>(AbstractValidator<T> validator, ILocalizer localizer)
         where T : ITrackedOrderForm
     {
-        validator
-            .RuleFor(x => x.CustomerName)
-            .NotEmpty()
-            .MaximumLength(TrackedOrder.NameMaxLength)
-            .WithName(localizer["PropertyName.CustomerName"]);
-
-        // A Turkish number, mobile or landline, with or without the country code — what the carrier's label needs.
-        validator
-            .RuleFor(x => x.Phone)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .Must(phone => phone.DigitsOnly().Length is >= 10 and <= 12)
-            .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
-            .WithName(localizer["PropertyName.Phone"]);
+        ApplyNameAndPhone(validator, localizer);
 
         // The province must be one of the 81, and the district one of that province's: "Avcılar" is not in Ankara.
         validator
@@ -154,6 +146,26 @@ internal static class TrackedOrderFormRules
         (l => l.DesignTemplate, nameof(TrackedOrderLineRequest.DesignTemplate)),
     ];
 
+    /// <summary>The customer's name, and a phone the carrier's label can take — an order's and a customer record's alike.</summary>
+    public static void ApplyNameAndPhone<T>(AbstractValidator<T> validator, ILocalizer localizer)
+        where T : ICustomerNameAndPhone
+    {
+        validator
+            .RuleFor(x => x.CustomerName)
+            .NotEmpty()
+            .MaximumLength(TrackedOrder.NameMaxLength)
+            .WithName(localizer["PropertyName.CustomerName"]);
+
+        // A Turkish number, mobile or landline, with or without the country code — what the carrier's label needs.
+        validator
+            .RuleFor(x => x.Phone)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+            .Must(phone => phone.DigitsOnly().Length is >= 10 and <= 12)
+            .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
+            .WithName(localizer["PropertyName.Phone"]);
+    }
+
     /// <summary>The form's customer, in the list's own spelling of the province and district, the phone in E.164.</summary>
     public static OrderCustomer CustomerOf(ITrackedOrderForm form)
     {
@@ -170,7 +182,7 @@ internal static class TrackedOrderFormRules
     /// <summary>The customer a typed name and phone are — the key an order saved with them carries.</summary>
     public static string CustomerKeyOf(string name, string phone) => TrackedOrder.KeyOf(name, PhoneOf(phone));
 
-    private static string PhoneOf(string phone) => AddressParser.NormalizePhone(phone) ?? phone.Trim();
+    public static string PhoneOf(string phone) => AddressParser.NormalizePhone(phone) ?? phone.Trim();
 
     public static OrderTerms TermsOf(ITrackedOrderForm form) =>
         new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);

@@ -7,13 +7,19 @@
  */
 
 export interface OrderCustomerDto {
+  id: number;
   key: string;
   name: string;
   phone: string;
-  city: string;
-  district: string;
-  addressLine: string;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  district: string | null;
+  /** @nullable */
+  addressLine: string | null;
   orderCount: number;
   returnCount: number;
-  lastOrderedAt: string;
+  allOrders: number;
+  /** @nullable */
+  lastOrderedAt: string | null;
 }

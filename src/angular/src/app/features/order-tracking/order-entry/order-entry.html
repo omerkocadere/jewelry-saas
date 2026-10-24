@@ -162,10 +162,12 @@
                       <ng-template #item let-customer>
                         <span class="flex min-w-0 flex-col">
                           <span class="truncate font-medium">{{ customer.name }}</span>
-                          <span class="text-muted-color truncate text-sm"
-                            >{{ customer.phone | phone }} · {{ customer.district }} /
-                            {{ customer.city }}</span
-                          >
+                          <span class="text-muted-color truncate text-sm">
+                            {{ customer.phone | phone }}
+                            @if (customer.city) {
+                              · {{ customer.district }} / {{ customer.city }}
+                            }
+                          </span>
                         </span>
                       </ng-template>
                     </p-autocomplete>

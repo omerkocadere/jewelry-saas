@@ -7,6 +7,8 @@
  */
 
 export type GetOrderCustomersParams = {
+  Name?: string;
+  Phone?: string;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

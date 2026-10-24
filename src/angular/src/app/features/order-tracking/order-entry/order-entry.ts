@@ -241,18 +241,41 @@ export class OrderEntry {
     this.customerSuggestions.set(page?.items ?? []);
   }
 
-  /** A customer picked: their name, phone and latest address fill the form — each still editable. */
+  /**
+   * A customer picked: their name, phone and latest address fill the form — each still editable. A customer with no
+   * address yet leaves the one the shop typed or pasted.
+   */
   protected pickCustomer(customer: OrderCustomerDto): void {
     this.draft.update((draft) => ({
       ...draft,
       customerName: customer.name,
       phone: customer.phone,
-      city: customer.city,
-      district: customer.district,
-      addressLine: customer.addressLine,
+      ...(customer.city
+        ? {
+            city: customer.city,
+            district: customer.district,
+            addressLine: customer.addressLine ?? '',
+          }
+        : {}),
     }));
     this.customerSearch.set({ picked: null });
   }
+
+  /**
+   * "Yeni sipariş" from the customers page — `?customer=` — the customer read to fill the form, each field still
+   * editable. A new order only: an edit or a repair has its own customer.
+   */
+  private readonly customerOf = (() => {
+    const id = inject(ActivatedRoute).snapshot.queryParamMap.get('customer');
+    return this.orderId === null && isRecordId(id) ? Number(id) : null;
+  })();
+
+  private readonly customerOfResource = rxResource({
+    params: () =>
+      this.customerOf !== null && this.repairOf === null ? this.customerOf : undefined,
+    // Suppressed: a customer gone since the link was made leaves the form empty, which says it.
+    stream: ({ params }) => this.api.getWhatsAppCustomer(params, suppressErrors()),
+  });
 
   /**
    * The name and phone typed, once both are there — the customer they are. Compared by value, so a change elsewhere
@@ -492,6 +515,22 @@ export class OrderEntry {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.setupResource.reload());
+
+    // The customer the customers page started this order for, into the form.
+    effect(() => {
+      if (!this.customerOfResource.hasValue()) return;
+      const customer = this.customerOfResource.value();
+      untracked(() =>
+        this.draft.update((draft) => ({
+          ...draft,
+          customerName: customer.customerName,
+          phone: customer.phone,
+          city: customer.city ?? null,
+          district: customer.district ?? null,
+          addressLine: customer.addressLine ?? '',
+        })),
+      );
+    });
 
     // An order typed earlier, into the form. A web order's pieces are the web shop's: back to the order.
     effect(() => {

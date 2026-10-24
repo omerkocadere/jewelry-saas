@@ -4,7 +4,22 @@
     [subtitle]="t('orderTracking.customers.subtitle')"
     tagline
     backTo="/order-tracking"
-  />
+  >
+    <ng-template #actions>
+      <button
+        pButton
+        type="button"
+        [iconOnly]="nav.isMobile()"
+        [attr.aria-label]="t('orderTracking.customers.add')"
+        (click)="add()"
+      >
+        <i class="pi pi-user-plus" aria-hidden="true"></i>
+        @if (!nav.isMobile()) {
+          <span>{{ t('orderTracking.customers.add') }}</span>
+        }
+      </button>
+    </ng-template>
+  </app-page-header>
 
   <app-filter-panel barInline>
     <div filterBar>
@@ -29,10 +44,10 @@
     @if (customers.visibleItems().length) {
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (customer of customers.visibleItems(); track customer.key) {
-          <li>
+          <li class="flex items-stretch">
             <button
               type="button"
-              class="hover:bg-emphasis flex w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
+              class="hover:bg-emphasis flex min-w-0 flex-1 cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
               (click)="open(customer)"
             >
               <span class="flex min-w-0 items-baseline gap-2">
@@ -52,11 +67,27 @@
                     severity="danger"
                   />
                 }
-                <span class="text-muted-color truncate"
-                  >{{ customer.district }} / {{ customer.city }} ·
-                  {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}</span
-                >
+                <span class="text-muted-color truncate">
+                  @if (customer.city) {
+                    {{ customer.district }} / {{ customer.city }}
+                  }
+                  @if (customer.lastOrderedAt) {
+                    · {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}
+                  }
+                </span>
               </span>
+            </button>
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [text]="true"
+              iconOnly
+              class="shrink-0 self-center"
+              [attr.aria-label]="t('orderTracking.customers.actions')"
+              (click)="openMenu($event, customer, rowMenu)"
+            >
+              <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
             </button>
           </li>
         }
@@ -103,6 +134,9 @@
             <th scope="col" class="text-right">{{ t('orderTracking.customers.orderCount') }}</th>
             <th scope="col" class="text-right">{{ t('orderTracking.customers.returnCount') }}</th>
             <th scope="col">{{ t('orderTracking.customers.lastOrder') }}</th>
+            <th scope="col" class="w-px">
+              <span class="sr-only">{{ t('orderTracking.customers.actions') }}</span>
+            </th>
           </tr>
         </ng-template>
         <ng-template #body let-customer>
@@ -118,7 +152,11 @@
               </button>
             </td>
             <td class="whitespace-nowrap tabular-nums">{{ customer.phone | phone }}</td>
-            <td>{{ customer.district }} / {{ customer.city }}</td>
+            <td>
+              @if (customer.city) {
+                {{ customer.district }} / {{ customer.city }}
+              }
+            </td>
             <td class="text-right tabular-nums">{{ customer.orderCount }}</td>
             <td
               class="text-right tabular-nums"
@@ -130,11 +168,25 @@
             <td class="whitespace-nowrap tabular-nums">
               {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}
             </td>
+            <td class="whitespace-nowrap">
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [text]="true"
+                iconOnly
+                size="small"
+                [attr.aria-label]="t('orderTracking.customers.actions')"
+                (click)="openMenu($event, customer, rowMenu)"
+              >
+                <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
+              </button>
+            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="6">
+            <td colspan="7">
               <app-empty-state icon="pi pi-users" [message]="t('orderTracking.customers.none')" />
             </td>
           </tr>
@@ -142,4 +194,12 @@
       </p-table>
     </p-card>
   }
+
+  <p-menu #rowMenu [model]="menuItems()" [popup]="true" appendTo="body" />
+  <app-customer-dialog
+    [(visible)]="dialogOpen"
+    [customer]="editing()"
+    (saved)="customers.refresh()"
+    (openExisting)="openExisting($event)"
+  />
 </div>

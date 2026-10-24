@@ -138,24 +138,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
 
         await using var read = fixture.CreateContext(shop);
-        Assert.Equal(
-            1,
-            await CustomerHistory.ReturnsAsync(
-                read,
-                TrackedOrder.KeyOf("Halil Çetintaş", "+905321112233"),
-                second,
-                CancellationToken.None
-            )
-        );
-        Assert.Equal(
-            0,
-            await CustomerHistory.ReturnsAsync(
-                read,
-                TrackedOrder.KeyOf("Halil Çetintaş", "+905321112233"),
-                first,
-                CancellationToken.None
-            )
-        );
+        var halil = await read.WhatsAppCustomers.SingleAsync();
+        Assert.Equal(1, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, second, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, first, CancellationToken.None));
     }
 
     /// <summary>
@@ -259,12 +244,14 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             var order = await db.TrackedOrders.SingleAsync(o => o.Id == first);
             order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now);
             await db.SaveChangesAsync();
-            await db.TrackedOrders.ExecuteUpdateAsync(o => o.SetProperty(x => x.CustomerKey, ""));
+            await db.TrackedOrders.ExecuteUpdateAsync(o =>
+                o.SetProperty(x => x.CustomerKey, "").SetProperty(x => x.CustomerId, (int?)null)
+            );
         }
 
         await using var read = fixture.CreateContext(shop);
-        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, "", null, CancellationToken.None));
-        Assert.Equal(0, await CustomerHistory.NewSalesBeforeAsync(read, "", null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, null, "", null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.NewSalesBeforeAsync(read, null, null, CancellationToken.None));
     }
 
     /// <summary>

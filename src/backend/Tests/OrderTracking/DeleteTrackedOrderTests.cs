@@ -1,0 +1,122 @@
+using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
+using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace KuyumSmart.Tests.OrderTracking;
+
+/// <summary>
+/// A WhatsApp order opened by mistake goes for good — once cancelled, and only when nothing was made from it. A web order
+/// is the web shop's: the next sync would bring it back.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+public class DeleteTrackedOrderTests(SqlServerFixture fixture)
+{
+    private static readonly DateTimeOffset Now = new(2026, 10, 24, 9, 0, 0, TimeSpan.Zero);
+
+    private static TrackedOrder Order(int number) =>
+        TrackedOrder
+            .Enter(
+                number,
+                Now,
+                new OrderCustomer("omer", "+905321234567", "Adana", "Aladağ", "123"),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1500m, new LineAttributes("O"))],
+                1,
+                Now
+            )
+            .Value;
+
+    private async Task<(FakeCurrentUser Shop, int Id, int CustomerId)> SavedAsync(Action<TrackedOrder> state)
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using var db = fixture.CreateContext(shop);
+        var customer = WhatsAppCustomer.Create("omer", "+905321234567");
+        var order = Order(900);
+        order.BelongTo(customer);
+        state(order);
+        db.TrackedOrders.Add(order);
+        await db.SaveChangesAsync();
+        return (shop, order.Id, customer.Id);
+    }
+
+    private async Task<KuyumSmart.Domain.Common.Result> DeleteAsync(FakeCurrentUser shop, int id)
+    {
+        await using var write = fixture.CreateContext(shop);
+        return await new DeleteTrackedOrderCommandHandler(write).Handle(
+            new DeleteTrackedOrderCommand(id),
+            CancellationToken.None
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task ACancelledWhatsAppOrder_IsDeleted_WithItsPieces_AndTheCustomerStays()
+    {
+        var (shop, id, customerId) = await SavedAsync(o => o.Cancel(Now));
+
+        Assert.True((await DeleteAsync(shop, id)).IsSuccess);
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.False(await read.TrackedOrders.AnyAsync(o => o.Id == id));
+        Assert.Equal(0, await read.Set<TrackedOrderLine>().CountAsync(l => l.TrackedOrderId == id));
+        Assert.True(await read.WhatsAppCustomers.AnyAsync(c => c.Id == customerId));
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOpenOrder_IsRefused()
+    {
+        var (shop, id, _) = await SavedAsync(_ => { });
+
+        Assert.Equal(OrderTrackingErrors.NotCancelled, (await DeleteAsync(shop, id)).Error);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderAResendWasMadeFrom_IsRefused()
+    {
+        var (shop, id, _) = await SavedAsync(o =>
+            o.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now)
+        );
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
+            db.TrackedOrders.Add(TrackedOrder.ResendOf(source, 901, 1, Now).Value);
+            source.Cancel(Now);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(OrderTrackingErrors.HasCopies, (await DeleteAsync(shop, id)).Error);
+    }
+
+    [RequiresDockerFact]
+    public async Task AnUnknownOrder_IsNotFound()
+    {
+        var shop = FakeCurrentUser.AShop();
+
+        Assert.Equal(OrderTrackingErrors.OrderNotFound, (await DeleteAsync(shop, 123456789)).Error);
+    }
+
+    /// <summary>The drawer offers "Siparişi sil" as the server answers it — cancelled, typed, nothing made from it.</summary>
+    [RequiresDockerFact]
+    public async Task TheDrawer_OffersDelete_OnlyForACancelledOrder()
+    {
+        var (shop, open, _) = await SavedAsync(_ => { });
+        var (other, cancelled, _) = await SavedAsync(o => o.Cancel(Now));
+
+        async Task<bool> OfferedAsync(FakeCurrentUser user, int id)
+        {
+            await using var read = fixture.CreateContext(user);
+            var detail = await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrderQuery(id),
+                CancellationToken.None
+            );
+            return detail.Value.CanDelete;
+        }
+
+        Assert.False(await OfferedAsync(shop, open));
+        Assert.True(await OfferedAsync(other, cancelled));
+    }
+}
