@@ -23,6 +23,12 @@ public sealed record GetTrackedOrdersQuery
     public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
 
     public TrackedOrderStatus[]? Statuses { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+    public bool? CallBackDue { get; init; }
+    public string? CustomerKey { get; init; }
+    public OrderPaymentMethod? PaymentMethod { get; init; }
+    public OrderPaymentStatus? PaymentStatus { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
     public int? ProductKindId { get; init; }
@@ -32,6 +38,7 @@ public sealed record GetTrackedOrdersQuery
     public OrderSearchScope? SearchIn { get; init; }
     public int? StageId { get; init; }
     public bool? WithoutStage { get; init; }
+    public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
@@ -46,7 +53,7 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
     )
     {
         var page = await context
-            .TrackedOrders.Filter(request, context)
+            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday())
             .OrderBy(request.OrderBy ?? "orderedAt desc", GetTrackedOrdersQuery.Sorts)
             .Include(o => o.Lines)
             .AsSplitQuery()

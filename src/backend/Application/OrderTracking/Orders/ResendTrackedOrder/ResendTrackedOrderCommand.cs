@@ -1,0 +1,68 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Domain.OrderTracking;
+
+namespace KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
+
+/// <summary>
+/// "İadeden yeniden sevk et": a returned order sent again, as a new WhatsApp order of the same customer and pieces —
+/// a parcel of its own for the DHL matching. Once per returned order; a double tap or a second tab is refused.
+/// </summary>
+public sealed record ResendTrackedOrderCommand(int SourceId) : ICommand<int>, ITenantScoped;
+
+internal sealed class ResendTrackedOrderCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    IOrderArrivalBus arrivals,
+    TimeProvider timeProvider
+) : ICommandHandler<ResendTrackedOrderCommand, int>
+{
+    public async Task<Result<int>> Handle(ResendTrackedOrderCommand request, CancellationToken cancellationToken)
+    {
+        var source = await context
+            .TrackedOrders.Include(o => o.Lines)
+            .FirstOrDefaultAsync(o => o.Id == request.SourceId, cancellationToken);
+        if (source is null)
+            return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
+        // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+        if (source.CanResend() is { IsFailure: true } refused)
+            return Result.Failure<int>(refused.Error);
+        if (await ResentAsync(source.Id, cancellationToken))
+            return Result.Failure<int>(OrderTrackingErrors.AlreadyResent);
+
+        // Sent again is no new purchase: the customer's count is what it was.
+        var count = await CustomerHistory.NewSalesBeforeAsync(context, source.CustomerKey, null, cancellationToken);
+        var number = await TrackedOrderNumbering.ReserveAsync(context, source.TenantId, 1, cancellationToken);
+        var copy = TrackedOrder.ResendOf(source, number, count, timeProvider.GetUtcNow());
+        if (copy.IsFailure)
+            return Result.Failure<int>(copy.Error);
+
+        context.TrackedOrders.Add(copy.Value);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another tab got past the check at the same time: the filtered unique index kept the second row out. Asked
+            // of the database, not the exception — anything else is a real failure.
+            if (await ResentAsync(source.Id, CancellationToken.None))
+                return Result.Failure<int>(OrderTrackingErrors.AlreadyResent);
+            throw;
+        }
+
+        // A new order on the panel, as one typed in the form: the colleagues' lists ask again.
+        arrivals.Publish(source.TenantId, new OrderArrival(copy.Value.Id, currentUser.UserId));
+        return copy.Value.Id;
+    }
+
+    private Task<bool> ResentAsync(int sourceId, CancellationToken cancellationToken) =>
+        context.TrackedOrders.AnyAsync(
+            // A resend made by mistake and cancelled frees its source to be sent again.
+            o =>
+                o.SourceOrderId == sourceId
+                && o.Kind == OrderKind.ResendAfterReturn
+                && o.Status != TrackedOrderStatus.Cancelled,
+            cancellationToken
+        );
+}

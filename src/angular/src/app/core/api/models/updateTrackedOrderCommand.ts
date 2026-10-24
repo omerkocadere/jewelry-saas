@@ -5,19 +5,20 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { OrderKind } from './orderKind';
+import type { CustomerChange } from './customerChange';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
+import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { TrackedOrderLineRequest } from './trackedOrderLineRequest';
 
 export interface UpdateTrackedOrderCommand {
   id: number;
-  kind: OrderKind;
   customerName: string;
   phone: string;
   city: string;
   district: string;
   addressLine: string;
   paymentMethod?: null | OrderPaymentMethod;
+  paymentStatus?: null | OrderPaymentStatus;
   /** @nullable */
   paymentNote?: string | null;
   shippingFee: number;
@@ -29,4 +30,5 @@ export interface UpdateTrackedOrderCommand {
   specialShipDate?: string | null;
   isUrgent: boolean;
   lines: TrackedOrderLineRequest[];
+  customerChange?: null | CustomerChange;
 }

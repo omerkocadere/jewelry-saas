@@ -3,6 +3,7 @@ import {
   booleanAttribute,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -76,7 +77,7 @@ export class FilterPanel {
   readonly barInline = input(false, { transform: booleanAttribute });
 
   /**
-   * With `barInline`, a bar of two controls — the order list's search and its tabs: it takes the header's
+   * With `barInline`, a bar of two controls — the order catalogue's search and its tabs: it takes the header's
    * line only from a 72rem card, and as wide as its controls ask rather than the one box's 20rem. Measured:
    * the title, the count, a 18rem search, four tabs and the buttons take ~1,080 px.
    */
@@ -113,7 +114,10 @@ export class FilterPanel {
 
   constructor() {
     // The boxes this panel holds are the ones typed into: the table waits out a keystroke, not a pick.
-    this.tableState.watchTyping(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    this.tableState.watchTyping(
+      inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+      inject(DestroyRef),
+    );
   }
 
   protected onRefreshClick(e: Event): void {

@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 
 /// <summary>
 /// What the panel's forms and its settings screen choose from: kinds with their groups, the production stages, the
-/// variant mappings, and where the web-shop sync stands.
+/// variant mappings, the shop's ready-made choices, and where the web-shop sync stands.
 /// </summary>
 public sealed record GetOrderTrackingSetupQuery : IQuery<OrderTrackingSetupDto>, ITenantScoped;
 
@@ -90,6 +90,11 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
                 settings?.OrdersCheckedUntil,
                 settings?.CatalogSyncedAt,
                 settings?.ConnectionRefusedAt
+            ),
+            new OrderChoicesDto(
+                settings?.PlatingChoices ?? [],
+                settings?.PaymentNoteChoices ?? [],
+                settings?.OrderNoteChoices ?? []
             )
         );
     }

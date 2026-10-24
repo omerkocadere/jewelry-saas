@@ -4,13 +4,11 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 
-/// <summary>An order taken in a WhatsApp chat — or a web order sent again after it came back — typed into the panel.</summary>
+/// <summary>An order taken in a WhatsApp chat, typed into the panel. A web order comes only by the sync.</summary>
 public sealed record CreateTrackedOrderCommand : ICommand<int>, ITenantScoped, ITrackedOrderForm
 {
-    /// <summary>WhatsApp, or Web for a web order being sent again (its first sending is the sync's).</summary>
-    public OrderChannel Channel { get; init; } = OrderChannel.WhatsApp;
-
-    public OrderKind Kind { get; init; } = OrderKind.NewSale;
+    /// <summary>"Tamir / bakım gönder": the delivered order this repair follows. Null for a new sale.</summary>
+    public int? RepairOf { get; init; }
 
     /// <summary>When the customer ordered — now, unless typed later from the chat.</summary>
     public DateTimeOffset? OrderedAt { get; init; }
@@ -21,6 +19,7 @@ public sealed record CreateTrackedOrderCommand : ICommand<int>, ITenantScoped, I
     public string District { get; init; } = string.Empty;
     public string AddressLine { get; init; } = string.Empty;
     public OrderPaymentMethod? PaymentMethod { get; init; }
+    public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
     public decimal ShippingFee { get; init; }
     public string? GiftNote { get; init; }
@@ -40,6 +39,17 @@ internal sealed class CreateTrackedOrderCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateTrackedOrderCommand request, CancellationToken cancellationToken)
     {
+        TrackedOrder? repairOf = null;
+        if (request.RepairOf is { } sourceId)
+        {
+            repairOf = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == sourceId, cancellationToken);
+            if (repairOf is null)
+                return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
+            // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+            if (repairOf.CanRepair() is { IsFailure: true } refused)
+                return Result.Failure<int>(refused.Error);
+        }
+
         var drafts = await TrackedOrderLineDrafts.BuildAsync(context, request.Lines, [], localizer, cancellationToken);
         if (drafts.IsFailure)
             return Result.Failure<int>(drafts.Error);
@@ -48,16 +58,19 @@ internal sealed class CreateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var now = timeProvider.GetUtcNow();
 
-        // The customer's own count across both channels, this order included — the sheet's "müşteri sipariş sayısı".
-        var earlier = await context.TrackedOrders.CountAsync(
-            o => o.Phone == customer.Phone && o.Status != TrackedOrderStatus.Cancelled,
+        // The customer's own WhatsApp purchases, this one included — the sheet's "müşteri sipariş sayısı".
+        var earlier = await CustomerHistory.NewSalesBeforeAsync(
+            context,
+            TrackedOrder.KeyOf(customer.Name, customer.Phone),
+            null,
             cancellationToken
         );
+        // A repair is no new purchase: the customer's count is what it was.
+        var customerOrderCount = repairOf is null ? earlier + 1 : earlier;
 
         var number = await TrackedOrderNumbering.ReserveAsync(context, tenantId, 1, cancellationToken);
         var order = TrackedOrder.Enter(
             number,
-            request.Channel,
             request.OrderedAt ?? now,
             customer,
             TrackedOrderFormRules.TermsOf(request),
@@ -65,13 +78,18 @@ internal sealed class CreateTrackedOrderCommandHandler(
             request.ShippingFee,
             request.GiftNote,
             drafts.Value,
-            earlier + 1,
-            now
+            customerOrderCount,
+            now,
+            request.PaymentStatus,
+            repairOf
         );
-        context.TrackedOrders.Add(order);
+        if (order.IsFailure)
+            return Result.Failure<int>(order.Error);
+
+        context.TrackedOrders.Add(order.Value);
         await context.SaveChangesAsync(cancellationToken);
 
-        arrivals.Publish(tenantId, new OrderArrival(order.Id, currentUser.UserId));
-        return order.Id;
+        arrivals.Publish(tenantId, new OrderArrival(order.Value.Id, currentUser.UserId));
+        return order.Value.Id;
     }
 }

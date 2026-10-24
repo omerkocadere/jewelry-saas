@@ -35,6 +35,9 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with a piece no stage has been given yet.</summary>
     bool? WithoutStage { get; }
 
+    /// <summary>"Güncellenenler": orders with a piece the shop marked updated.</summary>
+    bool? UpdatedOnly { get; }
+
     bool? UrgentOnly { get; }
 
     /// <summary>
@@ -44,6 +47,24 @@ public interface ITrackedOrderFilter
 
     /// <summary>The parcel's district, as the place list names it.</summary>
     string? District { get; }
+
+    /// <summary>How the customer pays — "Havale/EFT" with <see cref="PaymentStatus"/> Awaiting is "havale bekleniyor".</summary>
+    OrderPaymentMethod? PaymentMethod { get; }
+
+    /// <summary>Whether a WhatsApp order's money is in.</summary>
+    OrderPaymentStatus? PaymentStatus { get; }
+
+    /// <summary>One customer's orders — the phone and the folded name (<see cref="TrackedOrder.CustomerKey"/>).</summary>
+    string? CustomerKey { get; }
+
+    /// <summary>"Aranacaklar": orders whose latest call set a call-back day that has come (today or before).</summary>
+    bool? CallBackDue { get; }
+
+    /// <summary>Orders placed on or after this day — the shop's day (Europe/Istanbul), not UTC's.</summary>
+    DateOnly? From { get; }
+
+    /// <summary>Orders placed on or before this day, the whole of it.</summary>
+    DateOnly? To { get; }
 
     /// <summary>
     /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
@@ -61,7 +82,7 @@ internal static class TrackedOrderFilterExtensions
     /// <para><b>The search is a substring match, on purpose</b> — with the catalogue's and ikas's own, an exception to "a
     /// search box matches a prefix". The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
     /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one shop's
-    /// orders, the open ones by default, narrowed by the other filters first, from pre-folded columns — the order's
+    /// orders, narrowed by the other filters first, from pre-folded columns — the order's
     /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a shop taking 1,500
     /// orders a week has under 80,000 a year.</para>
     /// <para><b>The search can be narrowed to one place</b> (<see cref="ITrackedOrderFilter.SearchIn"/>): "nkc" looked for
@@ -72,7 +93,8 @@ internal static class TrackedOrderFilterExtensions
     public static IQueryable<TrackedOrder> Filter(
         this IQueryable<TrackedOrder> orders,
         ITrackedOrderFilter filter,
-        IApplicationDbContext context
+        IApplicationDbContext context,
+        DateOnly today
     )
     {
         var term = OrderSearchText.Compact(filter.SearchTerm);
@@ -89,8 +111,14 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.Kind, o => o.Kind == filter.Kind!.Value)
             .WhereIf(filter.NarrowsThePiece(), o => o.Lines.AsQueryable().Any(piece))
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
+            .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
+            .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
+            .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
+            .WhereIf(filter.CallBackDue == true, o => o.CallBackOn != null && o.CallBackOn <= today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
+            .WhereIf(filter.From, o => o.OrderedAt >= filter.From!.Value.AtShopMidnight())
+            .WhereIf(filter.To, o => o.OrderedAt < filter.To!.Value.AddDays(1).AtShopMidnight())
             .WhereIf(
                 term.Length > 0,
                 o =>
@@ -102,8 +130,9 @@ internal static class TrackedOrderFilterExtensions
     }
 
     /// <summary>
-    /// Of these orders' pieces, the ones the filter is about — each with whether it also holds the letters searched — so
-    /// a row leads with the piece it was found by. Empty when nothing narrows to a piece.
+    /// Of these orders' pieces, the ones that brought the order — the piece filters' choice, or with none set the pieces
+    /// holding the letters searched — each with whether it holds those letters, so a row leads with the piece it was
+    /// found by. Empty when nothing narrows to a piece.
     /// </summary>
     public static async Task<IReadOnlyDictionary<int, bool>> MatchingLinesAsync(
         this IApplicationDbContext context,
@@ -116,12 +145,15 @@ internal static class TrackedOrderFilterExtensions
         var term = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
             ? OrderSearchText.Compact(filter.SearchTerm)
             : string.Empty;
-        if (orderIds.Count == 0 || (term.Length == 0 && !filter.NarrowsThePiece()))
+        var narrows = filter.NarrowsThePiece();
+        if (orderIds.Count == 0 || (term.Length == 0 && !narrows))
             return new Dictionary<int, bool>();
 
+        // With no piece filter every piece passes it: only the letters chose one — the others are listed, not marked.
         return await context
             .TrackedOrders.Where(o => orderIds.Contains(o.Id))
             .SelectMany(o => o.Lines.AsQueryable().Where(filter.Piece(context)))
+            .WhereIf(!narrows, l => l.SearchKey.Contains(term))
             .Select(l => new { l.Id, Letters = term.Length > 0 && l.SearchKey.Contains(term) })
             .ToDictionaryAsync(l => l.Id, l => l.Letters, cancellationToken);
     }
@@ -132,7 +164,8 @@ internal static class TrackedOrderFilterExtensions
         || filter.Fulfilment is not null
         || filter.ProductId is not null
         || filter.StageId is not null
-        || filter.WithoutStage == true;
+        || filter.WithoutStage == true
+        || filter.UpdatedOnly == true;
 
     /// <summary>
     /// A piece answering every piece filter at once. Each test stands aside when its filter is not set: the parameters
@@ -150,6 +183,7 @@ internal static class TrackedOrderFilterExtensions
         var productId = filter.ProductId;
         var stageId = filter.StageId;
         var withoutStage = filter.WithoutStage == true;
+        var updatedOnly = filter.UpdatedOnly == true;
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
@@ -160,6 +194,7 @@ internal static class TrackedOrderFilterExtensions
             && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
             && (productId == null || l.CatalogProductId == productId)
             && (stageId == null || l.ProductionStageId == stageId)
-            && (!withoutStage || l.ProductionStageId == null);
+            && (!withoutStage || l.ProductionStageId == null)
+            && (!updatedOnly || l.MarkedUpdatedAt != null);
     }
 }

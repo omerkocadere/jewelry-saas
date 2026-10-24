@@ -5,6 +5,7 @@ import type {
   OrderChannel,
   OrderKind,
   OrderPaymentMethod,
+  OrderPaymentStatus,
   TrackedOrderStatus,
   VariantMappingDto,
 } from '@core/api/models';
@@ -20,7 +21,7 @@ export const ORDER_STATUSES: readonly TrackedOrderStatus[] = [
 
 export const ORDER_CHANNELS: readonly OrderChannel[] = ['WhatsApp', 'Web'];
 
-export const ORDER_KINDS: readonly OrderKind[] = ['NewSale', 'ResendAfterReturn'];
+export const ORDER_KINDS: readonly OrderKind[] = ['NewSale', 'ResendAfterReturn', 'Repair'];
 
 export const PAYMENT_METHODS: readonly OrderPaymentMethod[] = [
   'CashOnDelivery',
@@ -29,6 +30,9 @@ export const PAYMENT_METHODS: readonly OrderPaymentMethod[] = [
   'BankTransfer',
   'Other',
 ];
+
+/** Whether a WhatsApp order's money is in — "havale bekleniyor", then "geldi". */
+export const ORDER_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = ['Awaiting', 'Received'];
 
 export const FULFILMENTS: readonly CatalogFulfilment[] = ['Stock', 'Drawing'];
 

@@ -13,12 +13,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
-import type { TrackedOrderDetailDto } from '@core/api/models';
+import type { OrderChoicesDto, TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Textarea } from 'primeng/textarea';
+import { NoteChoices, withNote } from '../note-choices';
 import { termsBody } from './order-terms-body';
 
 const NOTE_MAX_LENGTH = 1000;
@@ -41,7 +42,7 @@ interface Note {
  */
 @Component({
   selector: 'app-order-notes-panel',
-  imports: [ButtonDirective, SIGNAL_FORM, Textarea],
+  imports: [ButtonDirective, NoteChoices, SIGNAL_FORM, Textarea],
   template: `
     <section class="flex flex-col gap-2" aria-labelledby="order-notes">
       <div class="flex min-h-8 items-center justify-between gap-2">
@@ -79,6 +80,10 @@ interface Note {
               [formField]="notesForm.paymentNote"
               [placeholder]="t('orderTracking.notes.paymentHint')"
             ></textarea>
+            <app-note-choices
+              [choices]="choices()?.paymentNoteChoices ?? []"
+              (picked)="addNote('paymentNote', $event)"
+            />
             <app-field-error
               [field]="notesForm.paymentNote"
               [label]="t('orderTracking.field.paymentNote')"
@@ -97,6 +102,10 @@ interface Note {
               [formField]="notesForm.note"
               [placeholder]="t('orderTracking.notes.orderHint')"
             ></textarea>
+            <app-note-choices
+              [choices]="choices()?.orderNoteChoices ?? []"
+              (picked)="addNote('note', $event)"
+            />
             <app-field-error [field]="notesForm.note" [label]="t('orderTracking.field.note')" />
           </div>
           <app-field-error [field]="notesForm" />
@@ -141,6 +150,9 @@ export class OrderNotesPanel {
   protected readonly t = injectT();
 
   readonly detail = input.required<TrackedOrderDetailDto>();
+
+  /** The shop's ready-made notes, offered under each box. */
+  readonly choices = input<OrderChoicesDto>();
 
   /** The order is being read again — a save is still on its way back. */
   readonly busy = input(false);
@@ -231,6 +243,11 @@ export class OrderNotesPanel {
       },
     },
   );
+
+  /** A ready-made note tapped under its box: added to what the box holds. */
+  protected addNote(box: 'paymentNote' | 'note', note: string): void {
+    this.draft.update((draft) => ({ ...draft, [box]: withNote(draft[box], note) }));
+  }
 
   /** Opens the boxes and puts the cursor in the first, so typing can start at once. */
   protected edit(): void {

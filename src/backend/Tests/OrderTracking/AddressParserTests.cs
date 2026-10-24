@@ -26,6 +26,21 @@ public class AddressParserTests
     [Fact]
     public void ADistrictOfAnotherProvince_IsNotFound() => Assert.Null(TurkeyPlaces.FindDistrict("Ankara", "Avcılar"));
 
+    /// <summary>Ünal Bey's own message (22.10): WhatsApp writes a number with no-break spaces and direction marks around it.</summary>
+    [Fact]
+    public void APhoneCopiedFromWhatsApp_IsRead()
+    {
+        var parsed = AddressParser.Parse(
+            "Kemal Aksoy\n\nÇınarlı mahallesi göksu sokak no 58 derince kocaeli\n\n‪+90 537 656 58 40‬"
+        );
+
+        Assert.Equal("+905376565840", parsed.Phone);
+        Assert.Equal("Kocaeli", parsed.City);
+        Assert.Equal("Derince", parsed.District);
+        Assert.Equal("Çınarlı mahallesi göksu sokak no 58", parsed.AddressLine);
+        Assert.DoesNotContain(AddressWarning.PhoneMissing, parsed.Warnings);
+    }
+
     [Fact]
     public void AMessageOnSeveralLines_IsSplitIntoEveryField()
     {
@@ -126,7 +141,9 @@ public class AddressParserTests
     [Theory]
     [InlineData("Ad Soyad : Zeynep Ak\nTel No : 0533 222 33 44\nAçık Adres : Gül sk. no 3 Kadıköy İstanbul")]
     [InlineData("İsim: Zeynep Ak Tel: 0533 222 33 44 Adres: Gül sk. no 3 Kadıköy/İstanbul")]
-    [InlineData("Alıcı Adı Soyadı: Zeynep Ak\nCep Tel: 0533 222 33 44\nAdres: Gül sk. no 3\nİlçe: Kadıköy\nİl: İstanbul")]
+    [InlineData(
+        "Alıcı Adı Soyadı: Zeynep Ak\nCep Tel: 0533 222 33 44\nAdres: Gül sk. no 3\nİlçe: Kadıköy\nİl: İstanbul"
+    )]
     [InlineData("ALICI: ZEYNEP AK\nGSM: 0533 222 33 44\nADRES: GÜL SK. NO 3\nİL/İLÇE: İSTANBUL/KADIKÖY")]
     public void Labels_AreReadHoweverTheyAreWritten(string message)
     {
@@ -356,7 +373,10 @@ public class AddressParserTests
 
     [Fact]
     public void AMistypedColon_IsNotASeparator() =>
-        Assert.Equal("Seyran apt. A blok kat;7 no;10", AddressParser.Parse("Seyran apt. A blok kat;7 no;10").AddressLine);
+        Assert.Equal(
+            "Seyran apt. A blok kat;7 no;10",
+            AddressParser.Parse("Seyran apt. A blok kat;7 no;10").AddressLine
+        );
 
     /// <summary>A number that cannot be Turkish (no Turkish number starts with 6, 7 or 9) is no phone.</summary>
     [Theory]

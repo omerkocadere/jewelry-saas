@@ -9,7 +9,8 @@
 export interface TrackedOrderLineRequest {
   /** @nullable */
   id: number | null;
-  catalogProductId: number;
+  /** @nullable */
+  catalogProductId: number | null;
   quantity: number;
   unitPrice: number;
   /** @nullable */
@@ -27,4 +28,5 @@ export interface TrackedOrderLineRequest {
   /** @nullable */
   designTemplate: string | null;
   fontByImage: boolean;
+  markUpdated: boolean;
 }

@@ -9,5 +9,6 @@ public sealed class GetTrackedOrdersQueryValidator : AbstractValidator<GetTracke
         this.ApplyPagingRules(localizer);
         // The widest place the term is looked for: the letters written on a piece.
         this.ApplySearchTermRule(TrackedOrderLine.SearchKeyMaxLength, localizer);
+        this.ApplyDateRangeRules(x => x.From, x => x.To, localizer);
     }
 }

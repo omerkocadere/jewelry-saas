@@ -322,6 +322,9 @@ public static partial class AddressParser
     public static ParsedAddress Parse(string text)
     {
         var warnings = new List<AddressWarning>();
+        // WhatsApp copies a number with no-break spaces between its digits and direction marks around it. Read as they
+        // are, the number is not one and lands in the address.
+        text = InvisibleMark().Replace(SpaceSeparator().Replace(text, " "), "");
         text = text.Replace("\r", "").Replace('\t', ' ');
         var oneLine = !text.Trim().Contains('\n');
 
@@ -429,7 +432,9 @@ public static partial class AddressParser
     /// </summary>
     private static (string? Phone, int? Line, IReadOnlyList<string> Candidates) TakePhones(ref string text)
     {
-        var matches = MobilePattern().Matches(text) is { Count: > 0 } mobiles ? mobiles : LandlinePattern().Matches(text);
+        var matches = MobilePattern().Matches(text) is { Count: > 0 } mobiles
+            ? mobiles
+            : LandlinePattern().Matches(text);
         var found = matches
             .Select(m => (Match: m, Number: NormalizePhone(m.Value)))
             .Where(f => f.Number is not null)
@@ -479,7 +484,9 @@ public static partial class AddressParser
         for (var take = 1; take <= before.Count; take++)
         {
             var key = OrderSearchText.Compact(string.Concat(before[^take..].Select(w => w.Value)));
-            var opensPiece = line[..before[^take].Index].TrimEnd() is var lead && (lead.Length == 0 || lead[^1] is ',' or ';' or '|' or '-');
+            var opensPiece =
+                line[..before[^take].Index].TrimEnd() is var lead
+                && (lead.Length == 0 || lead[^1] is ',' or ';' or '|' or '-');
             if (Labels.GetValueOrDefault(key, Field.Name) == Field.Phone && opensPiece)
                 return true;
         }
@@ -537,8 +544,11 @@ public static partial class AddressParser
                 }
             }
         }
-        if (words.Count > 1 && Labels.GetValueOrDefault(OrderSearchText.Compact(words[^1].Value)) == Field.Phone
-            && BareLabels.Contains(OrderSearchText.Compact(words[^1].Value)))
+        if (
+            words.Count > 1
+            && Labels.GetValueOrDefault(OrderSearchText.Compact(words[^1].Value)) == Field.Phone
+            && BareLabels.Contains(OrderSearchText.Compact(words[^1].Value))
+        )
             text = Clean(text[..words[^1].Index]);
         return (label, text);
     }
@@ -625,7 +635,8 @@ public static partial class AddressParser
                     break;
                 key.Append(words[i + n - 1].Key);
                 var after = i + n < words.Count && words[i + n].Piece == words[i].Piece ? words[i + n].Key : null;
-                var isPlace = TurkeyPlaces.FindCity(key.ToString()) is not null
+                var isPlace =
+                    TurkeyPlaces.FindCity(key.ToString()) is not null
                     || TurkeyPlaces.CitiesWithDistrict(key.ToString()).Count > 0;
                 if (isPlace && after is not null && MakesItAStreet.Contains(after))
                     streetName = n;
@@ -680,7 +691,10 @@ public static partial class AddressParser
             // province. Two of them ("Adana Seyhan … Çukurova Adana") is the customer's own contradiction: asked, not
             // guessed, and both stay in the address for the person to read.
             var named = districtHits
-                .Where(d => d.Edge || cityHits.Any(c => !Overlaps(c, d) && Gap(c, d) <= 2 && TurkeyPlaces.FindCity(c.Key) == city))
+                .Where(d =>
+                    d.Edge
+                    || cityHits.Any(c => !Overlaps(c, d) && Gap(c, d) <= 2 && TurkeyPlaces.FindCity(c.Key) == city)
+                )
                 .Select(d => TurkeyPlaces.FindDistrict(city, d.Key))
                 .OfType<string>()
                 .Append(TurkeyPlaces.FindDistrict(city, pair.District.Key)!)
@@ -816,7 +830,8 @@ public static partial class AddressParser
     }
 
     /// <summary>One space between words, and no separators left hanging at either end.</summary>
-    private static string Clean(string text) => SpaceRun().Replace(text, " ").Trim(' ', '/', '-', ',', '.', ';', ':', '|');
+    private static string Clean(string text) =>
+        SpaceRun().Replace(text, " ").Trim(' ', '/', '-', ',', '.', ';', ':', '|');
 
     // A mobile number however it is spaced: +90 / 90 / 0 / nothing, then 5xx and seven digits — on one line.
     [GeneratedRegex(
@@ -843,4 +858,12 @@ public static partial class AddressParser
 
     [GeneratedRegex(@"\s{2,}")]
     private static partial Regex SpaceRun();
+
+    // Every Unicode space but the plain one: no-break (U+00A0), narrow no-break (U+202F), figure (U+2007) …
+    [GeneratedRegex(@"[\p{Zs}-[ ]]")]
+    private static partial Regex SpaceSeparator();
+
+    // Marks that draw nothing: left-to-right and right-to-left marks, embeddings and isolates, the byte order mark.
+    [GeneratedRegex("[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]")]
+    private static partial Regex InvisibleMark();
 }

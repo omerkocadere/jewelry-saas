@@ -3,24 +3,23 @@ namespace KuyumSmart.Domain.OrderTracking;
 /// <summary>Who the parcel goes to.</summary>
 public sealed record OrderCustomer(string Name, string Phone, string City, string District, string AddressLine);
 
-/// <summary>What the shop decides about an order, whichever channel it came from.</summary>
+/// <summary>
+/// What the shop decides about an order, whichever channel it came from — never its kind, which is how the order came to
+/// be and stays.
+/// </summary>
 /// <param name="SpecialShipDate">Not to be shipped before this day — the customer asked.</param>
 /// <param name="PaymentNote">"Görselden sonra havale bekleniyor" — how the payment may still change.</param>
-public sealed record OrderTerms(
-    OrderKind Kind,
-    DateOnly? SpecialShipDate,
-    bool IsUrgent,
-    string? Note,
-    string? PaymentNote
-);
+public sealed record OrderTerms(DateOnly? SpecialShipDate, bool IsUrgent, string? Note, string? PaymentNote);
 
 /// <summary>The parcel as the carrier knows it.</summary>
+/// <param name="ReturnedAt">The day the parcel came back to the shop — a typed order's; a web order's return is the web shop's status.</param>
 public sealed record OrderShipment(
     string? Carrier,
     string? TrackingNumber,
     string? TrackingLink,
     DateTimeOffset? ShippedAt,
-    DateTimeOffset? DeliveredAt
+    DateTimeOffset? DeliveredAt,
+    DateTimeOffset? ReturnedAt = null
 );
 
 /// <summary>An order as the web shop has it now — everything the shop does not decide itself.</summary>
@@ -49,7 +48,7 @@ public sealed record ChannelOrder(
 /// <remarks>
 /// <para><b>Two owners, never crossing.</b> A web order's customer, address, lines, prices, cancellation and parcel belong
 /// to the web shop: the sync rewrites them (<see cref="ApplyChannel"/>) and the panel cannot edit them. What the shop
-/// decides — the kind, a ship-after date, urgency, its note, the payment note, each line's production stage and
+/// decides — a ship-after date, urgency, its note, the payment note, each line's production stage and
 /// "görsele göre punta" — belongs to the panel, and the sync never touches it. An order typed in the panel belongs to
 /// the panel whole.</para>
 /// <para><b>Nothing is written back to the web shop.</b> The panel reads it; WhatsApp orders live only here.</para>
@@ -71,6 +70,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int TrackingNumberMaxLength = 100;
     public const int TrackingLinkMaxLength = 500;
     public const int CustomerSearchKeyMaxLength = NameMaxLength;
+    public const int CustomerKeyMaxLength = PhoneMaxLength + 1 + CustomerSearchKeyMaxLength;
+
+    /// <summary>The customer's key: the phone as stored, then the name folded — case, marks and spacing ignored.</summary>
+    public static string KeyOf(string name, string phone) =>
+        OrderText.Fit($"{phone.Trim()}|{OrderSearchText.Compact(name)}", CustomerKeyMaxLength);
+
     public const int PhoneSearchKeyMaxLength = 2 * PhoneMaxLength + 1;
     public const int NumberSearchKeyMaxLength = 2 * ExternalIdMaxLength + TrackingNumberMaxLength;
 
@@ -106,9 +111,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>How many orders the customer has placed with the shop, this one included.</summary>
     public int CustomerOrderCount { get; private set; }
 
+    /// <summary>The order this one was made from — the returned order a resend follows, the delivered one a repair does.</summary>
+    public int? SourceOrderId { get; private set; }
+
+    /// <summary>
+    /// Who the customer is, for their earlier orders and returns: the phone and the name, folded
+    /// (<see cref="KeyOf"/>) — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir". Two Ahmet Yılmaz on two
+    /// phones are two people, and so are two names on one family phone.
+    /// </summary>
+    public string CustomerKey { get; private set; } = string.Empty;
+
     public OrderPaymentMethod? PaymentMethod { get; private set; }
 
     public string? PaymentNote { get; private set; }
+
+    /// <summary>Whether a WhatsApp order's money is in. Null on a web order, and on one nobody said it of.</summary>
+    public OrderPaymentStatus? PaymentStatus { get; private set; }
 
     public decimal ShippingFee { get; private set; }
 
@@ -136,6 +154,15 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? DeliveredAt { get; private set; }
 
+    /// <summary>
+    /// The day the latest call said to call the customer again — "Aranacaklar" lists it from that day on. A later call
+    /// without one ends it.
+    /// </summary>
+    public DateOnly? CallBackOn { get; private set; }
+
+    /// <summary>The day a typed order's parcel came back. A web order's return is read from the web shop's status.</summary>
+    public DateTimeOffset? ReturnedAt { get; private set; }
+
     public DateTimeOffset? CancelledAt { get; private set; }
 
     /// <summary>When the web shop last changed the order, as of the version taken. Null for one typed in the panel.</summary>
@@ -161,10 +188,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private TrackedOrder() { }
 
-    /// <summary>An order taken from a chat (or a web order sent again), typed in the panel.</summary>
-    public static TrackedOrder Enter(
+    /// <summary>
+    /// An order taken from a chat, typed in the panel — always a WhatsApp order: a web order comes only by the sync. A new
+    /// sale, or — "Tamir / bakım gönder" — a repair of a delivered order, linked to it.
+    /// </summary>
+    public static Result<TrackedOrder> Enter(
         int number,
-        OrderChannel channel,
         DateTimeOffset orderedAt,
         OrderCustomer customer,
         OrderTerms terms,
@@ -173,25 +202,98 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         string? giftNote,
         IReadOnlyList<OrderLineDraft> lines,
         int customerOrderCount,
-        DateTimeOffset now
+        DateTimeOffset now,
+        OrderPaymentStatus? paymentStatus = null,
+        TrackedOrder? repairOf = null
     )
     {
-        var order = new TrackedOrder
-        {
-            Number = number,
-            Channel = channel,
-            Status = TrackedOrderStatus.Open,
-            OrderedAt = orderedAt,
-            CustomerOrderCount = customerOrderCount,
-        };
+        if (repairOf?.CanRepair() is { IsFailure: true } refused)
+            return Result.Failure<TrackedOrder>(refused.Error);
+
+        var order = Typed(repairOf is null ? OrderKind.NewSale : OrderKind.Repair, repairOf?.Id, number, orderedAt);
+        order.CustomerOrderCount = customerOrderCount;
         order.SetCustomer(customer);
         order.SetTerms(terms);
         order.SetPayment(paymentMethod, shippingFee, giftNote);
-        order.Lines = [.. lines.Select(TrackedOrderLine.From)];
-        order.Total = order.Lines.Sum(l => l.LineTotal) + order.ShippingFee;
-        order.Record(TrackedOrderEventKind.Created, detail: null, now);
-        order.RefreshSearchKey();
-        return order;
+        order.PaymentStatus = paymentStatus;
+        return order.WithLines(lines, now);
+    }
+
+    /// <summary>
+    /// The customer's name and phone set right from another order of theirs — a misspelt name, a wrong digit. The address
+    /// stays this order's own: the same customer may send to another door.
+    /// </summary>
+    public Result CorrectCustomer(string name, string phone, DateTimeOffset now)
+    {
+        if (!IsManual)
+            return Result.Failure(OrderTrackingErrors.ChannelOwned);
+
+        var before = Parts();
+        SetCustomer(new OrderCustomer(name, phone, City, District, AddressLine));
+        RecordEdit(before, now);
+        RefreshSearchKey();
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// The customer's purchases counted again — an order joined another customer, or left one. No step of its own: a
+    /// count is derived.
+    /// </summary>
+    public void CountAs(int customerOrderCount) => CustomerOrderCount = customerOrderCount;
+
+    /// <summary>Only a returned order is sent again — asked before a number is taken for the copy.</summary>
+    public Result CanResend() =>
+        Status == TrackedOrderStatus.Returned ? Result.Success() : Result.Failure(OrderTrackingErrors.NotReturned);
+
+    /// <summary>Only a delivered order comes back for a repair — asked before a number is taken for it.</summary>
+    public Result CanRepair() =>
+        Status == TrackedOrderStatus.Delivered ? Result.Success() : Result.Failure(OrderTrackingErrors.NotDelivered);
+
+    /// <summary>
+    /// A returned order sent again: a new WhatsApp order of the same customer and pieces — copied as they are, with no
+    /// stage — the source's prices and shipping fee, the money awaited by transfer ("arasında havale yaptı"). The source
+    /// stays returned: the DHL matching finds two parcels, one each.
+    /// </summary>
+    public static Result<TrackedOrder> ResendOf(
+        TrackedOrder source,
+        int number,
+        int customerOrderCount,
+        DateTimeOffset now
+    )
+    {
+        if (source.CanResend() is { IsFailure: true } refused)
+            return Result.Failure<TrackedOrder>(refused.Error);
+
+        var order = Typed(OrderKind.ResendAfterReturn, source.Id, number, orderedAt: now);
+        order.CustomerOrderCount = customerOrderCount;
+        order.SetCustomer(
+            new OrderCustomer(source.CustomerName, source.Phone, source.City, source.District, source.AddressLine)
+        );
+        order.SetPayment(OrderPaymentMethod.BankTransfer, source.ShippingFee, source.GiftNote);
+        order.PaymentStatus = OrderPaymentStatus.Awaiting;
+        return order.WithLines([.. source.Lines.OrderBy(l => l.Id).Select(TrackedOrderLine.DraftOf)], now);
+    }
+
+    /// <summary>A WhatsApp order as it is first typed: open, of a kind it keeps, following the order it was made from.</summary>
+    private static TrackedOrder Typed(OrderKind kind, int? sourceOrderId, int number, DateTimeOffset orderedAt) =>
+        new()
+        {
+            Number = number,
+            Channel = OrderChannel.WhatsApp,
+            Status = TrackedOrderStatus.Open,
+            Kind = kind,
+            SourceOrderId = sourceOrderId,
+            OrderedAt = orderedAt,
+        };
+
+    /// <summary>The first pieces of a typed order, its total, and the step that made it.</summary>
+    private TrackedOrder WithLines(IReadOnlyList<OrderLineDraft> lines, DateTimeOffset now)
+    {
+        Lines = [.. lines.Select(TrackedOrderLine.From)];
+        Total = Lines.Sum(l => l.LineTotal) + ShippingFee;
+        Record(TrackedOrderEventKind.Created, detail: null, now);
+        RefreshSearchKey();
+        return this;
     }
 
     /// <summary>A web order seen for the first time.</summary>
@@ -254,7 +356,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         string? giftNote,
         IReadOnlyList<OrderLineDraft> lines,
         IReadOnlyList<int?> lineIds,
-        DateTimeOffset now
+        DateTimeOffset now,
+        OrderPaymentStatus? paymentStatus = null
     )
     {
         if (!IsManual)
@@ -283,9 +386,17 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         foreach (var line in next.Where(l => !Lines.Contains(l)))
             Lines.Add(line);
 
+        // "Güncellendi": a piece the shop says changed — once; the switch off on a later edit leaves the mark.
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].MarkUpdated && next[i].MarkUpdated(now))
+                Record(TrackedOrderEventKind.PieceMarkedUpdated, next[i].ProductName, now);
+        }
+
         SetCustomer(customer);
         SetTerms(terms);
         SetPayment(paymentMethod, shippingFee, giftNote);
+        PaymentStatus = paymentStatus;
         Total = Lines.Sum(l => l.LineTotal) + ShippingFee;
         RecordEdit(before, now);
         RefreshSearchKey();
@@ -305,18 +416,51 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return Result.Success();
     }
 
-    /// <summary>Moves one line to a production stage, or clears it.</summary>
-    public Result SetLineStage(int lineId, int? stageId, string? stageName, DateTimeOffset now)
+    /// <summary>Moves one line to a production stage, or clears it — the drawer's; the rule is <see cref="SetLinesStage"/>'s.</summary>
+    public Result SetLineStage(int lineId, int? stageId, string? stageName, DateTimeOffset now) =>
+        Lines.Any(l => l.Id == lineId)
+            ? SetLinesStage([lineId], stageId, stageName, now)
+            : Result.Failure(OrderTrackingErrors.LineNotFound);
+
+    /// <summary>
+    /// A WhatsApp order's payment, changed where it is read — "Havale bekleniyor", then "geldi" — as one step when it
+    /// differs. A web order's payment is the web shop's.
+    /// </summary>
+    public Result ChangePayment(OrderPaymentMethod? method, OrderPaymentStatus? status, DateTimeOffset now)
     {
-        if (Lines.FirstOrDefault(l => l.Id == lineId) is not { } line)
-            return Result.Failure(OrderTrackingErrors.LineNotFound);
+        if (!IsManual)
+            return Result.Failure(OrderTrackingErrors.ChannelOwned);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
-        if (line.ProductionStageId == stageId)
+
+        var before = Parts();
+        PaymentMethod = method;
+        PaymentStatus = status;
+        RecordEdit(before, now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Moves the named pieces of this order to a stage, or clears it — the list's "tick and set" — as one step naming
+    /// them; a piece already there, or not of this order, is left as it is. Only an open order's pieces move: a parcel
+    /// that has left — or a cancelled order — is past production.
+    /// </summary>
+    public Result SetLinesStage(IReadOnlyCollection<int> lineIds, int? stageId, string? stageName, DateTimeOffset now)
+    {
+        if (Status != TrackedOrderStatus.Open)
+            return Result.Failure(OrderTrackingErrors.NotOpen);
+
+        var moving = Lines.Where(l => lineIds.Contains(l.Id) && l.ProductionStageId != stageId).ToList();
+        if (moving.Count == 0)
             return Result.Success();
 
-        line.SetStage(stageId);
-        Record(TrackedOrderEventKind.StageChanged, $"{line.ProductName} → {stageName ?? "-"}", now);
+        foreach (var line in moving)
+            line.SetStage(stageId, now);
+        Record(
+            TrackedOrderEventKind.StageChanged,
+            $"{string.Join(", ", moving.Select(l => l.ProductName))} → {stageName ?? "-"}",
+            now
+        );
         return Result.Success();
     }
 
@@ -324,6 +468,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public void RecordCall(string? note, DateOnly? callBackOn, DateTimeOffset now)
     {
         Calls.Add(TrackedOrderCall.Create(now, note, callBackOn));
+        CallBackOn = callBackOn;
         Record(TrackedOrderEventKind.Called, note, now);
     }
 
@@ -349,6 +494,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Where a typed order stands, from what the carrier reports of its parcel.</summary>
     private static TrackedOrderStatus StatusOf(OrderShipment shipment)
     {
+        if (shipment.ReturnedAt is not null)
+            return TrackedOrderStatus.Returned;
         if (shipment.DeliveredAt is not null)
             return TrackedOrderStatus.Delivered;
         return shipment.ShippedAt is not null || shipment.TrackingNumber is not null
@@ -425,7 +572,6 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>What the shop decides about an order — the same on a web order and a typed one.</summary>
     private (string Part, string Value)[] TermsParts() =>
         [
-            ("Kind", Kind.ToString()),
             (
                 "ShipAfter",
                 SpecialShipDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
@@ -454,6 +600,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ("Customer", Join(CustomerName, Phone)),
             ("Address", Join(City, District, AddressLine)),
             ("Payment", PaymentMethod?.ToString() ?? string.Empty),
+            ("PaymentStatus", PaymentStatus?.ToString() ?? string.Empty),
             ("Amount", Join(Money(ShippingFee), Money(Total))),
             ("Notes", Join(GiftNote, CustomerNote)),
             (
@@ -464,6 +611,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
                     TrackingLink,
                     ShippedAt?.ToUnixTimeSeconds().ToString(invariant),
                     DeliveredAt?.ToUnixTimeSeconds().ToString(invariant),
+                    ReturnedAt?.ToUnixTimeSeconds().ToString(invariant),
                     Status.ToString(),
                     CancelledAt?.ToUnixTimeSeconds().ToString(invariant)
                 )
@@ -504,11 +652,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         City = OrderText.Clean(customer.City, PlaceMaxLength) ?? string.Empty;
         District = OrderText.Clean(customer.District, PlaceMaxLength) ?? string.Empty;
         AddressLine = OrderText.Clean(customer.AddressLine, AddressMaxLength) ?? string.Empty;
+        CustomerKey = KeyOf(CustomerName, Phone);
     }
 
     private void SetTerms(OrderTerms terms)
     {
-        Kind = terms.Kind;
         SpecialShipDate = terms.SpecialShipDate;
         IsUrgent = terms.IsUrgent;
         Note = OrderText.Clean(terms.Note, NoteMaxLength);
@@ -529,6 +677,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         TrackingLink = OrderText.Clean(shipment.TrackingLink, TrackingLinkMaxLength);
         ShippedAt = shipment.ShippedAt;
         DeliveredAt = shipment.DeliveredAt;
+        ReturnedAt = shipment.ReturnedAt;
     }
 
     private void Record(TrackedOrderEventKind kind, string? detail, DateTimeOffset now) =>

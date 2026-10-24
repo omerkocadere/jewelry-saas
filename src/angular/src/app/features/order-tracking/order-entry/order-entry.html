@@ -145,6 +145,35 @@
               </div>
 
               <div class="flex flex-col gap-3">
+                @if (orderId === null) {
+                  <!-- A returning WhatsApp customer: picked, their name, phone and address fill in below. -->
+                  <p-floatlabel variant="on">
+                    <p-autocomplete
+                      inputId="ot-known-customer"
+                      [formField]="customerSearchForm.picked"
+                      [suggestions]="customerSuggestions()"
+                      (completeMethod)="searchCustomers($event)"
+                      (onSelect)="pickCustomer($event.value)"
+                      optionLabel="name"
+                      [minQueryLength]="2"
+                      [delay]="300"
+                      fluid
+                    >
+                      <ng-template #item let-customer>
+                        <span class="flex min-w-0 flex-col">
+                          <span class="truncate font-medium">{{ customer.name }}</span>
+                          <span class="text-muted-color truncate text-sm"
+                            >{{ customer.phone | phone }} · {{ customer.district }} /
+                            {{ customer.city }}</span
+                          >
+                        </span>
+                      </ng-template>
+                    </p-autocomplete>
+                    <label for="ot-known-customer">{{
+                      t('orderTracking.entry.knownCustomer')
+                    }}</label>
+                  </p-floatlabel>
+                }
                 <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <p-floatlabel variant="on">
@@ -180,6 +209,42 @@
                       [label]="t('orderTracking.field.phone')"
                     />
                   </div>
+                  <!-- Another name or phone on an edit: what it does to the customer's other orders. -->
+                  @if (customerEdit(); as edit) {
+                    <div class="@xl:col-span-2">
+                      @if (edit.kind === 'spelling') {
+                        <p-message severity="info" size="small">{{
+                          t('orderTracking.entry.customerSpelling', { count: edit.others })
+                        }}</p-message>
+                      } @else {
+                        <fieldset
+                          class="border-surface rounded-border flex flex-col gap-2 border p-3"
+                        >
+                          <legend class="px-1 text-sm font-medium">
+                            {{
+                              t('orderTracking.entry.customerChange.title', { count: edit.others })
+                            }}
+                          </legend>
+                          @for (change of customerChanges; track change) {
+                            <div class="flex items-start gap-2">
+                              <p-radiobutton
+                                [inputId]="'ot-change-' + change"
+                                [value]="change"
+                                [formField]="orderForm.customerChange"
+                              />
+                              <label [for]="'ot-change-' + change" class="text-sm">{{
+                                t('orderTracking.entry.customerChange.' + change)
+                              }}</label>
+                            </div>
+                          }
+                          <app-field-error
+                            [field]="orderForm.customerChange"
+                            [label]="t('orderTracking.entry.customerChange.label')"
+                          />
+                        </fieldset>
+                      }
+                    </div>
+                  }
                   <div class="flex flex-col gap-1">
                     <p-floatlabel variant="on">
                       <p-select
@@ -276,6 +341,26 @@
                   }
                   <div class="flex min-w-0 flex-1 flex-col gap-1 @3xl:col-start-2 @3xl:row-start-1">
                     <span class="font-medium">{{ piece.product.name }}</span>
+                    @if (piece.catalogProductId === null) {
+                      <!-- A web order's piece the catalogue never knew: no list to pick its values from, so what it
+                           was made as is said here. An edit keeps it; a new order needs a product. -->
+                      <small class="text-muted-color">
+                        {{
+                          t(
+                            orderId === null
+                              ? 'orderTracking.entry.notInCatalog.pick'
+                              : 'orderTracking.entry.notInCatalog.kept'
+                          )
+                        }}
+                        @if (uncataloguedValues(piece); as values) {
+                          · {{ values }}
+                        }
+                      </small>
+                    }
+                    <app-field-error
+                      [field]="line.catalogProductId"
+                      [label]="t('orderTracking.field.product')"
+                    />
                     <!-- The punta goes with the piece, not with the boxes below it: it says how the text is cut. -->
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <button
@@ -299,6 +384,21 @@
                           t('orderTracking.field.fontByImage')
                         }}</label>
                       </div>
+                      @if (orderId !== null) {
+                        <!-- "Güncellendi": switched on as the order is saved, the piece is marked — for good. -->
+                        <div class="flex items-center gap-2 text-sm">
+                          <p-toggleswitch
+                            [formField]="line.markUpdated"
+                            [inputId]="'ot-updated-' + i"
+                          />
+                          <label [for]="'ot-updated-' + i">
+                            {{ t('orderTracking.field.markUpdated') }}
+                            @if (line.markedUpdatedAt().value(); as at) {
+                              <span class="text-muted-color">· {{ at | date: 'dd.MM' }}</span>
+                            }
+                          </label>
+                        </div>
+                      }
                     </div>
                   </div>
                 </div>
@@ -402,14 +502,17 @@
                         />
                       </div>
                     } @else if (field === 'Plating') {
-                      <!-- The plating is typed when the web shop does not sell the piece in a choice of it. -->
+                      <!-- The plating is typed when the web shop does not sell the piece in a choice of it — or
+                           picked from the shop's own list of platings, which the box offers as it is typed. -->
                       <div class="flex flex-col gap-1">
                         <p-floatlabel variant="on">
-                          <input
-                            pInputText
-                            [id]="'ot-plating-' + i"
-                            fluid
+                          <p-autocomplete
+                            [inputId]="'ot-plating-' + i"
                             [formField]="line.plating"
+                            [suggestions]="platingSuggestions()"
+                            (completeMethod)="suggestPlatings($event)"
+                            [dropdown]="!!readyChoices()?.platingChoices?.length"
+                            fluid
                           />
                           <label [for]="'ot-plating-' + i">{{
                             t('orderTracking.lineField.Plating')
@@ -448,28 +551,13 @@
           [pt]="orderCard"
         >
           <div class="@container flex flex-col gap-3">
-            <p-selectbutton
-              [formField]="orderForm.kind"
-              [options]="kindOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [allowEmpty]="false"
-              [attr.aria-label]="t('orderTracking.field.kind')"
-            />
+            @if (repairOf !== null) {
+              <!-- A repair: a new order, made from the delivered one; the note says what is to be done. -->
+              <p-message severity="info" class="w-full">{{
+                t('orderTracking.entry.repairOf', { number: repairNumber() })
+              }}</p-message>
+            }
             <div class="grid grid-cols-1 gap-3 @sm:grid-cols-2">
-              <div class="flex flex-col gap-1">
-                <p-floatlabel variant="on">
-                  <p-select
-                    inputId="ot-channel"
-                    [formField]="orderForm.channel"
-                    [options]="channelOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                  <label for="ot-channel">{{ t('orderTracking.field.channel') }}</label>
-                </p-floatlabel>
-              </div>
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-datepicker
@@ -504,6 +592,23 @@
                   <label for="ot-payment">{{ t('orderTracking.field.paymentMethod') }}</label>
                 </p-floatlabel>
               </div>
+              <!-- "Havale bekleniyor", then "geldi": whether the money is in. -->
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="ot-payment-status"
+                    [formField]="orderForm.paymentStatus"
+                    [options]="paymentStatusOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    fluid
+                  />
+                  <label for="ot-payment-status">{{
+                    t('orderTracking.field.paymentStatus')
+                  }}</label>
+                </p-floatlabel>
+              </div>
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-inputnumber
@@ -536,6 +641,10 @@
                 ></textarea>
                 <label for="ot-payment-note">{{ t('orderTracking.field.paymentNote') }}</label>
               </p-floatlabel>
+              <app-note-choices
+                [choices]="readyChoices()?.paymentNoteChoices ?? []"
+                (picked)="addNote('paymentNote', $event)"
+              />
               <app-field-error
                 [field]="orderForm.paymentNote"
                 [label]="t('orderTracking.field.paymentNote')"
@@ -554,6 +663,10 @@
                 ></textarea>
                 <label for="ot-note">{{ t('orderTracking.field.note') }}</label>
               </p-floatlabel>
+              <app-note-choices
+                [choices]="readyChoices()?.orderNoteChoices ?? []"
+                (picked)="addNote('note', $event)"
+              />
               <app-field-error [field]="orderForm.note" [label]="t('orderTracking.field.note')" />
             </div>
             <div class="flex flex-col gap-1">
@@ -576,6 +689,31 @@
           </div>
 
           <ng-template #footer>
+            <!-- The customer as the shop knows them: an earlier return asks for the money first (Ünal Bey). -->
+            @if (knownCustomer(); as known) {
+              @if (known.returnCount > 0) {
+                <p-message severity="warn" class="mb-2 w-full">
+                  <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>{{
+                      t('orderTracking.detail.returnWarning', { count: known.returnCount })
+                    }}</span>
+                    <!-- In a tab of its own: what is typed here stays. -->
+                    <a
+                      routerLink="/order-tracking"
+                      [queryParams]="{ customer: known.customerKey }"
+                      target="_blank"
+                      class="font-medium underline"
+                      >{{ t('orderTracking.detail.customerOrders') }}</a
+                    >
+                  </span>
+                </p-message>
+              } @else if (known.orderCount > 0 && repairOf === null) {
+                <!-- A repair is no new purchase: the customer's count stays where it is. -->
+                <p class="text-muted-color mb-2 text-sm">
+                  {{ t('orderTracking.entry.nthOrder', { count: known.orderCount + 1 }) }}
+                </p>
+              }
+            }
             <div class="flex items-center justify-between gap-3">
               <span class="font-semibold tabular-nums">
                 {{ t('orderTracking.field.total') }}:

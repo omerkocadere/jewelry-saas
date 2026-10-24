@@ -227,10 +227,12 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
 
   // ── what is being asked for ──────────────────────────────────────────────
 
-  /** Whether the filter boxes are listened to, and whether the last change came from a keystroke.
+  /** Whether the filter boxes are listened to, and when one was last typed into — a change that comes
+   *  within the debounce of it was typed. A time, not a flag: a keystroke that changes nothing (Backspace
+   *  in an empty box) must not hold up a pick made later.
    *  Plain fields: only the debounce's own effect reads them, right after the event that set them. */
   #hearsTyping = false;
-  #typing = false;
+  #typedAt = Number.NEGATIVE_INFINITY;
 
   /** Set by `connectSource`. `debounced()` resolves its first value immediately, so the initial
    * load carries a pre-seeded form's values rather than waiting out the debounce. */
@@ -507,14 +509,15 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   /**
    * Listen to the filter boxes inside `host`: a change that follows a keystroke typed there waits out
    * the debounce, and any other — a pick from a list, a date from the calendar, a switch — is asked at
-   * once. The filter panel calls this for its screen. Without a call every change waits, as it always
-   * did for a source whose filters nobody listens to.
+   * once. The filter panel calls this for its screen, with its own `DestroyRef`: the listeners go with
+   * the element they are on, not with the state, which may outlive it. Without a call every change
+   * waits, as it always did for a source whose filters nobody listens to.
    */
-  watchTyping(host: HTMLElement): void {
+  watchTyping(host: HTMLElement, destroyRef: DestroyRef): void {
     this.#hearsTyping = true;
     // Only editing text is an `InputEvent`; a checkbox or a switch reports its toggle as a plain `Event`.
     const onInput = (event: Event) => {
-      if (event instanceof InputEvent) this.#typing = true;
+      if (event instanceof InputEvent) this.#typedAt = Date.now();
     };
     // A number box (PrimeNG's InputNumber) cancels the keypress and writes the value itself, so no
     // `input` event follows its keystrokes: the key that edits a text box is heard on its way down instead.
@@ -522,12 +525,12 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     const onKeydown = (event: KeyboardEvent) => {
       const edits = event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete';
       if (edits && event.target instanceof HTMLInputElement && event.target.type === 'text') {
-        this.#typing = true;
+        this.#typedAt = Date.now();
       }
     };
     host.addEventListener('input', onInput);
     host.addEventListener('keydown', onKeydown);
-    this.#injector.get(DestroyRef).onDestroy(() => {
+    destroyRef.onDestroy(() => {
       host.removeEventListener('input', onInput);
       host.removeEventListener('keydown', onKeydown);
     });
@@ -535,9 +538,9 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
 
   /** What `debounced()` asks on every change: a promise to wait out, or nothing to apply it now. */
   #waitOut(ms: number): Promise<void> | void {
-    const typed = this.#typing;
+    const typed = Date.now() - this.#typedAt < ms;
     // One keystroke explains one change; the next pick must not inherit it.
-    this.#typing = false;
+    this.#typedAt = Number.NEGATIVE_INFINITY;
     if (this.#hearsTyping && !typed) return;
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

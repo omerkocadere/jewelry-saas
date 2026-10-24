@@ -9,6 +9,11 @@ public sealed class OrderTrackingSettingsConfiguration : IEntityTypeConfiguratio
     {
         builder.Property(s => s.MerchantId).HasMaxLength(OrderTrackingSettings.MerchantIdMaxLength);
 
+        // Each a JSON array, read and written whole with the row: a few dozen short strings never queried by.
+        builder.PrimitiveCollection(s => s.PlatingChoices).HasDefaultValueSql("N'[]'");
+        builder.PrimitiveCollection(s => s.PaymentNoteChoices).HasDefaultValueSql("N'[]'");
+        builder.PrimitiveCollection(s => s.OrderNoteChoices).HasDefaultValueSql("N'[]'");
+
         // One row per shop. Leading with TenantId, it also serves the tenant filter.
         builder.HasIndex(s => s.TenantId).IsUnique();
     }

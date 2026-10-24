@@ -24,6 +24,12 @@ export const orderTrackingRoutes: Routes = [
     title: 'orderTrackingNew',
   },
   {
+    // The WhatsApp customers, read from their orders — every role, like the list.
+    path: 'customers',
+    loadComponent: () => import('./customer-list/customer-list').then((m) => m.CustomerList),
+    title: 'orderTrackingCustomers',
+  },
+  {
     // The catalogue and the panel's settings are the owner's — the endpoints' policy; the guard keeps a
     // seller from opening a page of refusals.
     path: 'settings',

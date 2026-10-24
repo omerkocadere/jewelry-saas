@@ -47,7 +47,10 @@ describe('SyncTab', () => {
     const picked = new Date(2026, 8, 1);
 
     tab.importFrom.set(picked);
-    fixture.componentRef.setInput('status', { ...status, ordersCheckedUntil: '2026-10-21T09:02:00Z' });
+    fixture.componentRef.setInput('status', {
+      ...status,
+      ordersCheckedUntil: '2026-10-21T09:02:00Z',
+    });
     fixture.detectChanges();
 
     expect(tab.importFrom()).toBe(picked);

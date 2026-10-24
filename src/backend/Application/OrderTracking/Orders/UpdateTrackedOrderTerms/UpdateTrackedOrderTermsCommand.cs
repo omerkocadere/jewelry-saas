@@ -3,12 +3,11 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 
 /// <summary>
-/// What the shop decides about any order — a web order's only editable part: a resend or a new sale, the day it may not
-/// ship before, urgency, the shop's note and the payment note.
+/// What the shop decides about any order — a web order's only editable part: the day it may not ship before, urgency,
+/// the shop's note and the payment note. The kind is how the order came to be, never set here.
 /// </summary>
 public sealed record UpdateTrackedOrderTermsCommand(
     int Id,
-    OrderKind Kind,
     DateOnly? SpecialShipDate,
     bool IsUrgent,
     string? Note,
@@ -25,7 +24,7 @@ internal sealed class UpdateTrackedOrderTermsCommandHandler(IApplicationDbContex
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
         var edited = order.EditTerms(
-            new OrderTerms(request.Kind, request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
+            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
             timeProvider.GetUtcNow()
         );
         if (edited.IsFailure)

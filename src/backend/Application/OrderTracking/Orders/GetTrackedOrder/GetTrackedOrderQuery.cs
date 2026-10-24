@@ -30,6 +30,13 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             order.Calls.Select(c => c.CreatedBy).Concat(order.Events.Select(e => e.CreatedBy)),
             cancellationToken
         );
+        var copies = await context
+            .TrackedOrders.Where(o => o.SourceOrderId == order.Id)
+            .OrderBy(o => o.Id)
+            .Select(o => new OrderLinkDto(o.Id, o.Number, o.Kind, o.Status))
+            .ToListAsync(cancellationToken);
+        // A resend made by mistake and cancelled leaves the order free to be sent again — the resend command's own rule.
+        var resent = copies.Any(c => c.Kind == OrderKind.ResendAfterReturn && c.Status != TrackedOrderStatus.Cancelled);
 
         return new TrackedOrderDetailDto(
             read.ListItem(order),
@@ -41,6 +48,7 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             order.Carrier,
             order.ShippedAt,
             order.DeliveredAt,
+            order.ReturnedAt,
             order.CancelledAt,
             [
                 .. order
@@ -59,7 +67,18 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .Events.OrderByDescending(e => e.At)
                     .ThenByDescending(e => e.Id)
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
-            ]
+            ],
+            await CustomerHistory.ReturnsAsync(context, order.CustomerKey, order.Id, cancellationToken),
+            await CustomerHistory.OtherOrdersAsync(context, order.CustomerKey, order.Id, cancellationToken),
+            order.SourceOrderId is not { } sourceId
+                ? null
+                : await context
+                    .TrackedOrders.Where(o => o.Id == sourceId)
+                    .Select(o => new OrderLinkDto(o.Id, o.Number, o.Kind, o.Status))
+                    .FirstOrDefaultAsync(cancellationToken),
+            copies,
+            order.CanResend().IsSuccess && !resent,
+            order.CanRepair().IsSuccess
         );
     }
 }

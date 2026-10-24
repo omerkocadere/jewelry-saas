@@ -192,6 +192,13 @@ export function getMenuItems(
               description: t('nav.desc.orderTrackingNew'),
               routerLink: '/order-tracking/new',
             },
+            {
+              id: 'order-tracking-customers',
+              label: t('nav.orderTrackingCustomers'),
+              icon: 'pi pi-users',
+              description: t('nav.desc.orderTrackingCustomers'),
+              routerLink: '/order-tracking/customers',
+            },
             ...(session.isTenantAdmin()
               ? [
                   {

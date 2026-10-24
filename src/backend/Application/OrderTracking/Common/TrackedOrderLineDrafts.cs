@@ -11,7 +11,8 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// its values, so a 45 cm chain cannot be typed for a piece sold in 40, 50, 60 and 70. A column the product has no
 /// variant for (the plating, when the shop types it by hand) takes free text.</para>
 /// <para>A product retired from the web shop can stay on a line that already had it, and so can a value the web shop no
-/// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either.</para>
+/// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either. A piece the catalogue
+/// never knew — a web order's, copied by a resend — stays on its line too, as the product it is.</para>
 /// <para>Checked here rather than in the validator because it reads the shop's catalogue; the answer is the same shape —
 /// one message per field, keyed <c>Lines[i].Size</c> — so the form marks the box.</para>
 /// </remarks>
@@ -25,7 +26,7 @@ internal static class TrackedOrderLineDrafts
         CancellationToken cancellationToken
     )
     {
-        var productIds = lines.Select(l => l.CatalogProductId).Distinct().ToList();
+        var productIds = lines.Select(l => l.CatalogProductId).OfType<int>().Distinct().ToList();
         var products = await context
             .OrderCatalogProducts.AsNoTracking()
             .Where(p => productIds.Contains(p.Id))
@@ -33,25 +34,14 @@ internal static class TrackedOrderLineDrafts
         var fields = await context
             .VariantFieldMappings.AsNoTracking()
             .ToDictionaryAsync(m => m.VariantTypeName, m => m.Field, StringComparer.Ordinal, cancellationToken);
-        var kept = existing.Where(l => l.CatalogProductId is not null).ToDictionary(l => l.Id);
+        var kept = existing.ToDictionary(l => l.Id);
 
         var errors = new Dictionary<string, string[]>();
         var drafts = new List<OrderLineDraft>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var had =
-                line.Id is { } id
-                && kept.TryGetValue(id, out var before)
-                && before.CatalogProductId == line.CatalogProductId
-                    ? before
-                    : null;
-            if (!products.TryGetValue(line.CatalogProductId, out var product) || (!product.IsActive && had is null))
-            {
-                errors[$"Lines[{i}].CatalogProductId"] = [localizer["Validation.OrderTracking.Product.NotInCatalog"]];
-                continue;
-            }
-
+            var before = line.Id is { } id ? kept.GetValueOrDefault(id) : null;
             var attributes = new LineAttributes(
                 line.Personalization,
                 line.Figure,
@@ -61,6 +51,38 @@ internal static class TrackedOrderLineDrafts
                 line.StoneStyle,
                 line.DesignTemplate
             );
+
+            // A piece the catalogue never knew stays the product it is, with no list to check its values against.
+            if (line.CatalogProductId is null && before is { CatalogProductId: null })
+            {
+                drafts.Add(
+                    new OrderLineDraft(
+                        null,
+                        before.ExternalProductId,
+                        before.ProductName,
+                        before.ImageId,
+                        line.Quantity,
+                        line.UnitPrice,
+                        attributes,
+                        line.FontByImage,
+                        ExtraOptions: before.ExtraOptions,
+                        MarkUpdated: line.MarkUpdated
+                    )
+                );
+                continue;
+            }
+
+            var had = before is not null && before.CatalogProductId == line.CatalogProductId ? before : null;
+            if (
+                line.CatalogProductId is not { } productId
+                || !products.TryGetValue(productId, out var product)
+                || (!product.IsActive && had is null)
+            )
+            {
+                errors[$"Lines[{i}].CatalogProductId"] = [localizer["Validation.OrderTracking.Product.NotInCatalog"]];
+                continue;
+            }
+
             foreach (var (field, value) in Values(attributes))
             {
                 // A blank box is no choice made, not a value to check.
@@ -87,7 +109,10 @@ internal static class TrackedOrderLineDrafts
                     line.Quantity,
                     line.UnitPrice,
                     attributes,
-                    line.FontByImage
+                    line.FontByImage,
+                    // The web shop's options a resent piece came with ("1. CHARM: Nazar") belong to its product.
+                    ExtraOptions: had?.ExtraOptions,
+                    MarkUpdated: line.MarkUpdated
                 )
             );
         }

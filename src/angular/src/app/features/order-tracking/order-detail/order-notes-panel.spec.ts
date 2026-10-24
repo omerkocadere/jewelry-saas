@@ -135,7 +135,6 @@ describe('OrderNotesPanel', () => {
       7,
       {
         id: 7,
-        kind: 'ResendAfterReturn',
         specialShipDate: '2026-10-30',
         isUrgent: true,
         note: null,

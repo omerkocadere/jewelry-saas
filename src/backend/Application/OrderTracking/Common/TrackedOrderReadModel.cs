@@ -68,7 +68,7 @@ internal sealed class TrackedOrderReadModel
     }
 
     /// <param name="matching">
-    /// The pieces the list's filter is about, each with whether it holds the letters searched
+    /// The pieces that brought the order, each with whether it holds the letters searched
     /// (<see cref="TrackedOrderFilterExtensions.MatchingLinesAsync"/>): they come first — the letters' piece before the
     /// rest — so the row shows what it was found by. Otherwise the pieces keep the order they were taken in.
     /// </param>
@@ -95,11 +95,19 @@ internal sealed class TrackedOrderReadModel
             order.TrackingNumber,
             order.TrackingLink,
             DelayDays(order, _today),
-            WaitingStage(order),
-            [.. order.Lines.OrderBy(l => Rank(matching, l.Id)).ThenBy(l => l.Id).Select(Line)]
+            [
+                .. order
+                    .Lines.OrderBy(l => Rank(matching, l.Id))
+                    .ThenBy(l => l.Id)
+                    .Select(l => Line(l, matching?.ContainsKey(l.Id) == true)),
+            ],
+            order.CallBackOn is { } callBack && callBack <= _today,
+            order.PaymentStatus,
+            order.CustomerKey
         );
 
-    public TrackedOrderLineDto Line(TrackedOrderLine line)
+    /// <param name="isMatch">The list's filter chose this piece; false wherever no filter is asked (the detail, the Excel).</param>
+    public TrackedOrderLineDto Line(TrackedOrderLine line, bool isMatch = false)
     {
         var stage = line.ProductionStageId is { } stageId ? _stages.GetValueOrDefault(stageId) : null;
         var catalog = line.CatalogProductId is { } productId ? _catalog.GetValueOrDefault(productId) : default;
@@ -124,32 +132,11 @@ internal sealed class TrackedOrderReadModel
             stage?.IsReadyToShip ?? false,
             catalog.Fulfilment,
             catalog.KindName,
-            line.ExtraOptions
+            line.ExtraOptions,
+            line.StageSetAt,
+            isMatch,
+            line.MarkedUpdatedAt
         );
-    }
-
-    /// <summary>
-    /// The stage an open order waits on: its least advanced piece's — one with no stage yet before any, then the stages
-    /// not ready before the ready ones, each in the shop's order of them.
-    /// </summary>
-    private TrackedOrderStageDto? WaitingStage(TrackedOrder order)
-    {
-        if (order.Status != TrackedOrderStatus.Open || order.Lines.Count == 0)
-            return null;
-
-        var stages = order
-            .Lines.Select(l => l.ProductionStageId is { } id ? _stages.GetValueOrDefault(id) : null)
-            .ToList();
-        if (stages.Exists(s => s is null))
-            return new TrackedOrderStageDto(null, false);
-
-        var least = stages
-            .OfType<ProductionStage>()
-            .OrderBy(s => s.IsReadyToShip)
-            .ThenBy(s => s.SortOrder)
-            .ThenBy(s => s.Id)
-            .First();
-        return new TrackedOrderStageDto(least.Name, least.IsReadyToShip);
     }
 
     /// <summary>The letters' piece, then the filter's other pieces, then the rest.</summary>
