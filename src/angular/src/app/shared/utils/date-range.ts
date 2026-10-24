@@ -45,6 +45,21 @@ export function parseDay(day: string): Date {
   return parseISO(day);
 }
 
+/** The shops' own zone — the server's `TimeProviderExtensions.ShopTimeZone`. */
+const SHOP_TIME_ZONE = 'Europe/Istanbul';
+
+/**
+ * The shop's calendar day an instant falls on, as `yyyy-MM-dd` — for a day the server stored as an instant, the
+ * shop's midnight (`AtShopMidnight`): a parcel's shipped, delivered or returned day.
+ *
+ * <p>Never the reader's own clock (`parseISO`): west of Istanbul the shop's midnight is still the day before, and a
+ * form opened there hands the day before back on save.</p>
+ */
+export function shopDayOf(instant: string): string {
+  // en-CA writes a date as yyyy-MM-dd.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TIME_ZONE }).format(new Date(instant));
+}
+
 /** `{ after, before }` as `yyyy-MM-dd`, or undefined while the range is incomplete. */
 export function formatRange(
   range: DateRange | undefined,

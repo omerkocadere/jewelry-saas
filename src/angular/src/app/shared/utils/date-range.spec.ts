@@ -1,4 +1,4 @@
-import { formatDay, parseDay } from './date-range';
+import { formatDay, parseDay, shopDayOf } from './date-range';
 
 describe('a day and its Date', () => {
   it('hands a calendar the same calendar day, whatever zone the reader is in', () => {
@@ -19,5 +19,12 @@ describe('a day and its Date', () => {
   it('has no day to say for a date nobody picked', () => {
     expect(formatDay(null)).toBeUndefined();
     expect(formatDay(undefined)).toBeUndefined();
+  });
+
+  it("reads a day stored as the shop's midnight as the shop's day, whatever zone the reader is in", () => {
+    // 22.10 00:00 in Istanbul is 21:00 the evening before at UTC — still the 22nd for the shop.
+    expect(shopDayOf('2026-10-22T00:00:00+03:00')).toBe('2026-10-22');
+    expect(shopDayOf('2026-10-21T21:00:00Z')).toBe('2026-10-22');
+    expect(shopDayOf('2026-10-22T20:59:00Z')).toBe('2026-10-22');
   });
 });
