@@ -143,6 +143,9 @@ otherwise `m` must be in the profile's `enabledModules`, which the server decide
   as one locked row.
 - **Without `Core`:** a plan sees only its own rows. Nothing is locked, and there are no empty
   headings or sections.
+- **One module, no heading:** a plan that is exactly one module draws that module's rows with no
+  heading over them (the menu *is* that module). Two modules without `Core` keep their headings;
+  Yönetim is the account screens' heading, not a module's, and stays.
 - **Anything that loads at startup must ask `canUseModule` first** (as `LookupData`, the transfer
   badge and the credit wallet do), or a Marketplace-only shop opens on a row of 403 toasts.
 

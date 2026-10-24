@@ -1,4 +1,4 @@
-import type { TenantModule } from '@core/constants';
+import { TENANT_MODULES, type TenantModule } from '@core/constants';
 import type { TranslateFn } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 
@@ -124,6 +124,14 @@ export function getMenuItems(
   // The stores are the counter's: a branch holds stock and a kasa, so the row is locked on the online orders' plan.
   // A plan with the counter draws the rows of the module it lacks, locked: the shop sees what the other plan
   // adds. A plan without the counter draws only its own rows.
+  const showLocked = session.canUseModule('Core');
+
+  // A plan that is one smaller module and nothing else: the menu is that module, so a heading over its rows
+  // names what the shop already knows and costs a tap to open. The rows stand where the heading would. Two
+  // modules without the counter keep their headings — there the heading is what tells them apart.
+  const alone = !showLocked && TENANT_MODULES.filter((m) => session.canUseModule(m)).length === 1;
+  const underHeading = (group: NavRow): NavRow[] =>
+    alone ? (group.children ?? []).map((row) => ({ ...row, module: group.module })) : [group];
 
   // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
   // shortcuts (`Home` branches on role), so the row is named for the screen its reader lands on.
@@ -149,70 +157,66 @@ export function getMenuItems(
   // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
   // that is decided on the page. Not a platform admin's: they have no shop to connect.
   const marketplace: NavRow[] = session.hasTenantRole()
-    ? [
-        {
-          id: 'marketplace-group',
-          label: t('nav.marketplaceGroup'),
-          icon: 'pi pi-shopping-bag',
-          module: 'Marketplace',
-          children: [
-            {
-              id: 'marketplace-ikas',
-              label: t('nav.ikas'),
-              icon: 'pi pi-shopping-bag',
-              description: t('nav.desc.ikas'),
-              routerLink: '/marketplace/ikas',
-            },
-          ],
-        },
-      ]
+    ? underHeading({
+        id: 'marketplace-group',
+        label: t('nav.marketplaceGroup'),
+        icon: 'pi pi-shopping-bag',
+        module: 'Marketplace',
+        children: [
+          {
+            id: 'marketplace-ikas',
+            label: t('nav.ikas'),
+            icon: 'pi pi-shopping-bag',
+            description: t('nav.desc.ikas'),
+            routerLink: '/marketplace/ikas',
+          },
+        ],
+      })
     : [];
 
   // Sipariş Takip — a web shop's every order in one list, typed from WhatsApp or read in from ikas. Every
   // tenant role enters and moves orders; the catalogue and the panel's settings are the owner's.
   const orderTracking: NavRow[] = session.hasTenantRole()
-    ? [
-        {
-          id: 'order-tracking-group',
-          label: t('nav.orderTrackingGroup'),
-          icon: 'pi pi-list-check',
-          module: 'OrderTracking',
-          children: [
-            {
-              id: 'order-tracking-orders',
-              label: t('nav.orderTrackingOrders'),
-              icon: 'pi pi-list-check',
-              description: t('nav.desc.orderTrackingOrders'),
-              routerLink: '/order-tracking',
-            },
-            {
-              id: 'order-tracking-new',
-              label: t('nav.orderTrackingNew'),
-              icon: 'pi pi-plus',
-              description: t('nav.desc.orderTrackingNew'),
-              routerLink: '/order-tracking/new',
-            },
-            {
-              id: 'order-tracking-customers',
-              label: t('nav.orderTrackingCustomers'),
-              icon: 'pi pi-users',
-              description: t('nav.desc.orderTrackingCustomers'),
-              routerLink: '/order-tracking/customers',
-            },
-            ...(session.isTenantAdmin()
-              ? [
-                  {
-                    id: 'order-tracking-settings',
-                    label: t('nav.orderTrackingSettings'),
-                    icon: 'pi pi-cog',
-                    description: t('nav.desc.orderTrackingSettings'),
-                    routerLink: '/order-tracking/settings',
-                  },
-                ]
-              : []),
-          ],
-        },
-      ]
+    ? underHeading({
+        id: 'order-tracking-group',
+        label: t('nav.orderTrackingGroup'),
+        icon: 'pi pi-list-check',
+        module: 'OrderTracking',
+        children: [
+          {
+            id: 'order-tracking-orders',
+            label: t('nav.orderTrackingOrders'),
+            icon: 'pi pi-list-check',
+            description: t('nav.desc.orderTrackingOrders'),
+            routerLink: '/order-tracking',
+          },
+          {
+            id: 'order-tracking-new',
+            label: t('nav.orderTrackingNew'),
+            icon: 'pi pi-plus',
+            description: t('nav.desc.orderTrackingNew'),
+            routerLink: '/order-tracking/new',
+          },
+          {
+            id: 'order-tracking-customers',
+            label: t('nav.orderTrackingCustomers'),
+            icon: 'pi pi-users',
+            description: t('nav.desc.orderTrackingCustomers'),
+            routerLink: '/order-tracking/customers',
+          },
+          ...(session.isTenantAdmin()
+            ? [
+                {
+                  id: 'order-tracking-settings',
+                  label: t('nav.orderTrackingSettings'),
+                  icon: 'pi pi-cog',
+                  description: t('nav.desc.orderTrackingSettings'),
+                  routerLink: '/order-tracking/settings',
+                },
+              ]
+            : []),
+        ],
+      })
     : [];
 
   // The counter, in the order it is worked: find the piece, show it to the customer. Every role reaches
@@ -692,7 +696,6 @@ export function getMenuItems(
 
   // Filtered after the plan is applied: a section can come out empty — every row of it dropped on a plan
   // without the counter — and an empty one would still draw its divider.
-  const showLocked = session.canUseModule('Core');
   return [[home], counter, [livePrices], orderTracking, marketplace, items]
     .map((section) => applyPlan(section, session, showLocked))
     .filter((section) => section.length > 0);

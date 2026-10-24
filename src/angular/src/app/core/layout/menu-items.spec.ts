@@ -71,8 +71,52 @@ describe('getMenuItems', () => {
     ]);
     expect(row('admin-stores')).toBeUndefined();
     expect(row('vault-manage')).toBeUndefined();
-    expect(row('marketplace-group')?.unavailable).toBeUndefined();
+  });
+
+  /**
+   * The menu of a one-module plan is that module, so a heading over its rows names what the shop already
+   * knows and costs a tap to open. Yönetim is not the module's heading — it holds the account screens — and stays.
+   */
+  it('draws a one-module plan’s rows with no heading over them', () => {
+    signIn(AppRoles.TenantAdmin, ['OrderTracking']);
+
+    expect(row('order-tracking-group')).toBeUndefined();
+    expect(sectionOf('order-tracking-orders')).toEqual([
+      'order-tracking-orders',
+      'order-tracking-new',
+      'order-tracking-customers',
+      'order-tracking-settings',
+    ]);
+    expect(openLeaves()).toContain('order-tracking-orders');
+    expect(row('admin')?.children).toHaveLength(3);
+
+    signIn(AppRoles.StoreStaff, ['OrderTracking']);
+    expect(sectionOf('order-tracking-orders')).toEqual([
+      'order-tracking-orders',
+      'order-tracking-new',
+      'order-tracking-customers',
+    ]);
+
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+    expect(row('marketplace-group')).toBeUndefined();
+    expect(sectionOf('marketplace-ikas')).toEqual(['marketplace-ikas']);
     expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
+  });
+
+  it('keeps each module’s heading on two modules without the counter: it tells them apart', () => {
+    signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
+
+    expect(row('order-tracking-group')?.children).toHaveLength(4);
+    expect(row('marketplace-group')?.children?.map((child) => child.id)).toEqual([
+      'marketplace-ikas',
+    ]);
+  });
+
+  it('keeps the heading beside the counter, where the module is one of several', () => {
+    signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
+
+    expect(row('order-tracking-group')?.children).toHaveLength(4);
+    expect(row('order-tracking-group')?.unavailable).toBeUndefined();
   });
 
   it('draws a plan without the counter only its own rows: no lock, no heading over nothing', () => {
