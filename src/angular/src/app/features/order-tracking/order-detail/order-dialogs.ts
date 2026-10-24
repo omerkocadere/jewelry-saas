@@ -6,8 +6,8 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { formatDay } from '@shared/utils/date-range';
-import { parseISO, startOfToday } from 'date-fns';
+import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
+import { startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -237,9 +237,14 @@ export class OrderShipmentDialog {
       return {
         carrier: order.carrier ?? 'DHL eCommerce',
         trackingNumber: order.order.trackingNumber ?? '',
-        shippedOn: order.shippedAt ? parseISO(order.shippedAt) : (null as Date | null),
-        deliveredOn: order.deliveredAt ? parseISO(order.deliveredAt) : (null as Date | null),
-        returnedOn: order.returnedAt ? parseISO(order.returnedAt) : (null as Date | null),
+        // Each day was stored as the shop's midnight: the shop's day, not the reader's clock's.
+        shippedOn: order.shippedAt ? parseDay(shopDayOf(order.shippedAt)) : (null as Date | null),
+        deliveredOn: order.deliveredAt
+          ? parseDay(shopDayOf(order.deliveredAt))
+          : (null as Date | null),
+        returnedOn: order.returnedAt
+          ? parseDay(shopDayOf(order.returnedAt))
+          : (null as Date | null),
       };
     },
   });
