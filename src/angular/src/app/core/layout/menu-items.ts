@@ -99,6 +99,14 @@ function applyPlan(
 export type NavSection = readonly NavItem[];
 
 /**
+ * Rows that exist only for some readers, spread into the list where they stand. The rows are built either
+ * way — a few `t()` lookups — which is what keeps every such row one line of decision, not a branch.
+ */
+function rowsIf(shown: boolean, rows: NavRow[]): NavRow[] {
+  return shown ? rows : [];
+}
+
+/**
  * Menu factory — the whole navigation tree, in sections.
  *
  * @param session      who is looking: the role decides which rows exist, the plan which of them open
@@ -204,17 +212,15 @@ export function getMenuItems(
             description: t('nav.desc.orderTrackingCustomers'),
             routerLink: '/order-tracking/customers',
           },
-          ...(session.isTenantAdmin()
-            ? [
-                {
-                  id: 'order-tracking-settings',
-                  label: t('nav.orderTrackingSettings'),
-                  icon: 'pi pi-cog',
-                  description: t('nav.desc.orderTrackingSettings'),
-                  routerLink: '/order-tracking/settings',
-                },
-              ]
-            : []),
+          ...rowsIf(session.isTenantAdmin(), [
+            {
+              id: 'order-tracking-settings',
+              label: t('nav.orderTrackingSettings'),
+              icon: 'pi pi-cog',
+              description: t('nav.desc.orderTrackingSettings'),
+              routerLink: '/order-tracking/settings',
+            },
+          ]),
         ],
       })
     : [];
@@ -241,24 +247,22 @@ export function getMenuItems(
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
     },
-    ...(session.canManageStore()
-      ? [
-          {
-            id: 'transfers',
-            label: t('nav.transfers'),
-            icon: 'pi pi-arrow-right-arrow-left',
-            description: t('nav.desc.transfers'),
-            routerLink: '/transfers',
-          },
-          {
-            id: 'inventory',
-            label: t('nav.inventory'),
-            icon: 'pi pi-wifi',
-            description: t('nav.desc.inventory'),
-            routerLink: '/inventory',
-          },
-        ]
-      : []),
+    ...rowsIf(session.canManageStore(), [
+      {
+        id: 'transfers',
+        label: t('nav.transfers'),
+        icon: 'pi pi-arrow-right-arrow-left',
+        description: t('nav.desc.transfers'),
+        routerLink: '/transfers',
+      },
+      {
+        id: 'inventory',
+        label: t('nav.inventory'),
+        icon: 'pi pi-wifi',
+        description: t('nav.desc.inventory'),
+        routerLink: '/inventory',
+      },
+    ]),
   ];
 
   // What the day took AND what it earned, on one row, because they are one question asked twice
@@ -304,35 +308,31 @@ export function getMenuItems(
     },
     // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
     // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
-    ...(session.isTenantAdmin()
-      ? [
-          {
-            id: 'invoices',
-            label: t('nav.invoices'),
-            icon: 'pi pi-file-edit',
-            description: t('nav.desc.invoices'),
-            routerLink: '/invoices',
-            module: null,
-          },
-        ]
-      : []),
+    ...rowsIf(session.isTenantAdmin(), [
+      {
+        id: 'invoices',
+        label: t('nav.invoices'),
+        icon: 'pi pi-file-edit',
+        description: t('nav.desc.invoices'),
+        routerLink: '/invoices',
+        module: null,
+      },
+    ]),
     // Near Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
     // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
     //
     // Admin only, matching the endpoint. Drawn for a seller it would be a row that bounces them, and
     // a menu that lists what an account cannot open is a menu it stops reading.
-    ...(session.isTenantAdmin()
-      ? [
-          {
-            id: 'holdings',
-            label: t('nav.holdings'),
-            icon: 'pi pi-wallet',
-            description: t('nav.desc.holdings'),
-            routerLink: '/assets',
-          },
-        ]
-      : []),
+    ...rowsIf(session.isTenantAdmin(), [
+      {
+        id: 'holdings',
+        label: t('nav.holdings'),
+        icon: 'pi pi-wallet',
+        description: t('nav.desc.holdings'),
+        routerLink: '/assets',
+      },
+    ]),
     // A look back at what the counter rang up, and the ledgers it feeds.
     {
       id: 'sales',
@@ -345,17 +345,15 @@ export function getMenuItems(
     // then what it bought. Reached far less often than the rows above it, so it no longer heads a
     // block. TenantAdmin and StockOfficer only, and for a reason of its own: a purchase says what the
     // shop paid, which is withheld from the counter everywhere else.
-    ...(session.canManageStore()
-      ? [
-          {
-            id: 'stock-purchases',
-            label: t('nav.stockPurchases'),
-            icon: 'pi pi-truck',
-            description: t('nav.desc.stockPurchases'),
-            routerLink: '/stock-purchases',
-          },
-        ]
-      : []),
+    ...rowsIf(session.canManageStore(), [
+      {
+        id: 'stock-purchases',
+        label: t('nav.stockPurchases'),
+        icon: 'pi pi-truck',
+        description: t('nav.desc.stockPurchases'),
+        routerLink: '/stock-purchases',
+      },
+    ]),
     // The reports, under one heading for the account that has more than one of them. The owner's
     // panel at /home is the short form of all three; these are where each is read in full.
     //
@@ -389,17 +387,15 @@ export function getMenuItems(
           description: t('nav.desc.customers'),
           routerLink: '/customers',
         },
-        ...(session.canManageStore()
-          ? [
-              {
-                id: 'suppliers',
-                label: t('nav.suppliers'),
-                icon: 'pi pi-building',
-                description: t('nav.desc.suppliers'),
-                routerLink: '/suppliers',
-              },
-            ]
-          : []),
+        ...rowsIf(session.canManageStore(), [
+          {
+            id: 'suppliers',
+            label: t('nav.suppliers'),
+            icon: 'pi pi-building',
+            description: t('nav.desc.suppliers'),
+            routerLink: '/suppliers',
+          },
+        ]),
         {
           id: 'counterparty-balances',
           label: t('nav.currentAccounts'),
