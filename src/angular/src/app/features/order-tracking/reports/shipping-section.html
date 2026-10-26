@@ -1,0 +1,23 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.shipping') }}</h2>
+
+  @let state = shipping();
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    @if (state.distribution.length > 0) {
+      <app-chart-card [config]="distributionConfig()">
+        <p chartLead class="text-color m-0 px-5 pt-1 text-sm font-medium">
+          {{ t('orderTracking.reports.shipLead', { median: state.medianDays, p90: state.p90Days }) }}
+        </p>
+      </app-chart-card>
+    } @else {
+      <app-empty-state framed [message]="t('orderTracking.reports.empty.shipping')" />
+    }
+
+    @if (state.weeks.length > 1) {
+      <app-chart-card [config]="weeksConfig()" />
+    } @else {
+      <app-empty-state framed [message]="t('orderTracking.reports.empty.shipWeeks')" />
+    }
+  </div>
+</section>

@@ -31,8 +31,25 @@ public sealed record OrderCustomerDto(
 /// </summary>
 public sealed record GetOrderCustomersQuery : QueryParamsBase, IQuery<PaginatedList<OrderCustomerDto>>, ITenantScoped
 {
+    /// <summary>What the page may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
+    internal static readonly SortColumns Sorts = SortColumns.Of(
+        ("name", nameof(GetOrderCustomersQueryHandler.CustomerRow.Name)),
+        ("orderCount", nameof(GetOrderCustomersQueryHandler.CustomerRow.OrderCount)),
+        ("returnCount", nameof(GetOrderCustomersQueryHandler.CustomerRow.ReturnCount)),
+        // A customer with no order yet is as recent as when they were added.
+        ("lastOrderedAt", nameof(GetOrderCustomersQueryHandler.CustomerRow.LastActivity))
+    );
+
+    public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
+
     public string? Name { get; init; }
     public string? Phone { get; init; }
+
+    /// <summary>The province of the customer's last address.</summary>
+    public string? City { get; init; }
+
+    /// <summary>The district of the customer's last address.</summary>
+    public string? District { get; init; }
 }
 
 internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext context)
@@ -54,6 +71,8 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
                 c => c.SearchKey.Contains(term) || c.PhoneSearchKey.Contains(term)
             )
             .WhereIf(key, c => c.Key == key)
+            .WhereIf(request.City, c => c.City == request.City)
+            .WhereIf(request.District, c => c.District == request.District)
             .Select(c => new CustomerRow
             {
                 Id = c.Id,
@@ -66,33 +85,21 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
                 LastOrderedAt = context
                     .TrackedOrders.Where(o => o.CustomerId == c.Id)
                     .Max(o => (DateTimeOffset?)o.OrderedAt),
-                Created = c.Created,
+                LastActivity =
+                    context.TrackedOrders.Where(o => o.CustomerId == c.Id).Max(o => (DateTimeOffset?)o.OrderedAt)
+                    ?? c.Created,
+                // Returns of either channel: the record's WhatsApp orders, and web orders of the same phone and name.
+                ReturnCount = context.TrackedOrders.Count(o =>
+                    o.Status == TrackedOrderStatus.Returned
+                    && (o.CustomerId == c.Id || (o.Channel == OrderChannel.Web && o.CustomerKey == c.Key))
+                ),
                 OrderCount = context.TrackedOrders.Count(o =>
                     o.CustomerId == c.Id && o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled
                 ),
                 AllOrders = context.TrackedOrders.Count(o => o.CustomerId == c.Id),
             })
-            .OrderByDescending(c => c.LastOrderedAt ?? c.Created)
-            .ThenByDescending(c => c.Id);
+            .OrderBy(request.OrderBy ?? "lastOrderedAt desc", GetOrderCustomersQuery.Sorts);
         var page = await customers.PageByAsync(request, cancellationToken);
-
-        // Returns of either channel: the record's WhatsApp orders, and web orders of the same phone and name.
-        var ids = page.Items.Select(c => c.Id).ToList();
-        var keys = page.Items.Select(c => c.Key).ToList();
-        var whatsApp = await context
-            .TrackedOrders.Where(o =>
-                o.CustomerId != null && ids.Contains(o.CustomerId.Value) && o.Status == TrackedOrderStatus.Returned
-            )
-            .GroupBy(o => o.CustomerId!.Value)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(r => r.Key, r => r.Count, cancellationToken);
-        var web = await context
-            .TrackedOrders.Where(o =>
-                o.Channel == OrderChannel.Web && keys.Contains(o.CustomerKey) && o.Status == TrackedOrderStatus.Returned
-            )
-            .GroupBy(o => o.CustomerKey)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(r => r.Key, r => r.Count, cancellationToken);
 
         return page.Map(c => new OrderCustomerDto(
             c.Id,
@@ -103,14 +110,14 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             c.District,
             c.AddressLine,
             c.OrderCount,
-            whatsApp.GetValueOrDefault(c.Id) + web.GetValueOrDefault(c.Key),
+            c.ReturnCount,
             c.AllOrders,
             c.LastOrderedAt
         ));
     }
 
     /// <summary>A customer with what their orders say. Set by its members, not a constructor: EF sorts and pages by them.</summary>
-    private sealed class CustomerRow
+    internal sealed class CustomerRow
     {
         public int Id { get; init; }
         public string Key { get; init; } = string.Empty;
@@ -121,7 +128,9 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
         public string? AddressLine { get; init; }
         public DateTimeOffset? LastOrderedAt { get; init; }
         public DateTimeOffset Created { get; init; }
+        public DateTimeOffset LastActivity { get; init; }
         public int OrderCount { get; init; }
+        public int ReturnCount { get; init; }
         public int AllOrders { get; init; }
     }
 }

@@ -8,6 +8,8 @@ namespace KuyumSmart.Domain.OrderTracking;
 /// </summary>
 public sealed class WhatsAppCustomer : BaseAuditableEntity<int>, ITenantEntity
 {
+    public const int NoteMaxLength = 2000;
+
     public int TenantId { get; set; }
 
     public string Name { get; private set; } = string.Empty;
@@ -35,6 +37,9 @@ public sealed class WhatsAppCustomer : BaseAuditableEntity<int>, ITenantEntity
 
     public string PhoneSearchKey { get; private set; } = string.Empty;
 
+    /// <summary>The shop's note on the customer — "kapıda ödeme istemez, havale ister" — seen while typing their orders.</summary>
+    public string? Note { get; private set; }
+
     private WhatsAppCustomer() { }
 
     public static WhatsAppCustomer Create(string name, string phone)
@@ -55,6 +60,23 @@ public sealed class WhatsAppCustomer : BaseAuditableEntity<int>, ITenantEntity
             OrderSearchText.KeyOf([Phone, TrackedOrder.NationalPhone(Phone)]),
             TrackedOrder.PhoneSearchKeyMaxLength
         );
+    }
+
+    public void SetNote(string? note) => Note = OrderText.Clean(note, NoteMaxLength);
+
+    /// <summary>
+    /// Two records of one person became this one: what the shop wrote on the other is kept under this one's. Never cut —
+    /// two notes that do not fit together are refused, for the shop to shorten one.
+    /// </summary>
+    public Result TakeNoteOf(WhatsAppCustomer other)
+    {
+        if (other.Note is null || other.Note == Note)
+            return Result.Success();
+        var joined = Note is null ? other.Note : Note + "\n" + other.Note;
+        if (joined.Length > NoteMaxLength)
+            return Result.Failure(OrderTrackingErrors.NotesTooLongToMerge);
+        SetNote(joined);
+        return Result.Success();
     }
 
     /// <summary>The address the shop typed for the customer: the newest there is.</summary>

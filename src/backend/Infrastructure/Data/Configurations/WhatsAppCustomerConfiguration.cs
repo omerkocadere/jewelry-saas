@@ -13,6 +13,7 @@ public sealed class WhatsAppCustomerConfiguration : IEntityTypeConfiguration<Wha
         builder.Property(c => c.District).HasMaxLength(TrackedOrder.PlaceMaxLength);
         builder.Property(c => c.AddressLine).HasMaxLength(TrackedOrder.AddressMaxLength);
         builder.Property(c => c.Key).HasMaxLength(TrackedOrder.CustomerKeyMaxLength);
+        builder.Property(c => c.Note).HasMaxLength(WhatsAppCustomer.NoteMaxLength);
         // Folded before they are stored, and the term the same way (OrderSearchText): compared exactly, as an order's.
         builder
             .Property(c => c.SearchKey)
@@ -25,5 +26,8 @@ public sealed class WhatsAppCustomerConfiguration : IEntityTypeConfiguration<Wha
 
         // One record per person in a shop: two saves making the same new customer at once, the second is refused here.
         builder.HasIndex(c => new { c.TenantId, c.Key }).IsUnique();
+
+        // A customer is never recorded without a number: every form refuses one, and the table holds the line.
+        builder.ToTable(table => table.HasCheckConstraint("CK_WhatsAppCustomers_Phone", "[Phone] <> N''"));
     }
 }

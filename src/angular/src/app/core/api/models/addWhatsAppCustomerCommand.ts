@@ -15,4 +15,6 @@ export interface AddWhatsAppCustomerCommand {
   district?: string | null;
   /** @nullable */
   addressLine?: string | null;
+  /** @nullable */
+  note?: string | null;
 }

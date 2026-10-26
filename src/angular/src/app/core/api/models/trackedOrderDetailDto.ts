@@ -15,8 +15,6 @@ export interface TrackedOrderDetailDto {
   isManual: boolean;
   addressLine: string;
   /** @nullable */
-  giftNote: string | null;
-  /** @nullable */
   customerNote: string | null;
   shippingFee: number;
   /** @nullable */
@@ -32,7 +30,10 @@ export interface TrackedOrderDetailDto {
   calls: TrackedOrderCallDto[];
   events: TrackedOrderEventDto[];
   customerReturnCount: number;
+  customerSales: number;
   customerOtherOrders: number;
+  /** @nullable */
+  customerShopNote: string | null;
   source: null | OrderLinkDto;
   copies: OrderLinkDto[];
   canResend: boolean;

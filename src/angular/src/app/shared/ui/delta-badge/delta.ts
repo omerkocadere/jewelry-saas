@@ -76,14 +76,33 @@ export interface DeltaReading {
  * The figure is built here rather than with `DecimalPipe`, which cannot prefix a sign.
  *
  * @param running The figure belongs to a period that has not ended — see {@link toneOf}.
+ * @param lowerIsBetter A figure the shop wants down — cancellations, returns, days to the carrier: a
+ *   rise is the bad verdict and a fall the good one. The arrow and the sign still follow the figure.
  */
-export function deltaReading(change: number, running: boolean, locale: string): DeltaReading {
+export function deltaReading(
+  change: number,
+  running: boolean,
+  locale: string,
+  lowerIsBetter = false,
+): DeltaReading {
   const shown = Math.round(change);
   const sign = Math.sign(shown);
 
   return {
     icon: DELTA_ICONS[sign],
     text: `${DELTA_SIGNS[sign]}${formatNumber(Math.abs(shown), locale, '1.0-0')}%`,
-    tone: toneOf(shown, running),
+    tone: lowerIsBetter ? toneOfLowerIsBetter(shown, running) : toneOf(shown, running),
   };
+}
+
+/**
+ * {@link toneOf} for a figure the shop wants down. A running period's cancellations only accumulate too, so here it is
+ * the rise that is already proven and the fall that is not: 26 against a whole month's 1 is bad whatever the rest of
+ * the month brings, while fewer so far says nothing yet.
+ */
+function toneOfLowerIsBetter(shown: number, running: boolean): DeltaTone {
+  if (Math.abs(shown) <= FLAT_BAND_PERCENT) return 'flat';
+  if (shown > 0) return 'down';
+
+  return running ? 'flat' : 'up';
 }

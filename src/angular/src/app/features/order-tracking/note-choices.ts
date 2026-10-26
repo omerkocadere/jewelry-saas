@@ -50,3 +50,18 @@ export const withNote = (current: string, note: string): string => {
   if (text.split('\n').some((line) => line.trim() === note)) return current;
   return text ? `${text}\n${note}` : note;
 };
+
+const turkishOrder = new Intl.Collator('tr');
+
+/**
+ * A pick-only box's choices — the payment note, a plating the web shop does not sell: the shop's list in Turkish
+ * alphabetical order, never typed. The value an order already holds is offered too, though the list has since dropped
+ * it, so an edit keeps it.
+ */
+export const listedOptions = (
+  choices: readonly string[],
+  held: string | null,
+): { name: string }[] =>
+  [...new Set(held ? [...choices, held] : choices)]
+    .sort(turkishOrder.compare)
+    .map((name) => ({ name }));

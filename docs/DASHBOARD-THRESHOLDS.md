@@ -84,6 +84,22 @@ net grams on the scale, a bar's or hurda's grams, nothing for a coin or a watch)
 category, seller or store row mixes 8 and 22 ayar, where the has column is the honest sum. Each of the four lists is a
 card of its own, and 32rem is what the widest of them (weight included) needs beside a readable name.
 
+## Sipariş Takip report
+
+The order panel's report (`/order-tracking/reports`, [ORDER-TRACKING.md](order-tracking/ORDER-TRACKING.md#reports)) has
+its own few:
+
+| Threshold                  | Value                                                    | Where                               |          |
+| -------------------------- | -------------------------------------------------------- | ----------------------------------- | -------- |
+| Normal time to the carrier | P90 of orders shipped in the last `90` days              | `OrderTrackingReportBuilder.cs`     | Judgment |
+| Normal-time floor          | `20` shipped orders, else none                           | `OrderTrackingReportBuilder.cs`     | Judgment |
+| Ship-time horizon          | shipments in the history's first `21` days left out      | `OrderTrackingReportBuilder.cs`     | Judgment |
+| Running comparison         | a fall held back only for a window of `7` days or less ending today | `report-charts.ts`  | Judgment |
+| Waiting buckets            | 0–1, 2–3, 4–5, 6–7, 8–10, 11–14, 15+ days                | `report-charts.ts`                  | Judgment |
+| Trend grain                | days up to `62`, Monday weeks beyond                     | `report-charts.ts`                  | Judgment |
+| Change earns a badge       | only against a window the stored history covers whole    | `report-charts.ts` (`comparable`)   | Grounded |
+| Lower is better            | cancellations, returns, days to the carrier invert #15   | `delta-badge/delta.ts`              | Grounded |
+
 ## Open
 
 Supply lead time on `TenantSettings` would make #1 and #2 arithmetic. Per-tenant overrides would cover

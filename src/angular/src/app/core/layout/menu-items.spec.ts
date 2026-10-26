@@ -85,6 +85,7 @@ describe('getMenuItems', () => {
       'order-tracking-orders',
       'order-tracking-new',
       'order-tracking-customers',
+      'order-tracking-reports',
       'order-tracking-settings',
     ]);
     expect(openLeaves()).toContain('order-tracking-orders');
@@ -106,7 +107,7 @@ describe('getMenuItems', () => {
   it('keeps each module’s heading on two modules without the counter: it tells them apart', () => {
     signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
 
-    expect(row('order-tracking-group')?.children).toHaveLength(4);
+    expect(row('order-tracking-group')?.children).toHaveLength(5);
     expect(row('marketplace-group')?.children?.map((child) => child.id)).toEqual([
       'marketplace-ikas',
     ]);
@@ -115,7 +116,7 @@ describe('getMenuItems', () => {
   it('keeps the heading beside the counter, where the module is one of several', () => {
     signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
 
-    expect(row('order-tracking-group')?.children).toHaveLength(4);
+    expect(row('order-tracking-group')?.children).toHaveLength(5);
     expect(row('order-tracking-group')?.unavailable).toBeUndefined();
   });
 

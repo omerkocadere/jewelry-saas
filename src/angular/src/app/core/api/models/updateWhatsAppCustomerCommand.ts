@@ -16,5 +16,7 @@ export interface UpdateWhatsAppCustomerCommand {
   district?: string | null;
   /** @nullable */
   addressLine?: string | null;
+  /** @nullable */
+  note?: string | null;
   merge: boolean;
 }

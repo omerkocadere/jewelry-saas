@@ -29,6 +29,7 @@ public sealed record GetTrackedOrdersQuery
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
+    public string? PaymentNote { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
     public int? ProductKindId { get; init; }

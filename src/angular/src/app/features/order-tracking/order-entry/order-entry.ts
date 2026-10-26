@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type {
   AddressWarning,
   CatalogProductDto,
@@ -15,6 +15,7 @@ import type {
   TrackedOrderDetailDto,
   TrackedOrderLineRequest,
   TurkeyCity,
+  VariantMappingDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -30,10 +31,10 @@ import {
   submitForBody,
   submitToApi,
 } from '@shared/forms';
-import { PhonePipe, phoneDigits } from '@shared/phone';
+import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
-import { formatDay, parseDay } from '@shared/utils/date-range';
+import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
@@ -49,10 +50,11 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { RadioButton } from 'primeng/radiobutton';
 import { Select } from 'primeng/select';
+import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
-import { NoteChoices, withNote } from '../note-choices';
+import { listedOptions, NoteChoices, withNote } from '../note-choices';
 import {
   CHOICE_FIELDS,
   offered,
@@ -61,6 +63,10 @@ import {
   type ChoiceField,
 } from '../order-labels';
 import { customerEditOf } from './customer-edit';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { OrderDetail } from '../order-detail/order-detail';
+import { defaultPlating } from './line-defaults';
+import { editedOrderedAtOf, orderedAtOf } from './ordered-at';
 import { ProductPicker } from './product-picker/product-picker';
 
 /** One piece as the form holds it: the product picked, and what to make it as. */
@@ -96,11 +102,14 @@ interface Draft {
   city: string | null;
   district: string | null;
   addressLine: string;
+  /** The day the customer wrote — today on a new order, the order's own on an edit, either set right by hand. */
+  orderedAt: Date | null;
   specialShipDate: Date | null;
   isUrgent: boolean;
   paymentMethod: OrderPaymentMethod | null;
   paymentStatus: OrderPaymentStatus | null;
-  paymentNote: string;
+  /** One of the shop's ready-made payment notes, picked — never typed. */
+  paymentNote: string | null;
   shippingFee: number | null;
   giftNote: string;
   note: string;
@@ -116,11 +125,13 @@ const blank = (): Draft => ({
   city: null,
   district: null,
   addressLine: '',
+  orderedAt: startOfToday(),
   specialShipDate: null,
   isUrgent: false,
-  paymentMethod: null,
+  // Most WhatsApp orders are paid at the door (Ünal Bey): the form starts there, and the box stays open.
+  paymentMethod: 'CashOnDelivery',
   paymentStatus: null,
-  paymentNote: '',
+  paymentNote: null,
   shippingFee: 0,
   giftNote: '',
   note: '',
@@ -178,8 +189,10 @@ const ORDER_CARD: CardPassThrough = {
 @Component({
   selector: 'app-order-entry',
   imports: [
+    Tag,
+    CustomerDrawer,
+    OrderDetail,
     RadioButton,
-    RouterLink,
     AutoComplete,
     ButtonDirective,
     Card,
@@ -228,10 +241,14 @@ export class OrderEntry {
   protected readonly setup = valueOr(this.setupResource, null);
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
-  /** The "Kayıtlı müşteri" box: a customer picked from the shop's earlier WhatsApp orders. */
-  private readonly customerSearch = signal({ picked: null as OrderCustomerDto | null });
-  protected readonly customerSearchForm = form(this.customerSearch);
+  /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
   protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
+  /**
+   * The box's label and value: a picked customer's name, or the text typed. Not `optionValue="name"`, which PrimeNG
+   * also reads off what is typed — `'Nu'.name` is undefined, and the form loses the field.
+   */
+  protected readonly nameOf = (option: OrderCustomerDto | string): string =>
+    typeof option === 'string' ? option : option.name;
 
   protected async searchCustomers(event: AutoCompleteCompleteEvent): Promise<void> {
     // Not suppressed: the box has no failure of its own to show, so the interceptor says it once.
@@ -258,7 +275,6 @@ export class OrderEntry {
           }
         : {}),
     }));
-    this.customerSearch.set({ picked: null });
   }
 
   /**
@@ -278,18 +294,15 @@ export class OrderEntry {
   });
 
   /**
-   * The name and phone typed, once both are there — the customer they are. Compared by value, so a change elsewhere
-   * in the form asks nothing. On an edit, only once they differ from the order's own.
+   * The name and phone typed, once both are there — the customer they are, on a new order and an edit alike. Compared
+   * by value, so a change elsewhere in the form asks nothing.
    */
   private readonly typedCustomer = computed(
     () => {
       const draft = this.draft();
       const name = draft.customerName.trim();
       const phone = draft.phone.trim();
-      if (name.length < 2 || (phoneDigits(phone)?.length ?? 0) < 10) return undefined;
-      const saved = this.savedCustomer();
-      if (this.orderId !== null && (!saved || (saved.name === name && saved.phone === phone)))
-        return undefined;
+      if (name.length < 2 || !isWholePhone(phone)) return undefined;
       return { name, phone };
     },
     { equal: (a, b) => a?.name === b?.name && a?.phone === b?.phone },
@@ -302,7 +315,14 @@ export class OrderEntry {
     params: () => this.typedCustomer(),
     stream: ({ params }) =>
       timer(400).pipe(
-        switchMap(() => this.api.getCustomerHistory({ name: params.name, phone: params.phone })),
+        // On an edit the order counts among theirs, but its own return is no warning about them.
+        switchMap(() =>
+          this.api.getCustomerHistory({
+            name: params.name,
+            phone: params.phone,
+            exceptOrderId: this.orderId ?? undefined,
+          }),
+        ),
         map((history) => ({ ...history, ...params })),
       ),
   });
@@ -312,13 +332,25 @@ export class OrderEntry {
   protected readonly knownCustomer = computed(() => {
     const typed = this.typedCustomer();
     const known = this.knownCustomers();
-    return this.orderId === null &&
-      typed &&
-      known?.name === typed.name &&
-      known.phone === typed.phone
-      ? known
-      : null;
+    return typed && known?.name === typed.name && known.phone === typed.phone ? known : null;
   });
+
+  // ── the customer's drawer, and an order of theirs over it — nothing navigates, so what is typed stays ──
+
+  protected readonly stages = computed(() => this.setup()?.stages ?? []);
+  protected readonly openCustomerId = signal<number | null>(null);
+  protected readonly openOrderId = signal<number | null>(null);
+
+  /** The order drawer's customer: back to their drawer when it is open under it, else their drawer over it. */
+  protected onCustomerOpened(customerId: number): void {
+    if (this.openCustomerId() === customerId) this.openOrderId.set(null);
+    else this.openCustomerId.set(customerId);
+  }
+
+  /** "Siparişlerini listede gör": in a tab of its own, so the order being typed stays. */
+  protected showInList(key: string): void {
+    window.open(`/order-tracking?customer=${encodeURIComponent(key)}`, '_blank');
+  }
 
   /** The edited order's customer as saved, and their other WhatsApp orders. */
   private readonly savedCustomer = computed(() => {
@@ -346,20 +378,22 @@ export class OrderEntry {
   protected readonly readyChoices = computed(() => this.setup()?.choices);
 
   /** The shop's platings that hold what is typed in a plating box — all of them for an empty box or the arrow. */
-  protected readonly platingSuggestions = signal<string[]>([]);
+  /** Each piece's plating choices, when the web shop sells its product in none: the shop's list, picked, never typed. */
+  protected readonly platingOptions = computed(() =>
+    this.draft().lines.map((line) =>
+      listedOptions(this.readyChoices()?.platingChoices ?? [], line.plating || null),
+    ),
+  );
 
-  protected suggestPlatings(event: AutoCompleteCompleteEvent): void {
-    const typed = event.query.trim().toLocaleLowerCase('tr');
-    const all = this.readyChoices()?.platingChoices ?? [];
-    this.platingSuggestions.set(
-      typed ? all.filter((choice) => choice.toLocaleLowerCase('tr').includes(typed)) : [...all],
-    );
+  /** A ready-made order note tapped under its box: added to what the box holds. */
+  protected addNote(note: string): void {
+    this.draft.update((draft) => ({ ...draft, note: withNote(draft.note, note) }));
   }
 
-  /** A ready-made note tapped under its box: added to what the box holds. */
-  protected addNote(box: 'paymentNote' | 'note', note: string): void {
-    this.draft.update((draft) => ({ ...draft, [box]: withNote(draft[box], note) }));
-  }
+  /** The payment note's choices: the shop's list, alphabetical — and the note an edited order holds, kept. */
+  protected readonly paymentNoteOptions = computed(() =>
+    listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+  );
 
   protected readonly cityOptions = computed(() => this.places().map((p) => p.city));
   protected readonly districtOptions = computed(() => {
@@ -390,6 +424,13 @@ export class OrderEntry {
     stream: ({ params }) => this.api.getTrackedOrder(params, suppressErrors()),
   });
   protected readonly loadFailed = computed(() => !!this.existingResource.error());
+
+  /** When the edited order was placed — its day is moved at this clock; none on a new order or a repair. */
+  private readonly placedAt = computed(() =>
+    this.orderId !== null && this.existingResource.hasValue()
+      ? this.existingResource.value().order.orderedAt
+      : null,
+  );
 
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
@@ -688,7 +729,11 @@ export class OrderEntry {
     const index = this.replacing();
     this.draft.update((d) => {
       const lines = [...d.lines];
-      const fresh = OrderEntry.lineFor(product);
+      const fresh = OrderEntry.lineFor(
+        product,
+        this.setup()?.mappings ?? [],
+        this.readyChoices()?.platingChoices ?? [],
+      );
       if (index === null) {
         lines.push(fresh);
       } else {
@@ -745,6 +790,9 @@ export class OrderEntry {
       city: d.city ?? '',
       district: d.district ?? '',
       addressLine: d.addressLine.trim(),
+      orderedAt: this.placedAt()
+        ? editedOrderedAtOf(d.orderedAt, this.placedAt()!)
+        : orderedAtOf(d.orderedAt, new Date()),
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
@@ -771,7 +819,11 @@ export class OrderEntry {
     };
   }
 
-  private static lineFor(product: CatalogProductDto): LineDraft {
+  private static lineFor(
+    product: CatalogProductDto,
+    mappings: readonly VariantMappingDto[],
+    platings: readonly string[],
+  ): LineDraft {
     return {
       id: null,
       catalogProductId: product.id,
@@ -782,7 +834,7 @@ export class OrderEntry {
       figure: null,
       chainType: null,
       size: null,
-      plating: '',
+      plating: defaultPlating(offered(product.variants, mappings, 'Plating'), platings),
       stoneStyle: null,
       designTemplate: null,
       fontByImage: false,
@@ -830,13 +882,14 @@ export class OrderEntry {
       city: o.city,
       district: o.district,
       addressLine: detail.addressLine,
+      orderedAt: parseDay(shopDayOf(o.orderedAt)),
       specialShipDate: o.specialShipDate ? parseDay(o.specialShipDate) : null,
       isUrgent: o.isUrgent,
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
-      paymentNote: o.paymentNote ?? '',
+      paymentNote: o.paymentNote ?? null,
       shippingFee: detail.shippingFee,
-      giftNote: detail.giftNote ?? '',
+      giftNote: o.giftNote ?? '',
       note: o.note ?? '',
       // Every piece, one the catalogue never knew too: a piece left out of the form would be deleted by the save.
       lines: o.lines.map((l) => ({

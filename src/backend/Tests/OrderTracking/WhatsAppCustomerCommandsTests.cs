@@ -109,7 +109,8 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         string name,
         string phone,
         bool merge = false,
-        string? addressLine = null
+        string? addressLine = null,
+        string? note = null
     )
     {
         await using var write = fixture.CreateContext(shop);
@@ -123,6 +124,7 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
                 City = saved.City,
                 District = saved.District,
                 AddressLine = addressLine ?? saved.AddressLine,
+                Note = note ?? saved.Note,
                 Merge = merge,
             },
             CancellationToken.None
@@ -291,6 +293,144 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         );
         Assert.Equal(added.Value, Assert.Single(byKey.Value.Items).Id);
     }
+
+    /// <summary>"Müşterileri il ilçeye göre filtrele": the record's last address.</summary>
+    [RequiresDockerFact]
+    public async Task List_FiltersByCityAndDistrict()
+    {
+        var shop = await ShopAsync();
+        await EnterAsync(shop, "Kocaelili", "0532 111 22 33", Now);
+        await AddAsync(shop, "İstanbullu", "0532 111 22 34", "İstanbul");
+        await AddAsync(shop, "Adressiz", "0532 111 22 35");
+
+        await using var read = fixture.CreateContext(shop);
+        var handler = new GetOrderCustomersQueryHandler(read);
+        var kocaeli = await handler.Handle(new GetOrderCustomersQuery { City = "Kocaeli" }, CancellationToken.None);
+        var avcilar = await handler.Handle(
+            new GetOrderCustomersQuery { City = "İstanbul", District = "Avcılar" },
+            CancellationToken.None
+        );
+
+        Assert.Equal("Kocaelili", Assert.Single(kocaeli.Value.Items).Name);
+        Assert.Equal("İstanbullu", Assert.Single(avcilar.Value.Items).Name);
+    }
+
+    /// <summary>"Sipariş, iade ve tarihe göre sort": the columns the page sorts by.</summary>
+    [RequiresDockerFact]
+    public async Task List_SortsByOrders_Returns_AndLastOrder()
+    {
+        var shop = await ShopAsync();
+        var returned = await EnterAsync(shop, "Çok Alan", "0532 111 22 33", Now);
+        await EnterAsync(shop, "Çok Alan", "0532 111 22 33", Now.AddDays(1));
+        await EnterAsync(shop, "Son Alan", "0532 111 22 34", Now.AddDays(2));
+        await using (var db = fixture.CreateContext(shop))
+        {
+            (await db.TrackedOrders.SingleAsync(o => o.Id == returned)).RecordShipment(
+                new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
+                Now
+            );
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        async Task<string[]> NamesAsync(string orderBy) =>
+            [
+                .. (
+                    await new GetOrderCustomersQueryHandler(read).Handle(
+                        new GetOrderCustomersQuery { OrderBy = orderBy },
+                        CancellationToken.None
+                    )
+                ).Value.Items.Select(c => c.Name),
+            ];
+
+        Assert.Equal(["Çok Alan", "Son Alan"], await NamesAsync("orderCount desc"));
+        Assert.Equal(["Son Alan", "Çok Alan"], await NamesAsync("orderCount"));
+        Assert.Equal(["Çok Alan", "Son Alan"], await NamesAsync("returnCount desc"));
+        Assert.Equal(["Son Alan", "Çok Alan"], await NamesAsync("lastOrderedAt desc"));
+        Assert.Equal(["Çok Alan", "Son Alan"], await NamesAsync("lastOrderedAt"));
+    }
+
+    /// <summary>"Kapıda ödeme istemez, havale ister": the shop's note on the customer, read with their counts.</summary>
+    [RequiresDockerFact]
+    public async Task Update_KeepsTheNote_AndGetShowsItWithTheCounts()
+    {
+        var shop = await ShopAsync();
+        var order = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", Now);
+        var id = await CustomerOfAsync(shop, order);
+
+        Assert.True((await UpdateAsync(shop, id, "Ahmet Örnek", "0532 111 22 33", note: "Havale ister")).IsSuccess);
+
+        await using var read = fixture.CreateContext(shop);
+        var one = (
+            await new GetWhatsAppCustomerQueryHandler(read).Handle(
+                new GetWhatsAppCustomerQuery(id),
+                CancellationToken.None
+            )
+        ).Value;
+        Assert.Equal("Havale ister", one.Note);
+        Assert.Equal((1, 0, 1), (one.OrderCount, one.ReturnCount, one.AllOrders));
+        Assert.Equal((await read.TrackedOrders.SingleAsync()).CustomerKey, one.Key);
+    }
+
+    /// <summary>Two records of one person merged: what the shop wrote on either stays.</summary>
+    [RequiresDockerFact]
+    public async Task Update_Merge_JoinsTheNotes()
+    {
+        var shop = await ShopAsync();
+        var mehmet = await AddAsync(shop, "Mehmet Yılmaz", "0533 444 55 66");
+        var memet = await AddAsync(shop, "Memet Yilmaz", "0533 444 55 67");
+        await UpdateAsync(shop, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: "Havale ister");
+
+        Assert.True(
+            (
+                await UpdateAsync(
+                    shop,
+                    memet.Value,
+                    "Mehmet Yılmaz",
+                    "0533 444 55 66",
+                    merge: true,
+                    note: "Yüzük ölçüsü 14"
+                )
+            ).IsSuccess
+        );
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.Equal("Havale ister\nYüzük ölçüsü 14", (await read.WhatsAppCustomers.SingleAsync()).Note);
+    }
+
+    /// <summary>Two notes that do not fit together are never cut: the merge waits for the shop to shorten one.</summary>
+    [RequiresDockerFact]
+    public async Task Update_Merge_NotesTooLongTogether_IsRefused_AndNothingMoves()
+    {
+        var shop = await ShopAsync();
+        var mehmet = await AddAsync(shop, "Mehmet Yılmaz", "0533 444 55 66");
+        var memet = await AddAsync(shop, "Memet Yilmaz", "0533 444 55 67");
+        await UpdateAsync(shop, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: new string('a', 1500));
+
+        var merged = await UpdateAsync(
+            shop,
+            memet.Value,
+            "Mehmet Yılmaz",
+            "0533 444 55 66",
+            merge: true,
+            note: new string('b', 1500)
+        );
+
+        Assert.Equal(OrderTrackingErrors.NotesTooLongToMerge, merged.Error);
+        await using var read = fixture.CreateContext(shop);
+        Assert.Equal(2, await read.WhatsAppCustomers.CountAsync());
+        Assert.Equal(1500, (await read.WhatsAppCustomers.SingleAsync(c => c.Id == mehmet.Value)).Note!.Length);
+    }
+
+    /// <summary>No customer is recorded without a number — the table refuses one whatever path wrote it.</summary>
+    [RequiresDockerFact]
+    public async Task ARecordWithoutAPhone_IsRefusedByTheTable()
+    {
+        var shop = await ShopAsync();
+        await using var db = fixture.CreateContext(shop);
+        db.WhatsAppCustomers.Add(WhatsAppCustomer.Create("Nilgün Kalkan", ""));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
 }
 
 /// <summary>What a customer record must be: a name, a phone the order form takes, and a place that exists — if given.</summary>
@@ -315,6 +455,31 @@ public class WhatsAppCustomerValidationTests
         Validator
             .TestValidate(new AddWhatsAppCustomerCommand { CustomerName = "Ayşe", Phone = "532 000 11" })
             .ShouldHaveValidationErrorFor(c => c.Phone);
+
+    [Theory]
+    [InlineData("53546112181", false)]
+    [InlineData("+44 7911 123456", true)]
+    public void APhone_IsTheOrderFormsRule(string phone, bool taken)
+    {
+        var result = Validator.TestValidate(new AddWhatsAppCustomerCommand { CustomerName = "Ayşe", Phone = phone });
+        if (taken)
+            result.ShouldNotHaveValidationErrorFor(c => c.Phone);
+        else
+            result.ShouldHaveValidationErrorFor(c => c.Phone);
+    }
+
+    [Fact]
+    public void ANoteTooLong_IsRefused() =>
+        Validator
+            .TestValidate(
+                new AddWhatsAppCustomerCommand
+                {
+                    CustomerName = "Ayşe",
+                    Phone = "0532 000 11 22",
+                    Note = new string('a', 2001),
+                }
+            )
+            .ShouldHaveValidationErrorFor(c => c.Note);
 
     [Fact]
     public void ADistrictWithoutACity_IsRefused() =>

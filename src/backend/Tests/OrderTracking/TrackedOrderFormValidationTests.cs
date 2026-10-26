@@ -64,6 +64,38 @@ public class TrackedOrderFormValidationTests
     public void APhoneNumberTooShort_IsRefused(string phone) =>
         Validator.TestValidate(Order(phone: phone)).ShouldHaveValidationErrorFor(x => x.Phone);
 
+    /// <summary>A number the form cannot read is refused — "53546112181" is neither a mobile nor a landline.</summary>
+    [Theory]
+    [InlineData("53546112181")]
+    [InlineData("1234567890")]
+    [InlineData("+90 123")]
+    public void AnUnreadablePhone_IsRefused(string phone) =>
+        Validator.TestValidate(Order(phone: phone)).ShouldHaveValidationErrorFor(x => x.Phone);
+
+    /// <summary>A customer abroad writes their country code.</summary>
+    [Theory]
+    [InlineData("+44 7911 123456")]
+    [InlineData("0049 151 23456789")]
+    public void AForeignPhone_WithItsCountryCode_IsTaken(string phone) =>
+        Validator.TestValidate(Order(phone: phone)).ShouldNotHaveValidationErrorFor(x => x.Phone);
+
+    /// <summary>One way each number is stored: the key a customer is found by never depends on how it was typed.</summary>
+    [Theory]
+    [InlineData("0555 441 40 42", "+905554414042")]
+    [InlineData("+90 555 441 40 42", "+905554414042")]
+    [InlineData("+44 7911 123456", "+447911123456")]
+    [InlineData("0044 7911 123456", "+447911123456")]
+    [InlineData("0090 532 123 45 67", "+905321234567")]
+    // Ten digits after a foreign country code read as a Turkish number too: the + says which it is.
+    [InlineData("+32 2 123 45 67", "+3221234567")]
+    [InlineData("+43 1 2345678", "+4312345678")]
+    // WhatsApp Desktop copies a number between direction marks.
+    [InlineData("\u202A+44 7911 123456\u202C", "+447911123456")]
+    [InlineData("53546112181", null)]
+    [InlineData("+90 123", null)]
+    public void APhone_IsStoredOneWay(string typed, string? stored) =>
+        Assert.Equal(stored, TrackedOrderFormRules.PhoneOf(typed));
+
     [Fact]
     public void AnOrderOfNothing_IsRefused() =>
         Validator.TestValidate(Order() with { Lines = [] }).ShouldHaveValidationErrorFor(x => x.Lines);
@@ -129,7 +161,8 @@ public class TrackedOrderEditValidationTests
     [Fact]
     public void AnUnknownCustomerChange_IsRefused() =>
         new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator(
-            new FakeLocalizer()
+            new FakeLocalizer(),
+            TimeProvider.System
         )
             .TestValidate(
                 new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand

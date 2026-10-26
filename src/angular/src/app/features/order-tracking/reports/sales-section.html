@@ -1,0 +1,34 @@
+<section class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.sales') }}</h2>
+    <span id="reportMetricLabel" class="sr-only">{{ t('orderTracking.reports.metric.label') }}</span>
+    <p-selectbutton
+      ariaLabelledBy="reportMetricLabel"
+      [options]="metricOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="metric"
+      [allowEmpty]="false"
+      size="small"
+    />
+  </div>
+
+  @if (hasOrders()) {
+    <app-chart-card [config]="trendConfig()" />
+
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <app-chart-card [config]="channelTrendConfig()" />
+      <app-chart-card [config]="channelConfig()" />
+      <app-chart-card [config]="paymentConfig()" />
+      @if (hasSettled()) {
+        <app-chart-card [config]="lossConfig()">
+          <p class="text-muted-color m-0 px-5 pb-4 text-xs">{{ t('orderTracking.reports.lossNote') }}</p>
+        </app-chart-card>
+      } @else {
+        <app-empty-state framed [message]="t('orderTracking.reports.empty.settled')" />
+      }
+    </div>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.period')" />
+  }
+</section>

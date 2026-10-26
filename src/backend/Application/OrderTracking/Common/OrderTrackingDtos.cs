@@ -38,6 +38,7 @@ public sealed record TrackedOrderLineDto(
 /// <summary>An order as the list shows it.</summary>
 /// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
 /// <param name="CallBackDue">The latest call's call-back day has come — the customer is to be called today.</param>
+/// <param name="CustomerId">The WhatsApp customer to open: the order's own, else the record of its phone and name (a web order of a known customer); null for a web customer with no record.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -57,13 +58,15 @@ public sealed record TrackedOrderListItemDto(
     OrderPaymentMethod? PaymentMethod,
     string? PaymentNote,
     string? Note,
+    string? GiftNote,
     string? TrackingNumber,
     string? TrackingLink,
     int? DelayDays,
     IReadOnlyList<TrackedOrderLineDto> Lines,
     bool CallBackDue,
     OrderPaymentStatus? PaymentStatus,
-    string CustomerKey
+    string CustomerKey,
+    int? CustomerId
 );
 
 /// <summary>The shop called the customer.</summary>
@@ -87,6 +90,8 @@ public sealed record TrackedOrderEventDto(
 public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrderStatus Status);
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
+/// <param name="CustomerShopNote">The shop's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
+/// <param name="CustomerSales">The customer's WhatsApp purchases, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
 /// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
 /// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
 /// <param name="CanRepair">"Tamir / bakım gönder" is offered: the order was delivered.</param>
@@ -95,7 +100,6 @@ public sealed record TrackedOrderDetailDto(
     TrackedOrderListItemDto Order,
     bool IsManual,
     string AddressLine,
-    string? GiftNote,
     string? CustomerNote,
     decimal ShippingFee,
     string? Carrier,
@@ -106,7 +110,9 @@ public sealed record TrackedOrderDetailDto(
     IReadOnlyList<TrackedOrderCallDto> Calls,
     IReadOnlyList<TrackedOrderEventDto> Events,
     int CustomerReturnCount,
+    int CustomerSales,
     int CustomerOtherOrders,
+    string? CustomerShopNote,
     OrderLinkDto? Source,
     IReadOnlyList<OrderLinkDto> Copies,
     bool CanResend,

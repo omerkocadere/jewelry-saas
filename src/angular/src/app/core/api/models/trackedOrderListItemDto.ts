@@ -36,6 +36,8 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   note: string | null;
   /** @nullable */
+  giftNote: string | null;
+  /** @nullable */
   trackingNumber: string | null;
   /** @nullable */
   trackingLink: string | null;
@@ -45,4 +47,6 @@ export interface TrackedOrderListItemDto {
   callBackDue: boolean;
   paymentStatus: null | OrderPaymentStatus;
   customerKey: string;
+  /** @nullable */
+  customerId: number | null;
 }

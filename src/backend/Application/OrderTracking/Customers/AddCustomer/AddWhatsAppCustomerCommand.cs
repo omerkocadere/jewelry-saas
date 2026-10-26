@@ -13,6 +13,7 @@ public sealed record AddWhatsAppCustomerCommand : ICommand<int>, ITenantScoped, 
     public string? City { get; init; }
     public string? District { get; init; }
     public string? AddressLine { get; init; }
+    public string? Note { get; init; }
 }
 
 internal sealed class AddWhatsAppCustomerCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
@@ -28,6 +29,7 @@ internal sealed class AddWhatsAppCustomerCommandHandler(IApplicationDbContext co
         if (city is not null || district is not null || line is not null)
             customer.SetAddress(city, district, line, timeProvider.GetUtcNow());
 
+        customer.SetNote(request.Note);
         context.WhatsAppCustomers.Add(customer);
         try
         {

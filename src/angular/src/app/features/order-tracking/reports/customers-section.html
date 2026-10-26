@@ -1,0 +1,90 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.customers') }}</h2>
+
+  @if (hasOrders()) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <app-chart-card [config]="citiesConfig()">
+        <div class="px-5 pb-4">
+          <button
+            pButton
+            type="button"
+            [text]="true"
+            size="small"
+            (click)="showAllCities.set(!showAllCities())"
+          >
+            {{
+              showAllCities()
+                ? t('orderTracking.reports.showLess')
+                : t('orderTracking.reports.cities.all', { count: cities().length })
+            }}
+          </button>
+
+          @if (showAllCities()) {
+            <p-table [value]="cities()" [scrollable]="true" scrollHeight="20rem" size="small">
+              <ng-template #header>
+                <tr>
+                  <th scope="col">{{ t('orderTracking.reports.col.city') }}</th>
+                  <th scope="col" class="text-right">{{ t('orderTracking.reports.col.orders') }}</th>
+                  <th scope="col" class="text-right">{{ t('orderTracking.reports.col.revenue') }}</th>
+                  <th scope="col" class="text-right">{{ t('orderTracking.reports.col.share') }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-city>
+                <tr>
+                  <td>{{ city.city || t('orderTracking.reports.none') }}</td>
+                  <td class="text-right tabular-nums">{{ city.orders | number }}</td>
+                  <td class="text-right tabular-nums">
+                    {{ city.revenue | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}
+                  </td>
+                  <td class="text-right tabular-nums">
+                    {{ city.share === null ? '—' : (city.share / 100 | percent: '1.0-1') }}
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </div>
+      </app-chart-card>
+
+      <app-chart-card [config]="newReturningConfig()" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <h3 class="text-color text-base font-semibold">{{ t('orderTracking.reports.customers.top') }}</h3>
+
+      <!-- Name and channel on the left, the orders and their ciro on the right — four figures fit a phone stacked
+           two by two. -->
+      <p-table [value]="report().customers.top" size="small">
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('orderTracking.reports.col.customer') }}</th>
+            <th scope="col" class="text-right">{{ t('orderTracking.reports.col.orders') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-customer>
+          <tr>
+            <td>
+              <!-- Their orders in the list — one key for both channels, so a web customer is a link too. -->
+              <a
+                class="text-primary font-medium hover:underline"
+                routerLink="/order-tracking"
+                [queryParams]="{ customer: customer.customerKey }"
+              >
+                {{ customer.name }}
+              </a>
+              <div class="text-muted-color text-xs">{{ t('orderTracking.channel.' + customer.channel) }}</div>
+            </td>
+            <td class="text-right align-top tabular-nums">
+              <div class="font-semibold">{{ customer.orders | number }}</div>
+              <div class="text-muted-color text-xs">
+                {{ customer.revenue | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.period')" />
+  }
+</section>

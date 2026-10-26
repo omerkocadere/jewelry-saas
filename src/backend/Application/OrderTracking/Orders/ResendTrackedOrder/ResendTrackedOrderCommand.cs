@@ -29,6 +29,9 @@ internal sealed class ResendTrackedOrderCommandHandler(
             return Result.Failure<int>(refused.Error);
         if (await ResentAsync(source.Id, cancellationToken))
             return Result.Failure<int>(OrderTrackingErrors.AlreadyResent);
+        // The customer becomes a WhatsApp record below, and no record stands without a number.
+        if (TrackedOrderFormRules.PhoneOf(source.Phone) is null)
+            return Result.Failure<int>(OrderTrackingErrors.PhoneMissing);
 
         // The customer's record — a returned web order's customer becomes a WhatsApp customer here, as the shop starts
         // talking to them on WhatsApp. Sent again is no new purchase: the customer's count is what it was.

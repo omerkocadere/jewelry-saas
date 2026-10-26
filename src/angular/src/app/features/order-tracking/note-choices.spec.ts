@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withNote } from './note-choices';
+import { listedOptions, withNote } from './note-choices';
 
 describe('withNote', () => {
   it('fills an empty box with the note', () => {
@@ -15,5 +15,25 @@ describe('withNote', () => {
   it('never adds the same note twice', () => {
     const box = 'Görselden sonra havale bekleniyor\nAcele';
     expect(withNote(box, 'Görselden sonra havale bekleniyor')).toBe(box);
+  });
+});
+
+describe('listedOptions', () => {
+  it('lists the shop’s choices in Turkish alphabetical order', () => {
+    expect(
+      listedOptions(['Kapıda nakit', 'Çekle ödenecek', 'Görselden sonra havale'], null),
+    ).toEqual([
+      { name: 'Çekle ödenecek' },
+      { name: 'Görselden sonra havale' },
+      { name: 'Kapıda nakit' },
+    ]);
+  });
+
+  it('keeps the value an order holds though the list has dropped it', () => {
+    expect(listedOptions(['Kapıda nakit'], 'Eski not')).toEqual([
+      { name: 'Eski not' },
+      { name: 'Kapıda nakit' },
+    ]);
+    expect(listedOptions(['Kapıda nakit'], 'Kapıda nakit')).toEqual([{ name: 'Kapıda nakit' }]);
   });
 });

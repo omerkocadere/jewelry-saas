@@ -103,19 +103,26 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   stock-or-drawing, product and stage must all hold on the same line, and the letters are looked for on
   that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. A row leads
   with the piece it was found by (`MatchingLinesAsync`), so the screen shows why it came.
-- **Phones are stored in E.164** (`+905321234567`), from either channel (`AddressParser.NormalizePhone`);
-  the phone key also holds the national form, so "0532 123" finds it.
+- **Phones are stored one way, E.164** (`TrackedOrderFormRules.PhoneOf`): a Turkish number as `+905321234567`
+  (`AddressParser.NormalizePhone`), a foreign one only when typed with `+` or `00` and its country code; a number
+  read as neither is refused, on the entry form and the customer form alike. **No WhatsApp customer stands without a
+  number**: every form refuses one, a resend of a web order without one is refused (`PhoneMissing`), and the table
+  holds the line (`CK_WhatsAppCustomers_Phone`). The phone key also holds the national form, so "0532 123" finds it.
 - **"Sevk gecikme" counts from the day an order is due to leave** (`TrackedOrderReadModel.DelayDays`): the
   day it was placed, or its ship-after date when that is later — whole days on the shop's calendar, to the
   day it shipped (or was cancelled or delivered), else to today. An order the customer asked to wait reads
   nothing until its day, so it never turns red for a delay nobody caused. The list reds it past three days
   (`LATE_AFTER_DAYS`), and the Excel prints the same figure.
 - **The shop's decisions are edited in the drawer, where they are read — never in a dialog over it.** The
-  ship-after day and urgency are two controls that save as they are changed (`OrderTermsPanel`); the two notes
+  ship-after day and urgency are two controls that save as they are changed (`OrderTermsPanel`); the notes
   under "Notlar" open as boxes by the pencil (`OrderNotesPanel`), each named for its use — "Ödeme notu" for the
-  money, "Sipariş notu" for what to do before it ships — with the example as a hint inside the box, not in the
-  label. Both send the four values together (`termsBody`) and lock while the read after a save is out, so a
-  second change never sends the old ones. A WhatsApp order's payment — method and "Bekleniyor / Alındı" — is
+  money, "Sipariş notu" for what to do before it ships, and a WhatsApp order's "Hediye notu" — with the example as a
+  hint inside the box, not in the label. A web order's gift note is what the customer wrote in the web shop: shown,
+  never edited — the server refuses a change to it (`TrackedOrder.EditTerms`, `ChannelOwned`). Both panels send the
+  values together (`termsBody`) and lock while the read after a save is out, so a second change never sends the old
+  ones. The list shows the gift note and each line of the order note under the parcel state, and stripes the edge of
+  a piece whose letters follow the picture ("Görsele göre punta", `TrackedOrderLine.FontByImage`) — Ünal Bey reads
+  both without opening the order. The list's "Yeni sipariş" opens a tab of its own, so the list stays filtered. A WhatsApp order's payment — method and "Bekleniyor / Alındı" — is
   changed the same way (`OrderPaymentPanel`, `PUT orders/{id}/payment`); a web order's is the web shop's. Help
   beside a figure is `<app-explain>`, never a tooltip: the counter is worked from a phone.
 - **The kind is how an order came to be, never picked by hand.** Typed = Yeni satış; "İadeden yeniden sevk et" on a
@@ -147,17 +154,27 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
   the table's `selectionPageOnly`) — and go when the filters change.
 - **The list's other filters**: the order day (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
-  in the shop's days), "Kargo durumu", "Ödeme yöntemi" and "Ödeme durumu", "Aranacaklar" (the latest call's
+  in the shop's days), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the latest call's
   call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (a piece filter), and
-  one customer (`CustomerKey`, from "N. sipariş" or the drawer's return warning).
+  one customer (`CustomerKey`, from the customer drawer's or the customers page's "Siparişlerini listede gör").
 - **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and
   the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
   someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
   shop's and has none. Every change to a record goes through `WhatsAppCustomers` (find-or-make, rename with the
   orders, merge, the save that survives two tabs making the same new customer). "N. sipariş" counts the record's
   WhatsApp new sales; a web order's is ikas's own. An earlier return, either channel, is the record's WhatsApp orders
-  plus web orders of the same `CustomerKey` (`CustomerHistory.ReturnsAsync`) — warned of in the drawer and the entry
-  form. A new order finds its record by key or makes one, and keeps its own typed spelling.
+  plus web orders of the same `CustomerKey` (`CustomerHistory.ReturnsAsync`) — warned of in the order drawer and in
+  the entry form, a new order and an edit alike (an edit counts its own order among the customer's, as their drawer does, but not its own return — `ExceptOrderId`). A new order
+  finds its record by key or makes one, and keeps its own typed spelling. The record carries the shop's note about
+  the customer (`WhatsAppCustomer.Note`), shown in their drawer and in the entry form once they are typed; a merge
+  joins the two notes, and two that do not fit together refuse the merge (`NotesTooLongToMerge`) — never cut.
+- **The customer drawer is the one place a customer is read** — their counts, note, address and orders of both
+  channels — opened by the name on the customers page, the order list, the order drawer and the entry form. Orders
+  and customers stack: an order tapped in the customer drawer opens over it and closing it shows the customer again;
+  the customer opened from an order opens over the order. "Düzenle" turns the drawer into the form in place; the
+  dialog is for "Yeni müşteri" and the page's pencil. Hosted by the entry form, the drawers' actions that leave the
+  page (Yeni sipariş, Düzenle, Tamir) open a new tab (`inNewTab`), so what is typed stays. A drawer that may stack carries `appDrawerEscape` with
+  `[closeOnEscape]="false"` — PrimeNG 22's own Escape closes every open drawer at once.
 - **Each order holds its own copy of the customer** (the parcel's label). The record's name and phone are written
   onto its orders only on a correction — the customers page's dialog, or an order edit:
   `UpdateTrackedOrderCommand.CustomerChange`. The same key spelt otherwise is set right unasked. Another key, when
@@ -168,6 +185,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **The record's address is the last one** (`WhatsAppCustomer.AddressAt`): an order's address replaces it only when
   the order is no older than it — an order typed today from last week's chat holds last week's door — and the
   dialog's address is the newest. The address is never written onto orders: a shipped parcel went where it went.
+- **Production stages read in Turkish alphabetical order** everywhere (the setup query orders by name; the shop has
+  no order of its own to give them — `SortOrder` is only the order they were added in).
+- **Deleting a production stage**: only one no piece stands on (`DeleteProductionStageCommand`); otherwise refused with
+  the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read. The ready-made choices
+  are not references: a piece holds its plating as text, so a choice deleted from the list only stops being offered.
 - **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
   order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
   from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
@@ -176,11 +198,20 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   mark, and the switch shows it on and locked.
 - **Everything typed in the panel is a WhatsApp order.** The create command takes no channel; a web order comes
   only by the sync.
-- **Ready-made choices are shortcuts, never rules** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`,
-  `OrderNoteChoices` — JSON columns on the settings row, the owner's "Hazır seçenekler" tab). The plating box of a
-  piece whose product sells no plating in ikas offers the list and takes any text; the shop's two note boxes, in the
-  entry form and in the drawer, offer theirs as one-tap buttons that add the note on a line of its own
-  (`withNote`, never twice). A product's own ikas plating values still win over the list.
+- **A typed order's day is the one the customer wrote** (`OrderedAt` on the create and the edit command): the form
+  opens on today — on an edit, on the order's own day — and never takes a day to come. A new order sends nothing for
+  today (the server stamps the save) and an earlier day at the clock of the save; an edit sends nothing for the order's
+  own day and another day at the clock the order was placed at (`ordered-at.ts`). A day set right is a history step
+  ("Order") and counts the customer's orders again (`CustomerHistory.Recount`), "N. sipariş" being by day.
+- **Ready-made choices** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`, `OrderNoteChoices` — JSON
+  columns on the settings row, the owner's "Hazır seçenekler" tab). **The payment note and the plating are the list's
+  rule**: one value picked from it, alphabetical, never typed — the server refuses any other (`PaymentNotes`;
+  `TrackedOrderLineDrafts` for a plating the web shop does not sell — a product's own ikas plating values win over the
+  list), so the list filters by them exactly. A value an order or a piece already holds stays though the list has since
+  dropped it. The order note takes its list as a shortcut only: one-tap buttons that add the note on a line of its own
+  (`withNote`, never twice), the box still free text.
+- **A new order starts on "Kapıda nakit" and each piece on GOLD** (Ünal Bey) — GOLD as the list it is picked from
+  writes it, or none when that list has no GOLD (`defaultPlating`); both stay changeable.
 - **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets
   stages, logs calls and shipments; only the owner deletes an order; only
   `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages, the ready-made choices and the import window. The ikas
@@ -188,6 +219,37 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   (`Marketplace | OrderTracking`) — see [SUBSCRIPTION-BILLING-SYSTEM.md § Module gating](../SUBSCRIPTION-BILLING-SYSTEM.md#module-gating).
   A suspended shop still reads (`/api/order-tracking` is a read-only path), and its sync goes on; only a
   shop that may not read at all is skipped.
+
+## Reports
+
+`/order-tracking/reports` ("Raporlar") is the owner's (`TenantAdmin`, like the counter's `/reports`: it shows
+turnover). One request answers every section: `OrderTrackingReports` (its own endpoint group, so its client is
+`order-tracking-reports.service`) → `GetOrderTrackingReportQuery` → `OrderTrackingReportBuilder`, a pure class that
+defines every figure over a projection of all the shop's stored orders. The page (`features/order-tracking/reports/`)
+only picks the period and draws; it computes no figure of its own.
+
+- **Days are the server's.** The period resolves to shop days on the server (`ReportWindow`), and the comparison
+  windows come back named (`PreviousWindow`, `LastYearWindow`) — the page never recounts a date.
+- **Days to the carrier are the list's `DelayDays`**, one rule over the entity and the report's fields, so the list's
+  "sevk gecikme" and the report never disagree.
+- **"Uzun bekleyen" is the shop against its own normal** (the P90 of its recent shipments), not a fixed number. The
+  list's red still uses its fixed 3 days (`LATE_AFTER_DAYS`); whether it should follow the report's rule is open.
+- **Change badges** follow `DASHBOARD-THRESHOLDS.md` #15, with lower-is-better figures inverted (`deltaReading`), no
+  badge on a share (it moves in points), and none against a window the stored history does not cover whole
+  (`comparable`).
+- **Last year is drawn as zero where there is no data**, as on the counter's trend — the user's choice.
+- Thresholds: [DASHBOARD-THRESHOLDS.md](../DASHBOARD-THRESHOLDS.md#sipariş-takip-report).
+
+Traps the report is built around:
+
+- **The import starts 30 days before the connect day**, so the first weeks of history are incomplete: a comparison
+  window reaching back there holds only its tail, and a parcel shipped then is there only if it was quick. Hence
+  `comparable` and `ShipHorizonDays` — drop either and the page measures the import, not the shop.
+- **A cash-on-delivery refusal shows only once the parcel reached the door**: the loss by payment method is out of the
+  settled orders (`ReportPaymentDto.Settled`), never all of them.
+- **A WhatsApp order's hour is when it was typed into the panel**, not when the customer wrote — the hour grid says so
+  and lets the reader pick the channel.
+- **Most web pieces carry no plating**, so the plating donut counts only what is written and names the rest under it.
 
 ## Traps
 
@@ -198,14 +260,15 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **WhatsApp orders saved before the register have no `CustomerId`** (KuyumSmartTest only — PROD had none): they
   belong to no customer until they are edited, when the edit finds or makes their record. No backfill.
 - **A typed line's choice must be one of the product's own ikas values** for a field the product has a
-  variant for; a field it has none for takes free text. The check reads the catalogue, so it lives in the
+  variant for; a field it has none for takes free text, the plating aside (the shop's list). The check reads the
+  catalogue, so it lives in the
   handlers (`TrackedOrderLineDrafts`), not the validator — same field-keyed 400. A blank choice is no
   choice, never a value to check.
 - **A variant type's name is matched exactly**, case included: a live store holds "STİL" and "Stil" as two
   types. The column has a binary collation (`VariantFieldMappingConfiguration`) — the database's Turkish
   case-insensitive one would call them one name and refuse the whole sync turn.
-- **ikas keeps a phone as the customer typed it** ("+905…", "05…", "5…") — the translator normalizes it; a
-  number that does not normalize is kept as typed.
+- **ikas keeps a phone as the customer typed it** ("+905…", "05…", "5…") — the translator stores it by the same
+  rule (`PhoneOf`); a number the rule cannot read is kept as typed, never refused: the order is the web shop's.
 - **The ring needs a tap first**: browsers block audio until the page is touched, so there is a "sound on" switch
   (per device, `localStorage`) — in the topbar beside the bell, for a user of a shop with the module, and on the
   order list. After a reload the switch is already on, but the audio starts only with the first touch anywhere on

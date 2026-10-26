@@ -28,8 +28,17 @@
      being avoided is the mobile topbar, and that is a width decision too (`BREAKPOINT.belowMd`).
 
      A `bottom-right` position plus a `breakpoints` override that set `bottom: 0` under 640px used to
-     live here, and that is what pinned the toast flush against the bottom edge of a phone screen. -->
-<p-toast [breakpoints]="{ '767px': { top: '4rem', left: '1rem', right: '1rem', width: 'auto' } }" />
+     live here, and that is what pinned the toast flush against the bottom edge of a phone screen.
+
+     Above every layer at a fixed height, never in PrimeNG's z-index stack (`autoZIndex`): in it, the toast took the
+     top of the stack each time it showed, and a dialog or drawer under it asked "am I on top?" (`isTopmostOverlay`,
+     `DrawerEscape`) and stopped answering Escape for as long as "Kaydedildi" stayed up. PrimeNG's layers count up
+     from 1000; 2000 is out of their reach. -->
+<p-toast
+  [autoZIndex]="false"
+  [style.z-index]="2000"
+  [breakpoints]="{ '767px': { top: '4rem', left: '1rem', right: '1rem', width: 'auto' } }"
+/>
 
 <!-- 3. Confirm dialog (driven by ConfirmDialogHelper).
 

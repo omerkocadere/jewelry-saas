@@ -8,8 +8,9 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// </summary>
 /// <remarks>
 /// <para><b>"Hata yapamasın"</b>: a value the web shop offers for the product — a chain length, a figure — must be one of
-/// its values, so a 45 cm chain cannot be typed for a piece sold in 40, 50, 60 and 70. A column the product has no
-/// variant for (the plating, when the shop types it by hand) takes free text.</para>
+/// its values, so a 45 cm chain cannot be typed for a piece sold in 40, 50, 60 and 70. The plating of a product the web
+/// shop sells in none is picked from the shop's own list ("Hazır seçenekler") — never typed. Any other column the
+/// product has no variant for takes free text.</para>
 /// <para>A product retired from the web shop can stay on a line that already had it, and so can a value the web shop no
 /// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either. A piece the catalogue
 /// never knew — a web order's, copied by a resend — stays on its line too, as the product it is.</para>
@@ -35,6 +36,9 @@ internal static class TrackedOrderLineDrafts
             .VariantFieldMappings.AsNoTracking()
             .ToDictionaryAsync(m => m.VariantTypeName, m => m.Field, StringComparer.Ordinal, cancellationToken);
         var kept = existing.ToDictionary(l => l.Id);
+        var platings =
+            (await context.OrderTrackingSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.PlatingChoices
+            ?? [];
 
         var errors = new Dictionary<string, string[]>();
         var drafts = new List<OrderLineDraft>(lines.Count);
@@ -85,18 +89,17 @@ internal static class TrackedOrderLineDrafts
 
             foreach (var (field, value) in Values(attributes))
             {
-                // A blank box is no choice made, not a value to check.
+                // A blank box is no choice made, and a value the line already holds stays: neither is checked.
                 var offered = Offered(product, fields, field);
-                if (
-                    value.TrimToNull() is { } chosen
-                    && offered.Count > 0
-                    && !offered.Contains(chosen)
-                    && chosen != (had is null ? null : ValueOf(had, field))
-                )
+                if (value.TrimToNull() is not { } chosen || chosen == (had is null ? null : ValueOf(had, field)))
+                    continue;
+                if (offered.Count > 0 && !offered.Contains(chosen))
                     errors[$"Lines[{i}].{field}"] =
                     [
                         localizer.Format("Validation.OrderTracking.Value.NotOffered", string.Join(", ", offered)),
                     ];
+                else if (offered.Count == 0 && field == LineField.Plating && !platings.Contains(chosen))
+                    errors[$"Lines[{i}].{field}"] = [localizer["Validation.OrderTracking.Plating.NotListed"]];
             }
 
             var (name, imageId) = Snapshot(product, had);

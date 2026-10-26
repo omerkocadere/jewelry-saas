@@ -26,6 +26,7 @@ using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
@@ -232,6 +233,12 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner
+            .MapDelete(DeleteProductionStage, "stages/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
             .MapPut(SetVariantMapping, "mappings/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
@@ -334,9 +341,14 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Get a customer's history by name and phone</summary>
     /// <remarks>Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.</remarks>
-    internal static async Task<IResult> GetCustomerHistory(ISender sender, string name, string phone)
+    internal static async Task<IResult> GetCustomerHistory(
+        ISender sender,
+        string name,
+        string phone,
+        int? exceptOrderId = null
+    )
     {
-        var result = await sender.Send(new GetCustomerHistoryQuery(name, phone));
+        var result = await sender.Send(new GetCustomerHistoryQuery(name, phone, exceptOrderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -524,6 +536,13 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> DeleteProductGroup(ISender sender, int id)
     {
         var result = await sender.Send(new DeleteProductGroupCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Remove a production stage no piece stands on</summary>
+    internal static async Task<IResult> DeleteProductionStage(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteProductionStageCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

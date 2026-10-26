@@ -16,6 +16,7 @@ import { NavigationStore, SessionStore } from '@core/state';
 import {
   CLOSE_BUTTON_PROPS,
   ConfirmDialogHelper,
+  DrawerEscape,
   DrawerScrollBlocker,
   injectModalHistory,
   ToastHelper,
@@ -66,6 +67,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     CurrencyPipe,
     DatePipe,
     DrawerModule,
+    DrawerEscape,
     DrawerScrollBlocker,
     Explain,
     FormsModule,
@@ -106,11 +108,14 @@ export class OrderDetail {
   /** The shop's ready-made notes — the list has them already, from the same read. */
   readonly noteChoices = input<OrderChoicesDto>();
 
+  /** Its actions that leave the page (Düzenle, Tamir) open in a new tab: the entry form hosts it, and keeps what is typed. */
+  readonly inNewTab = input(false);
+
   /** Something on the order was saved — its row in the list says otherwise now. */
   readonly changed = output<void>();
 
-  /** "N. sipariş" or the return warning was tapped: the list behind shows this customer's orders. */
-  readonly customerPicked = output<string>();
+  /** The customer was tapped: the host opens their drawer over this one — or, when it is open under it, comes back. */
+  readonly customerOpened = output<number>();
 
   protected readonly isOpen = computed(() => this.orderId() !== null);
 

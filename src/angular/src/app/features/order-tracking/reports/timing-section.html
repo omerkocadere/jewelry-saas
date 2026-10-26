@@ -1,0 +1,29 @@
+<section class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.timing') }}</h2>
+    <span id="reportChannelLabel" class="sr-only">{{ t('orderTracking.reports.channelLabel') }}</span>
+    <p-selectbutton
+      ariaLabelledBy="reportChannelLabel"
+      [options]="channelOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="channel"
+      [allowEmpty]="false"
+      size="small"
+    />
+  </div>
+
+  @if (hasHours()) {
+    <app-chart-card [config]="hoursConfig()">
+      <p class="text-muted-color m-0 px-5 pb-4 text-xs">{{ t('orderTracking.reports.hoursNote') }}</p>
+    </app-chart-card>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.channel')" />
+  }
+
+  @if (hasCalendar()) {
+    <app-chart-card [config]="calendarConfig()" />
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.calendar')" />
+  }
+</section>

@@ -53,6 +53,9 @@ internal sealed class CreateTrackedOrderCommandHandler(
         var drafts = await TrackedOrderLineDrafts.BuildAsync(context, request.Lines, [], localizer, cancellationToken);
         if (drafts.IsFailure)
             return Result.Failure<int>(drafts.Error);
+        var noted = await PaymentNotes.CheckAsync(context, localizer, request.PaymentNote, null, cancellationToken);
+        if (noted.IsFailure)
+            return Result.Failure<int>(noted.Error);
 
         var tenantId = currentUser.TenantId!.Value;
         var customer = TrackedOrderFormRules.CustomerOf(request);

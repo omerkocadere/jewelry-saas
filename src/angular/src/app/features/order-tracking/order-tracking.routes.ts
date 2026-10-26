@@ -30,6 +30,13 @@ export const orderTrackingRoutes: Routes = [
     title: 'orderTrackingCustomers',
   },
   {
+    // The owner's report: the shop's turnover is on it, like the counter's reports — the endpoint's policy.
+    path: 'reports',
+    canMatch: [adminGuard],
+    loadComponent: () => import('./reports/order-reports').then((m) => m.OrderReports),
+    title: 'orderTrackingReports',
+  },
+  {
     // The catalogue and the panel's settings are the owner's — the endpoints' policy; the guard keeps a
     // seller from opening a page of refusals.
     path: 'settings',

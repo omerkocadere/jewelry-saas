@@ -10,5 +10,6 @@ public sealed class UpdateTrackedOrderTermsCommandValidator : AbstractValidator<
         RuleFor(x => x.PaymentNote)
             .MaximumLength(TrackedOrder.NoteMaxLength)
             .WithName(localizer["PropertyName.PaymentNote"]);
+        RuleFor(x => x.GiftNote).MaximumLength(TrackedOrder.NoteMaxLength).WithName(localizer["PropertyName.GiftNote"]);
     }
 }

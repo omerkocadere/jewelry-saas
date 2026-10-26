@@ -1,0 +1,85 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-6 pb-8">
+  <app-page-header
+    [title]="t('orderTracking.reports.title')"
+    [subtitle]="t('orderTracking.reports.subtitle')"
+    tagline
+  >
+    <ng-template #actions>
+      <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <p-select
+          class="min-w-0 flex-1 sm:w-44 sm:flex-none"
+          [options]="periodOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="period"
+          [ariaLabel]="t('orderTracking.reports.period.label')"
+        />
+
+        @if (period() === 'Custom') {
+          <p-datepicker
+            class="min-w-0 flex-1 sm:w-60 sm:flex-none"
+            selectionMode="range"
+            [(ngModel)]="range"
+            [readonlyInput]="true"
+            [showIcon]="true"
+            [selectOtherMonths]="true"
+            [numberOfMonths]="isMobile() ? 1 : 2"
+            [maxDate]="today"
+            [placeholder]="t('orderTracking.reports.range')"
+            [ariaLabel]="t('orderTracking.reports.range')"
+            fluid
+          />
+        }
+
+        <!-- Disabled while a request is in flight, as on the counter's reports, so a second tap stacks nothing. -->
+        <button
+          pButton
+          iconOnly
+          type="button"
+          severity="secondary"
+          [text]="true"
+          [attr.aria-label]="t('common.refresh')"
+          [disabled]="isLoading()"
+          (click)="refresh()"
+        >
+          <i class="pi pi-refresh" [class.pi-spin]="isLoading()"></i>
+        </button>
+      </div>
+    </ng-template>
+  </app-page-header>
+
+  @if (firstDay(); as day) {
+    <p class="text-muted-color -mt-4 text-sm">
+      {{ t('orderTracking.reports.firstDay', { day }) }}
+    </p>
+  }
+
+  <!-- The report first, and only then whether a request is out: a new period keeps the old report under the
+       spinning button rather than falling back to skeletons. -->
+  @if (report(); as data) {
+    <app-report-now [report]="data" />
+    <app-report-period-summary [report]="data" />
+    <app-report-sales [report]="data" />
+    <app-report-shipping [report]="data" />
+    <app-report-timing [report]="data" />
+    <app-report-products [report]="data" />
+    <app-report-customers [report]="data" />
+    <app-report-records [report]="data" />
+  } @else if (hasError()) {
+    <app-load-error [message]="t('orderTracking.reports.error')" (retry)="refresh()" />
+  } @else if (isLoading()) {
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        @for (tile of [1, 2, 3, 4, 5]; track tile) {
+          <p-skeleton height="96px" />
+        }
+      </div>
+      <p-skeleton height="320px" />
+    </div>
+  } @else {
+    <!-- Custom, with a range not yet whole or longer than the server answers: nothing has been asked. -->
+    <p class="text-muted-color text-sm">
+      {{ tooLong() ? t('orderTracking.reports.rangeTooLong') : t('orderTracking.reports.pickRange') }}
+    </p>
+  }
+</div>

@@ -25,14 +25,15 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
         if (order is null)
             return Result.Failure<TrackedOrderDetailDto>(OrderTrackingErrors.OrderNotFound);
 
-        // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
-        var customerId =
-            order.CustomerId
-            ?? await context
-                .WhatsAppCustomers.Where(c => order.CustomerKey != "" && c.Key == order.CustomerKey)
-                .Select(c => (int?)c.Id)
-                .FirstOrDefaultAsync(cancellationToken);
         var read = await TrackedOrderReadModel.ForAsync(context, [order], timeProvider, cancellationToken);
+        // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
+        var customerId = read.CustomerIdOf(order);
+        var shopNote = customerId is { } id
+            ? await context
+                .WhatsAppCustomers.Where(c => c.Id == id)
+                .Select(c => c.Note)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
         var names = await context.Users.ResolveAsync(
             order.Calls.Select(c => c.CreatedBy).Concat(order.Events.Select(e => e.CreatedBy)),
             cancellationToken
@@ -49,7 +50,6 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             read.ListItem(order),
             order.IsManual,
             order.AddressLine,
-            order.GiftNote,
             order.CustomerNote,
             order.ShippingFee,
             order.Carrier,
@@ -76,7 +76,9 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
             ],
             await CustomerHistory.ReturnsAsync(context, customerId, order.CustomerKey, order.Id, cancellationToken),
+            await CustomerHistory.NewSalesBeforeAsync(context, customerId, null, cancellationToken),
             await CustomerHistory.OtherOrdersAsync(context, order.CustomerId, order.Id, cancellationToken),
+            shopNote,
             order.SourceOrderId is not { } sourceId
                 ? null
                 : await context

@@ -178,9 +178,10 @@ public class ModuleGateEndpointFilterTests
             ["MarketplaceIkas", "MarketplaceInvoicing"],
             groups.Where(g => g.Value == TenantModules.Marketplace).Select(g => g.Key).Order(StringComparer.Ordinal)
         );
-        // The tracking panel, and the ikas connection it shares with the online orders — open to a plan with either.
+        // The tracking panel and its report, and the ikas connection it shares with the online orders — open to a plan
+        // with either.
         Assert.Equal(
-            ["OrderTracking"],
+            ["OrderTracking", "OrderTrackingReports"],
             groups.Where(g => g.Value == TenantModules.OrderTracking).Select(g => g.Key).Order(StringComparer.Ordinal)
         );
         Assert.Equal(

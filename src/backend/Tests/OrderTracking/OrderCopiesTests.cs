@@ -246,6 +246,65 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     /// A returned web order sent again, then edited: a piece the catalogue never knew stays — it has no product to pick
     /// again — and every piece keeps the web shop's options it came with.
     /// </summary>
+    /// <summary>
+    /// A returned web order without a phone the rule reads is not resent: its customer would be a WhatsApp record with
+    /// no number, and no record stands without one.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AResendOfAWebOrderWithoutAPhone_IsRefused_AndMakesNoCustomer()
+    {
+        var shop = FakeCurrentUser.AShop();
+        int sourceId;
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var source = TrackedOrder.Import(
+                902,
+                new ChannelOrder(
+                    "ikas-2",
+                    "4411",
+                    Now,
+                    new OrderCustomer("Ayşe Yılmaz", "", "İstanbul", "Avcılar", "Merkez mah."),
+                    [
+                        new OrderLineDraft(
+                            null,
+                            "p-1",
+                            "Harf Kolye",
+                            null,
+                            1,
+                            1000m,
+                            new LineAttributes("A"),
+                            ExternalLineId: "l-1"
+                        ),
+                    ],
+                    60m,
+                    1060m,
+                    OrderPaymentMethod.CashOnDelivery,
+                    null,
+                    null,
+                    3,
+                    TrackedOrderStatus.Returned,
+                    new OrderShipment("DHL", "1", null, Now, null),
+                    null,
+                    Now
+                ),
+                Now
+            );
+            db.TrackedOrders.Add(source);
+            await db.SaveChangesAsync();
+            sourceId = source.Id;
+        }
+
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var result = await Resend(write, shop)
+                .Handle(new ResendTrackedOrderCommand(sourceId), CancellationToken.None);
+            Assert.Equal(OrderTrackingErrors.PhoneMissing, result.Error);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        Assert.False(await read.WhatsAppCustomers.AnyAsync());
+    }
+
     [RequiresDockerFact]
     public async Task AnEditedResendOfAWebOrder_KeepsEveryPieceAndItsOptions()
     {

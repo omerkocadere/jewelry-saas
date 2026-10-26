@@ -214,6 +214,13 @@ export function getMenuItems(
           },
           ...rowsIf(session.isTenantAdmin(), [
             {
+              id: 'order-tracking-reports',
+              label: t('nav.orderTrackingReports'),
+              icon: 'pi pi-chart-bar',
+              description: t('nav.desc.orderTrackingReports'),
+              routerLink: '/order-tracking/reports',
+            },
+            {
               id: 'order-tracking-settings',
               label: t('nav.orderTrackingSettings'),
               icon: 'pi pi-cog',

@@ -1543,6 +1543,44 @@ export class OrderTrackingService {
     });
   }
   /**
+   * @summary Remove a production stage no piece stands on
+   */
+  deleteProductionStage<TData = void>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  deleteProductionStage<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteProductionStage<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteProductionStage<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * The web orders already in the panel are read again and refiled.
    * @summary File a variant type under a line column
    */

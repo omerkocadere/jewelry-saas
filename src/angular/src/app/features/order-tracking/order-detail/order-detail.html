@@ -3,6 +3,8 @@
      scrolling. `appScrollBlocker` goes with `blockScroll`, as on every drawer: the dialogs open over it. -->
 <p-drawer
   appScrollBlocker
+  appDrawerEscape
+  [closeOnEscape]="false"
   [visible]="isOpen()"
   (visibleChange)="$event || orderId.set(null)"
   position="right"
@@ -64,6 +66,7 @@
             [iconOnly]="mobile"
             routerLink="/order-tracking/new"
             [queryParams]="{ repairOf: d.order.id }"
+            [target]="inNewTab() ? '_blank' : undefined"
             [attr.aria-label]="t('orderTracking.detail.repair')"
           >
             <i class="pi pi-wrench" aria-hidden="true"></i>
@@ -80,6 +83,7 @@
               [text]="true"
               [iconOnly]="mobile"
               [routerLink]="['/order-tracking', d.order.id, 'edit']"
+              [target]="inNewTab() ? '_blank' : undefined"
               [attr.aria-label]="t('orderTracking.detail.edit')"
             >
               <i class="pi pi-pencil" aria-hidden="true"></i>
@@ -172,22 +176,30 @@
             </div>
           }
 
-          <!-- An earlier order of this customer came back: ask for the money before sending (Ünal Bey). -->
+          <!-- An earlier order of this customer came back: their orders and returns, the shop deciding what to do; their
+               drawer a button of its own beside it. -->
           @if (d.customerReturnCount > 0) {
-            <p-message severity="warn" class="w-full">
-              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{{
-                  t('orderTracking.detail.returnWarning', { count: d.customerReturnCount })
-                }}</span>
+            <div class="flex flex-wrap items-start gap-2">
+              <p-message severity="warn" size="small" class="min-w-0 flex-1">{{
+                t('orderTracking.detail.returnWarning', {
+                  orders: d.customerSales,
+                  returns: d.customerReturnCount,
+                })
+              }}</p-message>
+              @if (o.customerId; as customerId) {
                 <button
+                  pButton
                   type="button"
-                  class="cursor-pointer font-medium underline"
-                  (click)="customerPicked.emit(o.customerKey)"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  (click)="customerOpened.emit(customerId)"
                 >
-                  {{ t('orderTracking.detail.customerOrders') }}
+                  <i class="pi pi-user" aria-hidden="true"></i>
+                  {{ t('orderTracking.customers.view') }}
                 </button>
-              </span>
-            </p-message>
+              }
+            </div>
           }
 
           <!-- Every field in its own place on every order: a value the order lacks reads "—" rather
@@ -196,16 +208,28 @@
             <div>
               <dt class="text-muted-color">{{ t('orderTracking.field.customer') }}</dt>
               <dd class="font-medium">
-                {{ o.customerName }}
-                @if (o.customerOrderCount > 1 && o.customerKey) {
-                  <!-- The customer's other orders, in the list behind the drawer. -->
+                <!-- The customer's drawer — their note, their orders — over this one. -->
+                @if (o.customerId) {
                   <button
                     type="button"
-                    class="text-primary ms-1 cursor-pointer font-normal hover:underline"
-                    (click)="customerPicked.emit(o.customerKey)"
+                    class="text-primary cursor-pointer text-left hover:underline"
+                    (click)="customerOpened.emit(o.customerId)"
                   >
-                    {{ t('orderTracking.detail.orderCount', { count: o.customerOrderCount }) }}
+                    {{ o.customerName }}
                   </button>
+                } @else {
+                  {{ o.customerName }}
+                }
+                @if (o.customerOrderCount > 1) {
+                  <span class="text-muted-color ms-1 font-normal">{{
+                    t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
+                  }}</span>
+                }
+                @if (d.customerShopNote) {
+                  <span
+                    class="text-muted-color mt-1 block text-sm font-normal whitespace-pre-line"
+                    >{{ d.customerShopNote }}</span
+                  >
                 }
               </dd>
             </div>

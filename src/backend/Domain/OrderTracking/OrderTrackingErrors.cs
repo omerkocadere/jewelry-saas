@@ -46,6 +46,18 @@ public static class OrderTrackingErrors
         "A customer with this phone and name is already recorded."
     );
 
+    /// <summary>A WhatsApp customer is never recorded without a number — a resend of a web order that has none waits.</summary>
+    public static readonly Error PhoneMissing = Error.Conflict(
+        "OrderTracking.Customer.PhoneMissing",
+        "This order has no phone number the customer can be recorded by."
+    );
+
+    /// <summary>Two records merged keep both notes; together past the limit, the shop shortens one first.</summary>
+    public static readonly Error NotesTooLongToMerge = Error.Conflict(
+        "OrderTracking.Customer.NotesTooLongToMerge",
+        "The two customers' notes do not fit together; shorten one before merging."
+    );
+
     public static readonly Error CustomerHasOrders = Error.Conflict(
         "OrderTracking.Customer.HasOrders",
         "The customer has orders; merge the record into the right customer instead."
@@ -111,6 +123,14 @@ public static class OrderTrackingErrors
         "OrderTracking.Stage.NotFound",
         "The production stage was not found."
     );
+
+    /// <summary>A stage a piece stands on is turned off ("Kullanımda"), never deleted: the piece still reads where it is.</summary>
+    public static Error StageInUse(int pieces) =>
+        Error.Conflict(
+            "OrderTracking.Stage.InUse",
+            "{0} piece(s) stand on this stage; turn it off instead of deleting it.",
+            pieces
+        );
 
     public static readonly Error MappingNotFound = Error.NotFound(
         "OrderTracking.Mapping.NotFound",

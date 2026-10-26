@@ -16,6 +16,7 @@ public sealed record UpdateWhatsAppCustomerCommand : ICommand, ITenantScoped, IW
     public string? City { get; init; }
     public string? District { get; init; }
     public string? AddressLine { get; init; }
+    public string? Note { get; init; }
 
     /// <summary>"Birleştir": this record goes into the customer already recorded under the new phone and name.</summary>
     public bool Merge { get; init; }
@@ -40,13 +41,17 @@ internal sealed class UpdateWhatsAppCustomerCommandHandler(IApplicationDbContext
             return Result.Failure(OrderTrackingErrors.CustomerExists);
 
         var now = timeProvider.GetUtcNow();
+        // The note as the dialog leaves it — on a merge it travels to the kept record with this one's orders.
+        customer.SetNote(request.Note);
         var place = WhatsAppCustomerFormRules.PlaceOf(request);
         var moved = place != (customer.City, customer.District, customer.AddressLine);
 
         if (other is not null)
         {
             // One person, one record: the other keeps its spelling and, unless this dialog changed it, its address.
-            await WhatsAppCustomers.MergeAsync(context, customer, other, now, cancellationToken);
+            var merged = await WhatsAppCustomers.MergeAsync(context, customer, other, now, cancellationToken);
+            if (merged.IsFailure)
+                return merged;
             if (moved)
                 other.SetAddress(place.City, place.District, place.AddressLine, now);
         }

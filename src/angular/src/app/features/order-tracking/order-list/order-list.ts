@@ -64,6 +64,8 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   FULFILMENTS,
@@ -110,6 +112,8 @@ interface Filters {
   paymentMethod: OrderPaymentMethod | null;
   /** Whether a WhatsApp order's money is in; with "Havale/EFT", "Bekleniyor" is "havale bekleniyor". */
   paymentStatus: OrderPaymentStatus | null;
+  /** One of the shop's ready-made payment notes — picked, never typed, so matched exactly. */
+  paymentNote: string | null;
   /** "Güncellenenler": orders with a piece marked updated — a piece filter, held on the same piece as the others. */
   updatedOnly: true | null;
   /** "Aranacaklar": orders whose call-back day has come. True or nothing, like the urgent switch. */
@@ -177,6 +181,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     Message,
     NgTemplateOutlet,
     OrderDetail,
+    CustomerDrawer,
     OrderProductFilter,
     PageHeader,
     Paginator,
@@ -235,6 +240,10 @@ export class OrderList {
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   /** The shop's ready-made notes, for the drawer's note boxes. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
+  /** The payment-note filter's choices: the shop's list, alphabetical — and the one in the address, kept. */
+  protected readonly paymentNoteOptions = computed(() =>
+    listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+  );
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
@@ -302,6 +311,7 @@ export class OrderList {
       customerKey: null,
       paymentMethod: null,
       paymentStatus: null,
+      paymentNote: null,
       city: null,
       district: null,
     };
@@ -405,13 +415,40 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, urgentOnly: on ? true : null }));
   }
 
-  /** One customer's orders: from a row's "N. sipariş" or the drawer, which closes so the list shows. */
+  /** The customer drawer, over the list — or over the order drawer, when opened from it. */
+  protected readonly openCustomerId = signal<number | null>(null);
+
+  protected openCustomer(customerId: number, event: Event): void {
+    event.stopPropagation();
+    this.openCustomerId.set(customerId);
+  }
+
+  /** The order drawer's customer: back to their drawer when it is open under it, else their drawer over it. */
+  protected onCustomerOpened(customerId: number): void {
+    if (this.openCustomerId() === customerId) this.onOrderChange(null);
+    else this.openCustomerId.set(customerId);
+  }
+
+  /**
+   * An order tapped in the customer drawer opens over it. With an order drawer already open under it, that drawer shows
+   * the order and the customer's steps aside: a drawer already open does not come forward, so the order would load
+   * hidden behind the customer.
+   */
+  protected onCustomerOrderOpened(orderId: number): void {
+    if (this.openOrderId() !== null) this.openCustomerId.set(null);
+    this.openOrderId.set(orderId);
+  }
+
+  /** One customer's orders: from the customer drawer's "Siparişlerini listede gör", which closes so the list shows. */
   protected showCustomer(customerKey: string | null, event?: Event): void {
     event?.stopPropagation();
     // An order saved before customers had keys belongs to no customer.
     if (customerKey === '') return;
     this.draft.update((draft) => ({ ...draft, customerKey }));
-    if (customerKey !== null) this.onOrderChange(null);
+    if (customerKey !== null) {
+      this.onOrderChange(null);
+      this.openCustomerId.set(null);
+    }
   }
 
   protected setUpdatedOnly(on: boolean): void {
@@ -507,6 +544,7 @@ export class OrderList {
       CustomerKey: f.customerKey ?? undefined,
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
+      PaymentNote: f.paymentNote ?? undefined,
       City: f.city ?? undefined,
       District: f.district ?? undefined,
     };
@@ -684,6 +722,14 @@ export class OrderList {
     return `${line.productName}${line.quantity > 1 ? ` ×${line.quantity}` : ''}`;
   }
 
+  /** The order note's lines — each ready-made note the shop added sits on a line of its own. */
+  protected noteLines(note: string | null): string[] {
+    return (note ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+  }
+
   /** The line's chosen values in a row: figure, size, chain, plating — what the eye checks against the picture. */
   protected attributesOf(line: TrackedOrderListItemDto['lines'][number] | undefined): string {
     return line
@@ -728,6 +774,7 @@ export class OrderList {
         customerKey: query.get('customer'),
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
+        paymentNote: query.get('note'),
         city: query.get('city'),
         district: query.get('district'),
       },
@@ -758,6 +805,7 @@ export class OrderList {
       customer: f.customerKey ?? null,
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,
+      note: f.paymentNote ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
       in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,

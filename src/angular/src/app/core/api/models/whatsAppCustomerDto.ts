@@ -16,4 +16,10 @@ export interface WhatsAppCustomerDto {
   district: string | null;
   /** @nullable */
   addressLine: string | null;
+  /** @nullable */
+  note: string | null;
+  key: string;
+  orderCount: number;
+  returnCount: number;
+  allOrders: number;
 }

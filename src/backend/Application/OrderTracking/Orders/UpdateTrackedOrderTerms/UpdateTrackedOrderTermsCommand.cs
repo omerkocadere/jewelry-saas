@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
@@ -11,20 +12,34 @@ public sealed record UpdateTrackedOrderTermsCommand(
     DateOnly? SpecialShipDate,
     bool IsUrgent,
     string? Note,
-    string? PaymentNote
+    string? PaymentNote,
+    string? GiftNote
 ) : ICommand, ITenantScoped;
 
-internal sealed class UpdateTrackedOrderTermsCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<UpdateTrackedOrderTermsCommand>
+internal sealed class UpdateTrackedOrderTermsCommandHandler(
+    IApplicationDbContext context,
+    ILocalizer localizer,
+    TimeProvider timeProvider
+) : ICommandHandler<UpdateTrackedOrderTermsCommand>
 {
     public async Task<Result> Handle(UpdateTrackedOrderTermsCommand request, CancellationToken cancellationToken)
     {
         var order = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
+        var noted = await PaymentNotes.CheckAsync(
+            context,
+            localizer,
+            request.PaymentNote,
+            order.PaymentNote,
+            cancellationToken
+        );
+        if (noted.IsFailure)
+            return noted;
 
         var edited = order.EditTerms(
             new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
+            request.GiftNote,
             timeProvider.GetUtcNow()
         );
         if (edited.IsFailure)

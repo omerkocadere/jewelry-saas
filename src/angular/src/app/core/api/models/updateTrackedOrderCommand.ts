@@ -12,6 +12,8 @@ import type { TrackedOrderLineRequest } from './trackedOrderLineRequest';
 
 export interface UpdateTrackedOrderCommand {
   id: number;
+  /** @nullable */
+  orderedAt?: string | null;
   customerName: string;
   phone: string;
   city: string;

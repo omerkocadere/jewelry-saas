@@ -15,8 +15,10 @@ const detail = (
     giftNote: string;
   }> = {},
   status: TrackedOrderListItemDto['status'] = 'Open',
+  isManual = false,
 ): TrackedOrderDetailDto =>
   ({
+    isManual,
     order: {
       id: 7,
       kind: 'ResendAfterReturn',
@@ -25,9 +27,9 @@ const detail = (
       isUrgent: true,
       paymentNote: notes.paymentNote ?? null,
       note: notes.note ?? null,
+      giftNote: notes.giftNote ?? null,
     },
     customerNote: notes.customerNote ?? null,
-    giftNote: notes.giftNote ?? null,
   }) as unknown as TrackedOrderDetailDto;
 
 async function render(held: TrackedOrderDetailDto) {
@@ -65,6 +67,8 @@ async function render(held: TrackedOrderDetailDto) {
     pencil: () =>
       host.querySelector<HTMLButtonElement>('button[aria-label="orderTracking.notes.edit"]'),
     boxes: () => [...host.querySelectorAll<HTMLTextAreaElement>('textarea')],
+    /** The payment note's box: a pick from the shop's list, never typed. */
+    paymentPick: () => host.querySelector('p-select'),
     form: () => host.querySelector<HTMLFormElement>('form'),
     labels: () => [...host.querySelectorAll('dt')].map((dt) => dt.textContent?.trim()),
   };
@@ -106,27 +110,27 @@ describe('OrderNotesPanel', () => {
     expect(pencil()).toBeNull();
   });
 
-  it('turns the shop’s two notes into boxes in place and keeps the customer’s read-only below', async () => {
-    const { pencil, boxes, labels, settle } = await render(
+  it('turns the shop’s two notes into boxes in place — the payment note a pick — and keeps the customer’s read-only below', async () => {
+    const { pencil, boxes, paymentPick, labels, settle } = await render(
       detail({ paymentNote: 'Havale', note: 'Görsel', customerNote: 'Hızlı olsun' }),
     );
 
     pencil()!.click();
     await settle();
 
-    expect(boxes().map((box) => box.value)).toEqual(['Havale', 'Görsel']);
+    expect(paymentPick()?.textContent).toContain('Havale');
+    expect(boxes().map((box) => box.value)).toEqual(['Görsel']);
     expect(labels()).toEqual(['orderTracking.field.customerNote']);
   });
 
-  it('saves both notes trimmed, with the order’s other values beside them, and closes', async () => {
+  it('saves the order note trimmed and the picked payment note, with the order’s other values beside them, and closes', async () => {
     const { pencil, boxes, form, update, saved, settle, host } = await render(
       detail({ paymentNote: 'Havale', note: 'Görsel' }),
     );
 
     pencil()!.click();
     await settle();
-    type(boxes()[0], '  Havale geldi  ');
-    type(boxes()[1], '   ');
+    type(boxes()[0], '   ');
     await settle();
     form()!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
@@ -138,7 +142,8 @@ describe('OrderNotesPanel', () => {
         specialShipDate: '2026-10-30',
         isUrgent: true,
         note: null,
-        paymentNote: 'Havale geldi',
+        paymentNote: 'Havale',
+        giftNote: null,
       },
       expect.anything(),
     );
@@ -152,12 +157,12 @@ describe('OrderNotesPanel', () => {
 
     pencil()!.click();
     await settle();
-    type(boxes()[1], 'Görsel atıldı, onay bekleniyor');
+    type(boxes()[0], 'Görsel atıldı, onay bekleniyor');
     await settle();
     reread({ ...held, order: { ...held.order } });
     await settle();
 
-    expect(boxes()[1].value).toBe('Görsel atıldı, onay bekleniyor');
+    expect(boxes()[0].value).toBe('Görsel atıldı, onay bekleniyor');
   });
 
   it('lets Escape close the edit without letting it reach the drawer behind', async () => {
@@ -173,5 +178,39 @@ describe('OrderNotesPanel', () => {
 
     expect(host.querySelector('form')).toBeNull();
     expect(reachedTheDrawer).not.toHaveBeenCalled();
+  });
+
+  it('takes a WhatsApp order’s gift note into the boxes and saves it with the others', async () => {
+    const { pencil, boxes, labels, form, update, saved, settle } = await render(
+      detail({ note: 'Görsel', giftNote: 'Mutlu yıllar' }, 'Open', true),
+    );
+
+    pencil()!.click();
+    await settle();
+    expect(boxes().map((box) => box.value)).toEqual(['Görsel', 'Mutlu yıllar']);
+    expect(labels()).toEqual([]);
+
+    type(boxes()[1], '  Nice yıllara  ');
+    await settle();
+    form()!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ note: 'Görsel', giftNote: 'Nice yıllara' }),
+      expect.anything(),
+    );
+  });
+
+  it('leaves a web order’s gift note read-only: it is what the customer wrote in the web shop', async () => {
+    const { pencil, boxes, labels, settle } = await render(
+      detail({ note: 'Görsel', giftNote: 'Mutlu yıllar' }),
+    );
+
+    pencil()!.click();
+    await settle();
+
+    expect(boxes().map((box) => box.value)).toEqual(['Görsel']);
+    expect(labels()).toEqual(['orderTracking.field.giftNote']);
   });
 });

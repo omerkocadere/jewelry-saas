@@ -1,12 +1,15 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { lastValueFrom } from 'rxjs';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { maxLength, form } from '@angular/forms/signals';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { lastValueFrom } from 'rxjs';
 import type {
   GetOrderCustomersParams,
   OrderCustomerDto,
   PaginatedListOfOrderCustomerDto,
+  TurkeyCity,
   WhatsAppCustomerDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -14,25 +17,33 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
-import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import {
+  ConfirmDialogHelper,
+  InfiniteScroll,
+  TableState,
+  TableStateDirective,
+  ToastHelper,
+} from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
-import type { MenuItem } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
-import { Menu } from 'primeng/menu';
+import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { OrderDetail } from '../order-detail/order-detail';
 import { CustomerDialog } from './customer-dialog';
 
 /**
  * The shop's WhatsApp customers — Ünal Bey's "WhatsApp müşterileri": one row per customer record (the phone and the
  * name), how many times they bought, how many orders came back, and when they last ordered. A tap opens the order list
- * on their orders; each row's menu edits the customer, starts an order for them, or deletes a record opened by mistake.
+ * on their orders; each row's actions edit the customer, start an order for them, or delete a record opened by mistake.
  */
 @Component({
   selector: 'app-customer-list',
@@ -40,19 +51,23 @@ import { CustomerDialog } from './customer-dialog';
     ButtonDirective,
     Card,
     CustomerDialog,
+    CustomerDrawer,
+    OrderDetail,
     DatePipe,
     EmptyState,
     FilterPanel,
+    FormsModule,
     IconField,
     InfiniteScroll,
     InfiniteScrollFooter,
     InputIcon,
     InputText,
     LoadError,
-    Menu,
+    NgTemplateOutlet,
     PageHeader,
     PhonePipe,
     SIGNAL_FORM,
+    Select,
     TableModule,
     TableStateDirective,
     Tag,
@@ -64,14 +79,31 @@ export class CustomerList {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
   protected readonly customers = inject(
     TableState<OrderCustomerDto, PaginatedListOfOrderCustomerDto>,
   );
 
-  private readonly criteria = signal({ search: '' });
+  private static defaults() {
+    return { search: '', city: null as string | null, district: null as string | null };
+  }
+  private readonly criteria = signal(CustomerList.defaults());
   protected readonly filterForm = form(this.criteria, (path) => maxLength(path.search, 100));
+
+  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
+  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
+  // As `{ name }`, not bare strings: the select's own filtering folds marks only for labelled options,
+  // and "istanbul" typed would otherwise miss "İstanbul".
+  protected readonly cityOptions = computed(() =>
+    this.places().map((place) => ({ name: place.city })),
+  );
+  protected readonly districtOptions = computed(() => {
+    const city = this.criteria().city;
+    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
+    return (districts ?? []).map((name) => ({ name }));
+  });
 
   constructor() {
     this.customers
@@ -79,8 +111,13 @@ export class CustomerList {
       .withPageSize(25)
       .connectSource({
         criteria: this.criteria,
-        clear: () => this.criteria.set({ search: '' }),
-        params: (f, page): GetOrderCustomersParams => ({ ...page, SearchTerm: f.search }),
+        clear: () => this.criteria.set(CustomerList.defaults()),
+        params: (f, page): GetOrderCustomersParams => ({
+          ...page,
+          SearchTerm: f.search,
+          City: f.city ?? undefined,
+          District: f.district ?? undefined,
+        }),
         // Suppressed: the page draws its own failure, with a retry.
         fetch: (params) => this.api.getOrderCustomers(params, suppressErrors()),
       });
@@ -92,9 +129,38 @@ export class CustomerList {
       : null,
   );
 
-  /** The order list, on this customer's orders. */
+  /** Another province: its districts are another list, so the district goes with it — one write, one request. */
+  protected onCityChange(city: string | null): void {
+    this.criteria.update((c) => ({
+      ...c,
+      city,
+      district: city === c.city ? c.district : null,
+    }));
+  }
+
+  // ── the customer's drawer, and an order of theirs over it ────────────────
+
+  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
+  private readonly setup = valueOr(this.setupResource, null);
+  protected readonly stages = computed(() => this.setup()?.stages ?? []);
+  protected readonly noteChoices = computed(() => this.setup()?.choices);
+
+  protected readonly openCustomerId = signal<number | null>(null);
+  protected readonly openOrderId = signal<number | null>(null);
+
   protected open(customer: OrderCustomerDto): void {
-    void this.router.navigate(['/order-tracking'], { queryParams: { customer: customer.key } });
+    this.openCustomerId.set(customer.id);
+  }
+
+  /** The order drawer's customer: back to their drawer when it is open under it, else their drawer over it. */
+  protected onCustomerOpened(customerId: number): void {
+    if (this.openCustomerId() === customerId) this.openOrderId.set(null);
+    else this.openCustomerId.set(customerId);
+  }
+
+  /** "Siparişlerini listede gör": the order list, on this customer's orders. */
+  protected showInList(key: string): void {
+    void this.router.navigate(['/order-tracking'], { queryParams: { customer: key } });
   }
 
   // ── add, edit, delete ────────────────────────────────────────────────────
@@ -102,8 +168,6 @@ export class CustomerList {
   protected readonly dialogOpen = signal(false);
   /** The customer the dialog edits; null adds one. */
   protected readonly editing = signal<WhatsAppCustomerDto | null>(null);
-  /** The row menu's items — one popup for every row, filled with the row tapped. */
-  protected readonly menuItems = signal<MenuItem[]>([]);
 
   protected add(): void {
     this.editing.set(null);
@@ -111,18 +175,10 @@ export class CustomerList {
   }
 
   protected edit(customer: OrderCustomerDto): void {
-    this.editing.set({
-      id: customer.id,
-      customerName: customer.name,
-      phone: customer.phone,
-      city: customer.city,
-      district: customer.district,
-      addressLine: customer.addressLine,
-    });
-    this.dialogOpen.set(true);
+    void this.openExisting(customer.id);
   }
 
-  /** A new customer typed as one already recorded: that one, in the dialog, instead of a second. */
+  /** The customer read whole — the note too — into the dialog; a new one typed as recorded opens that one instead. */
   protected async openExisting(id: number): Promise<void> {
     const customer = await lastValueFrom(this.api.getWhatsAppCustomer(id)).catch(() => null);
     if (!customer) return;
@@ -130,41 +186,21 @@ export class CustomerList {
     this.dialogOpen.set(true);
   }
 
-  protected openMenu(event: Event, customer: OrderCustomerDto, menu: Menu): void {
-    event.stopPropagation();
-    this.menuItems.set([
-      {
-        label: this.t('orderTracking.customers.edit'),
-        icon: 'pi pi-pencil',
-        command: () => this.edit(customer),
-      },
-      {
-        label: this.t('orderTracking.customers.newOrder'),
-        icon: 'pi pi-plus',
-        command: () =>
-          void this.router.navigate(['/order-tracking/new'], {
-            queryParams: { customer: customer.id },
-          }),
-      },
-      { separator: true },
-      // A record with an order is not deleted: a mistaken duplicate goes by merging it into the right customer.
-      customer.allOrders > 0
-        ? {
-            label: this.t('orderTracking.customers.deleteBlocked', { count: customer.allOrders }),
-            icon: 'pi pi-trash',
-            disabled: true,
-          }
-        : {
-            label: this.t('orderTracking.customers.delete'),
-            icon: 'pi pi-trash',
-            command: () => this.remove(customer),
-          },
-    ]);
-    // Shown, not toggled: a tap on another row's button while one menu is open opens this row's.
-    menu.show(event);
+  protected newOrder(customer: OrderCustomerDto): void {
+    void this.router.navigate(['/order-tracking/new'], { queryParams: { customer: customer.id } });
   }
 
-  private remove(customer: OrderCustomerDto): void {
+  /**
+   * A record with an order is not deleted — said at once, with the way out: a mistaken duplicate goes by merging it
+   * into the right customer from "Düzenle".
+   */
+  protected remove(customer: OrderCustomerDto): void {
+    if (customer.allOrders > 0) {
+      this.toast.warn(
+        this.t('orderTracking.customers.deleteBlocked', { count: customer.allOrders }),
+      );
+      return;
+    }
     this.confirm.confirmAction(() => this.api.deleteWhatsAppCustomer(customer.id), {
       header: this.t('orderTracking.customers.delete'),
       message: this.t('orderTracking.customers.deleteMessage', { name: customer.name }),

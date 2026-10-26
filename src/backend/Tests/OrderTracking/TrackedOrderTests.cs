@@ -149,7 +149,7 @@ public class TrackedOrderTests
     {
         var order = Imported();
 
-        order.EditTerms(new OrderTerms(new DateOnly(2026, 10, 30), true, "Görsel atılacak", null), Now);
+        order.EditTerms(new OrderTerms(new DateOnly(2026, 10, 30), true, "Görsel atılacak", null), null, Now);
 
         Assert.Equal("ShipAfter,Urgent,Note", order.Events.Last().Detail);
         Assert.Equal(TrackedOrderEventKind.Edited, order.Events.Last().Kind);
@@ -162,7 +162,7 @@ public class TrackedOrderTests
         var order = Imported();
         var steps = order.Events.Count;
 
-        var edited = order.EditTerms(new OrderTerms(null, false, null, null), Now);
+        var edited = order.EditTerms(new OrderTerms(null, false, null, null), null, Now);
 
         Assert.True(edited.IsSuccess);
         Assert.Equal(steps, order.Events.Count);
@@ -410,7 +410,11 @@ public class TrackedOrderTests
         var order = Imported();
         var line = Assert.Single(order.Lines);
         order.SetLineStage(line.Id, 4, "P18", Now);
-        order.EditTerms(new OrderTerms(new DateOnly(2026, 10, 20), true, "Kargo öncesi görsel atılacak", null), Now);
+        order.EditTerms(
+            new OrderTerms(new DateOnly(2026, 10, 20), true, "Kargo öncesi görsel atılacak", null),
+            null,
+            Now
+        );
 
         var changed = order.ApplyChannel(
             Channel(TrackedOrderStatus.Shipped, "815962074690", [Draft("l-1", size: "60 cm")]),

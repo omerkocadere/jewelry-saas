@@ -55,9 +55,10 @@ public static class WhatsAppCustomers
 
     /// <summary>
     /// Two records that are one person: <paramref name="from"/>'s orders become <paramref name="into"/>'s — its name and
-    /// phone on them — the purchases are counted again in the order they came, and the emptied record goes.
+    /// phone on them — the purchases are counted again in the order they came, and the emptied record goes. Refused, with
+    /// nothing moved, when the two notes do not fit together.
     /// </summary>
-    public static async Task MergeAsync(
+    public static async Task<Result> MergeAsync(
         IApplicationDbContext context,
         WhatsAppCustomer from,
         WhatsAppCustomer into,
@@ -65,6 +66,10 @@ public static class WhatsAppCustomers
         CancellationToken cancellationToken
     )
     {
+        var noted = into.TakeNoteOf(from);
+        if (noted.IsFailure)
+            return noted;
+
         var moving = await OrdersOf(context, from.Id).ToListAsync(cancellationToken);
         var staying = await OrdersOf(context, into.Id).ToListAsync(cancellationToken);
         foreach (var order in moving)
@@ -74,6 +79,7 @@ public static class WhatsAppCustomers
         }
         CustomerHistory.Recount([.. staying, .. moving]);
         context.WhatsAppCustomers.Remove(from);
+        return Result.Success();
     }
 
     /// <summary>

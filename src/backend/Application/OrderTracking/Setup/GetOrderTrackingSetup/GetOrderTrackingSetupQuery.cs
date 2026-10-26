@@ -37,8 +37,9 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             .ToListAsync(cancellationToken);
         var stages = await context
             .ProductionStages.AsNoTracking()
-            .OrderBy(s => s.SortOrder)
-            .ThenBy(s => s.Name)
+            // Alphabetical, as the database's Turkish collation sorts — the shop has no order of its own to give them.
+            .OrderBy(s => s.Name)
+            .ThenBy(s => s.Id)
             .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.IsReadyToShip, s.IsActive))
             .ToListAsync(cancellationToken);
 

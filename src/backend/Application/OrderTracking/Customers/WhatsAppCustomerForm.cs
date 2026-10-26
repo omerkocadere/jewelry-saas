@@ -10,6 +10,7 @@ public interface IWhatsAppCustomerForm : ICustomerNameAndPhone
     string? City { get; }
     string? District { get; }
     string? AddressLine { get; }
+    string? Note { get; }
 }
 
 internal static class WhatsAppCustomerFormRules
@@ -41,10 +42,15 @@ internal static class WhatsAppCustomerFormRules
             .RuleFor(x => x.AddressLine)
             .MaximumLength(TrackedOrder.AddressMaxLength)
             .WithName(localizer["PropertyName.Address"]);
+        validator
+            .RuleFor(x => x.Note)
+            .MaximumLength(WhatsAppCustomer.NoteMaxLength)
+            .WithName(localizer["PropertyName.Note"]);
     }
 
     /// <summary>The phone as an order stores it.</summary>
-    public static string PhoneOf(IWhatsAppCustomerForm form) => TrackedOrderFormRules.PhoneOf(form.Phone);
+    public static string PhoneOf(IWhatsAppCustomerForm form) =>
+        TrackedOrderFormRules.PhoneOf(form.Phone) ?? form.Phone.Trim();
 
     /// <summary>The place in the list's own spelling, as an order's; nothing typed is nothing.</summary>
     public static (string? City, string? District, string? AddressLine) PlaceOf(IWhatsAppCustomerForm form)

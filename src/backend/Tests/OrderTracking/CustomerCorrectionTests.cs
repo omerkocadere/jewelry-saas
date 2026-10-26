@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
@@ -97,7 +98,8 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         int id,
         string name,
         string phone,
-        CustomerChange? change = null
+        CustomerChange? change = null,
+        DateTimeOffset? orderedAt = null
     )
     {
         await using var write = fixture.CreateContext(shop);
@@ -133,6 +135,7 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
                     )),
                 ],
                 CustomerChange = change,
+                OrderedAt = orderedAt,
             },
             CancellationToken.None
         );
@@ -523,4 +526,34 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
 
         Assert.Equal("Mehmet Yılmaz", Assert.Single(await RecordsAsync(shop)).Name);
     }
+
+    /// <summary>
+    /// The day an order was placed, set right on an edit: the order takes it, says so in its history, and the customer's
+    /// orders are counted again by their days.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEditedOrderDay_IsTaken_AndTheCustomersOrdersAreCountedAgain()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-3));
+        var second = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-1));
+
+        var earlier = Now.AddDays(-5);
+        Assert.True((await EditAsync(shop, second, "Ayşe Yılmaz", "0532 000 11 22", orderedAt: earlier)).IsSuccess);
+
+        var orders = await OrdersAsync(shop);
+        Assert.Equal(earlier, orders[second].OrderedAt);
+        Assert.Equal((1, 2), (orders[second].CustomerOrderCount, orders[first].CustomerOrderCount));
+        Assert.Contains(
+            orders[second].Events,
+            e => e.Kind == TrackedOrderEventKind.Edited && e.Detail!.Contains("Order")
+        );
+    }
+
+    /// <summary>An order is never moved to a day to come.</summary>
+    [Fact]
+    public void AnOrderDayToCome_IsRefused() =>
+        new UpdateTrackedOrderCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now))
+            .TestValidate(new UpdateTrackedOrderCommand { OrderedAt = Now.AddDays(1) })
+            .ShouldHaveValidationErrorFor(x => x.OrderedAt);
 }

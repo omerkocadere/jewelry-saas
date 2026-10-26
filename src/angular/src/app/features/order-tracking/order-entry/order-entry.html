@@ -22,7 +22,7 @@
         [subtitle]="t('orderTracking.entry.subtitle')"
         tagline
         backTo="/order-tracking"
-        [preferHistory]="orderId !== null"
+        preferHistory
       />
 
       @if (loadFailed()) {
@@ -145,47 +145,60 @@
               </div>
 
               <div class="flex flex-col gap-3">
-                @if (orderId === null) {
-                  <!-- A returning WhatsApp customer: picked, their name, phone and address fill in below. -->
-                  <p-floatlabel variant="on">
-                    <p-autocomplete
-                      inputId="ot-known-customer"
-                      [formField]="customerSearchForm.picked"
-                      [suggestions]="customerSuggestions()"
-                      (completeMethod)="searchCustomers($event)"
-                      (onSelect)="pickCustomer($event.value)"
-                      optionLabel="name"
-                      [minQueryLength]="2"
-                      [delay]="300"
-                      fluid
-                    >
-                      <ng-template #item let-customer>
-                        <span class="flex min-w-0 flex-col">
-                          <span class="truncate font-medium">{{ customer.name }}</span>
-                          <span class="text-muted-color truncate text-sm">
-                            {{ customer.phone | phone }}
-                            @if (customer.city) {
-                              · {{ customer.district }} / {{ customer.city }}
-                            }
-                          </span>
-                        </span>
-                      </ng-template>
-                    </p-autocomplete>
-                    <label for="ot-known-customer">{{
-                      t('orderTracking.entry.knownCustomer')
-                    }}</label>
-                  </p-floatlabel>
-                }
                 <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
                   <div class="flex flex-col gap-1">
+                    <!-- The name box is the customer search: typed free, or a known customer picked — their phone and
+                         address fill in, and how they buy shows in each suggestion. -->
                     <p-floatlabel variant="on">
-                      <input
-                        pInputText
-                        id="ot-name"
-                        fluid
+                      <p-autocomplete
+                        inputId="ot-name"
                         [formField]="orderForm.customerName"
+                        [suggestions]="customerSuggestions()"
+                        (completeMethod)="searchCustomers($event)"
+                        (onSelect)="pickCustomer($event.value)"
+                        [optionLabel]="nameOf"
+                        [optionValue]="nameOf"
+                        [minQueryLength]="2"
+                        [delay]="300"
                         autocomplete="off"
-                      />
+                        fluid
+                      >
+                        <ng-template #item let-customer>
+                          <span class="flex min-w-0 flex-col gap-1">
+                            <span class="truncate font-medium">{{ customer.name }}</span>
+                            <span class="text-muted-color flex min-w-0 gap-3 text-sm">
+                              <span class="shrink-0 tabular-nums">{{
+                                customer.phone | phone
+                              }}</span>
+                              @if (customer.city) {
+                                <span class="truncate"
+                                  >{{ customer.district }} / {{ customer.city }}</span
+                                >
+                              }
+                            </span>
+                            <span class="flex flex-wrap gap-1">
+                              <p-tag
+                                [value]="
+                                  t('orderTracking.customers.orders', {
+                                    count: customer.orderCount,
+                                  })
+                                "
+                                severity="secondary"
+                              />
+                              @if (customer.returnCount > 0) {
+                                <p-tag
+                                  [value]="
+                                    t('orderTracking.customers.returns', {
+                                      count: customer.returnCount,
+                                    })
+                                  "
+                                  severity="danger"
+                                />
+                              }
+                            </span>
+                          </span>
+                        </ng-template>
+                      </p-autocomplete>
                       <label for="ot-name">{{ t('orderTracking.field.customer') }}</label>
                     </p-floatlabel>
                     <app-field-error
@@ -306,6 +319,59 @@
                     [label]="t('orderTracking.field.address')"
                   />
                 </div>
+                <!-- The customer as the shop knows them, right under their details: which order of theirs this is — or
+                     their orders and returns, when one came back — and the note the shop wrote. Their drawer is a button
+                     of its own beside it. A repair is no new purchase: the customer's count stays where it is. -->
+                @if (knownCustomer(); as known) {
+                  @if (
+                    known.returnCount > 0 ||
+                    known.customerId ||
+                    (orderId === null && repairOf === null)
+                  ) {
+                    <div class="flex flex-wrap items-start gap-2">
+                      <p-message
+                        [severity]="known.returnCount > 0 ? 'warn' : 'info'"
+                        size="small"
+                        class="min-w-0 flex-1"
+                      >
+                        <span class="flex flex-col gap-1">
+                          @if (known.returnCount > 0) {
+                            <span class="font-semibold">{{
+                              t('orderTracking.detail.returnWarning', {
+                                orders: known.orderCount,
+                                returns: known.returnCount,
+                              })
+                            }}</span>
+                          } @else if (orderId === null && repairOf === null) {
+                            <span>{{
+                              t('orderTracking.entry.nthOrder', { count: known.orderCount + 1 })
+                            }}</span>
+                          } @else {
+                            <span>{{
+                              t('orderTracking.customers.orders', { count: known.orderCount })
+                            }}</span>
+                          }
+                          @if (known.note) {
+                            <span class="whitespace-pre-line">{{ known.note }}</span>
+                          }
+                        </span>
+                      </p-message>
+                      @if (known.customerId; as customerId) {
+                        <button
+                          pButton
+                          type="button"
+                          severity="secondary"
+                          [outlined]="true"
+                          size="small"
+                          (click)="openCustomerId.set(customerId)"
+                        >
+                          <i class="pi pi-user" aria-hidden="true"></i>
+                          {{ t('orderTracking.customers.view') }}
+                        </button>
+                      }
+                    </div>
+                  }
+                }
               </div>
             </div>
           </div>
@@ -504,16 +570,18 @@
                         />
                       </div>
                     } @else if (field === 'Plating') {
-                      <!-- The plating is typed when the web shop does not sell the piece in a choice of it — or
-                           picked from the shop's own list of platings, which the box offers as it is typed. -->
+                      <!-- The web shop sells the piece in no plating: one is picked from the shop's own list of
+                           platings ("Hazır seçenekler") — never typed. -->
                       <div class="flex flex-col gap-1">
                         <p-floatlabel variant="on">
-                          <p-autocomplete
+                          <p-select
                             [inputId]="'ot-plating-' + i"
                             [formField]="line.plating"
-                            [suggestions]="platingSuggestions()"
-                            (completeMethod)="suggestPlatings($event)"
-                            [dropdown]="!!readyChoices()?.platingChoices?.length"
+                            [options]="platingOptions()[i]"
+                            optionLabel="name"
+                            optionValue="name"
+                            [showClear]="true"
+                            appendTo="body"
                             fluid
                           />
                           <label [for]="'ot-plating-' + i">{{
@@ -560,6 +628,30 @@
               }}</p-message>
             }
             <div class="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+              <!-- The day the customer wrote: today, or an earlier chat typed later — never a day to come. An
+                   edit opens on the order's own day and can set it right. -->
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <p-datepicker
+                    #orderedOn
+                    inputId="ot-ordered-at"
+                    [formField]="orderForm.orderedAt"
+                    [maxDate]="today"
+                    [showIcon]="true"
+                    [showButtonBar]="true"
+                    fluid
+                  >
+                    <ng-template #buttonbar>
+                      <app-date-presets [picker]="orderedOn" [days]="[0, -1, -2]" />
+                    </ng-template>
+                  </p-datepicker>
+                  <label for="ot-ordered-at">{{ t('orderTracking.field.orderedAt') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="orderForm.orderedAt"
+                  [label]="t('orderTracking.field.orderedAt')"
+                />
+              </div>
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-datepicker
@@ -631,22 +723,20 @@
               </div>
             </div>
             <div class="flex flex-col gap-1">
+              <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
               <p-floatlabel variant="on">
-                <textarea
-                  pTextarea
-                  id="ot-payment-note"
-                  rows="2"
-                  [autoResize]="true"
-                  fluid
+                <p-select
+                  inputId="ot-payment-note"
                   [formField]="orderForm.paymentNote"
-                  [placeholder]="t('orderTracking.notes.paymentHint')"
-                ></textarea>
+                  [options]="paymentNoteOptions()"
+                  optionLabel="name"
+                  optionValue="name"
+                  [showClear]="true"
+                  appendTo="body"
+                  fluid
+                />
                 <label for="ot-payment-note">{{ t('orderTracking.field.paymentNote') }}</label>
               </p-floatlabel>
-              <app-note-choices
-                [choices]="readyChoices()?.paymentNoteChoices ?? []"
-                (picked)="addNote('paymentNote', $event)"
-              />
               <app-field-error
                 [field]="orderForm.paymentNote"
                 [label]="t('orderTracking.field.paymentNote')"
@@ -667,7 +757,7 @@
               </p-floatlabel>
               <app-note-choices
                 [choices]="readyChoices()?.orderNoteChoices ?? []"
-                (picked)="addNote('note', $event)"
+                (picked)="addNote($event)"
               />
               <app-field-error [field]="orderForm.note" [label]="t('orderTracking.field.note')" />
             </div>
@@ -691,29 +781,15 @@
           </div>
 
           <ng-template #footer>
-            <!-- The customer as the shop knows them: an earlier return asks for the money first (Ünal Bey). -->
+            <!-- Seen again at "Kaydet": the customer has returns. -->
             @if (knownCustomer(); as known) {
               @if (known.returnCount > 0) {
-                <p-message severity="warn" class="mb-2 w-full">
-                  <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>{{
-                      t('orderTracking.detail.returnWarning', { count: known.returnCount })
-                    }}</span>
-                    <!-- In a tab of its own: what is typed here stays. -->
-                    <a
-                      routerLink="/order-tracking"
-                      [queryParams]="{ customer: known.customerKey }"
-                      target="_blank"
-                      class="font-medium underline"
-                      >{{ t('orderTracking.detail.customerOrders') }}</a
-                    >
-                  </span>
-                </p-message>
-              } @else if (known.orderCount > 0 && repairOf === null) {
-                <!-- A repair is no new purchase: the customer's count stays where it is. -->
-                <p class="text-muted-color mb-2 text-sm">
-                  {{ t('orderTracking.entry.nthOrder', { count: known.orderCount + 1 }) }}
-                </p>
+                <p-message severity="warn" size="small" class="mb-2 w-full">{{
+                  t('orderTracking.detail.returnWarning', {
+                    orders: known.orderCount,
+                    returns: known.returnCount,
+                  })
+                }}</p-message>
               }
             }
             <div class="flex items-center justify-between gap-3">
@@ -745,4 +821,20 @@
   [(visible)]="pickerOpen"
   [kinds]="setup()?.kinds ?? []"
   (picked)="onPicked($event)"
+/>
+
+<!-- A customer's drawer; an order tapped in it opens over it, and closing that order shows it again. What would leave
+     this page — a new order, an edit, a repair — opens in a new tab: the order being typed stays. -->
+<app-customer-drawer
+  [(customerId)]="openCustomerId"
+  [inNewTab]="true"
+  (orderOpened)="openOrderId.set($event)"
+  (listRequested)="showInList($event)"
+/>
+<app-order-detail
+  [(orderId)]="openOrderId"
+  [inNewTab]="true"
+  [stages]="stages()"
+  [noteChoices]="readyChoices()"
+  (customerOpened)="onCustomerOpened($event)"
 />

@@ -382,7 +382,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         IReadOnlyList<OrderLineDraft> lines,
         IReadOnlyList<int?> lineIds,
         DateTimeOffset now,
-        OrderPaymentStatus? paymentStatus = null
+        OrderPaymentStatus? paymentStatus = null,
+        DateTimeOffset? orderedAt = null
     )
     {
         if (!IsManual)
@@ -391,6 +392,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
         var before = Parts();
+        // The day the customer wrote, set right: a step of the edit like any other part ("Order").
+        if (orderedAt is { } placed)
+            OrderedAt = placed;
         var kept = Lines.ToDictionary(l => l.Id);
         var next = new List<TrackedOrderLine>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
@@ -428,14 +432,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return Result.Success();
     }
 
-    /// <summary>What the shop decides about any order — a web order's only editable part.</summary>
-    public Result EditTerms(OrderTerms terms, DateTimeOffset now)
+    /// <summary>
+    /// What the shop decides about any order — a web order's only editable part — and a WhatsApp order's gift note with it.
+    /// </summary>
+    public Result EditTerms(OrderTerms terms, string? giftNote, DateTimeOffset now)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
+        // The gift note is the shop's on a WhatsApp order, edited with the other notes; on a web order it is what the
+        // customer wrote in the web shop, which the next sync would write back.
+        var gift = OrderText.Clean(giftNote, NoteMaxLength);
+        if (gift != GiftNote && !IsManual)
+            return Result.Failure(OrderTrackingErrors.ChannelOwned);
 
         var before = Parts();
         SetTerms(terms);
+        GiftNote = gift;
         RecordEdit(before, now);
         RefreshSearchKey();
         return Result.Success();

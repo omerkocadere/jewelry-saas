@@ -57,3 +57,26 @@ describe('deltaReading', () => {
     expect(deltaReading(1250, false, 'en-US').text).toBe('+1,250%');
   });
 });
+
+/** A figure where less is better — cancellations, returns, days to the carrier. */
+describe('deltaReading, lower is better', () => {
+  it('calls a rise bad and a fall good, the arrow still following the figure', () => {
+    expect(deltaReading(12, false, 'en-US', true)).toEqual({
+      icon: 'pi-arrow-up',
+      text: '+12%',
+      tone: 'down',
+    });
+    expect(deltaReading(-30, false, 'en-US', true).tone).toBe('up');
+  });
+
+  it('keeps the 5% band', () => {
+    expect(deltaReading(4, false, 'en-US', true).tone).toBe('flat');
+  });
+
+  it('calls a running period bad once it has passed a whole one, never good before it ends', () => {
+    // Cancellations only accumulate: 26 against last month's 1 is already worse, whatever the rest of the month
+    // brings; fewer so far proves nothing yet.
+    expect(deltaReading(2500, true, 'en-US', true).tone).toBe('down');
+    expect(deltaReading(-60, true, 'en-US', true).tone).toBe('flat');
+  });
+});

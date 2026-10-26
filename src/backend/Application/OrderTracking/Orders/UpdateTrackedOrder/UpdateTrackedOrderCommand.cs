@@ -11,6 +11,10 @@ namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrackedOrderForm
 {
     public int Id { get; init; }
+
+    /// <summary>The day the customer wrote, set right — the clock of the day kept by the form. None leaves it.</summary>
+    public DateTimeOffset? OrderedAt { get; init; }
+
     public string CustomerName { get; init; } = string.Empty;
     public string Phone { get; init; } = string.Empty;
     public string City { get; init; } = string.Empty;
@@ -58,6 +62,15 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         );
         if (drafts.IsFailure)
             return Result.Failure(drafts.Error);
+        var noted = await PaymentNotes.CheckAsync(
+            context,
+            localizer,
+            request.PaymentNote,
+            order.PaymentNote,
+            cancellationToken
+        );
+        if (noted.IsFailure)
+            return noted;
 
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
@@ -78,6 +91,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
 
         var now = timeProvider.GetUtcNow();
         var spelt = (order.CustomerName, order.Phone);
+        var placed = order.OrderedAt;
         var edited = order.EditManual(
             customer,
             TrackedOrderFormRules.TermsOf(request),
@@ -87,12 +101,27 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             drafts.Value,
             [.. request.Lines.Select(l => l.Id)],
             now,
-            request.PaymentStatus
+            request.PaymentStatus,
+            request.OrderedAt
         );
         if (edited.IsFailure)
             return edited;
+        // "N. sipariş" is counted by the day the orders were placed: a day set right counts the customer's again.
+        if (order.OrderedAt != placed && record is not null)
+            CustomerHistory.Recount([order, .. others]);
 
-        await LinkCustomerAsync(order, record, others, savedKey, spelt, request.CustomerChange, now, cancellationToken);
+        var linked = await LinkCustomerAsync(
+            order,
+            record,
+            others,
+            savedKey,
+            spelt,
+            request.CustomerChange,
+            now,
+            cancellationToken
+        );
+        if (linked.IsFailure)
+            return linked;
         await WhatsAppCustomers.SaveAsync(context, cancellationToken);
         return Result.Success();
     }
@@ -100,8 +129,9 @@ internal sealed class UpdateTrackedOrderCommandHandler(
     /// <summary>
     /// The edited order's customer record, after the edit: set right with all their orders, joined to the customer the
     /// shop already has under the new key, or left for another customer — the order's address offered to whichever.
+    /// Refused only by a merge whose two notes do not fit together.
     /// </summary>
-    private async Task LinkCustomerAsync(
+    private async Task<Result> LinkCustomerAsync(
         TrackedOrder order,
         WhatsAppCustomer? record,
         List<TrackedOrder> others,
@@ -116,7 +146,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         if (record is null)
         {
             await JoinAsync(order, cancellationToken);
-            return;
+            return Result.Success();
         }
 
         if (order.CustomerKey == savedKey)
@@ -133,7 +163,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                     cancellationToken
                 );
             record.TakeAddressOf(order);
-            return;
+            return Result.Success();
         }
 
         // This order alone to the customer typed; the one it leaves is counted without it and gets its own door back.
@@ -143,7 +173,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             CustomerHistory.Recount(others);
             await WhatsAppCustomers.GiveBackAddressAsync(context, record, order, cancellationToken);
             await JoinAsync(order, cancellationToken);
-            return;
+            return Result.Success();
         }
 
         // The customer set right — asked, or with nothing else to move. A customer the shop already has under the new
@@ -163,10 +193,13 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                 cancellationToken
             );
             record.TakeAddressOf(order);
-            return;
+            return Result.Success();
         }
-        await WhatsAppCustomers.MergeAsync(context, record, existing, now, cancellationToken);
+        var merged = await WhatsAppCustomers.MergeAsync(context, record, existing, now, cancellationToken);
+        if (merged.IsFailure)
+            return merged;
         existing.TakeAddressOf(order);
+        return Result.Success();
     }
 
     /// <summary>The order to the record of its phone and name — found or made — counted among their orders.</summary>

@@ -54,6 +54,9 @@ public interface ITrackedOrderFilter
     /// <summary>Whether a WhatsApp order's money is in.</summary>
     OrderPaymentStatus? PaymentStatus { get; }
 
+    /// <summary>Orders with this payment note — one of the shop's own list, so matched exactly.</summary>
+    string? PaymentNote { get; }
+
     /// <summary>One customer's orders — the phone and the folded name (<see cref="TrackedOrder.CustomerKey"/>).</summary>
     string? CustomerKey { get; }
 
@@ -114,6 +117,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
+            .WhereIf(filter.PaymentNote, o => o.PaymentNote == filter.PaymentNote)
             .WhereIf(filter.CallBackDue == true, o => o.CallBackOn != null && o.CallBackOn <= today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)

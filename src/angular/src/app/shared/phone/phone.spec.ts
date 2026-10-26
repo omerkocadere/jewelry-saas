@@ -6,7 +6,7 @@ import { providePrimeNG } from 'primeng/config';
 import { InputMaskDirective } from 'primeng/inputmask';
 import { InputText } from 'primeng/inputtext';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { phoneDigits } from './phone';
+import { isWholePhone, phoneDigits } from './phone';
 
 /**
  * The integration test is the one that matters: `pInputMask` rewrites the input's value itself, so
@@ -39,6 +39,19 @@ describe('phoneDigits', () => {
     expect(phoneDigits('(___) ___-____')).toBeNull();
     expect(phoneDigits(null)).toBeNull();
     expect(phoneDigits(undefined)).toBeNull();
+  });
+});
+
+describe('isWholePhone', () => {
+  it('takes a Turkish number once its ten digits are typed', () => {
+    expect(isWholePhone('0532 111 22')).toBe(false);
+    expect(isWholePhone('532 111 22 33')).toBe(true);
+  });
+
+  it('takes a foreign number written with its country code from eight digits', () => {
+    expect(isWholePhone('+356 2123 456')).toBe(true);
+    expect(isWholePhone('00356 2123 456')).toBe(true);
+    expect(isWholePhone('+356 212')).toBe(false);
   });
 });
 

@@ -1,0 +1,17 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.records') }}</h2>
+
+  @if (records().length > 0) {
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      @for (record of records(); track record.label) {
+        <p-card>
+          <p class="text-muted-color m-0 text-sm font-medium">{{ record.label }}</p>
+          <p class="text-color m-0 mt-1 text-xl font-semibold tabular-nums">{{ record.value }}</p>
+          <p class="text-muted-color m-0 text-xs">{{ record.when }}</p>
+        </p-card>
+      }
+    </div>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.records')" />
+  }
+</section>

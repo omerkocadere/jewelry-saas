@@ -156,12 +156,12 @@ internal static class TrackedOrderFormRules
             .MaximumLength(TrackedOrder.NameMaxLength)
             .WithName(localizer["PropertyName.CustomerName"]);
 
-        // A Turkish number, mobile or landline, with or without the country code — what the carrier's label needs.
+        // A number the carrier's label can carry: a Turkish mobile or landline, or a foreign one with its country code.
         validator
             .RuleFor(x => x.Phone)
             .Cascade(CascadeMode.Stop)
             .NotEmpty()
-            .Must(phone => phone.DigitsOnly().Length is >= 10 and <= 12)
+            .Must(phone => PhoneOf(phone) is not null)
             .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
             .WithName(localizer["PropertyName.Phone"]);
     }
@@ -172,7 +172,7 @@ internal static class TrackedOrderFormRules
         var city = TurkeyPlaces.FindCity(form.City) ?? form.City;
         return new OrderCustomer(
             form.CustomerName,
-            PhoneOf(form.Phone),
+            PhoneOf(form.Phone) ?? form.Phone.Trim(),
             city,
             TurkeyPlaces.FindDistrict(city, form.District) ?? form.District,
             form.AddressLine
@@ -180,9 +180,31 @@ internal static class TrackedOrderFormRules
     }
 
     /// <summary>The customer a typed name and phone are — the key an order saved with them carries.</summary>
-    public static string CustomerKeyOf(string name, string phone) => TrackedOrder.KeyOf(name, PhoneOf(phone));
+    public static string CustomerKeyOf(string name, string phone) =>
+        TrackedOrder.KeyOf(name, PhoneOf(phone) ?? phone.Trim());
 
-    public static string PhoneOf(string phone) => AddressParser.NormalizePhone(phone) ?? phone.Trim();
+    /// <summary>
+    /// The one way a phone is stored, so a customer is found by it however it was typed: a Turkish number as
+    /// <c>+90…</c>, a foreign one written with its country code (<c>+44 …</c>, <c>0044 …</c>) as <c>+44…</c>. Null for a
+    /// number neither reads as — the form refuses it rather than print it on a parcel.
+    /// </summary>
+    public static string? PhoneOf(string phone)
+    {
+        // Only the plus and the digits: WhatsApp Desktop copies a number between direction marks.
+        var typed = string.Concat(phone.Where(c => c is '+' or >= '0' and <= '9'));
+        string international;
+        if (typed.StartsWith('+'))
+            international = typed[1..].DigitsOnly();
+        else if (typed.StartsWith("00", StringComparison.Ordinal))
+            international = typed[2..];
+        else
+            return AddressParser.NormalizePhone(typed);
+
+        // The country code decides: ten digits after +32 are Belgian, never a Turkish number.
+        if (international.StartsWith("90", StringComparison.Ordinal))
+            return AddressParser.NormalizePhone(international);
+        return international.Length is >= 8 and <= 15 ? "+" + international : null;
+    }
 
     public static OrderTerms TermsOf(ITrackedOrderForm form) =>
         new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
