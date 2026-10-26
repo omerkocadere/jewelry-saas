@@ -86,3 +86,46 @@ describe('ConfirmDialogHelper — the reason box', () => {
     expect(helper.reasonInput()).toBe('typed once');
   });
 });
+
+/**
+ * A question with nothing behind it to send — a form's save goes through the form, so its refusals land on its fields:
+ * the answer is all the caller is handed, and the dialog says nothing of its own.
+ */
+describe('ConfirmDialogHelper — ask', () => {
+  let helper: ConfirmDialogHelper;
+  const success = vi.fn();
+
+  beforeEach(() => {
+    success.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        providePrimeNG({}),
+        provideTranslocoTesting(),
+        { provide: ToastHelper, useValue: { success } },
+      ],
+    });
+
+    helper = TestBed.inject(ConfirmDialogHelper);
+  });
+
+  it('answers yes on accept, and toasts nothing', async () => {
+    const answer = helper.ask({ header: 'Güncellendi', message: 'Sure?' });
+    expect(helper.visible()).toBe(true);
+
+    helper.onAccept();
+
+    await expect(answer).resolves.toBe(true);
+    expect(helper.visible()).toBe(false);
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('answers no however it is closed otherwise', async () => {
+    const rejected = helper.ask({ header: 'Güncellendi', message: 'Sure?' });
+    helper.onReject();
+    await expect(rejected).resolves.toBe(false);
+
+    const escaped = helper.ask({ header: 'Güncellendi', message: 'Sure?' });
+    helper.onVisibleChange(false);
+    await expect(escaped).resolves.toBe(false);
+  });
+});

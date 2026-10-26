@@ -31,6 +31,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { CustomerForm } from '../customer-list/customer-form';
+import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { statusSeverity } from '../order-labels';
 
 /**
@@ -48,6 +49,7 @@ import { statusSeverity } from '../order-labels';
     DrawerModule,
     DrawerEscape,
     DrawerScrollBlocker,
+    DuplicateIcon,
     EmptyState,
     InfiniteScroll,
     InfiniteScrollFooter,
@@ -176,6 +178,15 @@ export class CustomerDrawer {
         this.changed.emit();
       },
     });
+  }
+
+  /**
+   * A desk row clicked opens its order — but not a click on its "Mükerrer olabilir" icon, which opens the icon's words.
+   * A phone row needs no such test: its tap is a button stretched under the row, beside the icon, not around it.
+   */
+  protected openOrder(event: Event, orderId: number): void {
+    if (fromDuplicateIcon(event)) return;
+    this.orderOpened.emit(orderId);
   }
 
   protected pieces(order: TrackedOrderListItemDto): string {

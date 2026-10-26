@@ -12,6 +12,11 @@ public sealed class UpdateTrackedOrderCommandValidator : AbstractValidator<Updat
             .WithName(localizer["PropertyName.OrderedAt"])
             .When(x => x.OrderedAt is not null);
 
+        // A web order's total is typed, not summed: money, as every other figure of the form. None is no change.
+        RuleFor(x => x.Total)
+            .InclusiveBetween(0m, TrackedOrderFormRules.MaxMoney)
+            .WithName(localizer["PropertyName.Amount"]);
+
         TrackedOrderFormRules.Apply(this, localizer);
         RuleFor(x => x.CustomerChange).IsInEnum().WithName(localizer["PropertyName.CustomerChange"]);
     }

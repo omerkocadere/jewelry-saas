@@ -28,6 +28,9 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
 
+        // An order's pieces, with the name the duplicate rule matches them by (OrderDuplicates.Pairs): no key lookup.
+        builder.HasIndex(l => l.TrackedOrderId).IncludeProperties(l => l.ProductName);
+
         // Options nobody filters on: one JSON column rather than a child table.
         builder.ComplexCollection(l => l.ExtraOptions, options => options.ToJson());
 

@@ -22,4 +22,5 @@ export interface OrderCustomerDto {
   allOrders: number;
   /** @nullable */
   lastOrderedAt: string | null;
+  hasDuplicates: boolean;
 }

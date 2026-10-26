@@ -67,7 +67,8 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 - **A hand change marks a web order** (the user): a "Güncelle" save that changes something, a drawer payment change,
   or a "Kargo bilgisi" save that changes something sets `MarkedUpdatedAt` when it is not set — in the domain, in the
   same step as the change, so no path can skip it. The form's switch on a web order is therefore on after any change;
-  the shop may still turn it off on purpose (the order then follows ikas again). Terms, calls and stages mark nothing:
+  the shop may still turn it off on purpose (the order then follows ikas again), after one confirm on a web order:
+  "İşaret kalkınca ikas bu siparişin bilgilerini yeniden yazar." Terms, calls and stages mark nothing:
   the sync never touches them.
 - **The warning, before the save** (the user), only on a web order not yet marked:
   - "Güncelle" form and "Kargo bilgisi" dialog: a line under the save button once something changed — "Kaydedince
@@ -119,8 +120,10 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 - **What counts, explained once:** an `app-explain` beside the "Mükerrerler" filter and beside the day box in the
   settings — counts: same name + phone + product, at most N days apart, either channel, shipped ones too; does not
   count: cancelled, returned, resend, repair, dismissed. The rule also goes into `docs/order-tracking/ORDER-TRACKING.md`.
-- Computed at read time (no stored flag): the list asks for the page's orders' duplicates in one query; the filter is an
-  `EXISTS` on the same rule. One shop's orders, indexed by `CustomerKey`.
+- Computed at read time (no stored flag): the list asks for the page's orders' duplicates in one query; the filter reads
+  the flagged orders' ids first and narrows the page to them, and the customers page reads those orders' owners once and
+  marks its rows after paging — an `EXISTS` inside the paged query took 6–17 s on a thousand orders. One shop's orders,
+  indexed by `CustomerKey`.
 
 ## Not in scope
 - Writing anything to ikas (the standing rule: nothing goes back to ikas until the user says go live).
@@ -132,7 +135,13 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 One migration: `TrackedOrders.MarkedUpdatedAt` (datetimeoffset, null; filled from the pieces' marks, then
 `TrackedOrderLines.MarkedUpdatedAt` dropped), `TrackedOrders.ChannelStatus` (int, null),
 `TrackedOrders.DuplicateDismissedAt` (datetimeoffset, null), `OrderTrackingSettings.DuplicateWindowDays` (int, default
-10). `ChannelStatus` needs no fill: the next sync turn writes it.
+10). `ChannelStatus` is filled for the web orders already stored, `ChannelStatus = Status` where
+`ExternalOrderId` is set: until then only the sync set a web order's status, so it is ikas's. The sync re-reads only
+the orders ikas changed since its checkpoint, so left null every web order ikas had cancelled before would read "ikas'ta
+da iptal edilmeli" (27 on the test database). A WhatsApp order stays null. A second migration,
+`OrderDuplicateIndexes`, widens `IX_TrackedOrders_TenantId_CustomerKey` (INCLUDE Kind, Status, DuplicateDismissedAt,
+OrderedAt, Channel, CustomerId) and `IX_TrackedOrderLines_TrackedOrderId` (INCLUDE ProductName) so the duplicate rule
+reads neither table's clustered index.
 
 ## Verification
 Backend tests per rule (a marked web order survives a sync turn, an unmarked one is overwritten; ikas fills an empty

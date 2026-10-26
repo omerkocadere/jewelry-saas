@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Explain } from './explain';
 
@@ -85,5 +88,35 @@ describe('Explain — the Escape key', () => {
     await settle();
 
     expect(behind).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Explain — the words', () => {
+  // A rule with a number the shop sets ("en fazla {{days}} gün arayla") says the shop's number.
+  it("puts the call site's values into the words", async () => {
+    await TestBed.configureTestingModule({
+      imports: [Explain],
+      providers: [
+        providePrimeNG({}),
+        provideTranslocoTesting({
+          'x.help.title': 'Mükerrerler',
+          'x.help.body': 'En fazla {{days}} gün arayla',
+        }),
+      ],
+    }).compileComponents();
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+    const fixture = TestBed.createComponent(Explain);
+    fixture.componentRef.setInput('key', 'x.help');
+    fixture.componentRef.setInput('params', { days: 14 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('.p-popover')?.textContent).toContain('En fazla 14 gün arayla'),
+    );
   });
 });

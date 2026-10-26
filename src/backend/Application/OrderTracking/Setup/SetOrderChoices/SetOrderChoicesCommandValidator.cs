@@ -10,6 +10,10 @@ public sealed class SetOrderChoicesCommandValidator : AbstractValidator<SetOrder
         List(x => x.PlatingChoices, localizer["PropertyName.PlatingChoices"], localizer);
         List(x => x.PaymentNoteChoices, localizer["PropertyName.PaymentNoteChoices"], localizer);
         List(x => x.OrderNoteChoices, localizer["PropertyName.OrderNoteChoices"], localizer);
+
+        RuleFor(x => x.DuplicateWindowDays)
+            .InclusiveBetween(OrderTrackingSettings.DuplicateWindowMin, OrderTrackingSettings.DuplicateWindowMax)
+            .WithName(localizer["PropertyName.DuplicateWindowDays"]);
     }
 
     private void List(

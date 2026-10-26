@@ -95,7 +95,10 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             new OrderChoicesDto(
                 settings?.PlatingChoices ?? [],
                 settings?.PaymentNoteChoices ?? [],
-                settings?.OrderNoteChoices ?? []
+                settings?.OrderNoteChoices ?? [],
+                // Before the first sync there is no row: the window is the one a new row starts with.
+                settings?.DuplicateWindowDays
+                    ?? OrderTrackingSettings.DefaultDuplicateWindowDays
             )
         );
     }

@@ -44,7 +44,14 @@ import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import {
+  EmptyState,
+  Explain,
+  FilterPanel,
+  InfiniteScrollFooter,
+  LoadError,
+  PageHeader,
+} from '@shared/ui';
 import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
@@ -65,6 +72,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
@@ -114,10 +122,12 @@ interface Filters {
   paymentStatus: OrderPaymentStatus | null;
   /** One of the shop's ready-made payment notes — picked, never typed, so matched exactly. */
   paymentNote: string | null;
-  /** "Güncellenenler": orders with a piece marked updated — a piece filter, held on the same piece as the others. */
+  /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
   /** "Aranacaklar": orders whose call-back day has come. True or nothing, like the urgent switch. */
   callBackDue: true | null;
+  /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
+  duplicatesOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
   city: string | null;
   district: string | null;
@@ -169,7 +179,9 @@ const ARRIVAL_REFRESH_MS = 1_000;
     CurrencyPipe,
     DatePicker,
     DatePipe,
+    DuplicateIcon,
     EmptyState,
+    Explain,
     FilterPanel,
     FormsModule,
     IconField,
@@ -240,6 +252,8 @@ export class OrderList {
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   /** The shop's ready-made notes, for the drawer's note boxes. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
+  /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */
+  protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
   /** The payment-note filter's choices: the shop's list, alphabetical — and the one in the address, kept. */
   protected readonly paymentNoteOptions = computed(() =>
     listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
@@ -308,6 +322,7 @@ export class OrderList {
       urgentOnly: null,
       callBackDue: null,
       updatedOnly: null,
+      duplicatesOnly: null,
       customerKey: null,
       paymentMethod: null,
       paymentStatus: null,
@@ -373,6 +388,12 @@ export class OrderList {
     }
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
+    this.openOrderId.set(orderId);
+  }
+
+  /** A desk row's click opens its order — but not a tap on its "Mükerrer olabilir" icon, which opens the icon's words. */
+  protected openRow(event: MouseEvent, orderId: number): void {
+    if (fromDuplicateIcon(event)) return;
     this.openOrderId.set(orderId);
   }
 
@@ -459,6 +480,10 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, callBackDue: on ? true : null }));
   }
 
+  protected setDuplicatesOnly(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, duplicatesOnly: on ? true : null }));
+  }
+
   private readonly productFilter = viewChild.required(OrderProductFilter);
 
   /**
@@ -541,6 +566,7 @@ export class OrderList {
       UrgentOnly: f.urgentOnly || undefined,
       CallBackDue: f.callBackDue || undefined,
       UpdatedOnly: f.updatedOnly || undefined,
+      DuplicatesOnly: f.duplicatesOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
@@ -771,6 +797,7 @@ export class OrderList {
         urgentOnly: query.get('urgent') === '1' ? true : null,
         callBackDue: query.get('callback') === '1' ? true : null,
         updatedOnly: query.get('updated') === '1' ? true : null,
+        duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         customerKey: query.get('customer'),
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
@@ -802,6 +829,7 @@ export class OrderList {
       urgent: f.urgentOnly ? 1 : null,
       callback: f.callBackDue ? 1 : null,
       updated: f.updatedOnly ? 1 : null,
+      duplicates: f.duplicatesOnly ? 1 : null,
       customer: f.customerKey ?? null,
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,

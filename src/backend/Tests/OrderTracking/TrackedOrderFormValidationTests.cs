@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
@@ -154,16 +155,16 @@ public class TrackedOrderShipmentValidationTests
     }
 }
 
-/// <summary>An edit of a typed order.</summary>
+/// <summary>An edit of an order, either channel.</summary>
 public class TrackedOrderEditValidationTests
 {
+    private static readonly KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator EditValidator =
+        new(new FakeLocalizer(), TimeProvider.System);
+
     /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
     [Fact]
     public void AnUnknownCustomerChange_IsRefused() =>
-        new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator(
-            new FakeLocalizer(),
-            TimeProvider.System
-        )
+        EditValidator
             .TestValidate(
                 new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
                 {
@@ -171,6 +172,35 @@ public class TrackedOrderEditValidationTests
                 }
             )
             .ShouldHaveValidationErrorFor(x => x.CustomerChange);
+
+    /// <summary>A web order's total is the figure the shop types — money: never below nothing, never past the form's ceiling.</summary>
+    [Theory]
+    [InlineData("-0.01")]
+    [InlineData("10000000.01")]
+    public void ATotalOutsideTheMoneyRange_IsRefused(string total) =>
+        EditValidator
+            .TestValidate(
+                new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
+                {
+                    Total = decimal.Parse(total, CultureInfo.InvariantCulture),
+                }
+            )
+            .ShouldHaveValidationErrorFor(x => x.Total);
+
+    /// <summary>No total is no change to it — a typed order's form never sends one.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    [InlineData("1376.55")]
+    public void ANoTotalOrAnOrdinaryOne_IsAccepted(string? total) =>
+        EditValidator
+            .TestValidate(
+                new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
+                {
+                    Total = total is null ? null : decimal.Parse(total, CultureInfo.InvariantCulture),
+                }
+            )
+            .ShouldNotHaveValidationErrorFor(x => x.Total);
 }
 
 /// <summary>The order list's own question.</summary>

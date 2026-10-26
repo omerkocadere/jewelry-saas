@@ -356,6 +356,19 @@
         />
         <label for="ot-updated">{{ t('orderTracking.list.updatedOnly') }}</label>
       </div>
+      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the shop's
+           own number of days. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.duplicatesOnly().value() === true"
+          (ngModelChange)="setDuplicatesOnly($event)"
+          inputId="ot-duplicates"
+        />
+        <label for="ot-duplicates">{{ t('orderTracking.duplicate.filter') }}</label>
+        @if (duplicateWindowDays(); as days) {
+          <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
+        }
+      </div>
     </div>
   </app-filter-panel>
 
@@ -453,6 +466,10 @@
   <ng-template #orderHead let-order>
     <span class="flex min-w-0 items-baseline gap-2">
       <span class="text-muted-color shrink-0 text-sm tabular-nums">#{{ order.number }}</span>
+      @if (order.duplicates.length) {
+        <!-- Above the row's stretched link, so its tap opens the words and never the order. -->
+        <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
+      }
       <span class="truncate font-medium">{{ order.customerName }}</span>
       @if (order.isUrgent) {
         <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
@@ -486,6 +503,7 @@
           severity="info"
         />
       }
+      <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
       <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
     </span>
     <ng-container
@@ -549,14 +567,18 @@
         }
       </span>
     }
-    @if (line.markedUpdatedAt) {
-      <!-- "Güncellendi": the piece changed after the order was taken — the workshop checks it again. -->
-      <span class="inline-flex items-center gap-1.5 self-start">
-        <p-tag [value]="t('orderTracking.field.markUpdated')" severity="info" icon="pi pi-pencil" />
-        <span class="text-muted-color text-sm tabular-nums">{{
-          line.markedUpdatedAt | date: 'dd.MM'
-        }}</span>
-      </span>
+  </ng-template>
+
+  <!-- "Güncellendi": the order changed after it was taken — once, on the order, as the drawer shows it. -->
+  <ng-template #marked let-order>
+    @if (order.markedUpdatedAt) {
+      <p-tag
+        [value]="
+          t('orderTracking.detail.markedOn', { date: (order.markedUpdatedAt | date: 'dd.MM') })
+        "
+        severity="info"
+        icon="pi pi-pencil"
+      />
     }
   </ng-template>
 
@@ -611,11 +633,16 @@
                 }
               </div>
             } @else {
-              <a
-                [href]="orderLink(order.id)"
-                (click)="openOrder($event, order.id)"
-                class="hover:bg-emphasis flex w-full flex-col gap-2 px-3 py-2.5 text-left"
-              >
+              <!-- The row's tap is the order's link stretched under it, not one around it: the duplicate icon in the head
+                   is a button of its own, and sits above. Picking ("Seç") draws the branch above, with no link. -->
+              <div class="hover:bg-emphasis relative flex w-full flex-col gap-2 px-3 py-2.5">
+                <a
+                  [href]="orderLink(order.id)"
+                  (click)="openOrder($event, order.id)"
+                  class="focus-visible:ring-primary-500 absolute inset-0 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                >
+                  <span class="sr-only">#{{ order.number }} {{ t('common.viewDetails') }}</span>
+                </a>
                 <ng-container
                   [ngTemplateOutlet]="orderHead"
                   [ngTemplateOutletContext]="{ $implicit: order }"
@@ -635,7 +662,7 @@
                     />
                   </span>
                 }
-              </a>
+              </div>
             }
           </li>
         }
@@ -707,7 +734,7 @@
         <ng-template #body let-row let-rowgroup="rowgroup" let-rowspan="rowspan">
           @let order = row.order;
           @let line = row.line;
-          <tr class="cursor-pointer" (click)="openOrderId.set(order.id)">
+          <tr class="cursor-pointer" (click)="openRow($event, order.id)">
             <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. A piece whose letters
                  follow the picture ("Görsele göre punta") is striped at its edge, as the inventory list marks a row. -->
             <td
@@ -720,14 +747,19 @@
             </td>
             @if (rowgroup) {
               <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap">
-                <a
-                  [href]="orderLink(order.id)"
-                  class="font-medium tabular-nums"
-                  (click)="openOrder($event, order.id)"
-                >
-                  #{{ order.number }}
-                  <span class="sr-only">{{ t('common.viewDetails') }}</span>
-                </a>
+                <span class="inline-flex items-center gap-1">
+                  <a
+                    [href]="orderLink(order.id)"
+                    class="font-medium tabular-nums"
+                    (click)="openOrder($event, order.id)"
+                  >
+                    #{{ order.number }}
+                    <span class="sr-only">{{ t('common.viewDetails') }}</span>
+                  </a>
+                  @if (order.duplicates.length) {
+                    <app-duplicate-icon [duplicates]="order.duplicates" />
+                  }
+                </span>
                 @if (order.externalOrderNumber) {
                   <div class="text-muted-color text-sm">
                     {{ t('orderTracking.channel.Web') }} {{ order.externalOrderNumber }}
@@ -735,6 +767,14 @@
                 } @else {
                   <div class="text-muted-color text-sm">
                     {{ t('orderTracking.channel.' + order.channel) }}
+                  </div>
+                }
+                @if (order.markedUpdatedAt) {
+                  <div class="mt-1">
+                    <ng-container
+                      [ngTemplateOutlet]="marked"
+                      [ngTemplateOutletContext]="{ $implicit: order }"
+                    />
                   </div>
                 }
               </td>

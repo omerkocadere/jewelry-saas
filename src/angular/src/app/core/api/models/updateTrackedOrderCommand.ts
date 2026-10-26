@@ -32,5 +32,8 @@ export interface UpdateTrackedOrderCommand {
   specialShipDate?: string | null;
   isUrgent: boolean;
   lines: TrackedOrderLineRequest[];
+  /** @nullable */
+  total?: number | null;
+  markUpdated: boolean;
   customerChange?: null | CustomerChange;
 }

@@ -9,6 +9,7 @@ import type { OrderLinkDto } from './orderLinkDto';
 import type { TrackedOrderCallDto } from './trackedOrderCallDto';
 import type { TrackedOrderEventDto } from './trackedOrderEventDto';
 import type { TrackedOrderListItemDto } from './trackedOrderListItemDto';
+import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export interface TrackedOrderDetailDto {
   order: TrackedOrderListItemDto;
@@ -27,6 +28,9 @@ export interface TrackedOrderDetailDto {
   returnedAt: string | null;
   /** @nullable */
   cancelledAt: string | null;
+  channelStatus: null | TrackedOrderStatus;
+  /** @nullable */
+  duplicateDismissedAt: string | null;
   calls: TrackedOrderCallDto[];
   events: TrackedOrderEventDto[];
   customerReturnCount: number;

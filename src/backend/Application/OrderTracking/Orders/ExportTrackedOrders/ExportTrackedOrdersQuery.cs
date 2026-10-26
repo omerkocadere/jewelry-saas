@@ -30,6 +30,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public bool? WithoutStage { get; init; }
     public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
+    public bool? DuplicatesOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
     public string? SearchTerm { get; init; }
@@ -49,9 +50,17 @@ internal sealed class ExportTrackedOrdersQueryHandler(
 
     public async Task<Result<byte[]>> Handle(ExportTrackedOrdersQuery request, CancellationToken cancellationToken)
     {
+        var duplicateIds =
+            request.DuplicatesOnly == true
+                ? await OrderDuplicates.FlaggedIdsAsync(
+                    context,
+                    await OrderDuplicates.WindowAsync(context, cancellationToken),
+                    cancellationToken
+                )
+                : null;
         var orders = await context
             .TrackedOrders.AsNoTracking()
-            .Filter(request, context, timeProvider.GetShopToday())
+            .Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
             .OrderByDescending(o => o.OrderedAt)
             .ThenByDescending(o => o.Id)
             .Take(ExportLimit)
@@ -59,7 +68,14 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
-        var read = await TrackedOrderReadModel.ForAsync(context, orders, timeProvider, cancellationToken);
+        // The sheet has no duplicates column: the filter narrows it, and no order's others are looked up.
+        var read = await TrackedOrderReadModel.ForAsync(
+            context,
+            orders,
+            timeProvider,
+            duplicateWindowDays: null,
+            cancellationToken
+        );
         var rows = orders
             .Select(order => read.ListItem(order))
             .SelectMany(order => order.Lines.Select(line => (Order: order, Line: line)))

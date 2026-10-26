@@ -69,8 +69,10 @@ internal static class TrackedOrderLineDrafts
                         line.UnitPrice,
                         attributes,
                         line.FontByImage,
-                        ExtraOptions: before.ExtraOptions,
-                        MarkUpdated: line.MarkUpdated
+                        // The web shop's own line id: an edited web order's piece is still that line, and a sync that
+                        // does not find it again would add it anew with no production stage.
+                        ExternalLineId: before.ExternalLineId,
+                        ExtraOptions: before.ExtraOptions
                     )
                 );
                 continue;
@@ -113,9 +115,10 @@ internal static class TrackedOrderLineDrafts
                     line.UnitPrice,
                     attributes,
                     line.FontByImage,
+                    // The line stays the web shop's line whatever the form changed on it.
+                    ExternalLineId: before?.ExternalLineId,
                     // The web shop's options a resent piece came with ("1. CHARM: Nazar") belong to its product.
-                    ExtraOptions: had?.ExtraOptions,
-                    MarkUpdated: line.MarkUpdated
+                    ExtraOptions: had?.ExtraOptions
                 )
             );
         }

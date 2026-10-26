@@ -21,7 +21,7 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
   atLeast,
@@ -68,6 +68,14 @@ import { OrderDetail } from '../order-detail/order-detail';
 import { defaultPlating } from './line-defaults';
 import { editedOrderedAtOf, orderedAtOf } from './ordered-at';
 import { ProductPicker } from './product-picker/product-picker';
+import {
+  changesWhatIkasOwns,
+  markSwitchState,
+  marksOnSave,
+  productChanged,
+  unmarksOnSave,
+  type OrderSave,
+} from './web-edit';
 
 /** One piece as the form holds it: the product picked, and what to make it as. */
 interface LineDraft {
@@ -89,10 +97,6 @@ interface LineDraft {
   stoneStyle: string | null;
   designTemplate: string | null;
   fontByImage: boolean;
-  /** "Güncellendi": the shop says this piece changed — sent on an edit; once saved it stays. */
-  markUpdated: boolean;
-  /** When the piece was marked updated, if it was: its switch then stays on and cannot be turned off. */
-  markedUpdatedAt: string | null;
 }
 
 interface Draft {
@@ -116,6 +120,10 @@ interface Draft {
   lines: LineDraft[];
   /** On an edit to another name or phone of a customer with other orders: which it is — sent only then. */
   customerChange: CustomerChange | null;
+  /** The order's "Güncellendi" switch as the shop holds it — an edit opens on the order's own mark, sent on every save. */
+  markUpdated: boolean;
+  /** A web order's amount, the web shop's figure set right by hand; a WhatsApp order's is its pieces summed. */
+  total: number | null;
 }
 
 const blank = (): Draft => ({
@@ -137,6 +145,8 @@ const blank = (): Draft => ({
   note: '',
   lines: [],
   customerChange: null,
+  markUpdated: false,
+  total: null,
 });
 
 /** A field's value as the server takes it: trimmed, and no text at all as null. */
@@ -184,7 +194,11 @@ const ORDER_CARD: CardPassThrough = {
  * <p><b>Twenty orders in a sitting</b>: saving a new order clears the form for the next, the save
  * kept under the thumb at the foot of the screen.</p>
  *
- * <p>A web order's customer and pieces are the web shop's; editing one opens its own page instead.</p>
+ * <p><b>A web order is edited here too</b>, set right by hand: its amount is the web shop's figure, typed, not its
+ * pieces summed (their prices stay as the web shop gave them); its customer is no record of the shop's, so nothing is
+ * asked about their other orders; the customer's own note is shown, never edited. A change to what the web shop owns
+ * marks it "Güncellendi" — the next sync then leaves it be — and the form says so before the save. A save that takes
+ * the mark off asks first ({@link unmarksOnSave}).</p>
  */
 @Component({
   selector: 'app-order-entry',
@@ -221,6 +235,7 @@ export class OrderEntry {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -352,10 +367,10 @@ export class OrderEntry {
     window.open(`/order-tracking?customer=${encodeURIComponent(key)}`, '_blank');
   }
 
-  /** The edited order's customer as saved, and their other WhatsApp orders. */
+  /** The edited WhatsApp order's customer as saved, and their other WhatsApp orders. */
   private readonly savedCustomer = computed(() => {
-    if (this.orderId === null || !this.existingResource.hasValue()) return null;
-    const detail = this.existingResource.value();
+    const detail = this.edited();
+    if (!detail?.isManual) return null;
     return {
       key: detail.order.customerKey,
       name: detail.order.customerName,
@@ -425,12 +440,24 @@ export class OrderEntry {
   });
   protected readonly loadFailed = computed(() => !!this.existingResource.error());
 
-  /** When the edited order was placed — its day is moved at this clock; none on a new order or a repair. */
-  private readonly placedAt = computed(() =>
+  /** The order being edited, once read; none on a new order or a repair. */
+  private readonly edited = computed(() =>
     this.orderId !== null && this.existingResource.hasValue()
-      ? this.existingResource.value().order.orderedAt
+      ? this.existingResource.value()
       : null,
   );
+
+  /** A web order is being edited: its amount typed, its pieces' prices the web shop's, its customer no record. */
+  protected readonly isWeb = computed(() => this.edited()?.isManual === false);
+
+  /** What the customer wrote in the web shop — shown, never edited. */
+  protected readonly customerNote = computed(() => this.edited()?.customerNote ?? null);
+
+  /** When the edited order was marked "Güncellendi", if it is. */
+  protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
+
+  /** When the edited order was placed — its day is moved at this clock; none on a new order or a repair. */
+  private readonly placedAt = computed(() => this.edited()?.order.orderedAt ?? null);
 
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
@@ -473,21 +500,20 @@ export class OrderEntry {
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
+      // A web order's amount is typed: none is no amount. A WhatsApp order has no box for it.
+      requiredWhen(path.total, () => this.isWeb(), 'required');
+      atLeast(path.total, 0);
       applyEach(path.lines, (line) => {
         atLeast(line.quantity, 1);
         atLeast(line.unitPrice, 0);
         maxLength(line.personalization, 500);
-        // A mark once saved stays: the switch shows it on and is closed to change.
-        disabled(line.markUpdated, {
-          when: ({ valueOf }) => valueOf(line.markedUpdatedAt) !== null,
-        });
       });
     },
     {
       submission: {
         action: async (field) => {
-          const command = this.command();
           if (this.orderId === null) {
+            const command = this.command();
             const sent = await submitForBody(field, (o) => this.api.createTrackedOrder(command, o));
             if (sent.failure) return sent.failure;
             // A repair follows one delivered order: the form is that order's, not the next chat's — the repair opens
@@ -512,13 +538,29 @@ export class OrderEntry {
             return undefined;
           }
 
+          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the shop set
+          // right: asked on the save, not on every turn of the switch. A no sends nothing and turns the switch on again.
+          if (
+            unmarksOnSave(this.isWeb(), this.markedUpdatedAt() !== null, this.markSwitch().on) &&
+            !(await this.confirm.ask({
+              header: this.t('orderTracking.field.markUpdated'),
+              message: this.t('orderTracking.web.unmarkRewrites'),
+            }))
+          ) {
+            this.draft.update((draft) => ({ ...draft, markUpdated: true }));
+            return undefined;
+          }
+
           const id = this.orderId;
           const failure = await submitToApi(field, (o) =>
             this.api.updateTrackedOrder(
               id,
               {
-                ...command,
+                ...this.save(),
                 id,
+                // The switch as it shows: the order's own mark unless the shop turned it — a save that sent nothing
+                // here would clear it.
+                markUpdated: this.markSwitch().on,
                 customerChange:
                   this.customerEdit()?.kind === 'ask' ? this.draft().customerChange : null,
               },
@@ -538,13 +580,41 @@ export class OrderEntry {
     },
   );
 
+  /** What the order comes to: a WhatsApp order's pieces and shipping; a web order's amount as typed. */
   protected readonly total = computed(() => {
     const draft = this.draft();
+    if (this.isWeb()) return draft.total ?? 0;
     return (
       draft.lines.reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitPrice ?? 0), 0) +
       (draft.shippingFee ?? 0)
     );
   });
+
+  // ── "Güncellendi" ────────────────────────────────────────────────────────
+
+  /** The edited order as it was read, saved again unchanged — what a change is measured against. */
+  private readonly loaded = signal<OrderSave | null>(null);
+
+  /**
+   * Whether the save changes what the web shop owns — not the shop's terms (urgency, the ship-after day, the notes): the
+   * server marks a web order on exactly that.
+   */
+  private readonly changesIkasOwned = computed(() => {
+    const loaded = this.loaded();
+    return loaded !== null && changesWhatIkasOwns(loaded, this.save());
+  });
+
+  protected readonly markSwitch = computed(() =>
+    markSwitchState(this.isWeb(), this.changesIkasOwned(), this.draft().markUpdated),
+  );
+
+  /** The switch a changed web order shows: on, and closed — the save marks it whatever it would say. */
+  protected readonly markLocked = form(signal(true), (path) => disabled(path));
+
+  /** The line under the save button: the save is about to mark a web order that was not marked. */
+  protected readonly warnsOfMark = computed(() =>
+    marksOnSave(this.isWeb(), this.changesIkasOwned(), this.markedUpdatedAt() !== null),
+  );
 
   constructor() {
     // The owner files the web shop's variant types on the settings page, which is a tab away: a tab coming back to
@@ -573,7 +643,7 @@ export class OrderEntry {
       );
     });
 
-    // An order typed earlier, into the form. A web order's pieces are the web shop's: back to the order.
+    // An order typed earlier or synced from the web shop, into the form — and kept as read, to tell a change by.
     effect(() => {
       if (!this.existingResource.hasValue()) return;
       const detail = this.existingResource.value();
@@ -582,14 +652,8 @@ export class OrderEntry {
           this.draft.set(OrderEntry.repairOfDetail(detail));
           return;
         }
-        if (!detail.isManual) {
-          void this.router.navigate(['/order-tracking'], {
-            queryParams: { order: detail.order.id },
-            replaceUrl: true,
-          });
-          return;
-        }
         this.draft.set(OrderEntry.fromDetail(detail));
+        this.loaded.set(this.save());
       });
     });
 
@@ -734,20 +798,8 @@ export class OrderEntry {
         this.setup()?.mappings ?? [],
         this.readyChoices()?.platingChoices ?? [],
       );
-      if (index === null) {
-        lines.push(fresh);
-      } else {
-        // Another product, the same piece: what to write and how many stay; the choices are the new product's.
-        lines[index] = {
-          ...fresh,
-          id: lines[index].id,
-          quantity: lines[index].quantity,
-          personalization: lines[index].personalization,
-          fontByImage: lines[index].fontByImage,
-          markUpdated: lines[index].markUpdated,
-          markedUpdatedAt: lines[index].markedUpdatedAt,
-        };
-      }
+      if (index === null) lines.push(fresh);
+      else lines[index] = productChanged(lines[index], fresh, this.isWeb());
       return { ...d, lines };
     });
   }
@@ -781,10 +833,23 @@ export class OrderEntry {
 
   // ── to and from the wire ─────────────────────────────────────────────────
 
+  /** A new order, or a repair: a WhatsApp order, its total summed on the server. */
   private command(): CreateTrackedOrderCommand {
+    return { ...this.order(), repairOf: this.repairOf };
+  }
+
+  /**
+   * What the "Güncelle" form saves of an order. A web order's amount is sent as typed; a WhatsApp order's is its pieces
+   * summed on the server, so none is sent.
+   */
+  private save(): OrderSave {
+    return { ...this.order(), total: this.isWeb() ? this.draft().total : null };
+  }
+
+  /** The order as the form holds it, as the server takes it — on a new order and an edit alike. */
+  private order(): Omit<CreateTrackedOrderCommand, 'repairOf'> {
     const d = this.draft();
     return {
-      repairOf: this.repairOf,
       customerName: d.customerName.trim(),
       phone: d.phone.trim(),
       city: d.city ?? '',
@@ -814,7 +879,6 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
-        markUpdated: l.markUpdated,
       })),
     };
   }
@@ -838,8 +902,6 @@ export class OrderEntry {
       stoneStyle: null,
       designTemplate: null,
       fontByImage: false,
-      markUpdated: false,
-      markedUpdatedAt: null,
     };
   }
 
@@ -863,13 +925,7 @@ export class OrderEntry {
       city: source.city,
       district: source.district,
       addressLine: source.addressLine,
-      lines: source.lines.map((line) => ({
-        ...line,
-        id: null,
-        unitPrice: 0,
-        markUpdated: false,
-        markedUpdatedAt: null,
-      })),
+      lines: source.lines.map((line) => ({ ...line, id: null, unitPrice: 0 })),
     };
   }
 
@@ -891,6 +947,9 @@ export class OrderEntry {
       shippingFee: detail.shippingFee,
       giftNote: o.giftNote ?? '',
       note: o.note ?? '',
+      // The order's own mark: a save that does not touch the switch keeps it.
+      markUpdated: o.markedUpdatedAt !== null,
+      total: o.total,
       // Every piece, one the catalogue never knew too: a piece left out of the form would be deleted by the save.
       lines: o.lines.map((l) => ({
         id: l.id,
@@ -912,8 +971,6 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
-        markUpdated: l.markedUpdatedAt !== null,
-        markedUpdatedAt: l.markedUpdatedAt,
       })),
     };
   }

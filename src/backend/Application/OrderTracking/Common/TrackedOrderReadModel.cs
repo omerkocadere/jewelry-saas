@@ -16,13 +16,15 @@ internal sealed class TrackedOrderReadModel
     private readonly string? _merchantId;
     private readonly DateOnly _today;
     private readonly Dictionary<string, int> _customers;
+    private readonly IReadOnlyDictionary<int, IReadOnlyList<OrderLinkDto>> _duplicates;
 
     private TrackedOrderReadModel(
         Dictionary<int, ProductionStage> stages,
         Dictionary<int, (CatalogFulfilment?, string?)> catalog,
         string? merchantId,
         DateOnly today,
-        Dictionary<string, int> customers
+        Dictionary<string, int> customers,
+        IReadOnlyDictionary<int, IReadOnlyList<OrderLinkDto>> duplicates
     )
     {
         _stages = stages;
@@ -30,12 +32,18 @@ internal sealed class TrackedOrderReadModel
         _merchantId = merchantId;
         _today = today;
         _customers = customers;
+        _duplicates = duplicates;
     }
 
+    /// <param name="duplicateWindowDays">
+    /// The owner's duplicate window (<see cref="OrderDuplicates.WindowAsync"/>): the orders' possible duplicates are
+    /// looked up in one query. Null where none is shown — the Excel has no column for them.
+    /// </param>
     public static async Task<TrackedOrderReadModel> ForAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<TrackedOrder> orders,
         TimeProvider timeProvider,
+        int? duplicateWindowDays,
         CancellationToken cancellationToken
     )
     {
@@ -80,7 +88,18 @@ internal sealed class TrackedOrderReadModel
                     .WhatsAppCustomers.Where(c => keys.Contains(c.Key))
                     .ToDictionaryAsync(c => c.Key, c => c.Id, cancellationToken);
 
-        return new TrackedOrderReadModel(stages, catalog, merchantId, timeProvider.GetShopToday(), customers);
+        var duplicates = duplicateWindowDays is { } window
+            ? await OrderDuplicates.OfAsync(context, orders, window, cancellationToken)
+            : new Dictionary<int, IReadOnlyList<OrderLinkDto>>();
+
+        return new TrackedOrderReadModel(
+            stages,
+            catalog,
+            merchantId,
+            timeProvider.GetShopToday(),
+            customers,
+            duplicates
+        );
     }
 
     /// <param name="matching">
@@ -121,7 +140,9 @@ internal sealed class TrackedOrderReadModel
             order.CallBackOn is { } callBack && callBack <= _today,
             order.PaymentStatus,
             order.CustomerKey,
-            CustomerIdOf(order)
+            CustomerIdOf(order),
+            order.MarkedUpdatedAt,
+            _duplicates.GetValueOrDefault(order.Id) ?? []
         );
 
     /// <summary>The WhatsApp customer an order belongs to, its own or the record of its phone and name.</summary>
@@ -156,8 +177,7 @@ internal sealed class TrackedOrderReadModel
             catalog.KindName,
             line.ExtraOptions,
             line.StageSetAt,
-            isMatch,
-            line.MarkedUpdatedAt
+            isMatch
         );
     }
 

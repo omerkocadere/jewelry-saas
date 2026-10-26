@@ -19,6 +19,7 @@ import {
   DrawerEscape,
   DrawerScrollBlocker,
   injectModalHistory,
+  runBusy,
   ToastHelper,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -31,6 +32,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
+import { DuplicateIcon } from '../duplicate-icon';
 import { statusSeverity } from '../order-labels';
 import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderNotesPanel } from './order-notes-panel';
@@ -54,11 +56,15 @@ import { OrderTermsPanel } from './order-terms-panel';
  * <p><b>A piece's stage is set where it is read</b>: the list beside each piece saves as it is picked, the
  * way a sheet's cell is filled in. "Sevke hazır" on one piece and "P18" on the other is the case it is for.</p>
  *
- * <p><b>What the shop may change follows who owns the order</b> (`TrackedOrder`): an order typed here is
- * edited whole and cancelled here; a web order's customer, pieces and parcel are the web shop's, and only
- * the shop's own decisions — the ship-after date, urgency, its notes — are edited here. Those are edited
- * where they are read, never in a dialog over the drawer: `OrderTermsPanel` for the first two,
- * `OrderNotesPanel` for the notes.</p>
+ * <p><b>Either channel is edited and cancelled here</b> (`TrackedOrder`): the form ("Güncelle"), the parcel
+ * ("Kargo bilgisi"), the payment boxes. A web order so changed is marked "Güncellendi" by the server and ikas no longer
+ * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
+ * cancelled in ikas: the drawer says so until ikas reports the cancel (`channelStatus`). The shop's own decisions — the
+ * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
+ * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
+ *
+ * <p><b>"Mükerrer olabilir"</b>: the other orders this one may duplicate open in this drawer, as the orders it is tied
+ * to do; "Bu mükerrer değil" takes the order out of the rule, and is taken back the same way.</p>
  */
 @Component({
   selector: 'app-order-detail',
@@ -69,6 +75,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     DrawerModule,
     DrawerEscape,
     DrawerScrollBlocker,
+    DuplicateIcon,
     Explain,
     FormsModule,
     ImagePreview,
@@ -136,12 +143,22 @@ export class OrderDetail {
   protected readonly failed = computed(() => !!this.orderResource.error());
   protected readonly loading = this.orderResource.isLoading;
 
+  /**
+   * A web order cancelled here that ikas has not reported cancelled — its own status there unknown (null) or another —
+   * is still to be cancelled on the web shop. Said until ikas reports the cancel.
+   */
+  protected readonly stillToCancelOnIkas = computed(() => {
+    const d = this.detail();
+    return !!d && !d.isManual && d.order.status === 'Cancelled' && d.channelStatus !== 'Cancelled';
+  });
+
   /** The stages a piece can be moved to: the active ones. */
   protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
 
   protected readonly callOpen = signal(false);
   protected readonly shipmentOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
+  protected readonly dismissing = signal(false);
 
   /** The terms or the notes are being saved — the two panels wait for each other (`termsBody`). */
   protected readonly termsSaving = signal(false);
@@ -196,12 +213,15 @@ export class OrderDetail {
     );
   }
 
-  protected cancel(): void {
+  /** "Siparişi iptal et", either channel: a web order's confirmation also says it is to be cancelled in ikas. */
+  protected cancel(web: boolean): void {
     const orderId = this.orderId();
     if (orderId === null) return;
+    const message = this.t('orderTracking.detail.cancelMessage');
     this.confirm.confirmAction(() => this.api.cancelTrackedOrder(orderId), {
       header: this.t('orderTracking.detail.cancelTitle'),
-      message: this.t('orderTracking.detail.cancelMessage'),
+      // The dialog keeps the line break: the ikas sentence on a line of its own.
+      message: web ? [message, this.t('orderTracking.web.cancelOnIkas')].join('\n') : message,
       successMessage: this.t('orderTracking.detail.cancelled'),
       severity: 'error',
       acceptLabel: this.t('orderTracking.detail.cancel'),
@@ -209,6 +229,33 @@ export class OrderDetail {
       acceptSeverity: 'danger',
       onSuccess: () => this.saved(),
     });
+  }
+
+  /**
+   * What the duplicate button does on a tap, and says: "Bu mükerrer değil" while the warning shows, the way back once
+   * it is dismissed — one place, so the label and the direction cannot part.
+   */
+  protected readonly duplicateAnswer = computed(() => {
+    const d = this.detail();
+    if (!d) return null;
+    return d.duplicateDismissedAt
+      ? { dismissed: false, label: 'orderTracking.duplicate.restore', icon: 'pi pi-undo' }
+      : { dismissed: true, label: 'orderTracking.duplicate.dismiss', icon: 'pi pi-check' };
+  });
+
+  /**
+   * "Bu mükerrer değil", or taken back — saved on the tap, like the terms; the order is read again and the list told,
+   * whose icons follow.
+   */
+  protected async dismissDuplicate(dismissed: boolean): Promise<void> {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    await runBusy(
+      this.dismissing,
+      () =>
+        lastValueFrom(this.api.dismissTrackedOrderDuplicate(orderId, { id: orderId, dismissed })),
+      () => this.saved(),
+    );
   }
 
   /** "Siparişi sil": a cancelled WhatsApp order opened by mistake, gone for good — the drawer closes on it. */

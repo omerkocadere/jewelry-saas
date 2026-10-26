@@ -2721,6 +2721,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<int>("DuplicateWindowDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
                     b.Property<DateTimeOffset>("ImportFrom")
                         .HasColumnType("datetimeoffset");
 
@@ -2843,6 +2848,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("ChannelChangedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("ChannelStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2888,6 +2896,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTimeOffset?>("DuplicateDismissedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("ExternalOrderId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -2911,6 +2922,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("MarkedUpdatedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
@@ -2993,6 +3007,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND [Status] <> 4");
 
                     b.HasIndex("TenantId", "CustomerKey");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CustomerKey"), new[] { "Kind", "Status", "DuplicateDismissedAt", "OrderedAt", "Channel", "CustomerId" });
 
                     b.HasIndex("TenantId", "ExternalOrderId")
                         .IsUnique()
@@ -3141,9 +3157,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
-                    b.Property<DateTimeOffset?>("MarkedUpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
                     b.Property<string>("Personalization")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3209,6 +3222,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("ProductionStageId");
 
                     b.HasIndex("TrackedOrderId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TrackedOrderId"), new[] { "ProductName" });
 
                     b.ToTable("TrackedOrderLines", (string)null);
                 });

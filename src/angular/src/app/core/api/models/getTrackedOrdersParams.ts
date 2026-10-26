@@ -33,6 +33,7 @@ export type GetTrackedOrdersParams = {
   WithoutStage?: boolean;
   UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
+  DuplicatesOnly?: boolean;
   City?: string;
   District?: string;
   PageNumber?: number;

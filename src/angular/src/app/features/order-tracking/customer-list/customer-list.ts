@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { maxLength, form } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
 import type {
   GetOrderCustomersParams,
@@ -36,6 +36,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
 import { CustomerDialog } from './customer-dialog';
@@ -66,11 +67,13 @@ import { CustomerDialog } from './customer-dialog';
     NgTemplateOutlet,
     PageHeader,
     PhonePipe,
+    RouterLink,
     SIGNAL_FORM,
     Select,
     TableModule,
     TableStateDirective,
     Tag,
+    Tooltip,
   ],
   providers: [TableState],
   templateUrl: './customer-list.html',

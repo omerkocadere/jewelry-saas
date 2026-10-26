@@ -3,8 +3,9 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 
 /// <summary>
-/// The parcel of an order typed in the panel, as the shop handed it to the carrier: the carrier, the tracking number, the
-/// days it left and arrived — or came back. A web order's parcel comes from the web shop.
+/// "Kargo bilgisi": an order's parcel as the shop handed it to the carrier — the carrier, the tracking number, the days it
+/// left and arrived, or came back. On a web order a change marks it "Güncellendi"; ikas then fills only the parcel fields
+/// left empty.
 /// </summary>
 public sealed record RecordTrackedOrderShipmentCommand(
     int OrderId,
@@ -24,14 +25,16 @@ internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbCon
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
+        // The dialog has no link box: a web order's link from ikas stays while the tracking number it belongs to does.
+        var number = string.IsNullOrWhiteSpace(request.TrackingNumber) ? null : request.TrackingNumber.Trim();
         var recorded = order.RecordShipment(
             new OrderShipment(
                 request.Carrier,
                 request.TrackingNumber,
-                TrackingLink: null,
-                request.ShippedOn?.AtShopMidnight(),
-                request.DeliveredOn?.AtShopMidnight(),
-                request.ReturnedOn?.AtShopMidnight()
+                TrackingLink: number == order.TrackingNumber ? order.TrackingLink : null,
+                At(request.ShippedOn, order.ShippedAt),
+                At(request.DeliveredOn, order.DeliveredAt),
+                At(request.ReturnedOn, order.ReturnedAt)
             ),
             timeProvider.GetUtcNow()
         );
@@ -40,5 +43,16 @@ internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbCon
 
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// The dialog's day as an instant: the one stored when the day is the same — ikas's "14:37", which a day cannot
+    /// carry — so a day left as it was changes nothing; the shop's midnight for a day set anew.
+    /// </summary>
+    private static DateTimeOffset? At(DateOnly? day, DateTimeOffset? stored)
+    {
+        if (day is not { } picked)
+            return null;
+        return stored is { } at && DateOnly.FromDateTime(at.AtShop().DateTime) == picked ? at : picked.AtShopMidnight();
     }
 }

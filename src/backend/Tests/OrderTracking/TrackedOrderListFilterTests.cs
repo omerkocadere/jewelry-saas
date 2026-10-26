@@ -196,45 +196,58 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// "Güncellenenler" is a piece filter: with "Bileklik" picked, an order whose updated piece is the necklace is not
-    /// found.
+    /// "Güncellenenler" is an order filter: it finds the orders the shop marked, whatever their pieces are, and the row
+    /// says when.
     /// </summary>
     [RequiresDockerFact]
-    public async Task UpdatedOnly_IsAPieceFilter()
+    public async Task UpdatedOnly_FindsMarkedOrders()
     {
         var shop = await ShopAsync();
         await using (var db = fixture.CreateContext(shop.User))
         {
-            var emel = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
-            var necklace = emel.Lines.Single(l => l.CatalogProductId == shop.TasmaKolye);
-            var bracelet = emel.Lines.Single(l => l.CatalogProductId == shop.Bracelet);
-            emel.EditManual(
-                new OrderCustomer(emel.CustomerName, emel.Phone, emel.City, emel.District, emel.AddressLine),
-                new OrderTerms(null, false, null, null),
-                null,
-                0m,
-                null,
-                [
-                    Piece(await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye), "H-A-H") with
-                    {
-                        MarkUpdated = true,
-                    },
-                    Piece(await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.Bracelet), null),
-                ],
-                [necklace.Id, bracelet.Id],
-                Now
-            );
+            var emel = await db.TrackedOrders.SingleAsync(o => o.Number == 1);
+            Assert.True(emel.SetMarkedUpdated(true, Now).IsSuccess);
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true }));
-        Assert.Equal(
-            "1",
-            await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true, ProductKindId = shop.Kolye })
+        var found = await ListAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true });
+
+        Assert.Equal(1, Assert.Single(found).Number);
+        Assert.Equal(Now, found[0].MarkedUpdatedAt);
+        Assert.All(
+            (await ListAsync(shop, new GetTrackedOrdersQuery())).Where(o => o.Number != 1),
+            o => Assert.Null(o.MarkedUpdatedAt)
         );
+    }
+
+    /// <summary>
+    /// "Güncellenenler" narrows with the piece filters like any other: a marked order is found only when one of its
+    /// pieces also answers them — the mark is the order's, the piece filters are the pieces'.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task UpdatedOnly_WithAPieceFilter_FindsMarkedOrdersWithSuchAPiece()
+    {
+        var shop = await ShopAsync();
+        await using (var db = fixture.CreateContext(shop.User))
+        {
+            var bracelet = await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.Bracelet);
+            // Emel's order (a Kolye and a Bileklik) and one of a Bileklik alone are marked; Berfin's, with the drawn
+            // Kolye, is not.
+            db.TrackedOrders.Add(Order(3, "Sude Kara", Piece(bracelet, null)));
+            await db.SaveChangesAsync();
+            foreach (var order in await db.TrackedOrders.Where(o => o.Number == 1 || o.Number == 3).ToListAsync())
+                Assert.True(order.SetMarkedUpdated(true, Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("1,3", await NumbersAsync(shop, new() { UpdatedOnly = true }));
+        Assert.Equal("1", await NumbersAsync(shop, new() { UpdatedOnly = true, ProductKindId = shop.Kolye }));
+        Assert.Equal("1,3", await NumbersAsync(shop, new() { UpdatedOnly = true, ProductKindId = shop.Bileklik }));
+        // Berfin's order has the drawn piece but is not marked; Emel's is marked and has none.
+        Assert.Equal("2", await NumbersAsync(shop, new() { Fulfilment = CatalogFulfilment.Drawing }));
         Assert.Equal(
             "",
-            await NumbersAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true, ProductKindId = shop.Bileklik })
+            await NumbersAsync(shop, new() { UpdatedOnly = true, Fulfilment = CatalogFulfilment.Drawing })
         );
     }
 

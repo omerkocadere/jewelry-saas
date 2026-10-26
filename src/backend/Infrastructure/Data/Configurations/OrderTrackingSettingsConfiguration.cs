@@ -14,6 +14,9 @@ public sealed class OrderTrackingSettingsConfiguration : IEntityTypeConfiguratio
         builder.PrimitiveCollection(s => s.PaymentNoteChoices).HasDefaultValueSql("N'[]'");
         builder.PrimitiveCollection(s => s.OrderNoteChoices).HasDefaultValueSql("N'[]'");
 
+        // A shop whose row is older than the column reads the default — the migration adds it with the same value.
+        builder.Property(s => s.DuplicateWindowDays).HasDefaultValue(OrderTrackingSettings.DefaultDuplicateWindowDays);
+
         // One row per shop. Leading with TenantId, it also serves the tenant filter.
         builder.HasIndex(s => s.TenantId).IsUnique();
     }

@@ -71,15 +71,26 @@
     @if (customers.visibleItems().length) {
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (customer of customers.visibleItems(); track customer.key) {
-          <li class="flex items-center gap-1 pe-1">
+          <!-- The row's tap is a button stretched under it, not one around it: the duplicate mark by the name and the
+               actions are controls of their own, and sit above. -->
+          <li class="hover:bg-emphasis relative flex items-center gap-1 pe-1">
             <button
               type="button"
-              class="hover:bg-emphasis flex min-w-0 flex-1 cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
+              class="focus-visible:ring-primary-500 absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
               (click)="open(customer)"
             >
+              <span class="sr-only">{{ customer.name }} {{ t('common.viewDetails') }}</span>
+            </button>
+            <div class="flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5">
               <!-- The name has the first line to itself: beside the four actions, a phone next to it left
                    "FİKRET …". -->
-              <span class="truncate font-medium">{{ customer.name }}</span>
+              <span class="flex min-w-0 items-center gap-1">
+                <span class="truncate font-medium">{{ customer.name }}</span>
+                <ng-container
+                  [ngTemplateOutlet]="duplicateMark"
+                  [ngTemplateOutletContext]="{ $implicit: customer }"
+                />
+              </span>
               <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
                 <span class="text-muted-color tabular-nums">{{ customer.phone | phone }}</span>
                 <p-tag
@@ -103,10 +114,10 @@
                   }}</span>
                 }
               </span>
-            </button>
+            </div>
             <!-- Icon-only: four labels do not fit beside a name at 375px, and `aria-label` is the whole
                  accessible name for each. -->
-            <div class="flex shrink-0">
+            <div class="relative z-10 flex shrink-0">
               <ng-container
                 [ngTemplateOutlet]="rowActions"
                 [ngTemplateOutletContext]="{ $implicit: customer }"
@@ -182,6 +193,10 @@
                 {{ customer.name }}
                 <span class="sr-only">{{ t('common.viewDetails') }}</span>
               </button>
+              <ng-container
+                [ngTemplateOutlet]="duplicateMark"
+                [ngTemplateOutletContext]="{ $implicit: customer }"
+              />
             </td>
             <td class="whitespace-nowrap tabular-nums">{{ customer.phone | phone }}</td>
             <td>
@@ -270,6 +285,24 @@
     >
       <i class="pi pi-trash" aria-hidden="true"></i>
     </button>
+  </ng-template>
+
+  <!-- By the name, for a customer with an order that may be the same purchase taken twice: the duplicate icon in its
+       warning colour, a link to the order list on their "Mükerrerler". A click on it is not a click on the row. -->
+  <ng-template #duplicateMark let-customer>
+    @if (customer.hasDuplicates) {
+      <a
+        routerLink="/order-tracking"
+        [queryParams]="{ customer: customer.key, duplicates: 1 }"
+        class="text-accent-warn focus-visible:ring-primary-500 relative z-10 -my-1 inline-flex shrink-0 cursor-pointer items-center rounded-full p-1 align-middle focus-visible:ring-2 focus-visible:outline-none"
+        [attr.aria-label]="t('orderTracking.duplicate.filter')"
+        [pTooltip]="t('orderTracking.duplicate.filter')"
+        tooltipPosition="top"
+        (click)="$event.stopPropagation()"
+      >
+        <i class="pi pi-clone" aria-hidden="true"></i>
+      </a>
+    }
   </ng-template>
 
   <app-customer-dialog

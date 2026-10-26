@@ -12,9 +12,11 @@ using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DismissDuplicate;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
+using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
@@ -112,6 +114,17 @@ public class OrderTracking : IEndpointGroup
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(MarkTrackedOrderUpdated, "orders/{id:int}/marked-updated")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(DismissTrackedOrderDuplicate, "orders/{id:int}/duplicate-dismissed")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         staff
             .MapPut(SetTrackedOrderLinesStage, "lines/stage")
@@ -297,7 +310,11 @@ public class OrderTracking : IEndpointGroup
         return result.Match(id => Results.Created($"/api/order-tracking/orders/{id}", id), CustomResults.Problem);
     }
 
-    /// <summary>Change an order typed in the panel</summary>
+    /// <summary>Change an order</summary>
+    /// <remarks>
+    /// Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
+    /// "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+    /// </remarks>
     internal static async Task<IResult> UpdateTrackedOrder(ISender sender, int id, UpdateTrackedOrderCommand command)
     {
         var result = await sender.Send(command with { Id = id });
@@ -327,12 +344,42 @@ public class OrderTracking : IEndpointGroup
         );
     }
 
-    /// <summary>Change a WhatsApp order's payment</summary>
-    /// <remarks>How the customer pays and whether the money is in. A web order's payment is the web shop's.</remarks>
+    /// <summary>Change an order's payment</summary>
+    /// <remarks>How the customer pays and whether the money is in. On a web order a change marks it "Güncellendi".</remarks>
     internal static async Task<IResult> UpdateTrackedOrderPayment(
         ISender sender,
         int id,
         UpdateTrackedOrderPaymentCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Mark an order "Güncellendi", or take the mark off</summary>
+    /// <remarks>
+    /// A marked web order is the panel's: the next sync leaves it. Unmarked, the web shop owns it again and the next sync
+    /// rewrites it. The mark is the order's, never a piece's.
+    /// </remarks>
+    internal static async Task<IResult> MarkTrackedOrderUpdated(
+        ISender sender,
+        int id,
+        MarkTrackedOrderUpdatedCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Dismiss an order's duplicate warning, or bring it back</summary>
+    /// <remarks>
+    /// "Bu mükerrer değil": a dismissed order is no longer offered as a possible duplicate, nor makes another order one.
+    /// Taken back, it is offered again. Either way a step of the order's history.
+    /// </remarks>
+    internal static async Task<IResult> DismissTrackedOrderDuplicate(
+        ISender sender,
+        int id,
+        DismissTrackedOrderDuplicateCommand command
     )
     {
         var result = await sender.Send(command with { Id = id });
@@ -436,7 +483,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Record the parcel of an order typed in the panel</summary>
+    /// <summary>Record the parcel of an order</summary>
     internal static async Task<IResult> RecordTrackedOrderShipment(
         ISender sender,
         int id,
@@ -447,7 +494,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Cancel an order typed in the panel</summary>
+    /// <summary>Cancel an order</summary>
     internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id)
     {
         var result = await sender.Send(new CancelTrackedOrderCommand(id));

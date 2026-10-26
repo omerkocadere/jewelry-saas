@@ -23,10 +23,14 @@ public static class OrderTrackingErrors
         "The line was not found on this order."
     );
 
-    /// <summary>A web order's customer, lines and parcel are the web shop's — they are changed there.</summary>
+    /// <summary>
+    /// What only a WhatsApp order has, asked of a web order: being deleted (the next sync would bring it back), its
+    /// customer record set right, or its gift note changed with the shop's terms rather than in the "Güncelle" form,
+    /// which marks the order.
+    /// </summary>
     public static readonly Error ChannelOwned = Error.Conflict(
         "OrderTracking.Order.ChannelOwned",
-        "This order came from the web shop; change it there."
+        "A web order is not deleted, its customer is not corrected from another order, and its gift note changes only in the edit form."
     );
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");

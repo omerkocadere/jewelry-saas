@@ -1,7 +1,7 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 22, 2026 (round 2: a row per piece, parcel state beside the stage, batch stages, date /
-call-back / payment filters, WhatsApp customers and the return warning, resend and repair as new orders, "Güncellendi")
+**Last Updated**: October 26, 2026 (round 3: a web order is edited and cancelled in the panel, "Güncellendi" on the
+order and the only lock, possible duplicate orders)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -66,11 +66,35 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 ## Rules
 
 - **Nothing is written to ikas.** The panel only reads the store: products, the merchant id, orders.
-- **Each field has one owner.** What the web shop says — customer, address, lines, amounts, payment,
-  cancellation, carrier, delivery — belongs to ikas; the sync rewrites it and the panel cannot edit it on a
-  web order. What the shop decides — a ship-after date, urgency, its notes, each line's stage —
-  belongs to the panel, and the sync never touches it (`TrackedOrder.ApplyChannel`). A WhatsApp order
-  belongs to the panel whole.
+- **A web order is ikas's until the shop marks it "Güncellendi"; the mark is the only lock**
+  (`TrackedOrder.MarkedUpdatedAt`, on the order, both channels). Unmarked, the sync rewrites everything the web shop
+  says — customer, address, pieces, amounts, payment, cancellation, parcel, status (`ApplyChannel`). Marked, the
+  panel owns it and ikas still writes only (`TakeOverMark`): its order number and the customer's order count (facts
+  the shop never edits); a parcel field the panel holds empty — the link only while the panel holds no tracking
+  number or the same one, so ikas's link never lands on another parcel; ikas's own cancel; and ikas's own status, which
+  only moves the order forward (shipped → delivered → returned), never back. A WhatsApp order belongs to the panel
+  whole, and the mark changes nothing on it. What the shop decides — ship-after date, urgency, notes, payment note,
+  each piece's stage and "Görsele göre punta" — is the panel's on both channels, and the sync never touches it.
+- **A cancelled order is never reopened by ikas**, marked or not, so the panel's cancel of a web order stands. The web
+  shop's own status goes into `TrackedOrder.ChannelStatus` on every turn, marked or not, apart from the panel's
+  `Status`; the drawer and the cancel confirmation say "ikas'ta da iptal edilmeli" for a web order cancelled here
+  until it reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
+  then stored (only the sync had set it), so null is a WhatsApp order's. The shop cancels there by hand, as nothing is
+  written to ikas.
+- **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
+  form save that changes what ikas owns (customer, address, pieces, amount, payment, the gift note, the order day),
+  a payment change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, calls, stage moves, "Görsele
+  göre punta" — a save of only those marks nothing. The first such change to an unmarked order is said
+  before it is saved. A save that changes none of what ikas owns reads the form's switch, so turning it off hands the
+  order back to ikas; a save that does change it cannot unmark it, or the next sync would take the change back unseen.
+  The server draws that line (`TrackedOrder.Edit`); the form's copy of it (`web-edit.ts`) only words the warning and
+  the switch. Taking a web order's mark off is asked first — in the drawer on the tap, in the form on the save — with
+  the fact "İşaret kalkınca ikas bu siparişin bilgilerini yeniden yazar."; declined, the switch is on again.
+- **A web order's amount is one typed figure** (`UpdateTrackedOrderCommand.Total`), stored as given: the web shop's
+  discount is already in it, and the pieces' prices are neither shown nor summed. A WhatsApp order's total stays its
+  pieces and shipping. The customer's own note stays read-only. A web order has no customer record, so editing it
+  links, renames and recounts nothing; its "N. sipariş" stays ikas's. The "Kargo bilgisi" dialog does not prefill
+  the carrier on a web order: the carrier is ikas's, and a prefill would mark the order on a plain save.
 - **Orders are stored**, unlike the Pazar Yeri screens' ([IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)):
   the panel's whole point is what the shop adds to an order over days. Web orders placed before
   `OrderTrackingSettings.ImportFrom` (the connect day minus 30 days by default) stay in ikas.
@@ -114,16 +138,19 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   nothing until its day, so it never turns red for a delay nobody caused. The list reds it past three days
   (`LATE_AFTER_DAYS`), and the Excel prints the same figure.
 - **The shop's decisions are edited in the drawer, where they are read — never in a dialog over it.** The
-  ship-after day and urgency are two controls that save as they are changed (`OrderTermsPanel`); the notes
+  ship-after day, urgency and the order's "Güncellendi" switch save as they are changed (`OrderTermsPanel`; the
+  switch goes by its own call and sends none of the terms); the notes
   under "Notlar" open as boxes by the pencil (`OrderNotesPanel`), each named for its use — "Ödeme notu" for the
   money, "Sipariş notu" for what to do before it ships, and a WhatsApp order's "Hediye notu" — with the example as a
-  hint inside the box, not in the label. A web order's gift note is what the customer wrote in the web shop: shown,
-  never edited — the server refuses a change to it (`TrackedOrder.EditTerms`, `ChannelOwned`). Both panels send the
+  hint inside the box, not in the label. A web order's gift note is what the customer wrote in the web shop: the
+  notes box shows it and the server refuses a change there (`TrackedOrder.EditTerms`, `ChannelOwned`) — only the
+  form changes it, which marks the order. Both panels send the
   values together (`termsBody`) and lock while the read after a save is out, so a second change never sends the old
   ones. The list shows the gift note and each line of the order note under the parcel state, and stripes the edge of
   a piece whose letters follow the picture ("Görsele göre punta", `TrackedOrderLine.FontByImage`) — Ünal Bey reads
-  both without opening the order. The list's "Yeni sipariş" opens a tab of its own, so the list stays filtered. A WhatsApp order's payment — method and "Bekleniyor / Alındı" — is
-  changed the same way (`OrderPaymentPanel`, `PUT orders/{id}/payment`); a web order's is the web shop's. Help
+  both without opening the order. The list's "Yeni sipariş" opens a tab of its own, so the list stays filtered. An
+  order's payment — method and "Bekleniyor / Alındı" — is changed the same way (`OrderPaymentPanel`,
+  `PUT orders/{id}/payment`); on an unmarked web order the first change asks, then marks it. Help
   beside a figure is `<app-explain>`, never a tooltip: the counter is worked from a phone.
 - **The kind is how an order came to be, never picked by hand.** Typed = Yeni satış; "İadeden yeniden sevk et" on a
   returned order = a new order, kind `ResendAfterReturn` (`TrackedOrder.ResendOf`, `POST orders/{id}/resend`):
@@ -155,8 +182,27 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the table's `selectionPageOnly`) — and go when the filters change.
 - **The list's other filters**: the order day (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the shop's days), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the latest call's
-  call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (a piece filter), and
-  one customer (`CustomerKey`, from the customer drawer's or the customers page's "Siparişlerini listede gör").
+  call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (the order's mark),
+  "Mükerrerler" (below), and one customer (`CustomerKey`, from the customer drawer's or the customers page's
+  "Siparişlerini listede gör").
+- **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every
+  cancel, return, edit and dismissal of either side. One rule, written once and read three ways — the page's orders'
+  others in one query, the "Mükerrerler" filter (the Excel's too) and the customers page's marker. The last two read
+  what the rule flags first, in one query (`OrderDuplicates.FlaggedIdsAsync`; the customers page the flagged orders'
+  owners), and narrow or mark the page by it: as an `EXISTS` inside the paged query SQL Server ran the self-join once
+  per row, 6–17 s on a thousand orders. The rule reads each order through `IX_TrackedOrders_TenantId_CustomerKey` and
+  each piece through `IX_TrackedOrderLines_TrackedOrderId`, which carry the columns it compares (`INCLUDE`), so neither
+  side goes back to the table (migration `OrderDuplicateIndexes`).
+  Two orders count as possible duplicates when both are new sales (a resend or a repair is a deliberate copy), neither
+  is cancelled or returned (a re-order after a return is no mistake) or dismissed, they share a `CustomerKey`, a piece
+  of each has the same product name (compared as stored: a piece's name is the catalogue's or ikas's, never typed),
+  and they were placed within the shop's window of each other. Either channel, and shipped ones count — a duplicate
+  can come after the first has left. The window is `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the
+  owner sets it (the "Hazır seçenekler" tab); it is measured between order moments (`OrderedAt` ± N × 24 h), not shop
+  calendar days, so two orders N days apart can fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes
+  an order out of the rule for itself and for the others, and is taken back the same way; each is a history step. A
+  web-only customer has no customer record, so their duplicates show on the list and the order drawer, not on the
+  customers page.
 - **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and
   the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
   someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
@@ -193,9 +239,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
   order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
   from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
-- **"Güncellendi" is on a piece and never goes** (`TrackedOrderLine.MarkedUpdatedAt`): the edit form's switch per
-  piece marks it as the order is saved, with a history step of its own; an edit with the switch off keeps the
-  mark, and the switch shows it on and locked.
+- **"Güncellendi" is on the order, never on a piece**: one switch in the edit form and one in the drawer, each
+  change a history step of its own; a cancelled order cannot be marked. The list shows it once on the order.
 - **Everything typed in the panel is a WhatsApp order.** The create command takes no channel; a web order comes
   only by the sync.
 - **A typed order's day is the one the customer wrote** (`OrderedAt` on the create and the edit command): the form

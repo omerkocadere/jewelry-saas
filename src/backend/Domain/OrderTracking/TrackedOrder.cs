@@ -46,11 +46,14 @@ public sealed record ChannelOrder(
 /// One order on the shop's tracking panel — taken from a WhatsApp chat, or read from the web shop.
 /// </summary>
 /// <remarks>
-/// <para><b>Two owners, never crossing.</b> A web order's customer, address, lines, prices, cancellation and parcel belong
-/// to the web shop: the sync rewrites them (<see cref="ApplyChannel"/>) and the panel cannot edit them. What the shop
-/// decides — a ship-after date, urgency, its note, the payment note, each line's production stage and
-/// "görsele göre punta" — belongs to the panel, and the sync never touches it. An order typed in the panel belongs to
-/// the panel whole.</para>
+/// <para><b>Two owners, handed over by one mark.</b> The web shop owns a web order — its customer, address, lines,
+/// prices, cancellation and parcel — until the order is marked "Güncellendi" (<see cref="MarkedUpdatedAt"/>): the sync
+/// rewrites it (<see cref="ApplyChannel"/>) up to then, and from then on the panel owns it, ikas filling only an empty
+/// parcel field and still able to cancel it. A hand change to what the web shop owns marks the order itself, so no
+/// path leaves a change for the next sync to take back. What the shop decides — a ship-after date, urgency, its note,
+/// the payment note, each line's production stage and "görsele göre punta" — belongs to the panel throughout, and the
+/// sync never touches it. An order typed in the panel belongs to the panel whole. A cancelled order stays cancelled:
+/// ikas never reopens it.</para>
 /// <para><b>Nothing is written back to the web shop.</b> The panel reads it; WhatsApp orders live only here.</para>
 /// <para><b>The search keys are kept current by every change</b> (<see cref="OrderSearchText"/>), one per place the
 /// shop looks an order up by — the customer, the phone, the numbers — and each line's, what is written on the piece, so
@@ -170,8 +173,25 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    /// <summary>
+    /// When the shop marked the order "Güncellendi" — it changed after it was taken, and a web order so marked is the
+    /// panel's from then on. Set once (the first moment stays), cleared only by switching the mark off
+    /// (<see cref="SetMarkedUpdated"/>).
+    /// </summary>
+    public DateTimeOffset? MarkedUpdatedAt { get; private set; }
+
     /// <summary>When the web shop last changed the order, as of the version taken. Null for one typed in the panel.</summary>
     public DateTimeOffset? ChannelChangedAt { get; private set; }
+
+    /// <summary>
+    /// The web shop's own status of the order, as of the latest sync turn — marked or not, whatever <see cref="Status"/>
+    /// the panel holds: a web order cancelled in the panel is still to be cancelled in ikas while this is not
+    /// <see cref="TrackedOrderStatus.Cancelled"/>. Null for one typed in the panel.
+    /// </summary>
+    public TrackedOrderStatus? ChannelStatus { get; private set; }
+
+    /// <summary>When the shop said this order is not a duplicate of an earlier one, so it is not offered as one again. Null until then.</summary>
+    public DateTimeOffset? DuplicateDismissedAt { get; private set; }
 
     /// <summary>The customer's name, folded for the search.</summary>
     public string CustomerSearchKey { get; private set; } = string.Empty;
@@ -190,6 +210,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Typed in the panel — the panel owns all of it.</summary>
     public bool IsManual => ExternalOrderId is null;
+
+    /// <summary>The shop marked the order "Güncellendi" (<see cref="MarkedUpdatedAt"/>).</summary>
+    public bool IsMarkedUpdated => MarkedUpdatedAt is not null;
 
     private TrackedOrder() { }
 
@@ -338,20 +361,38 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The web shop's current version of the order. Rewrites what the web shop owns, keeps what the shop decided, and
-    /// says whether anything changed. The step it records names what the change was about (<see cref="ChannelParts"/>),
-    /// never the old values: a customer's previous phone or address is not kept in the order's history.
+    /// The web shop's current version of the order, and says whether anything changed. Unmarked, the order takes all the
+    /// web shop owns (<see cref="TakeChannel"/>); marked "Güncellendi", only what a mark leaves to it
+    /// (<see cref="TakeOverMark"/>). Either way it keeps what the shop decided, a cancelled order stays cancelled, and
+    /// the web shop's own status is kept in <see cref="ChannelStatus"/>. The step it records names what the change was
+    /// about (<see cref="ChannelParts"/>), never the old values: a customer's previous phone or address is not kept in
+    /// the order's history.
     /// </summary>
     /// <remarks>
-    /// The same version read again records no step even when the pieces now read differently: the shop filed a variant
-    /// type anew and the order was read again, but the web shop changed nothing, and its history says only what it did.
+    /// <para>The same version read again records no step even when the pieces now read differently: the shop filed a
+    /// variant type anew and the order was read again, but the web shop changed nothing, and its history says only what
+    /// it did.</para>
+    /// <para>A turn that changes only <see cref="ChannelStatus"/> or <see cref="ChannelChangedAt"/> — ikas catching up with
+    /// a cancel made in the panel, a version that changed nothing the order shows — returns false and records no step;
+    /// both are written all the same.</para>
     /// </remarks>
     public bool ApplyChannel(ChannelOrder source, DateTimeOffset now)
     {
         var before = Parts();
         var statusBefore = Status;
+        var cancelledAt = CancelledAt;
         var sameVersion = source.ChangedAt is not null && source.ChangedAt == ChannelChangedAt;
-        TakeChannel(source);
+        if (IsMarkedUpdated)
+        {
+            TakeOverMark(source, now);
+        }
+        else
+        {
+            TakeChannel(source);
+            // Cancelled in the panel, or by ikas before: ikas reopening it is not taken.
+            if (statusBefore == TrackedOrderStatus.Cancelled)
+                (Status, CancelledAt) = (TrackedOrderStatus.Cancelled, cancelledAt);
+        }
         var changed = ChangedSince(before);
         if (changed.Count == 0)
             return false;
@@ -369,11 +410,21 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The shop's corrections to an order it typed: who, what and how. Each line keeps its production stage when its
-    /// <paramref name="lineIds"/> entry names it.
+    /// The "Güncelle" form saved, on an order of either channel: who, what and how. Each line keeps its production stage
+    /// when its <paramref name="lineIds"/> entry names it.
     /// </summary>
     /// <param name="lineIds">The existing line each draft replaces, in the drafts' order; null for a new line.</param>
-    public Result EditManual(
+    /// <param name="total">
+    /// A web order's total as the shop gives it — the web shop's figure, never its pieces summed; none keeps it. Ignored
+    /// on a WhatsApp order, whose total is its pieces and shipping.
+    /// </param>
+    /// <param name="markUpdated">
+    /// The form's "Güncellendi" switch. A WhatsApp order takes it as it is. A web order the save changes in what the web
+    /// shop owns is marked whatever it says — unmarked, the next sync would silently take the change back; any other save
+    /// (the terms alone, or nothing) reads the switch, and so can hand a web order back to ikas. The form opens on the
+    /// order's own mark, so a switch left alone keeps it.
+    /// </param>
+    public Result Edit(
         OrderCustomer customer,
         OrderTerms terms,
         OrderPaymentMethod? paymentMethod,
@@ -382,16 +433,17 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         IReadOnlyList<OrderLineDraft> lines,
         IReadOnlyList<int?> lineIds,
         DateTimeOffset now,
-        OrderPaymentStatus? paymentStatus = null,
-        DateTimeOffset? orderedAt = null
+        OrderPaymentStatus? paymentStatus,
+        DateTimeOffset? orderedAt,
+        decimal? total,
+        bool markUpdated
     )
     {
-        if (!IsManual)
-            return Result.Failure(OrderTrackingErrors.ChannelOwned);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
         var before = Parts();
+        var channelBefore = ChannelParts();
         // The day the customer wrote, set right: a step of the edit like any other part ("Order").
         if (orderedAt is { } placed)
             OrderedAt = placed;
@@ -415,32 +467,34 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         foreach (var line in next.Where(l => !Lines.Contains(l)))
             Lines.Add(line);
 
-        // "Güncellendi": a piece the shop says changed — once; the switch off on a later edit leaves the mark.
-        for (var i = 0; i < lines.Count; i++)
-        {
-            if (lines[i].MarkUpdated && next[i].MarkUpdated(now))
-                Record(TrackedOrderEventKind.PieceMarkedUpdated, next[i].ProductName, now);
-        }
-
         SetCustomer(customer);
         SetTerms(terms);
         SetPayment(paymentMethod, shippingFee, giftNote);
         PaymentStatus = paymentStatus;
-        Total = Lines.Sum(l => l.LineTotal) + ShippingFee;
+        Total = IsManual ? Lines.Sum(l => l.LineTotal) + ShippingFee : total ?? Total;
         RecordEdit(before, now);
         RefreshSearchKey();
+        // Only what the web shop owns marks a web order: the terms — urgency, the ship-after day, the shop's notes — are
+        // the shop's whatever the mark says, and the sync never touches them (as in the drawer, EditTerms). Any other
+        // save reads the switch, which the form opens on the order's own mark.
+        if (!IsManual && !ChannelParts().SequenceEqual(channelBefore))
+            MarkByHand(now);
+        else
+            SetMarkedUpdated(markUpdated, now);
         return Result.Success();
     }
 
     /// <summary>
-    /// What the shop decides about any order — a web order's only editable part — and a WhatsApp order's gift note with it.
+    /// What the shop decides about any order, saved where it is read, and a WhatsApp order's gift note with it. Marks
+    /// nothing: the sync never touches what the shop decides.
     /// </summary>
     public Result EditTerms(OrderTerms terms, string? giftNote, DateTimeOffset now)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
         // The gift note is the shop's on a WhatsApp order, edited with the other notes; on a web order it is what the
-        // customer wrote in the web shop, which the next sync would write back.
+        // customer wrote in the web shop — changed in the form (Edit), which marks the order, or the next sync would
+        // write it back.
         var gift = OrderText.Clean(giftNote, NoteMaxLength);
         if (gift != GiftNote && !IsManual)
             return Result.Failure(OrderTrackingErrors.ChannelOwned);
@@ -453,6 +507,61 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return Result.Success();
     }
 
+    /// <summary>
+    /// The "Güncellendi" switch: on stamps <paramref name="now"/> when the order is not marked yet, off clears the mark
+    /// when it is set — each a step of its own; a switch that changes nothing records nothing. A cancelled order is
+    /// past marking.
+    /// </summary>
+    public Result SetMarkedUpdated(bool marked, DateTimeOffset now)
+    {
+        if (Status == TrackedOrderStatus.Cancelled)
+            return Result.Failure(OrderTrackingErrors.Cancelled);
+
+        if (marked && MarkedUpdatedAt is null)
+        {
+            MarkedUpdatedAt = now;
+            Record(TrackedOrderEventKind.OrderMarkedUpdated, detail: null, now);
+        }
+        else if (!marked && MarkedUpdatedAt is not null)
+        {
+            MarkedUpdatedAt = null;
+            Record(TrackedOrderEventKind.OrderUnmarkedUpdated, detail: null, now);
+        }
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// "Bu mükerrer değil", or taken back: dismissed, the order neither is offered as a possible duplicate nor makes
+    /// another one so (<see cref="DuplicateDismissedAt"/>) — each a step of its own; one that changes nothing records
+    /// nothing. Any order may be dismissed: a cancelled or returned one no longer counts anyway, and the shop's word on
+    /// it stays for when it would.
+    /// </summary>
+    public void DismissDuplicate(bool dismissed, DateTimeOffset now)
+    {
+        if (dismissed && DuplicateDismissedAt is null)
+        {
+            DuplicateDismissedAt = now;
+            Record(TrackedOrderEventKind.DuplicateDismissed, detail: null, now);
+        }
+        else if (!dismissed && DuplicateDismissedAt is not null)
+        {
+            DuplicateDismissedAt = null;
+            Record(TrackedOrderEventKind.DuplicateRestored, detail: null, now);
+        }
+    }
+
+    /// <summary>
+    /// A web order the shop changed by hand marks itself: from then on ikas no longer rewrites it. Not for a typed
+    /// order (it is the panel's whole) and not twice (the first moment stays).
+    /// </summary>
+    private void MarkByHand(DateTimeOffset now)
+    {
+        if (IsManual || MarkedUpdatedAt is not null)
+            return;
+        MarkedUpdatedAt = now;
+        Record(TrackedOrderEventKind.OrderMarkedUpdated, detail: null, now);
+    }
+
     /// <summary>Moves one line to a production stage, or clears it — the drawer's; the rule is <see cref="SetLinesStage"/>'s.</summary>
     public Result SetLineStage(int lineId, int? stageId, string? stageName, DateTimeOffset now) =>
         Lines.Any(l => l.Id == lineId)
@@ -460,20 +569,20 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             : Result.Failure(OrderTrackingErrors.LineNotFound);
 
     /// <summary>
-    /// A WhatsApp order's payment, changed where it is read — "Havale bekleniyor", then "geldi" — as one step when it
-    /// differs. A web order's payment is the web shop's.
+    /// An order's payment, changed where it is read — "Havale bekleniyor", then "geldi" — as one step when it differs. A
+    /// web order so changed is marked (<see cref="MarkByHand"/>): its payment is the web shop's, which the next sync would
+    /// otherwise write back.
     /// </summary>
     public Result ChangePayment(OrderPaymentMethod? method, OrderPaymentStatus? status, DateTimeOffset now)
     {
-        if (!IsManual)
-            return Result.Failure(OrderTrackingErrors.ChannelOwned);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
         var before = Parts();
         PaymentMethod = method;
         PaymentStatus = status;
-        RecordEdit(before, now);
+        if (RecordEdit(before, now))
+            MarkByHand(now);
         return Result.Success();
     }
 
@@ -509,26 +618,42 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Record(TrackedOrderEventKind.Called, note, now);
     }
 
-    /// <summary>The parcel as the carrier reports it — for an order the web shop does not ship through.</summary>
+    /// <summary>
+    /// The parcel as the carrier reports it, typed in the panel — "Kargo bilgisi". A web order so changed is marked
+    /// (<see cref="MarkByHand"/>), and ikas then fills only the parcel fields left empty.
+    /// </summary>
+    /// <remarks>
+    /// The status follows the parcel's days, but never below one the order holds beyond them — ikas's "Delivered" or
+    /// "Returned" with no day behind it: the dialog has days and no status box, so a carrier set right must not undo
+    /// what ikas said.
+    /// </remarks>
     public Result RecordShipment(OrderShipment shipment, DateTimeOffset now)
     {
-        if (!IsManual)
-            return Result.Failure(OrderTrackingErrors.ChannelOwned);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
-        var before = Parts();
+        // A parcel saved as it is changes nothing — not even the status.
+        var before = Parcel();
+        var floor = Rank(Status) > Rank(StatusOf(before)) ? Status : TrackedOrderStatus.Open;
         SetShipment(shipment);
-        Status = StatusOf(shipment);
-        if (ChangedSince(before).Count == 0)
+        if (Parcel() == before)
             return Result.Success();
 
+        // The parcel as stored, not as typed: a tracking number of spaces is none, and ships nothing.
+        Status = Further(StatusOf(Parcel()), floor);
         Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
         RefreshSearchKey();
+        MarkByHand(now);
         return Result.Success();
     }
 
-    /// <summary>Where a typed order stands, from what the carrier reports of its parcel.</summary>
+    /// <summary>The parcel as stored, to tell whether a report changed any of it, and what its days say.</summary>
+    private OrderShipment Parcel() => new(Carrier, TrackingNumber, TrackingLink, ShippedAt, DeliveredAt, ReturnedAt);
+
+    /// <summary>
+    /// Where an order stands, from what the carrier reports of its parcel — a typed order's, and a marked web order's
+    /// beside the web shop's own status (<see cref="TakeOverMark"/>).
+    /// </summary>
     private static TrackedOrderStatus StatusOf(OrderShipment shipment)
     {
         if (shipment.ReturnedAt is not null)
@@ -540,11 +665,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             : TrackedOrderStatus.Open;
     }
 
-    /// <summary>Cancels an order the shop typed. A web order is cancelled in the web shop, and the sync brings it here.</summary>
+    /// <summary>
+    /// Cancels an order of either channel. A web order needs no mark for it: the sync never reopens a cancelled order —
+    /// it is still to be cancelled in ikas (<see cref="ChannelStatus"/>).
+    /// </summary>
     public Result Cancel(DateTimeOffset now)
     {
-        if (!IsManual)
-            return Result.Failure(OrderTrackingErrors.ChannelOwned);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
@@ -554,6 +680,62 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return Result.Success();
     }
 
+    /// <summary>
+    /// What a "Güncellendi" mark leaves to the web shop: its facts the shop never edits (its order number, the customer's
+    /// order count), each parcel field the panel holds empty — the tracking link only for the parcel the panel holds,
+    /// the same tracking number or none — and ikas's cancel, the customer's, never a value the shop typed. Otherwise the
+    /// status goes the further of the parcel's and the web shop's own (<see cref="Further"/>): a web order's return
+    /// reaches the panel as a status, never as a day. A cancelled order stays cancelled.
+    /// </summary>
+    private void TakeOverMark(ChannelOrder source, DateTimeOffset now)
+    {
+        ExternalOrderNumber = OrderText.Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
+        CustomerOrderCount = source.CustomerOrderCount;
+
+        var reported = source.Shipment;
+        // ikas's link tracks ikas's parcel: under another number the shop typed it would open someone else's.
+        var sameParcel =
+            TrackingNumber is null
+            || TrackingNumber == OrderText.Clean(reported.TrackingNumber, TrackingNumberMaxLength);
+        var parcel = new OrderShipment(
+            Carrier ?? reported.Carrier,
+            TrackingNumber ?? reported.TrackingNumber,
+            TrackingLink ?? (sameParcel ? reported.TrackingLink : null),
+            ShippedAt ?? reported.ShippedAt,
+            DeliveredAt ?? reported.DeliveredAt,
+            ReturnedAt ?? reported.ReturnedAt
+        );
+        SetShipment(parcel);
+        ChannelStatus = source.Status;
+        ChannelChangedAt = source.ChangedAt;
+
+        if (Status == TrackedOrderStatus.Cancelled)
+            return;
+        if (source.Status == TrackedOrderStatus.Cancelled)
+        {
+            Status = TrackedOrderStatus.Cancelled;
+            CancelledAt = source.CancelledAt ?? now;
+            return;
+        }
+        // The parcel as stored: a tracking number of spaces ikas sends is none, and ships nothing.
+        Status = Further(StatusOf(Parcel()), source.Status);
+    }
+
+    /// <summary>The one of two statuses a parcel has gone further to (<see cref="Rank"/>); the first on a tie.</summary>
+    private static TrackedOrderStatus Further(TrackedOrderStatus status, TrackedOrderStatus other) =>
+        Rank(other) > Rank(status) ? other : status;
+
+    /// <summary>How far a parcel has gone. A cancel is no step on that road: it is decided before a rank is asked.</summary>
+    private static int Rank(TrackedOrderStatus status) =>
+        status switch
+        {
+            TrackedOrderStatus.Shipped => 1,
+            TrackedOrderStatus.Delivered => 2,
+            TrackedOrderStatus.Returned => 3,
+            _ => 0,
+        };
+
+    /// <summary>All the web shop owns, as it has it now — an unmarked web order's, and a new one's.</summary>
     private void TakeChannel(ChannelOrder source)
     {
         ExternalOrderNumber = OrderText.Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
@@ -567,6 +749,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         CustomerNote = OrderText.Clean(source.CustomerNote, NoteMaxLength);
         SetShipment(source.Shipment);
         Status = source.Status;
+        ChannelStatus = source.Status;
         CancelledAt = source.CancelledAt;
         ChannelChangedAt = source.ChangedAt;
 
@@ -598,12 +781,16 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     private List<string> ChangedSince((string Part, string Value)[] before) =>
         [.. Parts().Where((part, i) => part.Value != before[i].Value).Select(part => part.Part)];
 
-    /// <summary>A shop's edit, as one step naming what it touched; none when it touched nothing.</summary>
-    private void RecordEdit((string Part, string Value)[] before, DateTimeOffset now)
+    /// <summary>
+    /// A shop's edit, as one step naming what it touched; none when it touched nothing. Says whether it touched anything.
+    /// </summary>
+    private bool RecordEdit((string Part, string Value)[] before, DateTimeOffset now)
     {
         var changed = ChangedSince(before);
-        if (changed.Count > 0)
-            Record(TrackedOrderEventKind.Edited, string.Join(',', changed), now);
+        if (changed.Count == 0)
+            return false;
+        Record(TrackedOrderEventKind.Edited, string.Join(',', changed), now);
+        return true;
     }
 
     /// <summary>What the shop decides about an order — the same on a web order and a typed one.</summary>

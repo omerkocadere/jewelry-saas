@@ -4,12 +4,14 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>A piece of an order typed in the panel.</summary>
-/// <param name="Id">The line this one replaces when an order is edited — it keeps its production stage. Null for a new one.</param>
+/// <param name="Id">
+/// The line this one replaces when an order is edited — it keeps its production stage, and on a web order the web shop's
+/// own line id. Null for a new one.
+/// </param>
 /// <param name="CatalogProductId">
 /// The catalogue product — every piece is one of the web shop's products. Null only for a piece of the order being
-/// edited that the catalogue never knew (a web order's, copied by a resend): it stays the product it is.
+/// edited that the catalogue never knew (a web order's, or one copied by a resend): it stays the product it is.
 /// </param>
-/// <param name="MarkUpdated">"Güncellendi" switched on for this piece as an order is edited; ignored on a new order.</param>
 public sealed record TrackedOrderLineRequest(
     int? Id,
     int? CatalogProductId,
@@ -22,8 +24,7 @@ public sealed record TrackedOrderLineRequest(
     string? Plating,
     string? StoneStyle,
     string? DesignTemplate,
-    bool FontByImage,
-    bool MarkUpdated = false
+    bool FontByImage
 );
 
 /// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>

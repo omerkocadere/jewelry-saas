@@ -7,6 +7,7 @@
  */
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
+import type { OrderLinkDto } from './orderLinkDto';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { TrackedOrderLineDto } from './trackedOrderLineDto';
@@ -49,4 +50,7 @@ export interface TrackedOrderListItemDto {
   customerKey: string;
   /** @nullable */
   customerId: number | null;
+  /** @nullable */
+  markedUpdatedAt: string | null;
+  duplicates: OrderLinkDto[];
 }

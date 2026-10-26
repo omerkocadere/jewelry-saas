@@ -35,10 +35,13 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with a piece no stage has been given yet.</summary>
     bool? WithoutStage { get; }
 
-    /// <summary>"Güncellenenler": orders with a piece the shop marked updated.</summary>
+    /// <summary>"Güncellenenler": orders the shop marked "Güncellendi" — a mark of the order, not of a piece.</summary>
     bool? UpdatedOnly { get; }
 
     bool? UrgentOnly { get; }
+
+    /// <summary>"Mükerrerler": orders offered as a possible duplicate of another (<see cref="OrderDuplicates"/>).</summary>
+    bool? DuplicatesOnly { get; }
 
     /// <summary>
     /// The parcel's province, as the place list names it (<c>turkey-places.json</c>) — both channels store it that way.
@@ -93,11 +96,16 @@ internal static class TrackedOrderFilterExtensions
     /// <para><b>The letters are looked for on the piece the filters chose.</b> With "Bileklik" picked, "NKC" written on
     /// the order's Kolye does not bring the order: the shop asked for the bracelet with those letters.</para>
     /// </remarks>
+    /// <param name="duplicateIds">
+    /// With "Mükerrerler" on, the orders that may duplicate another, read first (<see cref="OrderDuplicates.FlaggedIdsAsync"/>);
+    /// null with it off.
+    /// </param>
     public static IQueryable<TrackedOrder> Filter(
         this IQueryable<TrackedOrder> orders,
         ITrackedOrderFilter filter,
         IApplicationDbContext context,
-        DateOnly today
+        DateOnly today,
+        IReadOnlyCollection<int>? duplicateIds
     )
     {
         var term = OrderSearchText.Compact(filter.SearchTerm);
@@ -114,6 +122,9 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.Kind, o => o.Kind == filter.Kind!.Value)
             .WhereIf(filter.NarrowsThePiece(), o => o.Lines.AsQueryable().Any(piece))
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
+            .WhereIf(filter.UpdatedOnly == true, o => o.MarkedUpdatedAt != null)
+            // Not the collection overload: it reads an empty set as no filter, and a shop with no duplicates shows none.
+            .WhereIf(duplicateIds is not null, o => duplicateIds!.Contains(o.Id))
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
@@ -168,8 +179,7 @@ internal static class TrackedOrderFilterExtensions
         || filter.Fulfilment is not null
         || filter.ProductId is not null
         || filter.StageId is not null
-        || filter.WithoutStage == true
-        || filter.UpdatedOnly == true;
+        || filter.WithoutStage == true;
 
     /// <summary>
     /// A piece answering every piece filter at once. Each test stands aside when its filter is not set: the parameters
@@ -187,7 +197,6 @@ internal static class TrackedOrderFilterExtensions
         var productId = filter.ProductId;
         var stageId = filter.StageId;
         var withoutStage = filter.WithoutStage == true;
-        var updatedOnly = filter.UpdatedOnly == true;
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
@@ -198,7 +207,6 @@ internal static class TrackedOrderFilterExtensions
             && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
             && (productId == null || l.CatalogProductId == productId)
             && (stageId == null || l.ProductionStageId == stageId)
-            && (!withoutStage || l.ProductionStageId == null)
-            && (!updatedOnly || l.MarkedUpdatedAt != null);
+            && (!withoutStage || l.ProductionStageId == null);
     }
 }

@@ -1,4 +1,13 @@
-import { Component, inject, input, linkedSignal, model, output, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  untracked,
+} from '@angular/core';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -11,10 +20,22 @@ import { startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { Textarea } from 'primeng/textarea';
 import { DatePresets } from '../date-presets';
 
 const text = (value: string): string | null => value.trim() || null;
+
+/** A parcel as the server compares it: trimmed text, and each day as the shop's day. */
+interface ParcelDays {
+  carrier: string | null;
+  trackingNumber: string | null;
+  shippedOn: string | null;
+  deliveredOn: string | null;
+  returnedOn: string | null;
+}
+
+const dayOf = (at: string | null): string | null => (at ? shopDayOf(at) : null);
 
 /** The shop called the customer: what was said, and when to call again. */
 @Component({
@@ -109,10 +130,14 @@ export class OrderCallDialog {
   });
 }
 
-/** The parcel of an order typed in the panel, as the shop handed it to the carrier. */
+/**
+ * The parcel of an order, as the shop handed it to the carrier — either channel. On a web order not yet marked, a save
+ * that changes the parcel marks it "Güncellendi" (the server does), and the dialog says so before, once something
+ * differs from what the order holds.
+ */
 @Component({
   selector: 'app-order-shipment-dialog',
-  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, InputText, SIGNAL_FORM],
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, InputText, Message, SIGNAL_FORM],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -212,6 +237,12 @@ export class OrderCallDialog {
           />
         </div>
         <app-field-error [field]="shipmentForm" />
+        <!-- Right above the save: the standard footer has no room under its button. -->
+        @if (warnsOfMark()) {
+          <p-message severity="warn" size="small">{{
+            t('orderTracking.web.marksOnSave')
+          }}</p-message>
+        }
       </form>
     </app-dialog>
   `,
@@ -235,7 +266,9 @@ export class OrderShipmentDialog {
     computation: () => {
       const order = untracked(this.order);
       return {
-        carrier: order.carrier ?? 'DHL eCommerce',
+        // The shop ships its own orders by DHL: a typed order opens with it. A web order opens with its own carrier or
+        // none — a prefilled one would differ from what it holds, and its save would mark it.
+        carrier: order.carrier ?? (order.isManual ? 'DHL eCommerce' : ''),
         trackingNumber: order.order.trackingNumber ?? '',
         // Each day was stored as the shop's midnight: the shop's day, not the reader's clock's.
         shippedOn: order.shippedAt ? parseDay(shopDayOf(order.shippedAt)) : (null as Date | null),
@@ -247,6 +280,31 @@ export class OrderShipmentDialog {
           : (null as Date | null),
       };
     },
+  });
+
+  /**
+   * The save is about to mark a web order that was not marked: the parcel as it would be sent differs from the one the
+   * order holds — compared as the server does, so a box typed back to what it was, or a space, says nothing.
+   */
+  protected readonly warnsOfMark = computed(() => {
+    const order = this.order();
+    if (order.isManual || order.order.markedUpdatedAt) return false;
+    const d = this.draft();
+    const sent: ParcelDays = {
+      carrier: text(d.carrier),
+      trackingNumber: text(d.trackingNumber),
+      shippedOn: formatDay(d.shippedOn) ?? null,
+      deliveredOn: formatDay(d.deliveredOn) ?? null,
+      returnedOn: formatDay(d.returnedOn) ?? null,
+    };
+    const held: ParcelDays = {
+      carrier: order.carrier,
+      trackingNumber: order.order.trackingNumber,
+      shippedOn: dayOf(order.shippedAt),
+      deliveredOn: dayOf(order.deliveredAt),
+      returnedOn: dayOf(order.returnedAt),
+    };
+    return (Object.keys(sent) as (keyof ParcelDays)[]).some((key) => sent[key] !== held[key]);
   });
 
   protected readonly shipmentForm = form(

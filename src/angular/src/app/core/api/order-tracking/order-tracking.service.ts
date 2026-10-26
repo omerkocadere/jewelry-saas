@@ -18,11 +18,13 @@ import type {
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
+  DismissTrackedOrderDuplicateCommand,
   ExportTrackedOrdersParams,
   GetCustomerHistoryParams,
   GetOrderCatalogParams,
   GetOrderCustomersParams,
   GetTrackedOrdersParams,
+  MarkTrackedOrderUpdatedCommand,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
   PaginatedListOfOrderCustomerDto,
@@ -331,7 +333,9 @@ export class OrderTrackingService {
     });
   }
   /**
-   * @summary Change an order typed in the panel
+   * Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
+   * "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+   * @summary Change an order
    */
   updateTrackedOrder<TData = void>(
     id: number,
@@ -561,8 +565,8 @@ export class OrderTrackingService {
     });
   }
   /**
-   * How the customer pays and whether the money is in. A web order's payment is the web shop's.
-   * @summary Change a WhatsApp order's payment
+   * How the customer pays and whether the money is in. On a web order a change marks it "Güncellendi".
+   * @summary Change an order's payment
    */
   updateTrackedOrderPayment<TData = void>(
     id: number,
@@ -609,6 +613,118 @@ export class OrderTrackingService {
     return this.http.put<TData>(
       `/api/order-tracking/orders/${id}/payment`,
       updateTrackedOrderPaymentCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * A marked web order is the panel's: the next sync leaves it. Unmarked, the web shop owns it again and the next sync
+   * rewrites it. The mark is the order's, never a piece's.
+   * @summary Mark an order "Güncellendi", or take the mark off
+   */
+  markTrackedOrderUpdated<TData = void>(
+    id: number,
+    markTrackedOrderUpdatedCommand: MarkTrackedOrderUpdatedCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  markTrackedOrderUpdated<TData = void>(
+    id: number,
+    markTrackedOrderUpdatedCommand: MarkTrackedOrderUpdatedCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markTrackedOrderUpdated<TData = void>(
+    id: number,
+    markTrackedOrderUpdatedCommand: MarkTrackedOrderUpdatedCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markTrackedOrderUpdated<TData = void>(
+    id: number,
+    markTrackedOrderUpdatedCommand: MarkTrackedOrderUpdatedCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/marked-updated`,
+        markTrackedOrderUpdatedCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/marked-updated`,
+        markTrackedOrderUpdatedCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/orders/${id}/marked-updated`,
+      markTrackedOrderUpdatedCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * "Bu mükerrer değil": a dismissed order is no longer offered as a possible duplicate, nor makes another order one.
+   * Taken back, it is offered again. Either way a step of the order's history.
+   * @summary Dismiss an order's duplicate warning, or bring it back
+   */
+  dismissTrackedOrderDuplicate<TData = void>(
+    id: number,
+    dismissTrackedOrderDuplicateCommand: DismissTrackedOrderDuplicateCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  dismissTrackedOrderDuplicate<TData = void>(
+    id: number,
+    dismissTrackedOrderDuplicateCommand: DismissTrackedOrderDuplicateCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  dismissTrackedOrderDuplicate<TData = void>(
+    id: number,
+    dismissTrackedOrderDuplicateCommand: DismissTrackedOrderDuplicateCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  dismissTrackedOrderDuplicate<TData = void>(
+    id: number,
+    dismissTrackedOrderDuplicateCommand: DismissTrackedOrderDuplicateCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/duplicate-dismissed`,
+        dismissTrackedOrderDuplicateCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/duplicate-dismissed`,
+        dismissTrackedOrderDuplicateCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/orders/${id}/duplicate-dismissed`,
+      dismissTrackedOrderDuplicateCommand,
       {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
@@ -721,7 +837,7 @@ export class OrderTrackingService {
     );
   }
   /**
-   * @summary Record the parcel of an order typed in the panel
+   * @summary Record the parcel of an order
    */
   recordTrackedOrderShipment<TData = void>(
     id: number,
@@ -775,7 +891,7 @@ export class OrderTrackingService {
     );
   }
   /**
-   * @summary Cancel an order typed in the panel
+   * @summary Cancel an order
    */
   cancelTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   cancelTrackedOrder<TData = void>(

@@ -452,21 +452,6 @@
                           t('orderTracking.field.fontByImage')
                         }}</label>
                       </div>
-                      @if (orderId !== null) {
-                        <!-- "Güncellendi": switched on as the order is saved, the piece is marked — for good. -->
-                        <div class="flex items-center gap-2 text-sm">
-                          <p-toggleswitch
-                            [formField]="line.markUpdated"
-                            [inputId]="'ot-updated-' + i"
-                          />
-                          <label [for]="'ot-updated-' + i">
-                            {{ t('orderTracking.field.markUpdated') }}
-                            @if (line.markedUpdatedAt().value(); as at) {
-                              <span class="text-muted-color">· {{ at | date: 'dd.MM' }}</span>
-                            }
-                          </label>
-                        </div>
-                      }
                     </div>
                   </div>
                 </div>
@@ -490,26 +475,31 @@
                     [label]="t('orderTracking.field.quantity')"
                   />
                 </div>
-                <div
-                  class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
-                >
-                  <p-floatlabel variant="on">
-                    <p-inputnumber
-                      [inputId]="'ot-price-' + i"
-                      [formField]="line.unitPrice"
-                      mode="currency"
-                      currency="TRY"
-                      [locale]="locale"
-                      [min]="0"
-                      fluid
+                <!-- A web order's pieces keep the web shop's prices: its amount is typed whole, in the order card. -->
+                @if (!isWeb()) {
+                  <div
+                    class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
+                  >
+                    <p-floatlabel variant="on">
+                      <p-inputnumber
+                        [inputId]="'ot-price-' + i"
+                        [formField]="line.unitPrice"
+                        mode="currency"
+                        currency="TRY"
+                        [locale]="locale"
+                        [min]="0"
+                        fluid
+                      />
+                      <label [for]="'ot-price-' + i">{{
+                        t('orderTracking.field.unitPrice')
+                      }}</label>
+                    </p-floatlabel>
+                    <app-field-error
+                      [field]="line.unitPrice"
+                      [label]="t('orderTracking.field.unitPrice')"
                     />
-                    <label [for]="'ot-price-' + i">{{ t('orderTracking.field.unitPrice') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="line.unitPrice"
-                    [label]="t('orderTracking.field.unitPrice')"
-                  />
-                </div>
+                  </div>
+                }
 
                 <button
                   pButton
@@ -721,6 +711,27 @@
                   [label]="t('orderTracking.field.shippingFee')"
                 />
               </div>
+              @if (isWeb()) {
+                <!-- A web order's amount is the web shop's figure, set right here — never its pieces summed. -->
+                <div class="flex flex-col gap-1">
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      inputId="ot-amount"
+                      [formField]="orderForm.total"
+                      mode="currency"
+                      currency="TRY"
+                      [locale]="locale"
+                      [min]="0"
+                      fluid
+                    />
+                    <label for="ot-amount">{{ t('orderTracking.field.amount') }}</label>
+                  </p-floatlabel>
+                  <app-field-error
+                    [field]="orderForm.total"
+                    [label]="t('orderTracking.field.amount')"
+                  />
+                </div>
+              }
             </div>
             <div class="flex flex-col gap-1">
               <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
@@ -771,9 +782,35 @@
                 [label]="t('orderTracking.field.giftNote')"
               />
             </div>
-            <div class="flex items-center gap-2">
-              <p-toggleswitch [formField]="orderForm.isUrgent" inputId="ot-urgent-entry" />
-              <label for="ot-urgent-entry">{{ t('orderTracking.field.urgent') }}</label>
+            @if (customerNote(); as note) {
+              <!-- What the customer wrote in the web shop: theirs, shown and never edited. -->
+              <dl class="grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+                <dt class="text-muted-color">{{ t('orderTracking.field.customerNote') }}</dt>
+                <dd class="whitespace-pre-line">{{ note }}</dd>
+              </dl>
+            }
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <div class="flex items-center gap-2">
+                <p-toggleswitch [formField]="orderForm.isUrgent" inputId="ot-urgent-entry" />
+                <label for="ot-urgent-entry">{{ t('orderTracking.field.urgent') }}</label>
+              </div>
+              @if (orderId !== null) {
+                <!-- "Güncellendi": the order as it is now. A web order changed in what the web shop owns is marked
+                     by the save whatever the switch says, so it shows on and closed. -->
+                <div class="flex items-center gap-2">
+                  @if (markSwitch().locked) {
+                    <p-toggleswitch [formField]="markLocked" inputId="ot-mark-updated" />
+                  } @else {
+                    <p-toggleswitch [formField]="orderForm.markUpdated" inputId="ot-mark-updated" />
+                  }
+                  <label for="ot-mark-updated">
+                    {{ t('orderTracking.field.markUpdated') }}
+                    @if (markedUpdatedAt(); as at) {
+                      <span class="text-muted-color">{{ at | date: 'dd.MM' }}</span>
+                    }
+                  </label>
+                </div>
+              }
             </div>
 
             <!-- A rejected save that belongs to no single field. -->
@@ -794,7 +831,7 @@
             }
             <div class="flex items-center justify-between gap-3">
               <span class="font-semibold tabular-nums">
-                {{ t('orderTracking.field.total') }}:
+                {{ t(isWeb() ? 'orderTracking.field.amount' : 'orderTracking.field.total') }}:
                 {{ total() | currency: 'TRY' : 'symbol-narrow' }}
               </span>
               <button
@@ -810,6 +847,12 @@
                 {{ t('orderTracking.entry.save') }}
               </button>
             </div>
+            <!-- Said before the save, once something the web shop owns changed on an order not yet marked. -->
+            @if (warnsOfMark()) {
+              <p-message severity="warn" size="small" class="mt-2 w-full">{{
+                t('orderTracking.web.marksOnSave')
+              }}</p-message>
+            }
           </ng-template>
         </p-card>
       </div>

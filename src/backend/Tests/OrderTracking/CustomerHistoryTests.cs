@@ -413,7 +413,44 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         Assert.Null(items[502].CustomerId);
     }
 
-    private static TrackedOrder Web(int number, string externalId, string name, string phone) =>
+    /// <summary>
+    /// A web order cancelled in the panel keeps the web shop's count of the customer's orders: it has no WhatsApp record
+    /// whose orders the panel would count again.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AWebOrderCancelledInThePanel_KeepsTheWebShopsCount()
+    {
+        var shop = await ShopAsync();
+        int id;
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var web = Web(503, "ikas-3", "Ayşe Yılmaz", "+905320001122", customerOrderCount: 7);
+            db.TrackedOrders.Add(web);
+            await db.SaveChangesAsync();
+            id = web.Id;
+        }
+
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(id),
+                CancellationToken.None
+            );
+            Assert.True(cancelled.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
+        Assert.Equal((TrackedOrderStatus.Cancelled, 7), (order.Status, order.CustomerOrderCount));
+    }
+
+    private static TrackedOrder Web(
+        int number,
+        string externalId,
+        string name,
+        string phone,
+        int customerOrderCount = 1
+    ) =>
         TrackedOrder.Import(
             number,
             new ChannelOrder(
@@ -438,7 +475,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
                 OrderPaymentMethod.CashOnDelivery,
                 null,
                 null,
-                1,
+                customerOrderCount,
                 TrackedOrderStatus.Open,
                 new OrderShipment(null, null, null, null, null),
                 null,

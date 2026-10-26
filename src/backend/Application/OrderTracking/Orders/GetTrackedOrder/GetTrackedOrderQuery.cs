@@ -25,7 +25,13 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
         if (order is null)
             return Result.Failure<TrackedOrderDetailDto>(OrderTrackingErrors.OrderNotFound);
 
-        var read = await TrackedOrderReadModel.ForAsync(context, [order], timeProvider, cancellationToken);
+        var read = await TrackedOrderReadModel.ForAsync(
+            context,
+            [order],
+            timeProvider,
+            await OrderDuplicates.WindowAsync(context, cancellationToken),
+            cancellationToken
+        );
         // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
         var customerId = read.CustomerIdOf(order);
         var shopNote = customerId is { } id
@@ -57,6 +63,8 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             order.DeliveredAt,
             order.ReturnedAt,
             order.CancelledAt,
+            order.ChannelStatus,
+            order.DuplicateDismissedAt,
             [
                 .. order
                     .Calls.OrderByDescending(c => c.CalledAt)

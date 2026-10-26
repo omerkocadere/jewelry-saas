@@ -120,29 +120,35 @@
             @if (orders.visibleItems().length) {
               <ul class="border-surface rounded-border divide-surface divide-y border">
                 @for (order of orders.visibleItems(); track order.id) {
-                  <li>
+                  <!-- The row's tap is a button stretched under it, not one around it: the duplicate icon is a button
+                       of its own, and sits above. -->
+                  <li class="hover:bg-emphasis relative flex flex-col gap-1 px-3 py-2.5">
                     <button
                       type="button"
-                      class="hover:bg-emphasis flex w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
+                      class="focus-visible:ring-primary-500 absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
                       (click)="orderOpened.emit(order.id)"
                     >
-                      <span class="flex items-baseline gap-2">
-                        <span class="font-medium tabular-nums">#{{ order.number }}</span>
-                        <span class="text-muted-color text-sm tabular-nums">{{
-                          order.orderedAt | date: 'dd.MM.yyyy'
-                        }}</span>
-                        <span class="ms-auto tabular-nums">{{
-                          order.total | currency: 'TRY' : 'symbol-narrow'
-                        }}</span>
-                      </span>
-                      <span class="flex min-w-0 items-center gap-2 text-sm">
-                        <p-tag
-                          [value]="t('orderTracking.status.' + order.status)"
-                          [severity]="statusSeverity(order.status)"
-                        />
-                        <span class="text-muted-color truncate">{{ pieces(order) }}</span>
-                      </span>
+                      <span class="sr-only">#{{ order.number }} {{ t('common.viewDetails') }}</span>
                     </button>
+                    <span class="flex items-baseline gap-2">
+                      <span class="font-medium tabular-nums">#{{ order.number }}</span>
+                      @if (order.duplicates.length) {
+                        <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
+                      }
+                      <span class="text-muted-color text-sm tabular-nums">{{
+                        order.orderedAt | date: 'dd.MM.yyyy'
+                      }}</span>
+                      <span class="ms-auto tabular-nums">{{
+                        order.total | currency: 'TRY' : 'symbol-narrow'
+                      }}</span>
+                    </span>
+                    <span class="flex min-w-0 items-center gap-2 text-sm">
+                      <p-tag
+                        [value]="t('orderTracking.status.' + order.status)"
+                        [severity]="statusSeverity(order.status)"
+                      />
+                      <span class="text-muted-color truncate">{{ pieces(order) }}</span>
+                    </span>
                   </li>
                 }
               </ul>
@@ -189,7 +195,7 @@
                 </tr>
               </ng-template>
               <ng-template #body let-order>
-                <tr class="cursor-pointer" (click)="orderOpened.emit(order.id)">
+                <tr class="cursor-pointer" (click)="openOrder($event, order.id)">
                   <td class="whitespace-nowrap">
                     <button
                       type="button"
@@ -199,6 +205,9 @@
                       #{{ order.number }}
                       <span class="sr-only">{{ t('common.viewDetails') }}</span>
                     </button>
+                    @if (order.duplicates.length) {
+                      <app-duplicate-icon [duplicates]="order.duplicates" />
+                    }
                   </td>
                   <td class="whitespace-nowrap tabular-nums">
                     {{ order.orderedAt | date: 'dd.MM.yyyy' }}

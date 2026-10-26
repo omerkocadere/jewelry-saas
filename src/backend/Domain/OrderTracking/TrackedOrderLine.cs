@@ -23,7 +23,6 @@ public sealed record LineAttributes(
 );
 
 /// <summary>A line as it arrives — typed in the panel, or read from the web shop.</summary>
-/// <param name="MarkUpdated">The shop says this piece changed — "Güncellendi", on an edit; a mark once set stays.</param>
 public sealed record OrderLineDraft(
     int? CatalogProductId,
     string? ExternalProductId,
@@ -34,8 +33,7 @@ public sealed record OrderLineDraft(
     LineAttributes Attributes,
     bool FontByImage = false,
     string? ExternalLineId = null,
-    IReadOnlyList<LineOption>? ExtraOptions = null,
-    bool MarkUpdated = false
+    IReadOnlyList<LineOption>? ExtraOptions = null
 );
 
 /// <summary>One piece of an order: which product, how many, and what to write on it.</summary>
@@ -89,12 +87,6 @@ public sealed class TrackedOrderLine : BaseEntity<int>
     public bool FontByImage { get; private set; }
 
     public int? ProductionStageId { get; private set; }
-
-    /// <summary>
-    /// When the shop said this piece changed after the order was taken — "Güncellendi". Never cleared: the workshop sees
-    /// that the piece is not as first written.
-    /// </summary>
-    public DateTimeOffset? MarkedUpdatedAt { get; private set; }
 
     /// <summary>When the piece entered its stage — "P18" is the punta of the 18th. Null with no stage.</summary>
     public DateTimeOffset? StageSetAt { get; private set; }
@@ -165,15 +157,6 @@ public sealed class TrackedOrderLine : BaseEntity<int>
             ExternalLineId: null,
             line.ExtraOptions
         );
-
-    /// <summary>Marks the piece updated; true only the first time — a mark once set stays as it was.</summary>
-    internal bool MarkUpdated(DateTimeOffset now)
-    {
-        if (MarkedUpdatedAt is not null)
-            return false;
-        MarkedUpdatedAt = now;
-        return true;
-    }
 
     internal void SetStage(int? stageId, DateTimeOffset now)
     {

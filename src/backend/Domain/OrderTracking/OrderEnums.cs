@@ -129,6 +129,21 @@ public enum TrackedOrderEventKind
     Called = 6,
     ChannelUpdated = 7,
 
-    /// <summary>The shop marked a piece "Güncellendi" — the detail names the piece.</summary>
+    /// <summary>
+    /// The shop marked a piece "Güncellendi" — the detail names the piece. No longer written (the mark is the order's,
+    /// <see cref="OrderMarkedUpdated"/>); kept because the history rows already written read it.
+    /// </summary>
     PieceMarkedUpdated = 8,
+
+    /// <summary>"Güncellendi" switched on for the order — by the shop, or by its first edit of a web order.</summary>
+    OrderMarkedUpdated = 9,
+
+    /// <summary>"Güncellendi" switched off: the order is no longer marked.</summary>
+    OrderUnmarkedUpdated = 10,
+
+    /// <summary>"Bu mükerrer değil": the shop said the order is no duplicate, and it is no longer offered as one.</summary>
+    DuplicateDismissed = 11,
+
+    /// <summary>"Mükerrer uyarısını geri getir": the dismissal taken back, the order offered as a duplicate again.</summary>
+    DuplicateRestored = 12,
 }

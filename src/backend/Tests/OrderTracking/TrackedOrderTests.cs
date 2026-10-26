@@ -27,13 +27,15 @@ public class TrackedOrderTests
         TrackedOrderStatus status = TrackedOrderStatus.Open,
         string? tracking = null,
         OrderLineDraft[]? lines = null,
-        DateTimeOffset? changedAt = null
+        DateTimeOffset? changedAt = null,
+        OrderShipment? shipment = null,
+        string address = "Gül sk. 3"
     ) =>
         new(
             "o-1",
             "1001",
             Now.AddDays(-2),
-            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
+            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", address),
             lines is { Length: > 0 } ? lines : [Draft("l-1")],
             0m,
             1859m,
@@ -42,7 +44,7 @@ public class TrackedOrderTests
             null,
             1,
             status,
-            new OrderShipment(tracking is null ? null : "DHL eCommerce", tracking, null, null, null),
+            shipment ?? new OrderShipment(tracking is null ? null : "DHL eCommerce", tracking, null, null, null),
             null,
             changedAt
         );
@@ -56,6 +58,39 @@ public class TrackedOrderTests
             line.Id = id++;
         return order;
     }
+
+    /// <summary>A web order the shop has marked "Güncellendi" — the panel's from then on.</summary>
+    private static TrackedOrder Marked()
+    {
+        var order = Imported();
+        order.SetMarkedUpdated(true, Now);
+        return order;
+    }
+
+    /// <summary>
+    /// The "Güncelle" form saved on <see cref="Imported"/>'s order — its own values unless one is given, so a call with no
+    /// arguments but the order changes nothing.
+    /// </summary>
+    private static Result EditWeb(
+        TrackedOrder order,
+        string address = "Gül sk. 3",
+        decimal? total = null,
+        bool markUpdated = false
+    ) =>
+        order.Edit(
+            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", address),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.CardOnDelivery,
+            0m,
+            null,
+            [Draft("l-1")],
+            [1],
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total,
+            markUpdated
+        );
 
     /// <summary>
     /// The web shop's same version, filed anew by the shop (a variant type moved to another column): the piece takes the
@@ -173,7 +208,7 @@ public class TrackedOrderTests
     {
         var order = Typed();
 
-        order.EditManual(
+        order.Edit(
             new OrderCustomer("Naz Çalışkan", "05000000000", "İstanbul", "Başakşehir", "Gül sk. 3"),
             new OrderTerms(null, false, null, null),
             OrderPaymentMethod.CardOnDelivery,
@@ -181,7 +216,11 @@ public class TrackedOrderTests
             null,
             [Draft("l-1")],
             [1],
-            Now
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total: null,
+            markUpdated: false
         );
 
         var step = order.Events.Last();
@@ -196,7 +235,7 @@ public class TrackedOrderTests
         var order = Typed();
         var steps = order.Events.Count;
 
-        order.EditManual(
+        order.Edit(
             new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
             new OrderTerms(null, false, null, null),
             OrderPaymentMethod.CardOnDelivery,
@@ -204,7 +243,11 @@ public class TrackedOrderTests
             null,
             [Draft("l-1")],
             [1],
-            Now
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total: null,
+            markUpdated: false
         );
 
         Assert.Equal(steps, order.Events.Count);
@@ -306,11 +349,10 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// "Havale bekleniyor", then "geldi": a WhatsApp order's payment changes in one step; saying it again changes
-    /// nothing; a web order's payment is the web shop's.
+    /// "Havale bekleniyor", then "geldi": an order's payment changes in one step; saying it again changes nothing.
     /// </summary>
     [Fact]
-    public void APaymentChange_IsOneStep_AndAWebOrderRefusesIt()
+    public void APaymentChange_IsOneStep()
     {
         var order = Typed();
         var steps = order.Events.Count;
@@ -326,11 +368,6 @@ public class TrackedOrderTests
         // "Geldi": the money came, the method did not change — the step says so.
         order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now);
         Assert.Equal("PaymentStatus", order.Events.Last().Detail);
-
-        Assert.Equal(
-            OrderTrackingErrors.ChannelOwned,
-            Imported().ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now).Error
-        );
     }
 
     /// <summary>The latest call decides whether the customer is to be called again: a later call without a day ends it.</summary>
@@ -441,24 +478,437 @@ public class TrackedOrderTests
         Assert.Equal(["l-2"], order.Lines.Select(l => l.ExternalLineId));
     }
 
+    /// <summary>
+    /// A web order edited in the form: what the shop typed is kept, the total as the shop gave it — a web order's is
+    /// the web shop's figure, never its pieces summed — and the change marks it, the switch notwithstanding.
+    /// </summary>
     [Fact]
-    public void AWebOrdersCustomerAndPieces_AreTheWebShops()
+    public void AWebOrderEditedInTheForm_IsMarked_AndTakesTheTotalAsGiven()
     {
         var order = Imported();
 
-        var edited = order.EditManual(
-            new OrderCustomer("Başkası", "05000000000", "Ankara", "Çankaya", "x"),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [Draft("l-1")],
-            [1],
+        var edited = EditWeb(order, address: "Yeni adres", total: 1376.55m, markUpdated: false);
+
+        Assert.True(edited.IsSuccess);
+        Assert.Equal(1376.55m, order.Total);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+        Assert.Equal("Yeni adres", order.AddressLine);
+        Assert.Equal(
+            [
+                (TrackedOrderEventKind.Edited, "Address,Amount"),
+                (TrackedOrderEventKind.OrderMarkedUpdated, (string?)null),
+            ],
+            order.Events.Skip(1).Select(e => (e.Kind, e.Detail))
+        );
+    }
+
+    /// <summary>A web order's total left out of the form stays what it was.</summary>
+    [Fact]
+    public void AWebOrderEditedWithNoTotal_KeepsItsTotal()
+    {
+        var order = Imported();
+
+        EditWeb(order, address: "Yeni adres", total: null);
+
+        Assert.Equal(1859m, order.Total);
+    }
+
+    /// <summary>
+    /// Saving a marked web order as it is, with the switch off, hands it back to ikas: the next sync rewrites it again.
+    /// </summary>
+    [Fact]
+    public void AWebOrderSavedWithNoChange_AndTheSwitchOff_IsHandedBackToIkas()
+    {
+        var order = Marked();
+
+        Assert.True(EditWeb(order, markUpdated: false).IsSuccess);
+
+        Assert.Null(order.MarkedUpdatedAt);
+        Assert.Equal(TrackedOrderEventKind.OrderUnmarkedUpdated, order.Events.Last().Kind);
+    }
+
+    /// <summary>
+    /// A save that changes a marked web order cannot unmark it: the next sync would silently take the change back.
+    /// </summary>
+    [Fact]
+    public void AWebOrderChangedBySave_StaysMarked_WhateverTheSwitch()
+    {
+        var order = Marked();
+
+        EditWeb(order, address: "Yeni adres", markUpdated: false);
+
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+    }
+
+    /// <summary>A WhatsApp order is the panel's whole: its mark is only what the switch says.</summary>
+    [Fact]
+    public void AWhatsAppOrdersEdit_MarksOnlyByTheSwitch()
+    {
+        var order = Typed();
+        Result Save(string address, bool markUpdated) =>
+            order.Edit(
+                new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", address),
+                new OrderTerms(null, false, null, null),
+                OrderPaymentMethod.CardOnDelivery,
+                50m,
+                null,
+                [Draft("l-1")],
+                [1],
+                Now,
+                paymentStatus: null,
+                orderedAt: null,
+                total: 1m, // ignored: a WhatsApp order's total is its pieces and shipping
+                markUpdated
+            );
+
+        Assert.True(Save("Yeni adres", markUpdated: false).IsSuccess);
+        Assert.Null(order.MarkedUpdatedAt);
+        Assert.Equal(1859m + 50m, order.Total);
+
+        Save("Yeni adres", markUpdated: true);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+
+        Save("Başka adres", markUpdated: false);
+        Assert.Null(order.MarkedUpdatedAt);
+    }
+
+    /// <summary>
+    /// The drawer's payment boxes and the "Kargo bilgisi" dialog open to a web order, and a change there marks it; a
+    /// WhatsApp order is not marked by them, and a save that changes nothing marks nothing.
+    /// </summary>
+    [Fact]
+    public void APaymentOrParcelChangedByHand_MarksAWebOrder_NotAWhatsAppOne()
+    {
+        var paid = Imported();
+        Assert.True(paid.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now).IsSuccess);
+        Assert.Equal(Now, paid.MarkedUpdatedAt);
+
+        var typed = Typed();
+        typed.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now);
+        Assert.Null(typed.MarkedUpdatedAt);
+
+        var same = Imported();
+        Assert.True(same.ChangePayment(OrderPaymentMethod.CardOnDelivery, null, Now).IsSuccess);
+        Assert.Null(same.MarkedUpdatedAt);
+
+        var shipped = Imported();
+        Assert.True(shipped.RecordShipment(new OrderShipment("Aras", "123", null, Now, null), Now).IsSuccess);
+        Assert.Equal(Now, shipped.MarkedUpdatedAt);
+        Assert.Equal(TrackedOrderStatus.Shipped, shipped.Status);
+
+        var unshipped = Imported();
+        Assert.True(unshipped.RecordShipment(new OrderShipment(null, null, null, null, null), Now).IsSuccess);
+        Assert.Null(unshipped.MarkedUpdatedAt);
+    }
+
+    /// <summary>
+    /// ikas no longer rewrites a marked web order — the address the shop typed stays — but a parcel field the panel left
+    /// empty is filled; one the panel holds is never replaced.
+    /// </summary>
+    [Fact]
+    public void AMarkedWebOrder_KeepsThePanelsData_AndTakesOnlyAnEmptyParcelField()
+    {
+        var order = Imported();
+        EditWeb(order, address: "Yeni adres", total: 1500m);
+
+        var changed = order.ApplyChannel(
+            Channel(
+                address: "Eski adres",
+                shipment: new OrderShipment("Yurtiçi", "999", "link", Now, null),
+                changedAt: Now
+            ) with
+            {
+                Total = 1859m,
+            },
             Now
         );
 
-        Assert.Equal(OrderTrackingErrors.ChannelOwned, edited.Error);
-        Assert.Equal(OrderTrackingErrors.ChannelOwned, order.Cancel(Now).Error);
+        Assert.True(changed);
+        Assert.Equal("Yeni adres", order.AddressLine);
+        Assert.Equal(1500m, order.Total);
+        Assert.Equal("999", order.TrackingNumber);
+        Assert.Equal("Yurtiçi", order.Carrier);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+        Assert.Equal(
+            (TrackedOrderEventKind.ShipmentUpdated, "Shipped"),
+            (order.Events.Last().Kind, order.Events.Last().Detail)
+        );
+
+        var typedParcel = Imported();
+        typedParcel.RecordShipment(new OrderShipment("Aras", "123", null, null, null), Now);
+        typedParcel.ApplyChannel(
+            Channel(shipment: new OrderShipment("Yurtiçi", "999", "link", Now, null), changedAt: Now),
+            Now
+        );
+
+        Assert.Equal("Aras", typedParcel.Carrier);
+        Assert.Equal("123", typedParcel.TrackingNumber);
+        Assert.Null(typedParcel.TrackingLink); // ikas's link follows ikas's parcel, not the one the shop typed
+        Assert.Equal(Now, typedParcel.ShippedAt);
+    }
+
+    /// <summary>
+    /// ikas's tracking link fills a marked order's empty one only when it follows the parcel the panel holds: the same
+    /// tracking number, or none yet.
+    /// </summary>
+    [Fact]
+    public void AMarkedWebOrder_TakesIkasLink_OnlyForTheSameParcel()
+    {
+        var same = Imported();
+        same.RecordShipment(new OrderShipment("Aras", "123", null, null, null), Now);
+        same.ApplyChannel(Channel(shipment: new OrderShipment(null, "123", "link", null, null), changedAt: Now), Now);
+        Assert.Equal("link", same.TrackingLink);
+
+        var none = Marked();
+        none.ApplyChannel(Channel(shipment: new OrderShipment(null, "999", "link", null, null), changedAt: Now), Now);
+        Assert.Equal(("999", "link"), (none.TrackingNumber, none.TrackingLink));
+    }
+
+    /// <summary>
+    /// ikas's facts about the order the shop never edits — its number in the web shop, the customer's order count — stay
+    /// current on a marked order.
+    /// </summary>
+    [Fact]
+    public void AMarkedWebOrder_StillTakesIkasNumberAndCount()
+    {
+        var order = Marked();
+
+        Assert.True(
+            order.ApplyChannel(
+                Channel(changedAt: Now, address: "ikas adres") with
+                {
+                    ExternalOrderNumber = "1002",
+                    CustomerOrderCount = 7,
+                },
+                Now
+            )
+        );
+
+        Assert.Equal(("1002", 7), (order.ExternalOrderNumber, order.CustomerOrderCount));
+        Assert.Equal("Gül sk. 3", order.AddressLine);
+        Assert.Equal("Order,Count", order.Events.Last().Detail);
+    }
+
+    /// <summary>
+    /// "Kargo bilgisi" saved as it was on a web order changes nothing: ikas's status, which may have no day behind it
+    /// ("Delivered" with no delivery day), stays, and the order is not marked.
+    /// </summary>
+    [Fact]
+    public void AParcelSavedUnchanged_OnAWebOrder_KeepsIkasStatus_AndMarksNothing()
+    {
+        var order = TrackedOrder.Import(
+            1,
+            Channel(TrackedOrderStatus.Delivered, shipment: new OrderShipment("DHL", "123", "link", null, null)),
+            Now
+        );
+        var steps = order.Events.Count;
+
+        Assert.True(order.RecordShipment(new OrderShipment("DHL", "123", "link", null, null), Now).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Equal("link", order.TrackingLink);
+        Assert.Null(order.MarkedUpdatedAt);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>
+    /// A status ikas reports with no day behind it is a floor for the shop's parcel edits: a carrier set right keeps a
+    /// dateless "Delivered", and a later day still moves the order on.
+    /// </summary>
+    [Fact]
+    public void AParcelChangedOnADatelessIkasStatus_KeepsThatStatus()
+    {
+        var order = TrackedOrder.Import(
+            1,
+            Channel(TrackedOrderStatus.Delivered, shipment: new OrderShipment("DHL", "123", null, null, null)),
+            Now
+        );
+
+        Assert.True(order.RecordShipment(new OrderShipment("Aras", "123", null, null, null), Now).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+
+        order.RecordShipment(new OrderShipment("Aras", "123", null, null, null, Now.AddDays(2)), Now);
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+    }
+
+    /// <summary>
+    /// A tracking number of spaces is stored as none, so it ships nothing: typed in "Kargo bilgisi" beside a carrier, or
+    /// reported by ikas for a marked order with no number of its own.
+    /// </summary>
+    [Fact]
+    public void ABlankTrackingNumber_ShipsNothing()
+    {
+        var typed = Typed();
+        Assert.True(typed.RecordShipment(new OrderShipment("Aras", "   ", null, null, null), Now).IsSuccess);
+        Assert.Equal((null, TrackedOrderStatus.Open), (typed.TrackingNumber, typed.Status));
+
+        var marked = Marked();
+        marked.ApplyChannel(Channel(shipment: new OrderShipment("DHL", "  ", null, null, null), changedAt: Now), Now);
+        Assert.Equal((null, TrackedOrderStatus.Open), (marked.TrackingNumber, marked.Status));
+    }
+
+    /// <summary>
+    /// The shop's terms — urgency, ship-after day, its notes — saved in the form mark nothing, as in the drawer: the sync
+    /// never touches them. The edit is still a step, and the save reads the switch as on any save that changes nothing the
+    /// web shop owns: the form opens on the order's own mark, so the mark held stays, and one turned off is cleared.
+    /// </summary>
+    [Fact]
+    public void AWebOrdersTermsSavedInTheForm_MarkNothing_AndReadTheSwitch()
+    {
+        Result SaveUrgent(TrackedOrder order, bool markUpdated) =>
+            order.Edit(
+                new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
+                new OrderTerms(null, true, null, null),
+                OrderPaymentMethod.CardOnDelivery,
+                0m,
+                null,
+                [Draft("l-1")],
+                [1],
+                Now.AddHours(1),
+                paymentStatus: null,
+                orderedAt: null,
+                total: null,
+                markUpdated: markUpdated
+            );
+
+        var unmarked = Imported();
+        Assert.True(SaveUrgent(unmarked, markUpdated: false).IsSuccess);
+        Assert.Null(unmarked.MarkedUpdatedAt);
+        Assert.Equal(
+            (TrackedOrderEventKind.Edited, "Urgent"),
+            (unmarked.Events.Last().Kind, unmarked.Events.Last().Detail)
+        );
+
+        var kept = Marked();
+        Assert.True(SaveUrgent(kept, markUpdated: true).IsSuccess);
+        Assert.Equal(Now, kept.MarkedUpdatedAt);
+
+        var handedBack = Marked();
+        Assert.True(SaveUrgent(handedBack, markUpdated: false).IsSuccess);
+        Assert.Null(handedBack.MarkedUpdatedAt);
+    }
+
+    /// <summary>
+    /// A marked web order's status follows ikas forward — a return reaches it as a status, never as a day — and never back;
+    /// ikas's cancel is the customer's and cancels it.
+    /// </summary>
+    [Fact]
+    public void AMarkedWebOrder_FollowsIkasForwardToReturned_AndIkasCancelCancelsIt()
+    {
+        var returned = Marked();
+        returned.ApplyChannel(
+            Channel(
+                TrackedOrderStatus.Returned,
+                shipment: new OrderShipment("DHL", "1", null, Now, null),
+                changedAt: Now
+            ),
+            Now
+        );
+        Assert.Equal(TrackedOrderStatus.Returned, returned.Status);
+
+        var delivered = Marked();
+        delivered.RecordShipment(new OrderShipment("DHL", "1", null, Now, Now.AddDays(1)), Now);
+        delivered.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: Now), Now);
+        Assert.Equal(TrackedOrderStatus.Delivered, delivered.Status);
+
+        var cancelled = Marked();
+        var later = Now.AddHours(1);
+        Assert.True(cancelled.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later), later));
+        Assert.Equal(TrackedOrderStatus.Cancelled, cancelled.Status);
+        Assert.Equal(later, cancelled.CancelledAt);
+        Assert.Equal(
+            (TrackedOrderEventKind.ShipmentUpdated, "Cancelled"),
+            (cancelled.Events.Last().Kind, cancelled.Events.Last().Detail)
+        );
+    }
+
+    /// <summary>A web order cancelled in the panel needs no mark: ikas never reopens it, and its own status is kept apart.</summary>
+    [Fact]
+    public void AWebOrderCancelledInThePanel_StaysCancelled_UnmarkedOrNot()
+    {
+        var order = Imported();
+        Assert.True(order.Cancel(Now).IsSuccess);
+        Assert.Null(order.MarkedUpdatedAt);
+
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Open, changedAt: later, address: "Yeni adres"), later);
+
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
+        Assert.Equal(Now, order.CancelledAt);
+        Assert.Equal(TrackedOrderStatus.Open, order.ChannelStatus);
+        Assert.Equal("Yeni adres", order.AddressLine); // unmarked: everything else still follows ikas
+
+        var marked = Marked();
+        Assert.True(marked.Cancel(Now).IsSuccess);
+        marked.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: later), later);
+        Assert.Equal(TrackedOrderStatus.Cancelled, marked.Status);
+        Assert.Equal(Now, marked.CancelledAt);
+    }
+
+    /// <summary>
+    /// ikas catching up with a cancel made in the panel is only ikas's own status: the panel's moment stays, and the
+    /// history says nothing new.
+    /// </summary>
+    [Fact]
+    public void IkasCancellingAnOrderCancelledInThePanel_ChangesOnlyItsOwnStatus()
+    {
+        var order = Imported();
+        order.Cancel(Now);
+        var steps = order.Events.Count;
+
+        var later = Now.AddDays(1);
+        var changed = order.ApplyChannel(
+            Channel(TrackedOrderStatus.Cancelled, changedAt: later) with
+            {
+                CancelledAt = later,
+            },
+            later
+        );
+
+        Assert.False(changed);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
+        Assert.Equal(Now, order.CancelledAt);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>An unmarked web order — never marked, or handed back — follows ikas entirely, as before.</summary>
+    [Fact]
+    public void AnUnmarkedWebOrder_FollowsIkasEntirely()
+    {
+        var order = Imported();
+        EditWeb(order, address: "Panel adres", total: 1500m);
+        order.SetMarkedUpdated(false, Now);
+
+        order.ApplyChannel(Channel(changedAt: Now, address: "ikas adres"), Now);
+
+        Assert.Equal("ikas adres", order.AddressLine);
+        Assert.Equal(1859m, order.Total);
+    }
+
+    /// <summary>ikas's own status is kept apart on every sync turn, marked or not — and from the first sight.</summary>
+    [Fact]
+    public void EverySyncTurn_WritesIkasOwnStatus()
+    {
+        var unmarked = Imported();
+        Assert.Equal(TrackedOrderStatus.Open, unmarked.ChannelStatus);
+        unmarked.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: Now), Now);
+        Assert.Equal(TrackedOrderStatus.Shipped, unmarked.ChannelStatus);
+
+        var marked = Marked();
+        marked.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: Now), Now);
+        Assert.Equal(TrackedOrderStatus.Shipped, marked.ChannelStatus);
+    }
+
+    /// <summary>A marked web order read again as it was changes nothing and records nothing.</summary>
+    [Fact]
+    public void AMarkedWebOrderReadAgainUnchanged_IsNotRewritten()
+    {
+        var order = Marked();
+        var steps = order.Events.Count;
+
+        Assert.False(order.ApplyChannel(Channel(), Now));
+        Assert.Equal(steps, order.Events.Count);
     }
 
     /// <summary>
@@ -519,7 +969,7 @@ public class TrackedOrderTests
         order.Lines.Last().Id = 2;
         order.SetLineStage(1, 4, "Sevke hazır", Now);
 
-        var edited = order.EditManual(
+        var edited = order.Edit(
             new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Yeni adres"),
             new OrderTerms(null, false, null, null),
             null,
@@ -527,7 +977,11 @@ public class TrackedOrderTests
             null,
             [Draft("a", "A B nazar")],
             [1],
-            Now
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total: null,
+            markUpdated: false
         );
 
         Assert.True(edited.IsSuccess);
@@ -540,51 +994,79 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// "Güncellendi" is on the piece the shop says changed, saved with its switch on — and it never goes: an edit with the
-    /// switch off keeps it, and writes no second step.
+    /// "Güncellendi" is the order's, a switch the shop turns on and off: set once — the first moment stays — and cleared
+    /// when the switch goes off, each change a step of its own.
     /// </summary>
     [Fact]
-    public void APieceMarkedUpdated_StaysMarked_WhenEditedWithTheSwitchOff()
+    public void TheMark_IsTheOrders_SetAndClearedByTheSwitch()
     {
-        var order = TrackedOrder
-            .Enter(
-                12,
-                Now,
-                new OrderCustomer("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-                new OrderTerms(null, false, null, null),
-                null,
-                0m,
-                null,
-                [Draft("a"), Draft("b")],
-                1,
-                Now
-            )
-            .Value;
-        var (first, second) = (order.Lines.First(), order.Lines.Last());
-        first.Id = 1;
-        second.Id = 2;
-        OrderCustomer Customer() => new("Ayşe", "05321112233", "İstanbul", "Avcılar", "Merkez mah.");
-        var terms = new OrderTerms(null, false, null, null);
+        var order = Typed();
 
-        order.EditManual(
-            Customer(),
-            terms,
-            null,
-            0m,
-            null,
-            [Draft("a", "X Y") with { MarkUpdated = true }, Draft("b")],
-            [1, 2],
-            Now
+        Assert.True(order.SetMarkedUpdated(true, Now).IsSuccess);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+        Assert.True(order.IsMarkedUpdated);
+
+        Assert.True(order.SetMarkedUpdated(true, Now.AddHours(1)).IsSuccess);
+        Assert.Equal(Now, order.MarkedUpdatedAt); // set once: the first moment stays
+
+        Assert.True(order.SetMarkedUpdated(false, Now.AddHours(2)).IsSuccess);
+        Assert.Null(order.MarkedUpdatedAt);
+        Assert.False(order.IsMarkedUpdated);
+
+        Assert.Equal(
+            [TrackedOrderEventKind.OrderMarkedUpdated, TrackedOrderEventKind.OrderUnmarkedUpdated],
+            order
+                .Events.Select(e => e.Kind)
+                .Where(k => k is TrackedOrderEventKind.OrderMarkedUpdated or TrackedOrderEventKind.OrderUnmarkedUpdated)
         );
+    }
 
-        Assert.Equal(Now, first.MarkedUpdatedAt);
-        Assert.Null(second.MarkedUpdatedAt);
-        Assert.Single(order.Events, e => e.Kind == TrackedOrderEventKind.PieceMarkedUpdated);
+    /// <summary>A switch that changes nothing — on already on, off already off — writes no step.</summary>
+    [Fact]
+    public void TheMarkSwitch_ThatChangesNothing_LeavesNoStep()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
 
-        order.EditManual(Customer(), terms, null, 0m, null, [Draft("a", "X Y Z"), Draft("b")], [1, 2], Now.AddDays(1));
+        Assert.True(order.SetMarkedUpdated(false, Now).IsSuccess);
+        Assert.Equal(steps, order.Events.Count);
 
-        Assert.Equal(Now, first.MarkedUpdatedAt);
-        Assert.Single(order.Events, e => e.Kind == TrackedOrderEventKind.PieceMarkedUpdated);
+        order.SetMarkedUpdated(true, Now);
+        Assert.True(order.SetMarkedUpdated(true, Now.AddHours(1)).IsSuccess);
+        Assert.Equal(steps + 1, order.Events.Count);
+    }
+
+    /// <summary>The mark is on a web order too — "Güncellendi" is how the shop takes one over.</summary>
+    [Fact]
+    public void AWebOrder_CanBeMarked()
+    {
+        var order = Imported();
+
+        Assert.True(order.SetMarkedUpdated(true, Now).IsSuccess);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+    }
+
+    [Fact]
+    public void ACancelledOrder_IsNotMarked()
+    {
+        var order = Typed();
+        Assert.True(order.Cancel(Now).IsSuccess);
+
+        Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(true, Now).Error.Code);
+        Assert.Null(order.MarkedUpdatedAt);
+    }
+
+    /// <summary>A marked order cancelled keeps its mark, and the switch cannot clear it any more: it is past marking.</summary>
+    [Fact]
+    public void ACancelledOrder_KeepsItsMark_AndTheSwitchCannotClearIt()
+    {
+        var order = Typed();
+        order.SetMarkedUpdated(true, Now);
+        Assert.True(order.Cancel(Now.AddHours(1)).IsSuccess);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+
+        Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(false, Now.AddHours(2)).Error.Code);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
     }
 
     /// <summary>The parcel leaving and the address changing in one read: the timeline names both.</summary>

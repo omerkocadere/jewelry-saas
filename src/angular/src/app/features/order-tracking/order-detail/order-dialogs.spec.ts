@@ -90,4 +90,50 @@ describe('OrderShipmentDialog', () => {
 
     expect(form.trackingNumber().value()).toBe('8159620746');
   });
+
+  // A web order not yet marked: a save that changes the parcel marks it, so the dialog says so before — and only once
+  // something differs from what the order holds, as the server compares it.
+  it('warns of the mark on an unmarked web order once the parcel differs', () => {
+    const web = {
+      ...detail(),
+      isManual: false,
+      carrier: null,
+      order: { id: 7, trackingNumber: null, markedUpdatedAt: null },
+    } as unknown as TrackedOrderDetailDto;
+    const { fixture, form } = open(web);
+    const seams = fixture.componentInstance as unknown as { warnsOfMark(): boolean };
+
+    // A web order with no carrier opens with none: nothing differs yet, so nothing is said.
+    expect(form.carrier().value()).toBe('');
+    expect(seams.warnsOfMark()).toBe(false);
+    form.trackingNumber().value.set('  ');
+    expect(seams.warnsOfMark()).toBe(false);
+    form.trackingNumber().value.set('8159620746');
+    expect(seams.warnsOfMark()).toBe(true);
+  });
+
+  // The shop ships its own orders by DHL: a typed order with no carrier opens with it, ready to save.
+  it('fills the carrier in only on a WhatsApp order', () => {
+    const { form } = open({ ...detail(), isManual: true } as unknown as TrackedOrderDetailDto);
+
+    expect(form.carrier().value()).toBe('DHL eCommerce');
+  });
+
+  it('says nothing of the mark on a WhatsApp order, nor on a web order already marked', () => {
+    const typed = { ...detail(), isManual: true } as unknown as TrackedOrderDetailDto;
+    const marked = {
+      ...detail(),
+      isManual: false,
+      order: { id: 7, trackingNumber: null, markedUpdatedAt: '2026-10-20T10:00:00+03:00' },
+    } as unknown as TrackedOrderDetailDto;
+
+    for (const order of [typed, marked]) {
+      TestBed.resetTestingModule();
+      const { fixture, form } = open(order);
+      form.trackingNumber().value.set('8159620746');
+      expect(
+        (fixture.componentInstance as unknown as { warnsOfMark(): boolean }).warnsOfMark(),
+      ).toBe(false);
+    }
+  });
 });
