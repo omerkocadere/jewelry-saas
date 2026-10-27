@@ -8,6 +8,7 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
@@ -19,6 +20,9 @@ import { OrderList } from './order-list';
 interface Internals {
   openRow(event: MouseEvent, orderId: number): void;
   openOrderId: WritableSignal<number | null>;
+  showAllOrders(): void;
+  showDuplicates(): void;
+  draft: WritableSignal<Record<string, unknown>>;
 }
 
 function render() {
@@ -37,6 +41,10 @@ function render() {
         },
       },
       { provide: OrderArrivals, useValue: { arrived$: EMPTY, resynced$: EMPTY } },
+      {
+        provide: OrderDuplicateAlerts,
+        useValue: { count: signal(0), refresh: () => undefined },
+      },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
@@ -69,6 +77,47 @@ describe('OrderList — a desk row', () => {
   });
 });
 
+describe('OrderList — "Bu müşterinin siparişleri"', () => {
+  // Come from the customers page with "Mükerrerler" on, the chip's ✕ shows every order again — not every duplicate.
+  it('lets go of the customer and every other filter with it', () => {
+    const list = render();
+    list.draft.update((draft) => ({
+      ...draft,
+      customerKey: '+905321112233|ayse yilmaz',
+      duplicatesOnly: true,
+      city: 'Ankara',
+      search: 'nkc',
+    }));
+
+    list.showAllOrders();
+
+    expect(list.draft()).toMatchObject({
+      customerKey: null,
+      duplicatesOnly: null,
+      city: null,
+      search: '',
+    });
+  });
+});
+
+describe('OrderList — the duplicates line', () => {
+  // The line over the list opens what it counts: the orders that may duplicate another, and nothing else that
+  // was filtered before.
+  it('shows the possible duplicates alone', () => {
+    const list = render();
+    list.draft.update((draft) => ({ ...draft, city: 'Ankara', search: 'nkc' }));
+
+    list.showDuplicates();
+
+    expect(list.draft()).toMatchObject({
+      duplicatesOnly: true,
+      status: null,
+      city: null,
+      search: '',
+    });
+  });
+});
+
 const sold = {
   id: 5,
   number: 1005,
@@ -84,7 +133,7 @@ const sold = {
 } as unknown as TrackedOrderListItemDto;
 
 /** The list on a phone, drawn from its real template with one order that may be a duplicate. */
-async function renderOnPhone() {
+async function renderOnPhone(alerts = { count: signal(0), refresh: vi.fn() }) {
   const page = {
     items: [sold],
     pageNumber: 1,
@@ -111,6 +160,7 @@ async function renderOnPhone() {
         provide: OrderArrivals,
         useValue: { arrived$: EMPTY, resynced$: EMPTY, soundOn: signal(false) },
       },
+      { provide: OrderDuplicateAlerts, useValue: alerts },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(true) } },
@@ -132,6 +182,53 @@ async function renderOnPhone() {
     settle,
   };
 }
+
+describe('OrderList — the duplicates line, drawn', () => {
+  beforeAll(() => {
+    Object.defineProperty(document.defaultView, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+  });
+
+  const line = () => document.querySelector<HTMLButtonElement>('[data-testid="duplicates-line"]');
+
+  // Said while there is something to say (the testing translator shows the key, not the number), and gone once the
+  // list already shows it — the line would only repeat the
+  // filter it set.
+  it('is drawn with the count, and not while the list shows those orders', async () => {
+    const alerts = { count: signal(2), refresh: vi.fn() };
+    const { list, settle } = await renderOnPhone(alerts);
+
+    expect(line()?.textContent).toContain('orderTracking.duplicate.count');
+
+    line()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ duplicatesOnly: true, status: null });
+    expect(line()).toBeNull();
+  });
+
+  it('is not drawn when no order may duplicate another', async () => {
+    await renderOnPhone();
+
+    expect(line()).toBeNull();
+  });
+
+  // A list that changed an order asks the count again with it: a dismissal or a cancel takes a pair off at once.
+  it('counts again whenever the list asks again after a change', async () => {
+    const alerts = { count: signal(0), refresh: vi.fn() };
+    const { list } = await renderOnPhone(alerts);
+
+    (list as unknown as { reloadOrders(): void }).reloadOrders();
+
+    expect(alerts.refresh).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('OrderList — a phone row', () => {
   // The panels and the popover place themselves with media queries; jsdom has none.

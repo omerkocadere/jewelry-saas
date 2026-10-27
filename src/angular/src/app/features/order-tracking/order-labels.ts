@@ -6,9 +6,11 @@ import type {
   OrderKind,
   OrderPaymentMethod,
   OrderPaymentStatus,
+  TrackedOrderLineDto,
   TrackedOrderStatus,
   VariantMappingDto,
 } from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
 
 export const ORDER_STATUSES: readonly TrackedOrderStatus[] = [
@@ -85,4 +87,37 @@ export function offered(
   return [
     ...new Set(variants.filter((v) => fieldOf.get(v.name) === field).flatMap((v) => v.values)),
   ];
+}
+
+/**
+ * A piece's attributes that are set — figure, size, chain, plating, stone, design by the shop's column, then the web
+ * shop's own options by their name — the one list the drawer shows and the comparison compares.
+ */
+export function setAttributes(
+  line: TrackedOrderLineDto,
+): ({ field: ChoiceField; value: string } | { name: string; value: string })[] {
+  const columns = (
+    [
+      ['Figure', line.figure],
+      ['Size', line.size],
+      ['ChainType', line.chainType],
+      ['Plating', line.plating],
+      ['StoneStyle', line.stoneStyle],
+      ['DesignTemplate', line.designTemplate],
+    ] as const
+  )
+    .filter(([, value]) => !!value?.trim())
+    .map(([field, value]) => ({ field, value: value! }));
+  return [...columns, ...line.extraOptions.map(({ name, value }) => ({ name, value }))];
+}
+
+/** {@link setAttributes}, each with the label it is read under, one per line. */
+export function lineAttributes(
+  t: TranslateFn,
+  line: TrackedOrderLineDto,
+): { label: string; value: string }[] {
+  return setAttributes(line).map((attribute) => ({
+    label: 'field' in attribute ? t(`orderTracking.lineField.${attribute.field}`) : attribute.name,
+    value: attribute.value,
+  }));
 }

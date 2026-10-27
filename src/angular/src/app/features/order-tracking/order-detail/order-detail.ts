@@ -33,8 +33,10 @@ import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
-import { statusSeverity } from '../order-labels';
+import { OrderDuplicatesPanel } from './order-duplicates-panel';
+import { lineAttributes, statusSeverity } from '../order-labels';
 import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
+import { OrderCompareDialog } from './order-compare-dialog';
 import { OrderNotesPanel } from './order-notes-panel';
 import { OrderPaymentPanel } from './order-payment-panel';
 import { OrderTermsPanel } from './order-terms-panel';
@@ -64,7 +66,8 @@ import { OrderTermsPanel } from './order-terms-panel';
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
  * <p><b>"Mükerrer olabilir"</b>: the other orders this one may duplicate open in this drawer, as the orders it is tied
- * to do; "Bu mükerrer değil" takes the order out of the rule, and is taken back the same way.</p>
+ * to do; "Karşılaştır" lays them beside it (`OrderCompareDialog`); "Bu mükerrer değil" takes the order out of the rule,
+ * and is taken back the same way.</p>
  */
 @Component({
   selector: 'app-order-detail',
@@ -76,12 +79,14 @@ import { OrderTermsPanel } from './order-terms-panel';
     DrawerEscape,
     DrawerScrollBlocker,
     DuplicateIcon,
+    OrderDuplicatesPanel,
     Explain,
     FormsModule,
     ImagePreview,
     LoadError,
     Message,
     OrderCallDialog,
+    OrderCompareDialog,
     OrderNotesPanel,
     OrderPaymentPanel,
     OrderShipmentDialog,
@@ -157,6 +162,7 @@ export class OrderDetail {
 
   protected readonly callOpen = signal(false);
   protected readonly shipmentOpen = signal(false);
+  protected readonly compareOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
   protected readonly dismissing = signal(false);
 
@@ -232,18 +238,6 @@ export class OrderDetail {
   }
 
   /**
-   * What the duplicate button does on a tap, and says: "Bu mükerrer değil" while the warning shows, the way back once
-   * it is dismissed — one place, so the label and the direction cannot part.
-   */
-  protected readonly duplicateAnswer = computed(() => {
-    const d = this.detail();
-    if (!d) return null;
-    return d.duplicateDismissedAt
-      ? { dismissed: false, label: 'orderTracking.duplicate.restore', icon: 'pi pi-undo' }
-      : { dismissed: true, label: 'orderTracking.duplicate.dismiss', icon: 'pi pi-check' };
-  });
-
-  /**
    * "Bu mükerrer değil", or taken back — saved on the tap, like the terms; the order is read again and the list told,
    * whose icons follow.
    */
@@ -294,23 +288,9 @@ export class OrderDetail {
     return `${what}: ${event.detail}`;
   }
 
+  /** A piece's attributes that are set, each named. */
   protected attributes(line: TrackedOrderLineDto): { label: string; value: string }[] {
-    return (
-      [
-        ['Figure', line.figure],
-        ['Size', line.size],
-        ['ChainType', line.chainType],
-        ['Plating', line.plating],
-        ['StoneStyle', line.stoneStyle],
-        ['DesignTemplate', line.designTemplate],
-      ] as const
-    )
-      .filter(([, value]) => !!value)
-      .map(([field, value]) => ({
-        label: this.t(`orderTracking.lineField.${field}`),
-        value: value!,
-      }))
-      .concat(line.extraOptions.map((option) => ({ label: option.name, value: option.value })));
+    return lineAttributes(this.t, line);
   }
 
   /** The address as the carrier's form wants it, for a paste into the DHL page. */

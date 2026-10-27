@@ -5,9 +5,9 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { DuplicateOrderDto } from './duplicateOrderDto';
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
-import type { OrderLinkDto } from './orderLinkDto';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { TrackedOrderLineDto } from './trackedOrderLineDto';
@@ -52,5 +52,5 @@ export interface TrackedOrderListItemDto {
   customerId: number | null;
   /** @nullable */
   markedUpdatedAt: string | null;
-  duplicates: OrderLinkDto[];
+  duplicates: DuplicateOrderDto[];
 }

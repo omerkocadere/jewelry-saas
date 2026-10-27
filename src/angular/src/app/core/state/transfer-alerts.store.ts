@@ -1,9 +1,10 @@
-import { inject, linkedSignal, type Resource, Service, signal, type Signal } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { NotificationType } from '@core/api/models';
 import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { NotificationManager } from '@core/services/notification-manager';
+import { heldCount } from '@core/utils/resource-value';
 import { map } from 'rxjs';
 import { SessionStore } from './session.store';
 
@@ -101,10 +102,7 @@ export class TransferAlertsStore {
   });
 
   /** Pending transfer requests awaiting the current user's review. Feeds the menu badge. */
-  readonly pendingCount = this.heldCount(
-    () => this.session.canManageStore(),
-    this.pendingCountResource,
-  );
+  readonly pendingCount = heldCount(() => this.session.canManageStore(), this.pendingCountResource);
 
   /**
    * Kasa transfers awaiting this user. Every shop role may have one — whoever works a target kasa
@@ -123,7 +121,7 @@ export class TransferAlertsStore {
   });
 
   /** Kasa transfers awaiting the current user's acceptance. Feeds the menu badge. */
-  readonly vaultPendingCount = this.heldCount(
+  readonly vaultPendingCount = heldCount(
     () => this.session.hasTenantRole(),
     this.vaultPendingCountResource,
   );
@@ -154,28 +152,5 @@ export class TransferAlertsStore {
   /** Re-fetches the kasa transfers' pending count — {@link refreshProducts}, for the other queue. */
   refreshVaults(): void {
     this.vaultTick.update((tick) => tick + 1);
-  }
-
-  /**
-   * A badge's count, held through the moments its resource has none of its own.
-   *
-   * Reading `value()` of an errored resource throws (ResourceValueError), and falling back to 0
-   * would make one failed refetch — a 502 from a restarting backend, a dropped connection —
-   * silently erase the badge until some later event happens to reload it. A count that is briefly
-   * stale beats a count that is wrong. (Not `heldValue`: that one lets go of its value on a
-   * failure, which is exactly what a badge must not do.)
-   *
-   * "No queue" is reported as a definite 0 rather than an unknown, so the held value cannot outlive
-   * the session that produced it: on logout `allowed` goes false and the count drops immediately,
-   * instead of being carried into the next user's first paint.
-   */
-  private heldCount(allowed: () => boolean, counted: Resource<number | undefined>): Signal<number> {
-    return linkedSignal<number | null, number>({
-      source: () => {
-        if (!allowed()) return 0;
-        return counted.hasValue() ? counted.value() : null;
-      },
-      computation: (count, previous) => count ?? previous?.value ?? 0,
-    });
   }
 }

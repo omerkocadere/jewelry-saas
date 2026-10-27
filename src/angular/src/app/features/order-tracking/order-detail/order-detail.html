@@ -161,6 +161,19 @@
             }
           </div>
 
+          <!-- "Mükerrer olabilir", one quiet row under the tags: every other order's number, each opened here, the
+               comparison side by side, and the shop's word that it is not one. A dismissed order says so, with the way
+               back. -->
+          <app-order-duplicates-panel
+            [duplicates]="o.duplicates"
+            [dismissedAt]="d.duplicateDismissedAt"
+            [busy]="dismissing() || loading()"
+            [answering]="dismissing()"
+            (opened)="orderId.set($event)"
+            (compared)="compareOpen.set(true)"
+            (answered)="dismissDuplicate($event)"
+          />
+
           <!-- The orders this one is tied to: the one it was made from, and those made from it. -->
           @if (d.source || d.copies.length) {
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -187,39 +200,6 @@
                     #{{ copy.number }}
                   </button>
                 </span>
-              }
-            </div>
-          }
-
-          <!-- "Mükerrer olabilir": the other orders, each opened here, and the shop's word that it is not one. A dismissed
-               order shows none, and the way back. -->
-          @if (o.duplicates.length || d.duplicateDismissedAt) {
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              @if (o.duplicates.length) {
-                <span class="text-accent-warn">{{ t('orderTracking.duplicate.of') }}</span>
-                @for (other of o.duplicates; track other.id) {
-                  <button
-                    type="button"
-                    class="text-primary cursor-pointer font-medium hover:underline"
-                    (click)="orderId.set(other.id)"
-                  >
-                    #{{ other.number }}
-                  </button>
-                }
-              }
-              @if (duplicateAnswer(); as answer) {
-                <button
-                  pButton
-                  type="button"
-                  size="small"
-                  severity="secondary"
-                  [text]="true"
-                  [disabled]="dismissing() || loading()"
-                  (click)="dismissDuplicate(answer.dismissed)"
-                >
-                  <i [class]="answer.icon" aria-hidden="true"></i>
-                  {{ t(answer.label) }}
-                </button>
               }
             </div>
           }
@@ -577,6 +557,7 @@
 
     <app-order-call-dialog [(visible)]="callOpen" [orderId]="o.id" (saved)="saved()" />
     <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />
+    <app-order-compare-dialog [(visible)]="compareOpen" [current]="d" />
   } @else if (loading()) {
     <output class="text-muted-color flex justify-center py-12">
       <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>

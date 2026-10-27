@@ -58,7 +58,7 @@ internal static class OrderDuplicates
 
     /// <summary>For each of <paramref name="orders"/>, the other orders it may duplicate, newest first — one query.</summary>
     /// <remarks>An order with none is not in the answer.</remarks>
-    public static async Task<IReadOnlyDictionary<int, IReadOnlyList<OrderLinkDto>>> OfAsync(
+    public static async Task<IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>>> OfAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<TrackedOrder> orders,
         int windowDays,
@@ -67,18 +67,14 @@ internal static class OrderDuplicates
     {
         var ids = orders.Select(o => o.Id).ToList();
         if (ids.Count == 0)
-            return new Dictionary<int, IReadOnlyList<OrderLinkDto>>();
+            return new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
 
         var others = await Pairs(context.TrackedOrders, windowDays)
             .Where(p => ids.Contains(p.Order.Id))
             .Select(p => new
             {
                 OrderId = p.Order.Id,
-                p.Other.Id,
-                p.Other.Number,
-                p.Other.Kind,
-                p.Other.Status,
-                p.Other.OrderedAt,
+                Other = new DuplicateOrderDto(p.Other.Id, p.Other.Number, p.Other.Status, p.Other.OrderedAt),
             })
             .ToListAsync(cancellationToken);
 
@@ -86,12 +82,8 @@ internal static class OrderDuplicates
             .GroupBy(o => o.OrderId)
             .ToDictionary(
                 g => g.Key,
-                IReadOnlyList<OrderLinkDto> (g) =>
-                    [
-                        .. g.OrderByDescending(o => o.OrderedAt)
-                            .ThenByDescending(o => o.Id)
-                            .Select(o => new OrderLinkDto(o.Id, o.Number, o.Kind, o.Status)),
-                    ]
+                IReadOnlyList<DuplicateOrderDto> (g) =>
+                    [.. g.Select(o => o.Other).OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id)]
             );
     }
 

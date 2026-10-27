@@ -34,9 +34,9 @@ import {
 import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
-import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
+import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
-import { startOfToday } from 'date-fns';
+import { endOfToday, startOfMinute, startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
 import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonDirective } from 'primeng/button';
@@ -66,7 +66,6 @@ import { customerEditOf } from './customer-edit';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
 import { defaultPlating } from './line-defaults';
-import { editedOrderedAtOf, orderedAtOf } from './ordered-at';
 import { ProductPicker } from './product-picker/product-picker';
 import {
   changesWhatIkasOwns,
@@ -106,7 +105,11 @@ interface Draft {
   city: string | null;
   district: string | null;
   addressLine: string;
-  /** The day the customer wrote — today on a new order, the order's own on an edit, either set right by hand. */
+  /**
+   * The day and time the customer wrote — now on a new order, the order's own moment on an edit, either set right by
+   * hand. Sent only when set by hand (`dirty`): left alone, a new order is stamped by the server when it is saved and an
+   * edit keeps its moment to the second.
+   */
   orderedAt: Date | null;
   specialShipDate: Date | null;
   isUrgent: boolean;
@@ -133,7 +136,7 @@ const blank = (): Draft => ({
   city: null,
   district: null,
   addressLine: '',
-  orderedAt: startOfToday(),
+  orderedAt: startOfMinute(new Date()),
   specialShipDate: null,
   isUrgent: false,
   // Most WhatsApp orders are paid at the door (Ünal Bey): the form starts there, and the box stays open.
@@ -240,6 +243,13 @@ export class OrderEntry {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
   protected readonly today = startOfToday();
+  /** The latest day an order can have been placed on — the time is the server's to refuse, a few minutes of clock apart. */
+  protected readonly endOfToday = endOfToday();
+  /**
+   * The phone's order-time picker in the middle of the screen. PrimeNG 22's `touchUI` lays the mask but leaves the panel
+   * at the page's top left (an inline `position: absolute; top: 0`), so the place is set here, over that style.
+   */
+  protected readonly midScreen = 'fixed! top-1/2! left-1/2! -translate-x-1/2! -translate-y-1/2!';
   protected readonly orderCard = ORDER_CARD;
 
   /** The order being changed, or null for a new one. The route lets only a record id in. */
@@ -455,9 +465,6 @@ export class OrderEntry {
 
   /** When the edited order was marked "Güncellendi", if it is. */
   protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
-
-  /** When the edited order was placed — its day is moved at this clock; none on a new order or a repair. */
-  private readonly placedAt = computed(() => this.edited()?.order.orderedAt ?? null);
 
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
@@ -855,9 +862,8 @@ export class OrderEntry {
       city: d.city ?? '',
       district: d.district ?? '',
       addressLine: d.addressLine.trim(),
-      orderedAt: this.placedAt()
-        ? editedOrderedAtOf(d.orderedAt, this.placedAt()!)
-        : orderedAtOf(d.orderedAt, new Date()),
+      orderedAt:
+        this.orderForm.orderedAt().dirty() && d.orderedAt ? d.orderedAt.toISOString() : null,
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
@@ -938,7 +944,7 @@ export class OrderEntry {
       city: o.city,
       district: o.district,
       addressLine: detail.addressLine,
-      orderedAt: parseDay(shopDayOf(o.orderedAt)),
+      orderedAt: new Date(o.orderedAt),
       specialShipDate: o.specialShipDate ? parseDay(o.specialShipDate) : null,
       isUrgent: o.isUrgent,
       paymentMethod: o.paymentMethod,

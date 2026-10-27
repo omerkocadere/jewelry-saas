@@ -16,7 +16,7 @@ internal sealed class TrackedOrderReadModel
     private readonly string? _merchantId;
     private readonly DateOnly _today;
     private readonly Dictionary<string, int> _customers;
-    private readonly IReadOnlyDictionary<int, IReadOnlyList<OrderLinkDto>> _duplicates;
+    private readonly IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> _duplicates;
 
     private TrackedOrderReadModel(
         Dictionary<int, ProductionStage> stages,
@@ -24,7 +24,7 @@ internal sealed class TrackedOrderReadModel
         string? merchantId,
         DateOnly today,
         Dictionary<string, int> customers,
-        IReadOnlyDictionary<int, IReadOnlyList<OrderLinkDto>> duplicates
+        IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> duplicates
     )
     {
         _stages = stages;
@@ -90,7 +90,7 @@ internal sealed class TrackedOrderReadModel
 
         var duplicates = duplicateWindowDays is { } window
             ? await OrderDuplicates.OfAsync(context, orders, window, cancellationToken)
-            : new Dictionary<int, IReadOnlyList<OrderLinkDto>>();
+            : new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
 
         return new TrackedOrderReadModel(
             stages,

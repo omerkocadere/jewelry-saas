@@ -35,33 +35,51 @@
         />
       </p-iconfield>
     </div>
-    <!-- The customer's last address, as the order list filters its parcels. The English filter locale folds İ, I, ı
-         and i alike, so istanbul typed finds İstanbul. -->
-    <p-select
-      [ngModel]="filterForm.city().value()"
-      (ngModelChange)="onCityChange($event)"
-      [options]="cityOptions()"
-      optionLabel="name"
-      optionValue="name"
-      [placeholder]="t('orderTracking.field.city')"
-      [ariaLabel]="t('orderTracking.field.city')"
-      [showClear]="true"
-      [filter]="true"
-      filterLocale="en"
-      fluid
-    />
-    <p-select
-      [formField]="filterForm.district"
-      [options]="districtOptions()"
-      optionLabel="name"
-      optionValue="name"
-      [placeholder]="t('orderTracking.field.district')"
-      [ariaLabel]="t('orderTracking.field.district')"
-      [showClear]="true"
-      [filter]="true"
-      filterLocale="en"
-      fluid
-    />
+    <!-- The orders page's grid, so a box is as wide here as there: never one stretched across the panel. -->
+    <div
+      class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
+    >
+      <!-- The customer's last address, as the order list filters its parcels. The English filter locale folds İ, I, ı
+           and i alike, so istanbul typed finds İstanbul. -->
+      <p-select
+        [ngModel]="filterForm.city().value()"
+        (ngModelChange)="onCityChange($event)"
+        [options]="cityOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.city')"
+        [ariaLabel]="t('orderTracking.field.city')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.district"
+        [options]="districtOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.district')"
+        [ariaLabel]="t('orderTracking.field.district')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
+      <!-- "Mükerrerler": the customers with an order that may be the same purchase taken twice — the orders page's
+           switch, with its "?" naming the shop's own number of days. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.duplicatesOnly().value() === true"
+          (ngModelChange)="setDuplicatesOnly($event)"
+          inputId="ot-customers-duplicates"
+        />
+        <label for="ot-customers-duplicates">{{ t('orderTracking.duplicate.filter') }}</label>
+        @if (duplicateWindowDays(); as days) {
+          <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
+        }
+      </div>
+    </div>
   </app-filter-panel>
 
   @if (failure(); as message) {

@@ -372,6 +372,25 @@
     </div>
   </app-filter-panel>
 
+  <!-- The orders that may be one purchase taken twice, said under the panel — folded or not — and shown with one
+       tap. Counted over the whole shop, so it stays while other filters narrow the list. -->
+  @if (duplicateCount(); as count) {
+    <div class="-mt-2 px-1">
+      <button
+        pButton
+        type="button"
+        size="small"
+        severity="warn"
+        [outlined]="true"
+        data-testid="duplicates-line"
+        (click)="showDuplicates()"
+      >
+        <i class="pi pi-clone" aria-hidden="true"></i>
+        <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
+      </button>
+    </div>
+  }
+
   <!-- One customer's orders, said under the panel and let go of with one tap. -->
   @if (filterForm.customerKey().value()) {
     <div class="-mt-2 px-1">
@@ -381,7 +400,7 @@
         size="small"
         severity="info"
         [outlined]="true"
-        (click)="showCustomer(null)"
+        (click)="showAllOrders()"
       >
         <i class="pi pi-user" aria-hidden="true"></i>
         <span>{{ t('orderTracking.list.customerFilter') }}</span>
@@ -994,5 +1013,5 @@
   [(customerId)]="openCustomerId"
   (orderOpened)="onCustomerOrderOpened($event)"
   (listRequested)="showCustomer($event)"
-  (changed)="orders.refresh()"
+  (changed)="reloadOrders()"
 />

@@ -12,7 +12,7 @@ import { OrderEntry } from './order-entry';
 
 /** The form's own members, which its template reaches and a spec has to as well. */
 interface Internals {
-  orderForm: FieldTree<{ markUpdated: boolean }>;
+  orderForm: FieldTree<{ markUpdated: boolean; orderedAt: Date | null }>;
 }
 
 type Ask = (options: { header: string; message: string }) => Promise<boolean>;
@@ -148,5 +148,39 @@ describe('OrderEntry — taking the mark off', () => {
     await submit(typed.form);
     expect(typed.ask).not.toHaveBeenCalled();
     expect(sentMark(typed.update)).toBe(false);
+  });
+});
+
+/** What the save sent as the moment the order was placed; undefined when nothing was sent. */
+const sentOrderedAt = (update: ReturnType<typeof vi.fn>) =>
+  (update.mock.calls[0]?.[1] as { orderedAt: string | null } | undefined)?.orderedAt;
+
+describe('OrderEntry — when the order was placed', () => {
+  // The field holds the day and the time the customer wrote; an edit opens on the order's own moment.
+  it('opens an edit on the order’s own day and time', async () => {
+    const { form } = await render(detail(null, true));
+
+    expect(form.orderedAt().value()).toEqual(new Date('2026-10-20T10:00:00+03:00'));
+  });
+
+  // Left alone, the order keeps its moment to the second — nothing is sent.
+  it('sends nothing while the field is left alone', async () => {
+    const { form, update } = await render(detail(null, true));
+
+    await submit(form);
+
+    expect(sentOrderedAt(update)).toBeNull();
+  });
+
+  // A chat read later: the day and the hour the customer wrote it, as typed.
+  it('sends the day and the time set by hand', async () => {
+    const { form, update } = await render(detail(null, true));
+    const written = new Date(2026, 9, 19, 21, 45);
+
+    form.orderedAt().value.set(written);
+    form.orderedAt().markAsDirty();
+    await submit(form);
+
+    expect(sentOrderedAt(update)).toBe(written.toISOString());
   });
 });

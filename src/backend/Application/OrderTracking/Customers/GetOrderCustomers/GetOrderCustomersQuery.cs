@@ -52,6 +52,9 @@ public sealed record GetOrderCustomersQuery : QueryParamsBase, IQuery<PaginatedL
 
     /// <summary>The district of the customer's last address.</summary>
     public string? District { get; init; }
+
+    /// <summary>"Mükerrerler": only the customers with an order that may duplicate another (<see cref="OrderCustomerDto.HasDuplicates"/>).</summary>
+    public bool? DuplicatesOnly { get; init; }
 }
 
 internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext context)
@@ -67,6 +70,21 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Phone)
                 ? null
                 : TrackedOrderFormRules.CustomerKeyOf(request.Name, request.Phone);
+        // Whose orders may be duplicates, as the returns: the record's WhatsApp orders, and web orders of the same phone
+        // and name. Read once for the shop, before the page — asked per customer inside the paged query, SQL Server ran the
+        // rule once per row (OrderDuplicates' remarks) — and both narrow "Mükerrerler" and mark the page's rows.
+        var owners = await OrderDuplicates
+            .Pairs(context.TrackedOrders, await OrderDuplicates.WindowAsync(context, cancellationToken))
+            .Select(p => new
+            {
+                p.Order.CustomerId,
+                WebKey = p.Order.Channel == OrderChannel.Web ? p.Order.CustomerKey : null,
+            })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var records = owners.Where(o => o.CustomerId is not null).Select(o => o.CustomerId!.Value).ToHashSet();
+        var webKeys = owners.Where(o => o.WebKey is not null).Select(o => o.WebKey!).ToHashSet(StringComparer.Ordinal);
+
         var customers = context
             .WhatsAppCustomers.WhereIf(
                 term.Length > 0,
@@ -75,6 +93,7 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             .WhereIf(key, c => c.Key == key)
             .WhereIf(request.City, c => c.City == request.City)
             .WhereIf(request.District, c => c.District == request.District)
+            .WhereIf(request.DuplicatesOnly == true, c => records.Contains(c.Id) || webKeys.Contains(c.Key))
             .Select(c => new CustomerRow
             {
                 Id = c.Id,
@@ -102,21 +121,6 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             })
             .OrderBy(request.OrderBy ?? "lastOrderedAt desc", GetOrderCustomersQuery.Sorts);
         var page = await customers.PageByAsync(request, cancellationToken);
-
-        // Whose orders may be duplicates, as the returns: the record's WhatsApp orders, and web orders of the same phone
-        // and name. Read once for the shop and matched to the page here — asked per customer inside the paged query, SQL
-        // Server ran the rule once per row (OrderDuplicates' remarks).
-        var owners = await OrderDuplicates
-            .Pairs(context.TrackedOrders, await OrderDuplicates.WindowAsync(context, cancellationToken))
-            .Select(p => new
-            {
-                p.Order.CustomerId,
-                WebKey = p.Order.Channel == OrderChannel.Web ? p.Order.CustomerKey : null,
-            })
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        var records = owners.Where(o => o.CustomerId is not null).Select(o => o.CustomerId!.Value).ToHashSet();
-        var webKeys = owners.Where(o => o.WebKey is not null).Select(o => o.WebKey!).ToHashSet(StringComparer.Ordinal);
 
         return page.Map(c => new OrderCustomerDto(
             c.Id,

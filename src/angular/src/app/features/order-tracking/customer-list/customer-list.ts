@@ -1,9 +1,9 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { maxLength, form } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
 import type {
   GetOrderCustomersParams,
@@ -27,7 +27,14 @@ import {
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import {
+  EmptyState,
+  Explain,
+  FilterPanel,
+  InfiniteScrollFooter,
+  LoadError,
+  PageHeader,
+} from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { IconField } from 'primeng/iconfield';
@@ -36,6 +43,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
@@ -56,6 +64,7 @@ import { CustomerDialog } from './customer-dialog';
     OrderDetail,
     DatePipe,
     EmptyState,
+    Explain,
     FilterPanel,
     FormsModule,
     IconField,
@@ -73,6 +82,7 @@ import { CustomerDialog } from './customer-dialog';
     TableModule,
     TableStateDirective,
     Tag,
+    ToggleSwitch,
     Tooltip,
   ],
   providers: [TableState],
@@ -81,6 +91,7 @@ import { CustomerDialog } from './customer-dialog';
 export class CustomerList {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
@@ -90,9 +101,20 @@ export class CustomerList {
   );
 
   private static defaults() {
-    return { search: '', city: null as string | null, district: null as string | null };
+    return {
+      search: '',
+      city: null as string | null,
+      district: null as string | null,
+      /** "Mükerrerler": true or nothing, as on the orders page — an unset switch is no filter, and no badge. */
+      duplicatesOnly: null as true | null,
+    };
   }
-  private readonly criteria = signal(CustomerList.defaults());
+  /** Opened from an address that asks for the flagged customers (`duplicates=1`), the switch starts on. */
+  private readonly criteria = signal({
+    ...CustomerList.defaults(),
+    duplicatesOnly:
+      this.route.snapshot.queryParamMap.get('duplicates') === '1' ? (true as const) : null,
+  });
   protected readonly filterForm = form(this.criteria, (path) => maxLength(path.search, 100));
 
   private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
@@ -115,15 +137,33 @@ export class CustomerList {
       .connectSource({
         criteria: this.criteria,
         clear: () => this.criteria.set(CustomerList.defaults()),
+        // The counts and the last order read most-first: who buys most, who returns most, who ordered last.
+        descendingFirst: ['orderCount', 'returnCount', 'lastOrderedAt'],
         params: (f, page): GetOrderCustomersParams => ({
           ...page,
           SearchTerm: f.search,
           City: f.city ?? undefined,
           District: f.district ?? undefined,
+          DuplicatesOnly: f.duplicatesOnly || undefined,
         }),
         // Suppressed: the page draws its own failure, with a retry.
         fetch: (params) => this.api.getOrderCustomers(params, suppressErrors()),
       });
+
+    // The address follows the switch, as the orders page's does: a second tab, or a link, opens the same.
+    effect(() => {
+      const duplicates = this.customers.appliedCriteria()['duplicatesOnly'] === true ? 1 : null;
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { duplicates },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  }
+
+  protected setDuplicatesOnly(on: boolean): void {
+    this.criteria.update((c) => ({ ...c, duplicatesOnly: on ? true : null }));
   }
 
   protected readonly failure = computed(() =>
@@ -147,6 +187,8 @@ export class CustomerList {
   private readonly setup = valueOr(this.setupResource, null);
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   protected readonly noteChoices = computed(() => this.setup()?.choices);
+  /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */
+  protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
 
   protected readonly openCustomerId = signal<number | null>(null);
   protected readonly openOrderId = signal<number | null>(null);

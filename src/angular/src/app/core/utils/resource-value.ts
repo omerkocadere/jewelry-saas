@@ -56,6 +56,33 @@ export function valueOr<T, F>(source: ReadableResource<T>, fallback: F): Signal<
 }
 
 /**
+ * A menu badge's count, held through the moments its resource has none of its own.
+ *
+ * <p>Falling back to 0 would make one failed re-count — a 502 from a restarting backend, a dropped connection —
+ * silently erase the badge until some later event happens to reload it. A count that is briefly stale beats a count
+ * that is wrong. (Not {@link heldValue}: that one lets go of its value on a failure, which is exactly what a badge
+ * must not do.)</p>
+ *
+ * <p>"Not counted" is a definite 0 rather than an unknown, so the held value cannot outlive the session that produced
+ * it: on logout `allowed` goes false and the count drops at once, instead of being carried into the next user's first
+ * paint.</p>
+ */
+export function heldCount(
+  allowed: () => boolean,
+  counted: ReadableResource<number>,
+): Signal<number> {
+  return linkedSignal<number | null, number>({
+    source: () => {
+      if (!allowed()) return 0;
+      if (!counted.hasValue()) return null;
+      const count = counted.value();
+      return count === undefined ? null : count;
+    },
+    computation: (count, previous) => count ?? previous?.value ?? 0,
+  });
+}
+
+/**
  * A resource's last value, held through the next load — so what is on screen (rows, a record count,
  * the figures beside a picker) stays put for the length of a request instead of blanking and
  * snapping back. `undefined` before the first answer, while idle, and after a failure: those mean

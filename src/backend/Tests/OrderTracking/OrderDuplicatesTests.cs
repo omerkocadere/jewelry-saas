@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Orders.DismissDuplicate;
@@ -176,9 +177,9 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         Assert.Equal("1:2 2:1 3:", await DuplicatesAsync(shop));
         Assert.Equal("1,2", await DuplicatesOnlyAsync(shop));
 
-        // The drawer names the other order, its kind and status beside its number.
+        // The drawer names the other order, its day and status beside its number.
         var other = Assert.Single((await DetailAsync(shop, 1)).Order.Duplicates);
-        Assert.Equal((2, OrderKind.NewSale, TrackedOrderStatus.Open), (other.Number, other.Kind, other.Status));
+        Assert.Equal((2, TrackedOrderStatus.Open, Start.AddDays(3)), (other.Number, other.Status, other.OrderedAt));
     }
 
     [RequiresDockerFact]
@@ -327,14 +328,61 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheCustomersPage_FlagsACustomerWithDuplicates()
     {
-        // Ayşe's WhatsApp order and her web order are one purchase twice; Zeynep's two web orders are, though her record
-        // has no WhatsApp order; Hande's two WhatsApp orders are, with no web order beside them; Fatma has one order and
-        // nothing to compare it with.
-        var zeynep = Ayse with
+        var shop = await CustomersShopAsync();
+
+        var page = await CustomersAsync(shop, new GetOrderCustomersQuery());
+
+        Assert.Equal(
+            [("Ayşe Yılmaz", true), ("Fatma Demir", false), ("Hande Şen", true), ("Zeynep Kaya", true)],
+            page.Items.Select(c => (c.Name, c.HasDuplicates)).OrderBy(c => c.Name)
+        );
+    }
+
+    /// <summary>
+    /// The customers page's "Mükerrerler": only the customers it flags, narrowed before the page is cut — the count and
+    /// the pages are the flagged customers', not the shop's.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCustomersPage_DuplicatesOnly_ShowsTheFlaggedCustomers_CountedAndPaged()
+    {
+        var shop = await CustomersShopAsync();
+
+        var all = await CustomersAsync(shop, new GetOrderCustomersQuery { DuplicatesOnly = true });
+        Assert.Equal(["Ayşe Yılmaz", "Hande Şen", "Zeynep Kaya"], all.Items.Select(c => c.Name).Order());
+        Assert.All(all.Items, c => Assert.True(c.HasDuplicates));
+        Assert.Equal(3, all.TotalCount);
+
+        var byName = new GetOrderCustomersQuery
         {
-            Name = "Zeynep Kaya",
-            Phone = "+905350001111",
+            DuplicatesOnly = true,
+            OrderBy = "name asc",
+            PageSize = 2,
         };
+        var first = await CustomersAsync(shop, byName);
+        var second = await CustomersAsync(shop, byName with { PageNumber = 2 });
+        Assert.Equal((3, 2), (first.TotalCount, first.TotalPages));
+        Assert.Equal(["Ayşe Yılmaz", "Hande Şen", "Zeynep Kaya"], first.Items.Concat(second.Items).Select(c => c.Name));
+    }
+
+    private async Task<PaginatedList<OrderCustomerDto>> CustomersAsync(
+        FakeCurrentUser shop,
+        GetOrderCustomersQuery query
+    )
+    {
+        await using var read = fixture.CreateContext(shop);
+        var page = await new GetOrderCustomersQueryHandler(read).Handle(query, CancellationToken.None);
+        Assert.True(page.IsSuccess);
+        return page.Value;
+    }
+
+    /// <summary>
+    /// Ayşe's WhatsApp order and her web order are one purchase twice; Zeynep's two web orders are, though her record has
+    /// no WhatsApp order; Hande's two WhatsApp orders are, with no web order beside them; Fatma has one order and nothing
+    /// to compare it with.
+    /// </summary>
+    private async Task<FakeCurrentUser> CustomersShopAsync()
+    {
+        var zeynep = Ayse with { Name = "Zeynep Kaya", Phone = "+905350001111" };
         var fatma = Ayse with { Name = "Fatma Demir", Phone = "+905330009988" };
         var hande = Ayse with { Name = "Hande Şen", Phone = "+905360002222" };
         var ayseOrder = Typed(1, day: 0);
@@ -366,17 +414,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             db.TrackedOrders.AddRange(handeOrders);
             await db.SaveChangesAsync();
         }
-
-        await using var read = fixture.CreateContext(shop);
-        var page = await new GetOrderCustomersQueryHandler(read).Handle(
-            new GetOrderCustomersQuery(),
-            CancellationToken.None
-        );
-
-        Assert.Equal(
-            [("Ayşe Yılmaz", true), ("Fatma Demir", false), ("Hande Şen", true), ("Zeynep Kaya", true)],
-            page.Value.Items.Select(c => (c.Name, c.HasDuplicates)).OrderBy(c => c.Name)
-        );
+        return shop;
     }
 
     /// <summary>The sheet the list's "Mükerrerler" filter exports holds only the orders the list shows.</summary>

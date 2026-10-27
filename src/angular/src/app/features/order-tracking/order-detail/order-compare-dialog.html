@@ -1,0 +1,255 @@
+<!-- Wide on a desk, the whole width on a phone (inside the house gutter every dialog keeps). The table is the one
+     scroller, both ways — never the dialog body, never the page — so the orders' heads stay above the rows and the
+     labels beside them. -->
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('orderTracking.compare.title')"
+  icon="pi-table"
+  width="max-w-6xl"
+>
+  @if (visible()) {
+    @if (failed()) {
+      <app-load-error [message]="t('orderTracking.compare.loadFailed')" (retry)="retry()" />
+    } @else if (orders(); as list) {
+      <!-- The labels frozen on the left, an edge after them; each order a column of at least 15rem, so a phone swipes
+           through them and a desk shows two or three whole. The height is the dialog's own cap (90% of the screen)
+           less its header and padding: the table scrolls inside it, its head held at the top. -->
+      <p-table
+        [value]="rows()"
+        [scrollable]="true"
+        scrollHeight="calc(90dvh - 8rem)"
+        size="small"
+        dataKey="key"
+      >
+        <ng-template #header>
+          <tr>
+            <th pFrozenColumn class="border-surface w-24 min-w-24 border-e sm:w-40 sm:min-w-40">
+              <span class="sr-only">{{ t('orderTracking.field.number') }}</span>
+            </th>
+            @for (d of list; track d.order.id; let first = $first) {
+              <th data-order class="min-w-60 align-top">
+                <div class="flex flex-col items-start gap-1.5">
+                  <span data-number class="text-base font-semibold tabular-nums"
+                    >#{{ d.order.number }}</span
+                  >
+                  <span data-channel class="text-muted-color text-sm font-normal"
+                    >{{ t('orderTracking.channel.' + d.order.channel) }}
+                    @if (d.order.externalOrderNumber) {
+                      {{ d.order.externalOrderNumber }}
+                    }
+                  </span>
+                  <p-tag
+                    [value]="t('orderTracking.status.' + d.order.status)"
+                    [severity]="statusSeverity(d.order.status)"
+                  />
+                  @if (first) {
+                    <span class="text-muted-color text-sm font-normal">{{
+                      t('orderTracking.compare.current')
+                    }}</span>
+                  } @else {
+                    <!-- A tab of its own: the list there opens the order in its drawer (`?order=`), and this
+                         comparison stays where it is. -->
+                    <a
+                      pButton
+                      size="small"
+                      severity="secondary"
+                      [outlined]="true"
+                      routerLink="/order-tracking"
+                      [queryParams]="{ order: d.order.id }"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <i class="pi pi-external-link" aria-hidden="true"></i>
+                      <span
+                        >{{ t('orderTracking.compare.open') }}
+                        <span class="sr-only">{{ t('orderTracking.compare.newTab') }}</span></span
+                      >
+                    </a>
+                  }
+                </div>
+              </th>
+            }
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr [attr.data-row]="row.key">
+            <td
+              pFrozenColumn
+              role="rowheader"
+              class="text-muted-color border-surface border-e align-top text-sm font-medium"
+            >
+              {{ row.label }}
+            </td>
+            @for (d of list; track d.order.id; let i = $index) {
+              @let differs = row.marks[i];
+              @let o = d.order;
+              <td
+                data-cell
+                [attr.data-differs]="differs ? '' : null"
+                class="align-top text-sm"
+                [class.text-accent-warn]="differs"
+              >
+                <div class="flex items-start gap-1.5">
+                  @if (differs) {
+                    <i
+                      class="pi pi-exclamation-circle mt-0.5 shrink-0"
+                      role="img"
+                      [attr.aria-label]="t('orderTracking.compare.different')"
+                    ></i>
+                  }
+                  <div class="min-w-0 flex-1 wrap-break-word">
+                    @switch (row.key) {
+                      @case ('orderedAt') {
+                        <span class="tabular-nums"
+                          >{{ o.orderedAt | date: 'dd.MM.yyyy' }}
+                          <span class="text-muted-color ms-1">{{
+                            o.orderedAt | date: 'HH:mm'
+                          }}</span></span
+                        >
+                      }
+                      @case ('status') {
+                        {{ t('orderTracking.status.' + o.status) }}
+                      }
+                      @case ('customer') {
+                        {{ o.customerName }}
+                      }
+                      @case ('phone') {
+                        <span class="tabular-nums">{{ o.phone | phone }}</span>
+                      }
+                      @case ('address') {
+                        <span class="block">{{ o.city }} / {{ o.district }}</span>
+                        <span class="block whitespace-pre-line">{{ d.addressLine }}</span>
+                      }
+                      @case ('products') {
+                        <ul class="flex flex-col gap-3">
+                          @for (line of o.lines; track line.id) {
+                            <li class="flex gap-2">
+                              @if (line.thumbnailUrl ?? line.imageUrl; as src) {
+                                <app-image-preview
+                                  [src]="src"
+                                  [previewSrc]="line.imageUrl"
+                                  [alt]="line.productName"
+                                  imageClass="rounded-border size-12 object-cover"
+                                  triggerClass="shrink-0"
+                                  loading="lazy"
+                                />
+                              }
+                              <div class="flex min-w-0 flex-col">
+                                <span class="font-medium"
+                                  >{{ line.productName }}
+                                  @if (line.quantity > 1) {
+                                    <span class="tabular-nums">×{{ line.quantity }}</span>
+                                  }
+                                </span>
+                                @if (line.personalization) {
+                                  <span class="font-semibold">{{ line.personalization }}</span>
+                                }
+                                @for (attribute of attributes(line); track $index) {
+                                  <span
+                                    ><span class="text-muted-color">{{ attribute.label }}:</span>
+                                    {{ attribute.value }}</span
+                                  >
+                                }
+                                @if (line.fontByImage) {
+                                  <span class="text-muted-color"
+                                    >{{ t('orderTracking.field.fontByImage') }}
+                                    <i
+                                      class="pi pi-check text-accent-success"
+                                      aria-hidden="true"
+                                    ></i
+                                  ></span>
+                                }
+                              </div>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      @case ('total') {
+                        <span class="font-semibold tabular-nums">{{
+                          o.total | currency: 'TRY' : 'symbol-narrow'
+                        }}</span>
+                      }
+                      @case ('payment') {
+                        @if (o.paymentMethod || o.paymentStatus) {
+                          @if (o.paymentMethod) {
+                            <span class="block">{{
+                              t('orderTracking.payment.' + o.paymentMethod)
+                            }}</span>
+                          }
+                          @if (o.paymentStatus) {
+                            <span class="block">{{
+                              t('orderTracking.paymentStatus.' + o.paymentStatus)
+                            }}</span>
+                          }
+                        } @else {
+                          <span class="text-muted-color">—</span>
+                        }
+                      }
+                      @case ('notes') {
+                        @if (o.note || o.paymentNote) {
+                          @if (o.note) {
+                            <span class="block whitespace-pre-line"
+                              ><span class="text-muted-color"
+                                >{{ t('orderTracking.field.note') }}:</span
+                              >
+                              {{ o.note }}</span
+                            >
+                          }
+                          @if (o.paymentNote) {
+                            <span class="block whitespace-pre-line"
+                              ><span class="text-muted-color"
+                                >{{ t('orderTracking.field.paymentNote') }}:</span
+                              >
+                              {{ o.paymentNote }}</span
+                            >
+                          }
+                        } @else {
+                          <span class="text-muted-color">—</span>
+                        }
+                      }
+                      @case ('giftNote') {
+                        @if (o.giftNote) {
+                          <span class="whitespace-pre-line">{{ o.giftNote }}</span>
+                        } @else {
+                          <span class="text-muted-color">—</span>
+                        }
+                      }
+                      @case ('customerNote') {
+                        @if (d.customerNote) {
+                          <span class="whitespace-pre-line">{{ d.customerNote }}</span>
+                        } @else {
+                          <span class="text-muted-color">—</span>
+                        }
+                      }
+                      @case ('shipping') {
+                        @if (d.carrier || o.trackingNumber) {
+                          @if (o.trackingNumber) {
+                            <span class="block tabular-nums">{{ o.trackingNumber }}</span>
+                          }
+                          @if (d.carrier) {
+                            <span class="text-muted-color block">{{ d.carrier }}</span>
+                          }
+                        } @else {
+                          <span class="text-muted-color">—</span>
+                        }
+                      }
+                    }
+                  </div>
+                </div>
+              </td>
+            }
+          </tr>
+        </ng-template>
+      </p-table>
+    } @else {
+      <output class="flex flex-col gap-3">
+        <span class="sr-only">{{ t('common.loading') }}</span>
+        <p-skeleton height="5rem" />
+        <p-skeleton height="2rem" />
+        <p-skeleton height="2rem" />
+        <p-skeleton height="8rem" />
+        <p-skeleton height="2rem" />
+      </output>
+    }
+  }
+</app-dialog>

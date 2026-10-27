@@ -1,0 +1,106 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { GetTrackedOrdersParams } from '@core/api/models';
+import type { TenantModule } from '@core/constants';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { SessionStore } from '@core/state';
+import { of, Subject, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { OrderArrivals } from './order-arrivals';
+import { OrderDuplicateAlerts } from './order-duplicate-alerts';
+
+function setUp(options: { modules?: TenantModule[]; answers?: (number | Error)[] } = {}) {
+  const answers = [...(options.answers ?? [3])];
+  const asked: GetTrackedOrdersParams[] = [];
+  const arrived$ = new Subject<unknown>();
+  const resynced$ = new Subject<void>();
+  const modules = signal<TenantModule[]>(options.modules ?? ['OrderTracking']);
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: OrderTrackingService,
+        useValue: {
+          getTrackedOrders: (params: GetTrackedOrdersParams) => {
+            asked.push(params);
+            const answer = answers.length > 1 ? answers.shift()! : answers[0];
+            return answer instanceof Error
+              ? throwError(() => answer)
+              : of({ items: [], totalCount: answer });
+          },
+        },
+      },
+      {
+        provide: SessionStore,
+        useValue: {
+          hasTenantRole: signal(true),
+          canUseModule: (module: TenantModule) => modules().includes(module),
+        },
+      },
+      { provide: OrderArrivals, useValue: { arrived$, resynced$ } },
+    ],
+  });
+  const alerts = TestBed.inject(OrderDuplicateAlerts);
+  const settled = async (count: number) =>
+    vi.waitFor(() => {
+      TestBed.tick();
+      expect(alerts.count()).toBe(count);
+    });
+  return { alerts, asked, arrived$, resynced$, modules, settled };
+}
+
+describe('OrderDuplicateAlerts', () => {
+  // Every order the rule flags and nobody dismissed, shipped ones too — the "Mükerrerler" list's own number.
+  it('counts the orders that may duplicate another, and reads no rows', async () => {
+    const { asked, settled } = setUp();
+
+    await settled(3);
+
+    expect(asked).toEqual([{ DuplicatesOnly: true, PageNumber: 1, PageSize: 1 }]);
+  });
+
+  // A plan without the order panel has no such list, and its endpoint answers 403: nothing is asked.
+  it('asks nothing for a shop without the order panel', async () => {
+    const { alerts, asked } = setUp({ modules: ['Core'] });
+
+    TestBed.tick();
+    await Promise.resolve();
+
+    expect(asked).toEqual([]);
+    expect(alerts.count()).toBe(0);
+  });
+
+  // A new order may be the second of a pair; the stream coming back may have missed one.
+  it('counts again when an order arrives and when the stream comes back', async () => {
+    vi.useFakeTimers();
+    try {
+      const { asked, arrived$, resynced$, settled } = setUp({ answers: [1, 2, 4] });
+      await settled(1);
+
+      arrived$.next({});
+      arrived$.next({});
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settled(2);
+
+      resynced$.next();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settled(4);
+
+      // An import's burst is one count, not one per order.
+      expect(asked).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A failed re-count — a restarting backend — keeps the last number rather than dropping the warning.
+  it('keeps the last count through a failed re-count', async () => {
+    const { alerts, settled } = setUp({ answers: [3, new Error('502')] });
+    await settled(3);
+
+    alerts.refresh();
+    TestBed.tick();
+    await Promise.resolve();
+
+    expect(alerts.count()).toBe(3);
+  });
+});

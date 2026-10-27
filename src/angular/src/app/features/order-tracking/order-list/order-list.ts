@@ -31,6 +31,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import {
   InfiniteScroll,
@@ -218,6 +219,15 @@ export class OrderList {
     TableState<TrackedOrderListItemDto, PaginatedListOfTrackedOrderListItemDto>,
   );
   protected readonly arrivals = inject(OrderArrivals);
+  private readonly duplicateAlerts = inject(OrderDuplicateAlerts);
+
+  /**
+   * The orders that may duplicate another — said over the list until the list shows the possible duplicates itself,
+   * when the line would only repeat its filter.
+   */
+  protected readonly duplicateCount = computed(() =>
+    this.filterForm.duplicatesOnly().value() ? 0 : this.duplicateAlerts.count(),
+  );
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
@@ -360,7 +370,7 @@ export class OrderList {
     this.linkedOrder.set(null);
     if (this.orderChanged) {
       this.orderChanged = false;
-      this.orders.refresh();
+      this.reloadOrders();
     }
   }
 
@@ -410,6 +420,8 @@ export class OrderList {
       .connectSource({
         criteria: this.draft,
         clear: () => this.draft.set(OrderList.noFilters()),
+        // The newest number, the latest day and the biggest sum first — the name and the state keep A to Z.
+        descendingFirst: ['number', 'orderedAt', 'total'],
         params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
@@ -461,15 +473,35 @@ export class OrderList {
   }
 
   /** One customer's orders: from the customer drawer's "Siparişlerini listede gör", which closes so the list shows. */
-  protected showCustomer(customerKey: string | null, event?: Event): void {
+  protected showCustomer(customerKey: string, event?: Event): void {
     event?.stopPropagation();
     // An order saved before customers had keys belongs to no customer.
     if (customerKey === '') return;
     this.draft.update((draft) => ({ ...draft, customerKey }));
-    if (customerKey !== null) {
-      this.onOrderChange(null);
-      this.openCustomerId.set(null);
-    }
+    this.onOrderChange(null);
+    this.openCustomerId.set(null);
+  }
+
+  /**
+   * "Bu müşterinin siparişleri" let go of: every order again, as "Temizle" leaves the list — the customer came with the
+   * filters they were reached by ("Mükerrerler" from the customers page), and those are not the list's own.
+   */
+  protected showAllOrders(): void {
+    this.draft.set(OrderList.noFilters());
+  }
+
+  /** The line over the list: the orders that may duplicate another, alone — what its number counted. */
+  protected showDuplicates(): void {
+    this.draft.set({ ...OrderList.noFilters(), duplicatesOnly: true });
+  }
+
+  /**
+   * The list asked again after this tab changed an order, and the possible duplicates counted with it: a dismissal, a
+   * cancel or an edit may take a pair off — or make one.
+   */
+  protected reloadOrders(): void {
+    this.orders.refresh();
+    this.duplicateAlerts.refresh();
   }
 
   protected setUpdatedOnly(on: boolean): void {
@@ -726,7 +758,7 @@ export class OrderList {
         this.toast.warn(this.t('orderTracking.batch.skipped', { count: result.skipped }));
       this.selected.set([]);
       this.selecting.set(false);
-      this.orders.refresh();
+      this.reloadOrders();
     });
   }
 

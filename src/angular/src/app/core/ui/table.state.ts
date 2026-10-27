@@ -59,6 +59,11 @@ export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> 
    * `criteria` is read-only here, so whoever owns it has to be the one to clear it.
    */
   clear?: () => void;
+  /**
+   * The sort keys whose first click sorts highest-first — a count, a sum, a date: "the most" and "the latest" are
+   * what is looked for. Every other column starts lowest-first, PrimeNG's way. See {@link TableState.onSort}.
+   */
+  descendingFirst?: readonly string[];
   params: (criteria: Criteria<TCriteria>, page: PageParams) => TParams | undefined;
   fetch: (params: NoInfer<TParams>) => Observable<TPage>;
 }
@@ -635,10 +640,25 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   /**
    * `<p-table (onSort)>` handler. Paging needs no handler — `first` and `rows` bind two-way.
    * Leave `[sortField]` unbound: binding it makes PrimeNG re-sort and emit this event twice.
+   *
+   * <p>A column of {@link TableSource.descendingFirst}, clicked for the first time, is turned round to
+   * highest-first. PrimeNG has no per-column first order — its `defaultSortOrder` is the whole table's, read
+   * as the click lands — so its own answer is corrected here, by setting the table's `sortOrder` to match.
+   * That is all it takes: PrimeNG emits this event first and only then tells its sort icons and the
+   * header's `aria-sort` (`tableService.onSort`), which read the table's `sortOrder` when told. Nothing is
+   * emitted again, so the request goes out once, already turned. The next click on that column flips it
+   * from there, as any other.</p>
    */
   onSort(event: SortEvent): void {
-    this.sortField.set(event.field ?? undefined);
-    this.sortOrder.set(event.order ?? 1);
+    const field = event.field ?? undefined;
+    let order = event.order ?? 1;
+    const firstClick = field !== undefined && field !== this.sortField();
+    if (firstClick && order === 1 && this.#source()?.descendingFirst?.includes(field)) {
+      order = -1;
+      if (this.#tableRef) this.#tableRef.sortOrder = order;
+    }
+    this.sortField.set(field);
+    this.sortOrder.set(order);
   }
 
   /** Next page for infinite-scroll grids. No-op while loading or at the end of the list. */

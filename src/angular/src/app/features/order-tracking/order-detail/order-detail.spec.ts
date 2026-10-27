@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, input, model, NO_ERRORS_SCHEMA, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { TrackedOrderDetailDto } from '@core/api/models';
@@ -7,6 +8,7 @@ import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { PhonePipe } from '@shared/phone';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,7 +18,6 @@ import { OrderDetail } from './order-detail';
 interface Internals {
   cancel(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
-  duplicateAnswer(): { dismissed: boolean; label: string; icon: string } | null;
   stillToCancelOnIkas(): boolean;
 }
 
@@ -38,11 +39,44 @@ const cancelled = (channelStatus: TrackedOrderDetailDto['channelStatus'], isManu
     order: { ...detail().order, status: 'Cancelled' },
   });
 
-async function render(held = detail()) {
+/** The duplicate row, standing in for the real one: what the drawer binds to it and hears from it. */
+@Component({ selector: 'app-order-duplicates-panel', template: '' })
+class DuplicatesRowStub {
+  readonly duplicates = input<unknown>();
+  readonly dismissedAt = input<unknown>();
+  readonly busy = input(false);
+  readonly answering = input(false);
+  readonly opened = output<number>();
+  readonly answered = output<boolean>();
+  readonly compared = output<void>();
+}
+
+/** The comparison dialog, standing in for the real one: whether it is open, and on which order. */
+@Component({ selector: 'app-order-compare-dialog', template: '' })
+class CompareDialogStub {
+  readonly visible = model(false);
+  readonly current = input<TrackedOrderDetailDto>();
+}
+
+/**
+ * `drawn`: the drawer's own template, with the duplicate row and the comparison as stand-ins and every other child left
+ * unknown — for what the drawer wires between them. Otherwise none: what the drawer draws is its children's specs'
+ * business, and the spec is its logic alone.
+ */
+async function render(held = detail(), drawn = false) {
   const confirm = vi.fn<Confirm>();
   const dismiss = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
-  // What the drawer draws is its children's specs' business: here it is its logic alone.
-  TestBed.overrideComponent(OrderDetail, { set: { imports: [], template: '' } });
+  TestBed.overrideComponent(
+    OrderDetail,
+    drawn
+      ? {
+          set: {
+            imports: [CurrencyPipe, DatePipe, PhonePipe, DuplicatesRowStub, CompareDialogStub],
+            schemas: [NO_ERRORS_SCHEMA],
+          },
+        }
+      : { set: { imports: [], template: '' } },
+  );
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -67,7 +101,9 @@ async function render(held = detail()) {
   fixture.componentInstance.changed.subscribe(changed);
   fixture.componentRef.setInput('orderId', 7);
   await fixture.whenStable();
+  fixture.detectChanges();
   return {
+    fixture,
     drawer: fixture.componentInstance as unknown as Internals,
     confirm,
     dismiss,
@@ -115,22 +151,32 @@ describe('OrderDetail', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
-  // The one button says what a tap will do: "Bu mükerrer değil" on a warning still shown, the way back on one dismissed.
-  it('offers to dismiss a shown duplicate warning, and to restore a dismissed one', async () => {
-    expect((await render(detail())).drawer.duplicateAnswer()).toEqual({
-      dismissed: true,
-      label: 'orderTracking.duplicate.dismiss',
-      icon: 'pi pi-check',
-    });
-    TestBed.resetTestingModule();
-    expect(
-      (
-        await render(detail({ duplicateDismissedAt: '2026-10-26T10:00:00Z' }))
-      ).drawer.duplicateAnswer(),
-    ).toEqual({
-      dismissed: false,
-      label: 'orderTracking.duplicate.restore',
-      icon: 'pi pi-undo',
-    });
+  // "Karşılaştır" on the duplicate row opens the comparison on the order the drawer has read — the one the others are
+  // laid beside.
+  it('opens the comparison on the loaded order when the duplicate row asks for it', async () => {
+    const held = detail({
+      order: {
+        ...detail().order,
+        lines: [],
+        duplicates: [{ id: 8, number: 1010, status: 'Open', orderedAt: '2026-10-21T09:00:00Z' }],
+      },
+      calls: [],
+      events: [],
+      copies: [],
+      source: null,
+      customerReturnCount: 0,
+    } as Partial<TrackedOrderDetailDto>);
+    const { fixture } = await render(held, true);
+    const child = <T>(type: new (...args: never[]) => T): T =>
+      fixture.debugElement.query((node) => node.componentInstance instanceof type)!
+        .componentInstance as T;
+
+    const compare = child(CompareDialogStub);
+    expect(compare.visible()).toBe(false);
+    child(DuplicatesRowStub).compared.emit();
+    fixture.detectChanges();
+
+    expect(compare.visible()).toBe(true);
+    expect(compare.current()).toBe(held);
   });
 });

@@ -69,7 +69,7 @@ public sealed record TrackedOrderListItemDto(
     string CustomerKey,
     int? CustomerId,
     DateTimeOffset? MarkedUpdatedAt,
-    IReadOnlyList<OrderLinkDto> Duplicates
+    IReadOnlyList<DuplicateOrderDto> Duplicates
 );
 
 /// <summary>The shop called the customer.</summary>
@@ -91,6 +91,12 @@ public sealed record TrackedOrderEventDto(
 
 /// <summary>Another order this one is tied to — the one a resend or a repair was made from, or made from it.</summary>
 public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrderStatus Status);
+
+/// <summary>
+/// Another order this one may duplicate (<see cref="OrderDuplicates"/>) — always a new sale, so no kind: its number, its
+/// order day and where it stands, as the "Mükerrer olabilir" words name it.
+/// </summary>
+public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus Status, DateTimeOffset OrderedAt);
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
 /// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds: a web order cancelled in the panel is still to be cancelled in ikas while this is not Cancelled. Null for a typed order.</param>

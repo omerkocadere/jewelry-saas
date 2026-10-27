@@ -126,6 +126,7 @@ export * from './deletedProductDto';
 export * from './directionDto';
 export * from './dismissTrackedOrderDuplicateCommand';
 export * from './displayCurrency';
+export * from './duplicateOrderDto';
 export * from './emptyTrashCommand';
 export * from './encodeShortCodeCommand';
 export * from './enteredPureGoldRate';

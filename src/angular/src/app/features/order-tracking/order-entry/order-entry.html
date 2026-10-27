@@ -618,15 +618,21 @@
               }}</p-message>
             }
             <div class="grid grid-cols-1 gap-3 @sm:grid-cols-2">
-              <!-- The day the customer wrote: today, or an earlier chat typed later — never a day to come. An
-                   edit opens on the order's own day and can set it right. -->
+              <!-- The day and time the customer wrote: now, or an earlier chat typed later — never a day to come. An
+                   edit opens on the order's own moment and can set it right. On a phone the picker opens mid-screen
+                   over a mask (touchUI): with the time under the days it is taller than the room above or below the
+                   field. -->
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-datepicker
                     #orderedOn
                     inputId="ot-ordered-at"
                     [formField]="orderForm.orderedAt"
-                    [maxDate]="today"
+                    [maxDate]="endOfToday"
+                    [showTime]="true"
+                    hourFormat="24"
+                    [touchUI]="nav.isMobile()"
+                    [panelStyleClass]="nav.isMobile() ? midScreen : undefined"
                     [showIcon]="true"
                     [showButtonBar]="true"
                     fluid

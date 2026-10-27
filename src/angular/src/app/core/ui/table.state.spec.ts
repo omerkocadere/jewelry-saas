@@ -1,7 +1,17 @@
-import { createEnvironmentInjector, DestroyRef, EnvironmentInjector, signal } from '@angular/core';
+import {
+  Component,
+  createEnvironmentInjector,
+  DestroyRef,
+  EnvironmentInjector,
+  inject,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { providePrimeNG } from 'primeng/config';
+import { TableModule } from 'primeng/table';
+import { TableStateDirective } from './table-state.directive';
 import { sameRequest, stripEmpty, TableState } from './table.state';
 
 interface Row {
@@ -331,5 +341,101 @@ describe('a text filter, as every list sends it', () => {
     expect(sameRequest({ search: 'nkc' }, { search: 'nkc ' })).toBe(true);
     expect(sameRequest({ search: '' }, { search: '  ' })).toBe(true);
     expect(sameRequest({ search: 'nkc' }, { search: 'nk' })).toBe(false);
+  });
+});
+
+/**
+ * A count or a date reads highest-first: the first click on such a column sorts it descending, and the header's arrow
+ * says so — PrimeNG starts every column ascending, and the arrow must never point one way while the rows run the other.
+ * A text column keeps ascending first.
+ */
+describe('TableState descendingFirst', () => {
+  @Component({
+    imports: [TableModule, TableStateDirective],
+    providers: [TableState],
+    template: `
+      <p-table
+        [appTableState]="table"
+        [value]="table.items()"
+        [lazy]="true"
+        [totalRecords]="table.totalCount()"
+        (onSort)="table.onSort($event)"
+      >
+        <ng-template #header>
+          <tr>
+            <th pSortableColumn="name">Ad <p-sorticon field="name" /></th>
+            <th pSortableColumn="orderCount">Sipariş <p-sorticon field="orderCount" /></th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.id }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    `,
+  })
+  class Host {
+    readonly table = inject(TableState<Row>);
+    readonly asked: (string | undefined)[] = [];
+
+    constructor() {
+      this.table.connectSource({
+        descendingFirst: ['orderCount'],
+        params: (_, page) => page,
+        fetch: (params) => {
+          this.asked.push(params.OrderBy);
+          return of(NO_ROWS);
+        },
+      });
+    }
+  }
+
+  async function render() {
+    TestBed.configureTestingModule({ providers: [providePrimeNG({})] });
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settle();
+    const host = fixture.nativeElement as HTMLElement;
+    const header = (field: string) =>
+      host.querySelector<HTMLElement>(
+        `th[psortablecolumn="${field}"], th[pSortableColumn="${field}"]`,
+      )!;
+    const click = async (field: string) => {
+      header(field).click();
+      await settle();
+    };
+    /** The order the last request asked, and what the column's header announces. */
+    const state = (field: string) => ({
+      asked: fixture.componentInstance.asked.at(-1),
+      ariaSort: header(field).getAttribute('aria-sort'),
+    });
+    return { click, state, asked: () => fixture.componentInstance.asked };
+  }
+
+  it('sorts a count highest-first on the first click, its arrow agreeing, and lowest-first on the second', async () => {
+    const { click, state, asked } = await render();
+
+    await click('orderCount');
+    expect(state('orderCount')).toEqual({ asked: 'orderCount desc', ariaSort: 'descending' });
+    // Turned before it was asked: no lowest-first request went out on the way.
+    expect(asked()).toEqual([undefined, 'orderCount desc']);
+
+    await click('orderCount');
+    expect(state('orderCount')).toEqual({ asked: 'orderCount asc', ariaSort: 'ascending' });
+  });
+
+  it('keeps a text column ascending first, and starts the count over highest-first after it', async () => {
+    const { click, state } = await render();
+
+    await click('name');
+    expect(state('name')).toEqual({ asked: 'name asc', ariaSort: 'ascending' });
+
+    await click('orderCount');
+    expect(state('orderCount')).toEqual({ asked: 'orderCount desc', ariaSort: 'descending' });
   });
 });

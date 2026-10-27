@@ -187,9 +187,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   "Siparişlerini listede gör").
 - **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every
   cancel, return, edit and dismissal of either side. One rule, written once and read three ways — the page's orders'
-  others in one query, the "Mükerrerler" filter (the Excel's too) and the customers page's marker. The last two read
+  others in one query, the "Mükerrerler" filter (the Excel's too) and the customers page's marker and its own
+  "Mükerrerler" switch (`GetOrderCustomersQuery.DuplicatesOnly`, `?duplicates=1`). The last ones read
   what the rule flags first, in one query (`OrderDuplicates.FlaggedIdsAsync`; the customers page the flagged orders'
-  owners), and narrow or mark the page by it: as an `EXISTS` inside the paged query SQL Server ran the self-join once
+  owners, read once and used both to narrow before the page is cut and to mark its rows), and narrow or mark the
+  page by it: as an `EXISTS` inside the paged query SQL Server ran the self-join once
   per row, 6–17 s on a thousand orders. The rule reads each order through `IX_TrackedOrders_TenantId_CustomerKey` and
   each piece through `IX_TrackedOrderLines_TrackedOrderId`, which carry the columns it compares (`INCLUDE`), so neither
   side goes back to the table (migration `OrderDuplicateIndexes`).
@@ -202,7 +204,21 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   calendar days, so two orders N days apart can fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes
   an order out of the rule for itself and for the others, and is taken back the same way; each is a history step. A
   web-only customer has no customer record, so their duplicates show on the list and the order drawer, not on the
-  customers page.
+  customers page. The icon (`app-duplicate-icon`) names each other order on a line of its own — number, order day,
+  status (`DuplicateOrderDto`) — in a tooltip on hover at a desk and a popover on a tap on a phone
+  (`NavigationStore.isMobile`). The order drawer shows them in one quiet row under its tags (`OrderDuplicatesPanel`,
+  no message box, nothing that animates): a "Mükerrer olabilir" tag, each other order's number a link that opens it
+  in the drawer, "Karşılaştır" (outlined, info) and "Bu mükerrer değil" (outlined, success); once dismissed, a quiet
+  line with "Mükerrer uyarısını geri getir". "Karşılaştır" opens "Mükerrer siparişleri karşılaştır"
+  (`OrderCompareDialog`): the order on screen and every other one side by side, a column each, the labels frozen on
+  the left and the table scrolling both ways inside the dialog on a phone. The others are read in full
+  (`getTrackedOrder`, in parallel). A cell that differs from the order on screen is in the warning colour with an icon
+  named "Farklı" (`differences`, `order-compare.ts`): text folded as the rule folds a customer (marks dropped, ı/I/İ
+  one letter, case and spacing ignored), the order day in the shop's zone, a phone by its digits, the pieces as a
+  sorted set of name, quantity, letters, "görsele göre punta" and attributes. "Siparişi aç" opens that order in a new
+  tab (`/order-tracking?order=`); dismissing stays on the drawer's row. The "Siparişler" menu badge and the line over the
+  list that opens them (`OrderDuplicateAlerts`) count every flagged order, shipped ones too: the list's own question
+  ("Mükerrerler") read for its `totalCount`, never a second rule.
 - **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and
   the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
   someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
@@ -243,11 +259,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   change a history step of its own; a cancelled order cannot be marked. The list shows it once on the order.
 - **Everything typed in the panel is a WhatsApp order.** The create command takes no channel; a web order comes
   only by the sync.
-- **A typed order's day is the one the customer wrote** (`OrderedAt` on the create and the edit command): the form
-  opens on today — on an edit, on the order's own day — and never takes a day to come. A new order sends nothing for
-  today (the server stamps the save) and an earlier day at the clock of the save; an edit sends nothing for the order's
-  own day and another day at the clock the order was placed at (`ordered-at.ts`). A day set right is a history step
-  ("Order") and counts the customer's orders again (`CustomerHistory.Recount`), "N. sipariş" being by day.
+- **A typed order's moment is the one the customer wrote** (`OrderedAt` on the create and the edit command): one
+  field, day and time, that opens on now — on an edit, on the order's own moment — and never takes a day to come (the
+  server refuses a time more than 10 minutes ahead). It is sent only when set by hand (the field's `dirty`): left
+  alone, a new order is stamped by the server when saved and an edit keeps its moment to the second. A moment set
+  right is a history step ("Order") and counts the customer's orders again (`CustomerHistory.Recount`), "N. sipariş"
+  being by day.
 - **Ready-made choices** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`, `OrderNoteChoices` — JSON
   columns on the settings row, the owner's "Hazır seçenekler" tab). **The payment note and the plating are the list's
   rule**: one value picked from it, alphabetical, never typed — the server refuses any other (`PaymentNotes`;
@@ -266,6 +283,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   shop that may not read at all is skipped.
 
 ## Reports
+
+**Hidden for now:** the page has no menu row and no route, so nobody reaches it. The component
+(`features/order-tracking/reports/`), the endpoint and its client stay in the code for later; bringing it back is the
+route in `order-tracking.routes.ts` and the row in `menu-items.ts`.
 
 `/order-tracking/reports` ("Raporlar") is the owner's (`TenantAdmin`, like the counter's `/reports`: it shows
 turnover). One request answers every section: `OrderTrackingReports` (its own endpoint group, so its client is
