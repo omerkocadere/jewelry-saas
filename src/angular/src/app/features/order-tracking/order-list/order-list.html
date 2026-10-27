@@ -372,40 +372,39 @@
     </div>
   </app-filter-panel>
 
-  <!-- The orders that may be one purchase taken twice, said under the panel — folded or not — and shown with one
-       tap. Counted over the whole shop, so it stays while other filters narrow the list. -->
-  @if (duplicateCount(); as count) {
-    <div class="-mt-2 px-1">
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="warn"
-        [outlined]="true"
-        data-testid="duplicates-line"
-        (click)="showDuplicates()"
-      >
-        <i class="pi pi-clone" aria-hidden="true"></i>
-        <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
-      </button>
-    </div>
-  }
-
-  <!-- One customer's orders, said under the panel and let go of with one tap. -->
-  @if (filterForm.customerKey().value()) {
-    <div class="-mt-2 px-1">
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="info"
-        [outlined]="true"
-        (click)="showAllOrders()"
-      >
-        <i class="pi pi-user" aria-hidden="true"></i>
-        <span>{{ t('orderTracking.list.customerFilter') }}</span>
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
+  <!-- The lines under the panel — folded or not — side by side, wrapping on a phone: the orders that may be one purchase
+       taken twice, shown with one tap (counted over the whole shop, so it stays while other filters narrow the list),
+       and one customer's orders, let go of with one tap. -->
+  @if (duplicateCount() || filterForm.customerKey().value()) {
+    <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
+      @if (duplicateCount(); as count) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="warn"
+          [outlined]="true"
+          data-testid="duplicates-line"
+          (click)="showDuplicates()"
+        >
+          <i class="pi pi-clone" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
+        </button>
+      }
+      @if (filterForm.customerKey().value()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="info"
+          [outlined]="true"
+          (click)="showAllOrders()"
+        >
+          <i class="pi pi-user" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.list.customerFilter') }}</span>
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      }
     </div>
   }
 
