@@ -419,6 +419,12 @@ public sealed class InvoiceAutoIssueRun(
                 await StopForAsync(tenantId, channelError, cancellationToken);
                 return false;
             }
+
+            // ikas refused the write itself — most likely the shop's app, not allowed to change orders, and then it
+            // refuses every invoice. Settling ends here rather than feed the lockout rate; the turn still issues, for the
+            // buyer is owed the invoice whatever ikas shows, and the rest are asked next turn, longest-unasked first.
+            if (channelError == MarketplaceErrors.RequestRejected)
+                return true;
         }
 
         return true;

@@ -1881,4 +1881,32 @@ public class IkasClientTests
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
         Assert.Equal(1, wire.GraphQlCalls);
     }
+
+    // ─── recording an invoice ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// A private app is the app its client id names: the invoice is recorded under that id, in one call.
+    /// <c>getAuthorizedApp</c> answers null for a private app (dev store, 2026-10-27), which left every live invoice
+    /// unrecorded; <c>addOrderInvoice</c> took the client id as its <c>appId</c> there.
+    /// </summary>
+    [Fact]
+    public async Task AnInvoice_IsRecordedUnderTheClientId_InOneCall()
+    {
+        var wire = Answering(_ => Json("""{"data":{"addOrderInvoice":{"id":"o-1"}}}"""));
+
+        var result = await Build(wire)
+            .AddOrderInvoiceAsync(
+                Shop,
+                new IkasOrderInvoiceRecord("o-1", "KGA2026000000001", false, [1, 2, 3], null, Guid.Empty),
+                CancellationToken.None
+            );
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, wire.GraphQlCalls);
+        using var sent = JsonDocument.Parse(wire.LastGraphQl.Body!);
+        Assert.Equal(
+            Shop.ClientId,
+            sent.RootElement.GetProperty("variables").GetProperty("input").GetProperty("appId").GetString()
+        );
+    }
 }

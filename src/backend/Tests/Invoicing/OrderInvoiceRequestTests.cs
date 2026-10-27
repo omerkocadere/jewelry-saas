@@ -98,12 +98,22 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
                 : Result.Failure<IkasInvoiceSource>(MarketplaceErrors.OrderNotFound);
         }
 
+        /// <summary>Set to make every write of an invoice fail with it — the shop's app not allowed to change orders.</summary>
+        public Error? RecordFailing { get; set; }
+
+        /// <summary>Every write of an invoice tried, taken or not.</summary>
+        public int RecordAttempts { get; set; }
+
         public Task<Result> AddOrderInvoiceAsync(
             IkasCredentials credentials,
             IkasOrderInvoiceRecord invoice,
             CancellationToken cancellationToken
         )
         {
+            RecordAttempts++;
+            if (RecordFailing is { } failing)
+                return Task.FromResult(Result.Failure(failing));
+
             Recorded.Add(invoice);
             return Task.FromResult(Result.Success());
         }
@@ -1020,10 +1030,11 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         AccessLevel access = AccessLevel.Full,
         RecordingBus? bus = null,
-        DateTimeOffset? at = null
+        DateTimeOffset? at = null,
+        bool allowLive = false
     )
     {
-        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, at: at);
+        var issuer = Issuer(db, payFlex ?? new FakePayFlex(), ikas, allowLive, at);
         var notifier = new InvoicingNotifier(
             new TenantOwnerNotifier(db, new RoleQueries(db), bus ?? new RecordingBus())
         );
@@ -1031,7 +1042,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return new InvoiceAutoIssueRun(
             db,
             issuer,
-            SettingsOf(db),
+            SettingsOf(db, allowLive),
             Orders(issuer, db, ikas),
             new IkasCredentialsReader(db, Protector),
             ikas,
@@ -1057,11 +1068,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         IPayFlexClient? payFlex = null,
         RecordingBus? bus = null,
         AccessLevel access = AccessLevel.Full,
-        DateTimeOffset? at = null
+        DateTimeOffset? at = null,
+        bool allowLive = false
     )
     {
         await using var db = fixture.CreateContext();
-        await AutoRun(db, ikas, payFlex, access, bus, at).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        await AutoRun(db, ikas, payFlex, access, bus, at, allowLive)
+            .RunAsync(shop.TenantId!.Value, CancellationToken.None);
     }
 
     /// <summary>A shop with a row of its own in Tenants — what a user of it needs.</summary>
@@ -1476,6 +1489,46 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Single(ikas.AskedSince);
         Assert.Equal(AutoIssueHalt.IkasConnection, (await SettingsOfAsync(shop)).AutoIssueHalt);
         Assert.Single(await NotificationsOfAsync(owner));
+    }
+
+    /// <summary>
+    /// ikas refusing to record an invoice is the shop's app as much as the invoice — one not allowed to change orders
+    /// refuses every one — and a refused call counts toward the rate at which ikas locks the app out. Sun Jewel's
+    /// unrecorded invoices, all asked in one turn, were half its calls. One refusal ends the turn's recording; the
+    /// turn still issues, since the invoice is owed to the buyer whatever ikas shows of it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task IkasRefusingAnInvoice_EndsTheTurnsRecording_ButNotItsIssuing()
+    {
+        var shop = await ShopAsync(InvoicingMode.PayFlexLive, s => s.SetAutoIssue(true, Now.AddHours(-5)));
+        var ikas = new FakeIkas(
+            Order("o-1", orderedAt: Now.AddHours(-3)),
+            Order("o-2", orderedAt: Now.AddHours(-2)),
+            Order("o-3", orderedAt: Now.AddHours(-1))
+        )
+        {
+            RecordFailing = MarketplaceErrors.RequestRejected,
+        };
+        var payFlex = new FakePayFlex
+        {
+            SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", 1, "https://view/1"),
+        };
+        foreach (var orderId in new[] { "o-1", "o-2" })
+        {
+            await using var db = fixture.CreateContext(shop);
+            Assert.True((await IssueAsync(db, shop, ikas, payFlex, allowLive: true, orderId: orderId)).IsSuccess);
+        }
+        ikas.RecordAttempts = 0;
+
+        await TurnAsync(shop, ikas, payFlex, at: Now.AddMinutes(10), allowLive: true);
+
+        // One for the first unrecorded invoice, one for o-3 as it is issued — never the second unrecorded one.
+        Assert.Equal(2, ikas.RecordAttempts);
+        await using var check = fixture.CreateContext(shop);
+        var invoices = await check.Invoices.ToListAsync();
+        Assert.Equal(["o-1", "o-2", "o-3"], invoices.Select(i => i.ExternalOrderId).Order());
+        Assert.All(invoices, i => Assert.Null(i.ChannelRecordedAt));
+        Assert.Null((await SettingsOfAsync(shop)).AutoIssueHalt);
     }
 
     [RequiresDockerFact]

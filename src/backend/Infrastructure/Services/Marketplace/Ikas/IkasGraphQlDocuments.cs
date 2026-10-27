@@ -232,17 +232,10 @@ internal static class IkasGraphQlDocuments
         }
         """;
 
-    /// <summary>The app these credentials belong to — <c>addOrderInvoice</c> names the app the invoice is issued by.</summary>
-    /// <remarks>Shape from ikas's own example app (ikascom/ikas-app-examples, <c>graphql-requests.ts</c>).</remarks>
-    public const string GetAuthorizedApp = """
-        query GetAuthorizedApp {
-          getAuthorizedApp { id }
-        }
-        """;
-
     /// <summary>
     /// Records an issued invoice on its order: the PDF as base64, its number, and our own data about it. The only write
-    /// this client makes. <c>AddOrderInvoiceInput</c> per ikas's schema docs (read 2026-10-01); not yet sent to a live store.
+    /// this client makes. <c>AddOrderInvoiceInput</c> per ikas's schema docs (read 2026-10-01); sent to the dev store on
+    /// 2026-10-27 with the private app's client id as <c>appId</c>, and recorded under that app.
     /// </summary>
     public const string AddOrderInvoice = """
         mutation AddOrderInvoice($input: AddOrderInvoiceInput!) {
