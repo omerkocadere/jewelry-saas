@@ -312,7 +312,8 @@
       <a
         routerLink="/order-tracking"
         [queryParams]="{ customer: customer.key, duplicates: 1 }"
-        class="text-accent-warn focus-visible:ring-primary-500 relative z-10 -my-1 inline-flex shrink-0 cursor-pointer items-center rounded-full p-1 align-middle focus-visible:ring-2 focus-visible:outline-none"
+        class="relative z-10"
+        [class]="duplicateIconClass"
         [attr.aria-label]="t('orderTracking.duplicate.filter')"
         [pTooltip]="t('orderTracking.duplicate.filter')"
         tooltipPosition="top"

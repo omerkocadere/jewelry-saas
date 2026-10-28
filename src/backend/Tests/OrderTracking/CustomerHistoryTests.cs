@@ -253,7 +253,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop);
         Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, null, "", null, CancellationToken.None));
-        Assert.Equal(0, await CustomerHistory.NewSalesBeforeAsync(read, null, null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.NewSalesAsync(read, null, CancellationToken.None));
     }
 
     /// <summary>

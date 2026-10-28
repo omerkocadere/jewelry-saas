@@ -91,18 +91,13 @@ export function deltaReading(
   return {
     icon: DELTA_ICONS[sign],
     text: `${DELTA_SIGNS[sign]}${formatNumber(Math.abs(shown), locale, '1.0-0')}%`,
-    tone: lowerIsBetter ? toneOfLowerIsBetter(shown, running) : toneOf(shown, running),
+    tone: lowerIsBetter ? FLIPPED[toneOf(shown, running)] : toneOf(shown, running),
   };
 }
 
 /**
- * {@link toneOf} for a figure the shop wants down. A running period's cancellations only accumulate too, so here it is
- * the rise that is already proven and the fall that is not: 26 against a whole month's 1 is bad whatever the rest of
- * the month brings, while fewer so far says nothing yet.
+ * {@link toneOf}'s verdict turned over, for a figure the shop wants down. A running period's
+ * cancellations only accumulate too, so here it is the rise that is already proven and the fall that is not: 26 against
+ * a whole month's 1 is bad whatever the rest of the month brings, while fewer so far says nothing yet.
  */
-function toneOfLowerIsBetter(shown: number, running: boolean): DeltaTone {
-  if (Math.abs(shown) <= FLAT_BAND_PERCENT) return 'flat';
-  if (shown > 0) return 'down';
-
-  return running ? 'flat' : 'up';
-}
+const FLIPPED: Record<DeltaTone, DeltaTone> = { up: 'down', down: 'up', flat: 'flat' };

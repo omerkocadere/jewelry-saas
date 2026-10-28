@@ -1,5 +1,6 @@
 using System.Globalization;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.Reports.GetSalesReport;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Reports;
@@ -219,11 +220,11 @@ public static class OrderTrackingReportBuilder
         return sorted[(int)Math.Ceiling(q * sorted.Count) - 1];
     }
 
-    private static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
-
     private static ReportNowDto Now(IReadOnlyList<Dated> all, IReadOnlyList<ReportStage> stages, DateOnly today)
     {
-        var recent = all.Where(o => o.ShippedOn is { } d && d > today.AddDays(-NormalWindowDays) && o.ShipTime is not null)
+        var recent = all.Where(o =>
+                o.ShippedOn is { } d && d > today.AddDays(-NormalWindowDays) && o.ShipTime is not null
+            )
             .Select(o => o.ShipTime!.Value)
             .ToList();
         var normal = recent.Count >= NormalMinOrders ? Rank(recent, 0.9) : null;
@@ -271,7 +272,9 @@ public static class OrderTrackingReportBuilder
             .Select(s =>
             {
                 var on = byStage[s.Id].ToList();
-                var setDays = on.Where(l => l.StageSetAt is not null).Select(l => ShopDay(l.StageSetAt!.Value)).ToList();
+                var setDays = on.Where(l => l.StageSetAt is not null)
+                    .Select(l => ShopDay(l.StageSetAt!.Value))
+                    .ToList();
                 return new ReportStageDto(
                     s.Id,
                     s.Name,
@@ -298,7 +301,7 @@ public static class OrderTrackingReportBuilder
             Rank(inWindow, 0.5),
             Rank(inWindow, 0.9),
             shipped
-                .GroupBy(o => MondayOf(o.ShippedOn!.Value))
+                .GroupBy(o => SalesCalendar.StartOfWeek(o.ShippedOn!.Value))
                 .OrderBy(g => g.Key)
                 .Select(g =>
                 {
@@ -422,15 +425,14 @@ public static class OrderTrackingReportBuilder
                 .FirstOrDefault();
 
         static decimal Orders(IEnumerable<Dated> orders) => orders.Count(o => o.Counts);
-        static DateOnly Month(Dated o) => new(o.Day.Year, o.Day.Month, 1);
 
         return new ReportRecordsDto(
             Best(o => o.Day, Orders),
             Best(o => o.Day, RevenueOf),
-            Best(o => MondayOf(o.Day), Orders),
-            Best(o => MondayOf(o.Day), RevenueOf),
-            Best(Month, Orders),
-            Best(Month, RevenueOf)
+            Best(o => SalesCalendar.StartOfWeek(o.Day), Orders),
+            Best(o => SalesCalendar.StartOfWeek(o.Day), RevenueOf),
+            Best(o => SalesCalendar.StartOfMonth(o.Day), Orders),
+            Best(o => SalesCalendar.StartOfMonth(o.Day), RevenueOf)
         );
     }
 }

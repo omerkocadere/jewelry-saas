@@ -35,38 +35,32 @@ interface Shown {
   selector: 'app-order-payment-panel',
   imports: [FormsModule, Select],
   template: `
-    @if (editable()) {
-      <div class="flex flex-wrap gap-2">
-        <p-select
-          [ngModel]="shown().method"
-          (ngModelChange)="setMethod($event)"
-          [options]="methodOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [placeholder]="t('orderTracking.field.paymentMethod')"
-          [ariaLabel]="t('orderTracking.field.paymentMethod')"
-          [showClear]="true"
-          [disabled]="locked()"
-          class="min-w-44 flex-1"
-        />
-        <p-select
-          [ngModel]="shown().status"
-          (ngModelChange)="setStatus($event)"
-          [options]="statusOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [placeholder]="t('orderTracking.field.paymentStatus')"
-          [ariaLabel]="t('orderTracking.field.paymentStatus')"
-          [showClear]="true"
-          [disabled]="locked()"
-          class="min-w-44 flex-1"
-        />
-      </div>
-    } @else if (order().paymentMethod; as method) {
-      {{ t('orderTracking.payment.' + method) }}
-    } @else {
-      <span class="text-muted-color">—</span>
-    }
+    <div class="flex flex-wrap gap-2">
+      <p-select
+        [ngModel]="shown().method"
+        (ngModelChange)="setMethod($event)"
+        [options]="methodOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.paymentMethod')"
+        [ariaLabel]="t('orderTracking.field.paymentMethod')"
+        [showClear]="true"
+        [disabled]="locked()"
+        class="min-w-44 flex-1"
+      />
+      <p-select
+        [ngModel]="shown().status"
+        (ngModelChange)="setStatus($event)"
+        [options]="statusOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.paymentStatus')"
+        [ariaLabel]="t('orderTracking.field.paymentStatus')"
+        [showClear]="true"
+        [disabled]="locked()"
+        class="min-w-44 flex-1"
+      />
+    </div>
   `,
 })
 export class OrderPaymentPanel {
@@ -75,9 +69,6 @@ export class OrderPaymentPanel {
   protected readonly t = injectT();
 
   readonly order = input.required<TrackedOrderListItemDto>();
-
-  /** The payment may be changed here; otherwise its method is only shown. */
-  readonly editable = input(false);
 
   /** A web order not yet marked "Güncellendi": a change marks it, so the shop is asked before it is sent. */
   readonly confirmFirst = input(false);

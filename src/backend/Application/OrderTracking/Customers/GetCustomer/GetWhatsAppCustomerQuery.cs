@@ -32,8 +32,8 @@ internal sealed class GetWhatsAppCustomerQueryHandler(IApplicationDbContext cont
         CancellationToken cancellationToken
     )
     {
-        var customer = await context
-            .WhatsAppCustomers.Where(c => c.Id == request.Id)
+        var customer = await CustomerRow
+            .Of(context, context.WhatsAppCustomers.Where(c => c.Id == request.Id))
             .Select(c => new WhatsAppCustomerDto(
                 c.Id,
                 c.Name,
@@ -43,14 +43,9 @@ internal sealed class GetWhatsAppCustomerQueryHandler(IApplicationDbContext cont
                 c.AddressLine,
                 c.Note,
                 c.Key,
-                context.TrackedOrders.Count(o =>
-                    o.CustomerId == c.Id && o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled
-                ),
-                context.TrackedOrders.Count(o =>
-                    o.Status == TrackedOrderStatus.Returned
-                    && (o.CustomerId == c.Id || (o.Channel == OrderChannel.Web && o.CustomerKey == c.Key))
-                ),
-                context.TrackedOrders.Count(o => o.CustomerId == c.Id)
+                c.OrderCount,
+                c.ReturnCount,
+                c.AllOrders
             ))
             .FirstOrDefaultAsync(cancellationToken);
         return customer is null ? Result.Failure<WhatsAppCustomerDto>(OrderTrackingErrors.CustomerNotFound) : customer;

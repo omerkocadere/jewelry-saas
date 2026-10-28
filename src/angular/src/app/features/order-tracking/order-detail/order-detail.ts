@@ -256,14 +256,11 @@ export class OrderDetail {
   protected remove(number: number): void {
     const orderId = this.orderId();
     if (orderId === null) return;
-    this.confirm.confirmAction(() => this.api.deleteTrackedOrder(orderId), {
+    this.confirm.confirmDelete(() => this.api.deleteTrackedOrder(orderId), {
       header: this.t('orderTracking.detail.delete'),
       message: this.t('orderTracking.detail.deleteMessage', { number }),
       successMessage: this.t('orderTracking.detail.deleted'),
-      severity: 'error',
       acceptLabel: this.t('orderTracking.detail.delete'),
-      acceptIcon: 'pi pi-trash',
-      acceptSeverity: 'danger',
       onSuccess: () => {
         this.orderId.set(null);
         this.changed.emit();

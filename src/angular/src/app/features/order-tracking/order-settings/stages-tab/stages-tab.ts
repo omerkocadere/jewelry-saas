@@ -12,11 +12,10 @@ import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { turkishOrder } from '../../note-choices';
 
 /** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
 const NAME_MAX = 100;
-
-const TURKISH = new Intl.Collator('tr');
 
 /**
  * The steps a piece goes through before it ships, named as the shop names them — "Hazırlanıyor", the
@@ -171,7 +170,7 @@ export class StagesTab {
 
   /** The rows in Turkish alphabetical order, as every list of stages reads — an added or renamed one takes its place. */
   protected readonly shown = computed(() =>
-    [...this.rows()].sort((a, b) => TURKISH.compare(a.name, b.name)),
+    [...this.rows()].sort((a, b) => turkishOrder.compare(a.name, b.name)),
   );
 
   /** A row keeps its box — and the focus in it — when its stage changes. */
@@ -258,14 +257,10 @@ export class StagesTab {
 
   /** Asked first; a stage a piece stands on is refused by the server, which says why. */
   protected remove(stage: ProductionStageDto): void {
-    this.confirm.confirmAction(() => this.api.deleteProductionStage(stage.id), {
+    this.confirm.confirmDelete(() => this.api.deleteProductionStage(stage.id), {
       header: this.t('orderTracking.stages.deleteTitle'),
       message: this.t('orderTracking.stages.deleteMessage', { name: stage.name }),
       successMessage: this.t('orderTracking.stages.deleted'),
-      severity: 'error',
-      acceptLabel: this.t('common.delete'),
-      acceptIcon: 'pi pi-trash',
-      acceptSeverity: 'danger',
       onSuccess: () => this.rows.update((rows) => rows.filter((row) => row.id !== stage.id)),
     });
   }

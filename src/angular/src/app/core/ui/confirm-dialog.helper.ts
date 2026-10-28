@@ -53,6 +53,8 @@ interface ConfirmActionOptions {
   confirmPhrase?: string;
   /** Override the default success toast message. */
   successMessage?: string;
+  /** Override the accept button's label — naming what goes ("Müşteriyi sil"). */
+  acceptLabel?: string;
 }
 
 /** Options for {@link ConfirmDialogHelper.confirmAction}. Text is required — a fully custom
@@ -312,7 +314,7 @@ export class ConfirmDialogHelper {
       header: options?.header ?? this.#t(`confirm.${kind}Title`),
       message: options?.message ?? this.#t(`confirm.${kind}Message`),
       severity: 'error',
-      acceptLabel: this.#t(`confirm.${kind}Button`),
+      acceptLabel: options?.acceptLabel ?? this.#t(`confirm.${kind}Button`),
       acceptIcon,
       acceptSeverity: 'danger',
       rejectLabel: this.#t('common.cancel'),

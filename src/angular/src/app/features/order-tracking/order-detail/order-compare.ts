@@ -1,4 +1,5 @@
 import type { TrackedOrderDetailDto, TrackedOrderLineDto } from '@core/api/models';
+import { phoneDigits } from '@shared/phone';
 import { shopDayOf } from '@shared/utils/date-range';
 import { setAttributes } from '../order-labels';
 
@@ -56,7 +57,7 @@ function comparable(row: CompareRow, d: TrackedOrderDetailDto): string {
     case 'customer':
       return text(o.customerName);
     case 'phone':
-      return o.phone.replace(/\D/g, '');
+      return phoneDigits(o.phone) ?? '';
     case 'address':
       return [o.city, o.district, d.addressLine].map(text).join('\n');
     case 'products':

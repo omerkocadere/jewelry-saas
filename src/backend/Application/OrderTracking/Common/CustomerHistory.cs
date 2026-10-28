@@ -13,20 +13,15 @@ public static class CustomerHistory
     /// The customer's WhatsApp purchases — a resend or a repair is no new purchase, and a cancelled order was none. A web
     /// order's count is the web shop's own, which knows nothing of these. None for a customer not recorded yet.
     /// </summary>
-    public static Task<int> NewSalesBeforeAsync(
+    public static Task<int> NewSalesAsync(
         IApplicationDbContext context,
         int? customerId,
-        int? exceptOrderId,
         CancellationToken cancellationToken
     ) =>
         customerId is not { } id
             ? Task.FromResult(0)
             : context.TrackedOrders.CountAsync(
-                o =>
-                    o.CustomerId == id
-                    && o.Id != exceptOrderId
-                    && o.Kind == OrderKind.NewSale
-                    && o.Status != TrackedOrderStatus.Cancelled,
+                o => o.CustomerId == id && o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled,
                 cancellationToken
             );
 
@@ -62,7 +57,7 @@ public static class CustomerHistory
     ) =>
         customerId is not { } id
             ? Task.FromResult(0)
-            : context.TrackedOrders.CountAsync(o => o.CustomerId == id && o.Id != exceptOrderId, cancellationToken);
+            : WhatsAppCustomers.OrdersOf(context, id).CountAsync(o => o.Id != exceptOrderId, cancellationToken);
 
     /// <summary>
     /// A customer's WhatsApp orders counted again, oldest first, as each was counted when it came: a new sale is the

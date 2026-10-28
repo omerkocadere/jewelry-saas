@@ -14,14 +14,12 @@ import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
 import {
   CLOSE_BUTTON_PROPS,
-  ConfirmDialogHelper,
   DrawerEscape,
   DrawerScrollBlocker,
   InfiniteScroll,
   injectModalHistory,
   TableState,
   TableStateDirective,
-  ToastHelper,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { PhonePipe } from '@shared/phone';
@@ -31,6 +29,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { CustomerForm } from '../customer-list/customer-form';
+import { injectDeleteCustomer } from '../customer-list/delete-customer';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { statusSeverity } from '../order-labels';
 
@@ -65,8 +64,6 @@ import { statusSeverity } from '../order-labels';
 export class CustomerDrawer {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
-  private readonly confirm = inject(ConfirmDialogHelper);
-  private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
@@ -128,7 +125,6 @@ export class CustomerDrawer {
   }
 
   protected close(): void {
-    this.editing.set(false);
     this.customerId.set(null);
   }
 
@@ -159,24 +155,12 @@ export class CustomerDrawer {
     this.listRequested.emit(key);
   }
 
-  /** A record with an order is not deleted — said at once, with the way out (merge via Düzenle). */
+  private readonly deleteCustomer = injectDeleteCustomer();
+
   protected remove(id: number, name: string, allOrders: number): void {
-    if (allOrders > 0) {
-      this.toast.warn(this.t('orderTracking.customers.deleteBlocked', { count: allOrders }));
-      return;
-    }
-    this.confirm.confirmAction(() => this.api.deleteWhatsAppCustomer(id), {
-      header: this.t('orderTracking.customers.delete'),
-      message: this.t('orderTracking.customers.deleteMessage', { name }),
-      successMessage: this.t('orderTracking.customers.deleted'),
-      severity: 'error',
-      acceptLabel: this.t('orderTracking.customers.delete'),
-      acceptIcon: 'pi pi-trash',
-      acceptSeverity: 'danger',
-      onSuccess: () => {
-        this.close();
-        this.changed.emit();
-      },
+    this.deleteCustomer({ id, name, allOrders }, () => {
+      this.close();
+      this.changed.emit();
     });
   }
 

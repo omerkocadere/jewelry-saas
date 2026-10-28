@@ -17,6 +17,10 @@ import { closePopoverOnEscape } from '@shared/ui';
 import { Popover } from 'primeng/popover';
 import { Tooltip } from 'primeng/tooltip';
 
+/** The icon's look — also the customers page's "Mükerrer olabilir" link, which opens their flagged orders instead. */
+export const DUPLICATE_ICON_CLASS =
+  'text-accent-warn focus-visible:ring-primary-500 -my-1 inline-flex shrink-0 cursor-pointer items-center rounded-full p-1 align-middle focus-visible:ring-2 focus-visible:outline-none';
+
 /**
  * "Mükerrer olabilir": a warning-coloured icon on an order that may be the same purchase taken twice. Its words name
  * each other order on a line of its own — "#666  18.10.2026  Hazırlanıyor": the number, the day it was placed and where
@@ -98,8 +102,7 @@ export class DuplicateIcon {
   /** The other orders this one may duplicate, newest first; none draws nothing. */
   readonly duplicates = input.required<DuplicateOrderDto[]>();
 
-  protected readonly iconClass =
-    'text-accent-warn focus-visible:ring-primary-500 -my-1 inline-flex shrink-0 cursor-pointer items-center rounded-full p-1 align-middle focus-visible:ring-2 focus-visible:outline-none';
+  protected readonly iconClass = DUPLICATE_ICON_CLASS;
 
   /** The button's accessible name: the numbers — the words are for the eye. */
   protected readonly label = computed(() => {

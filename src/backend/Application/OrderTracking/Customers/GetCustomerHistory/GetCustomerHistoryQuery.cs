@@ -38,7 +38,7 @@ internal sealed class GetCustomerHistoryQueryHandler(IApplicationDbContext conte
             .Select(c => new { c.Id, c.Note })
             .FirstOrDefaultAsync(cancellationToken);
         return new CustomerHistoryDto(
-            await CustomerHistory.NewSalesBeforeAsync(context, customer?.Id, null, cancellationToken),
+            await CustomerHistory.NewSalesAsync(context, customer?.Id, cancellationToken),
             await CustomerHistory.ReturnsAsync(context, customer?.Id, key, request.ExceptOrderId, cancellationToken),
             key,
             customer?.Id,

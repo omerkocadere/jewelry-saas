@@ -556,10 +556,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     private void MarkByHand(DateTimeOffset now)
     {
-        if (IsManual || MarkedUpdatedAt is not null)
-            return;
-        MarkedUpdatedAt = now;
-        Record(TrackedOrderEventKind.OrderMarkedUpdated, detail: null, now);
+        if (!IsManual)
+            SetMarkedUpdated(true, now);
     }
 
     /// <summary>Moves one line to a production stage, or clears it — the drawer's; the rule is <see cref="SetLinesStage"/>'s.</summary>
@@ -909,8 +907,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private void RefreshSearchKey()
     {
-        CustomerSearchKey = OrderText.Fit(OrderSearchText.Compact(CustomerName), CustomerSearchKeyMaxLength);
-        PhoneSearchKey = OrderText.Fit(OrderSearchText.KeyOf([Phone, NationalPhone(Phone)]), PhoneSearchKeyMaxLength);
+        CustomerSearchKey = NameSearchKeyOf(CustomerName);
+        PhoneSearchKey = PhoneSearchKeyOf(Phone);
         NumberSearchKey = OrderText.Fit(
             OrderSearchText.KeyOf([
                 Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -925,6 +923,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// A Turkish number as it is dialled at home, "05321112233", beside the stored "+905321112233" — so a phone typed
     /// either way into the search finds the order.
     /// </summary>
-    internal static string? NationalPhone(string phone) =>
+    private static string? NationalPhone(string phone) =>
         phone.StartsWith("+90", StringComparison.Ordinal) && phone.Length > 3 ? "0" + phone[3..] : null;
+
+    /// <summary>What a search finds a customer's name by — an order's and a customer record's alike.</summary>
+    internal static string NameSearchKeyOf(string name) =>
+        OrderText.Fit(OrderSearchText.Compact(name), CustomerSearchKeyMaxLength);
+
+    /// <summary>What a search finds a phone by, typed either way — an order's and a customer record's alike.</summary>
+    internal static string PhoneSearchKeyOf(string phone) =>
+        OrderText.Fit(OrderSearchText.KeyOf([phone, NationalPhone(phone)]), PhoneSearchKeyMaxLength);
 }

@@ -14,7 +14,6 @@ import type {
   ParsedAddress,
   TrackedOrderDetailDto,
   TrackedOrderLineRequest,
-  TurkeyCity,
   VariantMappingDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -65,6 +64,7 @@ import {
 import { customerEditOf } from './customer-edit';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
+import { injectPlaceOptions } from '../place-options';
 import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
 import {
@@ -260,8 +260,7 @@ export class OrderEntry {
 
   // ── what the form chooses from ───────────────────────────────────────────
 
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
+  private readonly places = injectPlaceOptions(() => this.draft().city);
   private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
   protected readonly setup = valueOr(this.setupResource, null);
   // ── a returning WhatsApp customer ────────────────────────────────────────
@@ -420,11 +419,8 @@ export class OrderEntry {
     listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
   );
 
-  protected readonly cityOptions = computed(() => this.places().map((p) => p.city));
-  protected readonly districtOptions = computed(() => {
-    const city = this.draft().city;
-    return this.places().find((p) => p.city === city)?.districts ?? [];
-  });
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
   protected readonly paymentOptions = computed(() =>
     labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
   );
@@ -757,7 +753,7 @@ export class OrderEntry {
 
   /** The district, if the province has it — kept while the place list is still on its way. */
   private districtIn(city: string | null, district: string | null): string | null {
-    const places = this.places();
+    const places = this.places.all();
     return !district ||
       !places.length ||
       places.find((p) => p.city === city)?.districts.includes(district)

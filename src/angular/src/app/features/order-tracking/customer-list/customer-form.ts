@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { disabled, form, maxLength, submit } from '@angular/forms/signals';
-import type { TurkeyCity, WhatsAppCustomerDto } from '@core/api/models';
+import type { WhatsAppCustomerDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -16,6 +16,7 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { map, switchMap, timer } from 'rxjs';
+import { injectPlaceOptions } from '../place-options';
 import { customerClash } from './customer-clash';
 
 const text = (value: string | null): string | null => value?.trim() || null;
@@ -202,16 +203,9 @@ export class CustomerForm {
   /** A new customer typed as one already recorded: the host opens that one instead. */
   readonly openExisting = output<number>();
 
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
-  protected readonly cityOptions = computed(() =>
-    this.places().map((place) => ({ name: place.city })),
-  );
-  protected readonly districtOptions = computed(() => {
-    const city = this.draft().city;
-    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
-    return (districts ?? []).map((name) => ({ name }));
-  });
+  private readonly places = injectPlaceOptions(() => this.draft().city);
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
 
   private readonly draft = linkedSignal(() => {
     const customer = this.customer();

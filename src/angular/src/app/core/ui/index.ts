@@ -18,3 +18,4 @@ export * from './sticky-card-footer';
 export * from './table-state.directive';
 export * from './table.state';
 export * from './toast.helper';
+export * from './topmost-overlay';

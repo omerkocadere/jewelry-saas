@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Reports.GetSalesReport;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Reports;
@@ -32,8 +33,8 @@ public sealed record ReportWindow(DateOnly From, DateOnly To)
         period switch
         {
             ReportPeriod.Last7Days => new(today.AddDays(-6), today),
-            ReportPeriod.ThisWeek => new(today.AddDays(-(((int)today.DayOfWeek + 6) % 7)), today),
-            ReportPeriod.ThisMonth => new(new DateOnly(today.Year, today.Month, 1), today),
+            ReportPeriod.ThisWeek => new(SalesCalendar.StartOfWeek(today), today),
+            ReportPeriod.ThisMonth => new(SalesCalendar.StartOfMonth(today), today),
             ReportPeriod.Last30Days => new(today.AddDays(-29), today),
             ReportPeriod.Last3Months => new(today.AddMonths(-3).AddDays(1), today),
             ReportPeriod.ThisYear => new(new DateOnly(today.Year, 1, 1), today),

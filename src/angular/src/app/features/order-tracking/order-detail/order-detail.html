@@ -310,7 +310,6 @@
               <dd>
                 <app-order-payment-panel
                   [order]="o"
-                  [editable]="true"
                   [confirmFirst]="!d.isManual && !o.markedUpdatedAt"
                   [busy]="loading()"
                   (saved)="saved()"

@@ -56,9 +56,9 @@ internal static class WhatsAppCustomerFormRules
     public static (string? City, string? District, string? AddressLine) PlaceOf(IWhatsAppCustomerForm form)
     {
         var city = string.IsNullOrWhiteSpace(form.City) ? null : TurkeyPlaces.FindCity(form.City) ?? form.City.Trim();
-        var district = string.IsNullOrWhiteSpace(form.District)
-            ? null
-            : (city is null ? null : TurkeyPlaces.FindDistrict(city, form.District)) ?? form.District.Trim();
+        string? district = null;
+        if (!string.IsNullOrWhiteSpace(form.District))
+            district = (city is null ? null : TurkeyPlaces.FindDistrict(city, form.District)) ?? form.District.Trim();
         var line = string.IsNullOrWhiteSpace(form.AddressLine) ? null : form.AddressLine.Trim();
         return (city, district, line);
     }

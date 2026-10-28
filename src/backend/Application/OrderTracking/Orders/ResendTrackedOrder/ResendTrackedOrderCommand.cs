@@ -41,12 +41,7 @@ internal sealed class ResendTrackedOrderCommandHandler(
             source.Phone,
             cancellationToken
         );
-        var count = await CustomerHistory.NewSalesBeforeAsync(
-            context,
-            record.Id == 0 ? null : record.Id,
-            null,
-            cancellationToken
-        );
+        var count = await CustomerHistory.NewSalesAsync(context, record.Id == 0 ? null : record.Id, cancellationToken);
         var number = await TrackedOrderNumbering.ReserveAsync(context, source.TenantId, 1, cancellationToken);
         var copy = TrackedOrder.ResendOf(source, number, count, timeProvider.GetUtcNow());
         if (copy.IsFailure)

@@ -14,6 +14,7 @@ import { heldValue } from '@core/utils/resource-value';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { LoadError, PageHeader } from '@shared/ui';
 import { formatDay, isCompleteRange, parseDay, type DateRange } from '@shared/utils/date-range';
+import { labelledOptions } from '@shared/utils/labelled-options';
 import { rangeTooLong } from './report-charts';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
@@ -80,7 +81,7 @@ export class OrderReports {
   protected readonly range = signal<DateRange>(null);
 
   protected readonly periodOptions = computed(() =>
-    PERIODS.map((value) => ({ value, label: this.t(`orderTracking.reports.period.${value}`) })),
+    labelledOptions(this.t, PERIODS, 'orderTracking.reports.period'),
   );
 
   protected readonly today = new Date();

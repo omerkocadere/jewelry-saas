@@ -48,7 +48,6 @@ async function render(
   }).compileComponents();
   const fixture = TestBed.createComponent(OrderPaymentPanel);
   fixture.componentRef.setInput('order', order());
-  fixture.componentRef.setInput('editable', true);
   fixture.componentRef.setInput('confirmFirst', confirmFirst);
   const saved = vi.fn();
   fixture.componentInstance.saved.subscribe(saved);

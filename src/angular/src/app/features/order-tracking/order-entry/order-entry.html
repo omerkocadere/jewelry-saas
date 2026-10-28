@@ -267,7 +267,10 @@
                         [formField]="orderForm.city"
                         (onChange)="onCityChange($event.value)"
                         [options]="cityOptions()"
+                        optionLabel="name"
+                        optionValue="name"
                         [filter]="true"
+                        filterLocale="en"
                         [resetFilterOnHide]="true"
                         fluid
                       />
@@ -285,7 +288,10 @@
                         inputId="ot-district"
                         [formField]="orderForm.district"
                         [options]="districtOptions()"
+                        optionLabel="name"
+                        optionValue="name"
                         [filter]="true"
+                        filterLocale="en"
                         [resetFilterOnHide]="true"
                         fluid
                       />

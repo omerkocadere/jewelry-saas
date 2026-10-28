@@ -55,11 +55,8 @@ public sealed class WhatsAppCustomer : BaseAuditableEntity<int>, ITenantEntity
         Name = OrderText.Clean(name, TrackedOrder.NameMaxLength) ?? string.Empty;
         Phone = OrderText.Clean(phone, TrackedOrder.PhoneMaxLength) ?? string.Empty;
         Key = TrackedOrder.KeyOf(Name, Phone);
-        SearchKey = OrderText.Fit(OrderSearchText.Compact(Name), TrackedOrder.CustomerSearchKeyMaxLength);
-        PhoneSearchKey = OrderText.Fit(
-            OrderSearchText.KeyOf([Phone, TrackedOrder.NationalPhone(Phone)]),
-            TrackedOrder.PhoneSearchKeyMaxLength
-        );
+        SearchKey = TrackedOrder.NameSearchKeyOf(Name);
+        PhoneSearchKey = TrackedOrder.PhoneSearchKeyOf(Phone);
     }
 
     public void SetNote(string? note) => Note = OrderText.Clean(note, NoteMaxLength);

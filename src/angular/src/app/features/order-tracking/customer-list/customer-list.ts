@@ -9,7 +9,6 @@ import type {
   GetOrderCustomersParams,
   OrderCustomerDto,
   PaginatedListOfOrderCustomerDto,
-  TurkeyCity,
   WhatsAppCustomerDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -17,13 +16,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
-import {
-  ConfirmDialogHelper,
-  InfiniteScroll,
-  TableState,
-  TableStateDirective,
-  ToastHelper,
-} from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
@@ -46,8 +39,11 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Tooltip } from 'primeng/tooltip';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { DUPLICATE_ICON_CLASS } from '../duplicate-icon';
 import { OrderDetail } from '../order-detail/order-detail';
+import { injectPlaceOptions } from '../place-options';
 import { CustomerDialog } from './customer-dialog';
+import { injectDeleteCustomer } from './delete-customer';
 
 /**
  * The shop's WhatsApp customers — Ünal Bey's "WhatsApp müşterileri": one row per customer record (the phone and the
@@ -92,10 +88,9 @@ export class CustomerList {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly confirm = inject(ConfirmDialogHelper);
-  private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
+  protected readonly duplicateIconClass = DUPLICATE_ICON_CLASS;
   protected readonly customers = inject(
     TableState<OrderCustomerDto, PaginatedListOfOrderCustomerDto>,
   );
@@ -117,18 +112,9 @@ export class CustomerList {
   });
   protected readonly filterForm = form(this.criteria, (path) => maxLength(path.search, 100));
 
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
-  // As `{ name }`, not bare strings: the select's own filtering folds marks only for labelled options,
-  // and "istanbul" typed would otherwise miss "İstanbul".
-  protected readonly cityOptions = computed(() =>
-    this.places().map((place) => ({ name: place.city })),
-  );
-  protected readonly districtOptions = computed(() => {
-    const city = this.criteria().city;
-    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
-    return (districts ?? []).map((name) => ({ name }));
-  });
+  private readonly places = injectPlaceOptions(() => this.criteria().city);
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
 
   constructor() {
     this.customers
@@ -235,26 +221,9 @@ export class CustomerList {
     void this.router.navigate(['/order-tracking/new'], { queryParams: { customer: customer.id } });
   }
 
-  /**
-   * A record with an order is not deleted — said at once, with the way out: a mistaken duplicate goes by merging it
-   * into the right customer from "Düzenle".
-   */
+  private readonly deleteCustomer = injectDeleteCustomer();
+
   protected remove(customer: OrderCustomerDto): void {
-    if (customer.allOrders > 0) {
-      this.toast.warn(
-        this.t('orderTracking.customers.deleteBlocked', { count: customer.allOrders }),
-      );
-      return;
-    }
-    this.confirm.confirmAction(() => this.api.deleteWhatsAppCustomer(customer.id), {
-      header: this.t('orderTracking.customers.delete'),
-      message: this.t('orderTracking.customers.deleteMessage', { name: customer.name }),
-      successMessage: this.t('orderTracking.customers.deleted'),
-      severity: 'error',
-      acceptLabel: this.t('orderTracking.customers.delete'),
-      acceptIcon: 'pi pi-trash',
-      acceptSeverity: 'danger',
-      onSuccess: () => this.customers.refresh(),
-    });
+    this.deleteCustomer(customer, () => this.customers.refresh());
   }
 }

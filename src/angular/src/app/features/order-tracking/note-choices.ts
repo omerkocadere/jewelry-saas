@@ -51,7 +51,8 @@ export const withNote = (current: string, note: string): string => {
   return text ? `${text}\n${note}` : note;
 };
 
-const turkishOrder = new Intl.Collator('tr');
+/** Turkish alphabetical order — the shop's lists, sorted as it reads them. */
+export const turkishOrder = new Intl.Collator('tr');
 
 /**
  * A pick-only box's choices — the payment note, a plating the web shop does not sell: the shop's list in Turkish

@@ -24,7 +24,6 @@ import type {
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
   TrackedOrderStatus,
-  TurkeyCity,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -85,6 +84,7 @@ import {
   PAYMENT_METHODS,
   statusSeverity,
 } from '../order-labels';
+import { injectPlaceOptions } from '../place-options';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
 
@@ -286,19 +286,9 @@ export class OrderList {
     labelledOptions(this.t, SEARCH_SCOPES, 'orderTracking.list.searchIn'),
   );
 
-  // The place list both channels store their provinces and districts by, so a pick matches exactly.
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
-  // As `{ name }`, not bare strings: the select's own filtering folds marks only for labelled options,
-  // and "istanbul" typed would otherwise miss "İstanbul".
-  protected readonly cityOptions = computed(() =>
-    this.places().map((place) => ({ name: place.city })),
-  );
-  protected readonly districtOptions = computed(() => {
-    const city = this.draft().city;
-    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
-    return (districts ?? []).map((name) => ({ name }));
-  });
+  private readonly places = injectPlaceOptions(() => this.draft().city);
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
 
   protected readonly statusOptions = computed(() =>
     labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),

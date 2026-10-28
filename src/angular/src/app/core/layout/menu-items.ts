@@ -67,11 +67,17 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
  * kept its chevron over four locked rows read as something to open, and opened on nothing. A heading
  * with one row that still opens stays a heading, its locked rows beside the open one. A heading left
  * with no row at all is dropped.
+ *
+ * With `alone` — the plan is one smaller module and nothing else — a module's heading gives way to its
+ * rows: the menu is that module, so a heading over them names what the shop already knows and costs a
+ * tap to open. Two modules without the counter keep their headings — there the heading is what tells
+ * them apart — and Yönetim, the account screens' heading rather than a module's, stays.
  */
 function applyPlan(
   rows: readonly NavRow[],
   session: SessionStore,
   showLocked: boolean,
+  alone: boolean,
   inherited: TenantModule | null = 'Core',
 ): NavItem[] {
   return rows.flatMap(({ module, children, ...item }): NavItem[] => {
@@ -81,8 +87,9 @@ function applyPlan(
       return showLocked ? [{ ...item, unavailable: 'module' }] : [];
     }
 
-    const under = applyPlan(children, session, showLocked, own);
+    const under = applyPlan(children, session, showLocked, alone, own);
     if (under.length === 0) return [];
+    if (alone && module) return under;
     return under.every((row) => row.unavailable)
       ? [{ ...item, unavailable: 'module' }]
       : [{ ...item, children: under }];
@@ -134,12 +141,8 @@ export function getMenuItems(
   // adds. A plan without the counter draws only its own rows.
   const showLocked = session.canUseModule('Core');
 
-  // A plan that is one smaller module and nothing else: the menu is that module, so a heading over its rows
-  // names what the shop already knows and costs a tap to open. The rows stand where the heading would. Two
-  // modules without the counter keep their headings — there the heading is what tells them apart.
+  // A plan that is one smaller module and nothing else draws that module's rows with no heading over them.
   const alone = !showLocked && TENANT_MODULES.filter((m) => session.canUseModule(m)).length === 1;
-  const underHeading = (group: NavRow): NavRow[] =>
-    alone ? (group.children ?? []).map((row) => ({ ...row, module: group.module })) : [group];
 
   // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
   // shortcuts (`Home` branches on role), so the row is named for the screen its reader lands on.
@@ -165,64 +168,68 @@ export function getMenuItems(
   // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
   // that is decided on the page. Not a platform admin's: they have no shop to connect.
   const marketplace: NavRow[] = session.hasTenantRole()
-    ? underHeading({
-        id: 'marketplace-group',
-        label: t('nav.marketplaceGroup'),
-        icon: 'pi pi-shopping-bag',
-        module: 'Marketplace',
-        children: [
-          {
-            id: 'marketplace-ikas',
-            label: t('nav.ikas'),
-            icon: 'pi pi-shopping-bag',
-            description: t('nav.desc.ikas'),
-            routerLink: '/marketplace/ikas',
-          },
-        ],
-      })
+    ? [
+        {
+          id: 'marketplace-group',
+          label: t('nav.marketplaceGroup'),
+          icon: 'pi pi-shopping-bag',
+          module: 'Marketplace',
+          children: [
+            {
+              id: 'marketplace-ikas',
+              label: t('nav.ikas'),
+              icon: 'pi pi-shopping-bag',
+              description: t('nav.desc.ikas'),
+              routerLink: '/marketplace/ikas',
+            },
+          ],
+        },
+      ]
     : [];
 
   // Sipariş Takip — a web shop's every order in one list, typed from WhatsApp or read in from ikas. Every
   // tenant role enters and moves orders; the catalogue and the panel's settings are the owner's.
   const orderTracking: NavRow[] = session.hasTenantRole()
-    ? underHeading({
-        id: 'order-tracking-group',
-        label: t('nav.orderTrackingGroup'),
-        icon: 'pi pi-list-check',
-        module: 'OrderTracking',
-        children: [
-          {
-            id: 'order-tracking-orders',
-            label: t('nav.orderTrackingOrders'),
-            icon: 'pi pi-list-check',
-            description: t('nav.desc.orderTrackingOrders'),
-            routerLink: '/order-tracking',
-          },
-          {
-            id: 'order-tracking-new',
-            label: t('nav.orderTrackingNew'),
-            icon: 'pi pi-plus',
-            description: t('nav.desc.orderTrackingNew'),
-            routerLink: '/order-tracking/new',
-          },
-          {
-            id: 'order-tracking-customers',
-            label: t('nav.orderTrackingCustomers'),
-            icon: 'pi pi-users',
-            description: t('nav.desc.orderTrackingCustomers'),
-            routerLink: '/order-tracking/customers',
-          },
-          ...rowsIf(session.isTenantAdmin(), [
+    ? [
+        {
+          id: 'order-tracking-group',
+          label: t('nav.orderTrackingGroup'),
+          icon: 'pi pi-list-check',
+          module: 'OrderTracking',
+          children: [
             {
-              id: 'order-tracking-settings',
-              label: t('nav.orderTrackingSettings'),
-              icon: 'pi pi-cog',
-              description: t('nav.desc.orderTrackingSettings'),
-              routerLink: '/order-tracking/settings',
+              id: 'order-tracking-orders',
+              label: t('nav.orderTrackingOrders'),
+              icon: 'pi pi-list-check',
+              description: t('nav.desc.orderTrackingOrders'),
+              routerLink: '/order-tracking',
             },
-          ]),
-        ],
-      })
+            {
+              id: 'order-tracking-new',
+              label: t('nav.orderTrackingNew'),
+              icon: 'pi pi-plus',
+              description: t('nav.desc.orderTrackingNew'),
+              routerLink: '/order-tracking/new',
+            },
+            {
+              id: 'order-tracking-customers',
+              label: t('nav.orderTrackingCustomers'),
+              icon: 'pi pi-users',
+              description: t('nav.desc.orderTrackingCustomers'),
+              routerLink: '/order-tracking/customers',
+            },
+            ...rowsIf(session.isTenantAdmin(), [
+              {
+                id: 'order-tracking-settings',
+                label: t('nav.orderTrackingSettings'),
+                icon: 'pi pi-cog',
+                description: t('nav.desc.orderTrackingSettings'),
+                routerLink: '/order-tracking/settings',
+              },
+            ]),
+          ],
+        },
+      ]
     : [];
 
   // The counter, in the order it is worked: find the piece, show it to the customer. Every role reaches
@@ -693,7 +700,7 @@ export function getMenuItems(
   // Filtered after the plan is applied: a section can come out empty — every row of it dropped on a plan
   // without the counter — and an empty one would still draw its divider.
   return [[home], counter, [livePrices], orderTracking, marketplace, items]
-    .map((section) => applyPlan(section, session, showLocked))
+    .map((section) => applyPlan(section, session, showLocked, alone))
     .filter((section) => section.length > 0);
 }
 
