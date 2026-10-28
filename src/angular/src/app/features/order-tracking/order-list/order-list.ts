@@ -162,8 +162,8 @@ const ARRIVAL_REFRESH_MS = 1_000;
  * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
  * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
  *
- * <p><b>New orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked for again
- * here. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
+ * <p><b>New and changed orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked
+ * for again here — and so is one ikas or a colleague changed. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
  *
  * <p><b>An order opens over the list</b>, in a drawer ({@link OrderDetail}): the filters and the place in
  * the list stay put while the shop goes from one order to the next. A row's number is also a link —
@@ -426,10 +426,10 @@ export class OrderList {
       void this.router.navigate([], { queryParams, replaceUrl: true });
     });
 
-    // A new order: the list is asked again — from the top on a phone, where new orders are. An import publishes
-    // hundreds at once; the burst is one refresh, a second after it starts. The stream coming back after a gap asks
-    // too: the orders that arrived meanwhile were announced to nobody.
-    merge(this.arrivals.arrived$, this.arrivals.resynced$)
+    // A new or changed order: the list is asked again — from the top on a phone, where new orders are. An import
+    // publishes hundreds at once; the burst is one refresh, a second after it starts. The stream coming back after a gap
+    // asks too: what happened meanwhile was announced to nobody.
+    merge(this.arrivals.arrived$, this.arrivals.changed$, this.arrivals.resynced$)
       .pipe(auditTime(ARRIVAL_REFRESH_MS), takeUntilDestroyed())
       .subscribe(() => this.orders.refresh());
   }

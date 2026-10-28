@@ -57,6 +57,12 @@ export class OrderArrivals {
   readonly arrived$ = new Subject<OrderArrival>();
 
   /**
+   * Orders already on the panel changed — ikas shipped or cancelled one, a colleague edited one: a page that shows
+   * orders asks again. No ring: nothing is new.
+   */
+  readonly changed$ = inject(NotificationManager).orderChanges$;
+
+  /**
    * The stream came back — after a locked phone, a dropped network: an order that arrived meanwhile was announced to
    * nobody, so a page that shows orders asks again.
    */

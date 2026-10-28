@@ -12,6 +12,8 @@ internal static class OrderTrackingServiceExtensions
     {
         // One bus for the process: an order saved on one request rings on every page the shop has open.
         services.AddSingleton<IOrderArrivalBus, OrderArrivalBus>();
+        // And one for changes to the orders already there, which the save itself publishes (OrderChangeInterceptor).
+        services.AddSingleton<IOrderChangeBus, OrderChangeBus>();
 
         services.AddScoped<OrderTrackingSyncJob>();
         services.AddScoped<IOrderTrackingSyncScheduler>(provider =>

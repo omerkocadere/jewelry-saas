@@ -155,6 +155,19 @@ describe('OrderArrivals', () => {
     expect(seen).toEqual([arrival]);
   });
 
+  // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new.
+  it('passes a change to the shop’s orders on to the pages, with no ring', async () => {
+    const { arrivals, stream } = signIn();
+    let changes = 0;
+    arrivals.changed$.subscribe(() => changes++);
+
+    stream.send('order-changed', { orderIds: [41, 42] });
+    await settle();
+
+    expect(changes).toBe(1);
+    expect(FakeAudioContext.tones).toBe(0);
+  });
+
   it('passes on every order of a burst, though the ring sounds for the first only', () => {
     const { arrivals, stream } = signIn();
     const seen: number[] = [];

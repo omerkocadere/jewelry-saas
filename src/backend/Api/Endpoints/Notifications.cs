@@ -95,12 +95,14 @@ public sealed class Notifications : IEndpointGroup
     /// Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
     /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
     /// the payload typed as the list's are. For a user of a shop, 'order-arrived' events carry the shop's new orders
-    /// (an OrderArrival each). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+    /// (an OrderArrival each), and 'order-changed' events the ids of its orders that changed in one save (by the web-shop
+    /// sync or in the panel). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
     /// </remarks>
     internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,
         INotificationEventBus notificationEventBus,
         IOrderArrivalBus arrivals,
+        IOrderChangeBus changes,
         ISender sender,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         ILogger<Notifications> logger,
@@ -113,17 +115,22 @@ public sealed class Notifications : IEndpointGroup
         // Subscribe before querying so no notification published between the two calls is missed.
         var reader = notificationEventBus.Subscribe(userId);
 
-        // A shop user's stream also carries the shop's new orders — the order panel's ring — on this one connection, not
-        // a second one per tab. Only the order panel publishes to this bus, behind its own module gate, so a shop without
-        // the panel listens to a channel nothing writes to. A platform admin has no shop: an already-finished reader.
+        // A shop user's stream also carries the shop's new orders — the order panel's ring — and its changed ones on this
+        // one connection, not a second one per tab. Only the order panel's rows publish to these buses, so a shop without
+        // the panel listens to channels nothing writes to. A platform admin has no shop: already-finished readers.
         var tenantId = currentUser.TenantId;
-        var arrivalReader = tenantId is { } shop ? arrivals.Subscribe(shop) : NoArrivals;
+        var (arrivalReader, changeReader) = tenantId is { } shop
+            ? (arrivals.Subscribe(shop), changes.Subscribe(shop))
+            : (NoArrivals, NoChanges);
 
         void Unsubscribe()
         {
             notificationEventBus.Unsubscribe(userId, reader);
             if (tenantId is { } shopId)
+            {
                 arrivals.Unsubscribe(shopId, arrivalReader);
+                changes.Unsubscribe(shopId, changeReader);
+            }
         }
 
         // Await the initial-state query before opening the stream so a failure can still return a
@@ -147,10 +154,16 @@ public sealed class Notifications : IEndpointGroup
         SseItem<string> OrderArrived(OrderArrival arrival) =>
             new(JsonSerializer.Serialize(arrival, serializerOptions), eventType: SseEventTypes.OrderArrived);
 
+        SseItem<string> OrderChanged(OrdersChanged change) =>
+            new(JsonSerializer.Serialize(change, serializerOptions), eventType: SseEventTypes.OrderChanged);
+
+        // The shop's orders, new and changed, as one source beside the bell's.
+        var orders = ServerSentEventStream.Merge(arrivalReader, OrderArrived, changeReader, OrderChanged, ct);
+
         return TypedResults.ServerSentEvents(
             ServerSentEventStream.Stream(
                 initialEvent,
-                ServerSentEventStream.Merge(reader, Notification, arrivalReader, OrderArrived, ct),
+                ServerSentEventStream.Merge(reader, Notification, orders, item => item, ct),
                 item => item,
                 Unsubscribe,
                 logger,
@@ -161,11 +174,14 @@ public sealed class Notifications : IEndpointGroup
     }
 
     /// <summary>The order stream of a session with no shop: finished before it starts, so only the bell is left.</summary>
-    private static readonly ChannelReader<OrderArrival> NoArrivals = CompletedReader();
+    private static readonly ChannelReader<OrderArrival> NoArrivals = CompletedReader<OrderArrival>();
 
-    private static ChannelReader<OrderArrival> CompletedReader()
+    /// <summary>The changed orders of a session with no shop: finished before they start, as <see cref="NoArrivals"/>.</summary>
+    private static readonly ChannelReader<OrdersChanged> NoChanges = CompletedReader<OrdersChanged>();
+
+    private static ChannelReader<T> CompletedReader<T>()
     {
-        var channel = Channel.CreateUnbounded<OrderArrival>();
+        var channel = Channel.CreateUnbounded<T>();
         channel.Writer.Complete();
         return channel.Reader;
     }

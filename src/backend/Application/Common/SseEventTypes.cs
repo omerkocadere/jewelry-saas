@@ -25,6 +25,9 @@ public static class SseEventTypes
     /// <summary>A new order on the shop's tracking panel — typed, or read in from the web shop.</summary>
     public const string OrderArrived = "order-arrived";
 
+    /// <summary>Orders already on the shop's tracking panel changed — the list is read again, with no ring.</summary>
+    public const string OrderChanged = "order-changed";
+
     /// <summary>Keepalive heartbeat — sent every 30 s when no real event is pending. Clients should ignore it.</summary>
     public const string Ping = "ping";
 

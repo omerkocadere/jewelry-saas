@@ -16,9 +16,9 @@ const RECOUNT_MS = 1_000;
  * leaves the count by "Bu mükerrer değil", a cancel or a return.
  *
  * <p><b>Read off the list's own question</b> ("Mükerrerler", one row asked for its `totalCount`), so the count and the
- * list it opens cannot disagree. Counted again when an order arrives, when the notification stream comes
- * back, and on {@link refresh} after this tab changed an order — a colleague's cancel or dismissal shows at the next
- * of those.</p>
+ * list it opens cannot disagree. Counted again when an order arrives or changes — here, in a colleague's browser or by
+ * the web-shop sync — when the notification stream comes back, and on {@link refresh} after this tab changed an
+ * order.</p>
  */
 @Service()
 export class OrderDuplicateAlerts {
@@ -49,7 +49,7 @@ export class OrderDuplicateAlerts {
 
   constructor() {
     const arrivals = inject(OrderArrivals);
-    merge(arrivals.arrived$, arrivals.resynced$)
+    merge(arrivals.arrived$, arrivals.changed$, arrivals.resynced$)
       .pipe(auditTime(RECOUNT_MS), takeUntilDestroyed())
       .subscribe(() => this.refresh());
   }

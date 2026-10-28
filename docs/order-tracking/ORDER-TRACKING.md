@@ -56,6 +56,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   a dropped network) reached nobody, so the list asks again when the stream comes back (`OrderArrivals.resynced$`).
   A resend announces itself like a typed order. No notification row is written — a few hundred orders a week would
   drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
+- **A changed order refreshes the open lists, with no ring**: `IOrderChangeBus`, the arrival bus's twin, rides the same
+  stream as `order-changed` (`OrdersChanged`, the order ids of one save). The save publishes it, not the commands
+  (`OrderChangeInterceptor`): any saved change to an existing order, its pieces, calls or history steps — by the ikas
+  sync or in the panel — once it has landed. A save that changes nothing publishes nothing, and EF marks only what
+  differs, so the sync's re-read of unchanged orders is silent. A new order is left to its arrival. The list and the
+  duplicate count read `OrderArrivals.changed$`; an open order drawer does not reload.
 - **The sync spends the shop's ikas call budget** with the Pazar Yeri screens — one app, one budget
   (`IkasShopReader` goes through `IkasAdminApi`, see [IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)).
 - **Addresses are checked against Turkey's 81 provinces and 973 districts**, embedded in the Application

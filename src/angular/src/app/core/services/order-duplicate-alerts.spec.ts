@@ -13,6 +13,7 @@ function setUp(options: { modules?: TenantModule[]; answers?: (number | Error)[]
   const answers = [...(options.answers ?? [3])];
   const asked: GetTrackedOrdersParams[] = [];
   const arrived$ = new Subject<unknown>();
+  const changed$ = new Subject<void>();
   const resynced$ = new Subject<void>();
   const modules = signal<TenantModule[]>(options.modules ?? ['OrderTracking']);
   TestBed.configureTestingModule({
@@ -36,7 +37,7 @@ function setUp(options: { modules?: TenantModule[]; answers?: (number | Error)[]
           canUseModule: (module: TenantModule) => modules().includes(module),
         },
       },
-      { provide: OrderArrivals, useValue: { arrived$, resynced$ } },
+      { provide: OrderArrivals, useValue: { arrived$, changed$, resynced$ } },
     ],
   });
   const alerts = TestBed.inject(OrderDuplicateAlerts);
@@ -45,7 +46,7 @@ function setUp(options: { modules?: TenantModule[]; answers?: (number | Error)[]
       TestBed.tick();
       expect(alerts.count()).toBe(count);
     });
-  return { alerts, asked, arrived$, resynced$, modules, settled };
+  return { alerts, asked, arrived$, changed$, resynced$, modules, settled };
 }
 
 describe('OrderDuplicateAlerts', () => {
@@ -69,11 +70,12 @@ describe('OrderDuplicateAlerts', () => {
     expect(alerts.count()).toBe(0);
   });
 
-  // A new order may be the second of a pair; the stream coming back may have missed one.
-  it('counts again when an order arrives and when the stream comes back', async () => {
+  // A new order may be the second of a pair, a cancel or a dismissal takes one off; the stream coming back may have
+  // missed either.
+  it('counts again when an order arrives, when one changes and when the stream comes back', async () => {
     vi.useFakeTimers();
     try {
-      const { asked, arrived$, resynced$, settled } = setUp({ answers: [1, 2, 4] });
+      const { asked, arrived$, changed$, resynced$, settled } = setUp({ answers: [1, 2, 3, 4] });
       await settled(1);
 
       arrived$.next({});
@@ -81,12 +83,16 @@ describe('OrderDuplicateAlerts', () => {
       await vi.advanceTimersByTimeAsync(1_000);
       await settled(2);
 
+      changed$.next();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settled(3);
+
       resynced$.next();
       await vi.advanceTimersByTimeAsync(1_000);
       await settled(4);
 
       // An import's burst is one count, not one per order.
-      expect(asked).toHaveLength(3);
+      expect(asked).toHaveLength(4);
     } finally {
       vi.useRealTimers();
     }

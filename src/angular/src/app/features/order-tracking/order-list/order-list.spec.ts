@@ -40,7 +40,7 @@ function render() {
           getTrackedOrders: () => NEVER,
         },
       },
-      { provide: OrderArrivals, useValue: { arrived$: EMPTY, resynced$: EMPTY } },
+      { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
       {
         provide: OrderDuplicateAlerts,
         useValue: { count: signal(0), refresh: () => undefined },
@@ -158,7 +158,7 @@ async function renderOnPhone(alerts = { count: signal(0), refresh: vi.fn() }) {
       },
       {
         provide: OrderArrivals,
-        useValue: { arrived$: EMPTY, resynced$: EMPTY, soundOn: signal(false) },
+        useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY, soundOn: signal(false) },
       },
       { provide: OrderDuplicateAlerts, useValue: alerts },
       { provide: ToastHelper, useValue: {} },
