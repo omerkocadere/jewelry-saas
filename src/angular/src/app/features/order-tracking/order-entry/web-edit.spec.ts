@@ -73,7 +73,7 @@ describe('changesWhatIkasOwns', () => {
   it('is false for the order as it was read', () =>
     expect(changesWhatIkasOwns(saved, structuredClone(saved))).toBe(false));
 
-  it('is false when only the shop’s terms change — urgency, ship-after day, note, payment note', () =>
+  it('is false when only the shop’s terms change — urgency, ship-after day, notes, whether the money came', () =>
     expect(
       changesWhatIkasOwns(saved, {
         ...saved,
@@ -81,8 +81,12 @@ describe('changesWhatIkasOwns', () => {
         specialShipDate: '2026-11-02',
         note: 'Görsel bekleniyor',
         paymentNote: 'Havale',
+        paymentStatus: 'Awaiting',
       }),
     ).toBe(false));
+
+  it('is true for the payment method', () =>
+    expect(changesWhatIkasOwns(saved, { ...saved, paymentMethod: 'BankTransfer' })).toBe(true));
 
   it('is false when only "Görsele göre punta" is ticked — the shop’s, kept by the sync', () => {
     const [piece] = saved.lines;

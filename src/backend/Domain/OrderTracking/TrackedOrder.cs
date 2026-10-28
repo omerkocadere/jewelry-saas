@@ -314,9 +314,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
         var order = Typed(OrderKind.ResendAfterReturn, source.Id, number, orderedAt: now);
         order.CustomerOrderCount = customerOrderCount;
-        order.SetCustomer(
-            new OrderCustomer(source.CustomerName, source.Phone, source.City, source.District, source.AddressLine)
-        );
+        order.SetCustomer(source.Recipient());
         order.SetPayment(OrderPaymentMethod.BankTransfer, source.ShippingFee, source.GiftNote);
         order.PaymentStatus = OrderPaymentStatus.Awaiting;
         return order.WithLines([.. source.Lines.OrderBy(l => l.Id).Select(TrackedOrderLine.DraftOf)], now);
@@ -474,9 +472,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Total = IsManual ? Lines.Sum(l => l.LineTotal) + ShippingFee : total ?? Total;
         RecordEdit(before, now);
         RefreshSearchKey();
-        // Only what the web shop owns marks a web order: the terms — urgency, the ship-after day, the shop's notes — are
-        // the shop's whatever the mark says, and the sync never touches them (as in the drawer, EditTerms). Any other
-        // save reads the switch, which the form opens on the order's own mark.
+        // Only what the web shop owns marks a web order: the terms — urgency, the ship-after day, the shop's notes — and
+        // whether the money came are the shop's whatever the mark says, and the sync never touches them (as in the
+        // drawer, EditTerms and ChangePayment). Any other save reads the switch, which the form opens on the order's own
+        // mark.
         if (!IsManual && !ChannelParts().SequenceEqual(channelBefore))
             MarkByHand(now);
         else
@@ -488,20 +487,20 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// What the shop decides about any order, saved where it is read, and a WhatsApp order's gift note with it. Marks
     /// nothing: the sync never touches what the shop decides.
     /// </summary>
+    /// <param name="giftNote">
+    /// A WhatsApp order's gift note, the shop's, edited with the other notes. Ignored on a web order: there it is what
+    /// the customer wrote in the web shop, changed only in the form (<see cref="Edit"/>), which marks the order — and the
+    /// sync may have changed it since the drawer read it.
+    /// </param>
     public Result EditTerms(OrderTerms terms, string? giftNote, DateTimeOffset now)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
-        // The gift note is the shop's on a WhatsApp order, edited with the other notes; on a web order it is what the
-        // customer wrote in the web shop — changed in the form (Edit), which marks the order, or the next sync would
-        // write it back.
-        var gift = OrderText.Clean(giftNote, NoteMaxLength);
-        if (gift != GiftNote && !IsManual)
-            return Result.Failure(OrderTrackingErrors.ChannelOwned);
 
         var before = Parts();
         SetTerms(terms);
-        GiftNote = gift;
+        if (IsManual)
+            GiftNote = OrderText.Clean(giftNote, NoteMaxLength);
         RecordEdit(before, now);
         RefreshSearchKey();
         return Result.Success();
@@ -568,8 +567,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// An order's payment, changed where it is read — "Havale bekleniyor", then "geldi" — as one step when it differs. A
-    /// web order so changed is marked (<see cref="MarkByHand"/>): its payment is the web shop's, which the next sync would
-    /// otherwise write back.
+    /// web order whose method so changes is marked (<see cref="MarkByHand"/>): the method is the web shop's, which the
+    /// next sync would otherwise write back. Whether the money came is the shop's own record, and marks nothing.
     /// </summary>
     public Result ChangePayment(OrderPaymentMethod? method, OrderPaymentStatus? status, DateTimeOffset now)
     {
@@ -577,9 +576,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
         var before = Parts();
+        var channelBefore = ChannelParts();
         PaymentMethod = method;
         PaymentStatus = status;
-        if (RecordEdit(before, now))
+        if (RecordEdit(before, now) && !ChannelParts().SequenceEqual(channelBefore))
             MarkByHand(now);
         return Result.Success();
     }
@@ -791,9 +791,13 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return true;
     }
 
-    /// <summary>What the shop decides about an order — the same on a web order and a typed one.</summary>
+    /// <summary>
+    /// What the shop decides about an order, and whether its money came — the same on a web order and a typed one: the
+    /// sync writes none of it.
+    /// </summary>
     private (string Part, string Value)[] TermsParts() =>
         [
+            ("PaymentStatus", PaymentStatus?.ToString() ?? string.Empty),
             (
                 "ShipAfter",
                 SpecialShipDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
@@ -822,7 +826,6 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ("Customer", Join(CustomerName, Phone)),
             ("Address", Join(City, District, AddressLine)),
             ("Payment", PaymentMethod?.ToString() ?? string.Empty),
-            ("PaymentStatus", PaymentStatus?.ToString() ?? string.Empty),
             ("Amount", Join(Money(ShippingFee), Money(Total))),
             ("Notes", Join(GiftNote, CustomerNote)),
             (
@@ -866,6 +869,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ),
         ];
     }
+
+    /// <summary>Who the order goes to and where, as it holds them.</summary>
+    public OrderCustomer Recipient() => new(CustomerName, Phone, City, District, AddressLine);
 
     private void SetCustomer(OrderCustomer customer)
     {

@@ -7,6 +7,7 @@ namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 /// What the shop decides about any order — a web order's only editable part: the day it may not ship before, urgency,
 /// the shop's note and the payment note. The kind is how the order came to be, never set here.
 /// </summary>
+/// <param name="GiftNote">A WhatsApp order's gift note; ignored on a web order, whose gift note is the web shop's.</param>
 public sealed record UpdateTrackedOrderTermsCommand(
     int Id,
     DateOnly? SpecialShipDate,

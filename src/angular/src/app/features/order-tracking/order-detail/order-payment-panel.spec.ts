@@ -91,19 +91,19 @@ describe('OrderPaymentPanel', () => {
     await vi.waitFor(() => expect(panel.shown().status).toBe('Awaiting'));
   });
 
-  // A web order not yet marked: the first change marks it, so the shop is told before it is sent. Declined, nothing
-  // is sent and the box shows what the order holds again.
-  it('asks before the first change of an unmarked web order, and keeps the value when declined', async () => {
+  // A web order not yet marked: the first change of the method marks it, so the shop is told before it is sent.
+  // Declined, nothing is sent and the box shows what the order holds again.
+  it('asks before the first method change of an unmarked web order, and keeps the value when declined', async () => {
     const confirm = vi.fn<Confirm>((_, options) => options.onDismiss?.());
     const { panel, update, saved } = await render(undefined, { confirmFirst: true, confirm });
 
-    panel.setStatus('Received');
+    panel.setMethod('CreditCard');
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm.mock.calls[0][1].message).toBe('orderTracking.web.marksOnSave');
     expect(update).not.toHaveBeenCalled();
     expect(saved).not.toHaveBeenCalled();
-    expect(panel.shown().status).toBe('Awaiting');
+    expect(panel.shown().method).toBe('BankTransfer');
   });
 
   it('sends the change once the shop confirms it', async () => {
@@ -112,15 +112,25 @@ describe('OrderPaymentPanel', () => {
     );
     const { panel, update, saved } = await render(undefined, { confirmFirst: true, confirm });
 
-    panel.setStatus('Received');
+    panel.setMethod('CreditCard');
 
     expect(update).toHaveBeenCalledWith(7, {
       id: 7,
-      paymentMethod: 'BankTransfer',
-      paymentStatus: 'Received',
+      paymentMethod: 'CreditCard',
+      paymentStatus: 'Awaiting',
     });
     expect(saved).toHaveBeenCalledTimes(1);
-    expect(panel.shown().status).toBe('Received');
+    expect(panel.shown().method).toBe('CreditCard');
+  });
+
+  // Whether the money came is the shop's own record, which ikas never writes: it marks nothing, so nothing is asked.
+  it('saves the payment state of an unmarked web order without asking', async () => {
+    const { panel, update, confirm } = await render(undefined, { confirmFirst: true });
+
+    panel.setStatus('Received');
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   it('saves without asking on a WhatsApp order', async () => {

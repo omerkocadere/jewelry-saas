@@ -4,10 +4,16 @@ import type { UpdateTrackedOrderCommand } from '@core/api/models';
 export type OrderSave = Omit<UpdateTrackedOrderCommand, 'id' | 'markUpdated' | 'customerChange'>;
 
 /**
- * The shop's terms: what it decides about any order, which the web shop never writes — so changing them marks no web
- * order (the server's `TrackedOrder.TermsParts`).
+ * The shop's terms: what it decides about any order, and whether the money came — none of which the web shop writes, so
+ * changing them marks no web order (the server's `TrackedOrder.TermsParts`).
  */
-const TERMS = new Set<keyof OrderSave>(['specialShipDate', 'isUrgent', 'note', 'paymentNote']);
+const TERMS = new Set<keyof OrderSave>([
+  'specialShipDate',
+  'isUrgent',
+  'note',
+  'paymentNote',
+  'paymentStatus',
+]);
 
 /**
  * Everything a save holds but the terms, as one comparable value. A piece's "Görsele göre punta" is the shop's too: the
@@ -24,8 +30,8 @@ const ikasOwned = (save: OrderSave): string =>
   );
 
 /**
- * Whether a save changes what the web shop owns — the customer, the address, the payment, the amount, the gift note, the
- * pieces, the day it was placed. The same line the server draws (`TrackedOrder.Edit`): such a change marks a web order
+ * Whether a save changes what the web shop owns — the customer, the address, the payment method, the amount, the gift
+ * note, the pieces, the day it was placed. The same line the server draws (`TrackedOrder.Edit`): such a change marks a web order
  * "Güncellendi" on its own, or the next sync would take it back.
  */
 export function changesWhatIkasOwns(before: OrderSave, after: OrderSave): boolean {

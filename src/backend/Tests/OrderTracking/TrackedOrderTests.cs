@@ -665,6 +665,24 @@ public class TrackedOrderTests
     }
 
     /// <summary>
+    /// Whether the money came is the shop's own record, which the sync never writes: setting it marks no web order. The
+    /// payment method is the web shop's, and changing it does.
+    /// </summary>
+    [Fact]
+    public void APaymentStatus_MarksNoWebOrder_AndAPaymentMethodDoes()
+    {
+        var order = Imported();
+
+        Assert.True(order.ChangePayment(order.PaymentMethod, OrderPaymentStatus.Received, Now).IsSuccess);
+        Assert.Equal(OrderPaymentStatus.Received, order.PaymentStatus);
+        Assert.Equal("PaymentStatus", order.Events.Last().Detail);
+        Assert.Null(order.MarkedUpdatedAt);
+
+        Assert.True(order.ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Received, Now).IsSuccess);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+    }
+
+    /// <summary>
     /// ikas's facts about the order the shop never edits — its number in the web shop, the customer's order count — stay
     /// current on a marked order.
     /// </summary>

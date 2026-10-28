@@ -5,7 +5,9 @@ namespace KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 
 /// <summary>
 /// The shop's ready-made choices for the order forms — platings, payment notes, order notes — each list whole, as the
-/// owner left it, and the duplicate window beside them. A choice is a shortcut, never a rule: the forms still take any text.
+/// owner left it, and the duplicate window beside them. Payment notes, and platings for a product the web shop sells in
+/// none, are rules: a new value must be on the list, though one an order already holds stays when the list drops it
+/// (<see cref="PaymentNotes"/>, <see cref="TrackedOrderLineDrafts"/>). Order notes are shortcuts: the note takes any text.
 /// </summary>
 public sealed record SetOrderChoicesCommand : ICommand, ITenantScoped
 {

@@ -68,13 +68,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **Nothing is written to ikas.** The panel only reads the store: products, the merchant id, orders.
 - **A web order is ikas's until the shop marks it "Güncellendi"; the mark is the only lock**
   (`TrackedOrder.MarkedUpdatedAt`, on the order, both channels). Unmarked, the sync rewrites everything the web shop
-  says — customer, address, pieces, amounts, payment, cancellation, parcel, status (`ApplyChannel`). Marked, the
+  says — customer, address, pieces, amounts, payment method, cancellation, parcel, status (`ApplyChannel`). Marked, the
   panel owns it and ikas still writes only (`TakeOverMark`): its order number and the customer's order count (facts
   the shop never edits); a parcel field the panel holds empty — the link only while the panel holds no tracking
   number or the same one, so ikas's link never lands on another parcel; ikas's own cancel; and ikas's own status, which
   only moves the order forward (shipped → delivered → returned), never back. A WhatsApp order belongs to the panel
   whole, and the mark changes nothing on it. What the shop decides — ship-after date, urgency, notes, payment note,
-  each piece's stage and "Görsele göre punta" — is the panel's on both channels, and the sync never touches it.
+  whether the money came ("Bekleniyor / Alındı"), each piece's stage and "Görsele göre punta" — is the panel's on
+  both channels, and the sync never touches it.
 - **A cancelled order is never reopened by ikas**, marked or not, so the panel's cancel of a web order stands. The web
   shop's own status goes into `TrackedOrder.ChannelStatus` on every turn, marked or not, apart from the panel's
   `Status`; the drawer and the cancel confirmation say "ikas'ta da iptal edilmeli" for a web order cancelled here
@@ -82,9 +83,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   then stored (only the sync had set it), so null is a WhatsApp order's. The shop cancels there by hand, as nothing is
   written to ikas.
 - **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
-  form save that changes what ikas owns (customer, address, pieces, amount, payment, the gift note, the order day),
-  a payment change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, calls, stage moves, "Görsele
-  göre punta" — a save of only those marks nothing. The first such change to an unmarked order is said
+  form save that changes what ikas owns (customer, address, pieces, amount, payment method, the gift note, the order
+  day), a payment method change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, the payment
+  state, calls, stage moves, "Görsele göre punta" — a save of only those marks nothing. The first such change to an unmarked order is said
   before it is saved. A save that changes none of what ikas owns reads the form's switch, so turning it off hands the
   order back to ikas; a save that does change it cannot unmark it, or the next sync would take the change back unseen.
   The server draws that line (`TrackedOrder.Edit`); the form's copy of it (`web-edit.ts`) only words the warning and
@@ -132,6 +133,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   read as neither is refused, on the entry form and the customer form alike. **No WhatsApp customer stands without a
   number**: every form refuses one, a resend of a web order without one is refused (`PhoneMissing`), and the table
   holds the line (`CK_WhatsAppCustomers_Phone`). The phone key also holds the national form, so "0532 123" finds it.
+- **An edit checks only the customer fields it changes** (`TrackedOrderFormRules`): a name, phone, province, district
+  or address left as the order holds it passes as it stands and is saved unrespelt. A web order's is ikas's — an
+  address abroad, a district the list spells otherwise, no phone — and the edit form would otherwise refuse a save of
+  the urgency alone, or respell ikas's data and mark the order.
 - **"Sevk gecikme" counts from the day an order is due to leave** (`TrackedOrderReadModel.DelayDays`): the
   day it was placed, or its ship-after date when that is later — whole days on the shop's calendar, to the
   day it shipped (or was cancelled or delivered), else to today. An order the customer asked to wait reads
@@ -143,14 +148,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   under "Notlar" open as boxes by the pencil (`OrderNotesPanel`), each named for its use — "Ödeme notu" for the
   money, "Sipariş notu" for what to do before it ships, and a WhatsApp order's "Hediye notu" — with the example as a
   hint inside the box, not in the label. A web order's gift note is what the customer wrote in the web shop: the
-  notes box shows it and the server refuses a change there (`TrackedOrder.EditTerms`, `ChannelOwned`) — only the
-  form changes it, which marks the order. Both panels send the
+  notes box shows it and the server ignores it there (`TrackedOrder.EditTerms`) — the sync may have changed it since
+  the drawer read it, which must not refuse the terms beside it; only the form changes it, which marks the order. Both panels send the
   values together (`termsBody`) and lock while the read after a save is out, so a second change never sends the old
   ones. The list shows the gift note and each line of the order note under the parcel state, and stripes the edge of
   a piece whose letters follow the picture ("Görsele göre punta", `TrackedOrderLine.FontByImage`) — Ünal Bey reads
   both without opening the order. The list's "Yeni sipariş" opens a tab of its own, so the list stays filtered. An
   order's payment — method and "Bekleniyor / Alındı" — is changed the same way (`OrderPaymentPanel`,
-  `PUT orders/{id}/payment`); on an unmarked web order the first change asks, then marks it. Help
+  `PUT orders/{id}/payment`); on an unmarked web order the first change of the method asks, then marks it. Help
   beside a figure is `<app-explain>`, never a tooltip: the counter is worked from a phone.
 - **The kind is how an order came to be, never picked by hand.** Typed = Yeni satış; "İadeden yeniden sevk et" on a
   returned order = a new order, kind `ResendAfterReturn` (`TrackedOrder.ResendOf`, `POST orders/{id}/resend`):

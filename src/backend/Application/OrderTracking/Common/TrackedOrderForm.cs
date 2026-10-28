@@ -52,11 +52,27 @@ public interface ITrackedOrderForm : ICustomerNameAndPhone
 }
 
 /// <summary>The form's rules, for the new order and the edit alike.</summary>
+/// <remarks>
+/// <b>On an edit, a customer field left as the order holds it passes as it stands</b> (<see cref="HoldCustomer{T}"/>),
+/// and is saved as it stands (<see cref="CustomerOf"/>). A web order's is what ikas sent, which these rules never read: a
+/// foreign city, a district the list spells otherwise, no phone. Only a field the shop changed is checked and respelt,
+/// so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
+/// </remarks>
 internal static class TrackedOrderFormRules
 {
     public const int MaxLines = 50;
     public const int MaxQuantity = 99;
     public const decimal MaxMoney = 10_000_000m;
+
+    private const string HeldCustomerKey = "OrderTracking.HeldCustomer";
+
+    /// <summary>The customer the edited order holds, for the rules to leave unchanged fields alone.</summary>
+    public static void HoldCustomer<T>(ValidationContext<T> context, OrderCustomer held) =>
+        context.RootContextData[HeldCustomerKey] = held;
+
+    /// <summary>Whether a field is new to the order: always on a new order, on an edit unless it is as the order holds it.</summary>
+    private static bool Changed<T>(ValidationContext<T> context, Func<OrderCustomer, bool> kept) =>
+        !(context.RootContextData.TryGetValue(HeldCustomerKey, out var held) && kept((OrderCustomer)held));
 
     public static void Apply<T>(AbstractValidator<T> validator, ILocalizer localizer)
         where T : ITrackedOrderForm
@@ -70,7 +86,8 @@ internal static class TrackedOrderFormRules
             .NotEmpty()
             .Must(city => TurkeyPlaces.FindCity(city) is not null)
             .WithMessage(localizer["Validation.OrderTracking.City.Unknown"])
-            .WithName(localizer["PropertyName.City"]);
+            .WithName(localizer["PropertyName.City"])
+            .When((x, context) => Changed(context, held => held.City == x.City));
 
         validator
             .RuleFor(x => x.District)
@@ -79,11 +96,19 @@ internal static class TrackedOrderFormRules
             .Must((form, district) => TurkeyPlaces.FindDistrict(form.City, district) is not null)
             .WithMessage(localizer["Validation.OrderTracking.District.NotInCity"])
             .WithName(localizer["PropertyName.District"])
-            .When(x => TurkeyPlaces.FindCity(x.City) is not null);
+            .When(
+                (x, context) =>
+                    TurkeyPlaces.FindCity(x.City) is not null
+                    && Changed(context, held => held.City == x.City && held.District == x.District)
+            );
 
         validator
             .RuleFor(x => x.AddressLine)
             .NotEmpty()
+            .WithName(localizer["PropertyName.Address"])
+            .When((x, context) => Changed(context, held => held.AddressLine == x.AddressLine));
+        validator
+            .RuleFor(x => x.AddressLine)
             .MaximumLength(TrackedOrder.AddressMaxLength)
             .WithName(localizer["PropertyName.Address"]);
 
@@ -154,6 +179,10 @@ internal static class TrackedOrderFormRules
         validator
             .RuleFor(x => x.CustomerName)
             .NotEmpty()
+            .WithName(localizer["PropertyName.CustomerName"])
+            .When((x, context) => Changed(context, held => held.Name == x.CustomerName));
+        validator
+            .RuleFor(x => x.CustomerName)
             .MaximumLength(TrackedOrder.NameMaxLength)
             .WithName(localizer["PropertyName.CustomerName"]);
 
@@ -164,18 +193,26 @@ internal static class TrackedOrderFormRules
             .NotEmpty()
             .Must(phone => PhoneOf(phone) is not null)
             .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
-            .WithName(localizer["PropertyName.Phone"]);
+            .WithName(localizer["PropertyName.Phone"])
+            .When((x, context) => Changed(context, held => held.Phone == x.Phone));
     }
 
-    /// <summary>The form's customer, in the list's own spelling of the province and district, the phone in E.164.</summary>
-    public static OrderCustomer CustomerOf(ITrackedOrderForm form)
+    /// <summary>
+    /// The form's customer, in the list's own spelling of the province and district, the phone in E.164 — each field
+    /// <paramref name="held"/> holds as typed kept as it is.
+    /// </summary>
+    public static OrderCustomer CustomerOf(ITrackedOrderForm form, OrderCustomer? held = null)
     {
-        var city = TurkeyPlaces.FindCity(form.City) ?? form.City;
+        var city = form.City == held?.City ? form.City : TurkeyPlaces.FindCity(form.City) ?? form.City;
+        var district =
+            form.City == held?.City && form.District == held.District
+                ? form.District
+                : TurkeyPlaces.FindDistrict(city, form.District) ?? form.District;
         return new OrderCustomer(
             form.CustomerName,
-            PhoneOf(form.Phone) ?? form.Phone.Trim(),
+            form.Phone == held?.Phone ? form.Phone : PhoneOf(form.Phone) ?? form.Phone.Trim(),
             city,
-            TurkeyPlaces.FindDistrict(city, form.District) ?? form.District,
+            district,
             form.AddressLine
         );
     }

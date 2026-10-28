@@ -21,15 +21,16 @@ interface Shown {
 
 /**
  * How an order is paid and whether the money is in — "Havale bekleniyor", then "geldi" — changed where it is read and
- * saved as it is changed, like the terms beside it. Either channel: a web order so changed is marked "Güncellendi" by the
- * server, and ikas no longer writes its payment back.
+ * saved as it is changed, like the terms beside it. Either channel: a web order whose method so changes is marked
+ * "Güncellendi" by the server, and ikas no longer writes it back. Whether the money came is the shop's own record, which
+ * marks nothing.
  *
  * <p><b>Applied first, put back on failure</b>: the control shows the change at once; if the server refuses, the
  * interceptor says why and the control returns to what the order holds.</p>
  *
  * <p><b>Asked first on a web order not yet marked</b> ({@link confirmFirst}): there is no save button to put the
- * warning under, so the first change asks before it is sent. Declined, the control returns to what the order holds;
- * confirmed, the order is marked and nothing is asked again.</p>
+ * warning under, so the first change of the method asks before it is sent. Declined, the control returns to what the
+ * order holds; confirmed, the order is marked and nothing is asked again.</p>
  */
 @Component({
   selector: 'app-order-payment-panel',
@@ -70,7 +71,7 @@ export class OrderPaymentPanel {
 
   readonly order = input.required<TrackedOrderListItemDto>();
 
-  /** A web order not yet marked "Güncellendi": a change marks it, so the shop is asked before it is sent. */
+  /** A web order not yet marked "Güncellendi": a change of the method marks it, so the shop is asked before it is sent. */
   readonly confirmFirst = input(false);
 
   /** The order is being read again — the last change is still on its way back. */
@@ -118,7 +119,7 @@ export class OrderPaymentPanel {
         paymentStatus: next.status,
       });
 
-    if (this.confirmFirst()) {
+    if (this.confirmFirst() && 'method' in change) {
       // The dialog sends it and keeps itself open on a refusal; however it is closed without a save, the controls go
       // back to what the order holds.
       this.confirm.confirmAction(send, {

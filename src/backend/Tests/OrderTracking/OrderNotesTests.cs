@@ -184,7 +184,7 @@ public class OrderNotesTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AWebOrdersGiftNote_IsTheWebShops()
+    public async Task AWebOrdersGiftNote_IsTheWebShops_AndIgnoredWithTheTerms()
     {
         var shop = await ShopAsync(Havale);
         int orderId;
@@ -227,9 +227,15 @@ public class OrderNotesTests(SqlServerFixture fixture)
             orderId = web.Id;
         }
 
-        var changed = await SetNoteAsync(shop, orderId, Havale, "Başka bir not");
-        Assert.Equal(OrderTrackingErrors.ChannelOwned, changed.Error);
-        Assert.True((await SetNoteAsync(shop, orderId, Havale, "İyi ki doğdun")).IsSuccess);
+        // The drawer sends the gift note it read; the sync may have changed it since. The terms are saved, the gift note
+        // stays the web shop's, and the order is not marked.
+        Assert.True((await SetNoteAsync(shop, orderId, Havale, "Başka bir not")).IsSuccess);
+
+        await using var read = fixture.CreateContext(shop);
+        var order = await read.TrackedOrders.SingleAsync(o => o.Id == orderId);
+        Assert.Equal(Havale, order.PaymentNote);
+        Assert.Equal("İyi ki doğdun", order.GiftNote);
+        Assert.Null(order.MarkedUpdatedAt);
     }
 
     /// <summary>

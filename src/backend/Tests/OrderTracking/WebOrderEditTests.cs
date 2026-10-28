@@ -1,3 +1,4 @@
+using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
@@ -22,7 +23,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     private sealed record Web(FakeCurrentUser Shop, int OrderId, int LineId, int ProductId);
 
     /// <summary>A web order of one piece (the web shop's line "L1") — one the catalogue knows, or one it never did.</summary>
-    private async Task<Web> ImportedAsync(bool inCatalogue = true)
+    private async Task<Web> ImportedAsync(bool inCatalogue = true, OrderCustomer? customer = null)
     {
         var shop = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(shop);
@@ -37,7 +38,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
                 "ikas-" + Guid.NewGuid().ToString("N")[..8],
                 "4700",
                 Now.AddDays(-2),
-                new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+                customer ?? new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
                 [
                     new OrderLineDraft(
                         inCatalogue ? product.Id : null,
@@ -82,14 +83,29 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         string? phone = null
     )
     {
+        var form = await FormAsync(web, letters, total, markUpdated, inCatalogue, name, phone);
         await using var write = fixture.CreateContext(web.Shop);
-        var order = await write.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == web.OrderId);
         return await new UpdateTrackedOrderCommandHandler(
             write,
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
-        ).Handle(
-            new UpdateTrackedOrderCommand
+        ).Handle(form, CancellationToken.None);
+    }
+
+    /// <summary>The form <see cref="EditAsync"/> sends.</summary>
+    private async Task<UpdateTrackedOrderCommand> FormAsync(
+        Web web,
+        string letters,
+        decimal? total = null,
+        bool markUpdated = false,
+        bool inCatalogue = true,
+        string? name = null,
+        string? phone = null
+    )
+    {
+        await using var read = fixture.CreateContext(web.Shop);
+        var order = await read.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == web.OrderId);
+        return new UpdateTrackedOrderCommand
             {
                 Id = web.OrderId,
                 CustomerName = name ?? order.CustomerName,
@@ -124,9 +140,47 @@ public class WebOrderEditTests(SqlServerFixture fixture)
                         false
                     ),
                 ],
-            },
-            CancellationToken.None
-        );
+            };
+    }
+
+    /// <summary>
+    /// ikas's customer is taken as it stands — here an address abroad and no phone, which the form's rules refuse. A save
+    /// that leaves them alone passes the rules, keeps them unrespelt and marks nothing; a field the shop changes is
+    /// checked like any other.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task IkasCustomerTheRulesWouldRefuse_PassesUntouched_AndIsKeptAsIs()
+    {
+        var web = await ImportedAsync(customer: new OrderCustomer("John Smith", "", "London", "Westminster", "1 High St"));
+        var form = await FormAsync(web, "A") with { IsUrgent = true };
+        await using (var check = fixture.CreateContext(web.Shop))
+        {
+            var validator = new UpdateTrackedOrderCommandValidator(
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now),
+                check
+            );
+            (await validator.TestValidateAsync(form)).ShouldNotHaveAnyValidationErrors();
+            var changed = await validator.TestValidateAsync(form with { City = "Paris" });
+            changed.ShouldHaveValidationErrorFor(x => x.City);
+            changed.ShouldNotHaveValidationErrorFor(x => x.Phone);
+        }
+
+        await using (var write = fixture.CreateContext(web.Shop))
+        {
+            var edited = await new UpdateTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(form, CancellationToken.None);
+            Assert.True(edited.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(web.Shop);
+        var order = await read.TrackedOrders.SingleAsync(o => o.Id == web.OrderId);
+        Assert.Equal(("", "London", "Westminster"), (order.Phone, order.City, order.District));
+        Assert.True(order.IsUrgent);
+        Assert.Null(order.MarkedUpdatedAt);
     }
 
     /// <summary>

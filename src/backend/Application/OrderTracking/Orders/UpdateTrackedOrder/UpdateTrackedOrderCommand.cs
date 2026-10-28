@@ -84,7 +84,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         if (noted.IsFailure)
             return noted;
 
-        var customer = TrackedOrderFormRules.CustomerOf(request);
+        var customer = TrackedOrderFormRules.CustomerOf(request, order.Recipient());
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
         // A web order's customer is the web shop's: set right on this order alone, never a record of the shop's own.

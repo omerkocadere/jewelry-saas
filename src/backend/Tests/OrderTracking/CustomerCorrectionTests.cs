@@ -551,9 +551,13 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     }
 
     /// <summary>An order is never moved to a day to come.</summary>
-    [Fact]
-    public void AnOrderDayToCome_IsRefused() =>
-        new UpdateTrackedOrderCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now))
-            .TestValidate(new UpdateTrackedOrderCommand { OrderedAt = Now.AddDays(1) })
-            .ShouldHaveValidationErrorFor(x => x.OrderedAt);
+    [RequiresDockerFact]
+    public async Task AnOrderDayToCome_IsRefused()
+    {
+        await using var db = fixture.CreateContext(await ShopAsync());
+        (
+            await new UpdateTrackedOrderCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now), db)
+                .TestValidateAsync(new UpdateTrackedOrderCommand { OrderedAt = Now.AddDays(1) })
+        ).ShouldHaveValidationErrorFor(x => x.OrderedAt);
+    }
 }

@@ -158,8 +158,9 @@ public class TrackedOrderShipmentValidationTests
 /// <summary>An edit of an order, either channel.</summary>
 public class TrackedOrderEditValidationTests
 {
+    // The sync rules never read the order: that read is ValidateAsync's, run against a database in WebOrderEditTests.
     private static readonly KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator EditValidator =
-        new(new FakeLocalizer(), TimeProvider.System);
+        new(new FakeLocalizer(), TimeProvider.System, context: null!);
 
     /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
     [Fact]
