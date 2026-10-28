@@ -334,21 +334,9 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         CancellationToken cancellationToken
     )
     {
-        // The invoice is recorded as issued by the app these credentials belong to.
-        var app = await api.QueryAsync<AuthorizedAppData>(
-            credentials,
-            IkasGraphQlDocuments.GetAuthorizedApp,
-            new { },
-            "getAuthorizedApp",
-            cancellationToken
-        );
-        if (app.IsFailure)
-            return Result.Failure(app.Error);
-        if (app.Value.GetAuthorizedApp?.Id.TrimToNull() is not { } appId)
-            return Result.Failure(MarketplaceErrors.RequestRejected);
-
         // ikas keeps the file itself, not a link to it; where PayFlex shows the invoice rides along in invoiceData. The
-        // customer is not notified from ikas: PayFlex already delivered the invoice.
+        // customer is not notified from ikas: PayFlex already delivered the invoice. The invoice is recorded as issued by
+        // the shop's private app, whose id is its client id — getAuthorizedApp answers null for a private app.
         var added = await api.QueryAsync<AddOrderInvoiceData>(
             credentials,
             IkasGraphQlDocuments.AddOrderInvoice,
@@ -356,7 +344,7 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
             {
                 input = new
                 {
-                    appId,
+                    appId = credentials.ClientId,
                     orderId = invoice.OrderId,
                     invoiceNumber = invoice.InvoiceNumber,
                     type = invoice.IsCompany ? "COMPANY" : "INDIVIDUAL",

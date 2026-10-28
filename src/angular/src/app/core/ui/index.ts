@@ -7,6 +7,7 @@
 
 export * from './close-button';
 export * from './confirm-dialog.helper';
+export * from './drawer-escape.directive';
 export * from './drawer-scroll-blocker.directive';
 export * from './file-download.helper';
 export * from './global-dialog.helper';
@@ -17,3 +18,4 @@ export * from './sticky-card-footer';
 export * from './table-state.directive';
 export * from './table.state';
 export * from './toast.helper';
+export * from './topmost-overlay';

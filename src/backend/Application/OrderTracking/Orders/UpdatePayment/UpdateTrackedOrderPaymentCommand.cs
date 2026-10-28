@@ -3,8 +3,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.UpdatePayment;
 
 /// <summary>
-/// A WhatsApp order's payment, changed in the drawer where it is read: how the customer pays, and whether the money is
-/// in — "Havale bekleniyor", then "geldi". A web order's payment is the web shop's.
+/// An order's payment, changed in the drawer where it is read: how the customer pays, and whether the money is in —
+/// "Havale bekleniyor", then "geldi". On a web order a change marks it "Güncellendi", so the next sync leaves it.
 /// </summary>
 public sealed record UpdateTrackedOrderPaymentCommand(
     int Id,

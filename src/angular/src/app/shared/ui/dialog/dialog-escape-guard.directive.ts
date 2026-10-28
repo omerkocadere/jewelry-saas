@@ -1,6 +1,6 @@
 import { DestroyRef, DOCUMENT, Directive, inject, input } from '@angular/core';
 import { Dialog } from 'primeng/dialog';
-import { ZIndexUtils } from 'primeng/utils';
+import { isTopmostContainer } from '@core/ui/topmost-overlay';
 
 /**
  * Makes `[appEscapeGuard]` hold for Escape, for as long as the dialog stays open — where PrimeNG's
@@ -62,6 +62,5 @@ export class DialogEscapeGuard {
  * `DialogSubmitShortcut` beside it.
  */
 export function isTopmostOverlay(dialog: Dialog): boolean {
-  const container = dialog.container();
-  return !!container && ZIndexUtils.get(container) === Number(ZIndexUtils.getCurrent());
+  return isTopmostContainer(dialog.container());
 }

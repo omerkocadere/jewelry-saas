@@ -21,6 +21,7 @@ export type GetTrackedOrdersParams = {
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;
+  PaymentNote?: string;
   Channel?: OrderChannel;
   Kind?: OrderKind;
   ProductKindId?: number;
@@ -32,6 +33,7 @@ export type GetTrackedOrdersParams = {
   WithoutStage?: boolean;
   UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
+  DuplicatesOnly?: boolean;
   City?: string;
   District?: string;
   PageNumber?: number;

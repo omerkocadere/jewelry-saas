@@ -41,6 +41,7 @@ export { AppDialog } from './dialog/dialog';
 // already arrives with ChartCard and `primeng/drawer` with `@core/ui`'s scroll blocker, both of
 // which are eager today. Measured as required by the note above, not assumed.
 export { Explain } from './explain/explain';
+export { closePopoverOnEscape } from './explain/popover-escape';
 export { GuideDrawer } from './guide-drawer/guide-drawer';
 export { EmptyState } from './empty-state/empty-state';
 export { LoadError } from './load-error/load-error';

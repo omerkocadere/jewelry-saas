@@ -3,6 +3,8 @@
      scrolling. `appScrollBlocker` goes with `blockScroll`, as on every drawer: the dialogs open over it. -->
 <p-drawer
   appScrollBlocker
+  appDrawerEscape
+  [closeOnEscape]="false"
   [visible]="isOpen()"
   (visibleChange)="$event || orderId.set(null)"
   position="right"
@@ -14,13 +16,19 @@
   <!-- The title and what can be done to the order on one row, the close button after them. -->
   <ng-template #header>
     <div class="flex min-w-0 flex-1 items-center gap-2">
-      <h2 class="min-w-0 flex-1 truncate text-xl font-semibold">
-        {{
-          detail()
-            ? t('orderTracking.detail.title', { number: detail()!.order.number })
-            : t('orderTracking.detail.titleLoading')
-        }}
-      </h2>
+      <!-- "Mükerrer olabilir" by the number, as on the list's row. -->
+      <div class="flex min-w-0 flex-1 items-center gap-1.5">
+        <h2 class="min-w-0 truncate text-xl font-semibold">
+          {{
+            detail()
+              ? t('orderTracking.detail.title', { number: detail()!.order.number })
+              : t('orderTracking.detail.titleLoading')
+          }}
+        </h2>
+        @if (detail(); as d) {
+          <app-duplicate-icon [duplicates]="d.order.duplicates" />
+        }
+      </div>
       @if (detail(); as d) {
         @let mobile = nav.isMobile();
         @let open = d.order.status !== 'Cancelled';
@@ -64,6 +72,7 @@
             [iconOnly]="mobile"
             routerLink="/order-tracking/new"
             [queryParams]="{ repairOf: d.order.id }"
+            [target]="inNewTab() ? '_blank' : undefined"
             [attr.aria-label]="t('orderTracking.detail.repair')"
           >
             <i class="pi pi-wrench" aria-hidden="true"></i>
@@ -73,35 +82,35 @@
           </a>
         }
         @if (open) {
-          @if (d.isManual) {
-            <a
-              pButton
-              severity="secondary"
-              [text]="true"
-              [iconOnly]="mobile"
-              [routerLink]="['/order-tracking', d.order.id, 'edit']"
-              [attr.aria-label]="t('orderTracking.detail.edit')"
-            >
-              <i class="pi pi-pencil" aria-hidden="true"></i>
-              @if (!mobile) {
-                <span>{{ t('orderTracking.detail.edit') }}</span>
-              }
-            </a>
-            <button
-              pButton
-              type="button"
-              severity="secondary"
-              [text]="true"
-              [iconOnly]="mobile"
-              [attr.aria-label]="t('orderTracking.shipment.title')"
-              (click)="shipmentOpen.set(true)"
-            >
-              <i class="pi pi-truck" aria-hidden="true"></i>
-              @if (!mobile) {
-                <span>{{ t('orderTracking.shipment.title') }}</span>
-              }
-            </button>
-          }
+          <!-- Either channel: a web order so changed is marked "Güncellendi", said before each save. -->
+          <a
+            pButton
+            severity="secondary"
+            [text]="true"
+            [iconOnly]="mobile"
+            [routerLink]="['/order-tracking', d.order.id, 'edit']"
+            [target]="inNewTab() ? '_blank' : undefined"
+            [attr.aria-label]="t('orderTracking.detail.edit')"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            @if (!mobile) {
+              <span>{{ t('orderTracking.detail.edit') }}</span>
+            }
+          </a>
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [text]="true"
+            [iconOnly]="mobile"
+            [attr.aria-label]="t('orderTracking.shipment.title')"
+            (click)="shipmentOpen.set(true)"
+          >
+            <i class="pi pi-truck" aria-hidden="true"></i>
+            @if (!mobile) {
+              <span>{{ t('orderTracking.shipment.title') }}</span>
+            }
+          </button>
         }
       }
     </div>
@@ -135,12 +144,35 @@
                 icon="pi pi-bolt"
               />
             }
+            @if (o.markedUpdatedAt) {
+              <!-- "Güncellendi": the order changed after it was taken — once, on the order. -->
+              <p-tag
+                [value]="
+                  t('orderTracking.detail.markedOn', { date: (o.markedUpdatedAt | date: 'dd.MM') })
+                "
+                severity="info"
+                icon="pi pi-pencil"
+              />
+            }
             @if (o.externalOrderNumber) {
               <span class="text-muted-color text-sm">{{
                 t('orderTracking.detail.webNumber', { number: o.externalOrderNumber })
               }}</span>
             }
           </div>
+
+          <!-- "Mükerrer olabilir", one quiet row under the tags: every other order's number, each opened here, the
+               comparison side by side, and the shop's word that it is not one. A dismissed order says so, with the way
+               back. -->
+          <app-order-duplicates-panel
+            [duplicates]="o.duplicates"
+            [dismissedAt]="d.duplicateDismissedAt"
+            [busy]="dismissing() || loading()"
+            [answering]="dismissing()"
+            (opened)="orderId.set($event)"
+            (compared)="compareOpen.set(true)"
+            (answered)="dismissDuplicate($event)"
+          />
 
           <!-- The orders this one is tied to: the one it was made from, and those made from it. -->
           @if (d.source || d.copies.length) {
@@ -172,22 +204,37 @@
             </div>
           }
 
-          <!-- An earlier order of this customer came back: ask for the money before sending (Ünal Bey). -->
+          <!-- Cancelled here, not yet in ikas: the shop still has to cancel it there. Gone once ikas reports it. -->
+          @if (stillToCancelOnIkas()) {
+            <p-message severity="warn" size="small">{{
+              t('orderTracking.web.cancelOnIkas')
+            }}</p-message>
+          }
+
+          <!-- An earlier order of this customer came back: their orders and returns, the shop deciding what to do; their
+               drawer a button of its own beside it. -->
           @if (d.customerReturnCount > 0) {
-            <p-message severity="warn" class="w-full">
-              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{{
-                  t('orderTracking.detail.returnWarning', { count: d.customerReturnCount })
-                }}</span>
+            <div class="flex flex-wrap items-start gap-2">
+              <p-message severity="warn" size="small" class="min-w-0 flex-1">{{
+                t('orderTracking.detail.returnWarning', {
+                  orders: d.customerSales,
+                  returns: d.customerReturnCount,
+                })
+              }}</p-message>
+              @if (o.customerId; as customerId) {
                 <button
+                  pButton
                   type="button"
-                  class="cursor-pointer font-medium underline"
-                  (click)="customerPicked.emit(o.customerKey)"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  (click)="customerOpened.emit(customerId)"
                 >
-                  {{ t('orderTracking.detail.customerOrders') }}
+                  <i class="pi pi-user" aria-hidden="true"></i>
+                  {{ t('orderTracking.customers.view') }}
                 </button>
-              </span>
-            </p-message>
+              }
+            </div>
           }
 
           <!-- Every field in its own place on every order: a value the order lacks reads "—" rather
@@ -196,16 +243,28 @@
             <div>
               <dt class="text-muted-color">{{ t('orderTracking.field.customer') }}</dt>
               <dd class="font-medium">
-                {{ o.customerName }}
-                @if (o.customerOrderCount > 1 && o.customerKey) {
-                  <!-- The customer's other orders, in the list behind the drawer. -->
+                <!-- The customer's drawer — their note, their orders — over this one. -->
+                @if (o.customerId) {
                   <button
                     type="button"
-                    class="text-primary ms-1 cursor-pointer font-normal hover:underline"
-                    (click)="customerPicked.emit(o.customerKey)"
+                    class="text-primary cursor-pointer text-left hover:underline"
+                    (click)="customerOpened.emit(o.customerId)"
                   >
-                    {{ t('orderTracking.detail.orderCount', { count: o.customerOrderCount }) }}
+                    {{ o.customerName }}
                   </button>
+                } @else {
+                  {{ o.customerName }}
+                }
+                @if (o.customerOrderCount > 1) {
+                  <span class="text-muted-color ms-1 font-normal">{{
+                    t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
+                  }}</span>
+                }
+                @if (d.customerShopNote) {
+                  <span
+                    class="text-muted-color mt-1 block text-sm font-normal whitespace-pre-line"
+                    >{{ d.customerShopNote }}</span
+                  >
                 }
               </dd>
             </div>
@@ -245,13 +304,13 @@
                 }
               </dd>
             </div>
-            <!-- A WhatsApp order's payment is changed here, where it is read; a web order's is the web shop's. -->
+            <!-- The payment is changed here, where it is read; on a web order not yet marked the first change asks. -->
             <div class="sm:col-span-2">
               <dt class="text-muted-color">{{ t('orderTracking.field.payment') }}</dt>
               <dd>
                 <app-order-payment-panel
                   [order]="o"
-                  [editable]="d.isManual"
+                  [confirmFirst]="!d.isManual && !o.markedUpdatedAt"
                   [busy]="loading()"
                   (saved)="saved()"
                 />
@@ -309,6 +368,7 @@
           <!-- How the order is to be handled — always these two, changed where they are read. -->
           <app-order-terms-panel
             [order]="o"
+            [web]="!d.isManual"
             [busy]="loading()"
             [(saving)]="termsSaving"
             (saved)="saved()"
@@ -373,19 +433,6 @@
                       </dd>
                     }
                   </dl>
-                  @if (line.markedUpdatedAt) {
-                    <!-- "Güncellendi": the piece changed after the order was taken. -->
-                    <span class="inline-flex items-center gap-1.5">
-                      <p-tag
-                        [value]="t('orderTracking.field.markUpdated')"
-                        severity="info"
-                        icon="pi pi-pencil"
-                      />
-                      <span class="text-muted-color text-sm tabular-nums">{{
-                        line.markedUpdatedAt | date: 'dd.MM.yyyy'
-                      }}</span>
-                    </span>
-                  }
                   @if (o.status === 'Open') {
                     <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
                     <p-select
@@ -422,11 +469,31 @@
           </ul>
         </section>
 
-        @if (o.status !== 'Cancelled' && d.isManual) {
+        @if (o.status !== 'Cancelled') {
           <div class="flex justify-end">
-            <button pButton type="button" severity="danger" [outlined]="true" (click)="cancel()">
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [outlined]="true"
+              (click)="cancel(!d.isManual)"
+            >
               <i class="pi pi-times-circle" aria-hidden="true"></i>
               {{ t('orderTracking.detail.cancel') }}
+            </button>
+          </div>
+        } @else if (d.canDelete && isOwner()) {
+          <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
+          <div class="flex justify-end">
+            <button
+              pButton
+              type="button"
+              severity="danger"
+              [outlined]="true"
+              (click)="remove(o.number)"
+            >
+              <i class="pi pi-trash" aria-hidden="true"></i>
+              {{ t('orderTracking.detail.delete') }}
             </button>
           </div>
         }
@@ -488,9 +555,8 @@
     </div>
 
     <app-order-call-dialog [(visible)]="callOpen" [orderId]="o.id" (saved)="saved()" />
-    @if (d.isManual) {
-      <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />
-    }
+    <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />
+    <app-order-compare-dialog [(visible)]="compareOpen" [current]="d" />
   } @else if (loading()) {
     <output class="text-muted-color flex justify-center py-12">
       <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>

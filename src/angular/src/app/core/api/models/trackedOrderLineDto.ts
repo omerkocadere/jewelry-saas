@@ -46,6 +46,4 @@ export interface TrackedOrderLineDto {
   /** @nullable */
   stageSetAt: string | null;
   isMatch: boolean;
-  /** @nullable */
-  markedUpdatedAt: string | null;
 }

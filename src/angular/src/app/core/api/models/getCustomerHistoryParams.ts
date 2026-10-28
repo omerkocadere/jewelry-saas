@@ -9,4 +9,5 @@
 export type GetCustomerHistoryParams = {
   name: string;
   phone: string;
+  exceptOrderId?: number;
 };

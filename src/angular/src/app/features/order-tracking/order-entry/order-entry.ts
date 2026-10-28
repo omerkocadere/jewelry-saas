@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type {
   AddressWarning,
   CatalogProductDto,
@@ -14,13 +14,13 @@ import type {
   ParsedAddress,
   TrackedOrderDetailDto,
   TrackedOrderLineRequest,
-  TurkeyCity,
+  VariantMappingDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
   atLeast,
@@ -30,12 +30,12 @@ import {
   submitForBody,
   submitToApi,
 } from '@shared/forms';
-import { PhonePipe, phoneDigits } from '@shared/phone';
+import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
-import { startOfToday } from 'date-fns';
+import { endOfToday, startOfMinute, startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
 import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonDirective } from 'primeng/button';
@@ -49,10 +49,11 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { RadioButton } from 'primeng/radiobutton';
 import { Select } from 'primeng/select';
+import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
-import { NoteChoices, withNote } from '../note-choices';
+import { listedOptions, NoteChoices, withNote } from '../note-choices';
 import {
   CHOICE_FIELDS,
   offered,
@@ -61,7 +62,19 @@ import {
   type ChoiceField,
 } from '../order-labels';
 import { customerEditOf } from './customer-edit';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { OrderDetail } from '../order-detail/order-detail';
+import { injectPlaceOptions } from '../place-options';
+import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
+import {
+  changesWhatIkasOwns,
+  markSwitchState,
+  marksOnSave,
+  productChanged,
+  unmarksOnSave,
+  type OrderSave,
+} from './web-edit';
 
 /** One piece as the form holds it: the product picked, and what to make it as. */
 interface LineDraft {
@@ -83,10 +96,6 @@ interface LineDraft {
   stoneStyle: string | null;
   designTemplate: string | null;
   fontByImage: boolean;
-  /** "Güncellendi": the shop says this piece changed — sent on an edit; once saved it stays. */
-  markUpdated: boolean;
-  /** When the piece was marked updated, if it was: its switch then stays on and cannot be turned off. */
-  markedUpdatedAt: string | null;
 }
 
 interface Draft {
@@ -96,17 +105,28 @@ interface Draft {
   city: string | null;
   district: string | null;
   addressLine: string;
+  /**
+   * The day and time the customer wrote — now on a new order, the order's own moment on an edit, either set right by
+   * hand. Sent only when set by hand (`dirty`): left alone, a new order is stamped by the server when it is saved and an
+   * edit keeps its moment to the second.
+   */
+  orderedAt: Date | null;
   specialShipDate: Date | null;
   isUrgent: boolean;
   paymentMethod: OrderPaymentMethod | null;
   paymentStatus: OrderPaymentStatus | null;
-  paymentNote: string;
+  /** One of the shop's ready-made payment notes, picked — never typed. */
+  paymentNote: string | null;
   shippingFee: number | null;
   giftNote: string;
   note: string;
   lines: LineDraft[];
   /** On an edit to another name or phone of a customer with other orders: which it is — sent only then. */
   customerChange: CustomerChange | null;
+  /** The order's "Güncellendi" switch as the shop holds it — an edit opens on the order's own mark, sent on every save. */
+  markUpdated: boolean;
+  /** A web order's amount, the web shop's figure set right by hand; a WhatsApp order's is its pieces summed. */
+  total: number | null;
 }
 
 const blank = (): Draft => ({
@@ -116,16 +136,20 @@ const blank = (): Draft => ({
   city: null,
   district: null,
   addressLine: '',
+  orderedAt: startOfMinute(new Date()),
   specialShipDate: null,
   isUrgent: false,
-  paymentMethod: null,
+  // Most WhatsApp orders are paid at the door (Ünal Bey): the form starts there, and the box stays open.
+  paymentMethod: 'CashOnDelivery',
   paymentStatus: null,
-  paymentNote: '',
+  paymentNote: null,
   shippingFee: 0,
   giftNote: '',
   note: '',
   lines: [],
   customerChange: null,
+  markUpdated: false,
+  total: null,
 });
 
 /** A field's value as the server takes it: trimmed, and no text at all as null. */
@@ -173,13 +197,19 @@ const ORDER_CARD: CardPassThrough = {
  * <p><b>Twenty orders in a sitting</b>: saving a new order clears the form for the next, the save
  * kept under the thumb at the foot of the screen.</p>
  *
- * <p>A web order's customer and pieces are the web shop's; editing one opens its own page instead.</p>
+ * <p><b>A web order is edited here too</b>, set right by hand: its amount is the web shop's figure, typed, not its
+ * pieces summed (their prices stay as the web shop gave them); its customer is no record of the shop's, so nothing is
+ * asked about their other orders; the customer's own note is shown, never edited. A change to what the web shop owns
+ * marks it "Güncellendi" — the next sync then leaves it be — and the form says so before the save. A save that takes
+ * the mark off asks first ({@link unmarksOnSave}).</p>
  */
 @Component({
   selector: 'app-order-entry',
   imports: [
+    Tag,
+    CustomerDrawer,
+    OrderDetail,
     RadioButton,
-    RouterLink,
     AutoComplete,
     ButtonDirective,
     Card,
@@ -208,10 +238,18 @@ export class OrderEntry {
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
   protected readonly today = startOfToday();
+  /** The latest day an order can have been placed on — the time is the server's to refuse, a few minutes of clock apart. */
+  protected readonly endOfToday = endOfToday();
+  /**
+   * The phone's order-time picker in the middle of the screen. PrimeNG 22's `touchUI` lays the mask but leaves the panel
+   * at the page's top left (an inline `position: absolute; top: 0`), so the place is set here, over that style.
+   */
+  protected readonly midScreen = 'fixed! top-1/2! left-1/2! -translate-x-1/2! -translate-y-1/2!';
   protected readonly orderCard = ORDER_CARD;
 
   /** The order being changed, or null for a new one. The route lets only a record id in. */
@@ -222,16 +260,19 @@ export class OrderEntry {
 
   // ── what the form chooses from ───────────────────────────────────────────
 
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
+  private readonly places = injectPlaceOptions(() => this.draft().city);
   private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
   protected readonly setup = valueOr(this.setupResource, null);
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
-  /** The "Kayıtlı müşteri" box: a customer picked from the shop's earlier WhatsApp orders. */
-  private readonly customerSearch = signal({ picked: null as OrderCustomerDto | null });
-  protected readonly customerSearchForm = form(this.customerSearch);
+  /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
   protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
+  /**
+   * The box's label and value: a picked customer's name, or the text typed. Not `optionValue="name"`, which PrimeNG
+   * also reads off what is typed — `'Nu'.name` is undefined, and the form loses the field.
+   */
+  protected readonly nameOf = (option: OrderCustomerDto | string): string =>
+    typeof option === 'string' ? option : option.name;
 
   protected async searchCustomers(event: AutoCompleteCompleteEvent): Promise<void> {
     // Not suppressed: the box has no failure of its own to show, so the interceptor says it once.
@@ -241,32 +282,51 @@ export class OrderEntry {
     this.customerSuggestions.set(page?.items ?? []);
   }
 
-  /** A customer picked: their name, phone and latest address fill the form — each still editable. */
+  /**
+   * A customer picked: their name, phone and latest address fill the form — each still editable. A customer with no
+   * address yet leaves the one the shop typed or pasted.
+   */
   protected pickCustomer(customer: OrderCustomerDto): void {
     this.draft.update((draft) => ({
       ...draft,
       customerName: customer.name,
       phone: customer.phone,
-      city: customer.city,
-      district: customer.district,
-      addressLine: customer.addressLine,
+      ...(customer.city
+        ? {
+            city: customer.city,
+            district: customer.district,
+            addressLine: customer.addressLine ?? '',
+          }
+        : {}),
     }));
-    this.customerSearch.set({ picked: null });
   }
 
   /**
-   * The name and phone typed, once both are there — the customer they are. Compared by value, so a change elsewhere
-   * in the form asks nothing. On an edit, only once they differ from the order's own.
+   * "Yeni sipariş" from the customers page — `?customer=` — the customer read to fill the form, each field still
+   * editable. A new order only: an edit or a repair has its own customer.
+   */
+  private readonly customerOf = (() => {
+    const id = inject(ActivatedRoute).snapshot.queryParamMap.get('customer');
+    return this.orderId === null && isRecordId(id) ? Number(id) : null;
+  })();
+
+  private readonly customerOfResource = rxResource({
+    params: () =>
+      this.customerOf !== null && this.repairOf === null ? this.customerOf : undefined,
+    // Suppressed: a customer gone since the link was made leaves the form empty, which says it.
+    stream: ({ params }) => this.api.getWhatsAppCustomer(params, suppressErrors()),
+  });
+
+  /**
+   * The name and phone typed, once both are there — the customer they are, on a new order and an edit alike. Compared
+   * by value, so a change elsewhere in the form asks nothing.
    */
   private readonly typedCustomer = computed(
     () => {
       const draft = this.draft();
       const name = draft.customerName.trim();
       const phone = draft.phone.trim();
-      if (name.length < 2 || (phoneDigits(phone)?.length ?? 0) < 10) return undefined;
-      const saved = this.savedCustomer();
-      if (this.orderId !== null && (!saved || (saved.name === name && saved.phone === phone)))
-        return undefined;
+      if (name.length < 2 || !isWholePhone(phone)) return undefined;
       return { name, phone };
     },
     { equal: (a, b) => a?.name === b?.name && a?.phone === b?.phone },
@@ -279,7 +339,14 @@ export class OrderEntry {
     params: () => this.typedCustomer(),
     stream: ({ params }) =>
       timer(400).pipe(
-        switchMap(() => this.api.getCustomerHistory({ name: params.name, phone: params.phone })),
+        // On an edit the order counts among theirs, but its own return is no warning about them.
+        switchMap(() =>
+          this.api.getCustomerHistory({
+            name: params.name,
+            phone: params.phone,
+            exceptOrderId: this.orderId ?? undefined,
+          }),
+        ),
         map((history) => ({ ...history, ...params })),
       ),
   });
@@ -289,18 +356,30 @@ export class OrderEntry {
   protected readonly knownCustomer = computed(() => {
     const typed = this.typedCustomer();
     const known = this.knownCustomers();
-    return this.orderId === null &&
-      typed &&
-      known?.name === typed.name &&
-      known.phone === typed.phone
-      ? known
-      : null;
+    return typed && known?.name === typed.name && known.phone === typed.phone ? known : null;
   });
 
-  /** The edited order's customer as saved, and their other WhatsApp orders. */
+  // ── the customer's drawer, and an order of theirs over it — nothing navigates, so what is typed stays ──
+
+  protected readonly stages = computed(() => this.setup()?.stages ?? []);
+  protected readonly openCustomerId = signal<number | null>(null);
+  protected readonly openOrderId = signal<number | null>(null);
+
+  /** The order drawer's customer: back to their drawer when it is open under it, else their drawer over it. */
+  protected onCustomerOpened(customerId: number): void {
+    if (this.openCustomerId() === customerId) this.openOrderId.set(null);
+    else this.openCustomerId.set(customerId);
+  }
+
+  /** "Siparişlerini listede gör": in a tab of its own, so the order being typed stays. */
+  protected showInList(key: string): void {
+    window.open(`/order-tracking?customer=${encodeURIComponent(key)}`, '_blank');
+  }
+
+  /** The edited WhatsApp order's customer as saved, and their other WhatsApp orders. */
   private readonly savedCustomer = computed(() => {
-    if (this.orderId === null || !this.existingResource.hasValue()) return null;
-    const detail = this.existingResource.value();
+    const detail = this.edited();
+    if (!detail?.isManual) return null;
     return {
       key: detail.order.customerKey,
       name: detail.order.customerName,
@@ -323,26 +402,25 @@ export class OrderEntry {
   protected readonly readyChoices = computed(() => this.setup()?.choices);
 
   /** The shop's platings that hold what is typed in a plating box — all of them for an empty box or the arrow. */
-  protected readonly platingSuggestions = signal<string[]>([]);
+  /** Each piece's plating choices, when the web shop sells its product in none: the shop's list, picked, never typed. */
+  protected readonly platingOptions = computed(() =>
+    this.draft().lines.map((line) =>
+      listedOptions(this.readyChoices()?.platingChoices ?? [], line.plating || null),
+    ),
+  );
 
-  protected suggestPlatings(event: AutoCompleteCompleteEvent): void {
-    const typed = event.query.trim().toLocaleLowerCase('tr');
-    const all = this.readyChoices()?.platingChoices ?? [];
-    this.platingSuggestions.set(
-      typed ? all.filter((choice) => choice.toLocaleLowerCase('tr').includes(typed)) : [...all],
-    );
+  /** A ready-made order note tapped under its box: added to what the box holds. */
+  protected addNote(note: string): void {
+    this.draft.update((draft) => ({ ...draft, note: withNote(draft.note, note) }));
   }
 
-  /** A ready-made note tapped under its box: added to what the box holds. */
-  protected addNote(box: 'paymentNote' | 'note', note: string): void {
-    this.draft.update((draft) => ({ ...draft, [box]: withNote(draft[box], note) }));
-  }
+  /** The payment note's choices: the shop's list, alphabetical — and the note an edited order holds, kept. */
+  protected readonly paymentNoteOptions = computed(() =>
+    listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+  );
 
-  protected readonly cityOptions = computed(() => this.places().map((p) => p.city));
-  protected readonly districtOptions = computed(() => {
-    const city = this.draft().city;
-    return this.places().find((p) => p.city === city)?.districts ?? [];
-  });
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
   protected readonly paymentOptions = computed(() =>
     labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
   );
@@ -367,6 +445,22 @@ export class OrderEntry {
     stream: ({ params }) => this.api.getTrackedOrder(params, suppressErrors()),
   });
   protected readonly loadFailed = computed(() => !!this.existingResource.error());
+
+  /** The order being edited, once read; none on a new order or a repair. */
+  private readonly edited = computed(() =>
+    this.orderId !== null && this.existingResource.hasValue()
+      ? this.existingResource.value()
+      : null,
+  );
+
+  /** A web order is being edited: its amount typed, its pieces' prices the web shop's, its customer no record. */
+  protected readonly isWeb = computed(() => this.edited()?.isManual === false);
+
+  /** What the customer wrote in the web shop — shown, never edited. */
+  protected readonly customerNote = computed(() => this.edited()?.customerNote ?? null);
+
+  /** When the edited order was marked "Güncellendi", if it is. */
+  protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
 
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
@@ -409,21 +503,20 @@ export class OrderEntry {
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
+      // A web order's amount is typed: none is no amount. A WhatsApp order has no box for it.
+      requiredWhen(path.total, () => this.isWeb(), 'required');
+      atLeast(path.total, 0);
       applyEach(path.lines, (line) => {
         atLeast(line.quantity, 1);
         atLeast(line.unitPrice, 0);
         maxLength(line.personalization, 500);
-        // A mark once saved stays: the switch shows it on and is closed to change.
-        disabled(line.markUpdated, {
-          when: ({ valueOf }) => valueOf(line.markedUpdatedAt) !== null,
-        });
       });
     },
     {
       submission: {
         action: async (field) => {
-          const command = this.command();
           if (this.orderId === null) {
+            const command = this.command();
             const sent = await submitForBody(field, (o) => this.api.createTrackedOrder(command, o));
             if (sent.failure) return sent.failure;
             // A repair follows one delivered order: the form is that order's, not the next chat's — the repair opens
@@ -448,13 +541,29 @@ export class OrderEntry {
             return undefined;
           }
 
+          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the shop set
+          // right: asked on the save, not on every turn of the switch. A no sends nothing and turns the switch on again.
+          if (
+            unmarksOnSave(this.isWeb(), this.markedUpdatedAt() !== null, this.markSwitch().on) &&
+            !(await this.confirm.ask({
+              header: this.t('orderTracking.field.markUpdated'),
+              message: this.t('orderTracking.web.unmarkRewrites'),
+            }))
+          ) {
+            this.draft.update((draft) => ({ ...draft, markUpdated: true }));
+            return undefined;
+          }
+
           const id = this.orderId;
           const failure = await submitToApi(field, (o) =>
             this.api.updateTrackedOrder(
               id,
               {
-                ...command,
+                ...this.save(),
                 id,
+                // The switch as it shows: the order's own mark unless the shop turned it — a save that sent nothing
+                // here would clear it.
+                markUpdated: this.markSwitch().on,
                 customerChange:
                   this.customerEdit()?.kind === 'ask' ? this.draft().customerChange : null,
               },
@@ -474,13 +583,41 @@ export class OrderEntry {
     },
   );
 
+  /** What the order comes to: a WhatsApp order's pieces and shipping; a web order's amount as typed. */
   protected readonly total = computed(() => {
     const draft = this.draft();
+    if (this.isWeb()) return draft.total ?? 0;
     return (
       draft.lines.reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitPrice ?? 0), 0) +
       (draft.shippingFee ?? 0)
     );
   });
+
+  // ── "Güncellendi" ────────────────────────────────────────────────────────
+
+  /** The edited order as it was read, saved again unchanged — what a change is measured against. */
+  private readonly loaded = signal<OrderSave | null>(null);
+
+  /**
+   * Whether the save changes what the web shop owns — not the shop's terms (urgency, the ship-after day, the notes): the
+   * server marks a web order on exactly that.
+   */
+  private readonly changesIkasOwned = computed(() => {
+    const loaded = this.loaded();
+    return loaded !== null && changesWhatIkasOwns(loaded, this.save());
+  });
+
+  protected readonly markSwitch = computed(() =>
+    markSwitchState(this.isWeb(), this.changesIkasOwned(), this.draft().markUpdated),
+  );
+
+  /** The switch a changed web order shows: on, and closed — the save marks it whatever it would say. */
+  protected readonly markLocked = form(signal(true), (path) => disabled(path));
+
+  /** The line under the save button: the save is about to mark a web order that was not marked. */
+  protected readonly warnsOfMark = computed(() =>
+    marksOnSave(this.isWeb(), this.changesIkasOwned(), this.markedUpdatedAt() !== null),
+  );
 
   constructor() {
     // The owner files the web shop's variant types on the settings page, which is a tab away: a tab coming back to
@@ -493,7 +630,23 @@ export class OrderEntry {
       )
       .subscribe(() => this.setupResource.reload());
 
-    // An order typed earlier, into the form. A web order's pieces are the web shop's: back to the order.
+    // The customer the customers page started this order for, into the form.
+    effect(() => {
+      if (!this.customerOfResource.hasValue()) return;
+      const customer = this.customerOfResource.value();
+      untracked(() =>
+        this.draft.update((draft) => ({
+          ...draft,
+          customerName: customer.customerName,
+          phone: customer.phone,
+          city: customer.city ?? null,
+          district: customer.district ?? null,
+          addressLine: customer.addressLine ?? '',
+        })),
+      );
+    });
+
+    // An order typed earlier or synced from the web shop, into the form — and kept as read, to tell a change by.
     effect(() => {
       if (!this.existingResource.hasValue()) return;
       const detail = this.existingResource.value();
@@ -502,14 +655,8 @@ export class OrderEntry {
           this.draft.set(OrderEntry.repairOfDetail(detail));
           return;
         }
-        if (!detail.isManual) {
-          void this.router.navigate(['/order-tracking'], {
-            queryParams: { order: detail.order.id },
-            replaceUrl: true,
-          });
-          return;
-        }
         this.draft.set(OrderEntry.fromDetail(detail));
+        this.loaded.set(this.save());
       });
     });
 
@@ -606,7 +753,7 @@ export class OrderEntry {
 
   /** The district, if the province has it — kept while the place list is still on its way. */
   private districtIn(city: string | null, district: string | null): string | null {
-    const places = this.places();
+    const places = this.places.all();
     return !district ||
       !places.length ||
       places.find((p) => p.city === city)?.districts.includes(district)
@@ -649,21 +796,13 @@ export class OrderEntry {
     const index = this.replacing();
     this.draft.update((d) => {
       const lines = [...d.lines];
-      const fresh = OrderEntry.lineFor(product);
-      if (index === null) {
-        lines.push(fresh);
-      } else {
-        // Another product, the same piece: what to write and how many stay; the choices are the new product's.
-        lines[index] = {
-          ...fresh,
-          id: lines[index].id,
-          quantity: lines[index].quantity,
-          personalization: lines[index].personalization,
-          fontByImage: lines[index].fontByImage,
-          markUpdated: lines[index].markUpdated,
-          markedUpdatedAt: lines[index].markedUpdatedAt,
-        };
-      }
+      const fresh = OrderEntry.lineFor(
+        product,
+        this.setup()?.mappings ?? [],
+        this.readyChoices()?.platingChoices ?? [],
+      );
+      if (index === null) lines.push(fresh);
+      else lines[index] = productChanged(lines[index], fresh, this.isWeb());
       return { ...d, lines };
     });
   }
@@ -697,15 +836,30 @@ export class OrderEntry {
 
   // ── to and from the wire ─────────────────────────────────────────────────
 
+  /** A new order, or a repair: a WhatsApp order, its total summed on the server. */
   private command(): CreateTrackedOrderCommand {
+    return { ...this.order(), repairOf: this.repairOf };
+  }
+
+  /**
+   * What the "Güncelle" form saves of an order. A web order's amount is sent as typed; a WhatsApp order's is its pieces
+   * summed on the server, so none is sent.
+   */
+  private save(): OrderSave {
+    return { ...this.order(), total: this.isWeb() ? this.draft().total : null };
+  }
+
+  /** The order as the form holds it, as the server takes it — on a new order and an edit alike. */
+  private order(): Omit<CreateTrackedOrderCommand, 'repairOf'> {
     const d = this.draft();
     return {
-      repairOf: this.repairOf,
       customerName: d.customerName.trim(),
       phone: d.phone.trim(),
       city: d.city ?? '',
       district: d.district ?? '',
       addressLine: d.addressLine.trim(),
+      orderedAt:
+        this.orderForm.orderedAt().dirty() && d.orderedAt ? d.orderedAt.toISOString() : null,
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
@@ -727,12 +881,15 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
-        markUpdated: l.markUpdated,
       })),
     };
   }
 
-  private static lineFor(product: CatalogProductDto): LineDraft {
+  private static lineFor(
+    product: CatalogProductDto,
+    mappings: readonly VariantMappingDto[],
+    platings: readonly string[],
+  ): LineDraft {
     return {
       id: null,
       catalogProductId: product.id,
@@ -743,12 +900,10 @@ export class OrderEntry {
       figure: null,
       chainType: null,
       size: null,
-      plating: '',
+      plating: defaultPlating(offered(product.variants, mappings, 'Plating'), platings),
       stoneStyle: null,
       designTemplate: null,
       fontByImage: false,
-      markUpdated: false,
-      markedUpdatedAt: null,
     };
   }
 
@@ -772,13 +927,7 @@ export class OrderEntry {
       city: source.city,
       district: source.district,
       addressLine: source.addressLine,
-      lines: source.lines.map((line) => ({
-        ...line,
-        id: null,
-        unitPrice: 0,
-        markUpdated: false,
-        markedUpdatedAt: null,
-      })),
+      lines: source.lines.map((line) => ({ ...line, id: null, unitPrice: 0 })),
     };
   }
 
@@ -791,14 +940,18 @@ export class OrderEntry {
       city: o.city,
       district: o.district,
       addressLine: detail.addressLine,
+      orderedAt: new Date(o.orderedAt),
       specialShipDate: o.specialShipDate ? parseDay(o.specialShipDate) : null,
       isUrgent: o.isUrgent,
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
-      paymentNote: o.paymentNote ?? '',
+      paymentNote: o.paymentNote ?? null,
       shippingFee: detail.shippingFee,
-      giftNote: detail.giftNote ?? '',
+      giftNote: o.giftNote ?? '',
       note: o.note ?? '',
+      // The order's own mark: a save that does not touch the switch keeps it.
+      markUpdated: o.markedUpdatedAt !== null,
+      total: o.total,
       // Every piece, one the catalogue never knew too: a piece left out of the form would be deleted by the save.
       lines: o.lines.map((l) => ({
         id: l.id,
@@ -820,8 +973,6 @@ export class OrderEntry {
         stoneStyle: l.stoneStyle,
         designTemplate: l.designTemplate,
         fontByImage: l.fontByImage,
-        markUpdated: l.markedUpdatedAt !== null,
-        markedUpdatedAt: l.markedUpdatedAt,
       })),
     };
   }

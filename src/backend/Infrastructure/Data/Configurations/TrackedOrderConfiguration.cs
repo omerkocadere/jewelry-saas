@@ -41,6 +41,9 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.Total).HasPrecision(18, 2);
         builder.Ignore(o => o.IsManual);
 
+        // A WhatsApp order's customer: a record with orders is never deleted from under them.
+        builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Calls).WithOne().HasForeignKey(c => c.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
@@ -63,8 +66,19 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             o.OrderedAt,
         });
 
-        // A customer's earlier orders and returns are read by this key, on every order opened and entered.
-        builder.HasIndex(o => new { o.TenantId, o.CustomerKey });
+        // A customer's earlier orders and returns are read by this key, on every order opened and entered. It carries
+        // what the duplicate rule (OrderDuplicates.Pairs) reads of each order, so the pair join needs no key lookup.
+        builder
+            .HasIndex(o => new { o.TenantId, o.CustomerKey })
+            .IncludeProperties(o => new
+            {
+                o.Kind,
+                o.Status,
+                o.DuplicateDismissedAt,
+                o.OrderedAt,
+                o.Channel,
+                o.CustomerId,
+            });
 
         // A resend or a repair points at the order it follows; that order is never deleted from under it.
         builder

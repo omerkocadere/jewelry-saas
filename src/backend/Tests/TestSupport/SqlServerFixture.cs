@@ -71,17 +71,19 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// does in production, rather than hard-deleted past everything that hangs off it. And a
     /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.
     /// </remarks>
-    public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
+    /// <param name="more">An interceptor of the app's the test is about, run after these three.</param>
+    public ApplicationDbContext CreateContext(ICurrentUser? asUser = null, params IInterceptor[] more)
     {
         var user = asUser ?? new FakeCurrentUser();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(ConnectionString)
-            .AddInterceptors(
+            .AddInterceptors([
                 new TenantEntityInterceptor(user),
                 new SoftDeleteInterceptor(TimeProvider.System, user),
-                new CreatedStamp()
-            )
+                new CreatedStamp(),
+                .. more,
+            ])
             .Options;
 
         return new ApplicationDbContext(options, user);
@@ -109,7 +111,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
 
-        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        public override InterceptionResult<int> SavingChanges(
+            DbContextEventData eventData,
+            InterceptionResult<int> result
+        )
         {
             Stamp(eventData.Context);
             return base.SavingChanges(eventData, result);

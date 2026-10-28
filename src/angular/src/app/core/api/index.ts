@@ -23,6 +23,7 @@ export * from './marketplace-ikas/marketplace-ikas.service';
 export * from './marketplace-invoicing/marketplace-invoicing.service';
 export * from './notifications/notifications.service';
 export * from './order-tracking/order-tracking.service';
+export * from './order-tracking-reports/order-tracking-reports.service';
 export * from './platform-freeze-list/platform-freeze-list.service';
 export * from './price-screens/price-screens.service';
 export * from './products/products.service';

@@ -4,12 +4,14 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>A piece of an order typed in the panel.</summary>
-/// <param name="Id">The line this one replaces when an order is edited — it keeps its production stage. Null for a new one.</param>
+/// <param name="Id">
+/// The line this one replaces when an order is edited — it keeps its production stage, and on a web order the web shop's
+/// own line id. Null for a new one.
+/// </param>
 /// <param name="CatalogProductId">
 /// The catalogue product — every piece is one of the web shop's products. Null only for a piece of the order being
-/// edited that the catalogue never knew (a web order's, copied by a resend): it stays the product it is.
+/// edited that the catalogue never knew (a web order's, or one copied by a resend): it stays the product it is.
 /// </param>
-/// <param name="MarkUpdated">"Güncellendi" switched on for this piece as an order is edited; ignored on a new order.</param>
 public sealed record TrackedOrderLineRequest(
     int? Id,
     int? CatalogProductId,
@@ -22,15 +24,19 @@ public sealed record TrackedOrderLineRequest(
     string? Plating,
     string? StoneStyle,
     string? DesignTemplate,
-    bool FontByImage,
-    bool MarkUpdated = false
+    bool FontByImage
 );
 
-/// <summary>An order as the panel's form sends it — for a new one and for an edit.</summary>
-public interface ITrackedOrderForm
+/// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>
+public interface ICustomerNameAndPhone
 {
     string CustomerName { get; }
     string Phone { get; }
+}
+
+/// <summary>An order as the panel's form sends it — for a new one and for an edit.</summary>
+public interface ITrackedOrderForm : ICustomerNameAndPhone
+{
     string City { get; }
     string District { get; }
     string AddressLine { get; }
@@ -46,29 +52,32 @@ public interface ITrackedOrderForm
 }
 
 /// <summary>The form's rules, for the new order and the edit alike.</summary>
+/// <remarks>
+/// <b>On an edit, a customer field left as the order holds it passes as it stands</b> (<see cref="HoldCustomer{T}"/>),
+/// and is saved as it stands (<see cref="CustomerOf"/>). A web order's is what ikas sent, which these rules never read: a
+/// foreign city, a district the list spells otherwise, no phone. Only a field the shop changed is checked and respelt,
+/// so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
+/// </remarks>
 internal static class TrackedOrderFormRules
 {
     public const int MaxLines = 50;
     public const int MaxQuantity = 99;
     public const decimal MaxMoney = 10_000_000m;
 
+    private const string HeldCustomerKey = "OrderTracking.HeldCustomer";
+
+    /// <summary>The customer the edited order holds, for the rules to leave unchanged fields alone.</summary>
+    public static void HoldCustomer<T>(ValidationContext<T> context, OrderCustomer held) =>
+        context.RootContextData[HeldCustomerKey] = held;
+
+    /// <summary>Whether a field is new to the order: always on a new order, on an edit unless it is as the order holds it.</summary>
+    private static bool Changed<T>(ValidationContext<T> context, Func<OrderCustomer, bool> kept) =>
+        !(context.RootContextData.TryGetValue(HeldCustomerKey, out var held) && kept((OrderCustomer)held));
+
     public static void Apply<T>(AbstractValidator<T> validator, ILocalizer localizer)
         where T : ITrackedOrderForm
     {
-        validator
-            .RuleFor(x => x.CustomerName)
-            .NotEmpty()
-            .MaximumLength(TrackedOrder.NameMaxLength)
-            .WithName(localizer["PropertyName.CustomerName"]);
-
-        // A Turkish number, mobile or landline, with or without the country code — what the carrier's label needs.
-        validator
-            .RuleFor(x => x.Phone)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .Must(phone => phone.DigitsOnly().Length is >= 10 and <= 12)
-            .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
-            .WithName(localizer["PropertyName.Phone"]);
+        ApplyNameAndPhone(validator, localizer);
 
         // The province must be one of the 81, and the district one of that province's: "Avcılar" is not in Ankara.
         validator
@@ -77,7 +86,8 @@ internal static class TrackedOrderFormRules
             .NotEmpty()
             .Must(city => TurkeyPlaces.FindCity(city) is not null)
             .WithMessage(localizer["Validation.OrderTracking.City.Unknown"])
-            .WithName(localizer["PropertyName.City"]);
+            .WithName(localizer["PropertyName.City"])
+            .When((x, context) => Changed(context, held => held.City == x.City));
 
         validator
             .RuleFor(x => x.District)
@@ -86,11 +96,19 @@ internal static class TrackedOrderFormRules
             .Must((form, district) => TurkeyPlaces.FindDistrict(form.City, district) is not null)
             .WithMessage(localizer["Validation.OrderTracking.District.NotInCity"])
             .WithName(localizer["PropertyName.District"])
-            .When(x => TurkeyPlaces.FindCity(x.City) is not null);
+            .When(
+                (x, context) =>
+                    TurkeyPlaces.FindCity(x.City) is not null
+                    && Changed(context, held => held.City == x.City && held.District == x.District)
+            );
 
         validator
             .RuleFor(x => x.AddressLine)
             .NotEmpty()
+            .WithName(localizer["PropertyName.Address"])
+            .When((x, context) => Changed(context, held => held.AddressLine == x.AddressLine));
+        validator
+            .RuleFor(x => x.AddressLine)
             .MaximumLength(TrackedOrder.AddressMaxLength)
             .WithName(localizer["PropertyName.Address"]);
 
@@ -154,23 +172,77 @@ internal static class TrackedOrderFormRules
         (l => l.DesignTemplate, nameof(TrackedOrderLineRequest.DesignTemplate)),
     ];
 
-    /// <summary>The form's customer, in the list's own spelling of the province and district, the phone in E.164.</summary>
-    public static OrderCustomer CustomerOf(ITrackedOrderForm form)
+    /// <summary>The customer's name, and a phone the carrier's label can take — an order's and a customer record's alike.</summary>
+    public static void ApplyNameAndPhone<T>(AbstractValidator<T> validator, ILocalizer localizer)
+        where T : ICustomerNameAndPhone
     {
-        var city = TurkeyPlaces.FindCity(form.City) ?? form.City;
+        validator
+            .RuleFor(x => x.CustomerName)
+            .NotEmpty()
+            .WithName(localizer["PropertyName.CustomerName"])
+            .When((x, context) => Changed(context, held => held.Name == x.CustomerName));
+        validator
+            .RuleFor(x => x.CustomerName)
+            .MaximumLength(TrackedOrder.NameMaxLength)
+            .WithName(localizer["PropertyName.CustomerName"]);
+
+        // A number the carrier's label can carry: a Turkish mobile or landline, or a foreign one with its country code.
+        validator
+            .RuleFor(x => x.Phone)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+            .Must(phone => PhoneOf(phone) is not null)
+            .WithMessage(localizer["Validation.OrderTracking.Phone.Invalid"])
+            .WithName(localizer["PropertyName.Phone"])
+            .When((x, context) => Changed(context, held => held.Phone == x.Phone));
+    }
+
+    /// <summary>
+    /// The form's customer, in the list's own spelling of the province and district, the phone in E.164 — each field
+    /// <paramref name="held"/> holds as typed kept as it is.
+    /// </summary>
+    public static OrderCustomer CustomerOf(ITrackedOrderForm form, OrderCustomer? held = null)
+    {
+        var city = form.City == held?.City ? form.City : TurkeyPlaces.FindCity(form.City) ?? form.City;
+        var district =
+            form.City == held?.City && form.District == held.District
+                ? form.District
+                : TurkeyPlaces.FindDistrict(city, form.District) ?? form.District;
         return new OrderCustomer(
             form.CustomerName,
-            PhoneOf(form.Phone),
+            form.Phone == held?.Phone ? form.Phone : PhoneOf(form.Phone) ?? form.Phone.Trim(),
             city,
-            TurkeyPlaces.FindDistrict(city, form.District) ?? form.District,
+            district,
             form.AddressLine
         );
     }
 
     /// <summary>The customer a typed name and phone are — the key an order saved with them carries.</summary>
-    public static string CustomerKeyOf(string name, string phone) => TrackedOrder.KeyOf(name, PhoneOf(phone));
+    public static string CustomerKeyOf(string name, string phone) =>
+        TrackedOrder.KeyOf(name, PhoneOf(phone) ?? phone.Trim());
 
-    private static string PhoneOf(string phone) => AddressParser.NormalizePhone(phone) ?? phone.Trim();
+    /// <summary>
+    /// The one way a phone is stored, so a customer is found by it however it was typed: a Turkish number as
+    /// <c>+90…</c>, a foreign one written with its country code (<c>+44 …</c>, <c>0044 …</c>) as <c>+44…</c>. Null for a
+    /// number neither reads as — the form refuses it rather than print it on a parcel.
+    /// </summary>
+    public static string? PhoneOf(string phone)
+    {
+        // Only the plus and the digits: WhatsApp Desktop copies a number between direction marks.
+        var typed = string.Concat(phone.Where(c => c is '+' or >= '0' and <= '9'));
+        string international;
+        if (typed.StartsWith('+'))
+            international = typed[1..].DigitsOnly();
+        else if (typed.StartsWith("00", StringComparison.Ordinal))
+            international = typed[2..];
+        else
+            return AddressParser.NormalizePhone(typed);
+
+        // The country code decides: ten digits after +32 are Belgian, never a Turkish number.
+        if (international.StartsWith("90", StringComparison.Ordinal))
+            return AddressParser.NormalizePhone(international);
+        return international.Length is >= 8 and <= 15 ? "+" + international : null;
+    }
 
     public static OrderTerms TermsOf(ITrackedOrderForm form) =>
         new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);

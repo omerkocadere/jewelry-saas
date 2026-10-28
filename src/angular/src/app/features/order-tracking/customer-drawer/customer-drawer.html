@@ -1,0 +1,243 @@
+<!-- Full width on a phone; from `md` up a panel narrower than the order drawer, so an order opened over it covers it
+     and closing that order shows this one again. -->
+<p-drawer
+  appScrollBlocker
+  appDrawerEscape
+  [closeOnEscape]="false"
+  [visible]="isOpen()"
+  (visibleChange)="$event || close()"
+  position="right"
+  [blockScroll]="true"
+  styleClass="w-full md:w-[min(52rem,96vw)]"
+  [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
+>
+  <ng-template #header>
+    <h2 class="min-w-0 flex-1 truncate text-xl font-semibold">
+      {{ customer()?.customerName ?? t('orderTracking.customers.drawerLoading') }}
+    </h2>
+  </ng-template>
+
+  @if (loadFailed(); as message) {
+    <app-load-error [message]="message" (retry)="retry()" />
+  } @else if (customer(); as c) {
+    @if (editing()) {
+      <app-customer-form
+        formId="customerDrawerForm"
+        [customer]="c"
+        [ownActions]="true"
+        (saved)="saved($event)"
+        (cancelled)="editing.set(false)"
+      />
+    } @else {
+      <div class="flex flex-col gap-5">
+        <!-- Who they are, how they buy, and what the shop wrote about them. -->
+        <section class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="tabular-nums">{{ c.phone | phone }}</span>
+            <p-tag
+              [value]="t('orderTracking.customers.orders', { count: c.orderCount })"
+              severity="secondary"
+            />
+            @if (c.returnCount > 0) {
+              <p-tag
+                [value]="t('orderTracking.customers.returns', { count: c.returnCount })"
+                severity="danger"
+              />
+            }
+          </div>
+          @if (c.city) {
+            <p class="text-muted-color text-sm">{{ c.district }} / {{ c.city }}</p>
+          }
+          @if (c.addressLine) {
+            <p class="text-muted-color text-sm">{{ c.addressLine }}</p>
+          }
+          @if (c.note) {
+            <div class="border-surface rounded-border border p-3 text-sm whitespace-pre-line">
+              <span class="text-muted-color block text-sm">{{
+                t('orderTracking.customers.note')
+              }}</span>
+              {{ c.note }}
+            </div>
+          }
+        </section>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            pButton
+            type="button"
+            severity="info"
+            [outlined]="true"
+            (click)="editing.set(true)"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            {{ t('orderTracking.customers.edit') }}
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="success"
+            [outlined]="true"
+            (click)="newOrder(c.id)"
+          >
+            <i class="pi pi-cart-plus" aria-hidden="true"></i>
+            {{ t('orderTracking.customers.newOrder') }}
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            (click)="showInList(c.key)"
+          >
+            <i class="pi pi-list" aria-hidden="true"></i>
+            {{ t('orderTracking.customers.showInList') }}
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            [text]="true"
+            (click)="remove(c.id, c.customerName, c.allOrders)"
+          >
+            <i class="pi pi-trash" aria-hidden="true"></i>
+            {{ t('orderTracking.customers.delete') }}
+          </button>
+        </div>
+
+        <!-- Their orders, either channel, newest first: a tap opens the order over this drawer. -->
+        <section class="flex flex-col gap-2" aria-labelledby="customer-orders">
+          <h3 id="customer-orders" class="font-semibold">
+            {{ t('orderTracking.customers.theirOrders') }}
+          </h3>
+          @if (orders.viewFailed()) {
+            <!-- A list that could not be read says so, never "no orders yet". -->
+            <app-load-error
+              [message]="t('orderTracking.list.loadFailed')"
+              (retry)="orders.retry()"
+            />
+          } @else if (nav.isMobile()) {
+            @if (orders.visibleItems().length) {
+              <ul class="border-surface rounded-border divide-surface divide-y border">
+                @for (order of orders.visibleItems(); track order.id) {
+                  <!-- The row's tap is a button stretched under it, not one around it: the duplicate icon is a button
+                       of its own, and sits above. -->
+                  <li class="hover:bg-emphasis relative flex flex-col gap-1 px-3 py-2.5">
+                    <button
+                      type="button"
+                      class="focus-visible:ring-primary-500 absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                      (click)="orderOpened.emit(order.id)"
+                    >
+                      <span class="sr-only">#{{ order.number }} {{ t('common.viewDetails') }}</span>
+                    </button>
+                    <span class="flex items-baseline gap-2">
+                      <span class="font-medium tabular-nums">#{{ order.number }}</span>
+                      @if (order.duplicates.length) {
+                        <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
+                      }
+                      <span class="text-muted-color text-sm tabular-nums">{{
+                        order.orderedAt | date: 'dd.MM.yyyy'
+                      }}</span>
+                      <span class="ms-auto tabular-nums">{{
+                        order.total | currency: 'TRY' : 'symbol-narrow'
+                      }}</span>
+                    </span>
+                    <span class="flex min-w-0 items-center gap-2 text-sm">
+                      <p-tag
+                        [value]="t('orderTracking.status.' + order.status)"
+                        [severity]="statusSeverity(order.status)"
+                      />
+                      <span class="text-muted-color truncate">{{ pieces(order) }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (orders.isEmpty() && orders.hasValue()) {
+              <app-empty-state
+                icon="pi pi-list-check"
+                [message]="t('orderTracking.customers.noOrders')"
+              />
+            }
+            @if (orders.hasMore()) {
+              <div
+                appInfiniteScroll
+                [disabled]="orders.status() === 'loading'"
+                (scrolled)="orders.loadMore()"
+                aria-hidden="true"
+              ></div>
+            }
+            <app-infinite-scroll-footer
+              [state]="orders"
+              [endOfResultsLabel]="t('orderTracking.customers.allOrdersShown')"
+            />
+          } @else {
+            <p-table
+              [appTableState]="orders"
+              [value]="orders.items()"
+              [lazy]="true"
+              [paginator]="true"
+              [(rows)]="orders.pageSize"
+              [(first)]="orders.first"
+              [totalRecords]="orders.totalCount()"
+              [loading]="orders.status() === 'loading'"
+              [rowHover]="true"
+              size="small"
+              showGridlines
+            >
+              <ng-template #header>
+                <tr>
+                  <th scope="col">{{ t('orderTracking.field.number') }}</th>
+                  <th scope="col">{{ t('orderTracking.field.orderedAt') }}</th>
+                  <th scope="col">{{ t('orderTracking.field.status') }}</th>
+                  <th scope="col">{{ t('orderTracking.field.product') }}</th>
+                  <th scope="col" class="text-right">{{ t('orderTracking.field.total') }}</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-order>
+                <tr class="cursor-pointer" (click)="openOrder($event, order.id)">
+                  <td class="whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="cursor-pointer font-medium tabular-nums"
+                      (click)="orderOpened.emit(order.id); $event.stopPropagation()"
+                    >
+                      #{{ order.number }}
+                      <span class="sr-only">{{ t('common.viewDetails') }}</span>
+                    </button>
+                    @if (order.duplicates.length) {
+                      <app-duplicate-icon [duplicates]="order.duplicates" />
+                    }
+                  </td>
+                  <td class="whitespace-nowrap tabular-nums">
+                    {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                  </td>
+                  <td>
+                    <p-tag
+                      [value]="t('orderTracking.status.' + order.status)"
+                      [severity]="statusSeverity(order.status)"
+                    />
+                  </td>
+                  <td class="max-w-72 truncate" [title]="pieces(order)">{{ pieces(order) }}</td>
+                  <td class="text-right whitespace-nowrap tabular-nums">
+                    {{ order.total | currency: 'TRY' : 'symbol-narrow' }}
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="5">
+                    <app-empty-state
+                      icon="pi pi-list-check"
+                      [message]="t('orderTracking.customers.noOrders')"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </section>
+      </div>
+    }
+  }
+</p-drawer>

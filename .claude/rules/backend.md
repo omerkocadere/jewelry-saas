@@ -86,10 +86,11 @@ rejects anything else with a 400.
 **Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an
 index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on indexed
 columns or a full-text index, and read the query plan. Fold the term the way the column is collated:
-a Turkish name typed with or without its marks finds the same row. Three lists are exempt: the ikas list,
+a Turkish name typed with or without its marks finds the same row. Four lists are exempt: the ikas list,
 since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking list, a
-substring match on pre-folded columns of one shop's orders; and the order-tracking catalogue, one shop's
-web-shop products, tens to a few hundred (both in `docs/order-tracking/ORDER-TRACKING.md`).
+substring match on pre-folded columns of one shop's orders; the order-tracking catalogue, one shop's
+web-shop products, tens to a few hundred; and the WhatsApp customers, one shop's customer records, searched the
+order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`).
 
 ---
 

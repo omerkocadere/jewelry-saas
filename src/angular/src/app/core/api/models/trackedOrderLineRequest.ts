@@ -28,5 +28,4 @@ export interface TrackedOrderLineRequest {
   /** @nullable */
   designTemplate: string | null;
   fontByImage: boolean;
-  markUpdated: boolean;
 }

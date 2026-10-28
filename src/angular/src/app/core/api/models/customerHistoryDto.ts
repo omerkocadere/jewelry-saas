@@ -10,4 +10,8 @@ export interface CustomerHistoryDto {
   orderCount: number;
   returnCount: number;
   customerKey: string;
+  /** @nullable */
+  customerId: number | null;
+  /** @nullable */
+  note: string | null;
 }

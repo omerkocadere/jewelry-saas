@@ -4,7 +4,24 @@
     [subtitle]="t('orderTracking.customers.subtitle')"
     tagline
     backTo="/order-tracking"
-  />
+  >
+    <ng-template #actions>
+      <button
+        pButton
+        type="button"
+        severity="success"
+        [text]="nav.isMobile()"
+        [iconOnly]="nav.isMobile()"
+        [attr.aria-label]="t('orderTracking.customers.add')"
+        (click)="add()"
+      >
+        <i class="pi pi-user-plus" aria-hidden="true"></i>
+        @if (!nav.isMobile()) {
+          <span>{{ t('orderTracking.customers.add') }}</span>
+        }
+      </button>
+    </ng-template>
+  </app-page-header>
 
   <app-filter-panel barInline>
     <div filterBar>
@@ -20,28 +37,82 @@
         />
       </p-iconfield>
     </div>
+    <!-- The orders page's grid, so a box is as wide here as there: never one stretched across the panel. -->
+    <div
+      class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
+    >
+      <!-- The customer's last address, as the order list filters its parcels. The English filter locale folds İ, I, ı
+           and i alike, so istanbul typed finds İstanbul. -->
+      <p-select
+        [ngModel]="filterForm.city().value()"
+        (ngModelChange)="onCityChange($event)"
+        [options]="cityOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.city')"
+        [ariaLabel]="t('orderTracking.field.city')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.district"
+        [options]="districtOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.district')"
+        [ariaLabel]="t('orderTracking.field.district')"
+        [showClear]="true"
+        [filter]="true"
+        filterLocale="en"
+        fluid
+      />
+      <!-- "Mükerrerler": the customers with an order that may be the same purchase taken twice — the orders page's
+           switch, with its "?" naming the shop's own number of days. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.duplicatesOnly().value() === true"
+          (ngModelChange)="setDuplicatesOnly($event)"
+          inputId="ot-customers-duplicates"
+        />
+        <label for="ot-customers-duplicates">{{ t('orderTracking.duplicate.filter') }}</label>
+        @if (duplicateWindowDays(); as days) {
+          <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
+        }
+      </div>
+    </div>
   </app-filter-panel>
 
   @if (failure(); as message) {
     <app-load-error [message]="message" (retry)="customers.retry()" />
   } @else if (nav.isMobile()) {
-    <!-- ── Phone: two lines a customer — who, then how they buy ── -->
+    <!-- ── Phone: two lines a customer — who, then how they buy — and the row's actions beside them ── -->
     @if (customers.visibleItems().length) {
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (customer of customers.visibleItems(); track customer.key) {
-          <li>
+          <!-- The row's tap is a button stretched under it, not one around it: the duplicate mark by the name and the
+               actions are controls of their own, and sit above. -->
+          <li class="hover:bg-emphasis relative flex items-center gap-1 pe-1">
             <button
               type="button"
-              class="hover:bg-emphasis flex w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left"
+              class="focus-visible:ring-primary-500 absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
               (click)="open(customer)"
             >
-              <span class="flex min-w-0 items-baseline gap-2">
+              <span class="sr-only">{{ customer.name }} {{ t('common.viewDetails') }}</span>
+            </button>
+            <div class="flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5">
+              <!-- The name has the first line to itself: beside the four actions, a phone next to it left
+                   "FİKRET …". -->
+              <span class="flex min-w-0 items-center gap-1">
                 <span class="truncate font-medium">{{ customer.name }}</span>
-                <span class="text-muted-color ms-auto shrink-0 text-sm tabular-nums">{{
-                  customer.phone | phone
-                }}</span>
+                <ng-container
+                  [ngTemplateOutlet]="duplicateMark"
+                  [ngTemplateOutletContext]="{ $implicit: customer }"
+                />
               </span>
               <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+                <span class="text-muted-color tabular-nums">{{ customer.phone | phone }}</span>
                 <p-tag
                   [value]="t('orderTracking.customers.orders', { count: customer.orderCount })"
                   severity="secondary"
@@ -52,12 +123,26 @@
                     severity="danger"
                   />
                 }
-                <span class="text-muted-color truncate"
-                  >{{ customer.district }} / {{ customer.city }} ·
-                  {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}</span
-                >
+                @if (customer.city) {
+                  <span class="text-muted-color truncate"
+                    >{{ customer.district }} / {{ customer.city }}</span
+                  >
+                }
+                @if (customer.lastOrderedAt) {
+                  <span class="text-muted-color tabular-nums">{{
+                    customer.lastOrderedAt | date: 'dd.MM.yyyy'
+                  }}</span>
+                }
               </span>
-            </button>
+            </div>
+            <!-- Icon-only: four labels do not fit beside a name at 375px, and `aria-label` is the whole
+                 accessible name for each. -->
+            <div class="relative z-10 flex shrink-0">
+              <ng-container
+                [ngTemplateOutlet]="rowActions"
+                [ngTemplateOutletContext]="{ $implicit: customer }"
+              />
+            </div>
           </li>
         }
       </ul>
@@ -91,18 +176,30 @@
         [currentPageReportTemplate]="t('common.pageReport')"
         [totalRecords]="customers.totalCount()"
         [loading]="customers.status() === 'loading'"
+        (onSort)="customers.onSort($event)"
         [rowHover]="true"
         size="small"
         showGridlines
       >
         <ng-template #header>
           <tr>
-            <th scope="col">{{ t('orderTracking.field.customer') }}</th>
+            <th scope="col" pSortableColumn="name">
+              {{ t('orderTracking.field.customer') }} <p-sorticon field="name" />
+            </th>
             <th scope="col">{{ t('orderTracking.field.phone') }}</th>
             <th scope="col">{{ t('orderTracking.field.city') }}</th>
-            <th scope="col" class="text-right">{{ t('orderTracking.customers.orderCount') }}</th>
-            <th scope="col" class="text-right">{{ t('orderTracking.customers.returnCount') }}</th>
-            <th scope="col">{{ t('orderTracking.customers.lastOrder') }}</th>
+            <th scope="col" class="text-right" pSortableColumn="orderCount">
+              {{ t('orderTracking.customers.orderCount') }} <p-sorticon field="orderCount" />
+            </th>
+            <th scope="col" class="text-right" pSortableColumn="returnCount">
+              {{ t('orderTracking.customers.returnCount') }} <p-sorticon field="returnCount" />
+            </th>
+            <th scope="col" pSortableColumn="lastOrderedAt">
+              {{ t('orderTracking.customers.lastOrder') }} <p-sorticon field="lastOrderedAt" />
+            </th>
+            <th scope="col" class="w-px">
+              <span class="sr-only">{{ t('orderTracking.customers.actions') }}</span>
+            </th>
           </tr>
         </ng-template>
         <ng-template #body let-customer>
@@ -116,9 +213,17 @@
                 {{ customer.name }}
                 <span class="sr-only">{{ t('common.viewDetails') }}</span>
               </button>
+              <ng-container
+                [ngTemplateOutlet]="duplicateMark"
+                [ngTemplateOutletContext]="{ $implicit: customer }"
+              />
             </td>
             <td class="whitespace-nowrap tabular-nums">{{ customer.phone | phone }}</td>
-            <td>{{ customer.district }} / {{ customer.city }}</td>
+            <td>
+              @if (customer.city) {
+                {{ customer.district }} / {{ customer.city }}
+              }
+            </td>
             <td class="text-right tabular-nums">{{ customer.orderCount }}</td>
             <td
               class="text-right tabular-nums"
@@ -130,11 +235,20 @@
             <td class="whitespace-nowrap tabular-nums">
               {{ customer.lastOrderedAt | date: 'dd.MM.yyyy' }}
             </td>
+            <!-- `stopPropagation` on each action, or editing a customer would also open their orders. -->
+            <td>
+              <div class="flex justify-center">
+                <ng-container
+                  [ngTemplateOutlet]="rowActions"
+                  [ngTemplateOutletContext]="{ $implicit: customer }"
+                />
+              </div>
+            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="6">
+            <td colspan="7">
               <app-empty-state icon="pi pi-users" [message]="t('orderTracking.customers.none')" />
             </td>
           </tr>
@@ -142,4 +256,95 @@
       </p-table>
     </p-card>
   }
+
+  <!-- A row's actions, the design system's way: `text` icon-only buttons, `info` for the edit pencil, `danger` for
+       the trash. Between them two more kinds, each its own colour: their orders in the list `secondary`, a new order
+       `success`. Not `#actions`: that name is the page header's slot, and the rows would draw its button. -->
+  <ng-template #rowActions let-customer>
+    <button
+      pButton
+      iconOnly
+      text
+      severity="info"
+      type="button"
+      [attr.aria-label]="t('orderTracking.customers.edit')"
+      (click)="edit(customer); $event.stopPropagation()"
+    >
+      <i class="pi pi-pencil" aria-hidden="true"></i>
+    </button>
+    <button
+      pButton
+      iconOnly
+      text
+      severity="secondary"
+      type="button"
+      [attr.aria-label]="t('orderTracking.customers.showInList')"
+      (click)="showInList(customer.key); $event.stopPropagation()"
+    >
+      <i class="pi pi-list" aria-hidden="true"></i>
+    </button>
+    <button
+      pButton
+      iconOnly
+      text
+      severity="success"
+      type="button"
+      [attr.aria-label]="t('orderTracking.customers.newOrder')"
+      (click)="newOrder(customer); $event.stopPropagation()"
+    >
+      <i class="pi pi-cart-plus" aria-hidden="true"></i>
+    </button>
+    <button
+      pButton
+      iconOnly
+      text
+      severity="danger"
+      type="button"
+      [attr.aria-label]="t('orderTracking.customers.delete')"
+      (click)="remove(customer); $event.stopPropagation()"
+    >
+      <i class="pi pi-trash" aria-hidden="true"></i>
+    </button>
+  </ng-template>
+
+  <!-- By the name, for a customer with an order that may be the same purchase taken twice: the duplicate icon in its
+       warning colour, a link to the order list on their "Mükerrerler". A click on it is not a click on the row. -->
+  <ng-template #duplicateMark let-customer>
+    @if (customer.hasDuplicates) {
+      <a
+        routerLink="/order-tracking"
+        [queryParams]="{ customer: customer.key, duplicates: 1 }"
+        class="relative z-10"
+        [class]="duplicateIconClass"
+        [attr.aria-label]="t('orderTracking.duplicate.filter')"
+        [pTooltip]="t('orderTracking.duplicate.filter')"
+        tooltipPosition="top"
+        (click)="$event.stopPropagation()"
+      >
+        <i class="pi pi-clone" aria-hidden="true"></i>
+      </a>
+    }
+  </ng-template>
+
+  <app-customer-dialog
+    [(visible)]="dialogOpen"
+    [customer]="editing()"
+    (saved)="customers.refresh()"
+    (openExisting)="openExisting($event)"
+  />
+
+  <!-- A customer's drawer; an order tapped in it opens over it, and closing that order shows it again. -->
+  <app-customer-drawer
+    [(customerId)]="openCustomerId"
+    (orderOpened)="openOrderId.set($event)"
+    (listRequested)="showInList($event)"
+    (changed)="customers.refresh()"
+  />
+  <app-order-detail
+    [(orderId)]="openOrderId"
+    [stages]="stages()"
+    [noteChoices]="noteChoices()"
+    (changed)="customers.refresh()"
+    (customerOpened)="onCustomerOpened($event)"
+  />
 </div>

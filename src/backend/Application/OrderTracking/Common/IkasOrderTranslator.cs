@@ -47,7 +47,9 @@ public static class IkasOrderTranslator
             // ikas keeps a phone as the customer typed it — "+905…", "05…", "5…" — and the panel keeps one form.
             new OrderCustomer(
                 order.RecipientName,
-                AddressParser.NormalizePhone(order.Phone) ?? order.Phone,
+                // The panel's own rule, so a foreign web customer's key meets their WhatsApp record; a phone it cannot
+                // read is kept as the web shop sent it — a sync never refuses an order over its phone.
+                TrackedOrderFormRules.PhoneOf(order.Phone) ?? order.Phone,
                 order.City,
                 order.District,
                 order.AddressLine

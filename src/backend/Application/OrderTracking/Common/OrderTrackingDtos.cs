@@ -31,13 +31,15 @@ public sealed record TrackedOrderLineDto(
     string? KindName,
     IReadOnlyList<LineOption> ExtraOptions,
     DateTimeOffset? StageSetAt,
-    bool IsMatch,
-    DateTimeOffset? MarkedUpdatedAt
+    bool IsMatch
 );
 
 /// <summary>An order as the list shows it.</summary>
 /// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
 /// <param name="CallBackDue">The latest call's call-back day has come — the customer is to be called today.</param>
+/// <param name="CustomerId">The WhatsApp customer to open: the order's own, else the record of its phone and name (a web order of a known customer); null for a web customer with no record.</param>
+/// <param name="MarkedUpdatedAt">When the shop marked the order "Güncellendi"; null while it is not marked.</param>
+/// <param name="Duplicates">Other orders of the same customer that look like this one taken twice; empty when none.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -57,13 +59,17 @@ public sealed record TrackedOrderListItemDto(
     OrderPaymentMethod? PaymentMethod,
     string? PaymentNote,
     string? Note,
+    string? GiftNote,
     string? TrackingNumber,
     string? TrackingLink,
     int? DelayDays,
     IReadOnlyList<TrackedOrderLineDto> Lines,
     bool CallBackDue,
     OrderPaymentStatus? PaymentStatus,
-    string CustomerKey
+    string CustomerKey,
+    int? CustomerId,
+    DateTimeOffset? MarkedUpdatedAt,
+    IReadOnlyList<DuplicateOrderDto> Duplicates
 );
 
 /// <summary>The shop called the customer.</summary>
@@ -86,15 +92,25 @@ public sealed record TrackedOrderEventDto(
 /// <summary>Another order this one is tied to — the one a resend or a repair was made from, or made from it.</summary>
 public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrderStatus Status);
 
+/// <summary>
+/// Another order this one may duplicate (<see cref="OrderDuplicates"/>) — always a new sale, so no kind: its number, its
+/// order day and where it stands, as the "Mükerrer olabilir" words name it.
+/// </summary>
+public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus Status, DateTimeOffset OrderedAt);
+
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
+/// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds: a web order cancelled in the panel is still to be cancelled in ikas while this is not Cancelled. Null for a typed order.</param>
+/// <param name="DuplicateDismissedAt">When the shop said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
+/// <param name="CustomerShopNote">The shop's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
+/// <param name="CustomerSales">The customer's WhatsApp purchases, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
 /// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
 /// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
 /// <param name="CanRepair">"Tamir / bakım gönder" is offered: the order was delivered.</param>
+/// <param name="CanDelete">"Siparişi sil" is offered (to the owner): a cancelled typed order nothing was made from.</param>
 public sealed record TrackedOrderDetailDto(
     TrackedOrderListItemDto Order,
     bool IsManual,
     string AddressLine,
-    string? GiftNote,
     string? CustomerNote,
     decimal ShippingFee,
     string? Carrier,
@@ -102,14 +118,19 @@ public sealed record TrackedOrderDetailDto(
     DateTimeOffset? DeliveredAt,
     DateTimeOffset? ReturnedAt,
     DateTimeOffset? CancelledAt,
+    TrackedOrderStatus? ChannelStatus,
+    DateTimeOffset? DuplicateDismissedAt,
     IReadOnlyList<TrackedOrderCallDto> Calls,
     IReadOnlyList<TrackedOrderEventDto> Events,
     int CustomerReturnCount,
+    int CustomerSales,
     int CustomerOtherOrders,
+    string? CustomerShopNote,
     OrderLinkDto? Source,
     IReadOnlyList<OrderLinkDto> Copies,
     bool CanResend,
-    bool CanRepair
+    bool CanRepair,
+    bool CanDelete
 );
 
 /// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>
@@ -157,8 +178,10 @@ public sealed record OrderTrackingSetupDto(
 );
 
 /// <summary>The shop's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
+/// <param name="DuplicateWindowDays">How many days apart two orders of one customer can be and still be offered as a possible duplicate.</param>
 public sealed record OrderChoicesDto(
     IReadOnlyList<string> PlatingChoices,
     IReadOnlyList<string> PaymentNoteChoices,
-    IReadOnlyList<string> OrderNoteChoices
+    IReadOnlyList<string> OrderNoteChoices,
+    int DuplicateWindowDays
 );

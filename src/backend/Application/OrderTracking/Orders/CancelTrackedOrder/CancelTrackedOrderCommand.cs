@@ -3,7 +3,10 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 
-/// <summary>Cancels an order typed in the panel. A web order is cancelled in the web shop, and the sync brings it here.</summary>
+/// <summary>
+/// Cancels an order of either channel. A web order stays cancelled whatever the next sync says; the web shop is not told —
+/// it is cancelled there too, by hand.
+/// </summary>
 public sealed record CancelTrackedOrderCommand(int Id) : ICommand, ITenantScoped;
 
 internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
@@ -19,14 +22,29 @@ internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext con
         if (cancelled.IsFailure)
             return cancelled;
 
-        // A cancelled sale was no purchase: the customer's later orders count without it, and the next one typed takes
-        // the number after them.
-        if (order.Kind == OrderKind.NewSale)
+        // A web order's count is the web shop's, and it has no WhatsApp record to count again or give an address back to.
+        if (order.IsManual)
         {
-            var others = await CustomerHistory
-                .WhatsAppOrdersOf(context, order.CustomerKey, order.Id)
-                .ToListAsync(cancellationToken);
-            CustomerHistory.Recount([order, .. others]);
+            // A cancelled sale was no purchase: the customer's later orders count without it, and the next one typed
+            // takes the number after them.
+            if (order.Kind == OrderKind.NewSale)
+            {
+                List<TrackedOrder> others = order.CustomerId is { } customerId
+                    ? await WhatsAppCustomers
+                        .OrdersOf(context, customerId)
+                        .Where(o => o.Id != order.Id)
+                        .ToListAsync(cancellationToken)
+                    : [];
+                CustomerHistory.Recount([order, .. others]);
+            }
+
+            // A cancelled order's address was maybe a slip — the customer keeps the door they had.
+            if (
+                order.CustomerId is { } id
+                && await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
+                    is { } customer
+            )
+                await WhatsAppCustomers.GiveBackAddressAsync(context, customer, order, cancellationToken);
         }
 
         await context.SaveChangesAsync(cancellationToken);

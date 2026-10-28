@@ -24,13 +24,13 @@ import type {
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
   TrackedOrderStatus,
-  TurkeyCity,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import {
   InfiniteScroll,
@@ -44,7 +44,14 @@ import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
+import {
+  EmptyState,
+  Explain,
+  FilterPanel,
+  InfiniteScrollFooter,
+  LoadError,
+  PageHeader,
+} from '@shared/ui';
 import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
@@ -64,6 +71,9 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
+import { listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   FULFILMENTS,
@@ -74,6 +84,7 @@ import {
   PAYMENT_METHODS,
   statusSeverity,
 } from '../order-labels';
+import { injectPlaceOptions } from '../place-options';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
 
@@ -110,10 +121,14 @@ interface Filters {
   paymentMethod: OrderPaymentMethod | null;
   /** Whether a WhatsApp order's money is in; with "Havale/EFT", "Bekleniyor" is "havale bekleniyor". */
   paymentStatus: OrderPaymentStatus | null;
-  /** "Güncellenenler": orders with a piece marked updated — a piece filter, held on the same piece as the others. */
+  /** One of the shop's ready-made payment notes — picked, never typed, so matched exactly. */
+  paymentNote: string | null;
+  /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
   /** "Aranacaklar": orders whose call-back day has come. True or nothing, like the urgent switch. */
   callBackDue: true | null;
+  /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
+  duplicatesOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
   city: string | null;
   district: string | null;
@@ -147,8 +162,8 @@ const ARRIVAL_REFRESH_MS = 1_000;
  * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
  * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
  *
- * <p><b>New orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked for again
- * here. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
+ * <p><b>New and changed orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked
+ * for again here — and so is one ikas or a colleague changed. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
  *
  * <p><b>An order opens over the list</b>, in a drawer ({@link OrderDetail}): the filters and the place in
  * the list stay put while the shop goes from one order to the next. A row's number is also a link —
@@ -165,7 +180,9 @@ const ARRIVAL_REFRESH_MS = 1_000;
     CurrencyPipe,
     DatePicker,
     DatePipe,
+    DuplicateIcon,
     EmptyState,
+    Explain,
     FilterPanel,
     FormsModule,
     IconField,
@@ -177,6 +194,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     Message,
     NgTemplateOutlet,
     OrderDetail,
+    CustomerDrawer,
     OrderProductFilter,
     PageHeader,
     Paginator,
@@ -201,6 +219,15 @@ export class OrderList {
     TableState<TrackedOrderListItemDto, PaginatedListOfTrackedOrderListItemDto>,
   );
   protected readonly arrivals = inject(OrderArrivals);
+  private readonly duplicateAlerts = inject(OrderDuplicateAlerts);
+
+  /**
+   * The orders that may duplicate another — said over the list until the list shows the possible duplicates itself,
+   * when the line would only repeat its filter.
+   */
+  protected readonly duplicateCount = computed(() =>
+    this.filterForm.duplicatesOnly().value() ? 0 : this.duplicateAlerts.count(),
+  );
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
@@ -235,6 +262,12 @@ export class OrderList {
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   /** The shop's ready-made notes, for the drawer's note boxes. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
+  /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */
+  protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
+  /** The payment-note filter's choices: the shop's list, alphabetical — and the one in the address, kept. */
+  protected readonly paymentNoteOptions = computed(() =>
+    listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+  );
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
@@ -253,19 +286,9 @@ export class OrderList {
     labelledOptions(this.t, SEARCH_SCOPES, 'orderTracking.list.searchIn'),
   );
 
-  // The place list both channels store their provinces and districts by, so a pick matches exactly.
-  private readonly placesResource = rxResource({ stream: () => this.api.getTurkeyPlaces() });
-  private readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
-  // As `{ name }`, not bare strings: the select's own filtering folds marks only for labelled options,
-  // and "istanbul" typed would otherwise miss "İstanbul".
-  protected readonly cityOptions = computed(() =>
-    this.places().map((place) => ({ name: place.city })),
-  );
-  protected readonly districtOptions = computed(() => {
-    const city = this.draft().city;
-    const districts = city ? this.places().find((place) => place.city === city)?.districts : [];
-    return (districts ?? []).map((name) => ({ name }));
-  });
+  private readonly places = injectPlaceOptions(() => this.draft().city);
+  protected readonly cityOptions = this.places.cities;
+  protected readonly districtOptions = this.places.districts;
 
   protected readonly statusOptions = computed(() =>
     labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),
@@ -299,9 +322,11 @@ export class OrderList {
       urgentOnly: null,
       callBackDue: null,
       updatedOnly: null,
+      duplicatesOnly: null,
       customerKey: null,
       paymentMethod: null,
       paymentStatus: null,
+      paymentNote: null,
       city: null,
       district: null,
     };
@@ -335,7 +360,7 @@ export class OrderList {
     this.linkedOrder.set(null);
     if (this.orderChanged) {
       this.orderChanged = false;
-      this.orders.refresh();
+      this.reloadOrders();
     }
   }
 
@@ -366,6 +391,12 @@ export class OrderList {
     this.openOrderId.set(orderId);
   }
 
+  /** A desk row's click opens its order — but not a tap on its "Mükerrer olabilir" icon, which opens the icon's words. */
+  protected openRow(event: MouseEvent, orderId: number): void {
+    if (fromDuplicateIcon(event)) return;
+    this.openOrderId.set(orderId);
+  }
+
   protected readonly filterForm = form(this.draft, (path) => {
     maxLength(path.search, 100);
     // A district is one province's: there is nothing to pick from until the province is.
@@ -379,6 +410,8 @@ export class OrderList {
       .connectSource({
         criteria: this.draft,
         clear: () => this.draft.set(OrderList.noFilters()),
+        // The newest number, the latest day and the biggest sum first — the name and the state keep A to Z.
+        descendingFirst: ['number', 'orderedAt', 'total'],
         params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
@@ -393,10 +426,10 @@ export class OrderList {
       void this.router.navigate([], { queryParams, replaceUrl: true });
     });
 
-    // A new order: the list is asked again — from the top on a phone, where new orders are. An import publishes
-    // hundreds at once; the burst is one refresh, a second after it starts. The stream coming back after a gap asks
-    // too: the orders that arrived meanwhile were announced to nobody.
-    merge(this.arrivals.arrived$, this.arrivals.resynced$)
+    // A new or changed order: the list is asked again — from the top on a phone, where new orders are. An import
+    // publishes hundreds at once; the burst is one refresh, a second after it starts. The stream coming back after a gap
+    // asks too: what happened meanwhile was announced to nobody.
+    merge(this.arrivals.arrived$, this.arrivals.changed$, this.arrivals.resynced$)
       .pipe(auditTime(ARRIVAL_REFRESH_MS), takeUntilDestroyed())
       .subscribe(() => this.orders.refresh());
   }
@@ -405,13 +438,60 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, urgentOnly: on ? true : null }));
   }
 
-  /** One customer's orders: from a row's "N. sipariş" or the drawer, which closes so the list shows. */
-  protected showCustomer(customerKey: string | null, event?: Event): void {
+  /** The customer drawer, over the list — or over the order drawer, when opened from it. */
+  protected readonly openCustomerId = signal<number | null>(null);
+
+  protected openCustomer(customerId: number, event: Event): void {
+    event.stopPropagation();
+    this.openCustomerId.set(customerId);
+  }
+
+  /** The order drawer's customer: back to their drawer when it is open under it, else their drawer over it. */
+  protected onCustomerOpened(customerId: number): void {
+    if (this.openCustomerId() === customerId) this.onOrderChange(null);
+    else this.openCustomerId.set(customerId);
+  }
+
+  /**
+   * An order tapped in the customer drawer opens over it. With an order drawer already open under it, that drawer shows
+   * the order and the customer's steps aside: a drawer already open does not come forward, so the order would load
+   * hidden behind the customer.
+   */
+  protected onCustomerOrderOpened(orderId: number): void {
+    if (this.openOrderId() !== null) this.openCustomerId.set(null);
+    this.openOrderId.set(orderId);
+  }
+
+  /** One customer's orders: from the customer drawer's "Siparişlerini listede gör", which closes so the list shows. */
+  protected showCustomer(customerKey: string, event?: Event): void {
     event?.stopPropagation();
     // An order saved before customers had keys belongs to no customer.
     if (customerKey === '') return;
     this.draft.update((draft) => ({ ...draft, customerKey }));
-    if (customerKey !== null) this.onOrderChange(null);
+    this.onOrderChange(null);
+    this.openCustomerId.set(null);
+  }
+
+  /**
+   * "Bu müşterinin siparişleri" let go of: every order again, as "Temizle" leaves the list — the customer came with the
+   * filters they were reached by ("Mükerrerler" from the customers page), and those are not the list's own.
+   */
+  protected showAllOrders(): void {
+    this.draft.set(OrderList.noFilters());
+  }
+
+  /** The line over the list: the orders that may duplicate another, alone — what its number counted. */
+  protected showDuplicates(): void {
+    this.draft.set({ ...OrderList.noFilters(), duplicatesOnly: true });
+  }
+
+  /**
+   * The list asked again after this tab changed an order, and the possible duplicates counted with it: a dismissal, a
+   * cancel or an edit may take a pair off — or make one.
+   */
+  protected reloadOrders(): void {
+    this.orders.refresh();
+    this.duplicateAlerts.refresh();
   }
 
   protected setUpdatedOnly(on: boolean): void {
@@ -420,6 +500,10 @@ export class OrderList {
 
   protected setCallBackDue(on: boolean): void {
     this.draft.update((draft) => ({ ...draft, callBackDue: on ? true : null }));
+  }
+
+  protected setDuplicatesOnly(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, duplicatesOnly: on ? true : null }));
   }
 
   private readonly productFilter = viewChild.required(OrderProductFilter);
@@ -504,9 +588,11 @@ export class OrderList {
       UrgentOnly: f.urgentOnly || undefined,
       CallBackDue: f.callBackDue || undefined,
       UpdatedOnly: f.updatedOnly || undefined,
+      DuplicatesOnly: f.duplicatesOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
+      PaymentNote: f.paymentNote ?? undefined,
       City: f.city ?? undefined,
       District: f.district ?? undefined,
     };
@@ -662,7 +748,7 @@ export class OrderList {
         this.toast.warn(this.t('orderTracking.batch.skipped', { count: result.skipped }));
       this.selected.set([]);
       this.selecting.set(false);
-      this.orders.refresh();
+      this.reloadOrders();
     });
   }
 
@@ -682,6 +768,14 @@ export class OrderList {
   /** A piece's name, and how many of it — "Harf Kolye ×2". */
   protected pieceName(line: TrackedOrderListItemDto['lines'][number]): string {
     return `${line.productName}${line.quantity > 1 ? ` ×${line.quantity}` : ''}`;
+  }
+
+  /** The order note's lines — each ready-made note the shop added sits on a line of its own. */
+  protected noteLines(note: string | null): string[] {
+    return (note ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
   }
 
   /** The line's chosen values in a row: figure, size, chain, plating — what the eye checks against the picture. */
@@ -725,9 +819,11 @@ export class OrderList {
         urgentOnly: query.get('urgent') === '1' ? true : null,
         callBackDue: query.get('callback') === '1' ? true : null,
         updatedOnly: query.get('updated') === '1' ? true : null,
+        duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         customerKey: query.get('customer'),
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
+        paymentNote: query.get('note'),
         city: query.get('city'),
         district: query.get('district'),
       },
@@ -755,9 +851,11 @@ export class OrderList {
       urgent: f.urgentOnly ? 1 : null,
       callback: f.callBackDue ? 1 : null,
       updated: f.updatedOnly ? 1 : null,
+      duplicates: f.duplicatesOnly ? 1 : null,
       customer: f.customerKey ?? null,
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,
+      note: f.paymentNote ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
       in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,

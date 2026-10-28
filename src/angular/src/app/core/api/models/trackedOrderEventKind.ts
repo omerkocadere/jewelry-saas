@@ -18,4 +18,8 @@ export const TrackedOrderEventKind = {
   Called: 'Called',
   ChannelUpdated: 'ChannelUpdated',
   PieceMarkedUpdated: 'PieceMarkedUpdated',
+  OrderMarkedUpdated: 'OrderMarkedUpdated',
+  OrderUnmarkedUpdated: 'OrderUnmarkedUpdated',
+  DuplicateDismissed: 'DuplicateDismissed',
+  DuplicateRestored: 'DuplicateRestored',
 } as const;

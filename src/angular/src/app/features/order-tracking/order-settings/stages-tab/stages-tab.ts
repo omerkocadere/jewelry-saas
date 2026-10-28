@@ -1,9 +1,10 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
+import { ConfirmDialogHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
@@ -11,6 +12,7 @@ import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { turkishOrder } from '../../note-choices';
 
 /** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
 const NAME_MAX = 100;
@@ -18,7 +20,8 @@ const NAME_MAX = 100;
 /**
  * The steps a piece goes through before it ships, named as the shop names them — "Hazırlanıyor", the
  * workshop "P18", "Sevke hazır". One marked "ready to ship" tells the list the piece waits only for the
- * carrier. A stage is retired rather than removed, so the pieces already on it still read.
+ * carrier. A stage added by mistake is deleted; one a piece stands on is retired instead — the server refuses its
+ * delete and says so — so the pieces already on it still read.
  *
  * <p><b>A switch saves as it is tapped; a name saves when the owner says so.</b> A switch is one decision. A name
  * is typed, and a half-typed or mistyped one must not be stored on its way past the box: it waits for "Kaydet"
@@ -43,7 +46,7 @@ const NAME_MAX = 100;
          heading that names it instead of a label repeated on every row. -->
     <div class="@container flex max-w-3xl flex-col gap-3">
       <p class="text-muted-color text-sm">{{ t('orderTracking.stages.help') }}</p>
-      <p-table [value]="rows()" dataKey="id" size="small" [rowHover]="true" [rowTrackBy]="byId">
+      <p-table [value]="shown()" dataKey="id" size="small" [rowHover]="true" [rowTrackBy]="byId">
         <ng-template #header>
           <tr>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
@@ -52,6 +55,9 @@ const NAME_MAX = 100;
             </th>
             <th scope="col" class="w-20 text-center sm:w-28">
               {{ t('orderTracking.stages.active') }}
+            </th>
+            <th scope="col" class="w-px">
+              <span class="sr-only">{{ t('orderTracking.stages.delete') }}</span>
             </th>
           </tr>
         </ng-template>
@@ -113,6 +119,19 @@ const NAME_MAX = 100;
                 [ariaLabel]="t('orderTracking.stages.active') + ': ' + stage.name"
               />
             </td>
+            <td>
+              <button
+                pButton
+                type="button"
+                iconOnly
+                text
+                severity="danger"
+                [attr.aria-label]="t('orderTracking.stages.delete') + ': ' + stage.name"
+                (click)="remove(stage)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+              </button>
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -138,6 +157,7 @@ const NAME_MAX = 100;
 })
 export class StagesTab {
   private readonly api = inject(OrderTrackingService);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
   readonly stages = input.required<readonly ProductionStageDto[]>();
@@ -147,6 +167,11 @@ export class StagesTab {
    * (another tab saved) hands over the server's list again and this follows it.
    */
   protected readonly rows = linkedSignal(() => [...this.stages()]);
+
+  /** The rows in Turkish alphabetical order, as every list of stages reads — an added or renamed one takes its place. */
+  protected readonly shown = computed(() =>
+    [...this.rows()].sort((a, b) => turkishOrder.compare(a.name, b.name)),
+  );
 
   /** A row keeps its box — and the focus in it — when its stage changes. */
   protected readonly byId = (_: number, stage: ProductionStageDto): number => stage.id;
@@ -228,6 +253,16 @@ export class StagesTab {
     this.newStage.set({ name: '' });
     this.newStageForm().reset();
     return undefined;
+  }
+
+  /** Asked first; a stage a piece stands on is refused by the server, which says why. */
+  protected remove(stage: ProductionStageDto): void {
+    this.confirm.confirmDelete(() => this.api.deleteProductionStage(stage.id), {
+      header: this.t('orderTracking.stages.deleteTitle'),
+      message: this.t('orderTracking.stages.deleteMessage', { name: stage.name }),
+      successMessage: this.t('orderTracking.stages.deleted'),
+      onSuccess: () => this.rows.update((rows) => rows.filter((row) => row.id !== stage.id)),
+    });
   }
 
   private replace(stage: ProductionStageDto): void {

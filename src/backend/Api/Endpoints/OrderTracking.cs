@@ -2,14 +2,21 @@ using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Customers.AddCustomer;
+using KuyumSmart.Application.OrderTracking.Customers.DeleteCustomer;
+using KuyumSmart.Application.OrderTracking.Customers.GetCustomer;
 using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
+using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DismissDuplicate;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
+using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
@@ -21,6 +28,7 @@ using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
@@ -108,6 +116,17 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff
+            .MapPut(MarkTrackedOrderUpdated, "orders/{id:int}/marked-updated")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(DismissTrackedOrderDuplicate, "orders/{id:int}/duplicate-dismissed")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
             .MapPut(SetTrackedOrderLinesStage, "lines/stage")
             .Produces<SetLinesStageResult>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -149,6 +168,30 @@ public class OrderTracking : IEndpointGroup
             .MapGet(GetOrderCustomers, "customers")
             .Produces<PaginatedList<OrderCustomerDto>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
+
+        staff
+            .MapGet(GetWhatsAppCustomer, "customers/{id:int}")
+            .Produces<WhatsAppCustomerDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapPost(AddWhatsAppCustomer, "customers")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(UpdateWhatsAppCustomer, "customers/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapDelete(DeleteWhatsAppCustomer, "customers/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff.MapGet(GetOrderCatalog, "catalog").Produces<PaginatedList<CatalogProductDto>>(StatusCodes.Status200OK);
 
@@ -203,6 +246,12 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner
+            .MapDelete(DeleteProductionStage, "stages/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
             .MapPut(SetVariantMapping, "mappings/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
@@ -212,6 +261,13 @@ public class OrderTracking : IEndpointGroup
             .MapPut(SetOrderImportFrom, "import-from")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem();
+
+        // Deleting an order loses its history: the owner's, and only a cancelled WhatsApp one. Cancelling is everyone's.
+        owner
+            .MapDelete(DeleteTrackedOrder, "orders/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner.MapPut(SetOrderChoices, "choices").Produces(StatusCodes.Status204NoContent).ProducesValidationProblem();
     }
@@ -254,7 +310,11 @@ public class OrderTracking : IEndpointGroup
         return result.Match(id => Results.Created($"/api/order-tracking/orders/{id}", id), CustomResults.Problem);
     }
 
-    /// <summary>Change an order typed in the panel</summary>
+    /// <summary>Change an order</summary>
+    /// <remarks>
+    /// Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
+    /// "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+    /// </remarks>
     internal static async Task<IResult> UpdateTrackedOrder(ISender sender, int id, UpdateTrackedOrderCommand command)
     {
         var result = await sender.Send(command with { Id = id });
@@ -284,8 +344,8 @@ public class OrderTracking : IEndpointGroup
         );
     }
 
-    /// <summary>Change a WhatsApp order's payment</summary>
-    /// <remarks>How the customer pays and whether the money is in. A web order's payment is the web shop's.</remarks>
+    /// <summary>Change an order's payment</summary>
+    /// <remarks>How the customer pays and whether the money is in. On a web order a change marks it "Güncellendi".</remarks>
     internal static async Task<IResult> UpdateTrackedOrderPayment(
         ISender sender,
         int id,
@@ -296,11 +356,46 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    /// <summary>Mark an order "Güncellendi", or take the mark off</summary>
+    /// <remarks>
+    /// A marked web order is the panel's: the next sync leaves it. Unmarked, the web shop owns it again and the next sync
+    /// rewrites it. The mark is the order's, never a piece's.
+    /// </remarks>
+    internal static async Task<IResult> MarkTrackedOrderUpdated(
+        ISender sender,
+        int id,
+        MarkTrackedOrderUpdatedCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Dismiss an order's duplicate warning, or bring it back</summary>
+    /// <remarks>
+    /// "Bu mükerrer değil": a dismissed order is no longer offered as a possible duplicate, nor makes another order one.
+    /// Taken back, it is offered again. Either way a step of the order's history.
+    /// </remarks>
+    internal static async Task<IResult> DismissTrackedOrderDuplicate(
+        ISender sender,
+        int id,
+        DismissTrackedOrderDuplicateCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     /// <summary>Get a customer's history by name and phone</summary>
     /// <remarks>Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.</remarks>
-    internal static async Task<IResult> GetCustomerHistory(ISender sender, string name, string phone)
+    internal static async Task<IResult> GetCustomerHistory(
+        ISender sender,
+        string name,
+        string phone,
+        int? exceptOrderId = null
+    )
     {
-        var result = await sender.Send(new GetCustomerHistoryQuery(name, phone));
+        var result = await sender.Send(new GetCustomerHistoryQuery(name, phone, exceptOrderId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -310,6 +405,52 @@ public class OrderTracking : IEndpointGroup
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get a WhatsApp customer</summary>
+    internal static async Task<IResult> GetWhatsAppCustomer(ISender sender, int id)
+    {
+        var result = await sender.Send(new GetWhatsAppCustomerQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Add a WhatsApp customer</summary>
+    /// <remarks>A customer recorded before their first order. The same phone and name already recorded is refused.</remarks>
+    internal static async Task<IResult> AddWhatsAppCustomer(ISender sender, AddWhatsAppCustomerCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(id => Results.Created($"/api/order-tracking/customers/{id}", id), CustomResults.Problem);
+    }
+
+    /// <summary>Change a WhatsApp customer</summary>
+    /// <remarks>
+    /// The name and phone follow on every WhatsApp order of theirs; the address is the record's own. Another recorded
+    /// customer's phone and name is refused unless the two are merged.
+    /// </remarks>
+    internal static async Task<IResult> UpdateWhatsAppCustomer(
+        ISender sender,
+        int id,
+        UpdateWhatsAppCustomerCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a WhatsApp customer</summary>
+    /// <remarks>Only a record with no order at all — one opened by mistake.</remarks>
+    internal static async Task<IResult> DeleteWhatsAppCustomer(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteWhatsAppCustomerCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete an order typed in the panel</summary>
+    /// <remarks>Only a cancelled WhatsApp order with no resend or repair made from it. The owner's.</remarks>
+    internal static async Task<IResult> DeleteTrackedOrder(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteTrackedOrderCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Move many pieces to a production stage at once</summary>
@@ -342,7 +483,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Record the parcel of an order typed in the panel</summary>
+    /// <summary>Record the parcel of an order</summary>
     internal static async Task<IResult> RecordTrackedOrderShipment(
         ISender sender,
         int id,
@@ -353,7 +494,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Cancel an order typed in the panel</summary>
+    /// <summary>Cancel an order</summary>
     internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id)
     {
         var result = await sender.Send(new CancelTrackedOrderCommand(id));
@@ -442,6 +583,13 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> DeleteProductGroup(ISender sender, int id)
     {
         var result = await sender.Send(new DeleteProductGroupCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Remove a production stage no piece stands on</summary>
+    internal static async Task<IResult> DeleteProductionStage(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteProductionStageCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

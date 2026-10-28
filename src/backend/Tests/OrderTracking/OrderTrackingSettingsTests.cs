@@ -1,10 +1,24 @@
+using System.Text.Json;
+using FluentValidation.TestHelper;
+using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
+using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>The shop's ready-made choices are kept as the owner typed them — only the blanks and the repeats go.</summary>
-public class OrderTrackingSettingsTests
+[Collection(SqlServerCollection.Name)]
+public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 {
+    private static readonly DateTimeOffset Now = new(2026, 10, 26, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly SetOrderChoicesCommandValidator Validator = new(new FakeLocalizer());
+
     [Fact]
     public void Choices_AreTrimmed_WithoutBlanksOrRepeats_InTheirOrder()
     {
@@ -13,7 +27,8 @@ public class OrderTrackingSettingsTests
         settings.SetChoices(
             ["  14K altın 0,10 mikron ", "", "Rodyum beyaz rodaj", "14K altın 0,10 mikron", "   "],
             ["Görselden sonra havale bekleniyor"],
-            []
+            [],
+            OrderTrackingSettings.DefaultDuplicateWindowDays
         );
 
         Assert.Equal(["14K altın 0,10 mikron", "Rodyum beyaz rodaj"], settings.PlatingChoices);
@@ -26,8 +41,114 @@ public class OrderTrackingSettingsTests
     {
         var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
 
-        settings.SetChoices([new string('a', OrderTrackingSettings.ChoiceMaxLength + 50)], [], []);
+        settings.SetChoices(
+            [new string('a', OrderTrackingSettings.ChoiceMaxLength + 50)],
+            [],
+            [],
+            OrderTrackingSettings.DefaultDuplicateWindowDays
+        );
 
         Assert.Equal(OrderTrackingSettings.ChoiceMaxLength, Assert.Single(settings.PlatingChoices).Length);
+    }
+
+    [Fact]
+    public void ANewShop_StartsWithTheDefaultDuplicateWindow()
+    {
+        var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(10, OrderTrackingSettings.DefaultDuplicateWindowDays);
+        Assert.Equal(OrderTrackingSettings.DefaultDuplicateWindowDays, settings.DuplicateWindowDays);
+    }
+
+    [Fact]
+    public void TheDuplicateWindow_IsKeptAsTheOwnerSetIt()
+    {
+        var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
+
+        settings.SetChoices([], [], [], 21);
+
+        Assert.Equal(21, settings.DuplicateWindowDays);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(61)]
+    public void TheDuplicateWindow_IsBetween1And60(int days) =>
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { DuplicateWindowDays = days })
+            .ShouldHaveValidationErrorFor(x => x.DuplicateWindowDays);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10)]
+    [InlineData(60)]
+    public void TheDuplicateWindow_AcceptsItsWholeRange(int days) =>
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { DuplicateWindowDays = days })
+            .ShouldNotHaveValidationErrorFor(x => x.DuplicateWindowDays);
+
+    /// <summary>
+    /// A body that leaves the window out — a screen built before the box — keeps the default rather than a 0 the
+    /// validator would refuse: the serializer the API reads bodies with leaves the initializer standing.
+    /// </summary>
+    [Fact]
+    public void ABodyWithoutTheWindow_BindsToTheDefault()
+    {
+        var services = new ServiceCollection();
+        services.AddJsonDefaults();
+        var wire = services
+            .BuildServiceProvider()
+            .GetRequiredService<IOptions<HttpJsonOptions>>()
+            .Value.SerializerOptions;
+
+        var command = JsonSerializer.Deserialize<SetOrderChoicesCommand>("""{"platingChoices":["Rodyum"]}""", wire);
+
+        Assert.NotNull(command);
+        Assert.Equal(["Rodyum"], command.PlatingChoices);
+        Assert.Equal(10, command.DuplicateWindowDays);
+    }
+
+    /// <summary>A shop that never opened the settings has no row: the setup reads the default, as a row would.</summary>
+    [RequiresDockerFact]
+    public async Task TheSetup_ReadsTheDefaultWindow_ForAShopWithNoRow()
+    {
+        var shop = FakeCurrentUser.AShop();
+
+        await using var read = fixture.CreateContext(shop);
+        var setup = (
+            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetOrderTrackingSetupQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+
+        Assert.Equal(OrderTrackingSettings.DefaultDuplicateWindowDays, setup.Choices.DuplicateWindowDays);
+    }
+
+    /// <summary>The window the owner chose is saved with the choices and read back by the setup.</summary>
+    [RequiresDockerFact]
+    public async Task TheDuplicateWindow_IsSaved_AndReadBackBySetup()
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var saved = await new SetOrderChoicesCommandHandler(write, shop, new FixedTimeProvider(Now)).Handle(
+                new SetOrderChoicesCommand { PlatingChoices = ["Rodyum"], DuplicateWindowDays = 21 },
+                CancellationToken.None
+            );
+            Assert.True(saved.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var setup = (
+            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetOrderTrackingSetupQuery(),
+                CancellationToken.None
+            )
+        ).Value;
+
+        Assert.Equal(21, setup.Choices.DuplicateWindowDays);
+        Assert.Equal(["Rodyum"], setup.Choices.PlatingChoices);
     }
 }

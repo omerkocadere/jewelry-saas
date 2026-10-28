@@ -15,24 +15,35 @@ internal sealed class TrackedOrderReadModel
     private readonly Dictionary<int, (CatalogFulfilment? Fulfilment, string? KindName)> _catalog;
     private readonly string? _merchantId;
     private readonly DateOnly _today;
+    private readonly Dictionary<string, int> _customers;
+    private readonly IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> _duplicates;
 
     private TrackedOrderReadModel(
         Dictionary<int, ProductionStage> stages,
         Dictionary<int, (CatalogFulfilment?, string?)> catalog,
         string? merchantId,
-        DateOnly today
+        DateOnly today,
+        Dictionary<string, int> customers,
+        IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> duplicates
     )
     {
         _stages = stages;
         _catalog = catalog;
         _merchantId = merchantId;
         _today = today;
+        _customers = customers;
+        _duplicates = duplicates;
     }
 
+    /// <param name="duplicateWindowDays">
+    /// The owner's duplicate window (<see cref="OrderDuplicates.WindowAsync"/>): the orders' possible duplicates are
+    /// looked up in one query. Null where none is shown — the Excel has no column for them.
+    /// </param>
     public static async Task<TrackedOrderReadModel> ForAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<TrackedOrder> orders,
         TimeProvider timeProvider,
+        int? duplicateWindowDays,
         CancellationToken cancellationToken
     )
     {
@@ -64,7 +75,31 @@ internal sealed class TrackedOrderReadModel
             .OrderTrackingSettings.Select(s => s.MerchantId)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return new TrackedOrderReadModel(stages, catalog, merchantId, timeProvider.GetShopToday());
+        // A web order names the WhatsApp record of its phone and name, when there is one: the same person to open.
+        var keys = orders
+            .Where(o => o.CustomerId is null && o.CustomerKey != "")
+            .Select(o => o.CustomerKey)
+            .Distinct()
+            .ToList();
+        var customers =
+            keys.Count == 0
+                ? []
+                : await context
+                    .WhatsAppCustomers.Where(c => keys.Contains(c.Key))
+                    .ToDictionaryAsync(c => c.Key, c => c.Id, cancellationToken);
+
+        var duplicates = duplicateWindowDays is { } window
+            ? await OrderDuplicates.OfAsync(context, orders, window, cancellationToken)
+            : new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
+
+        return new TrackedOrderReadModel(
+            stages,
+            catalog,
+            merchantId,
+            timeProvider.GetShopToday(),
+            customers,
+            duplicates
+        );
     }
 
     /// <param name="matching">
@@ -92,6 +127,7 @@ internal sealed class TrackedOrderReadModel
             order.PaymentMethod,
             order.PaymentNote,
             order.Note,
+            order.GiftNote,
             order.TrackingNumber,
             order.TrackingLink,
             DelayDays(order, _today),
@@ -103,8 +139,15 @@ internal sealed class TrackedOrderReadModel
             ],
             order.CallBackOn is { } callBack && callBack <= _today,
             order.PaymentStatus,
-            order.CustomerKey
+            order.CustomerKey,
+            CustomerIdOf(order),
+            order.MarkedUpdatedAt,
+            _duplicates.GetValueOrDefault(order.Id) ?? []
         );
+
+    /// <summary>The WhatsApp customer an order belongs to, its own or the record of its phone and name.</summary>
+    public int? CustomerIdOf(TrackedOrder order) =>
+        order.CustomerId ?? (_customers.TryGetValue(order.CustomerKey, out var id) ? id : null);
 
     /// <param name="isMatch">The list's filter chose this piece; false wherever no filter is asked (the detail, the Excel).</param>
     public TrackedOrderLineDto Line(TrackedOrderLine line, bool isMatch = false)
@@ -134,8 +177,7 @@ internal sealed class TrackedOrderReadModel
             catalog.KindName,
             line.ExtraOptions,
             line.StageSetAt,
-            isMatch,
-            line.MarkedUpdatedAt
+            isMatch
         );
     }
 
@@ -154,14 +196,35 @@ internal sealed class TrackedOrderReadModel
     /// that left on a day the web shop did not say — cancelled at the door, or shipped with no parcel number: it is not
     /// still waiting, and today is not its day.
     /// </summary>
-    internal static int? DelayDays(TrackedOrder order, DateOnly today)
+    internal static int? DelayDays(TrackedOrder order, DateOnly today) =>
+        DelayDays(
+            order.OrderedAt,
+            order.SpecialShipDate,
+            order.Status,
+            order.ShippedAt,
+            order.CancelledAt,
+            order.DeliveredAt,
+            today
+        );
+
+    /// <inheritdoc cref="DelayDays(TrackedOrder, DateOnly)"/>
+    /// <remarks>The same rule over an order's fields, for a report that reads them without loading the order.</remarks>
+    internal static int? DelayDays(
+        DateTimeOffset orderedAt,
+        DateOnly? specialShipDate,
+        TrackedOrderStatus status,
+        DateTimeOffset? shippedAt,
+        DateTimeOffset? cancelledAt,
+        DateTimeOffset? deliveredAt,
+        DateOnly today
+    )
     {
-        var due = DateOnly.FromDateTime(order.OrderedAt.AtShop().DateTime);
-        if (order.SpecialShipDate is { } shipAfter && shipAfter > due)
+        var due = DateOnly.FromDateTime(orderedAt.AtShop().DateTime);
+        if (specialShipDate is { } shipAfter && shipAfter > due)
             due = shipAfter;
 
-        var left = order.ShippedAt ?? order.CancelledAt ?? order.DeliveredAt;
-        if (left is null && order.Status != TrackedOrderStatus.Open)
+        var left = shippedAt ?? cancelledAt ?? deliveredAt;
+        if (left is null && status != TrackedOrderStatus.Open)
             return null;
 
         var to = left is { } at ? DateOnly.FromDateTime(at.AtShop().DateTime) : today;

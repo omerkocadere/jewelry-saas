@@ -29,6 +29,7 @@ public sealed record GetTrackedOrdersQuery
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
+    public string? PaymentNote { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
     public int? ProductKindId { get; init; }
@@ -40,6 +41,7 @@ public sealed record GetTrackedOrdersQuery
     public bool? WithoutStage { get; init; }
     public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
+    public bool? DuplicatesOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
 }
@@ -52,14 +54,19 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
         CancellationToken cancellationToken
     )
     {
+        var window = await OrderDuplicates.WindowAsync(context, cancellationToken);
+        var duplicateIds =
+            request.DuplicatesOnly == true
+                ? await OrderDuplicates.FlaggedIdsAsync(context, window, cancellationToken)
+                : null;
         var page = await context
-            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday())
+            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
             .OrderBy(request.OrderBy ?? "orderedAt desc", GetTrackedOrdersQuery.Sorts)
             .Include(o => o.Lines)
             .AsSplitQuery()
             .PageByAsync(request, cancellationToken);
 
-        var read = await TrackedOrderReadModel.ForAsync(context, page.Items, timeProvider, cancellationToken);
+        var read = await TrackedOrderReadModel.ForAsync(context, page.Items, timeProvider, window, cancellationToken);
         var matching = await context.MatchingLinesAsync(request, [.. page.Items.Select(o => o.Id)], cancellationToken);
         return page.Map(order => read.ListItem(order, matching));
     }

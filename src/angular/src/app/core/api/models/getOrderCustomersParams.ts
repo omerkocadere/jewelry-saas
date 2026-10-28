@@ -7,6 +7,11 @@
  */
 
 export type GetOrderCustomersParams = {
+  Name?: string;
+  Phone?: string;
+  City?: string;
+  District?: string;
+  DuplicatesOnly?: boolean;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

@@ -15,4 +15,6 @@ export interface UpdateTrackedOrderTermsCommand {
   note: string | null;
   /** @nullable */
   paymentNote: string | null;
+  /** @nullable */
+  giftNote: string | null;
 }

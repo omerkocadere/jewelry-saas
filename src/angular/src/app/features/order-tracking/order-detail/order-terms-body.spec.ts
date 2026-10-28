@@ -9,6 +9,7 @@ const ORDER = {
   isUrgent: true,
   note: 'Görsel atılacak',
   paymentNote: 'Görselden sonra havale',
+  giftNote: 'Mutlu yıllar',
 } as TrackedOrderListItemDto;
 
 describe('termsBody', () => {
@@ -19,6 +20,7 @@ describe('termsBody', () => {
       isUrgent: false,
       note: 'Görsel atılacak',
       paymentNote: 'Görselden sonra havale',
+      giftNote: 'Mutlu yıllar',
     });
   });
 

@@ -29,6 +29,18 @@ export function phoneDigits(value: string | null | undefined): string | null {
 }
 
 /**
+ * Whether a typed phone is whole enough to ask the server about — the customer it belongs to. The server's rule:
+ * a Turkish number has ten digits; a foreign one, written with + or 00 and its country code, from eight.
+ */
+export function isWholePhone(value: string): boolean {
+  const typed = value.trim();
+  const digits = phoneDigits(typed) ?? '';
+  if (typed.startsWith('+')) return digits.length >= 8;
+  if (typed.startsWith('00')) return digits.length - 2 >= 8;
+  return digits.length >= 10;
+}
+
+/**
  * A stored E.164 number (`+905321112233`) as the shop writes it: `532 111 22 33`.
  *
  * A local number is the international format with the country code taken off: libphonenumber's

@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
@@ -64,6 +65,38 @@ public class TrackedOrderFormValidationTests
     public void APhoneNumberTooShort_IsRefused(string phone) =>
         Validator.TestValidate(Order(phone: phone)).ShouldHaveValidationErrorFor(x => x.Phone);
 
+    /// <summary>A number the form cannot read is refused — "53546112181" is neither a mobile nor a landline.</summary>
+    [Theory]
+    [InlineData("53546112181")]
+    [InlineData("1234567890")]
+    [InlineData("+90 123")]
+    public void AnUnreadablePhone_IsRefused(string phone) =>
+        Validator.TestValidate(Order(phone: phone)).ShouldHaveValidationErrorFor(x => x.Phone);
+
+    /// <summary>A customer abroad writes their country code.</summary>
+    [Theory]
+    [InlineData("+44 7911 123456")]
+    [InlineData("0049 151 23456789")]
+    public void AForeignPhone_WithItsCountryCode_IsTaken(string phone) =>
+        Validator.TestValidate(Order(phone: phone)).ShouldNotHaveValidationErrorFor(x => x.Phone);
+
+    /// <summary>One way each number is stored: the key a customer is found by never depends on how it was typed.</summary>
+    [Theory]
+    [InlineData("0555 441 40 42", "+905554414042")]
+    [InlineData("+90 555 441 40 42", "+905554414042")]
+    [InlineData("+44 7911 123456", "+447911123456")]
+    [InlineData("0044 7911 123456", "+447911123456")]
+    [InlineData("0090 532 123 45 67", "+905321234567")]
+    // Ten digits after a foreign country code read as a Turkish number too: the + says which it is.
+    [InlineData("+32 2 123 45 67", "+3221234567")]
+    [InlineData("+43 1 2345678", "+4312345678")]
+    // WhatsApp Desktop copies a number between direction marks.
+    [InlineData("\u202A+44 7911 123456\u202C", "+447911123456")]
+    [InlineData("53546112181", null)]
+    [InlineData("+90 123", null)]
+    public void APhone_IsStoredOneWay(string typed, string? stored) =>
+        Assert.Equal(stored, TrackedOrderFormRules.PhoneOf(typed));
+
     [Fact]
     public void AnOrderOfNothing_IsRefused() =>
         Validator.TestValidate(Order() with { Lines = [] }).ShouldHaveValidationErrorFor(x => x.Lines);
@@ -122,15 +155,17 @@ public class TrackedOrderShipmentValidationTests
     }
 }
 
-/// <summary>An edit of a typed order.</summary>
+/// <summary>An edit of an order, either channel.</summary>
 public class TrackedOrderEditValidationTests
 {
+    // The sync rules never read the order: that read is ValidateAsync's, run against a database in WebOrderEditTests.
+    private static readonly KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator EditValidator =
+        new(new FakeLocalizer(), TimeProvider.System, context: null!);
+
     /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
     [Fact]
     public void AnUnknownCustomerChange_IsRefused() =>
-        new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator(
-            new FakeLocalizer()
-        )
+        EditValidator
             .TestValidate(
                 new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
                 {
@@ -138,6 +173,35 @@ public class TrackedOrderEditValidationTests
                 }
             )
             .ShouldHaveValidationErrorFor(x => x.CustomerChange);
+
+    /// <summary>A web order's total is the figure the shop types — money: never below nothing, never past the form's ceiling.</summary>
+    [Theory]
+    [InlineData("-0.01")]
+    [InlineData("10000000.01")]
+    public void ATotalOutsideTheMoneyRange_IsRefused(string total) =>
+        EditValidator
+            .TestValidate(
+                new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
+                {
+                    Total = decimal.Parse(total, CultureInfo.InvariantCulture),
+                }
+            )
+            .ShouldHaveValidationErrorFor(x => x.Total);
+
+    /// <summary>No total is no change to it — a typed order's form never sends one.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    [InlineData("1376.55")]
+    public void ANoTotalOrAnOrdinaryOne_IsAccepted(string? total) =>
+        EditValidator
+            .TestValidate(
+                new KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommand
+                {
+                    Total = total is null ? null : decimal.Parse(total, CultureInfo.InvariantCulture),
+                }
+            )
+            .ShouldNotHaveValidationErrorFor(x => x.Total);
 }
 
 /// <summary>The order list's own question.</summary>

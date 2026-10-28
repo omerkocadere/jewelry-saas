@@ -18,8 +18,9 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
+import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { NoteChoices, withNote } from '../note-choices';
+import { listedOptions, NoteChoices, withNote } from '../note-choices';
 import { termsBody } from './order-terms-body';
 
 const NOTE_MAX_LENGTH = 1000;
@@ -32,17 +33,18 @@ interface Note {
 }
 
 /**
- * Every note of an order in one place, each under its short name: the shop's two — how it is paid, what
- * to do before it ships — and the two the customer wrote in the web shop. Always there, said empty when
- * it is, so the first note never pushes the pieces down.
+ * Every note of an order in one place, each under its short name: the shop's two — how it is paid, picked from
+ * its list, and what to do before it ships — the gift note, and the customer's own from the web shop. Always there,
+ * said empty when it is, so the first note never pushes the pieces down.
  *
- * <p><b>The shop's two are edited in place.</b> The pencil turns them into two boxes, each named for what
- * it is for, under the same heading; the customer's two stay read-only beneath. No dialog over the
+ * <p><b>The shop's notes are edited in place.</b> The pencil turns them into boxes, each named for what it is for,
+ * under the same heading — a WhatsApp order's gift note with them, typed by the shop. A web order's gift note and the
+ * customer's note are what the customer wrote in the web shop, and stay read-only beneath. No dialog over the
  * drawer: it is already an overlay, and on a phone a second one is a screen on top of a screen.</p>
  */
 @Component({
   selector: 'app-order-notes-panel',
-  imports: [ButtonDirective, NoteChoices, SIGNAL_FORM, Textarea],
+  imports: [ButtonDirective, NoteChoices, Select, SIGNAL_FORM, Textarea],
   template: `
     <section class="flex flex-col gap-2" aria-labelledby="order-notes">
       <div class="flex min-h-8 items-center justify-between gap-2">
@@ -70,19 +72,15 @@ interface Note {
             <label for="ot-notes-payment" class="text-sm font-medium">{{
               t('orderTracking.field.paymentNote')
             }}</label>
-            <textarea
-              #first
-              pTextarea
-              id="ot-notes-payment"
-              rows="2"
-              [autoResize]="true"
-              fluid
+            <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
+            <p-select
+              inputId="ot-notes-payment"
               [formField]="notesForm.paymentNote"
-              [placeholder]="t('orderTracking.notes.paymentHint')"
-            ></textarea>
-            <app-note-choices
-              [choices]="choices()?.paymentNoteChoices ?? []"
-              (picked)="addNote('paymentNote', $event)"
+              [options]="paymentNoteOptions()"
+              optionLabel="name"
+              optionValue="name"
+              [showClear]="true"
+              fluid
             />
             <app-field-error
               [field]="notesForm.paymentNote"
@@ -94,6 +92,7 @@ interface Note {
               t('orderTracking.field.note')
             }}</label>
             <textarea
+              #first
               pTextarea
               id="ot-notes-order"
               rows="2"
@@ -104,10 +103,31 @@ interface Note {
             ></textarea>
             <app-note-choices
               [choices]="choices()?.orderNoteChoices ?? []"
-              (picked)="addNote('note', $event)"
+              (picked)="addNote($event)"
             />
             <app-field-error [field]="notesForm.note" [label]="t('orderTracking.field.note')" />
           </div>
+          <!-- A WhatsApp order's gift note is the shop's, edited here with the others; a web order's is what the
+               customer wrote in the web shop, and stays read-only below. -->
+          @if (detail().isManual) {
+            <div class="flex flex-col gap-1">
+              <label for="ot-notes-gift" class="text-sm font-medium">{{
+                t('orderTracking.field.giftNote')
+              }}</label>
+              <textarea
+                pTextarea
+                id="ot-notes-gift"
+                rows="1"
+                [autoResize]="true"
+                fluid
+                [formField]="notesForm.giftNote"
+              ></textarea>
+              <app-field-error
+                [field]="notesForm.giftNote"
+                [label]="t('orderTracking.field.giftNote')"
+              />
+            </div>
+          }
           <app-field-error [field]="notesForm" />
           <div class="flex justify-end gap-2">
             <button
@@ -181,7 +201,15 @@ export class OrderNotesPanel {
 
   private readonly firstBox = viewChild<ElementRef<HTMLTextAreaElement>>('first');
 
-  /** Every note that holds something, the shop's own two first. */
+  /** The payment note's choices: the shop's list, alphabetical — and the note the order holds, kept. */
+  protected readonly paymentNoteOptions = computed(() =>
+    listedOptions(
+      this.choices()?.paymentNoteChoices ?? [],
+      this.detail().order.paymentNote ?? null,
+    ),
+  );
+
+  /** Every note that holds something, the shop's own first. */
   private readonly notes = computed<Note[]>(() => {
     const d = this.detail();
     return [
@@ -192,7 +220,11 @@ export class OrderNotesPanel {
       },
       { label: this.t('orderTracking.field.note'), text: d.order.note, isShops: true },
       { label: this.t('orderTracking.field.customerNote'), text: d.customerNote, isShops: false },
-      { label: this.t('orderTracking.field.giftNote'), text: d.giftNote, isShops: false },
+      {
+        label: this.t('orderTracking.field.giftNote'),
+        text: d.order.giftNote,
+        isShops: d.isManual,
+      },
     ].filter((note): note is Note => !!note.text?.trim());
   });
 
@@ -209,15 +241,19 @@ export class OrderNotesPanel {
     source: this.editing,
     computation: () => {
       const order = untracked(() => this.detail().order);
-      return { paymentNote: order.paymentNote ?? '', note: order.note ?? '' };
+      return {
+        paymentNote: order.paymentNote ?? (null as string | null),
+        note: order.note ?? '',
+        giftNote: order.giftNote ?? '',
+      };
     },
   });
 
   protected readonly notesForm = form(
     this.draft,
     (path) => {
-      maxLength(path.paymentNote, NOTE_MAX_LENGTH);
       maxLength(path.note, NOTE_MAX_LENGTH);
+      maxLength(path.giftNote, NOTE_MAX_LENGTH);
     },
     {
       submission: {
@@ -229,8 +265,10 @@ export class OrderNotesPanel {
             this.api.updateTrackedOrderTerms(
               order.id,
               termsBody(order, {
-                paymentNote: d.paymentNote.trim() || null,
+                paymentNote: d.paymentNote || null,
                 note: d.note.trim() || null,
+                // A web order's gift note is the web shop's: sent as it stands.
+                ...(this.detail().isManual ? { giftNote: d.giftNote.trim() || null } : {}),
               }),
               o,
             ),
@@ -245,11 +283,11 @@ export class OrderNotesPanel {
   );
 
   /** A ready-made note tapped under its box: added to what the box holds. */
-  protected addNote(box: 'paymentNote' | 'note', note: string): void {
-    this.draft.update((draft) => ({ ...draft, [box]: withNote(draft[box], note) }));
+  protected addNote(note: string): void {
+    this.draft.update((draft) => ({ ...draft, note: withNote(draft.note, note) }));
   }
 
-  /** Opens the boxes and puts the cursor in the first, so typing can start at once. */
+  /** Opens the boxes and puts the cursor in the order note — the one typed — so typing can start at once. */
   protected edit(): void {
     this.editing.set(true);
     afterNextRender(() => this.firstBox()?.nativeElement.focus(), { injector: this.injector });

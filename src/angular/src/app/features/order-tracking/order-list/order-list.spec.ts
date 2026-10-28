@@ -1,0 +1,269 @@
+import { signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import type {
+  PaginatedListOfTrackedOrderListItemDto,
+  TrackedOrderListItemDto,
+} from '@core/api/models';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
+import { NavigationStore, SessionStore } from '@core/state';
+import { ToastHelper } from '@core/ui';
+import { providePrimeNG } from 'primeng/config';
+import { EMPTY, NEVER, of } from 'rxjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { OrderList } from './order-list';
+
+/** The list's own methods and signals, which its template reaches and a spec has to as well. */
+interface Internals {
+  openRow(event: MouseEvent, orderId: number): void;
+  openOrderId: WritableSignal<number | null>;
+  showAllOrders(): void;
+  showDuplicates(): void;
+  draft: WritableSignal<Record<string, unknown>>;
+}
+
+function render() {
+  // What the list draws is its children's business: here the desk row's click alone.
+  TestBed.overrideComponent(OrderList, { set: { imports: [], template: '' } });
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideTranslocoTesting(),
+      {
+        provide: OrderTrackingService,
+        useValue: {
+          getOrderTrackingSetup: () => NEVER,
+          getTurkeyPlaces: () => NEVER,
+          getTrackedOrders: () => NEVER,
+        },
+      },
+      { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
+      {
+        provide: OrderDuplicateAlerts,
+        useValue: { count: signal(0), refresh: () => undefined },
+      },
+      { provide: ToastHelper, useValue: {} },
+      { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
+      { provide: NavigationStore, useValue: { isMobile: signal(false) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(OrderList);
+  return fixture.componentInstance as unknown as Internals;
+}
+
+/** A click on the desk row, landing on the element `selector` picks in a row holding a duplicate icon. */
+function clickOn(selector: string): MouseEvent {
+  const row = document.createElement('tr');
+  row.innerHTML =
+    '<td><a>#1005</a><app-duplicate-icon><button><i></i></button></app-duplicate-icon></td><td>Ayşe</td>';
+  const event = new MouseEvent('click', { bubbles: true });
+  row.querySelector(selector)!.dispatchEvent(event);
+  return event;
+}
+
+describe('OrderList — a desk row', () => {
+  // A tap on "Mükerrer olabilir" opens its words; the order under it stays shut. A click elsewhere on the row opens it.
+  it('opens the order on a click, but not on a click on its duplicate icon', () => {
+    const list = render();
+
+    list.openRow(clickOn('app-duplicate-icon i'), 5);
+    expect(list.openOrderId()).toBeNull();
+
+    list.openRow(clickOn('td:last-child'), 5);
+    expect(list.openOrderId()).toBe(5);
+  });
+});
+
+describe('OrderList — "Bu müşterinin siparişleri"', () => {
+  // Come from the customers page with "Mükerrerler" on, the chip's ✕ shows every order again — not every duplicate.
+  it('lets go of the customer and every other filter with it', () => {
+    const list = render();
+    list.draft.update((draft) => ({
+      ...draft,
+      customerKey: '+905321112233|ayse yilmaz',
+      duplicatesOnly: true,
+      city: 'Ankara',
+      search: 'nkc',
+    }));
+
+    list.showAllOrders();
+
+    expect(list.draft()).toMatchObject({
+      customerKey: null,
+      duplicatesOnly: null,
+      city: null,
+      search: '',
+    });
+  });
+});
+
+describe('OrderList — the duplicates line', () => {
+  // The line over the list opens what it counts: the orders that may duplicate another, and nothing else that
+  // was filtered before.
+  it('shows the possible duplicates alone', () => {
+    const list = render();
+    list.draft.update((draft) => ({ ...draft, city: 'Ankara', search: 'nkc' }));
+
+    list.showDuplicates();
+
+    expect(list.draft()).toMatchObject({
+      duplicatesOnly: true,
+      status: null,
+      city: null,
+      search: '',
+    });
+  });
+});
+
+const sold = {
+  id: 5,
+  number: 1005,
+  customerName: 'Ayşe Yılmaz',
+  status: 'Open',
+  kind: 'NewSale',
+  channel: 'Whatsapp',
+  customerOrderCount: 1,
+  district: 'Çankaya',
+  city: 'Ankara',
+  lines: [],
+  duplicates: [{ id: 6, number: 1006, kind: 'NewSale', status: 'Open' }],
+} as unknown as TrackedOrderListItemDto;
+
+/** The list on a phone, drawn from its real template with one order that may be a duplicate. */
+async function renderOnPhone(alerts = { count: signal(0), refresh: vi.fn() }) {
+  const page = {
+    items: [sold],
+    pageNumber: 1,
+    totalPages: 1,
+    totalCount: 1,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  } as PaginatedListOfTrackedOrderListItemDto;
+  TestBed.configureTestingModule({
+    providers: [
+      providePrimeNG({}),
+      provideRouter([]),
+      provideTranslocoTesting(),
+      {
+        provide: OrderTrackingService,
+        useValue: {
+          // Answered, not pending: a request left open would keep the fixture from ever settling.
+          getOrderTrackingSetup: () => of({ kinds: [], stages: [], status: {} }),
+          getTurkeyPlaces: () => of([]),
+          getTrackedOrders: () => of(page),
+        },
+      },
+      {
+        provide: OrderArrivals,
+        useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY, soundOn: signal(false) },
+      },
+      { provide: OrderDuplicateAlerts, useValue: alerts },
+      { provide: ToastHelper, useValue: {} },
+      { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
+      { provide: NavigationStore, useValue: { isMobile: signal(true) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(OrderList);
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  await vi.waitFor(async () => {
+    await settle();
+    expect(document.querySelector('app-duplicate-icon')).not.toBeNull();
+  });
+  return {
+    list: fixture.componentInstance as unknown as Internals,
+    icon: document.querySelector<HTMLElement>('app-duplicate-icon')!,
+    settle,
+  };
+}
+
+describe('OrderList — the duplicates line, drawn', () => {
+  beforeAll(() => {
+    Object.defineProperty(document.defaultView, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+  });
+
+  const line = () => document.querySelector<HTMLButtonElement>('[data-testid="duplicates-line"]');
+
+  // Said while there is something to say (the testing translator shows the key, not the number), and gone once the
+  // list already shows it — the line would only repeat the
+  // filter it set.
+  it('is drawn with the count, and not while the list shows those orders', async () => {
+    const alerts = { count: signal(2), refresh: vi.fn() };
+    const { list, settle } = await renderOnPhone(alerts);
+
+    expect(line()?.textContent).toContain('orderTracking.duplicate.count');
+
+    line()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ duplicatesOnly: true, status: null });
+    expect(line()).toBeNull();
+  });
+
+  it('is not drawn when no order may duplicate another', async () => {
+    await renderOnPhone();
+
+    expect(line()).toBeNull();
+  });
+
+  // A list that changed an order asks the count again with it: a dismissal or a cancel takes a pair off at once.
+  it('counts again whenever the list asks again after a change', async () => {
+    const alerts = { count: signal(0), refresh: vi.fn() };
+    const { list } = await renderOnPhone(alerts);
+
+    (list as unknown as { reloadOrders(): void }).reloadOrders();
+
+    expect(alerts.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OrderList — a phone row', () => {
+  // The panels and the popover place themselves with media queries; jsdom has none.
+  beforeAll(() => {
+    Object.defineProperty(document.defaultView, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+  });
+
+  // The row's tap is the order's link stretched under it. The icon is a button, and a button in a link — or a link in a
+  // button — is no control a screen reader can name: it sits beside the link, above it, and a tap on it opens only its
+  // words.
+  it('keeps the duplicate icon out of the row link, and a tap on it opens no order', async () => {
+    const { list, icon, settle } = await renderOnPhone();
+
+    expect(icon.parentElement!.closest('a, button')).toBeNull();
+
+    const link = icon.closest('div.relative')!.querySelector<HTMLAnchorElement>(':scope > a')!;
+    expect(link).not.toBeNull();
+    expect(link.contains(icon)).toBe(false);
+    expect(link.getAttribute('href')).toBe('/order-tracking?order=5');
+
+    const tap = new MouseEvent('click', { bubbles: true, cancelable: true });
+    icon.querySelector('button')!.dispatchEvent(tap);
+    await settle();
+    expect(tap.defaultPrevented).toBe(false);
+    expect(list.openOrderId()).toBeNull();
+
+    link.click();
+    expect(list.openOrderId()).toBe(5);
+  });
+});

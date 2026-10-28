@@ -13,6 +13,7 @@ using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Interceptors;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -967,5 +968,35 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop);
         Assert.Empty(await read.TrackedOrders.ToListAsync());
+    }
+
+    /// <summary>
+    /// A turn re-reads every order ikas lists, changed or not: one it did not change says nothing to the shop's open
+    /// pages, and one that brings a change — a tracking number — says that order changed.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ATurn_SaysOnlyTheOrdersIkasChanged()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("1", Now.AddHours(-2)));
+        store.Orders.Add(WebOrder("2", Now.AddHours(-1)));
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        var changes = new OrderChangesTests.Bus();
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), new OrderChangeInterceptor(changes)))
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+        Assert.Empty(changes.Published);
+
+        store.Orders[0] = WebOrder("1", Now.AddHours(-2), tracking: "TR123", updatedAt: Now);
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), new OrderChangeInterceptor(changes)))
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var shipped = await read.TrackedOrders.SingleAsync(o => o.ExternalOrderNumber == "101");
+        var published = Assert.Single(changes.Published);
+        Assert.Equal(shop.TenantId, published.TenantId);
+        Assert.Equal([shipped.Id], published.Change.OrderIds);
     }
 }

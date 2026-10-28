@@ -53,16 +53,20 @@ internal sealed class CreateTrackedOrderCommandHandler(
         var drafts = await TrackedOrderLineDrafts.BuildAsync(context, request.Lines, [], localizer, cancellationToken);
         if (drafts.IsFailure)
             return Result.Failure<int>(drafts.Error);
+        var noted = await PaymentNotes.CheckAsync(context, localizer, request.PaymentNote, null, cancellationToken);
+        if (noted.IsFailure)
+            return Result.Failure<int>(noted.Error);
 
         var tenantId = currentUser.TenantId!.Value;
         var customer = TrackedOrderFormRules.CustomerOf(request);
         var now = timeProvider.GetUtcNow();
 
+        // The customer's record — found by the phone and folded name, or made with this order.
+        var record = await WhatsAppCustomers.FindOrMakeAsync(context, customer.Name, customer.Phone, cancellationToken);
         // The customer's own WhatsApp purchases, this one included — the sheet's "müşteri sipariş sayısı".
-        var earlier = await CustomerHistory.NewSalesBeforeAsync(
+        var earlier = await CustomerHistory.NewSalesAsync(
             context,
-            TrackedOrder.KeyOf(customer.Name, customer.Phone),
-            null,
+            record.Id == 0 ? null : record.Id,
             cancellationToken
         );
         // A repair is no new purchase: the customer's count is what it was.
@@ -86,8 +90,10 @@ internal sealed class CreateTrackedOrderCommandHandler(
         if (order.IsFailure)
             return Result.Failure<int>(order.Error);
 
+        order.Value.BelongTo(record);
+        record.TakeAddressOf(order.Value);
         context.TrackedOrders.Add(order.Value);
-        await context.SaveChangesAsync(cancellationToken);
+        await WhatsAppCustomers.SaveAsync(context, cancellationToken);
 
         arrivals.Publish(tenantId, new OrderArrival(order.Value.Id, currentUser.UserId));
         return order.Value.Id;

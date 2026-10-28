@@ -29,18 +29,30 @@ internal sealed class ResendTrackedOrderCommandHandler(
             return Result.Failure<int>(refused.Error);
         if (await ResentAsync(source.Id, cancellationToken))
             return Result.Failure<int>(OrderTrackingErrors.AlreadyResent);
+        // The customer becomes a WhatsApp record below, and no record stands without a number.
+        if (TrackedOrderFormRules.PhoneOf(source.Phone) is null)
+            return Result.Failure<int>(OrderTrackingErrors.PhoneMissing);
 
-        // Sent again is no new purchase: the customer's count is what it was.
-        var count = await CustomerHistory.NewSalesBeforeAsync(context, source.CustomerKey, null, cancellationToken);
+        // The customer's record — a returned web order's customer becomes a WhatsApp customer here, as the shop starts
+        // talking to them on WhatsApp. Sent again is no new purchase: the customer's count is what it was.
+        var record = await WhatsAppCustomers.FindOrMakeAsync(
+            context,
+            source.CustomerName,
+            source.Phone,
+            cancellationToken
+        );
+        var count = await CustomerHistory.NewSalesAsync(context, record.Id == 0 ? null : record.Id, cancellationToken);
         var number = await TrackedOrderNumbering.ReserveAsync(context, source.TenantId, 1, cancellationToken);
         var copy = TrackedOrder.ResendOf(source, number, count, timeProvider.GetUtcNow());
         if (copy.IsFailure)
             return Result.Failure<int>(copy.Error);
 
+        copy.Value.BelongTo(record);
+        record.TakeAddressOf(copy.Value);
         context.TrackedOrders.Add(copy.Value);
         try
         {
-            await context.SaveChangesAsync(cancellationToken);
+            await WhatsAppCustomers.SaveAsync(context, cancellationToken);
         }
         catch (DbUpdateException)
         {

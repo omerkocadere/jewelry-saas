@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthManager, ImpersonationManager } from '@core/auth';
 import { injectT } from '@core/i18n';
+import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore, SubscriptionStore, TransferAlertsStore } from '@core/state';
 import { injectModalHistory } from '@core/ui';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
@@ -149,6 +150,8 @@ export class AppShell {
   protected readonly t = injectT();
   /** Drives the Transfers menu badge (pending approvals awaiting this user). */
   protected readonly transferAlerts = inject(TransferAlertsStore);
+  /** Drives the Siparişler menu badge (orders that may duplicate another). */
+  private readonly duplicateAlerts = inject(OrderDuplicateAlerts);
 
   private readonly sessionStore = inject(SessionStore);
   private readonly subscriptionStore = inject(SubscriptionStore);
@@ -360,6 +363,14 @@ export class AppShell {
       badges['/my-vault/transfers'] = {
         count: pendingVaultTransfers,
         ariaLabel: this.t('nav.vaultTransfersPendingAria', { count: pendingVaultTransfers }),
+      };
+    }
+
+    const duplicates = this.duplicateAlerts.count();
+    if (duplicates) {
+      badges['/order-tracking'] = {
+        count: duplicates,
+        ariaLabel: this.t('nav.orderDuplicatesAria', { count: duplicates }),
       };
     }
 

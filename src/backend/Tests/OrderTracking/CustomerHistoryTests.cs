@@ -5,6 +5,8 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -138,24 +140,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
 
         await using var read = fixture.CreateContext(shop);
-        Assert.Equal(
-            1,
-            await CustomerHistory.ReturnsAsync(
-                read,
-                TrackedOrder.KeyOf("Halil Çetintaş", "+905321112233"),
-                second,
-                CancellationToken.None
-            )
-        );
-        Assert.Equal(
-            0,
-            await CustomerHistory.ReturnsAsync(
-                read,
-                TrackedOrder.KeyOf("Halil Çetintaş", "+905321112233"),
-                first,
-                CancellationToken.None
-            )
-        );
+        var halil = await read.WhatsAppCustomers.SingleAsync();
+        Assert.Equal(1, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, second, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, first, CancellationToken.None));
     }
 
     /// <summary>
@@ -259,12 +246,14 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             var order = await db.TrackedOrders.SingleAsync(o => o.Id == first);
             order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now);
             await db.SaveChangesAsync();
-            await db.TrackedOrders.ExecuteUpdateAsync(o => o.SetProperty(x => x.CustomerKey, ""));
+            await db.TrackedOrders.ExecuteUpdateAsync(o =>
+                o.SetProperty(x => x.CustomerKey, "").SetProperty(x => x.CustomerId, (int?)null)
+            );
         }
 
         await using var read = fixture.CreateContext(shop);
-        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, "", null, CancellationToken.None));
-        Assert.Equal(0, await CustomerHistory.NewSalesBeforeAsync(read, "", null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, null, "", null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.NewSalesAsync(read, null, CancellationToken.None));
     }
 
     /// <summary>
@@ -324,5 +313,174 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         Assert.Equal(0, history.Value.OrderCount);
         // The key the list narrows to, so the warning can open those orders.
         Assert.Equal(await read.TrackedOrders.Select(o => o.CustomerKey).SingleAsync(), history.Value.CustomerKey);
+        // A web return with no WhatsApp record: warned of all the same, with no customer to open.
+        Assert.Null(history.Value.CustomerId);
     }
+
+    /// <summary>
+    /// The edit form asks about the order's own customer: their orders are all of them, the edited one included — as the
+    /// customer's drawer counts them — but its own return is no warning about them; the answer names the record and its
+    /// note.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheEditFormsLookup_CountsTheEditedOrder_ButNotItsOwnReturn()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        await using (var db = fixture.CreateContext(shop))
+        {
+            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).RecordShipment(
+                new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
+                Now
+            );
+            (await db.WhatsAppCustomers.SingleAsync()).SetNote("Havale ister");
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var history = (
+            await new GetCustomerHistoryQueryHandler(read).Handle(
+                new GetCustomerHistoryQuery("Halil Çetintaş", "0532 111 22 33", second),
+                CancellationToken.None
+            )
+        ).Value;
+
+        Assert.Equal((2, 0), (history.OrderCount, history.ReturnCount));
+        Assert.Equal((await read.WhatsAppCustomers.SingleAsync()).Id, history.CustomerId);
+        Assert.Equal("Havale ister", history.Note);
+        Assert.NotEqual(0, first);
+    }
+
+    /// <summary>
+    /// The order drawer's warning reads "N sipariş / M iade": all the customer's purchases, this one included, and the
+    /// returns of their other orders.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheOrderDrawer_CountsTheCustomersSales_AndOtherReturns()
+    {
+        var shop = await ShopAsync();
+        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        await using (var db = fixture.CreateContext(shop))
+        {
+            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).RecordShipment(
+                new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
+                Now
+            );
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var detail = (
+            await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrderQuery(first),
+                CancellationToken.None
+            )
+        ).Value;
+
+        Assert.Equal((3, 1), (detail.CustomerSales, detail.CustomerReturnCount));
+    }
+
+    /// <summary>
+    /// Every order names its customer to open: a WhatsApp order its own record, a web order the record of the same phone
+    /// and name, a web order of no record none.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task EveryListedOrder_NamesTheCustomerToOpen()
+    {
+        var shop = await ShopAsync();
+        var whatsApp = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22");
+        await using (var db = fixture.CreateContext(shop))
+        {
+            db.TrackedOrders.Add(Web(501, "ikas-1", "AYŞE YILMAZ", "+905320001122"));
+            db.TrackedOrders.Add(Web(502, "ikas-2", "Başka Biri", "+905320001199"));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var record = (await read.WhatsAppCustomers.SingleAsync()).Id;
+        var items = (
+            await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrdersQuery { Statuses = [TrackedOrderStatus.Open] },
+                CancellationToken.None
+            )
+        ).Value.Items.ToDictionary(o => o.Number);
+
+        Assert.Equal(record, items.Values.Single(o => o.Id == whatsApp).CustomerId);
+        Assert.Equal(record, items[501].CustomerId);
+        Assert.Null(items[502].CustomerId);
+    }
+
+    /// <summary>
+    /// A web order cancelled in the panel keeps the web shop's count of the customer's orders: it has no WhatsApp record
+    /// whose orders the panel would count again.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AWebOrderCancelledInThePanel_KeepsTheWebShopsCount()
+    {
+        var shop = await ShopAsync();
+        int id;
+        await using (var db = fixture.CreateContext(shop))
+        {
+            var web = Web(503, "ikas-3", "Ayşe Yılmaz", "+905320001122", customerOrderCount: 7);
+            db.TrackedOrders.Add(web);
+            await db.SaveChangesAsync();
+            id = web.Id;
+        }
+
+        await using (var write = fixture.CreateContext(shop))
+        {
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(id),
+                CancellationToken.None
+            );
+            Assert.True(cancelled.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
+        Assert.Equal((TrackedOrderStatus.Cancelled, 7), (order.Status, order.CustomerOrderCount));
+    }
+
+    private static TrackedOrder Web(
+        int number,
+        string externalId,
+        string name,
+        string phone,
+        int customerOrderCount = 1
+    ) =>
+        TrackedOrder.Import(
+            number,
+            new ChannelOrder(
+                externalId,
+                number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Now,
+                new OrderCustomer(name, phone, "İstanbul", "Avcılar", "Merkez mah."),
+                [
+                    new OrderLineDraft(
+                        null,
+                        "p-1",
+                        "Harf Kolye",
+                        null,
+                        1,
+                        1000m,
+                        new LineAttributes("A"),
+                        ExternalLineId: "l-" + number
+                    ),
+                ],
+                0m,
+                1000m,
+                OrderPaymentMethod.CashOnDelivery,
+                null,
+                null,
+                customerOrderCount,
+                TrackedOrderStatus.Open,
+                new OrderShipment(null, null, null, null, null),
+                null,
+                null
+            ),
+            Now
+        );
 }

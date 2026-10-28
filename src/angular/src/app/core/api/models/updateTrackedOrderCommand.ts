@@ -12,6 +12,8 @@ import type { TrackedOrderLineRequest } from './trackedOrderLineRequest';
 
 export interface UpdateTrackedOrderCommand {
   id: number;
+  /** @nullable */
+  orderedAt?: string | null;
   customerName: string;
   phone: string;
   city: string;
@@ -30,5 +32,8 @@ export interface UpdateTrackedOrderCommand {
   specialShipDate?: string | null;
   isUrgent: boolean;
   lines: TrackedOrderLineRequest[];
+  /** @nullable */
+  total?: number | null;
+  markUpdated: boolean;
   customerChange?: null | CustomerChange;
 }

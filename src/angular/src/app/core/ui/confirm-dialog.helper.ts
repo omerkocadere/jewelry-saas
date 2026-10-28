@@ -1,6 +1,6 @@
 import { computed, inject, signal, Service } from '@angular/core';
 import { LanguageManager, injectT } from '@core/i18n';
-import { Observable, finalize, take } from 'rxjs';
+import { Observable, finalize, of, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
 import { ButtonSeverity } from 'primeng/types/button';
 import type { AlertSeverity } from '@core/constants';
@@ -16,8 +16,9 @@ interface ConfirmationConfig {
   acceptSeverity: ButtonSeverity;
   // Required: reject button
   rejectLabel: string;
-  // Required: feedback & action
-  successMessage: string;
+  // Required: action; the toast only when there is one to say
+  /** Toasted when the operation succeeds; none for a question whose caller says what came of it ({@link ConfirmDialogHelper.ask}). */
+  successMessage?: string;
   /** Handed what was typed into the reason box — `null` when there is none, or it was left empty. */
   operation: (reason: string | null) => Observable<unknown>;
   // Optional: overrides
@@ -52,6 +53,8 @@ interface ConfirmActionOptions {
   confirmPhrase?: string;
   /** Override the default success toast message. */
   successMessage?: string;
+  /** Override the accept button's label — naming what goes ("Müşteriyi sil"). */
+  acceptLabel?: string;
 }
 
 /** Options for {@link ConfirmDialogHelper.confirmAction}. Text is required — a fully custom
@@ -72,6 +75,13 @@ interface ConfirmCustomOptions {
    * moved before it asked — a select button — and has to go back.
    */
   onDismiss?: () => void;
+}
+
+/** Options for {@link ConfirmDialogHelper.ask}: a question, with nothing behind it to send. */
+interface ConfirmAskOptions {
+  header: string;
+  message: string;
+  acceptLabel?: string;
 }
 
 /** Options for {@link ConfirmDialogHelper.confirmCancel}: the words are the caller's, the look is not. */
@@ -195,6 +205,28 @@ export class ConfirmDialogHelper {
     });
   }
 
+  /**
+   * A question with nothing behind it to send: true on accept, false however it is closed otherwise, and no toast. For
+   * a form that sends its save itself — through `submitToApi`, so a refusal lands on its fields — and needs only the
+   * user's yes first.
+   */
+  ask(options: ConfirmAskOptions): Promise<boolean> {
+    return new Promise((resolve) =>
+      this.showDialog({
+        header: options.header,
+        message: options.message,
+        severity: 'warn',
+        acceptLabel: options.acceptLabel ?? this.#t('common.confirm'),
+        acceptIcon: 'pi pi-check',
+        acceptSeverity: 'primary',
+        rejectLabel: this.#t('common.cancel'),
+        operation: () => of(null),
+        onSuccess: () => resolve(true),
+        onDismiss: () => resolve(false),
+      }),
+    );
+  }
+
   // ============ DIALOG EVENT HANDLERS ============
 
   /** Called when user clicks the accept button. */
@@ -222,7 +254,8 @@ export class ConfirmDialogHelper {
           this.#visible.set(false);
           this.#confirmPhraseInput.set('');
           this.#reasonInput.set('');
-          this.toastHelper.success(currentConfig.successMessage, currentConfig.messageHeader);
+          if (currentConfig.successMessage)
+            this.toastHelper.success(currentConfig.successMessage, currentConfig.messageHeader);
           currentConfig.onSuccess?.();
         },
         error: () => {
@@ -281,7 +314,7 @@ export class ConfirmDialogHelper {
       header: options?.header ?? this.#t(`confirm.${kind}Title`),
       message: options?.message ?? this.#t(`confirm.${kind}Message`),
       severity: 'error',
-      acceptLabel: this.#t(`confirm.${kind}Button`),
+      acceptLabel: options?.acceptLabel ?? this.#t(`confirm.${kind}Button`),
       acceptIcon,
       acceptSeverity: 'danger',
       rejectLabel: this.#t('common.cancel'),

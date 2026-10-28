@@ -20,10 +20,6 @@ internal sealed record ListOrderData(WireOrderPage? ListOrder);
 
 internal sealed record DownloadInvoiceData(string? DownloadOrderInvoice);
 
-internal sealed record AuthorizedAppData(WireAuthorizedApp? GetAuthorizedApp);
-
-internal sealed record WireAuthorizedApp(string? Id);
-
 internal sealed record AddOrderInvoiceData(WireOrderId? AddOrderInvoice);
 
 internal sealed record WireOrderId(string? Id);

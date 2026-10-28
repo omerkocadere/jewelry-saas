@@ -9,13 +9,12 @@ import type { OrderLinkDto } from './orderLinkDto';
 import type { TrackedOrderCallDto } from './trackedOrderCallDto';
 import type { TrackedOrderEventDto } from './trackedOrderEventDto';
 import type { TrackedOrderListItemDto } from './trackedOrderListItemDto';
+import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export interface TrackedOrderDetailDto {
   order: TrackedOrderListItemDto;
   isManual: boolean;
   addressLine: string;
-  /** @nullable */
-  giftNote: string | null;
   /** @nullable */
   customerNote: string | null;
   shippingFee: number;
@@ -29,12 +28,19 @@ export interface TrackedOrderDetailDto {
   returnedAt: string | null;
   /** @nullable */
   cancelledAt: string | null;
+  channelStatus: null | TrackedOrderStatus;
+  /** @nullable */
+  duplicateDismissedAt: string | null;
   calls: TrackedOrderCallDto[];
   events: TrackedOrderEventDto[];
   customerReturnCount: number;
+  customerSales: number;
   customerOtherOrders: number;
+  /** @nullable */
+  customerShopNote: string | null;
   source: null | OrderLinkDto;
   copies: OrderLinkDto[];
   canResend: boolean;
   canRepair: boolean;
+  canDelete: boolean;
 }

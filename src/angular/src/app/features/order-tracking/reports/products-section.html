@@ -1,0 +1,126 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">
+    {{ t('orderTracking.reports.section.products') }}
+  </h2>
+
+  @if (hasPieces()) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <app-chart-card [config]="kindsConfig()" />
+      <app-chart-card [config]="fulfilmentConfig()" />
+      @if (hasPlating()) {
+        <app-chart-card [config]="platingConfig()">
+          @if (unplated() > 0) {
+            <p class="text-muted-color m-0 px-5 pb-4 text-sm">
+              {{ t('orderTracking.reports.unplated', { count: unplated() }) }}
+            </p>
+          }
+        </app-chart-card>
+      } @else {
+        <app-empty-state framed [message]="t('orderTracking.reports.empty.plating')" />
+      }
+    </div>
+
+    <app-chart-card [config]="groupsConfig()" />
+
+    <div class="flex flex-col gap-2">
+      <h3 class="text-color text-base font-semibold">
+        {{ t('orderTracking.reports.products.title') }}
+      </h3>
+
+      <!-- A row per product at every width. On a phone the figures stack under the name rather than running off
+           to the right: the pieces and the ciro are what the table is for. -->
+      <p-table [value]="shownProducts()" size="small">
+        <ng-template #header>
+          @if (isMobile()) {
+            <tr>
+              <th scope="col">{{ t('orderTracking.reports.col.product') }}</th>
+              <th scope="col" class="text-right">{{ t('orderTracking.reports.col.pieces') }}</th>
+            </tr>
+          } @else {
+            <tr>
+              <th scope="col">{{ t('orderTracking.reports.col.product') }}</th>
+              <th scope="col">{{ t('orderTracking.reports.col.kind') }}</th>
+              <th scope="col" class="text-right">{{ t('orderTracking.reports.col.pieces') }}</th>
+              <th scope="col" class="text-right">{{ t('orderTracking.reports.col.revenue') }}</th>
+              <th scope="col" class="text-right">{{ t('orderTracking.reports.col.share') }}</th>
+              <th scope="col" class="text-right">{{ t('orderTracking.reports.col.lost') }}</th>
+            </tr>
+          }
+        </ng-template>
+        <ng-template #body let-product>
+          <tr>
+            <td>
+              <div class="flex items-center gap-2">
+                @if (product.imageUrl) {
+                  <img
+                    [src]="product.imageUrl"
+                    alt=""
+                    class="h-10 w-10 shrink-0 rounded object-cover"
+                    loading="lazy"
+                  />
+                } @else {
+                  <span class="bg-emphasis h-10 w-10 shrink-0 rounded" aria-hidden="true"></span>
+                }
+                <div class="min-w-0">
+                  <span class="font-medium">{{ product.name }}</span>
+                  @if (isMobile()) {
+                    <div class="text-muted-color flex flex-wrap gap-x-2 text-sm tabular-nums">
+                      <span>{{ product.kind ?? '—' }}</span>
+                      <span>{{
+                        product.revenue | currency: 'TRY' : 'symbol-narrow' : '1.0-0'
+                      }}</span>
+                      @if (product.share !== null) {
+                        <span>{{ product.share / 100 | percent: '1.0-1' }}</span>
+                      }
+                      @if (product.cancelledOrReturned > 0) {
+                        <span>{{
+                          t('orderTracking.reports.lostCount', {
+                            count: product.cancelledOrReturned,
+                          })
+                        }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </td>
+            @if (isMobile()) {
+              <td class="text-right align-top font-semibold tabular-nums">
+                {{ product.pieces | number }}
+              </td>
+            } @else {
+              <td>{{ product.kind ?? '—' }}</td>
+              <td class="text-right tabular-nums">{{ product.pieces | number }}</td>
+              <td class="text-right tabular-nums">
+                {{ product.revenue | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}
+              </td>
+              <td class="text-right tabular-nums">
+                {{ product.share === null ? '—' : (product.share / 100 | percent: '1.0-1') }}
+              </td>
+              <td class="text-right tabular-nums">{{ product.cancelledOrReturned | number }}</td>
+            }
+          </tr>
+        </ng-template>
+      </p-table>
+
+      @if (products().length > top) {
+        <button
+          pButton
+          type="button"
+          [text]="true"
+          size="small"
+          class="self-start"
+          (click)="showAll.set(!showAll())"
+        >
+          {{
+            showAll()
+              ? t('orderTracking.reports.showLess')
+              : t('orderTracking.reports.showAll', { count: products().length })
+          }}
+        </button>
+      }
+    </div>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.empty.period')" />
+  }
+</section>

@@ -44,12 +44,14 @@
           }
         </a>
       }
+      <!-- In a tab of its own: the list stays behind it as it was left, filters and all (Ünal Bey). -->
       <a
         pButton
         severity="success"
         [text]="mobile"
         [iconOnly]="mobile"
         routerLink="/order-tracking/new"
+        target="_blank"
         [attr.aria-label]="t('orderTracking.list.new')"
       >
         <i class="pi pi-plus" aria-hidden="true"></i>
@@ -289,6 +291,16 @@
         [showClear]="true"
         fluid
       />
+      <p-select
+        [formField]="filterForm.paymentNote"
+        [options]="paymentNoteOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.paymentNote')"
+        [ariaLabel]="t('orderTracking.field.paymentNote')"
+        [showClear]="true"
+        fluid
+      />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
            where "Ordu" or "Adana" would answer for every name that holds it.
            Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's
@@ -344,24 +356,55 @@
         />
         <label for="ot-updated">{{ t('orderTracking.list.updatedOnly') }}</label>
       </div>
+      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the shop's
+           own number of days. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.duplicatesOnly().value() === true"
+          (ngModelChange)="setDuplicatesOnly($event)"
+          inputId="ot-duplicates"
+        />
+        <label for="ot-duplicates">{{ t('orderTracking.duplicate.filter') }}</label>
+        @if (duplicateWindowDays(); as days) {
+          <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
+        }
+      </div>
     </div>
   </app-filter-panel>
 
-  <!-- One customer's orders, said under the panel and let go of with one tap. -->
-  @if (filterForm.customerKey().value()) {
-    <div class="-mt-2 px-1">
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="info"
-        [outlined]="true"
-        (click)="showCustomer(null)"
-      >
-        <i class="pi pi-user" aria-hidden="true"></i>
-        <span>{{ t('orderTracking.list.customerFilter') }}</span>
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
+  <!-- The lines under the panel — folded or not — side by side, wrapping on a phone: the orders that may be one purchase
+       taken twice, shown with one tap (counted over the whole shop, so it stays while other filters narrow the list),
+       and one customer's orders, let go of with one tap. -->
+  @if (duplicateCount() || filterForm.customerKey().value()) {
+    <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
+      @if (duplicateCount(); as count) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="warn"
+          [outlined]="true"
+          data-testid="duplicates-line"
+          (click)="showDuplicates()"
+        >
+          <i class="pi pi-clone" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
+        </button>
+      }
+      @if (filterForm.customerKey().value()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="info"
+          [outlined]="true"
+          (click)="showAllOrders()"
+        >
+          <i class="pi pi-user" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.list.customerFilter') }}</span>
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      }
     </div>
   }
 
@@ -441,6 +484,10 @@
   <ng-template #orderHead let-order>
     <span class="flex min-w-0 items-baseline gap-2">
       <span class="text-muted-color shrink-0 text-sm tabular-nums">#{{ order.number }}</span>
+      @if (order.duplicates.length) {
+        <!-- Above the row's stretched link, so its tap opens the words and never the order. -->
+        <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
+      }
       <span class="truncate font-medium">{{ order.customerName }}</span>
       @if (order.isUrgent) {
         <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
@@ -474,8 +521,33 @@
           severity="info"
         />
       }
+      <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
       <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
     </span>
+    <ng-container
+      [ngTemplateOutlet]="orderNotes"
+      [ngTemplateOutletContext]="{ $implicit: order }"
+    />
+  </ng-template>
+
+  <!-- The order's notes, seen without opening it: the gift note, for the card in the parcel, then each line of the
+       shop's order note ("Kargo öncesi görsel atılacak", "Görseldeki gibi aynı olacak"). One line each here, the whole
+       of it on hover and in the drawer. -->
+  <ng-template #orderNotes let-order>
+    @if (order.giftNote) {
+      <span class="flex min-w-0 items-center gap-1.5 text-sm" [title]="order.giftNote">
+        <i class="pi pi-gift text-muted-color shrink-0" aria-hidden="true"></i>
+        <span class="sr-only">{{ t('orderTracking.field.giftNote') }}:</span>
+        <span class="truncate">{{ order.giftNote }}</span>
+      </span>
+    }
+    @for (note of noteLines(order.note); track $index) {
+      <span class="flex min-w-0 items-center gap-1.5 text-sm" [title]="note">
+        <i class="pi pi-comment text-muted-color shrink-0" aria-hidden="true"></i>
+        <span class="sr-only">{{ t('orderTracking.field.note') }}:</span>
+        <span class="truncate">{{ note }}</span>
+      </span>
+    }
   </ng-template>
 
   <!-- A piece on the phone: its picture, name, letters and stage. -->
@@ -485,6 +557,9 @@
       <span class="truncate">{{ pieceName(line) }}</span>
       @if (line.personalization) {
         <span class="truncate font-semibold">{{ line.personalization }}</span>
+      }
+      @if (line.fontByImage) {
+        <span class="text-accent-info font-medium">{{ t('orderTracking.field.fontByImage') }}</span>
       }
       <ng-container
         [ngTemplateOutlet]="pieceStage"
@@ -510,14 +585,18 @@
         }
       </span>
     }
-    @if (line.markedUpdatedAt) {
-      <!-- "Güncellendi": the piece changed after the order was taken — the workshop checks it again. -->
-      <span class="inline-flex items-center gap-1.5 self-start">
-        <p-tag [value]="t('orderTracking.field.markUpdated')" severity="info" icon="pi pi-pencil" />
-        <span class="text-muted-color text-sm tabular-nums">{{
-          line.markedUpdatedAt | date: 'dd.MM'
-        }}</span>
-      </span>
+  </ng-template>
+
+  <!-- "Güncellendi": the order changed after it was taken — once, on the order, as the drawer shows it. -->
+  <ng-template #marked let-order>
+    @if (order.markedUpdatedAt) {
+      <p-tag
+        [value]="
+          t('orderTracking.detail.markedOn', { date: (order.markedUpdatedAt | date: 'dd.MM') })
+        "
+        severity="info"
+        icon="pi pi-pencil"
+      />
     }
   </ng-template>
 
@@ -572,21 +651,28 @@
                 }
               </div>
             } @else {
-              <a
-                [href]="orderLink(order.id)"
-                (click)="openOrder($event, order.id)"
-                class="hover:bg-emphasis flex w-full flex-col gap-2 px-3 py-2.5 text-left"
-              >
+              <!-- The row's tap is the order's link stretched under it, not one around it: the duplicate icon in the head
+                   is a button of its own, and sits above. Picking ("Seç") draws the branch above, with no link. -->
+              <div class="hover:bg-emphasis relative flex w-full flex-col gap-2 px-3 py-2.5">
+                <a
+                  [href]="orderLink(order.id)"
+                  (click)="openOrder($event, order.id)"
+                  class="focus-visible:ring-primary-500 absolute inset-0 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                >
+                  <span class="sr-only">#{{ order.number }} {{ t('common.viewDetails') }}</span>
+                </a>
                 <ng-container
                   [ngTemplateOutlet]="orderHead"
                   [ngTemplateOutletContext]="{ $implicit: order }"
                 />
                 @for (line of order.lines; track line.id) {
+                  <!-- Its edge: the piece the search chose, else a piece whose letters follow the picture. -->
                   <span
                     class="flex min-w-0 items-start gap-3"
-                    [class.border-s-4]="line.isMatch"
+                    [class.border-s-4]="line.isMatch || line.fontByImage"
                     [class.border-primary]="line.isMatch"
-                    [class.ps-2]="line.isMatch"
+                    [class.border-accent-info]="!line.isMatch && line.fontByImage"
+                    [class.ps-2]="line.isMatch || line.fontByImage"
                   >
                     <ng-container
                       [ngTemplateOutlet]="pieceBody"
@@ -594,7 +680,7 @@
                     />
                   </span>
                 }
-              </a>
+              </div>
             }
           </li>
         }
@@ -666,21 +752,32 @@
         <ng-template #body let-row let-rowgroup="rowgroup" let-rowspan="rowspan">
           @let order = row.order;
           @let line = row.line;
-          <tr class="cursor-pointer" (click)="openOrderId.set(order.id)">
-            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. -->
-            <td (click)="$event.stopPropagation()">
+          <tr class="cursor-pointer" (click)="openRow($event, order.id)">
+            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. A piece whose letters
+                 follow the picture ("Görsele göre punta") is striped at its edge, as the inventory list marks a row. -->
+            <td
+              class="border-l-4"
+              [class.border-l-accent-info]="line.fontByImage"
+              [class.border-l-transparent]="!line.fontByImage"
+              (click)="$event.stopPropagation()"
+            >
               <p-table-checkbox [value]="row" [ariaLabel]="pieceName(line)" />
             </td>
             @if (rowgroup) {
               <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap">
-                <a
-                  [href]="orderLink(order.id)"
-                  class="font-medium tabular-nums"
-                  (click)="openOrder($event, order.id)"
-                >
-                  #{{ order.number }}
-                  <span class="sr-only">{{ t('common.viewDetails') }}</span>
-                </a>
+                <span class="inline-flex items-center gap-1">
+                  <a
+                    [href]="orderLink(order.id)"
+                    class="font-medium tabular-nums"
+                    (click)="openOrder($event, order.id)"
+                  >
+                    #{{ order.number }}
+                    <span class="sr-only">{{ t('common.viewDetails') }}</span>
+                  </a>
+                  @if (order.duplicates.length) {
+                    <app-duplicate-icon [duplicates]="order.duplicates" />
+                  }
+                </span>
                 @if (order.externalOrderNumber) {
                   <div class="text-muted-color text-sm">
                     {{ t('orderTracking.channel.Web') }} {{ order.externalOrderNumber }}
@@ -688,6 +785,14 @@
                 } @else {
                   <div class="text-muted-color text-sm">
                     {{ t('orderTracking.channel.' + order.channel) }}
+                  </div>
+                }
+                @if (order.markedUpdatedAt) {
+                  <div class="mt-1">
+                    <ng-container
+                      [ngTemplateOutlet]="marked"
+                      [ngTemplateOutletContext]="{ $implicit: order }"
+                    />
                   </div>
                 }
               </td>
@@ -707,7 +812,19 @@
               <td [attr.rowspan]="rowspan" class="align-top">
                 <div class="w-56">
                   <div class="flex items-center gap-1.5">
-                    <span class="truncate font-medium">{{ order.customerName }}</span>
+                    <!-- The customer's drawer — their note and orders — the row does not open. A web customer with
+                         no WhatsApp record has none. -->
+                    @if (order.customerId) {
+                      <button
+                        type="button"
+                        class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
+                        (click)="openCustomer(order.customerId, $event)"
+                      >
+                        {{ order.customerName }}
+                      </button>
+                    } @else {
+                      <span class="truncate font-medium">{{ order.customerName }}</span>
+                    }
                     @if (order.isUrgent) {
                       <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
                       <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
@@ -720,24 +837,12 @@
                       <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
                     }
                     @if (order.customerOrderCount > 1) {
-                      <!-- The customer's other orders: the list narrows to them, the row does not open. -->
-                      <button
-                        type="button"
-                        class="cursor-pointer"
-                        [attr.aria-label]="
-                          t('orderTracking.list.orderCountHint', {
-                            count: order.customerOrderCount,
-                          })
+                      <p-tag
+                        [value]="
+                          t('orderTracking.list.orderCount', { count: order.customerOrderCount })
                         "
-                        (click)="showCustomer(order.customerKey, $event)"
-                      >
-                        <p-tag
-                          [value]="
-                            t('orderTracking.list.orderCount', { count: order.customerOrderCount })
-                          "
-                          severity="info"
-                        />
-                      </button>
+                        severity="info"
+                      />
                     }
                   </div>
                   <!-- The place, then the phone on a line of its own: the parcel's state needs the width. -->
@@ -758,6 +863,14 @@
                 <div class="mt-1 text-sm">
                   <ng-container
                     [ngTemplateOutlet]="delay"
+                    [ngTemplateOutletContext]="{ $implicit: order }"
+                  />
+                </div>
+                <!-- The order's notes under the parcel: the gift note rides in it as a card, and the order note says what
+                     to do before it leaves. The customer cell keeps to who and where. -->
+                <div class="mt-1 max-w-64">
+                  <ng-container
+                    [ngTemplateOutlet]="orderNotes"
                     [ngTemplateOutletContext]="{ $implicit: order }"
                   />
                 </div>
@@ -782,6 +895,11 @@
                   <div class="text-muted-color truncate text-sm">
                     {{ attributesOf(line) }}
                   </div>
+                  @if (line.fontByImage) {
+                    <div class="text-accent-info text-sm font-medium">
+                      {{ t('orderTracking.field.fontByImage') }}
+                    </div>
+                  }
                 </div>
               </div>
             </td>
@@ -886,5 +1004,13 @@
   [stages]="stages()"
   [noteChoices]="noteChoices()"
   (changed)="onOrderSaved()"
-  (customerPicked)="showCustomer($event)"
+  (customerOpened)="onCustomerOpened($event)"
+/>
+
+<!-- A customer's drawer; an order tapped in it opens over it, and closing that order shows it again. -->
+<app-customer-drawer
+  [(customerId)]="openCustomerId"
+  (orderOpened)="onCustomerOrderOpened($event)"
+  (listRequested)="showCustomer($event)"
+  (changed)="reloadOrders()"
 />

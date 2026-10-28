@@ -14,6 +14,15 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// <summary>One choice's length: a plating's name or a short note, never a paragraph.</summary>
     public const int ChoiceMaxLength = 200;
 
+    /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate — what a new shop starts with.</summary>
+    public const int DefaultDuplicateWindowDays = 10;
+
+    /// <summary>The shortest duplicate window the owner can set: a day.</summary>
+    public const int DuplicateWindowMin = 1;
+
+    /// <summary>The longest: two months — past it, an earlier order is a repeat purchase, not a double entry.</summary>
+    public const int DuplicateWindowMax = 60;
+
     public int TenantId { get; set; }
 
     /// <summary>Web orders placed before this are not brought into the panel — the shop's history stays in the web shop.</summary>
@@ -58,18 +67,29 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// <summary>Order notes the shop writes again and again — "Kargo öncesi görsel atılacak".</summary>
     public List<string> OrderNoteChoices { get; private set; } = [];
 
+    /// <summary>
+    /// How many days apart two orders of one customer can be and still be offered as a possible duplicate, between
+    /// <see cref="DuplicateWindowMin"/> and <see cref="DuplicateWindowMax"/>.
+    /// </summary>
+    public int DuplicateWindowDays { get; private set; } = DefaultDuplicateWindowDays;
+
     private OrderTrackingSettings() { }
 
-    /// <summary>The shop's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order.</summary>
+    /// <summary>
+    /// The shop's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the
+    /// duplicate window, kept as given (the command's validator holds it to its range).
+    /// </summary>
     public void SetChoices(
         IEnumerable<string> plating,
         IEnumerable<string> paymentNotes,
-        IEnumerable<string> orderNotes
+        IEnumerable<string> orderNotes,
+        int duplicateWindowDays
     )
     {
         PlatingChoices = Tidy(plating);
         PaymentNoteChoices = Tidy(paymentNotes);
         OrderNoteChoices = Tidy(orderNotes);
+        DuplicateWindowDays = duplicateWindowDays;
     }
 
     private static List<string> Tidy(IEnumerable<string> choices) =>

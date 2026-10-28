@@ -132,6 +132,12 @@ export interface SingleSeriesConfig {
   /** Defaults to `line`. */
   type?: 'line' | 'bar' | 'donut';
   data: ChartDataPoint[];
+  /**
+   * Lays a `bar` chart's bars sideways, their names down the left — for a ranking of named things (provinces,
+   * product groups) whose names would not fit, or would turn on their side, under upright columns on a phone.
+   * The value axis is then the bottom one, so the number formatting moves there with it.
+   */
+  horizontal?: boolean;
 }
 
 /**
@@ -934,7 +940,25 @@ export class ChartCard {
               typeof val === 'number' ? `${formatNumber(val, this.locale, '1.1-1')}%` : '',
           },
         }
-      : {
+      : cfg.horizontal && type === 'bar'
+        ? {
+            ...base,
+            series: [{ name: cfg.title, data: cfg.data.map((d) => d.value) }],
+            plotOptions: { ...base.plotOptions, bar: { ...base.plotOptions?.bar, horizontal: true } },
+            // Sideways, the categories run down the y axis and the values along the x axis: the formatter
+            // goes with the values, and the names keep their own text.
+            xaxis: {
+              categories: cfg.data.map((d) => d.label),
+              axisBorder: axisLine,
+              axisTicks: axisLine,
+              // Four steps: the bars carry their own figures, and a phone ran "0 100 200 300 400 500" into one word.
+              tickAmount: 4,
+              labels: { formatter: (value: string) => this.format(Number(value)) },
+            },
+            yaxis: {},
+            dataLabels: { formatter: (val) => (typeof val === 'number' ? this.format(val) : '') },
+          }
+        : {
           ...base,
           series: [{ name: cfg.title, data: cfg.data.map((d) => d.value) }],
           xaxis: {

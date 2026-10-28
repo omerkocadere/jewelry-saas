@@ -23,10 +23,14 @@ public static class OrderTrackingErrors
         "The line was not found on this order."
     );
 
-    /// <summary>A web order's customer, lines and parcel are the web shop's — they are changed there.</summary>
+    /// <summary>
+    /// What only a WhatsApp order has, asked of a web order: being deleted (the next sync would bring it back), its
+    /// customer record set right, or its gift note changed with the shop's terms rather than in the "Güncelle" form,
+    /// which marks the order.
+    /// </summary>
     public static readonly Error ChannelOwned = Error.Conflict(
         "OrderTracking.Order.ChannelOwned",
-        "This order came from the web shop; change it there."
+        "A web order is not deleted, its customer is not corrected from another order, and its gift note changes only in the edit form."
     );
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
@@ -34,6 +38,43 @@ public static class OrderTrackingErrors
     public static readonly Error CustomerChangeUnstated = Error.Conflict(
         "OrderTracking.Order.CustomerChangeUnstated",
         "The customer has other orders: say whether their details are being corrected or the order is another customer's."
+    );
+
+    public static readonly Error CustomerNotFound = Error.NotFound(
+        "OrderTracking.Customer.NotFound",
+        "The customer was not found."
+    );
+
+    public static readonly Error CustomerExists = Error.Conflict(
+        "OrderTracking.Customer.Exists",
+        "A customer with this phone and name is already recorded."
+    );
+
+    /// <summary>A WhatsApp customer is never recorded without a number — a resend of a web order that has none waits.</summary>
+    public static readonly Error PhoneMissing = Error.Conflict(
+        "OrderTracking.Customer.PhoneMissing",
+        "This order has no phone number the customer can be recorded by."
+    );
+
+    /// <summary>Two records merged keep both notes; together past the limit, the shop shortens one first.</summary>
+    public static readonly Error NotesTooLongToMerge = Error.Conflict(
+        "OrderTracking.Customer.NotesTooLongToMerge",
+        "The two customers' notes do not fit together; shorten one before merging."
+    );
+
+    public static readonly Error CustomerHasOrders = Error.Conflict(
+        "OrderTracking.Customer.HasOrders",
+        "The customer has orders; merge the record into the right customer instead."
+    );
+
+    public static readonly Error NotCancelled = Error.Conflict(
+        "OrderTracking.Order.NotCancelled",
+        "Only a cancelled order can be deleted."
+    );
+
+    public static readonly Error HasCopies = Error.Conflict(
+        "OrderTracking.Order.HasCopies",
+        "A resend or a repair was made from this order; it cannot be deleted."
     );
 
     public static readonly Error NotOpen = Error.Conflict(
@@ -86,6 +127,14 @@ public static class OrderTrackingErrors
         "OrderTracking.Stage.NotFound",
         "The production stage was not found."
     );
+
+    /// <summary>A stage a piece stands on is turned off ("Kullanımda"), never deleted: the piece still reads where it is.</summary>
+    public static Error StageInUse(int pieces) =>
+        Error.Conflict(
+            "OrderTracking.Stage.InUse",
+            "{0} piece(s) stand on this stage; turn it off instead of deleting it.",
+            pieces
+        );
 
     public static readonly Error MappingNotFound = Error.NotFound(
         "OrderTracking.Mapping.NotFound",

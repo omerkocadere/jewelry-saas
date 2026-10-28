@@ -1,0 +1,98 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.period') }}</h2>
+
+  @let dates = windows();
+
+  <p-table [value]="rows()" dataKey="key" [tableStyle]="{ 'min-width': '100%' }" size="small">
+    <ng-template #header>
+      @if (isMobile()) {
+        <tr>
+          <th scope="col">{{ t('orderTracking.reports.summary.figure') }}</th>
+          <th scope="col" class="text-right">{{ t('orderTracking.reports.summary.current') }}</th>
+        </tr>
+      } @else {
+        <tr>
+          <th scope="col">{{ t('orderTracking.reports.summary.figure') }}</th>
+          <th scope="col" class="text-right">
+            {{ t('orderTracking.reports.summary.current') }}
+            <span class="text-muted-color block text-sm font-normal">{{ dates.current }}</span>
+          </th>
+          <th scope="col" class="text-right">
+            {{ t('orderTracking.reports.summary.previous') }}
+            <span class="text-muted-color block text-sm font-normal">{{ dates.previous }}</span>
+          </th>
+          <th scope="col" class="text-right">
+            {{ t('orderTracking.reports.summary.lastYear') }}
+            <span class="text-muted-color block text-sm font-normal">{{ dates.lastYear }}</span>
+          </th>
+        </tr>
+      }
+    </ng-template>
+
+    <ng-template #body let-row>
+      @if (isMobile()) {
+        <!-- One row, every figure: this period on the right, the two it is set beside under it, each with its
+             change — stacked rather than dropped. -->
+        <tr>
+          <td class="align-top">
+            <span class="inline-flex items-center gap-1 font-medium">
+              {{ row.label }}
+              @if (row.help) {
+                <app-explain [key]="row.help" />
+              }
+            </span>
+            <div class="text-muted-color mt-1 flex flex-col gap-0.5 text-sm">
+              <span class="flex flex-wrap items-center gap-x-1">
+                {{ t('orderTracking.reports.summary.previous') }}: {{ row.previous.text }}
+                @if (row.previous.delta) {
+                  <app-delta-badge [reading]="row.previous.delta" />
+                }
+              </span>
+              <span class="flex flex-wrap items-center gap-x-1">
+                {{ t('orderTracking.reports.summary.lastYear') }}: {{ row.lastYear.text }}
+                @if (row.lastYear.delta) {
+                  <app-delta-badge [reading]="row.lastYear.delta" />
+                }
+              </span>
+            </div>
+          </td>
+          <td class="text-right align-top font-semibold tabular-nums">{{ row.current.text }}</td>
+        </tr>
+      } @else {
+        <tr>
+          <td>
+            <span class="inline-flex items-center gap-1 font-medium">
+              {{ row.label }}
+              @if (row.help) {
+                <app-explain [key]="row.help" />
+              }
+            </span>
+          </td>
+          <td class="text-right font-semibold tabular-nums">{{ row.current.text }}</td>
+          @for (cell of [row.previous, row.lastYear]; track $index) {
+            <td class="text-right tabular-nums">
+              <div class="flex flex-col items-end gap-0.5">
+                <span>{{ cell.text }}</span>
+                @if (cell.delta) {
+                  <app-delta-badge class="text-sm" [reading]="cell.delta" />
+                }
+              </div>
+            </td>
+          }
+        </tr>
+      }
+    </ng-template>
+  </p-table>
+
+  @if (!covered().previous || !covered().lastYear) {
+    <p class="text-muted-color m-0 text-sm">{{ t('orderTracking.reports.summary.partial') }}</p>
+  }
+
+  @if (isMobile()) {
+    <p class="text-muted-color m-0 text-sm">
+      {{ t('orderTracking.reports.summary.current') }}: {{ dates.current }}<br />
+      {{ t('orderTracking.reports.summary.previous') }}: {{ dates.previous }}<br />
+      {{ t('orderTracking.reports.summary.lastYear') }}: {{ dates.lastYear }}
+    </p>
+  }
+</section>
