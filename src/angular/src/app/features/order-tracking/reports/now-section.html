@@ -9,8 +9,13 @@
       <p class="text-color text-2xl font-semibold tabular-nums">
         {{ state.todayWeb + state.todayWhatsApp | number }}
       </p>
-      <p class="text-muted-color text-xs">
-        {{ t('orderTracking.reports.now.todaySplit', { web: state.todayWeb, whatsApp: state.todayWhatsApp }) }}
+      <p class="text-muted-color text-sm">
+        {{
+          t('orderTracking.reports.now.todaySplit', {
+            web: state.todayWeb,
+            whatsApp: state.todayWhatsApp,
+          })
+        }}
       </p>
     </app-metric-tile>
 
@@ -19,7 +24,7 @@
     <app-metric-tile [title]="t('orderTracking.status.Open')" icon="pi pi-box">
       <p class="text-color text-2xl font-semibold tabular-nums">{{ state.waiting | number }}</p>
       @if (state.oldestWaitingDays !== null) {
-        <p class="text-muted-color text-xs">
+        <p class="text-muted-color text-sm">
           {{ t('orderTracking.reports.now.oldest', { days: state.oldestWaitingDays }) }}
         </p>
       }
@@ -34,7 +39,7 @@
         {{ state.longWaiting | number }}
         <app-explain key="orderTracking.reports.help.long" />
       </p>
-      <p class="text-muted-color text-xs">
+      <p class="text-muted-color text-sm">
         @if (state.normalDays !== null) {
           {{ t('orderTracking.reports.now.normal', { days: state.normalDays }) }}
         } @else {
@@ -56,7 +61,7 @@
         {{ state.awaitingPayments | number }}
       </p>
       @if (state.awaitingPayments > 0) {
-        <p class="text-muted-color text-xs tabular-nums">
+        <p class="text-muted-color text-sm tabular-nums">
           {{ state.awaitingAmount | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}
         </p>
       }
@@ -75,7 +80,11 @@
         @if (stageAges().length > 0) {
           <ul class="text-muted-color m-0 flex list-none flex-col gap-1 p-0 px-5 pb-4 text-sm">
             @for (stage of stageAges(); track stage.name) {
-              <li>{{ t('orderTracking.reports.stageOldest', { stage: stage.name, days: stage.days }) }}</li>
+              <li>
+                {{
+                  t('orderTracking.reports.stageOldest', { stage: stage.name, days: stage.days })
+                }}
+              </li>
             }
           </ul>
         }

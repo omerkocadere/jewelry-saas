@@ -9,6 +9,8 @@
       <button
         pButton
         type="button"
+        severity="success"
+        [text]="nav.isMobile()"
         [iconOnly]="nav.isMobile()"
         [attr.aria-label]="t('orderTracking.customers.add')"
         (click)="add()"

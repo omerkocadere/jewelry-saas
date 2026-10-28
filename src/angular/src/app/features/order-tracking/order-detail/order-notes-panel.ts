@@ -80,7 +80,6 @@ interface Note {
               optionLabel="name"
               optionValue="name"
               [showClear]="true"
-              appendTo="body"
               fluid
             />
             <app-field-error

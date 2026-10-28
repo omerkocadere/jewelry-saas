@@ -110,7 +110,6 @@ const text = (value: string | null): string | null => value?.trim() || null;
             filterLocale="en"
             [resetFilterOnHide]="true"
             [showClear]="true"
-            appendTo="body"
             fluid
           />
           <label [for]="formId() + '-city'">{{ t('orderTracking.field.city') }}</label>
@@ -126,7 +125,6 @@ const text = (value: string | null): string | null => value?.trim() || null;
             filterLocale="en"
             [resetFilterOnHide]="true"
             [showClear]="true"
-            appendTo="body"
             fluid
           />
           <label [for]="formId() + '-district'">{{ t('orderTracking.field.district') }}</label>

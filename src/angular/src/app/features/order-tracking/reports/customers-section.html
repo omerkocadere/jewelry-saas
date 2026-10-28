@@ -1,5 +1,7 @@
 <section class="flex flex-col gap-3">
-  <h2 class="text-color text-lg font-semibold">{{ t('orderTracking.reports.section.customers') }}</h2>
+  <h2 class="text-color text-lg font-semibold">
+    {{ t('orderTracking.reports.section.customers') }}
+  </h2>
 
   @if (hasOrders()) {
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -24,8 +26,12 @@
               <ng-template #header>
                 <tr>
                   <th scope="col">{{ t('orderTracking.reports.col.city') }}</th>
-                  <th scope="col" class="text-right">{{ t('orderTracking.reports.col.orders') }}</th>
-                  <th scope="col" class="text-right">{{ t('orderTracking.reports.col.revenue') }}</th>
+                  <th scope="col" class="text-right">
+                    {{ t('orderTracking.reports.col.orders') }}
+                  </th>
+                  <th scope="col" class="text-right">
+                    {{ t('orderTracking.reports.col.revenue') }}
+                  </th>
                   <th scope="col" class="text-right">{{ t('orderTracking.reports.col.share') }}</th>
                 </tr>
               </ng-template>
@@ -50,7 +56,9 @@
     </div>
 
     <div class="flex flex-col gap-2">
-      <h3 class="text-color text-base font-semibold">{{ t('orderTracking.reports.customers.top') }}</h3>
+      <h3 class="text-color text-base font-semibold">
+        {{ t('orderTracking.reports.customers.top') }}
+      </h3>
 
       <!-- Name and channel on the left, the orders and their ciro on the right — four figures fit a phone stacked
            two by two. -->
@@ -72,11 +80,13 @@
               >
                 {{ customer.name }}
               </a>
-              <div class="text-muted-color text-xs">{{ t('orderTracking.channel.' + customer.channel) }}</div>
+              <div class="text-muted-color text-sm">
+                {{ t('orderTracking.channel.' + customer.channel) }}
+              </div>
             </td>
             <td class="text-right align-top tabular-nums">
               <div class="font-semibold">{{ customer.orders | number }}</div>
-              <div class="text-muted-color text-xs">
+              <div class="text-muted-color text-sm">
                 {{ customer.revenue | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}
               </div>
             </td>
