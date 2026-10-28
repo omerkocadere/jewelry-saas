@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
@@ -168,6 +168,12 @@ export class StagesTab {
    */
   protected readonly rows = linkedSignal(() => [...this.stages()]);
 
+  /**
+   * A stage was saved, added or deleted. The rows here already show it; the panel's other pages read the stages
+   * from their own copy, which this asks to be read again — not the page's, which would hand the rows back mid-edit.
+   */
+  readonly changed = output();
+
   /** The rows in Turkish alphabetical order, as every list of stages reads — an added or renamed one takes its place. */
   protected readonly shown = computed(() =>
     [...this.rows()].sort((a, b) => turkishOrder.compare(a.name, b.name)),
@@ -233,6 +239,7 @@ export class StagesTab {
     if (change.name !== undefined) this.undo(stage);
     try {
       await lastValueFrom(this.api.saveProductionStage(StagesTab.command({ ...stage, ...change })));
+      this.changed.emit();
     } catch {
       // The interceptor said why.
       this.replace(stage);
@@ -250,6 +257,7 @@ export class StagesTab {
     if (sent.failure) return sent.failure;
 
     this.rows.update((rows) => [...rows, { id: sent.body, ...stage }]);
+    this.changed.emit();
     this.newStage.set({ name: '' });
     this.newStageForm().reset();
     return undefined;
@@ -261,7 +269,10 @@ export class StagesTab {
       header: this.t('orderTracking.stages.deleteTitle'),
       message: this.t('orderTracking.stages.deleteMessage', { name: stage.name }),
       successMessage: this.t('orderTracking.stages.deleted'),
-      onSuccess: () => this.rows.update((rows) => rows.filter((row) => row.id !== stage.id)),
+      onSuccess: () => {
+        this.rows.update((rows) => rows.filter((row) => row.id !== stage.id));
+        this.changed.emit();
+      },
     });
   }
 

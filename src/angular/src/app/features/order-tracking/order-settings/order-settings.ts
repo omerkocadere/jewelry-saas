@@ -7,6 +7,7 @@ import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
 import { TabsModule } from 'primeng/tabs';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { CatalogTab } from './catalog-tab/catalog-tab';
 import { ChoicesTab } from './choices-tab/choices-tab';
 import { KindsTab } from './kinds-tab/kinds-tab';
@@ -91,7 +92,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
               <app-mappings-tab [mappings]="setup.mappings" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="stages">
-              <app-stages-tab [stages]="setup.stages" />
+              <app-stages-tab [stages]="setup.stages" (changed)="lookups.reloadSetup()" />
             </p-tabpanel>
             <p-tabpanel value="choices">
               <app-choices-tab [choices]="setup.choices" (changed)="reload()" />
@@ -112,6 +113,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
 })
 export class OrderSettings {
   private readonly api = inject(OrderTrackingService);
+  protected readonly lookups = inject(OrderTrackingLookups);
   protected readonly t = injectT();
   protected readonly tabs = TABS;
   /** `?tab=kinds` opens on that tab — the list's empty filters link straight to where they are set up. */
@@ -142,7 +144,9 @@ export class OrderSettings {
   });
   protected readonly failed = computed(() => !!this.setupResource.error() && !this.setup());
 
+  /** After a tab saved: this page's copy, and the one the panel's other pages share. */
   protected reload(): void {
     this.setupResource.reload();
+    this.lookups.reloadSetup();
   }
 }

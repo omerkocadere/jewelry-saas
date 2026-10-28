@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -40,7 +40,6 @@ import {
   ToastHelper,
   type Criteria,
 } from '@core/ui';
-import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
@@ -84,6 +83,7 @@ import {
   PAYMENT_METHODS,
   statusSeverity,
 } from '../order-labels';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
@@ -238,8 +238,7 @@ export class OrderList {
 
   // ── what the filters choose from ─────────────────────────────────────────
 
-  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
-  private readonly setup = valueOr(this.setupResource, null);
+  private readonly setup = inject(OrderTrackingLookups).setup;
 
   /** ikas refused the store's connection: the web orders have stopped coming until it is connected again. */
   protected readonly connectionRefused = computed(() => !!this.setup()?.status.connectionRefusedAt);

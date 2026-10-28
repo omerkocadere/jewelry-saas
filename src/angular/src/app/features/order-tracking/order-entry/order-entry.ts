@@ -64,6 +64,7 @@ import {
 import { customerEditOf } from './customer-edit';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
@@ -261,8 +262,8 @@ export class OrderEntry {
   // ── what the form chooses from ───────────────────────────────────────────
 
   private readonly places = injectPlaceOptions(() => this.draft().city);
-  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
-  protected readonly setup = valueOr(this.setupResource, null);
+  private readonly lookups = inject(OrderTrackingLookups);
+  protected readonly setup = this.lookups.setup;
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
   /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
@@ -628,7 +629,7 @@ export class OrderEntry {
         debounceTime(300),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.setupResource.reload());
+      .subscribe(() => this.lookups.reloadSetup());
 
     // The customer the customers page started this order for, into the form.
     effect(() => {
