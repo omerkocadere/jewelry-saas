@@ -456,9 +456,12 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var admin = await ShopAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabClaimsFirst(fixture, admin))
+            .AddInterceptors(
+                new TenantEntityInterceptor(TestDataScope.Of(admin)),
+                new OtherTabClaimsFirst(fixture, admin)
+            )
             .Options;
-        await using (var db = new ApplicationDbContext(options, admin))
+        await using (var db = new ApplicationDbContext(options, TestDataScope.Of(admin)))
             Assert.Equal(InvoicingErrors.InProgress, (await IssueAsync(db, admin, new FakeIkas(Order()))).Error);
 
         await using var check = fixture.CreateContext(admin);

@@ -137,7 +137,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
             var user = new FakeCurrentUser();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
-            await using var other = new ApplicationDbContext(options, user);
+            await using var other = new ApplicationDbContext(options, TestDataScope.Of(user));
 
             var theirs = VaultTransaction.Open(mine.VaultId, mine.SourceKind, mine.SourceId, mine.OccurredAt);
             theirs.TenantId = Tenant;
@@ -233,7 +233,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 return result;
 
             var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
-            await using var other = new ApplicationDbContext(options, new FakeCurrentUser());
+            await using var other = new ApplicationDbContext(options, TestDataScope.Of(new FakeCurrentUser()));
 
             var theirs = SaleDocument.Complete(
                 "RACE-0001",
@@ -551,7 +551,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     )
     {
         var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
-        List<IInterceptor> interceptors = [new TenantEntityInterceptor(user)];
+        List<IInterceptor> interceptors = [new TenantEntityInterceptor(TestDataScope.Of(user))];
         if (racer is not null)
             interceptors.Add(racer);
 
@@ -559,7 +559,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptors)
             .Options;
-        await using var db = new ApplicationDbContext(options, user);
+        await using var db = new ApplicationDbContext(options, TestDataScope.Of(user));
 
         var feed = new StubExchangeRateService(gramRate: gramRate, silverGramRate: 60m);
         var rates = new FineGramRates(feed);

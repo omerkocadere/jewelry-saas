@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Stores;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +16,42 @@ internal static class ShopSeed
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
         return tenant.Id;
+    }
+
+    /// <summary>Pieces on the shelf of a new store of <paramref name="tenantId"/>'s; returns their ids, oldest first.</summary>
+    /// <remarks>Categories are the platform's: any one there is will do, and one is made only when there are none.</remarks>
+    public static async Task<int[]> ProductsAsync(SqlServerFixture fixture, int tenantId, int count)
+    {
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenantId));
+        var store = new Store { TenantId = tenantId, Name = "Raf" };
+        var category = await db.Categories.FirstOrDefaultAsync() ?? new Category { Code = "TNC", Name = "Tenancy" };
+        var products = Enumerable
+            .Range(0, count)
+            .Select(_ => new Product
+            {
+                TenantId = tenantId,
+                Store = store,
+                Category = category,
+                Code = $"T{Guid.NewGuid():N}"[..ProductCodeRules.MaxLength],
+            })
+            .ToList();
+        db.Products.AddRange(products);
+        await db.SaveChangesAsync();
+        return [.. products.Select(p => p.Id)];
+    }
+
+    /// <summary>
+    /// Takes away what <see cref="ProductsAsync"/> put on these shops' shelves, the binned pieces too, and their stores.
+    /// </summary>
+    /// <remarks>
+    /// The container is shared, and the vault tests start by deleting every store: a piece left standing in one stops
+    /// them at its foreign key.
+    /// </remarks>
+    public static async Task ClearShelvesAsync(SqlServerFixture fixture, params int[] tenantIds)
+    {
+        await using var db = fixture.CreateContext();
+        await db.Products.IgnoreQueryFilters().Where(p => tenantIds.Contains(p.TenantId)).ExecuteDeleteAsync();
+        await db.Stores.IgnoreQueryFilters().Where(s => tenantIds.Contains(s.TenantId)).ExecuteDeleteAsync();
     }
 
     public static async Task<int> UserAsync(SqlServerFixture fixture, int tenantId, string role)

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
@@ -152,6 +153,9 @@ public interface IApplicationDbContext
     /// Cast to ApplicationUser in Infrastructure layer when needed.
     /// </summary>
     IQueryable<IUser> Users { get; }
+
+    /// <summary>Whose rows this context reads and writes: what its global tenant filter compares against.</summary>
+    DataScope DataScope { get; }
 
     /// <summary>
     /// Provides access to database-related information and operations (for execution strategy).

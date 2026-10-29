@@ -15,6 +15,7 @@ using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Marketplace;
 using KuyumSmart.Infrastructure.Services.OrderTracking;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
+using KuyumSmart.Infrastructure.Tenancy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddInfrastructureServices();
         services.AddInfrastructureOptions();
         services.AddLocalizationServices();
+        services.AddDataScope();
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();
         services.AddIdentityServices(env);

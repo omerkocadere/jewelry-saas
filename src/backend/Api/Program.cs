@@ -110,6 +110,10 @@ app.UseRequestLocalization();
 // 11. Authentication — populates HttpContext.User for everything below.
 app.UseAuthentication();
 
+// 11b. Data scope — whose rows the request reads and writes, from the principal just authenticated. Straight
+//      after authentication, before anything below reads the database.
+app.UseDataScope();
+
 // 12. Observability enrichment — straight after authentication and before the rate limiter, so a
 // request the limiter rejects still logs who sent it.
 app.UseIdentityEnrichment();

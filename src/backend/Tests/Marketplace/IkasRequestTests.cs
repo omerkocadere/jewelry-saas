@@ -466,9 +466,12 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = FakeCurrentUser.AShop();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabConnectsFirst(fixture, admin))
+            .AddInterceptors(
+                new TenantEntityInterceptor(TestDataScope.Of(admin)),
+                new OtherTabConnectsFirst(fixture, admin)
+            )
             .Options;
-        await using var db = new ApplicationDbContext(options, admin);
+        await using var db = new ApplicationDbContext(options, TestDataScope.Of(admin));
 
         var result = await new ConnectIkasCommandHandler(
             db,
@@ -518,9 +521,12 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await ConnectAsync(admin, new FakeIkas());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabDisconnectsFirst(fixture, admin))
+            .AddInterceptors(
+                new TenantEntityInterceptor(TestDataScope.Of(admin)),
+                new OtherTabDisconnectsFirst(fixture, admin)
+            )
             .Options;
-        await using var db = new ApplicationDbContext(options, admin);
+        await using var db = new ApplicationDbContext(options, TestDataScope.Of(admin));
 
         var result = await new ConnectIkasCommandHandler(
             db,

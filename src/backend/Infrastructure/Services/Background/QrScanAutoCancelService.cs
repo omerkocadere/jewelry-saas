@@ -1,4 +1,5 @@
 using System.Text.Json;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.InventoryStocks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,8 +14,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </summary>
 /// <remarks>
 /// Runs as a singleton <see cref="BackgroundService"/> on a 10-minute tick. Each sweep
-/// acquires a scoped <see cref="IApplicationDbContext"/> via <see cref="IServiceScopeFactory"/>
-/// because <c>DbContext</c> is registered as Scoped and cannot be resolved from a singleton.
+/// acquires a scoped <see cref="IApplicationDbContext"/> from a platform child scope
+/// (<see cref="IDataScopeRunner"/>) because <c>DbContext</c> is registered as Scoped and cannot be resolved from a
+/// singleton.
 /// <para>
 /// The tenant global query filter is bypassed via <see cref="EntityFrameworkQueryableExtensions.IgnoreQueryFilters{T}(IQueryable{T})"/>
 /// — there is no current-user context on the background thread, so without bypassing the
@@ -29,17 +31,17 @@ public sealed class QrScanAutoCancelService : BackgroundService
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan StaleThreshold = TimeSpan.FromHours(1);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IDataScopeRunner _scopes;
     private readonly ILogger<QrScanAutoCancelService> _logger;
     private readonly IQrScanEventBus _eventBus;
 
     public QrScanAutoCancelService(
-        IServiceScopeFactory scopeFactory,
+        IDataScopeRunner scopes,
         ILogger<QrScanAutoCancelService> logger,
         IQrScanEventBus eventBus
     )
     {
-        _scopeFactory = scopeFactory;
+        _scopes = scopes;
         _logger = logger;
         _eventBus = eventBus;
     }
@@ -68,55 +70,7 @@ public sealed class QrScanAutoCancelService : BackgroundService
     {
         try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-
-            // InventoryStock.Created is DateTimeOffset (BaseAuditableEntity), so compare in UTC.
-            var cutoff = DateTimeOffset.UtcNow - StaleThreshold;
-
-            // IgnoreQueryFilters: this hosted service has no current-user / tenant context,
-            // so the global tenant filter would otherwise hide every row. Soft-delete filter
-            // on related entities is irrelevant here — InventoryStock is not soft-deletable.
-            var staleScans = await dbContext
-                .InventoryStocks.IgnoreQueryFilters()
-                .Where(s =>
-                    s.ScanType == InventoryScanType.QrCode
-                    && s.Status == InventoryStockStatus.Open
-                    && s.Created < cutoff
-                )
-                .ToListAsync(cancellationToken);
-
-            if (staleScans.Count == 0)
-                return;
-
-            var now = DateTimeOffset.UtcNow;
-            foreach (var scan in staleScans)
-            {
-                scan.Status = InventoryStockStatus.Canceled;
-                scan.ClosedAt = now;
-                scan.AutoCanceled = true;
-                scan.CanceledReason = CancelReason.Timeout;
-            }
-
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            // Notify any connected SSE clients so their streams terminate cleanly.
-            var canceledEvent = new QrScanBusEvent(
-                SseEventTypes.StatusChanged,
-                JsonSerializer.Serialize(new { status = "Canceled" }, JsonSerializerOptions.Web)
-            );
-            var canceledIds = staleScans.Select(s => s.Id).ToList();
-            foreach (var id in canceledIds)
-            {
-                _eventBus.Publish(id, canceledEvent);
-                _eventBus.Close(id);
-            }
-
-            _logger.LogInformation(
-                "QrScanAutoCancelService: auto-canceled {Count} stale QR scan(s) (idle > {Hours}h).",
-                staleScans.Count,
-                StaleThreshold.TotalHours
-            );
+            await _scopes.InPlatformAsync(services => CancelStaleScansAsync(services, cancellationToken));
         }
         catch (OperationCanceledException)
         {
@@ -127,5 +81,55 @@ public sealed class QrScanAutoCancelService : BackgroundService
         {
             _logger.LogWarning(ex, "QrScanAutoCancelService sweep failed; will retry on next tick.");
         }
+    }
+
+    private async Task CancelStaleScansAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var dbContext = services.GetRequiredService<IApplicationDbContext>();
+
+        // InventoryStock.Created is DateTimeOffset (BaseAuditableEntity), so compare in UTC.
+        var cutoff = DateTimeOffset.UtcNow - StaleThreshold;
+
+        // IgnoreQueryFilters: this hosted service has no current-user / tenant context,
+        // so the global tenant filter would otherwise hide every row. Soft-delete filter
+        // on related entities is irrelevant here — InventoryStock is not soft-deletable.
+        var staleScans = await dbContext
+            .InventoryStocks.IgnoreQueryFilters()
+            .Where(s =>
+                s.ScanType == InventoryScanType.QrCode && s.Status == InventoryStockStatus.Open && s.Created < cutoff
+            )
+            .ToListAsync(cancellationToken);
+
+        if (staleScans.Count == 0)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var scan in staleScans)
+        {
+            scan.Status = InventoryStockStatus.Canceled;
+            scan.ClosedAt = now;
+            scan.AutoCanceled = true;
+            scan.CanceledReason = CancelReason.Timeout;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        // Notify any connected SSE clients so their streams terminate cleanly.
+        var canceledEvent = new QrScanBusEvent(
+            SseEventTypes.StatusChanged,
+            JsonSerializer.Serialize(new { status = "Canceled" }, JsonSerializerOptions.Web)
+        );
+        var canceledIds = staleScans.Select(s => s.Id).ToList();
+        foreach (var id in canceledIds)
+        {
+            _eventBus.Publish(id, canceledEvent);
+            _eventBus.Close(id);
+        }
+
+        _logger.LogInformation(
+            "QrScanAutoCancelService: auto-canceled {Count} stale QR scan(s) (idle > {Hours}h).",
+            staleScans.Count,
+            StaleThreshold.TotalHours
+        );
     }
 }

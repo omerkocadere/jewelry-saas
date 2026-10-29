@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Studio;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,13 +27,14 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </para>
 /// Singleton <see cref="BackgroundService"/> on a short tick, plus one sweep at startup — the jobs this
 /// exists for are stranded by a process that died, so the interesting backlog is always waiting at boot. Each
-/// sweep takes a scoped <see cref="IApplicationDbContext"/> via <see cref="IServiceScopeFactory"/> (DbContext is
-/// Scoped and cannot be injected into a singleton) and bypasses the tenant filter — there is no current user on a
+/// sweep takes a scoped <see cref="IApplicationDbContext"/> from a platform child scope
+/// (<see cref="IDataScopeRunner"/>; DbContext is Scoped and cannot be injected into a singleton) and bypasses the
+/// tenant filter — there is no current user on a
 /// background thread, so otherwise no row would ever be returned. Failures are caught and logged per sweep so a
 /// transient DB hiccup never tears down the host.
 /// </remarks>
 public sealed partial class AiStudioJobSweeper(
-    IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     ILogger<AiStudioJobSweeper> logger
 ) : BackgroundService
@@ -69,57 +71,7 @@ public sealed partial class AiStudioJobSweeper(
     {
         try
         {
-            using var scope = scopeFactory.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-            var jobQueue = scope.ServiceProvider.GetRequiredService<IAiStudioJobQueue>();
-
-            // Ids only — re-delivery needs nothing else, and the runner reloads the job fresh anyway.
-            // Completed/Failed are terminal; everything else is still outstanding, which mirrors the runner's
-            // own guard rather than listing today's step names (a future processing status is covered for free).
-            // The age each of those is judged against comes from AiStudioJob.PastBudget, which charges a job
-            // waiting for delivery a much shorter budget than one already rendering.
-            var strandedIds = await dbContext
-                .AiStudioJobs.AsNoTracking()
-                .IgnoreQueryFilters()
-                // ONLY the two pre-queue states. A job that reached Validating or beyond was demonstrably
-                // delivered, so its recovery belongs to Hangfire's invisibility timeout, not to an age-based
-                // sweep — and re-delivering it would ask the runner to judge a job another worker may be
-                // actively rendering. The runner refuses that anyway, but not enqueueing it keeps the recovery
-                // path from adding load to the saturated queue that usually caused the delay.
-                .Where(job =>
-                    job.Status == AiStudioJobStatus.Queued || job.Status == AiStudioJobStatus.AwaitingSource
-                )
-                .Where(AiStudioJob.PastBudget(timeProvider.GetUtcNow()))
-                .Select(job => job.Id)
-                .ToListAsync(cancellationToken);
-
-            if (strandedIds.Count == 0)
-                return;
-
-            // Re-deliver each stranded job ONCE. Without this the sweep re-queues the same id on every tick, and
-            // the case where a job lingers is usually a saturated worker pool — so the recovery mechanism would
-            // pile more entries onto the very queue whose backlog it is reacting to, each of which still has to be
-            // dequeued and run just to discover the job is already terminal.
-            //
-            // In-memory, deliberately: a restart is exactly when re-delivering once more is the right answer,
-            // since a queue entry lost to that restart is the fault this sweeper exists to repair.
-            var sent = 0;
-            foreach (var jobId in strandedIds)
-            {
-                if (redelivered.Contains(jobId))
-                    continue;
-
-                // Marked only AFTER the enqueue succeeds. Marking first is what a Where(set.Add) does, and it
-                // loses the job outright if Hangfire or its SQL store hiccups mid-loop: the id is remembered as
-                // "already re-delivered" while no queue entry was ever written, so the next tick skips it and the
-                // job stays stranded forever — the exact fault this sweep exists to repair.
-                jobQueue.EnqueueRedelivery(jobId);
-                redelivered.Add(jobId);
-                sent++;
-            }
-
-            if (sent > 0)
-                LogStrandedJobsRequeued(sent);
+            await scopes.InPlatformAsync(services => RedeliverStrandedAsync(services, cancellationToken));
         }
         catch (OperationCanceledException)
         {
@@ -130,6 +82,58 @@ public sealed partial class AiStudioJobSweeper(
         {
             LogSweepFailed(ex);
         }
+    }
+
+    private async Task RedeliverStrandedAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var dbContext = services.GetRequiredService<IApplicationDbContext>();
+        var jobQueue = services.GetRequiredService<IAiStudioJobQueue>();
+
+        // Ids only — re-delivery needs nothing else, and the runner reloads the job fresh anyway.
+        // Completed/Failed are terminal; everything else is still outstanding, which mirrors the runner's
+        // own guard rather than listing today's step names (a future processing status is covered for free).
+        // The age each of those is judged against comes from AiStudioJob.PastBudget, which charges a job
+        // waiting for delivery a much shorter budget than one already rendering.
+        var strandedIds = await dbContext
+            .AiStudioJobs.AsNoTracking()
+            .IgnoreQueryFilters()
+            // ONLY the two pre-queue states. A job that reached Validating or beyond was demonstrably
+            // delivered, so its recovery belongs to Hangfire's invisibility timeout, not to an age-based
+            // sweep — and re-delivering it would ask the runner to judge a job another worker may be
+            // actively rendering. The runner refuses that anyway, but not enqueueing it keeps the recovery
+            // path from adding load to the saturated queue that usually caused the delay.
+            .Where(job => job.Status == AiStudioJobStatus.Queued || job.Status == AiStudioJobStatus.AwaitingSource)
+            .Where(AiStudioJob.PastBudget(timeProvider.GetUtcNow()))
+            .Select(job => job.Id)
+            .ToListAsync(cancellationToken);
+
+        if (strandedIds.Count == 0)
+            return;
+
+        // Re-deliver each stranded job ONCE. Without this the sweep re-queues the same id on every tick, and
+        // the case where a job lingers is usually a saturated worker pool — so the recovery mechanism would
+        // pile more entries onto the very queue whose backlog it is reacting to, each of which still has to be
+        // dequeued and run just to discover the job is already terminal.
+        //
+        // In-memory, deliberately: a restart is exactly when re-delivering once more is the right answer,
+        // since a queue entry lost to that restart is the fault this sweeper exists to repair.
+        var sent = 0;
+        foreach (var jobId in strandedIds)
+        {
+            if (redelivered.Contains(jobId))
+                continue;
+
+            // Marked only AFTER the enqueue succeeds. Marking first is what a Where(set.Add) does, and it
+            // loses the job outright if Hangfire or its SQL store hiccups mid-loop: the id is remembered as
+            // "already re-delivered" while no queue entry was ever written, so the next tick skips it and the
+            // job stays stranded forever — the exact fault this sweep exists to repair.
+            jobQueue.EnqueueRedelivery(jobId);
+            redelivered.Add(jobId);
+            sent++;
+        }
+
+        if (sent > 0)
+            LogStrandedJobsRequeued(sent);
     }
 
     [LoggerMessage(

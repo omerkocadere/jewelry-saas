@@ -1,7 +1,9 @@
 using Hangfire;
 using Hangfire.Storage;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.OrderTracking.Sync;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -25,7 +27,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
 public sealed class OrderTrackingSyncJob(
-    OrderTrackingSync sync,
+    IDataScopeRunner scopes,
     JobStorage storage,
     IBackgroundJobClient jobs,
     ILogger<OrderTrackingSyncJob> logger
@@ -48,7 +50,10 @@ public sealed class OrderTrackingSyncJob(
     public async Task DispatchAsync(CancellationToken cancellationToken)
     {
         var waiting = Waiting();
-        foreach (var tenantId in (await sync.ShopsAsync(cancellationToken)).Where(shop => !waiting.Contains(shop)))
+        var shops = await scopes.InPlatformAsync(services =>
+            services.GetRequiredService<OrderTrackingSync>().ShopsAsync(cancellationToken)
+        );
+        foreach (var tenantId in shops.Where(shop => !waiting.Contains(shop)))
             Enqueue(tenantId);
     }
 
@@ -72,7 +77,9 @@ public sealed class OrderTrackingSyncJob(
         }
 
         using (shopLock)
-            await sync.RunAsync(tenantId, cancellationToken);
+            await scopes.InPlatformAsync(services =>
+                services.GetRequiredService<OrderTrackingSync>().RunAsync(tenantId, cancellationToken)
+            );
     }
 
     /// <summary>

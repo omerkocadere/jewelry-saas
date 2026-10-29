@@ -1,4 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
@@ -64,29 +66,46 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// neither can be expressed by a fixture that decides this for them.
     /// </param>
     /// <remarks>
-    /// Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
+    /// <para>The session's data scope is the one the request pipeline would give it
+    /// (<see cref="TestDataScope.Of(ICurrentUser)"/>): its shop, the platform for a SuperAdmin with none,
+    /// and nothing for anyone else.</para>
+    ///
+    /// <para>Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
     /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
     /// as it does in production. Rows a test seeds with an explicit tenant keep it. And its
     /// <see cref="SoftDeleteInterceptor"/>, so a removed store or shop is soft-deleted and cascades as it
     /// does in production, rather than hard-deleted past everything that hangs off it. And a
-    /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.
+    /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.</para>
     /// </remarks>
     /// <param name="more">An interceptor of the app's the test is about, run after these three.</param>
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null, params IInterceptor[] more)
     {
         var user = asUser ?? new FakeCurrentUser();
+        return Create(TestDataScope.Of(user), user, more);
+    }
 
+    /// <summary>A context in <paramref name="scope"/>, for a test about the scope itself.</summary>
+    /// <param name="scope">Whose rows the context's global filters answer for.</param>
+    /// <param name="more">An interceptor of the app's the test is about.</param>
+    /// <remarks>The session behind it, which only the soft-delete stamp reads, is the default one.</remarks>
+    public ApplicationDbContext CreateContext(DataScope scope, params IInterceptor[] more) =>
+        Create(TestDataScope.Of(scope), new FakeCurrentUser(), more);
+
+    private ApplicationDbContext Create(IDataScope scope, ICurrentUser user, IInterceptor[] more)
+    {
+        IInterceptor[] interceptors =
+        [
+            new TenantEntityInterceptor(scope),
+            new SoftDeleteInterceptor(TimeProvider.System, user),
+            new CreatedStamp(),
+            .. more,
+        ];
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(ConnectionString)
-            .AddInterceptors([
-                new TenantEntityInterceptor(user),
-                new SoftDeleteInterceptor(TimeProvider.System, user),
-                new CreatedStamp(),
-                .. more,
-            ])
+            .AddInterceptors(interceptors)
             .Options;
 
-        return new ApplicationDbContext(options, user);
+        return new ApplicationDbContext(options, scope);
     }
 
     /// <summary>

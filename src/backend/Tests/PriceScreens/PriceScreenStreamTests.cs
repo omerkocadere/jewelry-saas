@@ -5,14 +5,19 @@ using KuyumSmart.Api.Common;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Tenancy;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -134,7 +139,7 @@ public class PriceScreenStreamTests
 
             return Result.Success(BoardAt(6_710m));
         });
-        var source = PriceScreenStream.Source.Screen(11);
+        var source = PriceScreenStream.Source.Screen(shopId: 7, screenId: 11);
 
         var (first, changed) = await PriceScreenStream.AskFirstAsync(
             Scopes(sender),
@@ -159,6 +164,69 @@ public class PriceScreenStreamTests
 
         Assert.True(await NextAsync(events).WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(SseEventTypes.Board, events.Current.EventType);
+    }
+
+    /// <summary>
+    /// A board's stream outlives its request, so every question it asks — the first board, each tick, a TV's
+    /// stamp — runs in a scope of its own: the shop the stream is for, not the request's scope or none.
+    /// </summary>
+    [Fact]
+    public async Task Price_screen_tick_reads_its_own_shop()
+    {
+        var time = new FakeTimeProvider(Start);
+        var feed = new RateFeed();
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        var source = PriceScreenStream.Source.Screen(shopId: 7, screenId: 11);
+
+        var (first, _) = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, CancellationToken.None);
+        await PriceScreenStream.TouchAsync(Scopes(sender), 7, 11, alreadyFailing: false, NullLogger.Instance, default);
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, feed, sender, stop.Token, source);
+        Assert.True(await events.MoveNextAsync());
+        var next = NextAsync(events);
+
+        // Past the fallback, so a tick asks, and past a minute, so it stamps the TV present.
+        await RunForAsync(time, TimeSpan.FromSeconds(66));
+        await UntilAsync(() => sender.TouchAttempts > 1);
+        await stop.CancelAsync();
+        while (await next)
+            next = NextAsync(events);
+
+        Assert.True(first.IsSuccess);
+        Assert.True(sender.Asked > 1, "No tick asked.");
+        Assert.True(sender.TouchAttempts > 1, "No tick stamped the screen.");
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Shop(7), scope));
+    }
+
+    /// <summary>
+    /// A TV's own request authenticates under its screen cookie only at authorization, after the request's data
+    /// scope is set from the staff session it does not have — so its board is read in its shop explicitly.
+    /// </summary>
+    [Fact]
+    public async Task A_TVs_board_request_reads_in_its_shop()
+    {
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        await using var services = new ServiceCollection()
+            .AddDataScope()
+            .AddScoped<ISender>(provider => sender.In(provider.GetRequiredService<IDataScope>()))
+            .BuildServiceProvider(validateScopes: true);
+        await using var request = services.CreateAsyncScope();
+        // What DataScopeMiddleware leaves a TV's request: no staff session, so no one's rows.
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.None);
+        var tv = PriceScreenAuthentication.CreatePrincipal(new PairedScreen(TenantId: 7, StoreId: 3, ScreenId: 11));
+        var http = new DefaultHttpContext { RequestServices = request.ServiceProvider, User = tv };
+
+        var answer = await Api.Endpoints.PriceScreens.GetPriceScreen(
+            tv,
+            request.ServiceProvider.GetRequiredService<IDataScopeRunner>(),
+            http,
+            NullLogger<Api.Endpoints.PriceScreens>.Instance,
+            CancellationToken.None
+        );
+
+        Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.Ok<PriceScreenDto>>(answer);
+        Assert.Equal(2, sender.AskedIn.Count());
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Shop(7), scope));
     }
 
     [Fact]
@@ -279,7 +347,7 @@ public class PriceScreenStreamTests
             new RateFeed(),
             sender,
             stop.Token,
-            PriceScreenStream.Source.Shop(userId: 7)
+            PriceScreenStream.Source.Shop(shopId: 7, userId: 7)
         );
         Assert.True(await events.MoveNextAsync());
         var next = NextAsync(events);
@@ -486,7 +554,7 @@ public class PriceScreenStreamTests
             .Run(
                 Board,
                 feed.ChangedAsync(stop),
-                source ?? PriceScreenStream.Source.Screen(11),
+                source ?? PriceScreenStream.Source.Screen(shopId: 7, screenId: 11),
                 Scopes(sender),
                 feed,
                 time,
@@ -497,11 +565,13 @@ public class PriceScreenStreamTests
             .GetAsyncEnumerator(CancellationToken.None);
     }
 
-    private static IServiceScopeFactory Scopes(ScreenSender sender) =>
+    /// <summary>The scopes the stream asks in: each resolves the one sender, which notes the scope it was asked in.</summary>
+    private static IDataScopeRunner Scopes(ScreenSender sender) =>
         new ServiceCollection()
-            .AddSingleton<ISender>(sender)
+            .AddDataScope()
+            .AddScoped<ISender>(provider => sender.In(provider.GetRequiredService<IDataScope>()))
             .BuildServiceProvider()
-            .GetRequiredService<IServiceScopeFactory>();
+            .GetRequiredService<IDataScopeRunner>();
 
     /// <summary>
     /// A fresh <c>MoveNextAsync</c> held in a variable and consumed exactly once, as a <see cref="Task{T}"/> —
@@ -545,6 +615,7 @@ public class PriceScreenStreamTests
     ) : ISender
     {
         private readonly ConcurrentQueue<IQuery<PriceScreenDto>> _questions = new();
+        private readonly ConcurrentQueue<DataScope> _askedIn = new();
         private int _touched;
         private int _touchAttempts;
 
@@ -552,6 +623,12 @@ public class PriceScreenStreamTests
         public IEnumerable<IQuery<PriceScreenDto>> Questions => _questions;
         public int Touched => Volatile.Read(ref _touched);
         public int TouchAttempts => Volatile.Read(ref _touchAttempts);
+
+        /// <summary>The data scope each question and each stamp was sent in, when sent through <see cref="In"/>.</summary>
+        public IEnumerable<DataScope> AskedIn => _askedIn;
+
+        /// <summary>This sender as one DI scope resolves it: every request notes the scope it is sent in.</summary>
+        public ISender In(IDataScope scope) => new Noting(this, scope);
 
         public Task<TResponse> Send<TResponse>(
             IRequest<TResponse> request,
@@ -586,6 +663,34 @@ public class PriceScreenStreamTests
 
         public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        private sealed class Noting(ScreenSender sender, IDataScope scope) : ISender
+        {
+            public Task<TResponse> Send<TResponse>(
+                IRequest<TResponse> request,
+                CancellationToken cancellationToken = default
+            )
+            {
+                sender._askedIn.Enqueue(scope.Current);
+                return sender.Send(request, cancellationToken);
+            }
+
+            public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+                where TRequest : IRequest => throw new NotSupportedException();
+
+            public Task<object?> Send(object request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public IAsyncEnumerable<TResponse> CreateStream<TResponse>(
+                IStreamRequest<TResponse> request,
+                CancellationToken cancellationToken = default
+            ) => throw new NotSupportedException();
+
+            public IAsyncEnumerable<object?> CreateStream(
+                object request,
+                CancellationToken cancellationToken = default
+            ) => throw new NotSupportedException();
+        }
     }
 
     /// <summary>Counts how many times it is subscribed; its signal only ever fires by cancellation.</summary>

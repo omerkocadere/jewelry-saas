@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -22,7 +23,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// (<see cref="RateFeedHealthCheck"/>).</para>
 /// </remarks>
 internal sealed partial class RateFeedWatcher(
-    IServiceScopeFactory scopes,
+    IDataScopeRunner scopes,
     RateFeed feed,
     TimeProvider time,
     ILogger<RateFeedWatcher> logger
@@ -69,13 +70,10 @@ internal sealed partial class RateFeedWatcher(
         }
     }
 
-    private async Task<int> NewestIdAsync(CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-
-        return await NewestId(db).FirstOrDefaultAsync(cancellationToken);
-    }
+    private Task<int> NewestIdAsync(CancellationToken cancellationToken) =>
+        scopes.InPlatformAsync(services =>
+            NewestId(services.GetRequiredService<IApplicationDbContext>()).FirstOrDefaultAsync(cancellationToken)
+        );
 
     /// <summary>
     /// The newest id, off the end of the clustered key: <c>TOP (1) … ORDER BY Id DESC</c>, three page reads.

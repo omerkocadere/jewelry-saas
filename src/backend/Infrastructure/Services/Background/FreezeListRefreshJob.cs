@@ -1,5 +1,7 @@
 using Hangfire;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Compliance.FreezeList;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -12,16 +14,17 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
 [DisableConcurrentExecution(timeoutInSeconds: 10 * 60)]
-public sealed class FreezeListRefreshJob(FreezeListRefresher refresher, OpenRelationshipRescan rescan)
+public sealed class FreezeListRefreshJob(IDataScopeRunner scopes)
 {
     public const string RecurringJobId = "freeze-list-refresh";
 
     /// <summary>00:00 UTC — 03:00 in Turkey, while the shops are shut.</summary>
     public const string Schedule = "0 0 * * *";
 
-    public async Task RunAsync(CancellationToken cancellationToken)
-    {
-        await refresher.EnsureFreshAsync(TimeSpan.Zero, cancellationToken);
-        await rescan.CatchUpAsync(cancellationToken);
-    }
+    public Task RunAsync(CancellationToken cancellationToken) =>
+        scopes.InPlatformAsync(async services =>
+        {
+            await services.GetRequiredService<FreezeListRefresher>().EnsureFreshAsync(TimeSpan.Zero, cancellationToken);
+            await services.GetRequiredService<OpenRelationshipRescan>().CatchUpAsync(cancellationToken);
+        });
 }

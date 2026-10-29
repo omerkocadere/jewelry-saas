@@ -1,6 +1,8 @@
 using Hangfire;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Infrastructure.Data;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -17,7 +19,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </remarks>
 [DisableConcurrentExecution(timeoutInSeconds: 5 * 60)]
 public sealed partial class CreditExpirySweeper(
-    ApplicationDbContext dbContext,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     ILogger<CreditExpirySweeper> logger
 )
@@ -26,13 +28,18 @@ public sealed partial class CreditExpirySweeper(
 
     private const int MaxConcurrencyRetries = 3;
 
-    public async Task SweepAsync(CancellationToken cancellationToken)
+    public Task SweepAsync(CancellationToken cancellationToken) =>
+        scopes.InPlatformAsync(services =>
+            SweepWithRetriesAsync(services.GetRequiredService<ApplicationDbContext>(), cancellationToken)
+        );
+
+    private async Task SweepWithRetriesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < MaxConcurrencyRetries; attempt++)
         {
             try
             {
-                await SweepOnceAsync(cancellationToken);
+                await SweepOnceAsync(dbContext, cancellationToken);
                 return;
             }
             catch (DbUpdateConcurrencyException)
@@ -53,7 +60,7 @@ public sealed partial class CreditExpirySweeper(
         throw new CreditExpirySweepConcurrencyException();
     }
 
-    private async Task SweepOnceAsync(CancellationToken cancellationToken)
+    private async Task SweepOnceAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
 

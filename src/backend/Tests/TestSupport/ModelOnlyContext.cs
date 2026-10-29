@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,12 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 internal static class ModelOnlyContext
 {
-    internal static ApplicationDbContext Create(Action<DbContextOptionsBuilder>? configure = null)
+    /// <summary>A context in the default session's shop, tenant 1.</summary>
+    internal static ApplicationDbContext Create(Action<DbContextOptionsBuilder>? configure = null) =>
+        Create(DataScope.Shop(1), configure);
+
+    /// <summary>A context in <paramref name="scope"/>.</summary>
+    internal static ApplicationDbContext Create(DataScope scope, Action<DbContextOptionsBuilder>? configure = null)
     {
         var builder = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(
             "Server=(local);Database=none;Trusted_Connection=True;TrustServerCertificate=True"
@@ -22,6 +28,6 @@ internal static class ModelOnlyContext
 
         configure?.Invoke(builder);
 
-        return new ApplicationDbContext(builder.Options, new FakeCurrentUser());
+        return new ApplicationDbContext(builder.Options, TestDataScope.Of(scope));
     }
 }

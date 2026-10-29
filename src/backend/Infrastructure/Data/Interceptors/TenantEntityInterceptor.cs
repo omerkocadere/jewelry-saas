@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace KuyumSmart.Infrastructure.Data.Interceptors;
@@ -6,7 +7,11 @@ namespace KuyumSmart.Infrastructure.Data.Interceptors;
 /// Interceptor to automatically set TenantId on entities implementing ITenantEntity.
 /// Ensures data isolation by enforcing tenant ownership on creation.
 /// </summary>
-public class TenantEntityInterceptor(ICurrentUser userContext) : SaveChangesInterceptor
+/// <remarks>
+/// The shop comes from the unit of work's <see cref="IDataScope"/>, not from whoever is signed in: a shop's job or a
+/// paired TV has no user, and its rows are still its shop's.
+/// </remarks>
+public class TenantEntityInterceptor(IDataScope dataScope) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -26,7 +31,7 @@ public class TenantEntityInterceptor(ICurrentUser userContext) : SaveChangesInte
 
     private void UpdateTenantEntities(DbContext? context)
     {
-        if (context == null || userContext.TenantId == null)
+        if (context == null || dataScope.Current.ShopId is not { } shopId)
             return;
 
         var entries = context.ChangeTracker.Entries<ITenantEntity>().Where(e => e.State == EntityState.Added);
@@ -34,7 +39,7 @@ public class TenantEntityInterceptor(ICurrentUser userContext) : SaveChangesInte
         foreach (var entity in entries.Select(entry => entry.Entity).Where(e => e.TenantId == 0))
         {
             // Only set if not already set (allows manual override if needed, though rare)
-            entity.TenantId = userContext.TenantId.Value;
+            entity.TenantId = shopId;
         }
     }
 }

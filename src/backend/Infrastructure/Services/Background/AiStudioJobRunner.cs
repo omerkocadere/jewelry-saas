@@ -1,6 +1,7 @@
 using Hangfire;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Infrastructure.Data;
@@ -14,8 +15,10 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// render N variations → persist library assets. Invoked once per Hangfire job enqueue.
 /// </summary>
 /// <remarks>
-/// Hangfire resolves this from a per-job DI scope, so the injected <see cref="ApplicationDbContext"/> and
-/// providers are scoped to this execution. <see cref="AutomaticRetryAttribute"/> is set to 0 attempts because
+/// Hangfire resolves this from a per-job DI scope, and <see cref="RunAsync"/> renders on a second instance resolved
+/// from a child scope in the platform data scope, so the <see cref="ApplicationDbContext"/> and providers the render
+/// uses are scoped to this execution and carry its data scope; the services Hangfire injects into the first are left
+/// unused. <see cref="AutomaticRetryAttribute"/> is set to 0 attempts because
 /// credit charging is forward-only; an interrupted job is detected via the re-entrancy guard and failed cleanly
 /// with a refund so the tenant can re-create it. Enqueued by this type, never an interface: Hangfire reads its filter
 /// attributes off the type it was handed, so on an interface that attribute would never be seen — and a failed render
@@ -30,6 +33,7 @@ public sealed partial class AiStudioJobRunner(
     IAiStudioAssetService assets,
     IAiStudioCreditService credits,
     IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     AiStudioAssetEventNotifier eventNotifier,
     IOptionsMonitor<AiStudioOptions> aiStudioOptions,
@@ -50,7 +54,13 @@ public sealed partial class AiStudioJobRunner(
 
     /// <param name="redelivered">True only when <see cref="AiStudioJobSweeper"/> re-queued this job because
     /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
-    public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
+    public Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken) =>
+        scopes.InPlatformAsync(services =>
+            services.GetRequiredService<AiStudioJobRunner>().RunInScopeAsync(jobId, redelivered, cancellationToken)
+        );
+
+    /// <inheritdoc cref="RunAsync" />
+    private async Task RunInScopeAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
     {
         // Reload fresh (bypass the tenant filter — no current user on the background thread).
         var job = await dbContext
@@ -400,9 +410,7 @@ public sealed partial class AiStudioJobRunner(
         if (string.IsNullOrWhiteSpace(job.EditInstruction))
             throw new AiStudioRenderException(AiStudioErrors.EditInstructionMissing, "edit-compose");
         var instruction = JewelryIdentityRules.NormalizeDirection(job.EditInstruction);
-        var composed = composer.ComposeEdit(
-            new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson)
-        );
+        var composed = composer.ComposeEdit(new EditBrief(job.Id, job.JewelryType, instruction, source.RecipeJson));
         var specs = new[]
         {
             new RenderSpec(

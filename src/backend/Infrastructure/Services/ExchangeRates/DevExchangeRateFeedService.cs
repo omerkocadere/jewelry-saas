@@ -1,4 +1,5 @@
 using System.Reflection;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +32,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// came from and the one the read path prefers. Nothing here is tenant-scoped: rates are global.</para>
 /// </remarks>
 public sealed partial class DevExchangeRateFeedService(
-    IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     IHostEnvironment environment,
     IOptions<ExchangeRateOptions> options,
     TimeProvider timeProvider,
@@ -101,45 +102,54 @@ public sealed partial class DevExchangeRateFeedService(
     {
         try
         {
-            using var scope = scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var now = timeProvider.GetUtcNow();
-
-            for (var row = 0; row < rows; row++)
-            {
-                var wobble = 1m + (WobbleAmplitude * (decimal)Math.Sin(_tick++ / 6.0));
-
-                foreach (var quote in quotes)
-                {
-                    context.ExchangeRates.Add(
-                        new ExchangeRate
-                        {
-                            Provider = Provider.Harem,
-                            CurrencyCode = quote.CurrencyCode,
-                            BuyingPrice = Round(quote.Bid * wobble),
-                            SellingPrice = Round(quote.Ask * wobble),
-                            // The capture's own timestamp is months old and would read as a provider
-                            // that has gone quiet. Both dates are now: the row *is* as fresh as it
-                            // claims to be.
-                            RateDate = now,
-                            QueryDate = now,
-                            // The provider's own name for the row, carried through the mapper. This
-                            // is the column that lets a symbol→code mapping be checked in the table
-                            // rather than only in the mapper's source — see ExchangeRate.SourceSymbol.
-                            SourceSymbol = quote.SourceSymbol,
-                        }
-                    );
-                }
-            }
-
-            await context.SaveChangesAsync(cancellationToken);
+            await scopes.InPlatformAsync(services =>
+                AddRowsAsync(services.GetRequiredService<ApplicationDbContext>(), quotes, rows, cancellationToken)
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A transient database hiccup must not tear down the host.
             LogWriteFailed(logger, ex);
         }
+    }
+
+    private async Task AddRowsAsync(
+        ApplicationDbContext context,
+        IReadOnlyList<FeedQuote> quotes,
+        int rows,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = timeProvider.GetUtcNow();
+
+        for (var row = 0; row < rows; row++)
+        {
+            var wobble = 1m + (WobbleAmplitude * (decimal)Math.Sin(_tick++ / 6.0));
+
+            foreach (var quote in quotes)
+            {
+                context.ExchangeRates.Add(
+                    new ExchangeRate
+                    {
+                        Provider = Provider.Harem,
+                        CurrencyCode = quote.CurrencyCode,
+                        BuyingPrice = Round(quote.Bid * wobble),
+                        SellingPrice = Round(quote.Ask * wobble),
+                        // The capture's own timestamp is months old and would read as a provider
+                        // that has gone quiet. Both dates are now: the row *is* as fresh as it
+                        // claims to be.
+                        RateDate = now,
+                        QueryDate = now,
+                        // The provider's own name for the row, carried through the mapper. This
+                        // is the column that lets a symbol→code mapping be checked in the table
+                        // rather than only in the mapper's source — see ExchangeRate.SourceSymbol.
+                        SourceSymbol = quote.SourceSymbol,
+                    }
+                );
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Six decimals: a gram price in dollars is ~145, and silver in euros ~2.</summary>

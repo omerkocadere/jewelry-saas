@@ -1,4 +1,6 @@
 using System.Reflection;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
@@ -43,15 +45,16 @@ namespace KuyumSmart.Infrastructure.Data;
 /// improved performance, and easier migration from legacy systems that use integer keys.
 /// </para>
 /// <para>
-/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="ICurrentUser"/> provides the current
-/// tenant context from JWT claims or SuperAdmin impersonation. When TenantId is null (SuperAdmin bypass mode), tenant filters are disabled.
+/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="IDataScope"/> of the unit of
+/// work it belongs to says whose rows those are: set by the request pipeline from the principal, or by <see cref="IDataScopeRunner"/>
+/// for work of its own. When the scope names no shop (SuperAdmin bypass mode), tenant filters are disabled.
 /// </para>
 /// <para>
 /// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
 /// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
 /// </para>
 /// </summary>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser currentUser)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IDataScope dataScope)
     : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext
 {
@@ -168,12 +171,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// </summary>
     IQueryable<IUser> IApplicationDbContext.Users => Set<ApplicationUser>();
 
+    /// <inheritdoc />
+    public DataScope DataScope => dataScope.Current;
+
     /// <summary>
-    /// Current tenant ID from the current user. Consumed by the global query filters
-    /// registered in <see cref="OnModelCreating"/>. <c>null</c> means SuperAdmin bypass mode
-    /// (no tenant filtering).
+    /// The shop the data scope names. Consumed by the global query filters registered in
+    /// <see cref="OnModelCreating"/>. <c>null</c> means SuperAdmin bypass mode (no tenant filtering).
     /// </summary>
-    private int? CurrentTenantId => currentUser?.TenantId;
+    private int? CurrentTenantId => DataScope.ShopId;
 
     /// <summary>
     /// The house default for money: <c>decimal(18,2)</c>, lira to the kuruş.

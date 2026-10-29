@@ -144,11 +144,11 @@ public class StoreKasaTests(SqlServerFixture fixture)
             new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(fixture.ConnectionString)
                 .AddInterceptors(
-                    new TenantEntityInterceptor(user),
+                    new TenantEntityInterceptor(TestDataScope.Of(user)),
                     new SoftDeleteInterceptor(TimeProvider.System, user)
                 )
                 .Options,
-            user
+            TestDataScope.Of(user)
         );
 
     private async Task<Result<int>> CollectAsync(ICurrentUser user, int counterpartyId, int vaultId, decimal amount)

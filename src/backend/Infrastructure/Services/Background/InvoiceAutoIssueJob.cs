@@ -1,7 +1,9 @@
 using Hangfire;
 using Hangfire.Storage;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 using KuyumSmart.Domain.Invoicing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -29,7 +31,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
 public sealed class InvoiceAutoIssueJob(
-    InvoiceAutoIssueRun run,
+    IDataScopeRunner scopes,
     JobStorage storage,
     IBackgroundJobClient jobs,
     IOptions<InvoicingOptions> options,
@@ -55,7 +57,10 @@ public sealed class InvoiceAutoIssueJob(
             return;
 
         var waiting = WaitingShops();
-        foreach (var tenantId in (await run.ShopsAsync(cancellationToken)).Where(shop => !waiting.Contains(shop)))
+        var shops = await scopes.InPlatformAsync(services =>
+            services.GetRequiredService<InvoiceAutoIssueRun>().ShopsAsync(cancellationToken)
+        );
+        foreach (var tenantId in shops.Where(shop => !waiting.Contains(shop)))
             jobs.Enqueue<InvoiceAutoIssueJob>(Queue, job => job.RunShopAsync(tenantId, CancellationToken.None));
     }
 
@@ -84,6 +89,8 @@ public sealed class InvoiceAutoIssueJob(
         }
 
         using (shopLock)
-            await run.RunAsync(tenantId, cancellationToken);
+            await scopes.InPlatformAsync(services =>
+                services.GetRequiredService<InvoiceAutoIssueRun>().RunAsync(tenantId, cancellationToken)
+            );
     }
 }

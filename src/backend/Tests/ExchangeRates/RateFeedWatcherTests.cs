@@ -1,8 +1,10 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Tenancy;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -135,7 +137,7 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
                 .UseSqlServer(fixture.ConnectionString, sql => sql.CommandTimeout(commandTimeoutSeconds))
                 .UseLoggerFactory(loggerFactory)
                 .Options,
-            new FakeCurrentUser()
+            TestDataScope.Of(new FakeCurrentUser())
         );
 
     /// <summary>The nightly purge in miniature: the table held exclusively while the poll asks, until it times out.</summary>
@@ -144,7 +146,13 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
         await using var holder = new SqlConnection(fixture.ConnectionString);
         await holder.OpenAsync();
         await using var purge = (SqlTransaction)await holder.BeginTransactionAsync();
-        await using (var lockTable = new SqlCommand("SELECT COUNT(*) FROM ExchangeRates WITH (TABLOCKX, HOLDLOCK)", holder, purge))
+        await using (
+            var lockTable = new SqlCommand(
+                "SELECT COUNT(*) FROM ExchangeRates WITH (TABLOCKX, HOLDLOCK)",
+                holder,
+                purge
+            )
+        )
             await lockTable.ExecuteScalarAsync();
 
         await using var db = LoggedContext(loggerFactory, commandTimeoutSeconds: 1);
@@ -219,8 +227,9 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
         var time = new FakeTimeProvider(Start);
         var scopes = new ServiceCollection()
             .AddScoped(_ => context())
+            .AddDataScope()
             .BuildServiceProvider()
-            .GetRequiredService<IServiceScopeFactory>();
+            .GetRequiredService<IDataScopeRunner>();
 
         return (new RateFeedWatcher(scopes, feed, time, NullLogger<RateFeedWatcher>.Instance), feed, time);
     }

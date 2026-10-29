@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.CompletePairing;
 using KuyumSmart.Application.PriceScreens.Delete;
@@ -167,9 +168,9 @@ public sealed class PriceScreens : IEndpointGroup
     /// The screen's cookie decides which screen. 401 means the TV is not paired; 404 means its screen was
     /// removed, and clears the cookie; 403 means the shop's subscription is paused.
     /// </remarks>
-    internal static async Task<IResult> GetPriceScreen(
+    internal static Task<IResult> GetPriceScreen(
         ClaimsPrincipal user,
-        ISender sender,
+        IDataScopeRunner scopes,
         HttpContext httpContext,
         ILogger<PriceScreens> logger,
         CancellationToken ct
@@ -177,14 +178,24 @@ public sealed class PriceScreens : IEndpointGroup
     {
         var screenId = user.GetPriceScreenId()!.Value;
 
-        var result = await sender.Send(new GetPriceScreenQuery(screenId), ct);
-        if (result.IsFailure)
-            return await RefuseAsync(httpContext, result);
+        // In the TV's shop, named here: the screen's cookie is authenticated only at authorization, after the
+        // request's data scope was set from the staff session a TV does not have.
+        return scopes.InShopAsync(
+            user.GetTenantId()!.Value,
+            async services =>
+            {
+                var sender = services.GetRequiredService<ISender>();
 
-        // Best-effort: a failing stamp must not turn a readable board into a 500 the TV cannot even
-        // connect over. A cancelled request still cancels — PriceScreenTouch does not catch that.
-        await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing: false, logger, ct);
-        return Results.Ok(result.Value);
+                var result = await sender.Send(new GetPriceScreenQuery(screenId), ct);
+                if (result.IsFailure)
+                    return await RefuseAsync(httpContext, result);
+
+                // Best-effort: a failing stamp must not turn a readable board into a 500 the TV cannot even
+                // connect over. A cancelled request still cancels — PriceScreenTouch does not catch that.
+                await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing: false, logger, ct);
+                return Results.Ok(result.Value);
+            }
+        );
     }
 
     /// <summary>Stream this TV's board (SSE)</summary>
@@ -194,7 +205,7 @@ public sealed class PriceScreens : IEndpointGroup
     /// </remarks>
     internal static async Task<IResult> StreamPriceScreen(
         ClaimsPrincipal user,
-        IServiceScopeFactory scopes,
+        IDataScopeRunner scopes,
         IRateFeed feed,
         TimeProvider time,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -204,7 +215,8 @@ public sealed class PriceScreens : IEndpointGroup
     )
     {
         var screenId = user.GetPriceScreenId()!.Value;
-        var source = PriceScreenStream.Source.Screen(screenId);
+        // Every question in the TV's shop, named here: see GetPriceScreen.
+        var source = PriceScreenStream.Source.Screen(user.GetTenantId()!.Value, screenId);
 
         var (first, changed) = await PriceScreenStream.AskFirstAsync(scopes, feed, source, ct);
         if (first.IsFailure)
@@ -212,7 +224,7 @@ public sealed class PriceScreens : IEndpointGroup
 
         // Best-effort, same as GetPriceScreen: a failing stamp must not stop the TV from opening its
         // stream. A cancelled request still cancels — PriceScreenTouch does not catch that.
-        await PriceScreenStream.TouchAsync(scopes, screenId, alreadyFailing: false, logger, ct);
+        await PriceScreenStream.TouchAsync(scopes, source.ShopId, screenId, alreadyFailing: false, logger, ct);
 
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
@@ -247,7 +259,7 @@ public sealed class PriceScreens : IEndpointGroup
     /// </remarks>
     internal static async Task<IResult> StreamLivePrices(
         ICurrentUser currentUser,
-        IServiceScopeFactory scopes,
+        IDataScopeRunner scopes,
         IRateFeed feed,
         TimeProvider time,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -255,10 +267,10 @@ public sealed class PriceScreens : IEndpointGroup
         CancellationToken ct
     )
     {
-        if (currentUser.UserId is not { } userId)
+        if (currentUser.UserId is not { } userId || currentUser.TenantId is not { } shopId)
             return Results.Forbid();
 
-        var source = PriceScreenStream.Source.Shop(userId);
+        var source = PriceScreenStream.Source.Shop(shopId, userId);
 
         var (first, changed) = await PriceScreenStream.AskFirstAsync(scopes, feed, source, ct);
         if (first.IsFailure)
