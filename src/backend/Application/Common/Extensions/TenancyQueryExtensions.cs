@@ -30,17 +30,31 @@ public static class TenancyQueryExtensions
     /// </exception>
     public static IQueryable<IUser> AcrossShops(this IQueryable<IUser> users)
     {
-        if (users is not IInfrastructure<IServiceProvider> set)
-            throw new InvalidOperationException("A cross-shop read starts from the set itself, not a query over it");
-
-        RequirePlatform(set);
+        RequirePlatform(SetOf(users));
         return users.IgnoreQueryFilters([QueryFilters.Tenant]);
     }
 
+    /// <summary>Whether the context <paramref name="users"/> belongs to reads in the platform scope.</summary>
+    /// <remarks>
+    /// For a helper handed the accounts rather than the context — the user-name lookups — that chooses between
+    /// <see cref="AcrossShops(IQueryable{IUser})"/> and the set as the scope filters it.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="users"/> is a query over the accounts rather than the set, which cannot say whose context it
+    /// belongs to.
+    /// </exception>
+    internal static bool InPlatform(this IQueryable<IUser> users) => IsPlatform(SetOf(users));
+
+    private static IInfrastructure<IServiceProvider> SetOf(IQueryable<IUser> users) =>
+        users as IInfrastructure<IServiceProvider>
+        ?? throw new InvalidOperationException("A cross-shop read starts from the set itself, not a query over it");
+
     private static void RequirePlatform(IInfrastructure<IServiceProvider> set)
     {
-        var context = set.GetService<ICurrentDbContext>().Context as IApplicationDbContext;
-        if (context?.DataScope.IsPlatform != true)
+        if (!IsPlatform(set))
             throw new InvalidOperationException("A cross-shop read needs the platform scope");
     }
+
+    private static bool IsPlatform(IInfrastructure<IServiceProvider> set) =>
+        (set.GetService<ICurrentDbContext>().Context as IApplicationDbContext)?.DataScope.IsPlatform == true;
 }

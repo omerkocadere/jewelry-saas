@@ -63,19 +63,24 @@ internal sealed class SoldLine
 /// nothing off the card leaves a join on a unique key with no column read, which SQL Server removes
 /// from the plan — measured: the sales report's unbounded daily grouping does not touch
 /// <c>Products</c>.</para>
+///
+/// <para><b>Whose sales.</b> The shop's own, through the tenant filter; every shop's in the platform
+/// scope, which reads across shops by name (<c>AcrossShops()</c>).</para>
 /// </remarks>
 internal static class SoldLines
 {
-    /// <summary>The tenant's completed fişler, optionally one store's. No <c>TenantId</c> predicate — it is a global query filter.</summary>
+    /// <summary>The scope's completed fişler, optionally one store's.</summary>
     public static IQueryable<SaleDocument> Completed(IApplicationDbContext dbContext, int? storeId) =>
-        dbContext
-            .SaleDocuments.AsNoTracking()
+        (dbContext.DataScope.IsPlatform ? dbContext.SaleDocuments.AcrossShops() : dbContext.SaleDocuments)
+            .AsNoTracking()
             .Where(d => d.Status == SaleDocumentStatus.Completed)
             .WhereIf(storeId.HasValue, d => d.StoreId == storeId!.Value);
 
-    /// <summary>Every product card of the tenant, soft-deleted ones included.</summary>
+    /// <summary>Every product card of the scope's, soft-deleted ones included.</summary>
     public static IQueryable<Product> Cards(IApplicationDbContext dbContext) =>
-        dbContext.Products.AsNoTracking().WithDeleted();
+        (dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products)
+            .AsNoTracking()
+            .WithDeleted();
 
     /// <summary>The goods lines of <paramref name="completed"/>, each beside its fiş and its card.</summary>
     public static IQueryable<SoldLine> Of(IQueryable<SaleDocument> completed, IQueryable<Product> cards) =>

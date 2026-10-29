@@ -87,9 +87,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     {
         var now = timeProvider.GetUtcNow();
 
-        // Base query: Active products only. Tenant filter is auto-applied by EF Core global filter.
-        var baseQuery = dbContext
-            .Products.AsNoTracking()
+        // Whose pieces every figure below counts: the shop's own through the tenant filter, or every shop's for the
+        // platform, whose dashboard is the whole platform's stock on purpose.
+        var products = dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products;
+
+        // Base query: Active products only.
+        var baseQuery = products
+            .AsNoTracking()
             .Where(p => p.State == ProductState.Active)
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
@@ -105,8 +109,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // days between stocking and the opening sale are real days of no demand and belong in the
         // denominator. Floored at MinRecentSalesDays — see there for why narrowing without a floor
         // fails harder than not narrowing at all.
-        var firstStockedAt = await dbContext
-            .Products.AsNoTracking()
+        var firstStockedAt = await products
+            .AsNoTracking()
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
             .Select(p => (DateTimeOffset?)p.Created)
             .MinAsync(cancellationToken);
@@ -123,8 +127,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // IX_Products_TenantId_SoldAt, not the active set, so it is deliberately not derived from
         // `baseQuery`. Filtered on SoldAt rather than State: trashing a product must not retroactively
         // erase the sale that set this rate.
-        var recentSalesQuery = dbContext
-            .Products.AsNoTracking()
+        var recentSalesQuery = products
+            .AsNoTracking()
             .Where(p => p.SoldAt >= now.AddDays(-recentSalesDays))
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
@@ -414,8 +418,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // UTC. See `ReportWindows.EpochDay`.
         var intakeData = await StockValuation
             .Measure(
-                dbContext
-                    .Products.AsNoTracking()
+                products
+                    .AsNoTracking()
                     .Where(p => p.Created >= intakeFrom)
                     .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
             )

@@ -117,14 +117,24 @@ internal sealed class GetProfitReportQueryHandler(
         var from = filter.From!.Value;
         var to = filter.To!.Value;
 
-        var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
+        // Whose fişler: the shop's own through the tenant filter, or every shop's for the platform, whose report is
+        // the whole platform's on purpose. All three sets compose into one query, and each says it.
+        var acrossShops = context.DataScope.IsPlatform;
+        var saleDocuments = acrossShops ? context.SaleDocuments.AcrossShops() : context.SaleDocuments;
+        var counterparties = acrossShops ? context.Counterparties.AcrossShops() : context.Counterparties;
 
-        var documents = context
-            .SaleDocuments.AsNoTracking()
+        var reachable = (acrossShops ? context.Vaults.AcrossShops() : context.Vaults)
+            .AsNoTracking()
+            .OfAnyKind()
+            .Accessible(currentUser)
+            .Select(v => v.Id);
+
+        var documents = saleDocuments
+            .AsNoTracking()
             // Drawer, dates and completed-only all travel in the filter — the same one the fiş list,
             // the export and the day summary use, so none of the four can disagree about which
             // fişler a day holds. `reachable` is what keeps a seller out of another branch's figures.
-            .ApplySaleFilters(filter, reachable, context.Counterparties)
+            .ApplySaleFilters(filter, reachable, counterparties)
             .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and

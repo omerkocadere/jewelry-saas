@@ -10,12 +10,13 @@ namespace KuyumSmart.Application.Common.Interfaces.Messaging;
 /// request declares for itself, and <c>TenantValidationBehaviour</c> lets a SuperAdmin with no shop through
 /// only when it is there. An impersonating SuperAdmin carries the shop they stand in and needs none of this.</para>
 ///
-/// <para><b>The handler then owns what "no shop" means.</b> With no <c>TenantId</c> the tenant filter is a
-/// bypass — every shop's rows pass — and nothing stamps a new row's tenant. So the handler reads the tenant
-/// id only on the branch a SuperAdmin does not take, and says for itself how it stays inside one shop or why
-/// it need not: the tenant named on the request (<c>EmptyTrashCommand</c>), the tenant of the row it was
-/// handed (<c>RestoreProductCommand</c>), or a read that is the whole platform's on purpose (the reports, the
-/// product list). A write that would create a tenant's row does not belong behind this marker.</para>
+/// <para><b>The handler then owns what "no shop" means.</b> With no <c>TenantId</c> the request runs in the
+/// platform scope, and nothing stamps a new row's tenant. So the handler reads the tenant id only on the branch
+/// a SuperAdmin does not take, reads another shop's rows only through <c>AcrossShops()</c>, and says for itself
+/// how it stays inside one shop or why it need not: the tenant named on the request (<c>EmptyTrashCommand</c>),
+/// the row it was handed by id (<c>RestoreProductCommand</c>), or a read that is the whole platform's on purpose
+/// (the reports, the product list). A write that would create a tenant's row does not belong behind this
+/// marker.</para>
 ///
 /// <para><b>On the request, never the handler</b>, and never without <see cref="ITenantScoped"/> — the
 /// behaviour inspects the request type, and on a request that is not tenant-scoped there is nothing to

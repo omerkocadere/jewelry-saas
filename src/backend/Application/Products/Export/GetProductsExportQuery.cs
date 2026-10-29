@@ -82,14 +82,19 @@ internal sealed class GetProductsExportQueryHandler(
         return builder.Build(rows, BuildColumns());
     }
 
+    /// <remarks>
+    /// The shop's own pieces through the tenant filter; every shop's for the platform, narrowed to one by
+    /// <see cref="GetProductsExportQuery.TenantId"/> when it names one. A shop that names another reads nothing: the
+    /// filter and the name are ANDed.
+    /// </remarks>
     private IQueryable<ProductExportRow> BuildQuery(
         GetProductsExportQuery request,
         decimal tryRateVal,
         decimal usdRateVal,
         decimal eurRateVal
     ) =>
-        dbContext
-            .Products.ExcludeTrashed()
+        (dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products)
+            .ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal)
             .OrderByDescending(p => p.Created)
             .ThenByDescending(p => p.Id)

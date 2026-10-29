@@ -19,9 +19,10 @@ namespace KuyumSmart.Application.AiStudio.Studio.Download;
 /// of those destinations resizes on its own. On the Social tier the top four returned the identical file, and
 /// nobody has ever needed a 256px download. The event log records no format, so no member of that ladder could be
 /// defended from data either.</para>
-/// <para>Also reachable by a SuperAdmin curating the inspiration gallery, for whom the global filter is a no-op
-/// and "their own assets" therefore means any tenant's — which is the intent. See the analytics guard below for
-/// the one thing that has to change because of it.</para>
+/// <para>Also reachable by a SuperAdmin curating the inspiration gallery, who reads across shops
+/// (<c>AcrossShops()</c>), so "their own assets" means any tenant's — which is the intent. Soft-deleted assets stay
+/// out, as they do for a shop. See the analytics guard below for the one thing that has to change because of
+/// it.</para>
 /// </summary>
 public sealed record DownloadAiStudioAssetQuery(int AssetId)
     : IQuery<AiStudioFileDownload>,
@@ -40,8 +41,10 @@ internal sealed class DownloadAiStudioAssetQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var asset = await dbContext
-            .AiStudioAssets.AsNoTracking()
+        var asset = await (
+            dbContext.DataScope.IsPlatform ? dbContext.AiStudioAssets.AcrossShops() : dbContext.AiStudioAssets
+        )
+            .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.AssetId, cancellationToken);
 
         if (asset is null)

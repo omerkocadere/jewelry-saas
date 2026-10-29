@@ -24,10 +24,9 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
         // Load all products that are in trash and match the requested IDs.
         // Products in trash have State == Deleted but IsDeleted == false,
         // so they pass the soft-delete filter naturally.
-        // For TenantAdmin: global tenant filter scopes results to their own tenant.
-        // For SuperAdmin (no impersonation): filter is bypassed — IDs are used as the isolation boundary.
-        var products = await context
-            .Products.Include(p => p.Images)
+        // The IDs are the boundary: a shop finds its own through the tenant filter, the platform any shop's.
+        var products = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+            .Include(p => p.Images)
             .Where(p => request.ProductIds.Contains(p.Id) && p.State == ProductState.Deleted)
             .ToListAsync(cancellationToken);
 

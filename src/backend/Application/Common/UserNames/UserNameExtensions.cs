@@ -50,8 +50,10 @@ internal static class UserNameExtensions
     /// first, then resolve names against <c>Users</c> alone.
     /// </para>
     /// <para>
-    /// The tenant filter deliberately stays on. Soft delete does not clear <c>TenantId</c>, so a
-    /// tenant sees its own leavers and nobody else's.
+    /// <b>Among the people the scope reads</b> (<see cref="Among"/>): a shop's own, leavers included —
+    /// soft delete does not clear <c>TenantId</c>, so a shop sees its own leavers and nobody else's —
+    /// and every shop's in the platform scope, whose screens list every shop's rows and name the
+    /// people on them.
     /// </para>
     /// </remarks>
     internal static async Task<UserNameLookup> ResolveAsync(
@@ -65,7 +67,7 @@ internal static class UserNameExtensions
         if (ids.Count == 0)
             return UserNameLookup.Empty;
 
-        var rows = await users
+        var rows = await Among(users)
             .WithDeleted()
             .Where(u => ids.Contains(u.Id))
             .Select(ToUserRef)
@@ -78,9 +80,11 @@ internal static class UserNameExtensions
     /// Which of these IDs belong to deleted accounts, without their current names.
     /// </summary>
     /// <remarks>
-    /// The sales report needs exactly this and not <see cref="ResolveAsync"/>: its seller label is
-    /// <c>Product.SoldByUserFullName</c>, a snapshot taken at sale time, and overwriting it with the
-    /// account's present name would rewrite history.
+    /// <para>The sales report needs exactly this and not <see cref="ResolveAsync"/>: its seller label is
+    /// the fiş's <c>SellerFullName</c>, a snapshot taken at sale time, and overwriting it with the
+    /// account's present name would rewrite history.</para>
+    ///
+    /// <para>Asked among the same people as <see cref="ResolveAsync"/> (<see cref="Among"/>).</para>
     /// </remarks>
     internal static async Task<HashSet<int>> DeletedIdsAsync(
         this IQueryable<IUser> users,
@@ -93,7 +97,7 @@ internal static class UserNameExtensions
         if (ids.Count == 0)
             return [];
 
-        var deleted = await users
+        var deleted = await Among(users)
             .WithDeleted()
             .Where(u => ids.Contains(u.Id) && u.IsDeleted)
             .Select(u => u.Id)
@@ -101,6 +105,15 @@ internal static class UserNameExtensions
 
         return [.. deleted];
     }
+
+    /// <summary>
+    /// The people a name is looked up among: every shop's in the platform scope, the shop's own otherwise.
+    /// </summary>
+    /// <remarks>
+    /// The ids come off rows the caller already read, so the lookup never reaches wider than those rows did: a shop's
+    /// rows name its own people, and the platform's name every shop's.
+    /// </remarks>
+    private static IQueryable<IUser> Among(IQueryable<IUser> users) => users.InPlatform() ? users.AcrossShops() : users;
 
     private static List<int> Distinct(IEnumerable<int?> userIds) =>
         [.. userIds.Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
@@ -152,10 +165,7 @@ internal sealed class UserNameLookup(Dictionary<int, UserRef> rows)
                 (dto.CreatedByFullName, dto.CreatedByIsDeleted) = (created.DisplayName, created.IsDeleted);
 
             if (Find(dto.LastModifiedBy) is { } modified)
-                (dto.LastModifiedByFullName, dto.LastModifiedByIsDeleted) = (
-                    modified.DisplayName,
-                    modified.IsDeleted
-                );
+                (dto.LastModifiedByFullName, dto.LastModifiedByIsDeleted) = (modified.DisplayName, modified.IsDeleted);
 
             // A runtime test rather than a second generic constraint: the product DTOs carry a seller
             // and the other audited DTOs do not, and one call that fills whatever the DTO declares is

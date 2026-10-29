@@ -14,7 +14,8 @@ internal readonly record struct SoldCoin(string Code, Karat? Purity);
 /// <remarks>
 /// <para>Read whole, once a request, rather than joined into every grouping: the first two are global
 /// catalogs of a few dozen rows and the third is a handful. Names of deleted stores too — their fişler
-/// are still sales.</para>
+/// are still sales. The stores are the scope's: a shop's own, or every shop's for the platform, whose
+/// report lists every shop's sales.</para>
 ///
 /// <para><b>The coins are not read here at all.</b> They come off <see cref="IGoldCoinCatalog"/>, which
 /// the counter, the drawers and the count sheets already share: the table is written by the seeder
@@ -40,8 +41,8 @@ internal sealed record SoldCatalogs(
             .Select(c => new { c.Id, c.Code })
             .ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
-        var storeNames = await dbContext
-            .Stores.AsNoTracking()
+        var storeNames = await (dbContext.DataScope.IsPlatform ? dbContext.Stores.AcrossShops() : dbContext.Stores)
+            .AsNoTracking()
             .WithDeleted()
             .Select(s => new { s.Id, s.Name })
             .ToDictionaryAsync(s => s.Id, s => s.Name ?? string.Empty, cancellationToken);

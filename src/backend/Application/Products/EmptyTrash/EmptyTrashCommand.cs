@@ -21,31 +21,28 @@ internal sealed class EmptyTrashCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        // SuperAdmin bypasses the global tenant query filter (CurrentTenantId == null → all rows pass).
-        // Require an explicit TenantId to prevent accidental cross-tenant deletion.
-        if (currentUser.IsSuperAdmin && !request.TenantId.HasValue)
+        // Whose bin. The platform stands in no shop and reads across shops, so it names the one it empties:
+        // every shop's bin at once is never what anyone meant. A shop empties its own, whatever it names —
+        // the identity's shop, never the request's, so a TenantAdmin cannot reach another shop's bin or cache.
+        var acrossShops = context.DataScope.IsPlatform;
+        if (acrossShops && request.TenantId is null)
         {
             return Result.Failure<BulkDeleteResultDto>(ProductErrors.EmptyTrashRequiresTenantSelection);
         }
 
-        // Load all trashed products for the tenant, optionally filtered by store.
+        var shopId = acrossShops ? request.TenantId!.Value : currentUser.TenantId!.Value;
+        var shopProducts = acrossShops
+            ? context.Products.AcrossShops().Where(p => p.TenantId == shopId)
+            : context.Products;
+
+        // Load all trashed products for the shop, optionally filtered by store.
         // Products in trash have State == Deleted but IsDeleted == false,
         // so they pass the soft-delete filter naturally.
-        var query = context.Products.Include(p => p.Images).Where(p => p.State == ProductState.Deleted);
-
-        // For SuperAdmin the global tenant filter is bypassed, so we apply it explicitly.
-        // TenantId.HasValue is guaranteed here: the guard above ensures SuperAdmin must provide one.
-        if (currentUser.IsSuperAdmin)
-        {
-            query = query.Where(p => p.TenantId == request.TenantId!.Value);
-        }
-
-        if (request.StoreId.HasValue)
-        {
-            query = query.Where(p => p.StoreId == request.StoreId.Value);
-        }
-
-        var products = await query.ToListAsync(cancellationToken);
+        var products = await shopProducts
+            .Include(p => p.Images)
+            .Where(p => p.State == ProductState.Deleted)
+            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
+            .ToListAsync(cancellationToken);
 
         if (products.Count == 0)
         {
@@ -57,21 +54,12 @@ internal sealed class EmptyTrashCommandHandler(
         if (purged.IsFailure)
             return Result.Failure<BulkDeleteResultDto>(purged.Error);
 
-        // Always derive the tenant ID to invalidate from the authenticated identity, not the
-        // request body, to prevent a TenantAdmin from supplying a foreign TenantId and
-        // disrupting another tenant's cache. For SuperAdmin the guard above ensures HasValue.
-        var targetTenantId = currentUser.IsSuperAdmin ? request.TenantId!.Value : currentUser.TenantId!.Value;
-        await cacheService.RemoveByTagAsync(
-            CacheTags.ForTenant(targetTenantId, CacheTags.TenantReport),
-            cancellationToken
-        );
+        // The shop whose bin was emptied, chosen above.
+        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(shopId, CacheTags.TenantReport), cancellationToken);
 
         // The sales report too: purging is the one product operation that removes a row the report
         // still counts. Trashing only moves State, which the sales query deliberately ignores.
-        await cacheService.RemoveByTagAsync(
-            CacheTags.ForTenant(targetTenantId, CacheTags.SalesReport),
-            cancellationToken
-        );
+        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(shopId, CacheTags.SalesReport), cancellationToken);
 
         return Result.Success(new BulkDeleteResultDto(products.Count));
     }

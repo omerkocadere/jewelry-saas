@@ -21,9 +21,9 @@ internal sealed class BulkDeleteProductsCommandHandler(
     {
         // Load active products that match the requested IDs.
         // Skip products already in Deleted state (already in trash) — not an error.
-        // Global tenant query filter scopes results to the current user's tenant automatically.
-        var products = await context
-            .Products.Where(p => request.ProductIds.Contains(p.Id) && p.State != ProductState.Deleted)
+        // The ids are the boundary: a shop finds its own through the tenant filter, the platform any shop's.
+        var products = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+            .Where(p => request.ProductIds.Contains(p.Id) && p.State != ProductState.Deleted)
             .ToListAsync(cancellationToken);
 
         var now = timeProvider.GetUtcNow();

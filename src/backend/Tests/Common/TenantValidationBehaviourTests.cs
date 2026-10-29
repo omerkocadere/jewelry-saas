@@ -227,14 +227,15 @@ public class TenantValidationBehaviourTests
     {
         string[] expected =
         [
-            // The platform's own reading of every shop at once: the dashboard's reports, the product list's
-            // export and search, the store and seller pickers that filter them, the render library.
+            // The platform's own reading of every shop at once: the dashboard's reports, the product list, its
+            // trash and its export, the store and seller pickers that filter them, the render library.
             "GetProfitReportQuery",
             "GetSalesReportQuery",
             "GetSoldItemsQuery",
             "GetTenantReportQuery",
+            "GetProductsQuery",
+            "GetDeletedProductsQuery",
             "GetProductsExportQuery",
-            "SearchProductsQuery",
             "GetStoresQuery",
             "GetStoreByIdQuery",
             "SearchUsersQuery",
@@ -243,6 +244,7 @@ public class TenantValidationBehaviourTests
             "DownloadAiStudioAssetQuery",
             // A product and its trash, by the ids handed in: the row's own tenant is the boundary, and the
             // one that takes no id — emptying a trash — has the platform admin name the shop.
+            "GetProductByIdQuery",
             "DeleteProductCommand",
             "BulkDeleteProductsCommand",
             "RestoreProductCommand",

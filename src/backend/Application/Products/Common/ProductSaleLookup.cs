@@ -34,10 +34,11 @@ internal static class ProductSaleLookup
     ///
     /// <para>Entered from the documents rather than the lines because <c>SaleDocumentItem</c> carries
     /// no navigation back to its document — and because the tenant filter lives on the document,
-    /// which is what keeps this from reaching across tenants.</para>
+    /// which is what keeps this from reaching across tenants. The platform, which reads any shop's
+    /// piece, reads its fiş across shops: the piece's id already names the one shop it belongs to.</para>
     /// </remarks>
     private static IQueryable<SaleDocument> Holding(IApplicationDbContext context, int productId) =>
-        context.SaleDocuments.Where(d =>
+        (context.DataScope.IsPlatform ? context.SaleDocuments.AcrossShops() : context.SaleDocuments).Where(d =>
             d.Status == SaleDocumentStatus.Completed && d.Items.Any(i => i.ProductId == productId)
         );
 

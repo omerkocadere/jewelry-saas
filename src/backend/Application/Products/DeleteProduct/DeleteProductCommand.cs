@@ -3,17 +3,14 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.DeleteProduct;
 
 /// <summary>
-/// Command to soft delete a product.
+/// Moves a product to the trash: <c>State = Deleted</c>, restorable for 30 days.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Soft Delete Behavior:</b>
-/// - Sets IsDeleted = true, DeletedAt = DateTime.UtcNow
-/// - Sets State = Archived automatically
-/// - Images remain in S3 for recovery
-/// - Product can be restored within 30 days (future feature)
-/// - Permanent deletion happens after 30 days via background job
-/// </para>
+/// <para>Not a soft delete: <c>IsDeleted</c> stays false so the trash can list and restore the piece, and
+/// the images stay in storage. Only a permanent delete purges it.</para>
+///
+/// <para><b>The id is the boundary.</b> A shop finds its own pieces through the tenant filter; the platform
+/// finds any shop's piece across shops.</para>
 /// </remarks>
 public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped, IOpenToSuperAdmin;
 
@@ -25,7 +22,9 @@ internal sealed class DeleteProductCommandHandler(
 {
     public async Task<Result> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
-        var product = await context.Products.FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        var product = await (
+            context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products
+        ).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         if (product is null)
         {

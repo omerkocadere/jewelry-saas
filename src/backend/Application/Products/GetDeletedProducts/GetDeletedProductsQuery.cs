@@ -7,16 +7,21 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 /// Query to retrieve products in trash (Deleted state) for restoration or permanent deletion.
 /// </summary>
 /// <remarks>
-/// Returns products where:
+/// <para>Returns products where:
 /// - State = Deleted
 /// - IsDeleted = false (not permanently deleted yet)
 /// - Can be restored within 30-day retention period
-/// - Includes remaining days until auto-deletion
+/// - Includes remaining days until auto-deletion</para>
+///
+/// <para><b>Whose bin.</b> A shop's own through the tenant filter; every shop's for the platform, narrowable to
+/// one by <see cref="TenantId"/>.</para>
 /// </remarks>
 public sealed record GetDeletedProductsQuery
     : QueryParamsBase,
         IQuery<PaginatedList<DeletedProductDto>>,
-        IProductAuditFilter
+        IProductAuditFilter,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
     internal static readonly SortColumns Sorts = SortColumns.Of("code", "created", "lastModified", "trashedAt");
@@ -52,8 +57,8 @@ internal sealed class GetDeletedProductsQueryHandler(
 
         // Query products in Deleted state within retention period (30 days)
         // Products older than 30 days should be permanently deleted by background job
-        var paginatedResult = await context
-            .Products.Include(p => p.Category)
+        var paginatedResult = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+            .Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)
             .OnlyTrashed()
