@@ -378,6 +378,7 @@ Traps the report is built around:
 
 ## Traps
 
+- **Test ikas orders on Goldman (tenant 1)**, which is connected to the ikas development store. Eli Star (tenant 6) on KuyumSmartTest is a copy of the real shop's data and its ikas connection opens with this machine's key, so write nothing to ikas from it: see `docs/marketplace/IKAS-INTEGRATION.md` → Stored credentials.
 - **WhatsApp copies a phone with no-break spaces and direction marks** (U+00A0, U+202A…): `AddressParser` folds every
   Unicode space to a plain one and drops the marks before reading, or the number lands in the address.
 - **The page is never machine-translated** (`translate="no"` and `<meta name="google" content="notranslate">` in
