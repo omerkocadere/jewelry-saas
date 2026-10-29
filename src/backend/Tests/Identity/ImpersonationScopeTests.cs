@@ -8,13 +8,7 @@ using KuyumSmart.Application.Users.GetProfile;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Authentication;
-using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Tests.Identity;
@@ -132,20 +126,11 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
         var target = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
         var cookie = IdentityHost.SessionOf(target, Roles.TenantAdmin, impersonatorId: admin.Id);
-        await using (var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop)))
-            await db
-                .Users.Where(u => u.Id == target.Id)
-                .ExecuteUpdateAsync(set => set.SetProperty(u => u.SessionVersion, target.SessionVersion + 1));
+        await IdentityHost.SignedInElsewhereAsync(fixture, target);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(scope: null);
 
-        var check = new CookieValidatePrincipalContext(
-            request.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext!,
-            new AuthenticationScheme(IdentityConstants.ApplicationScheme, null, typeof(CookieAuthenticationHandler)),
-            new CookieAuthenticationOptions(),
-            new AuthenticationTicket(cookie, new AuthenticationProperties(), IdentityConstants.ApplicationScheme)
-        );
-        await request.ServiceProvider.GetRequiredService<ISecurityStampValidator>().ValidateAsync(check);
+        var check = await IdentityHost.CheckCookieAsync(request, cookie);
 
         var kept = Assert.IsType<ClaimsPrincipal>(check.Principal);
         Assert.Equal(target.Id, kept.GetUserId());

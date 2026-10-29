@@ -171,4 +171,42 @@ public class IdentityDirectoryTests(SqlServerFixture fixture)
         Assert.Equal(1, (await IdentityHost.StoredAsync(fixture, account.Id)).AccessFailedCount);
         Assert.Empty(host.SignIns.SignedIn);
     }
+
+    /// <summary>
+    /// A SuperAdmin has no shop: the login finds the platform account, counts a wrong password against it, and signs
+    /// the right one in with no shop and a new session version of its own.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_platform_account_signs_in_and_its_wrong_password_is_counted()
+    {
+        var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
+        await using var host = new IdentityHost(fixture);
+
+        await using (var request = host.Request(DataScope.None))
+        {
+            var refused = await request
+                .ServiceProvider.GetRequiredService<IUserAuthService>()
+                .LoginAsync(admin.Email!, "not-the-password");
+            Assert.Equal(UserErrors.InvalidCredentials, refused.Error);
+        }
+
+        Assert.Equal(1, (await IdentityHost.StoredAsync(fixture, admin.Id)).AccessFailedCount);
+
+        await using (var request = host.Request(DataScope.None))
+        {
+            var login = await request
+                .ServiceProvider.GetRequiredService<IUserAuthService>()
+                .LoginAsync(admin.Email!, IdentityHost.Password);
+            Assert.True(login.IsSuccess, login.IsFailure ? login.Error.Code : null);
+        }
+
+        var session = Assert.Single(host.SignIns.SignedIn);
+        Assert.Equal(admin.Id, session.GetUserId());
+        Assert.Null(session.GetTenantId());
+        Assert.True(session.IsSuperAdmin());
+        var stored = await IdentityHost.StoredAsync(fixture, admin.Id);
+        Assert.Equal(admin.SessionVersion + 1, stored.SessionVersion);
+        Assert.Equal(stored.SessionVersion, session.GetSessionVersion());
+        Assert.Equal(0, stored.AccessFailedCount);
+    }
 }

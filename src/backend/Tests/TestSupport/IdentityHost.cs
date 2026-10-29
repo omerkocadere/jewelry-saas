@@ -7,6 +7,7 @@ using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -123,10 +124,51 @@ internal sealed class IdentityHost : IAsyncDisposable
     }
 
     /// <summary>
+    /// A newer login of the account somewhere else: its stored session version moves on, so a session that carries the
+    /// old one is stale.
+    /// </summary>
+    public static async Task SignedInElsewhereAsync(SqlServerFixture fixture, ApplicationUser user)
+    {
+        await using var db = fixture.CreateContext();
+        await db
+            .Users.IgnoreQueryFilters()
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.SessionVersion, u => u.SessionVersion + 1));
+    }
+
+    /// <summary>
+    /// The cookie handler's three-minute re-check of <paramref name="cookie"/>, run by the app's own validator in
+    /// <paramref name="request"/>; the context it answers in.
+    /// </summary>
+    /// <remarks>
+    /// The ticket has no issue time, so the validator checks every time rather than once the interval has passed.
+    /// </remarks>
+    public static async Task<CookieValidatePrincipalContext> CheckCookieAsync(
+        AsyncServiceScope request,
+        ClaimsPrincipal cookie
+    )
+    {
+        var check = new CookieValidatePrincipalContext(
+            request.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext!,
+            new AuthenticationScheme(IdentityConstants.ApplicationScheme, null, typeof(CookieAuthenticationHandler)),
+            new CookieAuthenticationOptions(),
+            new AuthenticationTicket(cookie, new AuthenticationProperties(), IdentityConstants.ApplicationScheme)
+        );
+        await request.ServiceProvider.GetRequiredService<ISecurityStampValidator>().ValidateAsync(check);
+        return check;
+    }
+
+    /// <summary>
     /// The principal a session of <paramref name="user"/> carries, as the claims factory writes it: their id, name,
     /// stamp, session version, shop and role — and, for an impersonation, the SuperAdmin acting as them.
     /// </summary>
-    public static ClaimsPrincipal SessionOf(ApplicationUser user, string role, int? impersonatorId = null)
+    /// <param name="claimedShop">The shop the tenant claim names when it is not the account's own.</param>
+    public static ClaimsPrincipal SessionOf(
+        ApplicationUser user,
+        string role,
+        int? impersonatorId = null,
+        int? claimedShop = null
+    )
     {
         List<Claim> claims =
         [
@@ -139,7 +181,7 @@ internal sealed class IdentityHost : IAsyncDisposable
             ),
             new(ClaimTypes.Role, role),
         ];
-        if (user.TenantId is { } shop)
+        if ((claimedShop ?? user.TenantId) is { } shop)
             claims.Add(new(ClaimsPrincipalExtensions.TenantIdClaimType, shop.ToString(CultureInfo.InvariantCulture)));
         if (impersonatorId is { } impersonator)
             claims.Add(

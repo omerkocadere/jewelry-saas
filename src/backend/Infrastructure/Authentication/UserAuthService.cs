@@ -1,11 +1,9 @@
 using System.Security.Claims;
-using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Authentication;
 
@@ -15,11 +13,10 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// the only consumers of these dependencies in the auth layer.
 /// </summary>
 /// <remarks>
-/// <para><b>Each step reads an account where it lives.</b> A login has no shop yet, and an impersonation ends inside
-/// the shop the SuperAdmin is no row of, so both find their account through <see cref="IdentityDirectory"/>, across
-/// shops. What a sign-in then writes to the account (the lockout count, the session version) is written in the
-/// account's own scope: its shop's, or the platform's for an account without one. An impersonation starts on the
-/// platform, where the SuperAdmin stands, and reads its target there.</para>
+/// <b>Each step reads an account where it lives, and opens no scope of its own.</b> A login has no shop yet, and an
+/// impersonation ends inside the shop the SuperAdmin is no row of, so both find their account, and bump its session
+/// version, through <see cref="IdentityDirectory"/>. An impersonation starts on the platform, where the SuperAdmin
+/// stands, and reads its target there.
 /// </remarks>
 internal sealed partial class UserAuthService(
     UserManager<ApplicationUser> userManager,
@@ -27,7 +24,6 @@ internal sealed partial class UserAuthService(
     IUserClaimsPrincipalFactory<ApplicationUser> claimsPrincipalFactory,
     ApplicationDbContext dbContext,
     IdentityDirectory directory,
-    IDataScopeRunner scopes,
     ILogger<UserAuthService> logger
 ) : IUserAuthService
 {
@@ -58,7 +54,45 @@ internal sealed partial class UserAuthService(
             return Result.Failure(UserErrors.InvalidCredentials);
         }
 
-        return await InOwnScopeAsync(user, services => SignInAsync(services, user, password, cancellationToken));
+        // The account came back detached. Tracked here, before Identity looks the user up again while
+        // saving the lockout state CheckPasswordSignInAsync may persist: its lookups then resolve to this
+        // instance instead of tracking a second one.
+        dbContext.Users.Attach(user);
+
+        // Step 2: Validate credentials without signing in yet.
+        // CheckPasswordSignInAsync respects lockout; it does NOT set the auth cookie.
+        var check = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+
+        if (check.IsLockedOut)
+        {
+            LogLoginLockedOut(LogCodes.LoginFail, user.Id);
+            return Result.Failure(UserErrors.AccountLockedOut);
+        }
+
+        if (!check.Succeeded)
+        {
+            LogLoginFailedBadPassword(LogCodes.LoginFail, user.Id);
+            return Result.Failure(UserErrors.InvalidCredentials);
+        }
+
+        // Step 3: Atomically increment SessionVersion and retrieve the exact value written, in the
+        // account's own scope.
+        // Uses provider-aware SQL (SQL Server: OUTPUT INSERTED, PostgreSQL: RETURNING) to
+        // close the race window where two concurrent logins could both read the same
+        // post-increment value and share the same cookie version (sv):
+        //   T0: Login A increments → 6.  T1: Login B increments → 7.
+        //   Without atomic return: A reloads 7, B reloads 7 → both cookies get sv=7, both survive.
+        //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
+        user.SessionVersion = await directory.IncrementSessionVersionAsync(user, cancellationToken);
+
+        // Step 4: Sign in with a persistent 7-day sliding cookie.
+        await signInManager.SignInAsync(user, isPersistent: true);
+        LogLoginSuccess(LogCodes.LoginOk, user.Id);
+        KuyumSmartTelemetry.Metrics.UserLogins.Add(
+            1,
+            new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, user.TenantId)
+        );
+        return Result.Success();
     }
 
     public async Task<Result> SignInAsImpersonatedUserAsync(
@@ -107,85 +141,14 @@ internal sealed partial class UserAuthService(
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
-        await InOwnScopeAsync(user, services => StartSessionAsync(services, user, isPersistent, cancellationToken));
+        // Increment SessionVersion before signing in to enforce the one-session-per-user
+        // invariant after impersonation exit. Without this, the admin's pre-impersonation
+        // session and the newly issued exit session would both carry the same sv value and
+        // both pass SessionVersionStampValidator simultaneously.
+        user.SessionVersion = await directory.IncrementSessionVersionAsync(user, cancellationToken);
+        await signInManager.SignInAsync(user, isPersistent);
         LogImpersonationExited(LogCodes.ImpersonateEnd, userId);
         return Result.Success();
-    }
-
-    /// <summary>Runs <paramref name="work"/> where the account's own rows are: its shop, or the platform.</summary>
-    private Task<T> InOwnScopeAsync<T>(ApplicationUser user, Func<IServiceProvider, Task<T>> work) =>
-        user.TenantId is { } shop ? scopes.InShopAsync(shop, work) : scopes.InPlatformAsync(work);
-
-    /// <inheritdoc cref="InOwnScopeAsync{T}"/>
-    private Task InOwnScopeAsync(ApplicationUser user, Func<IServiceProvider, Task> work) =>
-        user.TenantId is { } shop ? scopes.InShopAsync(shop, work) : scopes.InPlatformAsync(work);
-
-    /// <summary>Steps 2 to 4 of the login, in the account's own scope.</summary>
-    private async Task<Result> SignInAsync(
-        IServiceProvider services,
-        ApplicationUser user,
-        string password,
-        CancellationToken cancellationToken
-    )
-    {
-        // Tracked here, before Identity looks the user up again while saving: its own lookups then resolve
-        // to this instance, and the lockout state CheckPasswordSignInAsync may save is this one's.
-        services.GetRequiredService<ApplicationDbContext>().Users.Attach(user);
-
-        // Step 2: Validate credentials without signing in yet.
-        // CheckPasswordSignInAsync respects lockout; it does NOT set the auth cookie.
-        var check = await services
-            .GetRequiredService<SignInManager<ApplicationUser>>()
-            .CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-
-        if (check.IsLockedOut)
-        {
-            LogLoginLockedOut(LogCodes.LoginFail, user.Id);
-            return Result.Failure(UserErrors.AccountLockedOut);
-        }
-
-        if (!check.Succeeded)
-        {
-            LogLoginFailedBadPassword(LogCodes.LoginFail, user.Id);
-            return Result.Failure(UserErrors.InvalidCredentials);
-        }
-
-        // Steps 3 and 4: a new session version, then a persistent 7-day sliding cookie.
-        await StartSessionAsync(services, user, isPersistent: true, cancellationToken);
-        LogLoginSuccess(LogCodes.LoginOk, user.Id);
-        KuyumSmartTelemetry.Metrics.UserLogins.Add(
-            1,
-            new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, user.TenantId)
-        );
-        return Result.Success();
-    }
-
-    /// <summary>
-    /// Bumps the account's session version and signs it in with that version, through the account's own scope's
-    /// services.
-    /// </summary>
-    private static async Task StartSessionAsync(
-        IServiceProvider services,
-        ApplicationUser user,
-        bool isPersistent,
-        CancellationToken cancellationToken
-    )
-    {
-        // Atomically increment SessionVersion and retrieve the exact value written.
-        // Uses provider-aware SQL (SQL Server: OUTPUT INSERTED, PostgreSQL: RETURNING) to
-        // close the race window where two concurrent logins could both read the same
-        // post-increment value and share the same cookie version (sv):
-        //   T0: Login A increments → 6.  T1: Login B increments → 7.
-        //   Without atomic return: A reloads 7, B reloads 7 → both cookies get sv=7, both survive.
-        //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
-        // On an impersonation's exit it also enforces the one-session-per-user invariant: without it,
-        // the admin's pre-impersonation session and the exit session would carry the same sv value and
-        // both pass SessionVersionStampValidator simultaneously.
-        user.SessionVersion = await services
-            .GetRequiredService<ApplicationDbContext>()
-            .IncrementSessionVersionAsync(user.Id, cancellationToken);
-
-        await services.GetRequiredService<SignInManager<ApplicationUser>>().SignInAsync(user, isPersistent);
     }
 
     [LoggerMessage(LogLevel.Information, "Login succeeded [{LogCode}] for UserId {UserId}.")]

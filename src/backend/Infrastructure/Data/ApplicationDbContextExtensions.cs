@@ -20,7 +20,8 @@ public static class ApplicationDbContextExtensions
     /// <remarks>
     /// <b>On a context in the bumped account's own scope</b>: its shop's, or the platform's for an account
     /// without one. The write is the account's, and neither caller stands there: a login is anonymous, and an
-    /// impersonation's exit runs in the shop. <c>UserAuthService</c> opens that scope and calls this on its context.
+    /// impersonation's exit runs in the shop. <c>IdentityDirectory.IncrementSessionVersionAsync</c> opens that scope
+    /// and calls this on its context.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No row matched (user deleted concurrently).</exception>
     /// <exception cref="NotSupportedException">Database provider has no implemented branch.</exception>

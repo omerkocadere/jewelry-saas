@@ -11,10 +11,11 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// (<see cref="IDataScopeRunner.InPlatformAsync{T}"/>), whatever the caller's, and reads <c>AcrossShops()</c>. Soft
 /// delete stays on, except in the two uniqueness checks, where a deleted account still holds its name.</para>
 ///
-/// <para><b>Two lookups for <see cref="UserAuthService"/> alone</b>, off the interface because they hand back the
-/// account itself rather than a fact about it: the sign-in, which has no shop yet, and the impersonator's own account
-/// when an impersonation ends inside the shop. The account comes back detached, for the sign-in to act on in the
-/// account's own scope.</para>
+/// <para><b>Three members for <see cref="UserAuthService"/> alone</b>, off the interface because they hand back or
+/// write the account itself rather than a fact about it. Two are lookups: the sign-in's, which has no shop yet, and
+/// the impersonator's own account when an impersonation ends inside the shop. The account comes back detached. The
+/// third is the one write a sign-in makes outside its request's scope, the new session version, so no sign-in opens a
+/// scope of its own.</para>
 /// </remarks>
 internal sealed class IdentityDirectory(IDataScopeRunner scopes, ILookupNormalizer normalizer) : IIdentityDirectory
 {
@@ -59,6 +60,22 @@ internal sealed class IdentityDirectory(IDataScopeRunner scopes, ILookupNormaliz
         scopes.InPlatformAsync(services =>
             PlatformAccounts(services).AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
         );
+
+    /// <summary>
+    /// Bumps <paramref name="account"/>'s session version where its rows are, its shop or the platform, and returns
+    /// the new one.
+    /// </summary>
+    /// <remarks>
+    /// The write is the account's, and no caller stands where it lives: a login is anonymous, and an impersonation's
+    /// exit runs in the shop the SuperAdmin is no row of.
+    /// </remarks>
+    public Task<long> IncrementSessionVersionAsync(ApplicationUser account, CancellationToken ct) =>
+        account.TenantId is { } shop
+            ? scopes.InShopAsync(shop, services => IncrementAsync(services, account.Id, ct))
+            : scopes.InPlatformAsync(services => IncrementAsync(services, account.Id, ct));
+
+    private static Task<long> IncrementAsync(IServiceProvider services, int userId, CancellationToken ct) =>
+        services.GetRequiredService<ApplicationDbContext>().IncrementSessionVersionAsync(userId, ct);
 
     private static IQueryable<ApplicationUser> Accounts(IServiceProvider services) =>
         services.GetRequiredService<ApplicationDbContext>().Users.AcrossShops();
