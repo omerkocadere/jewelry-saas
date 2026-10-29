@@ -40,9 +40,9 @@ public sealed class AiStudio : IEndpointGroup
         // style. DeleteAsset / SetAssetFavorite / LinkAssetToProduct have zero tenant logic in their
         // handlers — their isolation is the global tenant filter, and the shop every caller is known to stand
         // in before it. A SuperAdmin stands in none, so the two queries mapped here are the only requests of
-        // the group that declare
-        // IOpenToSuperAdmin: every other one is refused for a caller with no shop before its handler runs
-        // (TenantValidationBehaviour), and the policy above says the same a step earlier, at the door.
+        // the group that declare IOpenToSuperAdmin: every other one is refused for a caller with no shop
+        // before its handler runs (TenantValidationBehaviour), and the policy above says the same a step
+        // earlier, at the door.
         var readAcross = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);

@@ -8,9 +8,8 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.GetProducts;
 
 /// <summary>
-/// Returns a paginated, filtered list of products for the current tenant.
-/// The platform reads every shop's, narrowable to one by <see cref="TenantId"/>; a shop reads its own through
-/// the tenant filter.
+/// Returns a paginated, filtered list of products: a shop's own through the tenant filter, or every shop's for the
+/// platform, narrowable to one by <see cref="TenantId"/>.
 /// </summary>
 /// <remarks>
 /// Price-based sorting (<c>OrderBy = "price"</c>) evaluates the full pricing formula in SQL

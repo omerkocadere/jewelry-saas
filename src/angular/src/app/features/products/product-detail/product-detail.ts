@@ -297,8 +297,7 @@ export class ProductDetail {
         { type: 'weight', label: this.t('productDetail.netWeight'), value: p.netWeight ?? null },
       );
 
-      // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-      if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
+      if (this.showsFineMetal() && p.purity != null && p.netWeight != null) {
         details.push({
           type: 'weight',
           label:
@@ -365,6 +364,13 @@ export class ProductDetail {
   readonly showAdminFeatures = computed(
     () => !!this.product()?.isOwner && this.session.canEditProduct(this.product()?.storeId),
   );
+
+  /**
+   * Whether the piece's fine metal (its has: fineness × net weight) is listed among the details. The
+   * owner's admins read it, and so does the platform, read-only: a SuperAdmin is never another shop's
+   * owner, so none of the owner's writes come with it. A customer, a seller and another shop do not.
+   */
+  readonly showsFineMetal = computed(() => this.showAdminFeatures() || this.session.isSuperAdmin());
 
   /** Whether the current user can mark this product as sold / available. */
   readonly showMarkSoldFeatures = computed(

@@ -44,6 +44,7 @@ using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Interceptors;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
 using Mapster;
@@ -440,6 +441,34 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         Assert.DoesNotContain(CacheTags.ForTenant(b.Id, CacheTags.TenantReport), cache.RemovedTags);
     }
 
+    /// <summary>A shop's admin empties their own bin, whichever shop the request names.</summary>
+    [RequiresDockerFact]
+    public async Task EmptyTrash_of_a_shop_never_reaches_the_shop_it_names()
+    {
+        await using var run = await PlatformRun.StartAsync(fixture);
+        var (a, b) = await run.TwoShopsAsync();
+        var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
+        var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
+        var cache = new RecordingCache();
+        await using var shop = await run.InShopAsync(a);
+
+        var emptied = await new EmptyTrashCommandHandler(
+            shop,
+            FakeCurrentUser.OnTenant(a.Id),
+            cache,
+            new NoImages()
+        ).Handle(new EmptyTrashCommand(TenantId: b.Id), CancellationToken.None);
+
+        Assert.Equal(1, emptied.Value.DeletedCount);
+        Assert.True((await run.ReadBackAsync(aBinned.Id)).IsDeleted);
+        var spared = await run.ReadBackAsync(bBinned.Id);
+        Assert.Equal((ProductState.Deleted, false), (spared.State, spared.IsDeleted));
+        Assert.Equal(
+            [CacheTags.ForTenant(a.Id, CacheTags.TenantReport), CacheTags.ForTenant(a.Id, CacheTags.SalesReport)],
+            cache.RemovedTags
+        );
+    }
+
     // ── Stores ──────────────────────────────────────────────────────────────────────────────────────
 
     [RequiresDockerFact]
@@ -563,6 +592,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         await run.StoreAsync(b, deleted: true);
         await run.SubscribeAsync(a);
         await run.SubscribeAsync(b);
+        // The newest two shops on the platform, so the "recent shops" card lists both.
+        await run
+            .Db.Tenants.Where(t => t.Id == a.Id || t.Id == b.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Created, Now));
         var stores = await run.Db.Stores.AcrossShops().CountAsync();
         var products = await run.Db.Products.AcrossShops().CountAsync();
         var subscriptions = await run.Db.Subscriptions.AcrossShops().CountAsync();
@@ -589,6 +622,11 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             subscriptions,
             dto.ActiveSubscriptions + dto.OverdueSubscriptions + dto.SuspendedSubscriptions + dto.InactiveSubscriptions
         );
+        // Each shop's own stores and people, counted across shops; the closed store is not one.
+        var aRecent = Assert.Single(dto.RecentTenants, t => t.Id == a.Id);
+        var bRecent = Assert.Single(dto.RecentTenants, t => t.Id == b.Id);
+        Assert.Equal((1, 1), (aRecent.StoreCount, aRecent.UserCount));
+        Assert.Equal((1, 1), (bRecent.StoreCount, bRecent.UserCount));
     }
 
     [RequiresDockerFact]
@@ -666,6 +704,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         public static async Task<PlatformRun> StartAsync(SqlServerFixture fixture)
         {
+            await EnsureShopOneAsync(fixture);
             var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
             var transaction = await db.Database.BeginTransactionAsync();
             return new PlatformRun(db, transaction);
@@ -850,12 +889,20 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         /// A context in <paramref name="shop"/>'s scope on this run's connection and transaction, so it sees what the
         /// run seeded and nothing is held open against it.
         /// </summary>
+        /// <remarks>
+        /// It saves as the app does: new rows stamped with the shop, and a removed piece soft-deleted rather than gone.
+        /// </remarks>
         public async Task<ApplicationDbContext> InShopAsync(Shop shop)
         {
+            var scope = TestDataScope.Of(DataScope.Shop(shop.Id));
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(Db.Database.GetDbConnection())
+                .AddInterceptors(
+                    new TenantEntityInterceptor(scope),
+                    new SoftDeleteInterceptor(TimeProvider.System, FakeCurrentUser.OnTenant(shop.Id))
+                )
                 .Options;
-            var context = new ApplicationDbContext(options, TestDataScope.Of(DataScope.Shop(shop.Id)));
+            var context = new ApplicationDbContext(options, scope);
             await context.Database.UseTransactionAsync(_transaction.GetDbTransaction());
             return context;
         }
@@ -864,6 +911,25 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         {
             await _transaction.DisposeAsync();
             await Db.DisposeAsync();
+        }
+
+        /// <summary>
+        /// The container's first shop, committed before any of this class's own: the classes that seed through the
+        /// default session stand in tenant 1, and make it only when no tenant exists at all.
+        /// </summary>
+        /// <remarks>
+        /// A rolled-back insert still spends the identity value it took. Run first on a fresh container, this class
+        /// would leave the table empty and the next id past 1, and every one of those classes would then seed a store
+        /// for a tenant that is not there.
+        /// </remarks>
+        private static async Task EnsureShopOneAsync(SqlServerFixture fixture)
+        {
+            await using var db = fixture.CreateContext();
+            if (await db.Tenants.AnyAsync())
+                return;
+
+            db.Tenants.Add(new Tenant { Name = "Goldman" });
+            await db.SaveChangesAsync();
         }
 
         private async Task<Shop> ShopAsync(string letter)
