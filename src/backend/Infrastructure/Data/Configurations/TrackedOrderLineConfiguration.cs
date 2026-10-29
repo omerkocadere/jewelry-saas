@@ -36,7 +36,8 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .HasPrincipalKey(l => new { l.TenantId, l.Id })
             .OnDelete(DeleteBehavior.Cascade);
         // A piece is read with its choices wherever it is read: they are what it is made as, and a save compares them
-        // (TrackedOrderLine.Apply) — a piece loaded without them would take every choice again as new.
+        // (TrackedOrderLine.Apply) — a piece loaded without them would take every choice again as new. Only a write
+        // that never applies a draft leaves them out (IgnoreAutoIncludes: the stage commands).
         builder.Navigation(l => l.Choices).AutoInclude();
 
         // A product dropped from the catalogue never takes an order's lines with it — but the catalogue never deletes.

@@ -220,42 +220,20 @@
       />
       <!-- The piece's chain, length and figure, from the web shop's own values — the picked product's alone when one
            is picked. Like the product, they hold on one piece: "Aile Kolyesi, 60 cm" is that necklace in 60 cm. -->
-      <p-select
-        [formField]="filterForm.chainType"
-        [options]="chainTypeOptions()"
-        optionLabel="name"
-        optionValue="name"
-        [placeholder]="t('orderTracking.lineField.ChainType')"
-        [ariaLabel]="t('orderTracking.lineField.ChainType')"
-        [showClear]="true"
-        [filter]="true"
-        filterLocale="en"
-        fluid
-      />
-      <p-select
-        [formField]="filterForm.size"
-        [options]="sizeOptions()"
-        optionLabel="name"
-        optionValue="name"
-        [placeholder]="t('orderTracking.lineField.Size')"
-        [ariaLabel]="t('orderTracking.lineField.Size')"
-        [showClear]="true"
-        [filter]="true"
-        filterLocale="en"
-        fluid
-      />
-      <p-select
-        [formField]="filterForm.figure"
-        [options]="figureOptions()"
-        optionLabel="name"
-        optionValue="name"
-        [placeholder]="t('orderTracking.lineField.Figure')"
-        [ariaLabel]="t('orderTracking.lineField.Figure')"
-        [showClear]="true"
-        [filter]="true"
-        filterLocale="en"
-        fluid
-      />
+      @for (piece of pieceFilters; track piece.key) {
+        <p-select
+          [formField]="filterForm[piece.key]"
+          [options]="piece.options()"
+          optionLabel="name"
+          optionValue="name"
+          [placeholder]="t('orderTracking.lineField.' + piece.field)"
+          [ariaLabel]="t('orderTracking.lineField.' + piece.field)"
+          [showClear]="true"
+          [filter]="true"
+          filterLocale="en"
+          fluid
+        />
+      }
       <p-select
         [formField]="filterForm.fulfilment"
         [options]="fulfilmentOptions()"

@@ -138,33 +138,25 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
         // Never cleared and added again: only the difference is written. The sync re-reads every web order each turn,
         // and the re-read of an unchanged one must write nothing (ApplyingTheSameChoices_ChangesNoRow).
         var held = new List<TrackedOrderLineChoice>(Choices);
-        var next = new List<TrackedOrderLineChoice>(wanted.Count);
         for (var position = 0; position < wanted.Count; position++)
         {
             var choice = wanted[position];
             var kept = held.Find(h => h.Is(choice));
             if (kept is null)
             {
-                next.Add(TrackedOrderLineChoice.Of(choice, position));
+                Choices.Add(TrackedOrderLineChoice.Of(choice, position));
                 continue;
             }
             held.Remove(kept);
             kept.MoveTo(position);
-            next.Add(kept);
         }
 
         foreach (var gone in held)
             Choices.Remove(gone);
-        foreach (var added in next.Where(c => !Choices.Contains(c)))
-            Choices.Add(added);
     }
 
     /// <summary>Whether the piece holds this choice, spelt as it stores it (<see cref="LineChoice.Spelt"/>).</summary>
     public bool HasChoice(LineChoice choice) => Choices.Any(c => c.Is(choice));
-
-    /// <summary>The values the piece holds in one column, in their order: a necklace's two charms, first then second.</summary>
-    public IEnumerable<string> ValuesOf(LineField field) =>
-        Choices.Where(c => c.Field == field).OrderBy(c => c.Position).Select(c => c.Value);
 
     /// <summary>Every choice of the piece, in its order.</summary>
     public IReadOnlyList<LineChoice> ChoicesInOrder() =>

@@ -154,9 +154,7 @@ export function choiceSlots(
 ): ChoiceSlot[] {
   const fieldOf = new Map(mappings.map((m) => [m.variantTypeName, m.field]));
   const lists = CHOICE_FIELDS.flatMap((field) => {
-    const options: (string | null)[] = variants
-      .filter((v) => fieldOf.get(v.name) === field)
-      .map((v) => v.name);
+    const options: (string | null)[] = optionsOf(variants, mappings, field).map((v) => v.name);
     return (field === 'Plating' && !options.length ? [null] : options).map((option) => ({
       field,
       option,
@@ -214,8 +212,8 @@ function reused(held: ChoiceSlot, wanted: ChoiceSlot): ChoiceSlot {
     : wanted;
 }
 
-/** The columns in the order a piece's attributes are read — the drawer and the comparison. */
-const READ_ORDER = [
+/** The columns in the order a piece's attributes are read — the drawer, the comparison and the list's row. */
+export const READ_ORDER = [
   'Figure',
   'Size',
   'ChainType',

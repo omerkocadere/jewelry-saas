@@ -84,6 +84,7 @@ import {
   ORDER_PAYMENT_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
+  READ_ORDER,
   statusSeverity,
 } from '../order-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
@@ -297,6 +298,12 @@ export class OrderList {
   protected readonly figureOptions = computed(() =>
     keptOptions(this.lineChoices()?.figures ?? [], this.draft().figure),
   );
+  /** The three boxes, each read under its column's name. */
+  protected readonly pieceFilters = [
+    { key: 'chainType', field: 'ChainType', options: this.chainTypeOptions },
+    { key: 'size', field: 'Size', options: this.sizeOptions },
+    { key: 'figure', field: 'Figure', options: this.figureOptions },
+  ] as const satisfies readonly { key: keyof Filters; field: LineField; options: unknown }[];
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
@@ -928,11 +935,5 @@ export class OrderList {
   }
 }
 
-/** The columns a row's piece line shows, in the order the eye checks them against the picture. */
-const ROW_ATTRIBUTES = [
-  'Figure',
-  'Size',
-  'ChainType',
-  'Plating',
-  'StoneStyle',
-] as const satisfies readonly LineField[];
+/** The columns a row's piece line shows, read as the drawer reads them; the design template is the drawer's alone. */
+const ROW_ATTRIBUTES = READ_ORDER.filter((field) => field !== 'DesignTemplate');
