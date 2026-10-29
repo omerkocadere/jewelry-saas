@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, untracked } from '@angular/core';
 import type { OrderTrackingSetupDto } from '@core/api/models';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { tap } from 'rxjs';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -119,8 +120,12 @@ export class OrderSettings {
   /** `?tab=kinds` opens on that tab — the list's empty filters link straight to where they are set up. */
   readonly tab = input<string>();
   private readonly setupResource = rxResource({
-    // Suppressed: the page draws its own failure, with a retry.
-    stream: () => this.api.getOrderTrackingSetup(suppressErrors()),
+    // Suppressed: the page draws its own failure, with a retry. What it reads is handed to the panel's other pages, so
+    // a save here asks the server once.
+    stream: () =>
+      this.api
+        .getOrderTrackingSetup(suppressErrors())
+        .pipe(tap((setup) => this.lookups.put(setup))),
   });
   protected readonly setup = valueOr(this.setupResource, null);
 
@@ -144,9 +149,8 @@ export class OrderSettings {
   });
   protected readonly failed = computed(() => !!this.setupResource.error() && !this.setup());
 
-  /** After a tab saved: this page's copy, and the one the panel's other pages share. */
+  /** After a tab saved: read again, for this page and — handed on as it comes — the panel's other pages. */
   protected reload(): void {
     this.setupResource.reload();
-    this.lookups.reloadSetup();
   }
 }

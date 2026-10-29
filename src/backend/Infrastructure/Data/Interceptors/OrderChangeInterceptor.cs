@@ -94,27 +94,38 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
                 Add(changed, order.Entity.TenantId, order.Entity.Id);
         }
 
-        // A piece's choice names its piece; the piece, always loaded with its choices, names its order.
-        var orderOfLine = context
-            .ChangeTracker.Entries<TrackedOrderLine>()
-            .Where(line => line.State != EntityState.Added)
-            .ToDictionary(line => line.Entity.Id, line => line.Entity.TrackedOrderId);
-
+        // A piece's choice names its piece, not its order: gathered here, and the pieces read only when one changed.
+        HashSet<int>? choiceLines = null;
         foreach (var entry in context.ChangeTracker.Entries())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
 
-            var orderId = entry.Entity switch
+            if (entry.Entity is TrackedOrderLineChoice choice)
             {
-                TrackedOrderLine or TrackedOrderCall or TrackedOrderEvent => OrderOf(entry),
-                TrackedOrderLineChoice choice => orderOfLine.TryGetValue(choice.TrackedOrderLineId, out var order)
-                    ? order
-                    : null,
-                _ => null,
-            };
+                (choiceLines ??= []).Add(choice.TrackedOrderLineId);
+                continue;
+            }
+            var orderId = entry.Entity is TrackedOrderLine or TrackedOrderCall or TrackedOrderEvent
+                ? OrderOf(entry)
+                : null;
             if (orderId is { } id && tenantOf.TryGetValue(id, out var tenantId))
                 Add(changed, tenantId, id);
+        }
+
+        // The piece, always loaded with its choices, names its order.
+        if (choiceLines is not null)
+        {
+            foreach (var line in context.ChangeTracker.Entries<TrackedOrderLine>())
+            {
+                var orderId = line.Entity.TrackedOrderId;
+                if (
+                    line.State != EntityState.Added
+                    && choiceLines.Contains(line.Entity.Id)
+                    && tenantOf.TryGetValue(orderId, out var tenantId)
+                )
+                    Add(changed, tenantId, orderId);
+            }
         }
 
         return changed;

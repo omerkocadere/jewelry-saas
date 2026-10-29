@@ -473,6 +473,14 @@ export class OrderEntry {
   /** When the edited order was marked "Güncellendi", if it is. */
   protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
 
+  /**
+   * Each saved piece's product, by the piece's id. A piece holds its choices on the server only while it stays on that
+   * product (`TrackedOrderLineDrafts`): a new piece's, or one given another product, are each checked as a new pick.
+   */
+  private readonly savedProducts = computed(
+    () => new Map((this.edited()?.order.lines ?? []).map((l) => [l.id, l.catalogProductId])),
+  );
+
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
     params: () => {
@@ -860,6 +868,9 @@ export class OrderEntry {
   /** The order as the form holds it, as the server takes it — on a new order and an edit alike. */
   private order(): Omit<CreateTrackedOrderCommand, 'repairOf'> {
     const d = this.draft();
+    const saved = this.savedProducts();
+    const holds = (l: LineDraft) =>
+      l.id !== null && saved.has(l.id) && saved.get(l.id) === l.catalogProductId;
     return {
       customerName: d.customerName.trim(),
       phone: d.phone.trim(),
@@ -883,9 +894,10 @@ export class OrderEntry {
         unitPrice: l.unitPrice ?? 0,
         personalization: text(l.personalization),
         // One a list, blank ones too: the server names a wrong one by its place, so the form marks that list. A held
-        // one goes back under its own option, none included; the web shop's options no column takes are never sent.
+        // one goes back under its own option, none included — on a piece that holds it; on any other, every choice is
+        // a pick, under its list's option. The web shop's options no column takes are never sent.
         choices: l.choices.map((slot) => {
-          const { field, option, value } = choiceOf(slot);
+          const { field, option, value } = holds(l) ? choiceOf(slot) : slot;
           return { field, option, value: text(value) };
         }),
         fontByImage: l.fontByImage,

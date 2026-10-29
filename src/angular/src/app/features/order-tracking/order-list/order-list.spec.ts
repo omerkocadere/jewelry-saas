@@ -24,9 +24,9 @@ interface Internals {
   showAllOrders(): void;
   showDuplicates(): void;
   draft: WritableSignal<Record<string, unknown>>;
-  chainTypeOptions: Signal<{ name: string }[]>;
-  sizeOptions: Signal<{ name: string }[]>;
-  figureOptions: Signal<{ name: string }[]>;
+  chainTypeOptions: Signal<{ label: string; value: string }[]>;
+  sizeOptions: Signal<{ label: string; value: string }[]>;
+  figureOptions: Signal<{ label: string; value: string }[]>;
 }
 
 /**
@@ -156,7 +156,10 @@ describe('OrderList — the chain, size and figure lists', () => {
     list.draft.update((draft) => ({ ...draft, status: 'Open', city: 'Ankara' }));
     TestBed.tick();
     expect(getOrderLineChoices).toHaveBeenCalledTimes(1);
-    expect(list.sizeOptions()).toEqual([{ name: '50 cm' }, { name: '60 cm' }]);
+    expect(list.sizeOptions()).toEqual([
+      { label: '50 cm', value: '50 cm' },
+      { label: '60 cm', value: '60 cm' },
+    ]);
 
     list.draft.update((draft) => ({ ...draft, productId: 7 }));
     TestBed.tick();
@@ -165,8 +168,9 @@ describe('OrderList — the chain, size and figure lists', () => {
   });
 
   // "?size=60%20%20cm" or "?figure=kalp" typed by hand finds the orders already — the server reads a value in any
-  // spacing or case. Once the lists come, the box holds the list's own entry: listed once, and shown picked.
-  it('take a value typed in the address as the list spells it', () => {
+  // spacing or case. Once the lists come, the list's own entry stands for it: listed once, shown picked, and the
+  // filter left as typed, so the orders are not asked for again.
+  it('show a value typed in the address as the list spells it, the filter left as typed', () => {
     const list = render({
       api: { getOrderLineChoices: () => of(lists()) },
       query: { size: '60  cm', figure: 'kalp', chain: ' forse ( ince )  zincir' },
@@ -174,13 +178,21 @@ describe('OrderList — the chain, size and figure lists', () => {
     TestBed.tick();
 
     expect(list.draft()).toMatchObject({
-      size: '60 cm',
-      figure: 'KALP',
-      chainType: 'Forse ( İNCE ) Zincir',
+      size: '60  cm',
+      figure: 'kalp',
+      chainType: ' forse ( ince )  zincir',
     });
-    expect(list.sizeOptions()).toEqual([{ name: '50 cm' }, { name: '60 cm' }]);
-    expect(list.figureOptions()).toEqual([{ name: 'KALP' }, { name: 'NAZAR' }]);
-    expect(list.chainTypeOptions()).toEqual([{ name: 'Forse ( İNCE ) Zincir' }]);
+    expect(list.sizeOptions()).toEqual([
+      { label: '50 cm', value: '50 cm' },
+      { label: '60 cm', value: '60  cm' },
+    ]);
+    expect(list.figureOptions()).toEqual([
+      { label: 'KALP', value: 'kalp' },
+      { label: 'NAZAR', value: 'NAZAR' },
+    ]);
+    expect(list.chainTypeOptions()).toEqual([
+      { label: 'Forse ( İNCE ) Zincir', value: ' forse ( ince )  zincir' },
+    ]);
   });
 
   // Turkish letters keep their case pairs, and a mark is a letter: "ınce" is no "İNCE", and "Göz" no "GOZ". A value the
@@ -195,7 +207,10 @@ describe('OrderList — the chain, size and figure lists', () => {
     TestBed.tick();
 
     expect(list.draft()).toMatchObject({ figure: 'Göz', chainType: 'ınce' });
-    expect(list.figureOptions()).toEqual([{ name: 'GOZ' }, { name: 'Göz' }]);
+    expect(list.figureOptions()).toEqual([
+      { label: 'GOZ', value: 'GOZ' },
+      { label: 'Göz', value: 'Göz' },
+    ]);
   });
 });
 

@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import type { CatalogProductDto, TrackedOrderDetailDto } from '@core/api/models';
+import type { CatalogProductDto, TrackedOrderDetailDto, UserProfileDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { NavigationStore } from '@core/state';
+import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -106,6 +106,14 @@ async function render(
       { provide: NavigationStore, useValue: {} },
     ],
   });
+  // A shop's owner whose plan holds the panel: the panel's setup is read for no one else.
+  TestBed.inject(SessionStore).setUser({
+    id: 1,
+    email: 'owner@shop.test',
+    roles: ['TenantAdmin'],
+    tenantId: 7,
+    enabledModules: ['OrderTracking'],
+  } as unknown as UserProfileDto);
   const fixture = TestBed.createComponent(OrderEntry);
   fixture.detectChanges();
   await fixture.whenStable();
@@ -397,6 +405,33 @@ describe('OrderEntry — a necklace with two charms', () => {
     ]);
     expect(plain(fromWeb.choices)).toEqual([
       { field: 'Plating', option: 'Kaplama', value: 'Gold' },
+    ]);
+  });
+
+  // A new piece holds nothing on the server: its GOLD from the shop's list, moved into the web shop's plating box when
+  // the owner files that option in another tab, goes under the box's option — sent under none, the server would refuse
+  // a value the box shows picked, and picking it again would send the same.
+  it('sends a new piece’s plating under the box it shows in, after the filing changed', async () => {
+    let setup = setupOf({ Kaplama: 'Ignored' });
+    const { form, component, fixture, update } = await render(order(), true, {
+      ...api,
+      getOrderTrackingSetup: () => of(setup),
+    });
+    component.onPicked({
+      ...plated,
+      id: 10,
+      variants: [{ name: 'Kaplama', values: ['Rose', 'GOLD'] }],
+    } as unknown as CatalogProductDto);
+
+    setup = setupOf();
+    TestBed.inject(OrderTrackingLookups).reloadSetup();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await submit(form);
+
+    const sent = update.mock.calls[0][1] as { lines: { choices: Parameters<typeof plain>[0] }[] };
+    expect(plain(sent.lines[1].choices)).toEqual([
+      { field: 'Plating', option: 'Kaplama', value: 'GOLD' },
     ]);
   });
 });

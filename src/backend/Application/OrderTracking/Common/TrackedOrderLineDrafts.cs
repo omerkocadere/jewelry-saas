@@ -14,8 +14,9 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// form draws no box for it, so a value there could only be one no screen shows.</para>
 /// <para>A product retired from the web shop can stay on a line that already had it, and so can a value the web shop no
 /// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either. A piece the catalogue
-/// never knew — a web order's, copied by a resend — stays on its line too, as the product it is, keeping or dropping the
-/// values it holds and taking none it does not.</para>
+/// never knew — a web order's, copied by a resend — stays on its line too, as the product it is: it has no options, so
+/// it is checked as a product sold in none — the values it holds stay or go, its plating is picked from the shop's own
+/// list, and any other new value is refused.</para>
 /// <para>The options no column takes ("Hediye paketi: Kutulu") are the web shop's, never the form's: none is taken from
 /// the form, and a line keeps the ones it holds.</para>
 /// <para>Checked here rather than in the validator because it reads the shop's catalogue; the answer is the same shape —
@@ -57,8 +58,8 @@ internal static class TrackedOrderLineDrafts
             var before = line.Id is { } id ? kept.GetValueOrDefault(id) : null;
             var sent = line.Choices ?? [];
 
-            // A piece the catalogue never knew stays the product it is, with no list to check its values against — so it
-            // takes no value it does not hold already: the form has no list to have picked one from.
+            // A piece the catalogue never knew stays the product it is, one with no options: the form draws it the shop's
+            // own plating list and nothing else to pick from.
             if (line.CatalogProductId is null && before is { CatalogProductId: null })
             {
                 drafts.Add(
@@ -71,10 +72,7 @@ internal static class TrackedOrderLineDrafts
                         line.UnitPrice,
                         new LineAttributes(
                             line.Personalization,
-                            [
-                                .. sent.Select(Spelt).OfType<LineChoice>().Where(before.HasChoice).Distinct(),
-                                .. IgnoredOf(before),
-                            ]
+                            [.. Checked(i, sent, before, [], fields, platings, localizer, errors), .. IgnoredOf(before)]
                         ),
                         line.FontByImage,
                         // The web shop's own line id: an edited web order's piece is still that line, and a sync that
@@ -96,33 +94,7 @@ internal static class TrackedOrderLineDrafts
                 continue;
             }
 
-            var taken = new List<LineChoice>(sent.Count);
-            var picked = new HashSet<(LineField, string?)>();
-            for (var j = 0; j < sent.Count; j++)
-            {
-                // A blank box is no choice made: nothing to check, nothing kept.
-                if (Spelt(sent[j]) is not { } choice)
-                    continue;
-                if (!picked.Add((choice.Field, choice.Option)))
-                {
-                    errors[$"Lines[{i}].Choices[{j}].Value"] =
-                    [
-                        localizer["Validation.OrderTracking.Choice.OnePerOption"],
-                    ];
-                    continue;
-                }
-                // A value the line already holds stays, sold or not: the customer ordered it.
-                if (
-                    had?.HasChoice(choice) != true
-                    && ErrorOf(choice, product, fields, platings, localizer) is { } error
-                )
-                {
-                    errors[$"Lines[{i}].Choices[{j}].Value"] = [error];
-                    continue;
-                }
-                taken.Add(choice);
-            }
-
+            var taken = Checked(i, sent, had, product.Variants, fields, platings, localizer, errors);
             var (name, imageId) = Snapshot(product, had);
             drafts.Add(
                 new OrderLineDraft(
@@ -143,6 +115,44 @@ internal static class TrackedOrderLineDrafts
         return errors.Count > 0 ? Result.Failure<List<OrderLineDraft>>(Error.FieldValidation(errors)) : drafts;
     }
 
+    /// <summary>
+    /// The choices the form sent for line <paramref name="i"/> that it keeps: each one the line already holds, or one the
+    /// product's <paramref name="variants"/> offer. Any other is named in <paramref name="errors"/> by its place.
+    /// </summary>
+    private static List<LineChoice> Checked(
+        int i,
+        IReadOnlyList<TrackedOrderLineChoiceRequest> sent,
+        TrackedOrderLine? had,
+        IReadOnlyList<CatalogVariant> variants,
+        IReadOnlyDictionary<string, LineField> fields,
+        IReadOnlySet<string> platings,
+        ILocalizer localizer,
+        Dictionary<string, string[]> errors
+    )
+    {
+        var taken = new List<LineChoice>(sent.Count);
+        var picked = new HashSet<(LineField, string?)>();
+        for (var j = 0; j < sent.Count; j++)
+        {
+            // A blank box is no choice made: nothing to check, nothing kept.
+            if (Spelt(sent[j]) is not { } choice)
+                continue;
+            if (!picked.Add((choice.Field, choice.Option)))
+            {
+                errors[$"Lines[{i}].Choices[{j}].Value"] = [localizer["Validation.OrderTracking.Choice.OnePerOption"]];
+                continue;
+            }
+            // A value the line already holds stays, sold or not: the customer ordered it.
+            if (had?.HasChoice(choice) != true && ErrorOf(choice, variants, fields, platings, localizer) is { } error)
+            {
+                errors[$"Lines[{i}].Choices[{j}].Value"] = [error];
+                continue;
+            }
+            taken.Add(choice);
+        }
+        return taken;
+    }
+
     /// <summary>A choice the form sent, spelt as a piece stores it; none for a blank one, or one no column takes.</summary>
     private static LineChoice? Spelt(TrackedOrderLineChoiceRequest sent) =>
         sent.Field == LineField.Ignored
@@ -156,13 +166,13 @@ internal static class TrackedOrderLineDrafts
     /// </summary>
     private static string? ErrorOf(
         LineChoice choice,
-        OrderCatalogProduct product,
+        IReadOnlyList<CatalogVariant> variants,
         IReadOnlyDictionary<string, LineField> fields,
         IReadOnlySet<string> platings,
         ILocalizer localizer
     )
     {
-        var options = OptionsOf(product, fields, choice.Field);
+        var options = OptionsOf(variants, fields, choice.Field);
         if (options.Count == 0 && choice.Field != LineField.Plating)
             return localizer["Validation.OrderTracking.Value.NotSold"];
         if (options.Count == 0)
@@ -174,7 +184,7 @@ internal static class TrackedOrderLineDrafts
         if (option?.Values.Contains(choice.Value, StringComparer.Ordinal) == true)
             return null;
         // An option the product has no such name for is told every value its column offers.
-        var values = option?.Values ?? Offered(product, fields, choice.Field);
+        var values = option?.Values ?? Offered(variants, fields, choice.Field);
         return localizer.Format("Validation.OrderTracking.Value.NotOffered", string.Join(", ", values));
     }
 
@@ -194,15 +204,15 @@ internal static class TrackedOrderLineDrafts
     /// first and a second charm — each value in the one spelling a piece stores, as the catalogue keeps them.
     /// </summary>
     public static IReadOnlyList<CatalogVariant> OptionsOf(
-        OrderCatalogProduct product,
+        IEnumerable<CatalogVariant> variants,
         IReadOnlyDictionary<string, LineField> fields,
         LineField field
-    ) => [.. product.Variants.Where(v => fields.GetValueOrDefault(v.Name, LineField.Ignored) == field)];
+    ) => [.. variants.Where(v => fields.GetValueOrDefault(v.Name, LineField.Ignored) == field)];
 
     /// <summary>The values the product is sold in for one column, every option of it there together.</summary>
     public static IReadOnlyList<string> Offered(
-        OrderCatalogProduct product,
+        IEnumerable<CatalogVariant> variants,
         IReadOnlyDictionary<string, LineField> fields,
         LineField field
-    ) => [.. OptionsOf(product, fields, field).SelectMany(v => v.Values).Distinct(StringComparer.Ordinal)];
+    ) => [.. OptionsOf(variants, fields, field).SelectMany(v => v.Values).Distinct(StringComparer.Ordinal)];
 }

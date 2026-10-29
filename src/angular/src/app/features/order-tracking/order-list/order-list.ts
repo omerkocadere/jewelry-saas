@@ -6,7 +6,6 @@ import {
   inject,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -75,7 +74,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
-import { keptOptions, listedOptions, listedSpelling } from '../note-choices';
+import { filterOptions, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   FULFILMENTS,
@@ -290,13 +289,13 @@ export class OrderList {
   });
   private readonly lineChoices = valueOr(this.lineChoicesResource, null);
   protected readonly chainTypeOptions = computed(() =>
-    keptOptions(this.lineChoices()?.chainTypes ?? [], this.draft().chainType),
+    filterOptions(this.lineChoices()?.chainTypes ?? [], this.draft().chainType),
   );
   protected readonly sizeOptions = computed(() =>
-    keptOptions(this.lineChoices()?.sizes ?? [], this.draft().size),
+    filterOptions(this.lineChoices()?.sizes ?? [], this.draft().size),
   );
   protected readonly figureOptions = computed(() =>
-    keptOptions(this.lineChoices()?.figures ?? [], this.draft().figure),
+    filterOptions(this.lineChoices()?.figures ?? [], this.draft().figure),
   );
   /** The three boxes, each read under its column's name. */
   protected readonly pieceFilters = [
@@ -463,24 +462,6 @@ export class OrderList {
         order: this.linkedOrder(),
       };
       void this.router.navigate([], { queryParams, replaceUrl: true });
-    });
-
-    // A chain, size or figure typed into the address by hand ("?size=60%20%20cm", "?figure=kalp") finds the orders as it
-    // is. Once the lists come, the box takes the list's spelling of it, so it lists the value once and shows it picked.
-    // A value picked from a list is already spelt so; a value the list does not hold stays as typed.
-    effect(() => {
-      const lists = this.lineChoices();
-      if (!lists) return;
-      untracked(() =>
-        this.draft.update((draft) => {
-          const chainType = listedSpelling(lists.chainTypes, draft.chainType);
-          const size = listedSpelling(lists.sizes, draft.size);
-          const figure = listedSpelling(lists.figures, draft.figure);
-          return chainType === draft.chainType && size === draft.size && figure === draft.figure
-            ? draft
-            : { ...draft, chainType, size, figure };
-        }),
-      );
     });
 
     // A new or changed order: the list is asked again — from the top on a phone, where new orders are. An import

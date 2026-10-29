@@ -24,12 +24,13 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A web order of one piece (the web shop's line "L1") — one the catalogue knows, or one it never did — holding the
-    /// choices given, none by default.
+    /// choices given, none by default; the shop's own platings, when given.
     /// </summary>
     private async Task<Web> ImportedAsync(
         bool inCatalogue = true,
         OrderCustomer? customer = null,
-        IReadOnlyList<LineChoice>? choices = null
+        IReadOnlyList<LineChoice>? choices = null,
+        IReadOnlyList<string>? platings = null
     )
     {
         var shop = FakeCurrentUser.AShop();
@@ -37,6 +38,12 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
+        if (platings is not null)
+        {
+            var settings = OrderTrackingSettings.Start(Now);
+            settings.SetChoices(platings, [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
+            db.OrderTrackingSettings.Add(settings);
+        }
         await db.SaveChangesAsync();
 
         var order = TrackedOrder.Import(
@@ -263,47 +270,82 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A piece the catalogue never knew has no list to pick from, so it takes no new choice: a figure the form sends, a
-    /// second length under the option that holds one, the held length sent twice — none is stored. What it holds stays,
-    /// the web shop's gift-wrap option (no column's) too.
+    /// A piece the catalogue never knew is checked as a product sold in no option: the plating the form's box offers —
+    /// the shop's own list — is taken, in place of the one the web shop sent; what else it holds stays, the web shop's
+    /// gift-wrap option (no column's) too.
     /// </summary>
     [RequiresDockerFact]
-    public async Task APieceTheCatalogueNeverKnew_TakesNoChoiceItDoesNotHold()
+    public async Task APieceTheCatalogueNeverKnew_TakesAPlatingFromTheShopsList()
     {
         LineChoice length = new(LineField.Size, "Zincir Uzunluğu", "50 cm");
         LineChoice wrap = new(LineField.Ignored, "Hediye Paketi", "Kutulu");
-        var web = await ImportedAsync(inCatalogue: false, choices: [length, wrap]);
-        var form = await FormAsync(web, "A", inCatalogue: false);
-        var sent = form with
-        {
-            Lines =
+        var web = await ImportedAsync(
+            inCatalogue: false,
+            choices: [length, new(LineField.Plating, "Kaplama", "ALTIN"), wrap],
+            platings: ["ALTIN", "GÜMÜŞ"]
+        );
+
+        var edited = await SendChoicesAsync(
+            web,
+            [new(LineField.Size, "Zincir Uzunluğu", "50 cm"), new(LineField.Plating, null, "GÜMÜŞ")]
+        );
+
+        Assert.True(edited.IsSuccess);
+        Assert.Equal([length, new(LineField.Plating, null, "GÜMÜŞ"), wrap], await ChoicesAsync(web));
+    }
+
+    /// <summary>
+    /// A piece the catalogue never knew takes no other new choice, and is not saved without a word: a figure, a second
+    /// length under the option that holds one, a plating off the shop's list — each is named by its place, and the piece
+    /// is left as it was.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceTheCatalogueNeverKnew_RefusesAnyOtherNewChoice()
+    {
+        LineChoice length = new(LineField.Size, "Zincir Uzunluğu", "50 cm");
+        LineChoice wrap = new(LineField.Ignored, "Hediye Paketi", "Kutulu");
+        var web = await ImportedAsync(inCatalogue: false, choices: [length, wrap], platings: ["ALTIN"]);
+
+        var edited = await SendChoicesAsync(
+            web,
             [
-                form.Lines[0] with
-                {
-                    Choices =
-                    [
-                        new(LineField.Size, "Zincir Uzunluğu", "50 cm"),
-                        new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
-                        new(LineField.Figure, "1. CHARM", "KALP"),
-                        new(LineField.Size, "Zincir Uzunluğu", "50  cm"),
-                    ],
-                },
-            ],
-        };
+                new(LineField.Size, "Zincir Uzunluğu", "50 cm"),
+                new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
+                new(LineField.Figure, "1. CHARM", "KALP"),
+                new(LineField.Plating, null, "BRONZ"),
+            ]
+        );
 
-        await using (var write = fixture.CreateContext(web.Shop))
-        {
-            var edited = await new UpdateTrackedOrderCommandHandler(
-                write,
-                new FakeLocalizer(),
-                new FixedTimeProvider(Now)
-            ).Handle(sent, CancellationToken.None);
-            Assert.True(edited.IsSuccess);
-        }
+        Assert.True(edited.IsFailure);
+        Assert.Equal(
+            new Dictionary<string, string[]>
+            {
+                ["Lines[0].Choices[1].Value"] = ["Validation.OrderTracking.Choice.OnePerOption"],
+                ["Lines[0].Choices[2].Value"] = ["Validation.OrderTracking.Value.NotSold"],
+                ["Lines[0].Choices[3].Value"] = ["Validation.OrderTracking.Plating.NotListed"],
+            },
+            edited.Error.ValidationErrors
+        );
+        Assert.Equal([length, wrap], await ChoicesAsync(web));
+    }
 
+    /// <summary>The order's own form, its one piece sending the choices given.</summary>
+    private async Task<Result> SendChoicesAsync(Web web, IReadOnlyList<TrackedOrderLineChoiceRequest> choices)
+    {
+        var form = await FormAsync(web, "A", inCatalogue: false);
+        await using var write = fixture.CreateContext(web.Shop);
+        return await new UpdateTrackedOrderCommandHandler(
+            write,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(form with { Lines = [form.Lines[0] with { Choices = choices }] }, CancellationToken.None);
+    }
+
+    private async Task<IReadOnlyList<LineChoice>> ChoicesAsync(Web web)
+    {
         await using var read = fixture.CreateContext(web.Shop);
         var line = await read.TrackedOrders.Where(o => o.Id == web.OrderId).SelectMany(o => o.Lines).SingleAsync();
-        Assert.Equal([length, wrap], line.ChoicesInOrder());
+        return line.ChoicesInOrder();
     }
 
     /// <summary>

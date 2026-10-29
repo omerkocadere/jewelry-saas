@@ -17,9 +17,19 @@ describe('OrderTrackingLookups', () => {
       providers: [{ provide: OrderTrackingService, useValue: api }],
     });
     const session = TestBed.inject(SessionStore);
-    session.setUser({ id: 1 } as UserProfileDto);
+    session.setUser(owner(1));
     return { api, session };
   }
+
+  /** A shop's user whose plan holds the panel. */
+  const owner = (id: number) =>
+    ({
+      id,
+      email: `owner${id}@shop.test`,
+      roles: ['TenantAdmin'],
+      tenantId: 7,
+      enabledModules: ['OrderTracking'],
+    }) as UserProfileDto;
 
   it('asks once however many pages read it', async () => {
     const { api } = setup();
@@ -54,9 +64,40 @@ describe('OrderTrackingLookups', () => {
     TestBed.inject(OrderTrackingLookups);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    session.setUser({ id: 2 } as UserProfileDto);
+    session.setUser(owner(2));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing after a sign-out, nor for a shopless SuperAdmin', async () => {
+    const { api, session } = setup();
+    TestBed.inject(OrderTrackingLookups);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    session.clearSession();
+    await TestBed.inject(ApplicationRef).whenStable();
+    session.setUser({
+      id: 3,
+      email: 'admin@platform.test',
+      roles: ['SuperAdmin'],
+      tenantId: null,
+      enabledModules: [],
+    } as unknown as UserProfileDto);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(1);
+    expect(api.getTurkeyPlaces).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a setup a page read itself, without asking again', async () => {
+    const { api } = setup();
+    const lookups = TestBed.inject(OrderTrackingLookups);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    lookups.put({ kinds: [{ id: 5 }], stages: [] } as never);
+
+    expect(lookups.setup()?.kinds).toEqual([{ id: 5 }]);
+    expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(1);
   });
 });

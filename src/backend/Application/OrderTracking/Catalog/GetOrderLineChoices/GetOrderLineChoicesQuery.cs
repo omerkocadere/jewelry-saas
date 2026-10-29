@@ -32,12 +32,13 @@ internal sealed class GetOrderLineChoicesQueryHandler(IApplicationDbContext cont
         CancellationToken cancellationToken
     )
     {
-        // One shop's web-shop products, tens to a few hundred: read whole and their values picked here, the oldest
-        // product first so the spelling listed for a value is always the same one.
+        // One shop's web-shop products, tens to a few hundred: their variants alone read and the values picked here, the
+        // oldest product first so the spelling listed for a value is always the same one.
         var products = await context
             .OrderCatalogProducts.AsNoTracking()
             .WhereIf(request.ProductId, p => p.Id == request.ProductId!.Value)
             .OrderBy(p => p.Id)
+            .Select(p => p.Variants)
             .ToListAsync(cancellationToken);
         var fields = await context
             .VariantFieldMappings.AsNoTracking()
@@ -50,7 +51,7 @@ internal sealed class GetOrderLineChoicesQueryHandler(IApplicationDbContext cont
         IReadOnlyList<string> Values(LineField field) =>
             [
                 .. products
-                    .SelectMany(p => TrackedOrderLineDrafts.Offered(p, fields, field))
+                    .SelectMany(variants => TrackedOrderLineDrafts.Offered(variants, fields, field))
                     .Distinct(turkish)
                     .OrderBy(LeadingNumber)
                     .ThenBy(v => v, turkish),

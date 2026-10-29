@@ -73,14 +73,27 @@ const spaced = (value: string) => value.trim().replace(/\s+/g, ' ');
 const sameChoice = new Intl.Collator('tr', { sensitivity: 'accent' });
 
 /**
- * The list's own spelling of a value typed by hand — an address's "60  cm" or "kalp" — so the box holds the one entry it
- * lists: the server reads the value in any spacing or case, so the filter is the same. The value as typed when the list
- * has no such entry, or holds it already.
+ * A piece filter's choices: the web shop's values in the order they come, and the one the filter holds kept at the end
+ * though the list lacks it — the filter picked for another product. A value typed by hand into the address ("60  cm",
+ * "kalp") is the list's entry it matches, as the server reads it in any spacing or case: that entry reads as the list
+ * spells it and stands for the value as typed, so the box shows it picked and the filter — the list's question, the
+ * address — is left as it is.
  */
-export const listedSpelling = (values: readonly string[], typed: string | null): string | null =>
-  typed === null || values.includes(typed)
-    ? typed
-    : (values.find((value) => sameChoice.compare(spaced(value), spaced(typed)) === 0) ?? typed);
+export const filterOptions = (
+  values: readonly string[],
+  held: string | null,
+): { label: string; value: string }[] => {
+  const typed =
+    held === null || values.includes(held)
+      ? undefined
+      : values.find((value) => sameChoice.compare(spaced(value), spaced(held)) === 0);
+  return [
+    ...values.map((value) => ({ label: value, value: value === typed ? held! : value })),
+    ...(held !== null && !values.includes(held) && typed === undefined
+      ? [{ label: held, value: held }]
+      : []),
+  ];
+};
 
 /**
  * A box's choices in the order they come — the web shop's values, sizes by their number — and the one held kept at the
