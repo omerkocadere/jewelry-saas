@@ -43,6 +43,26 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
         request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Shop(shop));
     }
 
+    /// <summary>
+    /// The lookup reads the shop the cookie's tenant claim names, so a cookie naming another shop finds no such
+    /// user there and is rejected — a lookup in the platform scope would have found them.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_cookie_naming_another_shop_finds_no_user_there()
+    {
+        var shop = await ShopSeed.ShopAsync(fixture);
+        var another = await ShopSeed.ShopAsync(fixture);
+        var user = await SignedUpAsync(shop, sessionVersion: 3);
+        await using var services = Services();
+        await using var request = services.CreateAsyncScope();
+
+        var check = Check(request.ServiceProvider, Cookie(user, another, sessionVersion: 3));
+        await request.ServiceProvider.GetRequiredService<ISecurityStampValidator>().ValidateAsync(check);
+
+        Assert.Null(check.Principal);
+        Assert.False(check.HttpContext.Response.Headers.ContainsKey("X-Session-Takeover"));
+    }
+
     /// <summary>The check moved into a scope of its own; what it decides did not.</summary>
     [RequiresDockerFact]
     public async Task A_session_a_newer_login_displaced_is_rejected_as_a_takeover()

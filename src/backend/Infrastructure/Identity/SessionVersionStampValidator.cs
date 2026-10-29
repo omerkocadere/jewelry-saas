@@ -11,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// SessionVersion claim on every security-stamp check interval.
 ///
 /// How it works:
-///   1. The SecurityStamp is checked against the DB, as the base class checks it (every ValidationInterval).
+///   1. SignInManager checks the SecurityStamp against the DB, as in the base class (every ValidationInterval).
 ///   2. If the stamp matches, we additionally compare the "sv" claim in the cookie
 ///      against <see cref="ApplicationUser.SessionVersion"/> in the database.
 ///   3. Mismatch (a newer login displaced this session) → reject the principal +
@@ -54,12 +54,12 @@ internal sealed class SessionVersionStampValidator(
 
     private async Task<ApplicationUser?> VerifyAsync(IServiceProvider services, ClaimsPrincipal principal)
     {
-        // What the base class does (SignInManager.ValidateSecurityStampAsync), on the child scope's UserManager:
-        // finds the user by the NameIdentifier claim and compares the SecurityStamp.
-        // Non-null only when the stamp matches (user found + stamp valid).
-        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await userManager.GetUserAsync(principal);
-        if (user is null || !await StampMatchesAsync(userManager, user, principal))
+        // What the base class asks, of the child scope's SignInManager: finds the user by the NameIdentifier claim
+        // and compares the SecurityStamp. Non-null only when the stamp matches (user found + stamp valid).
+        var user = await services
+            .GetRequiredService<SignInManager<ApplicationUser>>()
+            .ValidateSecurityStampAsync(principal);
+        if (user is null)
             return null; // Stamp mismatch or user not found — base handles the rejection.
 
         // Impersonated sessions are exempt from SessionVersion validation.
@@ -93,14 +93,4 @@ internal sealed class SessionVersionStampValidator(
 
         return user;
     }
-
-    /// <summary>Whether the cookie's stamp is the user's — always, for a store that keeps none.</summary>
-    private static async Task<bool> StampMatchesAsync(
-        UserManager<ApplicationUser> userManager,
-        ApplicationUser user,
-        ClaimsPrincipal principal
-    ) =>
-        !userManager.SupportsUserSecurityStamp
-        || principal.FindFirstValue(userManager.Options.ClaimsIdentity.SecurityStampClaimType)
-            == await userManager.GetSecurityStampAsync(user);
 }

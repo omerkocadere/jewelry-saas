@@ -74,24 +74,24 @@ public class DataScopeMiddlewareTests
     {
         await using var services = new ServiceCollection().AddDataScope().BuildServiceProvider(validateScopes: true);
         await using var request = services.CreateAsyncScope();
-        var context = Request(
+        var http = Request(
             request.ServiceProvider,
             SignedIn(Roles.TenantAdmin, new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, "7"))
         );
-        context.Request.Method = HttpMethods.Get;
-        context.Request.Path = "/api/products";
-        context.Response.Body = new MemoryStream();
+        http.Request.Method = HttpMethods.Get;
+        http.Request.Path = "/api/products";
+        http.Response.Body = new MemoryStream();
 
         var reader = new ScopeReadingStatus(request.ServiceProvider.GetRequiredService<IDataScope>());
         var gate = new SubscriptionStatusMiddleware(
             _ => Task.CompletedTask,
             NullLogger<SubscriptionStatusMiddleware>.Instance
         );
-        var pipeline = new DataScopeMiddleware(next =>
-            gate.InvokeAsync(next, reader, FakeCurrentUser.OnTenant(7), new FakeLocalizer())
+        var pipeline = new DataScopeMiddleware(context =>
+            gate.InvokeAsync(context, reader, FakeCurrentUser.OnTenant(7), new FakeLocalizer())
         );
 
-        await pipeline.InvokeAsync(context, request.ServiceProvider.GetRequiredService<DataScopeHolder>());
+        await pipeline.InvokeAsync(http, request.ServiceProvider.GetRequiredService<DataScopeHolder>());
 
         Assert.Equal(DataScope.Shop(7), reader.Seen);
     }
