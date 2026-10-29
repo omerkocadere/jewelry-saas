@@ -29,4 +29,7 @@ public static class TimeProviderExtensions
 
     /// <summary>The same instant on the shop's clock — what a document the shop issues prints as its time.</summary>
     public static DateTimeOffset AtShop(this DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, ShopTimeZone);
+
+    /// <summary>The shop's calendar day an instant falls on — an order placed at 01:30 Istanbul is that day's, not UTC's day before.</summary>
+    public static DateOnly ShopDay(this DateTimeOffset instant) => DateOnly.FromDateTime(instant.AtShop().DateTime);
 }

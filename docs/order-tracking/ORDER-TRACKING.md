@@ -121,6 +121,15 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   pieces and shipping. The customer's own note stays read-only. A web order has no customer record, so editing it
   links, renames and recounts nothing; its "N. sipariş" stays ikas's. The "Kargo bilgisi" dialog does not prefill
   the carrier on a web order: the carrier is ikas's, and a prefill would mark the order on a plain save.
+- **An order's days stay in order when the shop types them** (the validators, against the shop's day of `OrderedAt`):
+  a parcel's ship, delivery and return days fall between the order day and today, delivery and return no earlier
+  than the ship day when one is written (an empty ship day is allowed), an edit never moves the order day past the
+  parcel's first day, and "Özel kargo tarihi" is never before the order day. ikas's days are taken as they come: the
+  sync refuses nothing.
+- **ikas's ship day is its package's creation, which is often the delivery.** `ShippedAt` on a web order is
+  `orderPackages[].createdAt` (`IkasShopDocuments`). On KuyumSmartTest 501 of 520 delivered web orders (2026-10-29)
+  have it within milliseconds of `deliveredAt`, so a web order's "kargoya kadar" in the reports counts the carrier's
+  days too. Left as ikas has it: nothing is written to ikas, and the panel reads no other parcel date.
 - **Orders are stored**, unlike the Pazar Yeri screens' ([IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)):
   the panel's whole point is what the shop adds to an order over days. Web orders placed before
   `OrderTrackingSettings.ImportFrom` (the connect day minus 30 days by default) stay in ikas.

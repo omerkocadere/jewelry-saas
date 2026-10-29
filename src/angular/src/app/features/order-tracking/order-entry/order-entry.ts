@@ -34,9 +34,9 @@ import {
 import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
-import { formatDay, parseDay } from '@shared/utils/date-range';
+import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
-import { endOfToday, startOfMinute, startOfToday } from 'date-fns';
+import { endOfDay, endOfToday, min, startOfMinute, startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
 import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonDirective } from 'primeng/button';
@@ -256,7 +256,7 @@ export class OrderEntry {
   protected readonly t = injectT();
   protected readonly today = startOfToday();
   /** The latest day an order can have been placed on — the time is the server's to refuse, a few minutes of clock apart. */
-  protected readonly endOfToday = endOfToday();
+  private readonly endOfToday = endOfToday();
   /**
    * The phone's order-time picker in the middle of the screen. PrimeNG 22's `touchUI` lays the mask but leaves the panel
    * at the page's top left (an inline `position: absolute; top: 0`), so the place is set here, over that style.
@@ -463,6 +463,21 @@ export class OrderEntry {
       ? this.existingResource.value()
       : null,
   );
+
+  /**
+   * The latest the order can have been placed: today, or on an edit the end of the first day its parcel left, arrived or
+   * came back — the order is never moved past what happened to it.
+   */
+  protected readonly latestOrderedAt = computed(() => {
+    const order = this.edited();
+    const parcelDays = [order?.shippedAt, order?.deliveredAt, order?.returnedAt]
+      .filter((at): at is string => !!at)
+      .map(shopDayOf)
+      .sort();
+    return parcelDays.length > 0
+      ? min([this.endOfToday, endOfDay(parseDay(parcelDays[0]))])
+      : this.endOfToday;
+  });
 
   /** A web order is being edited: its amount typed, its pieces' prices the web shop's, its customer no record. */
   protected readonly isWeb = computed(() => this.edited()?.isManual === false);

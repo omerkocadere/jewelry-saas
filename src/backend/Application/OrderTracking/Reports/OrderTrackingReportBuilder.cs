@@ -23,10 +23,10 @@ public static class OrderTrackingReportBuilder
 {
     public static OrderTrackingReportDto Build(ReportInput input, ReportWindow window, DateOnly today)
     {
-        var firstDay = input.Orders.Count == 0 ? (DateOnly?)null : input.Orders.Min(o => ShopDay(o.OrderedAt));
+        var firstDay = input.Orders.Count == 0 ? (DateOnly?)null : input.Orders.Min(o => o.OrderedAt.ShopDay());
         var observedFrom = firstDay?.AddDays(ShipHorizonDays);
         var orders = input
-            .Orders.Select(o => new Dated(o, ShopDay(o.OrderedAt), ShipTimeOf(o, observedFrom, today)))
+            .Orders.Select(o => new Dated(o, o.OrderedAt.ShopDay(), ShipTimeOf(o, observedFrom, today)))
             .ToList();
         var placed = orders.Where(o => window.Contains(o.Day)).ToList();
         var counted = placed.Where(o => o.Counts).ToList();
@@ -97,10 +97,8 @@ public static class OrderTrackingReportBuilder
         /// <summary>Its total is ciro: any kind, neither cancelled nor returned.</summary>
         public bool Earns => Order.Status is not (TrackedOrderStatus.Cancelled or TrackedOrderStatus.Returned);
 
-        public DateOnly? ShippedOn => Order.ShippedAt is { } at ? ShopDay(at) : null;
+        public DateOnly? ShippedOn => Order.ShippedAt is { } at ? at.ShopDay() : null;
     }
-
-    private static DateOnly ShopDay(DateTimeOffset instant) => DateOnly.FromDateTime(instant.AtShop().DateTime);
 
     /// <summary>The list's "sevk gecikme" of an order — to the day it left, or to today while it is here.</summary>
     private static int? DelayDays(ReportOrder o, DateOnly today) =>
@@ -116,7 +114,7 @@ public static class OrderTrackingReportBuilder
 
     /// <summary>Days to the carrier of a shipped order — none for one shipped before <paramref name="observedFrom"/>.</summary>
     private static int? ShipTimeOf(ReportOrder o, DateOnly? observedFrom, DateOnly today) =>
-        o.ShippedAt is { } at && ShopDay(at) >= observedFrom ? DelayDays(o, today) : null;
+        o.ShippedAt is { } at && at.ShopDay() >= observedFrom ? DelayDays(o, today) : null;
 
     private static int PiecesOf(IEnumerable<Dated> orders) => orders.Sum(o => o.Order.Lines.Sum(l => l.Quantity));
 
@@ -275,7 +273,7 @@ public static class OrderTrackingReportBuilder
             {
                 var on = byStage[s.Id].ToList();
                 var setDays = on.Where(l => l.StageSetAt is not null)
-                    .Select(l => ShopDay(l.StageSetAt!.Value))
+                    .Select(l => l.StageSetAt!.Value.ShopDay())
                     .ToList();
                 return new ReportStageDto(
                     s.Id,

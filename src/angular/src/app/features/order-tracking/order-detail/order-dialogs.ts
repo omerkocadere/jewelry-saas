@@ -170,11 +170,12 @@ export class OrderCallDialog {
           />
         </div>
         <p-floatlabel variant="on">
-          <!-- What happened to the parcel: today at the latest, and delivered no earlier than sent. -->
+          <!-- What happened to the parcel: between the order's day and today, and delivered no earlier than sent. -->
           <p-datepicker
             #shippedOn
             inputId="ot-ship-on"
             [formField]="shipmentForm.shippedOn"
+            [minDate]="orderDay()"
             [maxDate]="today"
             [showIcon]="true"
             [showClear]="true"
@@ -193,7 +194,7 @@ export class OrderCallDialog {
               #deliveredOn
               inputId="ot-delivered-on"
               [formField]="shipmentForm.deliveredOn"
-              [minDate]="shipmentForm.shippedOn().value()"
+              [minDate]="arrivesFrom()"
               [maxDate]="today"
               [showIcon]="true"
               [showClear]="true"
@@ -218,7 +219,7 @@ export class OrderCallDialog {
               #returnedOn
               inputId="ot-returned-on"
               [formField]="shipmentForm.returnedOn"
-              [minDate]="shipmentForm.shippedOn().value()"
+              [minDate]="arrivesFrom()"
               [maxDate]="today"
               [showIcon]="true"
               [showClear]="true"
@@ -256,6 +257,12 @@ export class OrderShipmentDialog {
   readonly visible = model.required<boolean>();
   readonly order = input.required<TrackedOrderDetailDto>();
   readonly saved = output<void>();
+
+  /** The shop's day the order was placed: nothing happens to its parcel before it. */
+  protected readonly orderDay = computed(() => parseDay(shopDayOf(this.order().order.orderedAt)));
+
+  /** The first day a parcel can arrive or come back: the day it left, or — none written — the order's. */
+  protected readonly arrivesFrom = computed(() => this.draft().shippedOn ?? this.orderDay());
 
   /**
    * Each opening starts from the parcel as the order holds it — and only the opening: the order is read

@@ -10,7 +10,8 @@ import { OrderShipmentDialog } from './order-dialogs';
 
 const detail = (): TrackedOrderDetailDto =>
   ({
-    order: { id: 7, trackingNumber: null },
+    // 00:30 at the shop on the 29th — still the 28th in UTC.
+    order: { id: 7, trackingNumber: null, orderedAt: '2026-10-28T21:30:00Z' },
     carrier: null,
     shippedAt: null,
     deliveredAt: null,
@@ -54,6 +55,23 @@ describe('OrderShipmentDialog', () => {
     form.returnedOn().value.set(null);
     form.deliveredOn().value.set(new Date(2026, 9, 22));
     expect(form.returnedOn().disabled()).toBe(true);
+  });
+
+  // #1490: a return typed eight days before its order. Nothing happens to a parcel before the shop's order day; a
+  // delivery or a return comes no earlier than the day it left, or — none written — that order day.
+  it('offers no day before the order, and none before the parcel left', () => {
+    const { fixture, form } = open(detail());
+    const seams = fixture.componentInstance as unknown as {
+      orderDay(): Date;
+      arrivesFrom(): Date;
+      shipmentForm: FieldTree<{ shippedOn: Date | null }>;
+    };
+
+    expect(formatDay(seams.orderDay())).toBe('2026-10-29');
+    expect(formatDay(seams.arrivesFrom())).toBe('2026-10-29');
+    seams.shipmentForm.shippedOn().value.set(new Date(2026, 9, 30));
+    expect(formatDay(seams.arrivesFrom())).toBe('2026-10-30');
+    expect(form.returnedOn().disabled()).toBe(false);
   });
 
   it('starts from the day the parcel came back', () => {

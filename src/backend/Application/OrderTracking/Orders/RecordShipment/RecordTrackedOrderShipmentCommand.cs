@@ -53,6 +53,6 @@ internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbCon
     {
         if (day is not { } picked)
             return null;
-        return stored is { } at && DateOnly.FromDateTime(at.AtShop().DateTime) == picked ? at : picked.AtShopMidnight();
+        return stored is { } at && at.ShopDay() == picked ? at : picked.AtShopMidnight();
     }
 }

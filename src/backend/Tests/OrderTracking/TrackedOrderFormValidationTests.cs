@@ -153,14 +153,58 @@ public class TrackedOrderFormValidationTests
         Validator
             .TestValidate(Order() with { OrderedAt = new DateTimeOffset(2026, 10, 16, 9, 0, 0, TimeSpan.Zero) })
             .ShouldHaveValidationErrorFor(x => x.OrderedAt);
+
+    /// <summary>"Not before this day" is no earlier than the order — the day the form says, or today.</summary>
+    [Fact]
+    public void AShipAfterDayBeforeTheOrder_IsRefused()
+    {
+        var placed = new DateTimeOffset(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
+        Validator
+            .TestValidate(Order() with { OrderedAt = placed, SpecialShipDate = new(2026, 10, 11) })
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+        Validator
+            .TestValidate(Order() with { OrderedAt = placed, SpecialShipDate = new(2026, 10, 12) })
+            .ShouldNotHaveValidationErrorFor(x => x.SpecialShipDate);
+        Validator
+            .TestValidate(Order() with { SpecialShipDate = new(2026, 10, 14) })
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+    }
 }
 
 /// <summary>A typed order's parcel, as the shop records it.</summary>
 public class TrackedOrderShipmentValidationTests
 {
-    private static readonly RecordTrackedOrderShipmentCommandValidator Validator = new(new FakeLocalizer());
+    // The sync rules never read the order: its day is ValidateAsync's read, run against a database in OrderDaysTests.
+    private static readonly RecordTrackedOrderShipmentCommandValidator Validator = new(
+        new FakeLocalizer(),
+        new FixedTimeProvider(new DateTimeOffset(2026, 10, 29, 9, 0, 0, TimeSpan.Zero)),
+        context: null!
+    );
 
     private static readonly DateOnly Shipped = new(2026, 10, 20);
+
+    /// <summary>Nothing has happened to a parcel tomorrow — the shop's tomorrow, not UTC's.</summary>
+    [Fact]
+    public void ADayToCome_IsRefused()
+    {
+        var result = Validator.TestValidate(
+            new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 29), new(2026, 10, 30))
+        );
+        result.ShouldNotHaveValidationErrorFor(x => x.ShippedOn);
+        result.ShouldHaveValidationErrorFor(x => x.DeliveredOn);
+    }
+
+    /// <summary>A parcel delivered or back on a day nobody wrote down it left — the day stays empty, never wrong.</summary>
+    [Fact]
+    public void ADeliveryOrAReturn_WithNoShipDay_IsValid()
+    {
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", null, null, Shipped))
+            .ShouldNotHaveAnyValidationErrors();
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", null, null, null, Shipped))
+            .ShouldNotHaveAnyValidationErrors();
+    }
 
     /// <summary>A parcel is delivered or it comes back — never both.</summary>
     [Fact]

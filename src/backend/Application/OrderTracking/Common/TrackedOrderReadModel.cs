@@ -215,7 +215,7 @@ internal sealed class TrackedOrderReadModel
         DateOnly today
     )
     {
-        var due = DateOnly.FromDateTime(orderedAt.AtShop().DateTime);
+        var due = orderedAt.ShopDay();
         if (specialShipDate is { } shipAfter && shipAfter > due)
             due = shipAfter;
 
@@ -223,7 +223,7 @@ internal sealed class TrackedOrderReadModel
         if (left is null && status != TrackedOrderStatus.Open)
             return null;
 
-        var to = left is { } at ? DateOnly.FromDateTime(at.AtShop().DateTime) : today;
+        var to = left is { } at ? at.ShopDay() : today;
         return Math.Max(0, to.DayNumber - due.DayNumber);
     }
 }

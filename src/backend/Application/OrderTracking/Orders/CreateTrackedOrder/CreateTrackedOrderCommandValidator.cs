@@ -12,6 +12,12 @@ public sealed class CreateTrackedOrderCommandValidator : AbstractValidator<Creat
             .WithName(localizer["PropertyName.OrderedAt"])
             .When(x => x.OrderedAt is not null);
 
+        // The day not to ship before is no earlier than the order.
+        RuleFor(x => x.SpecialShipDate)
+            .Must((form, day) => !(day < (form.OrderedAt ?? timeProvider.GetUtcNow()).ShopDay()))
+            .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
+            .WithName(localizer["PropertyName.SpecialShipDate"]);
+
         TrackedOrderFormRules.Apply(this, localizer);
 
         // A repair says what is to be done — "kilidi kırık" — in the order's note.

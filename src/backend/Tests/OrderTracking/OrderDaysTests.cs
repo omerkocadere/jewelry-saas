@@ -1,0 +1,120 @@
+using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
+using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
+using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
+
+namespace KuyumSmart.Tests.OrderTracking;
+
+/// <summary>
+/// An order's days in order: nothing happens to its parcel before the shop's day the order was placed, the order day is
+/// never moved past the parcel's, and "not before this day" is no earlier than the order — #1490, a return typed eight
+/// days before its order.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+public class OrderDaysTests(SqlServerFixture fixture)
+{
+    /// <summary>12:00 at the shop.</summary>
+    private static readonly DateTimeOffset Now = new(2026, 10, 29, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>10:05 at the shop, the day of <see cref="Now"/>.</summary>
+    private static readonly DateTimeOffset Placed = new(2026, 10, 29, 7, 5, 0, TimeSpan.Zero);
+
+    private static readonly DateOnly OrderDay = new(2026, 10, 29);
+
+    private async Task<(FakeCurrentUser Shop, int Id)> SavedAsync(DateTimeOffset orderedAt, DateTimeOffset? shippedAt = null)
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using var db = fixture.CreateContext(shop);
+        var order = TrackedOrder
+            .Enter(
+                1490,
+                orderedAt,
+                new OrderCustomer("Rıza Suna", "05411015536", "İstanbul", "Esenyurt", "Barbaros Hayrettin Paşa mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [new OrderLineDraft(null, null, "Anne Çocuk Kolyesi", null, 1, 0m, new LineAttributes("B+R"))],
+                1,
+                orderedAt
+            )
+            .Value;
+        if (shippedAt is not null)
+            order.RecordShipment(new OrderShipment("DHL", "815962074690", null, shippedAt, null), orderedAt);
+        db.TrackedOrders.Add(order);
+        await db.SaveChangesAsync();
+        return (shop, order.Id);
+    }
+
+    private RecordTrackedOrderShipmentCommandValidator ShipmentValidator(FakeCurrentUser shop) =>
+        new(new FakeLocalizer(), new FixedTimeProvider(Now), fixture.CreateContext(shop));
+
+    [RequiresDockerFact]
+    public async Task AReturnBeforeTheOrderDay_IsRefused_AndOneThatDay_IsTaken()
+    {
+        var (shop, id) = await SavedAsync(Placed);
+        var validator = ShipmentValidator(shop);
+
+        (await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, null, null, new(2026, 10, 21))))
+            .ShouldHaveValidationErrorFor(x => x.ReturnedOn);
+        // The day, not the hour: the shop's midnight a picked day becomes is before 10:05, and still that day.
+        (await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, OrderDay, null, OrderDay)))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    /// <summary>An order placed at 00:30 at the shop is 21:30 UTC the day before: its day is the shop's.</summary>
+    [RequiresDockerFact]
+    public async Task TheOrderDay_IsTheShops()
+    {
+        var (shop, id) = await SavedAsync(new DateTimeOffset(2026, 10, 28, 21, 30, 0, TimeSpan.Zero));
+        var validator = ShipmentValidator(shop);
+
+        (await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, new(2026, 10, 28), null)))
+            .ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        (await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, OrderDay, null)))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [RequiresDockerFact]
+    public async Task TheOrderDay_IsNotMovedPastTheParcels()
+    {
+        var shipped = new DateOnly(2026, 10, 25).AtShopMidnight();
+        var (shop, id) = await SavedAsync(new DateTimeOffset(2026, 10, 22, 9, 0, 0, TimeSpan.Zero), shipped);
+        await using var db = fixture.CreateContext(shop);
+        var validator = new UpdateTrackedOrderCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now), db);
+
+        (await validator.TestValidateAsync(new UpdateTrackedOrderCommand { Id = id, OrderedAt = shipped.AddDays(1) }))
+            .ShouldHaveValidationErrorFor(x => x.OrderedAt);
+        (await validator.TestValidateAsync(new UpdateTrackedOrderCommand { Id = id, OrderedAt = shipped.AddHours(15) }))
+            .ShouldNotHaveValidationErrorFor(x => x.OrderedAt);
+        // A ship-after day the order already passed, held or newly set.
+        (await validator.TestValidateAsync(new UpdateTrackedOrderCommand { Id = id, SpecialShipDate = new(2026, 10, 21) }))
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+        (
+            await validator.TestValidateAsync(
+                new UpdateTrackedOrderCommand
+                {
+                    Id = id,
+                    OrderedAt = shipped,
+                    SpecialShipDate = new(2026, 10, 24),
+                }
+            )
+        ).ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+    }
+
+    [RequiresDockerFact]
+    public async Task AShipAfterDayBeforeTheOrder_IsRefusedInTheDrawer()
+    {
+        var (shop, id) = await SavedAsync(Placed);
+        await using var db = fixture.CreateContext(shop);
+        var validator = new UpdateTrackedOrderTermsCommandValidator(new FakeLocalizer(), db);
+
+        (await validator.TestValidateAsync(new UpdateTrackedOrderTermsCommand(id, new(2026, 10, 28), false, null, null, null)))
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+        (await validator.TestValidateAsync(new UpdateTrackedOrderTermsCommand(id, OrderDay, false, null, null, null)))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+}
