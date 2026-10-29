@@ -21,7 +21,7 @@ public record TenantDto
     public bool ComplianceEnabled { get; init; } = true;
 
     /// <summary>
-    /// Subscription status snapshot. Every tenant has exactly one subscription.
+    /// Subscription status snapshot: inactive, with no plan, for a shop with no subscription on file.
     /// </summary>
     public required SubscriptionStatusDto Subscription { get; init; }
 }

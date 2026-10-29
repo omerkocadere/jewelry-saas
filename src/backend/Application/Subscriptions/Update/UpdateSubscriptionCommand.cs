@@ -25,8 +25,10 @@ public sealed class UpdateSubscriptionCommandHandler(
 {
     public async Task<Result> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
     {
+        // The platform's request: the shop it names, read across shops.
         var subscription = await dbContext
-            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
+            .Subscriptions.AcrossShops()
+            .ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)

@@ -18,9 +18,13 @@ public static class SubscriptionQueryExtensions
     /// <param name="includePeriods">Strategy for including periods. Defaults to <see cref="PeriodIncludeStrategy.None" /> — callers must opt in to load periods.</param>
     /// <returns>Filtered queryable for tenant subscription.</returns>
     /// <remarks>
-    /// The unique constraint on Subscriptions(TenantId) guarantees exactly one subscription per tenant.
+    /// <para>The unique constraint on Subscriptions(TenantId) guarantees exactly one subscription per tenant.
     /// Use <see cref="Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleOrDefaultAsync{TSource}(IQueryable{TSource}, System.Threading.CancellationToken)"/>
-    /// to enforce the single-result expectation.
+    /// to enforce the single-result expectation.</para>
+    ///
+    /// <para><b>It names the shop; it does not lift the tenant filter.</b> In the shop's own scope it composes on the
+    /// set as it is. The platform, which names a shop it does not stand in, composes it after
+    /// <c>AcrossShops()</c>, which lifts the filter for the included payments too.</para>
     /// </remarks>
     public static IQueryable<Subscription> ForTenant(
         this IQueryable<Subscription> query,

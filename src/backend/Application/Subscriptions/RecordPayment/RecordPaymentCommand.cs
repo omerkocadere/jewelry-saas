@@ -39,8 +39,10 @@ public sealed partial class RecordPaymentCommandHandler(
     public async Task<Result<int>> Handle(RecordPaymentCommand request, CancellationToken cancellationToken)
     {
         // CRITICAL: unique index guarantees exactly one subscription per tenant.
+        // The platform's request: the shop it names, read across shops.
         var subscription = await dbContext
-            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.All)
+            .Subscriptions.AcrossShops()
+            .ForTenant(request.TenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -67,10 +69,12 @@ public sealed partial class RecordPaymentCommandHandler(
         // return DuplicateTransactionReference even when CancelAtPeriodEnd would have been reset.
         if (!string.IsNullOrWhiteSpace(request.TransactionReference))
         {
-            var duplicateExists = await dbContext.Payments.AnyAsync(
-                p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
-                cancellationToken
-            );
+            var duplicateExists = await dbContext
+                .Payments.AcrossShops()
+                .AnyAsync(
+                    p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
+                    cancellationToken
+                );
 
             if (duplicateExists)
             {
@@ -84,14 +88,16 @@ public sealed partial class RecordPaymentCommandHandler(
             // a duplicate service window. Guard accidental resubmission with a short dedupe window;
             // a genuinely separate same-amount payment can still be recorded by attaching a reference.
             var since = timeProvider.GetUtcNow() - DuplicatePaymentWindow;
-            var recentDuplicateExists = await dbContext.Payments.AnyAsync(
-                p =>
-                    p.TenantId == request.TenantId
-                    && p.Purpose == PaymentPurpose.Subscription
-                    && p.Amount == amount
-                    && p.PaidAt >= since,
-                cancellationToken
-            );
+            var recentDuplicateExists = await dbContext
+                .Payments.AcrossShops()
+                .AnyAsync(
+                    p =>
+                        p.TenantId == request.TenantId
+                        && p.Purpose == PaymentPurpose.Subscription
+                        && p.Amount == amount
+                        && p.PaidAt >= since,
+                    cancellationToken
+                );
 
             if (recentDuplicateExists)
                 return Result.Failure<int>(SubscriptionErrors.DuplicatePayment);

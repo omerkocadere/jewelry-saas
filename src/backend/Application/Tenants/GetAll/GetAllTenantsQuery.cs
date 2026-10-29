@@ -42,8 +42,11 @@ public class GetAllTenantsQueryHandler(
         // avoiding pulling full billing history into memory.
         var suspensionCutoff = today.AddDays(-_subscriptionOptions.SuspensionPeriodDays);
 
+        // The platform's list: every shop and what hangs off each — its subscription and payments, here and in the
+        // status filters below — read across shops.
         var query = dbContext
-            .Tenants.AsSplitQuery()
+            .Tenants.AcrossShops()
+            .AsSplitQuery()
             .Include(t => t.Subscription)
                 .ThenInclude(s => s.Plan)
             .Include(t => t.Subscription)
@@ -74,7 +77,12 @@ public class GetAllTenantsQueryHandler(
                 ContactPhone = t.ContactPhone,
                 Created = t.Created,
                 IsVip = t.IsVip,
-                Subscription = MapSubscriptionStatus(t.Subscription, today, t.IsVip),
+                Subscription = SubscriptionStatusDto.Of(
+                    t.Subscription,
+                    _subscriptionOptions.SuspensionPeriodDays,
+                    today,
+                    t.IsVip
+                ),
             })
             .ToList();
 
@@ -86,21 +94,6 @@ public class GetAllTenantsQueryHandler(
             paginatedTenants.PageNumber,
             paginatedTenants.PageSize
         );
-    }
-
-    private SubscriptionStatusDto MapSubscriptionStatus(Subscription subscription, DateOnly today, bool isVip = false)
-    {
-        var snapshot = subscription.GetStatusSnapshot(_subscriptionOptions.SuspensionPeriodDays, today);
-
-        return new SubscriptionStatusDto
-        {
-            Status = snapshot.Status,
-            AccessLevel = snapshot.AccessLevel,
-            Plan = PlanInfoDto.Of(subscription),
-            DaysRemaining = snapshot.DaysRemaining,
-            IsTrial = snapshot.IsTrial,
-            IsVip = isVip,
-        };
     }
 
     // ==================== DB-LEVEL STATUS FILTERING ====================
@@ -200,13 +193,15 @@ public class GetAllTenantsQueryHandler(
         var userCounts = await userStatistics.GetUserCountsByTenantsAsync(tenantIds, cancellationToken);
 
         var storeCounts = await dbContext
-            .Stores.Where(s => tenantIds.Contains(s.TenantId))
+            .Stores.AcrossShops()
+            .Where(s => tenantIds.Contains(s.TenantId))
             .GroupBy(s => s.TenantId)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
 
         var complianceOff = await dbContext
-            .TenantSettings.Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
+            .TenantSettings.AcrossShops()
+            .Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);
 

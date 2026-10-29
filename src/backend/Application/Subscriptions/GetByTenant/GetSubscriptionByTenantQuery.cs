@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Subscriptions.Common;
+using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 
@@ -25,14 +26,22 @@ public sealed class GetSubscriptionByTenantQueryHandler(
     )
     {
         int tenantId;
+        IQueryable<Subscription> subscriptions;
+        IQueryable<Payment> payments;
 
         if (currentUser.IsSuperAdmin)
         {
             tenantId = request.TenantId;
+
+            // The platform reads the shop it names: across shops, narrowed to that one.
+            subscriptions = dbContext.Subscriptions.AcrossShops();
+            payments = dbContext.Payments.AcrossShops();
         }
         else if (currentUser.IsTenantAdmin)
         {
             tenantId = currentUser.TenantId!.Value;
+            subscriptions = dbContext.Subscriptions;
+            payments = dbContext.Payments;
         }
         else
         {
@@ -53,8 +62,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         // CRITICAL: Database constraint guarantees only one active subscription per tenant.
         // Full entity needed (not projection) because status is computed via domain methods.
-        var subscription = await dbContext
-            .Subscriptions.AsNoTracking()
+        var subscription = await subscriptions
+            .AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -66,8 +75,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Plan is always loaded: ForTenant() always calls .Include(s => s.Plan).
         var planInfo = PlanInfoDto.Of(subscription);
 
-        var paymentsDto = await dbContext
-            .Payments.AsNoTracking()
+        var paymentsDto = await payments
+            .AsNoTracking()
             .Where(p => p.TenantId == tenantId)
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);

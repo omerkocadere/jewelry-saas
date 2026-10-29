@@ -37,11 +37,15 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
         }
 
         // Taking a module away closes its screens for every shop on the plan at once; adding one is harmless.
+        // Counted across shops, as the fan-out below reads them: the platform stands in no shop, and through the
+        // filter both would find none, letting the module go and leaving every shop's cached status stale.
         var modules = request.EnabledModules.Combine();
         var removed = plan.EnabledModules & ~modules;
         if (removed != TenantModules.None)
         {
-            var shopsOnPlan = await dbContext.Subscriptions.CountAsync(s => s.PlanId == plan.Id, cancellationToken);
+            var shopsOnPlan = await dbContext
+                .Subscriptions.AcrossShops()
+                .CountAsync(s => s.PlanId == plan.Id, cancellationToken);
             if (shopsOnPlan > 0)
                 return Result.Failure(SubscriptionPlanErrors.ModuleInUse(shopsOnPlan));
         }
@@ -55,7 +59,8 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
         // own record already re-notifies its one tenant (see UpdateSubscriptionCommand); a plan edit fans out to
         // ALL tenants on it, or module changes wouldn't take effect until the cache's midnight TTL fallback.
         var affectedTenantIds = await dbContext
-            .Subscriptions.Where(s => s.PlanId == plan.Id)
+            .Subscriptions.AcrossShops()
+            .Where(s => s.PlanId == plan.Id)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);
 

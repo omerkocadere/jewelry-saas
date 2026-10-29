@@ -12,10 +12,10 @@ public sealed class SetTenantComplianceCommandHandler(IApplicationDbContext dbCo
 {
     public async Task<Result> Handle(SetTenantComplianceCommand request, CancellationToken cancellationToken)
     {
-        var settings = await dbContext.TenantSettings.SingleOrDefaultAsync(
-            s => s.TenantId == request.TenantId,
-            cancellationToken
-        );
+        // The platform's request: the shop it names, read across shops.
+        var settings = await dbContext
+            .TenantSettings.AcrossShops()
+            .SingleOrDefaultAsync(s => s.TenantId == request.TenantId, cancellationToken);
 
         if (settings is null)
             return Result.Failure(TenantErrors.NotFound);

@@ -21,6 +21,42 @@ public sealed record SubscriptionStatusDto
     /// <summary>True when the tenant has been granted VIP status, bypassing all subscription enforcement.</summary>
     public bool IsVip { get; init; }
 
+    /// <summary>
+    /// The shop's standing on <paramref name="today"/>: what its <paramref name="subscription"/> says, or fully
+    /// inactive with no plan when it has none on file.
+    /// </summary>
+    /// <param name="subscription">The shop's subscription with its plan, and its periods and their payments, loaded.</param>
+    /// <remarks>
+    /// The one reading for the cached status the gates enforce and for the platform's list of shops, so the list
+    /// cannot show a shop a standing its own users are not held to.
+    /// </remarks>
+    public static SubscriptionStatusDto Of(
+        Subscription? subscription,
+        int suspensionPeriodDays,
+        DateOnly today,
+        bool isVip
+    )
+    {
+        if (subscription is null)
+            return new SubscriptionStatusDto
+            {
+                Status = SubscriptionStatus.Inactive,
+                AccessLevel = AccessLevel.PaymentOnly,
+                IsVip = isVip,
+            };
+
+        var snapshot = subscription.GetStatusSnapshot(suspensionPeriodDays, today);
+        return new SubscriptionStatusDto
+        {
+            Status = snapshot.Status,
+            AccessLevel = snapshot.AccessLevel,
+            Plan = PlanInfoDto.Of(subscription),
+            DaysRemaining = snapshot.DaysRemaining,
+            IsTrial = snapshot.IsTrial,
+            IsVip = isVip,
+        };
+    }
+
     // Methods, not properties: this record is serialized into TenantDto, and neither answer is data.
 
     /// <summary>The level every gate enforces: VIP lifts each restriction, whatever the subscription says.</summary>
