@@ -45,10 +45,13 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="Invoice.CheckedAt"/>), every
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
-/// <para><b>Whose shop.</b> No session: the shop is named on every call. A shop whose plan has no online orders, or whose
-/// subscription does not let it act, has nothing new invoiced — the middleware that checks a request never sees this run
-/// — but what it already sent PayFlex is still asked after and recorded: those invoices exist, whatever became of its
-/// plan. A deleted shop has no turn at all; its settings went with it.</para>
+/// <para><b>Whose shop.</b> A turn runs in the shop's own scope, opened by the job: the tenant filter narrows every
+/// read to the shop, and the save stamps every new row with it. The shop is named only where it is more than a
+/// filter — a secret sealed for it, its owner's notice, the log. Only the list of shops (<see cref="ShopsAsync"/>)
+/// reads across shops, in the platform's scope. A shop whose plan has no online orders, or whose subscription does not let it act,
+/// has nothing new invoiced — the middleware that checks a request never sees this run — but what it already sent
+/// PayFlex is still asked after and recorded: those invoices exist, whatever became of its plan. A deleted shop has no
+/// turn at all; its settings went with it.</para>
 /// <para><b>Closures are every shop's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
 /// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
 /// the plan — and nothing it meets ends the turn but an ikas connection that does not work, which stops the shop as the
@@ -105,12 +108,13 @@ public sealed class InvoiceAutoIssueRun(
     /// <summary>
     /// The shops the run has work for: automatic invoicing on and not halted, an unsettled invoice due a question, or an
     /// order invoice ikas may yet cancel or refund. A halted shop waits for its owner; its turn would only settle and
-    /// check closures, which the other two lists already bring it for.
+    /// check closures, which the other two lists already bring it for. Read across shops: the dispatcher asks in the
+    /// platform's scope.
     /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
-        var shops = context.InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant]);
-        var invoices = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]);
+        var shops = context.InvoicingSettings.AcrossShops();
+        var invoices = context.Invoices.AcrossShops();
         var automatic = await shops
             .Where(s => s.AutoIssueEnabled && s.AutoIssueHalt == null)
             .Select(s => s.TenantId)
@@ -153,7 +157,7 @@ public sealed class InvoiceAutoIssueRun(
     )
     {
         var connected = context
-            .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
+            .MarketplaceConnections.AcrossShops()
             .Where(c => c.Channel == MarketplaceChannel.Ikas)
             .Select(c => c.TenantId);
 
@@ -161,7 +165,7 @@ public sealed class InvoiceAutoIssueRun(
         // plan), so they are read here as the column they are, in the same query, rather than asked shop by shop. A shop
         // with no subscription has no modules.
         var withOnlineOrders = context
-            .Subscriptions.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Subscriptions.AcrossShops()
             .Where(s => (s.Plan!.EnabledModules & TenantModules.Marketplace) == TenantModules.Marketplace)
             .Select(s => s.TenantId);
 
@@ -186,7 +190,9 @@ public sealed class InvoiceAutoIssueRun(
         return watching;
     }
 
-    /// <summary>The shop's turn. A shop's own trouble ends its turn, never the job.</summary>
+    /// <summary>
+    /// The shop's turn, in <paramref name="tenantId"/>'s own scope. A shop's own trouble ends its turn, never the job.
+    /// </summary>
     public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
     {
         var settings = await invoicingSettings.FindAsync(tenantId, cancellationToken);
@@ -256,7 +262,7 @@ public sealed class InvoiceAutoIssueRun(
             return;
         }
 
-        foreach (var orderId in await CandidatesAsync(tenantId, settings.Mode, since, changed.Value, cancellationToken))
+        foreach (var orderId in await CandidatesAsync(settings.Mode, since, changed.Value, cancellationToken))
         {
             // The settings as they are now: switched off, moved to another mode or switched off and on again since the
             // turn began, the turn ends here; a changed account is the one each order is sent with.
@@ -312,7 +318,7 @@ public sealed class InvoiceAutoIssueRun(
                         await notifier.NotInvoicedAsync(tenantId, unissuable, cancellationToken);
                     break;
                 case Next.TellRefused:
-                    if (await orders.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
+                    if (await orders.FindAsync(orderId, settings.Mode, cancellationToken) is { } refused)
                         await notifier.NotInvoicedAsync(tenantId, refused, cancellationToken);
                     break;
                 case Next.Stop:
@@ -321,7 +327,7 @@ public sealed class InvoiceAutoIssueRun(
             }
         }
 
-        await ChangeSettingsAsync(tenantId, s => s.AdvanceAutoIssue(startedAt), cancellationToken);
+        await ChangeSettingsAsync(s => s.AdvanceAutoIssue(startedAt), cancellationToken);
     }
 
     /// <summary>
@@ -332,7 +338,6 @@ public sealed class InvoiceAutoIssueRun(
     /// run does.
     /// </summary>
     private async Task<IReadOnlyList<string>> CandidatesAsync(
-        int tenantId,
         InvoicingMode mode,
         DateTimeOffset since,
         IReadOnlyList<IkasOrderChange> changed,
@@ -348,10 +353,7 @@ public sealed class InvoiceAutoIssueRun(
         var ids = open.Select(o => o.Id).ToList();
         var accountFault = PayFlexCodes.AccountFault.ToList();
         var tried = await context
-            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i =>
-                i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && ids.Contains(i.ExternalOrderId!)
-            )
+            .Invoices.Where(i => i.Channel == MarketplaceChannel.Ikas && ids.Contains(i.ExternalOrderId!))
             .StandingIn(mode)
             .Where(i =>
                 !(i.Status == InvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode))
@@ -373,8 +375,7 @@ public sealed class InvoiceAutoIssueRun(
     /// </returns>
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
-        var shop = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId);
-        var due = await Due(Unsettled(shop), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
+        var due = await Due(Unsettled(context.Invoices), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .OrderBy(i => i.CheckedAt)
             .ThenBy(i => i.Id)
             .Take(SettleBatchSize)
@@ -449,7 +450,6 @@ public sealed class InvoiceAutoIssueRun(
         // would tell its owner of a run they never started, and its settings screen shows the halt only on a run that is on.
         var tell = false;
         await ChangeSettingsAsync(
-            tenantId,
             s => tell = s.HaltAutoIssue(reason, timeProvider.GetUtcNow()) && s.AutoIssueEnabled,
             cancellationToken
         );
@@ -463,13 +463,9 @@ public sealed class InvoiceAutoIssueRun(
     /// One change to the shop's settings, on a fresh read: the owner may have changed them meanwhile, and only what the
     /// run touches is written.
     /// </summary>
-    private async Task ChangeSettingsAsync(
-        int tenantId,
-        Action<InvoicingSettings> change,
-        CancellationToken cancellationToken
-    )
+    private async Task ChangeSettingsAsync(Action<InvoicingSettings> change, CancellationToken cancellationToken)
     {
-        var settings = await context.InvoicingSettings.OfShop(tenantId).FirstOrDefaultAsync(cancellationToken);
+        var settings = await context.InvoicingSettings.FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
             return;
 

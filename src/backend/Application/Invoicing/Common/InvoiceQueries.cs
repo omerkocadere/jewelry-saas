@@ -31,28 +31,13 @@ public static class InvoiceQueries
     /// A sale's real invoice ahead of its other: with <see cref="StandingIn"/> a sale may bring two rows, and the first
     /// is its invoice.
     /// </summary>
+    /// <remarks>
+    /// For whoever looks one sale's invoice up: after <see cref="StandingIn"/>, narrowed to the sale
+    /// (<see cref="OfSale"/>, <see cref="OfOrder"/>, <see cref="OfSource"/>), the first row is its invoice. Read in the
+    /// shop's own scope — its owner's request, or the automatic run's turn for it — so the tenant filter is the shop.
+    /// </remarks>
     public static IOrderedQueryable<Invoice> RealFirst(this IQueryable<Invoice> invoices) =>
         invoices.OrderByDescending(i => i.Mode == InvoicingMode.PayFlexLive);
-
-    /// <summary>
-    /// One shop's invoices that count in <paramref name="mode"/>, a sale's real one ahead of its other — the shop named
-    /// outright, and the tenant filter set aside.
-    /// </summary>
-    /// <remarks>
-    /// For whoever looks one sale's invoice up: narrowed to the sale (<see cref="OfSale"/>, <see cref="OfOrder"/>,
-    /// <see cref="OfSource"/>), the first row is its invoice. <b>Named, not left to the filter</b>: the automatic run
-    /// has no session, and the tenant filter does not narrow a read without one.
-    /// </remarks>
-    public static IOrderedQueryable<Invoice> OfShop(
-        this IQueryable<Invoice> invoices,
-        int tenantId,
-        InvoicingMode mode
-    ) =>
-        invoices
-            .IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId)
-            .StandingIn(mode)
-            .RealFirst();
 
     /// <summary>The rows of one fiş — one for each mode it was ever invoiced in.</summary>
     public static IQueryable<Invoice> OfSale(this IQueryable<Invoice> invoices, int saleDocumentId) =>

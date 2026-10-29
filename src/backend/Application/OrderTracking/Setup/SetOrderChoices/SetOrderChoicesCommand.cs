@@ -19,17 +19,13 @@ public sealed record SetOrderChoicesCommand : ICommand, ITenantScoped
     public int DuplicateWindowDays { get; init; } = OrderTrackingSettings.DefaultDuplicateWindowDays;
 }
 
-internal sealed class SetOrderChoicesCommandHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider
-) : ICommandHandler<SetOrderChoicesCommand>
+internal sealed class SetOrderChoicesCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    : ICommandHandler<SetOrderChoicesCommand>
 {
     public async Task<Result> Handle(SetOrderChoicesCommand request, CancellationToken cancellationToken)
     {
         var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(
             context,
-            currentUser.TenantId!.Value,
             timeProvider.GetUtcNow(),
             cancellationToken
         );

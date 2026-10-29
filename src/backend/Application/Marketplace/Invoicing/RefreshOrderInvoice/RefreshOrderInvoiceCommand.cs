@@ -23,7 +23,7 @@ internal sealed class RefreshOrderInvoiceCommandHandler(
         var tenantId = currentUser.TenantId!.Value;
         var settings = await invoicingSettings.FindOrDefaultAsync(tenantId, cancellationToken);
 
-        var invoice = await orders.FindAsync(tenantId, request.OrderId, settings.Mode, cancellationToken);
+        var invoice = await orders.FindAsync(request.OrderId, settings.Mode, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
 

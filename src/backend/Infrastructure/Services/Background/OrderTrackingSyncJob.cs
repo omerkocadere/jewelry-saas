@@ -22,6 +22,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// turn still reading when the next is due — or the owner's "sync now" — leaves at once instead of bringing an order
 /// in twice. What the owner asked for is in the shop's settings, so the next turn does it. The database's unique index
 /// on ikas's order id is the second guard.</para>
+/// <para><b>Whose rows.</b> The dispatcher lists the shops across the platform, in its scope; a shop's turn runs in
+/// that shop's own (<see cref="IDataScopeRunner.InShopAsync(int, Func{IServiceProvider, Task})"/>), so the tenant
+/// filter is all that narrows what it reads and writes.</para>
 /// <para><b>Never retried by Hangfire</b>: the schedule is the retry, and a turn takes up where the last one stopped.
 /// Registered by its own type: Hangfire reads these attributes off the type it was handed.</para>
 /// </remarks>
@@ -77,8 +80,9 @@ public sealed class OrderTrackingSyncJob(
         }
 
         using (shopLock)
-            await scopes.InPlatformAsync(services =>
-                services.GetRequiredService<OrderTrackingSync>().RunAsync(tenantId, cancellationToken)
+            await scopes.InShopAsync(
+                tenantId,
+                services => services.GetRequiredService<OrderTrackingSync>().RunAsync(tenantId, cancellationToken)
             );
     }
 

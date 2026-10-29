@@ -87,13 +87,12 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The mode a list or a badge reads is the named shop's, whoever is asking — the two halves of
-    /// <c>InvoicingSettingsExtensions.OfShop</c>, which every read of one shop's settings starts from. Without the
-    /// filter set aside, the shop next door asking after this one would find no row and read the demo; without the
-    /// shop named, a platform admin — for whom the filter narrows nothing — would read whichever row came first.
+    /// The mode a list or a badge reads, through <c>InvoicingSettingsExtensions.InvoicingSettingsOf</c>, which every
+    /// read of one shop's settings starts from: a shop reads its own and never finds another's, and the platform admin
+    /// reads the shop it names — never whichever row comes first.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopsMode_IsTheNamedShops_WhoeverAsks()
+    public async Task AShopsMode_IsReadInItsOwnScope_OrNamedByThePlatform()
     {
         var owner = FakeCurrentUser.AShop();
         var neighbour = FakeCurrentUser.AShop();
@@ -119,19 +118,25 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        foreach (var asking in new[] { owner, neighbour, FakeCurrentUser.SuperAdmin() })
-        {
-            await using var db = fixture.CreateContext(asking);
+        await using (var db = fixture.CreateContext(owner))
+            Assert.Equal(InvoicingMode.PayFlexTest, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
 
+        // The shop next door never finds this shop's row: it reads the demo, as for a shop that saved nothing.
+        await using (var db = fixture.CreateContext(neighbour))
+            Assert.Equal(InvoicingMode.Simulation, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
+
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
+        {
             Assert.Equal(InvoicingMode.PayFlexTest, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
             Assert.Equal(InvoicingMode.Simulation, await db.GetInvoicingModeAsync(theirs, CancellationToken.None));
         }
 
         // A shop that never saved any settings invoices in the demo.
-        await using var none = fixture.CreateContext(owner);
+        var newcomer = FakeCurrentUser.AShop();
+        await using var none = fixture.CreateContext(newcomer);
         Assert.Equal(
             InvoicingMode.Simulation,
-            await none.GetInvoicingModeAsync(FakeCurrentUser.AShop().TenantId!.Value, CancellationToken.None)
+            await none.GetInvoicingModeAsync(newcomer.TenantId!.Value, CancellationToken.None)
         );
     }
 

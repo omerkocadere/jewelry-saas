@@ -66,7 +66,8 @@ public sealed class SaleInvoiceReader(
 
         var invoice = await context
             .Invoices.AsNoTracking()
-            .OfShop(tenantId, settings.Mode)
+            .StandingIn(settings.Mode)
+            .RealFirst()
             .OfSale(fis.Value.Id)
             .FirstOrDefaultAsync(cancellationToken);
 

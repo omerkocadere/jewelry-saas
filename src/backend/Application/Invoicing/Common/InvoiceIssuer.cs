@@ -13,8 +13,9 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <para><b>It knows an invoice, not a sale.</b> What is being invoiced arrives as an <see cref="InvoiceSource"/> and
 /// an <see cref="InvoiceDraft"/>, figured by whoever knows the sale. The one thing it does on a sale's own account —
 /// telling the order's sales channel its invoice exists — goes through <see cref="IChannelInvoiceRecorder"/>.</para>
-/// <para><b>The shop is always named</b>, never read from a session: the automatic run has none. Every query asks for
-/// that shop's rows outright rather than leaning on the tenant filter, which a run without a session does not narrow.</para>
+/// <para><b>Asked in the shop's own scope</b> — its owner's request, or the automatic run's turn for it: the tenant
+/// filter narrows every read to the shop. The shop is named only where it is more than a filter: the source an invoice
+/// is claimed for, and the PayFlex password sealed for it.</para>
 /// <para><b>The claim before the call.</b> The invoice row is saved before PayFlex hears of it; its unique index is what
 /// stops a second invoice for the sale (<see cref="Invoice"/>). PayFlex's answer is saved after — and with no
 /// answer, the row stays pending until PayFlex is asked, never sent again.</para>
@@ -62,12 +63,11 @@ public sealed class InvoiceIssuer(
     /// goes on to change it — or null.
     /// </summary>
     public Task<Invoice?> FindForOrderAsync(
-        int tenantId,
         MarketplaceChannel channel,
         string orderId,
         InvoicingMode mode,
         CancellationToken cancellationToken
-    ) => context.Invoices.OfShop(tenantId, mode).OfOrder(channel, orderId).FirstOrDefaultAsync(cancellationToken);
+    ) => context.Invoices.StandingIn(mode).RealFirst().OfOrder(channel, orderId).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Refuses a sale that has its invoice, or one on its way — what <see cref="IssueAsync"/> would answer, for whoever
@@ -367,9 +367,7 @@ public sealed class InvoiceIssuer(
         // trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the invoice then never saves.
         if (context.ChangeTracker.Entries<Invoice>().FirstOrDefault(e => e.Entity.Id == invoiceId) is { } seen)
             seen.State = EntityState.Detached;
-        var invoice = await context
-            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .FirstOrDefaultAsync(i => i.Id == invoiceId && i.TenantId == tenantId, cancellationToken);
+        var invoice = await context.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId, cancellationToken);
         if (invoice is null)
             return Result.Failure<Refreshed>(InvoicingErrors.NotInvoiced);
 
@@ -388,7 +386,7 @@ public sealed class InvoiceIssuer(
 
     /// <summary>The invoice of <paramref name="source"/> for a shop in <paramref name="mode"/>, tracked — or null.</summary>
     private Task<Invoice?> FindAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
-        context.Invoices.OfShop(source.TenantId, mode).OfSource(source).FirstOrDefaultAsync(cancellationToken);
+        context.Invoices.StandingIn(mode).RealFirst().OfSource(source).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>What PayFlex says of the invoice now, applied to it — with the account it was asked on, none for the demo.</summary>
     private async Task<Result<PayFlexCredentials?>> LookAsync(

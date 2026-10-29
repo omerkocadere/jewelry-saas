@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.Marketplace;
@@ -18,7 +19,10 @@ namespace KuyumSmart.Application.OrderTracking.Sync;
 /// <para><b>Each order once.</b> A web order is matched by ikas's id (unique per shop in the database too): seen before,
 /// it takes ikas's changes (<see cref="TrackedOrder.ApplyChannel"/>), keeping everything the shop decided; new, it gets
 /// the shop's next number. Orders placed before <see cref="OrderTrackingSettings.ImportFrom"/> stay in ikas.</para>
-/// <para><b>Runs with no session</b> — every read names the shop, every new row is stamped with it.</para>
+/// <para><b>Runs in the shop's own scope</b>, opened by the job
+/// (<see cref="IDataScopeRunner.InShopAsync(int, Func{IServiceProvider, Task})"/>): the tenant filter narrows every
+/// read to the shop, and the save stamps every new row with it. Only the list of shops (<see cref="ShopsAsync"/>)
+/// reads across shops, in the platform's scope.</para>
 /// <para><b>A shop's own trouble ends its turn, never the job.</b> ikas not answering: the next turn tries again. A
 /// connection ikas refuses — the app removed from the store, a secret no longer valid — no turn can get past, so it is
 /// not asked again until the owner connects the store anew (<see cref="OrderTrackingSettings.ConnectionRefusedAt"/>);
@@ -45,16 +49,17 @@ public sealed class OrderTrackingSync(
     public static readonly TimeSpan CatalogEvery = TimeSpan.FromHours(12);
 
     /// <summary>
-    /// The shops with an ikas store connected and not refused — the ones the schedule may have work for.
+    /// The shops with an ikas store connected and not refused — the ones the schedule may have work for. Read across
+    /// shops: the dispatcher asks in the platform's scope.
     /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
         var refused = context
-            .OrderTrackingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .OrderTrackingSettings.AcrossShops()
             .Where(s => s.ConnectionRefusedAt != null)
             .Select(s => s.TenantId);
         var connected = await context
-            .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
+            .MarketplaceConnections.AcrossShops()
             .Where(c => c.Channel == MarketplaceChannel.Ikas && !refused.Contains(c.TenantId))
             .Select(c => c.TenantId)
             .Distinct()
@@ -70,14 +75,14 @@ public sealed class OrderTrackingSync(
         return shops;
     }
 
-    /// <summary>The shop's turn.</summary>
+    /// <summary>The shop's turn, in <paramref name="tenantId"/>'s own scope.</summary>
     public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
     {
         if (!await MayRunAsync(tenantId, cancellationToken))
             return;
 
         var now = timeProvider.GetUtcNow();
-        var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(context, tenantId, now, cancellationToken);
+        var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(context, now, cancellationToken);
         if (settings.ConnectionRefusedAt is not null)
             return;
 
@@ -122,17 +127,16 @@ public sealed class OrderTrackingSync(
         if (read.IsFailure)
             return await FailedAsync("products", tenantId, settings, read.Error, cancellationToken);
 
-        var products = await context
-            .OrderCatalogProducts.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(p => p.TenantId == tenantId)
-            .ToDictionaryAsync(p => p.ExternalProductId, cancellationToken);
+        var products = await context.OrderCatalogProducts.ToDictionaryAsync(
+            p => p.ExternalProductId,
+            cancellationToken
+        );
 
         foreach (var product in read.Value)
         {
             if (!products.TryGetValue(product.Id, out var row))
             {
                 row = OrderCatalogProduct.FromChannel(product.Id);
-                row.TenantId = tenantId;
                 context.OrderCatalogProducts.Add(row);
                 products[product.Id] = row;
             }
@@ -152,11 +156,7 @@ public sealed class OrderTrackingSync(
             gone.Retire();
 
         // A variant type met for the first time fills no column until the owner files it: nobody guesses for the shop.
-        var mapped = await context
-            .VariantFieldMappings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(m => m.TenantId == tenantId)
-            .Select(m => m.VariantTypeName)
-            .ToListAsync(cancellationToken);
+        var mapped = await context.VariantFieldMappings.Select(m => m.VariantTypeName).ToListAsync(cancellationToken);
         var known = mapped.ToHashSet(StringComparer.Ordinal);
         foreach (
             var type in read.Value.SelectMany(p => p.Variants).Select(v => v.TypeName).Distinct(StringComparer.Ordinal)
@@ -164,9 +164,7 @@ public sealed class OrderTrackingSync(
         {
             if (known.Contains(type) || type.Length > VariantFieldMapping.NameMaxLength)
                 continue;
-            var mapping = VariantFieldMapping.Create(type, LineField.Ignored);
-            mapping.TenantId = tenantId;
-            context.VariantFieldMappings.Add(mapping);
+            context.VariantFieldMappings.Add(VariantFieldMapping.Create(type, LineField.Ignored));
             known.Add(type);
         }
 
@@ -194,7 +192,7 @@ public sealed class OrderTrackingSync(
             return;
         }
 
-        var catalogIds = await CatalogIdsAsync(tenantId, cancellationToken);
+        var catalogIds = await CatalogIdsAsync(cancellationToken);
 
         // An order for a product the catalogue has not met yet: the product was added in ikas since the last read. A read
         // that fails ends the turn before the checkpoint moves — taken in now, the piece would keep no link to its product
@@ -206,19 +204,20 @@ public sealed class OrderTrackingSync(
         {
             if (!await SyncCatalogAsync(tenantId, credentials, settings, cancellationToken))
                 return;
-            catalogIds = await CatalogIdsAsync(tenantId, cancellationToken);
+            catalogIds = await CatalogIdsAsync(cancellationToken);
         }
 
-        var fields = await context
-            .VariantFieldMappings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(m => m.TenantId == tenantId)
-            .ToDictionaryAsync(m => m.VariantTypeName, m => m.Field, StringComparer.Ordinal, cancellationToken);
+        var fields = await context.VariantFieldMappings.ToDictionaryAsync(
+            m => m.VariantTypeName,
+            m => m.Field,
+            StringComparer.Ordinal,
+            cancellationToken
+        );
 
         var ids = read.Value.Select(o => o.Id).ToList();
         var existing = await context
-            .TrackedOrders.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Include(o => o.Lines)
-            .Where(o => o.TenantId == tenantId && o.ExternalOrderId != null && ids.Contains(o.ExternalOrderId))
+            .TrackedOrders.Include(o => o.Lines)
+            .Where(o => o.ExternalOrderId != null && ids.Contains(o.ExternalOrderId))
             // Every order of ikas's answer at once, tens to hundreds: one query would repeat each order's wide row for
             // every choice of every piece, so the orders, the pieces and the choices are read apart.
             .AsSplitQuery()
@@ -240,7 +239,6 @@ public sealed class OrderTrackingSync(
             foreach (var order in fresh)
             {
                 var row = TrackedOrder.Import(number++, IkasOrderTranslator.Translate(order, fields, catalogIds), now);
-                row.TenantId = tenantId;
                 context.TrackedOrders.Add(row);
                 added.Add(row);
             }
@@ -252,8 +250,7 @@ public sealed class OrderTrackingSync(
         // mapping or the import date meanwhile has asked for everything again (RereadOrders), and this turn may have
         // filed its orders the old way; writing the tracked row would put this turn's start over that request.
         await context
-            .OrderTrackingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(s => s.TenantId == tenantId && s.RereadRequests == rereads)
+            .OrderTrackingSettings.Where(s => s.RereadRequests == rereads)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.OrdersCheckedUntil, startedAt), cancellationToken);
 
         foreach (var order in added)
@@ -267,11 +264,8 @@ public sealed class OrderTrackingSync(
             );
     }
 
-    private Task<Dictionary<string, int>> CatalogIdsAsync(int tenantId, CancellationToken cancellationToken) =>
-        context
-            .OrderCatalogProducts.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(p => p.TenantId == tenantId)
-            .ToDictionaryAsync(p => p.ExternalProductId, p => p.Id, cancellationToken);
+    private Task<Dictionary<string, int>> CatalogIdsAsync(CancellationToken cancellationToken) =>
+        context.OrderCatalogProducts.ToDictionaryAsync(p => p.ExternalProductId, p => p.Id, cancellationToken);
 
     /// <summary>The answers that mean the connection itself is gone: only connecting the store again gets past them.</summary>
     private static readonly HashSet<string> Refusals =

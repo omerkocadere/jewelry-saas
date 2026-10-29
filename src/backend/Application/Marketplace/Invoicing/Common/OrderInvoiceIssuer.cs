@@ -33,18 +33,14 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>The order's invoice in <paramref name="mode"/>, tracked — or null.</summary>
-    public Task<Invoice?> FindAsync(
-        int tenantId,
-        string orderId,
-        InvoicingMode mode,
-        CancellationToken cancellationToken
-    ) => issuer.FindForOrderAsync(tenantId, MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
+    public Task<Invoice?> FindAsync(string orderId, InvoicingMode mode, CancellationToken cancellationToken) =>
+        issuer.FindForOrderAsync(MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
 
     /// <summary>The order's invoice in the shop's current mode, tracked — or null. For the owner's commands on it.</summary>
     public async Task<Invoice?> FindInShopModeAsync(int tenantId, string orderId, CancellationToken cancellationToken)
     {
         var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
-        return await FindAsync(tenantId, orderId, mode, cancellationToken);
+        return await FindAsync(orderId, mode, cancellationToken);
     }
 
     /// <summary>
@@ -149,7 +145,7 @@ public sealed class OrderInvoiceIssuer(
                 InvoiceOrigin.Manual,
                 InvoicingErrors.OrderPartlyClosed,
                 cancellationToken
-            ) ?? await FindAsync(tenantId, orderId, mode, cancellationToken);
+            ) ?? await FindAsync(orderId, mode, cancellationToken);
 
         return row is null ? Result.Failure<Invoice>(InvoicingErrors.NotInvoiced) : Result.Success(row);
     }

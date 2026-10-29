@@ -7,9 +7,9 @@ namespace KuyumSmart.Application.Marketplace.Ikas.Common;
 /// Opens a shop's ikas credentials for one call. The only place the secret leaves its encryption.
 /// </summary>
 /// <remarks>
-/// The shop is always named by the caller — a request passes its session's tenant, the automatic invoicing run the shop
-/// it is working for. The query asks for that shop's row outright rather than leaning on the tenant filter, which a
-/// background run, having no session, does not narrow.
+/// Read in the shop's own scope — its session's request, or a background turn run for it — so the tenant filter finds
+/// the shop's connection. The shop is still named by the caller: the secret is sealed for it, and the token is keyed by
+/// it.
 /// </remarks>
 public sealed class IkasCredentialsReader(IApplicationDbContext context, ISecretProtector protector)
 {
@@ -23,9 +23,8 @@ public sealed class IkasCredentialsReader(IApplicationDbContext context, ISecret
     )
     {
         var connection = await context
-            .MarketplaceConnections.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Channel == MarketplaceChannel.Ikas, cancellationToken);
+            .MarketplaceConnections.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Channel == MarketplaceChannel.Ikas, cancellationToken);
 
         if (connection is null)
             return null;
@@ -48,6 +47,10 @@ public sealed class IkasCredentialsReader(IApplicationDbContext context, ISecret
             return Result.Failure<IkasCredentials>(MarketplaceErrors.CredentialsUnreadable);
 
         // VerifiedAt moves on every connect, so a reconnect — even with the same client id — keys a fresh token.
-        return new IkasCredentials(connection.ClientId, secret, $"{tenantId}:{connection.Id}:{connection.VerifiedAt.UtcTicks}");
+        return new IkasCredentials(
+            connection.ClientId,
+            secret,
+            $"{tenantId}:{connection.Id}:{connection.VerifiedAt.UtcTicks}"
+        );
     }
 }

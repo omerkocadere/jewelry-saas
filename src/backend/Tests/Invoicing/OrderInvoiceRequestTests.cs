@@ -4,6 +4,7 @@ using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
@@ -1064,7 +1065,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
     }
 
-    /// <summary>A turn of the automatic run for the shop, on a context of its own as the job's scope would be.</summary>
+    /// <summary>A turn of the automatic run, on a context of its own in the shop's scope, as the job runs it.</summary>
     private async Task TurnAsync(
         FakeCurrentUser shop,
         IIkasClient ikas,
@@ -1075,9 +1076,9 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         bool allowLive = false
     )
     {
-        await using var db = fixture.CreateContext();
+        await using var db = fixture.CreateContext(DataScope.Shop(shop.TenantId!.Value));
         await AutoRun(db, ikas, payFlex, access, bus, at, allowLive)
-            .RunAsync(shop.TenantId!.Value, CancellationToken.None);
+            .RunAsync(shop.TenantId.Value, CancellationToken.None);
     }
 
     /// <summary>A shop with a row of its own in Tenants — what a user of it needs.</summary>
@@ -1312,7 +1313,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
-        await using var run = fixture.CreateContext();
+        await using var run = fixture.CreateContext(DataScope.Platform);
         var shops = await AutoRun(run, new FakeIkas()).ShopsAsync(CancellationToken.None);
 
         Assert.Contains(automatic.TenantId!.Value, shops);
@@ -1920,7 +1921,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var issuer = Issuer(looking, payFlex, ikas);
         var seen = (
             await issuer.FindForOrderAsync(
-                admin.TenantId!.Value,
                 MarketplaceChannel.Ikas,
                 "o-1",
                 InvoicingMode.PayFlexTest,
@@ -1934,7 +1934,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         }
 
         var refreshed = await issuer.RefreshAsync(
-            admin.TenantId.Value,
+            admin.TenantId!.Value,
             await SettingsOfAsync(admin),
             seen.Id,
             CancellationToken.None
@@ -2397,7 +2397,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(AutoIssueHalt.IkasConnection, (await SettingsOfAsync(shop)).AutoIssueHalt);
         // The halt is told only of a run the owner switched on; this one never was.
         Assert.Empty(await NotificationsOfAsync(owner));
-        await using var db = fixture.CreateContext();
+        await using var db = fixture.CreateContext(DataScope.Platform);
         Assert.DoesNotContain(shop.TenantId!.Value, await AutoRun(db, ikas).ShopsAsync(CancellationToken.None));
     }
 
@@ -2558,7 +2558,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
-        await using (var db = fixture.CreateContext())
+        await using (var db = fixture.CreateContext(DataScope.Platform))
         {
             var shops = await AutoRun(db, new FakeIkas()).ShopsAsync(CancellationToken.None);
 
@@ -3119,7 +3119,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             Assert.Null((await check.Invoices.SingleAsync()).ChannelRecordedAt);
 
         // Delivered is settled, for a fiş: nothing more is owed anywhere, and no turn is taken on its account.
-        await using (var db = fixture.CreateContext())
+        await using (var db = fixture.CreateContext(DataScope.Platform))
             Assert.DoesNotContain(
                 shop.TenantId!.Value,
                 await AutoRun(db, ikas, payFlex).ShopsAsync(CancellationToken.None)
@@ -3138,7 +3138,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         await using (var db = fixture.CreateContext(shop))
             Assert.Equal(InvoiceStatus.Sent, (await IssueSaleAsync(db, shop, fisId, ikas, payFlex)).Value.Status);
 
-        await using (var db = fixture.CreateContext())
+        await using (var db = fixture.CreateContext(DataScope.Platform))
             Assert.Contains(shop.TenantId!.Value, await AutoRun(db, ikas, payFlex).ShopsAsync(CancellationToken.None));
         await TurnAsync(shop, ikas, payFlex);
 

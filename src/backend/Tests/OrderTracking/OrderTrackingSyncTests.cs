@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderLineChoices;
@@ -205,8 +206,12 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             NullLogger<OrderTrackingSync>.Instance
         );
 
-    /// <summary>The sync runs with no session: a context that answers for no shop, as the job's does.</summary>
-    private ApplicationDbContext JobContext() => fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+    /// <summary>A shop's turn runs in that shop's own scope, as the job opens it, with no one signed in.</summary>
+    private ApplicationDbContext JobContext(FakeCurrentUser shop) =>
+        fixture.CreateContext(DataScope.Shop(shop.TenantId!.Value));
+
+    /// <summary>The dispatcher lists the shops across the platform, in its scope.</summary>
+    private ApplicationDbContext DispatchContext() => fixture.CreateContext(DataScope.Platform);
 
     /// <summary>
     /// A re-read the owner asks for while a turn is reading — a variant type filed anew — outlives that turn: the turn
@@ -218,7 +223,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         store.WhileReading = async () =>
@@ -227,7 +232,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).RereadOrders();
             await owner.SaveChangesAsync();
         };
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -251,7 +256,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             await owner.SaveChangesAsync();
         };
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -267,19 +272,20 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store { Refusal = MarketplaceErrors.CredentialsRejected };
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using (var read = fixture.CreateContext(shop))
             Assert.Equal(Now, (await read.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
 
         store.Calls = 0;
-        await using (var db = JobContext())
-        {
-            var sync = Sync(db, store, new Bus());
-            Assert.DoesNotContain(shop.TenantId.Value, await sync.ShopsAsync(CancellationToken.None));
-            await sync.RunAsync(shop.TenantId.Value, CancellationToken.None);
-        }
+        await using (var db = DispatchContext())
+            Assert.DoesNotContain(
+                shop.TenantId.Value,
+                await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None)
+            );
+        await using (var db = JobContext(shop))
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
         Assert.Equal(0, store.Calls);
 
         await using (var owner = fixture.CreateContext(shop))
@@ -287,7 +293,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).ConnectionRestored();
             await owner.SaveChangesAsync();
         }
-        await using (var db = JobContext())
+        await using (var db = DispatchContext())
             Assert.Contains(shop.TenantId.Value, await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None));
     }
 
@@ -297,16 +303,16 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         store.Refusal = MarketplaceErrors.Unavailable;
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using (var read = fixture.CreateContext(shop))
             Assert.Null((await read.OrderTrackingSettings.SingleAsync()).ConnectionRefusedAt);
-        await using (var db = JobContext())
+        await using (var db = DispatchContext())
             Assert.Contains(shop.TenantId.Value, await Sync(db, store, new Bus()).ShopsAsync(CancellationToken.None));
     }
 
@@ -319,21 +325,21 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         var order = WebOrder("a", Now.AddDays(-1));
         store.Orders.Add(order with { Lines = [order.Lines[0] with { ProductId = "p-2" }] });
         store.Products.Add(store.Products[0] with { Id = "p-2", Name = "Bileklik" });
         store.ProductsFailure = MarketplaceErrors.Unavailable;
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using (var read = fixture.CreateContext(shop))
             Assert.False(await read.TrackedOrders.AnyAsync());
 
         store.ProductsFailure = null;
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var after = fixture.CreateContext(shop);
@@ -352,7 +358,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -369,7 +375,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
         store.Orders.Add(WebOrder("old", Now.AddDays(-45)));
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -401,7 +407,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -446,7 +452,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             )
         );
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -464,7 +470,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int orderId,
@@ -485,7 +491,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         }
 
         store.Orders[0] = WebOrder("a", Now.AddDays(-2), size: "70 cm", tracking: "815962074690");
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, bus).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -517,9 +523,9 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         };
         store.Orders.Add(order with { Lines = [line] });
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -537,7 +543,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2), updatedAt: Now.AddDays(-2)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using (var owner = fixture.CreateContext(shop))
@@ -548,7 +554,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).RereadOrders();
             await owner.SaveChangesAsync();
         }
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -588,9 +594,9 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             }
         );
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -606,7 +612,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, bus).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var write = fixture.CreateContext(shop);
@@ -656,7 +662,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var write = fixture.CreateContext(shop);
@@ -731,7 +737,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         }
         var store = new Store();
         store.Products.AddRange(products.Length == 0 ? [CharmNecklace()] : products);
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
         return (shop, store);
     }
@@ -815,7 +821,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     public async Task AValueForAColumnTheProductHasNoOptionIn_IsRefused()
     {
         var shop = await ShopWithFiledTypesAsync();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
         int productId;
         await using (var read = fixture.CreateContext(shop))
@@ -864,7 +870,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                 ],
             }
         );
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -956,7 +962,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int orderId;
@@ -982,7 +988,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
             await owner.SaveChangesAsync();
         }
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var edit = fixture.CreateContext(shop);
@@ -1008,7 +1014,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int orderId;
@@ -1031,7 +1037,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
             await owner.SaveChangesAsync();
         }
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using (var edit = fixture.CreateContext(shop))
@@ -1138,7 +1144,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     public async Task TheCatalogue_IsSearchedWordByWord()
     {
         var shop = await ConnectedShopAsync();
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -1166,7 +1172,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ConnectedShopAsync();
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         var other = FakeCurrentUser.AShop();
@@ -1186,7 +1192,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var shop = await ConnectedShopAsync();
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -1217,7 +1223,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("a", Now.AddDays(-1)));
 
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus(), TenantModules.Marketplace)
                 .RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
@@ -1236,16 +1242,20 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var store = new Store();
         store.Orders.Add(WebOrder("1", Now.AddHours(-2)));
         store.Orders.Add(WebOrder("2", Now.AddHours(-1)));
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         var changes = new OrderChangesTests.Bus();
-        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), new OrderChangeInterceptor(changes)))
+        await using (
+            var db = fixture.CreateContext(DataScope.Shop(shop.TenantId.Value), new OrderChangeInterceptor(changes))
+        )
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
         Assert.Empty(changes.Published);
 
         store.Orders[0] = WebOrder("1", Now.AddHours(-2), tracking: "TR123", updatedAt: Now);
-        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), new OrderChangeInterceptor(changes)))
+        await using (
+            var db = fixture.CreateContext(DataScope.Shop(shop.TenantId.Value), new OrderChangeInterceptor(changes))
+        )
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         await using var read = fixture.CreateContext(shop);
@@ -1308,13 +1318,17 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                 ],
             }
         );
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         var writes = new Writes();
         var changes = new OrderChangesTests.Bus();
         await using (
-            var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), writes, new OrderChangeInterceptor(changes))
+            var db = fixture.CreateContext(
+                DataScope.Shop(shop.TenantId.Value),
+                writes,
+                new OrderChangeInterceptor(changes)
+            )
         )
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
@@ -1361,7 +1375,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                 ],
             }
         );
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         store.Products[0] = store.Products[0] with
@@ -1377,7 +1391,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
             await owner.SaveChangesAsync();
         }
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
 
         UpdateTrackedOrderCommand form;
@@ -1516,7 +1530,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                 ],
             }
         );
-        await using (var db = JobContext())
+        await using (var db = JobContext(shop))
             await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
 
         int[] orderIds;

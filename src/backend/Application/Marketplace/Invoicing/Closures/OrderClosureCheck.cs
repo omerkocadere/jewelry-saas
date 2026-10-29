@@ -10,7 +10,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 /// <summary>
 /// One shop's look at what ikas cancelled or refunded since the last look: each such order of the shop's recorded on its
 /// invoice (<see cref="Invoice.RecordClosure"/>), and the owner told once of every one whose invoice stands at PayFlex.
-/// Run in the shop's turn of the automatic run (<see cref="InvoiceAutoIssueRun"/>), automatic invoicing on or off.
+/// Run in the shop's turn of the automatic run (<see cref="InvoiceAutoIssueRun"/>), automatic invoicing on or off — in
+/// the shop's own scope, so the tenant filter is what narrows its reads to the shop.
 /// </summary>
 /// <remarks>
 /// <para><b>Only orders the shop holds an invoice row for</b> — one standing in its mode
@@ -57,9 +58,10 @@ public sealed class OrderClosureCheck(
     /// <returns>What ikas or the shop's credentials answered when the look could not be taken, for the run to weigh.</returns>
     public async Task<Error?> RunAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
-        var look = settings.AutoIssueHalt == AutoIssueHalt.IkasConnection
-            ? Result.Success<DateTimeOffset?>(null)
-            : await LookAsync(tenantId, settings, cancellationToken);
+        var look =
+            settings.AutoIssueHalt == AutoIssueHalt.IkasConnection
+                ? Result.Success<DateTimeOffset?>(null)
+                : await LookAsync(tenantId, settings, cancellationToken);
 
         // Whatever became of the look: a warning already due — a closure recorded while its invoice was pending, the
         // invoice delivered since — needs nothing from ikas, and waits for ikas to answer no longer.
@@ -68,7 +70,7 @@ public sealed class OrderClosureCheck(
         if (look.IsFailure)
             return look.Error;
         if (look.Value is { } startedAt)
-            await AdvanceAsync(tenantId, startedAt, cancellationToken);
+            await AdvanceAsync(startedAt, cancellationToken);
 
         return null;
     }
@@ -84,10 +86,7 @@ public sealed class OrderClosureCheck(
         CancellationToken cancellationToken
     )
     {
-        var watched = Watched(
-            context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId),
-            settings.Mode
-        );
+        var watched = Watched(context.Invoices, settings.Mode);
         if (await StartAsync(settings, watched, cancellationToken) is not { } from)
             return Result.Success<DateTimeOffset?>(null);
 
@@ -169,9 +168,7 @@ public sealed class OrderClosureCheck(
         // real tells of its real invoice alone, even once that one was told. Then those still in the closure tab and not
         // told yet — which Invoice.NeedsClosureWarning says of each.
         var untold = await context
-            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId)
-            .OnePerSaleIn(mode)
+            .Invoices.OnePerSaleIn(mode)
             .InClosureTab()
             .Where(i => i.ClosureNotifiedAt == null)
             .OrderBy(i => i.Id)
@@ -191,9 +188,9 @@ public sealed class OrderClosureCheck(
     /// Moves the watermark on a fresh read of the settings — the owner may have changed them meanwhile — and lets the row
     /// go again: tracked, it is what the turn's later reads of the settings would hand back, as it was now.
     /// </summary>
-    private async Task AdvanceAsync(int tenantId, DateTimeOffset checkedUntil, CancellationToken cancellationToken)
+    private async Task AdvanceAsync(DateTimeOffset checkedUntil, CancellationToken cancellationToken)
     {
-        var settings = await context.InvoicingSettings.OfShop(tenantId).FirstOrDefaultAsync(cancellationToken);
+        var settings = await context.InvoicingSettings.FirstOrDefaultAsync(cancellationToken);
         settings?.AdvanceClosureCheck(checkedUntil);
         await context.SaveChangesAsync(cancellationToken);
 

@@ -11,10 +11,10 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <para><b>The one place each of those is done.</b> Whoever issues an invoice, fetches its PDF, records it in a sales
 /// channel or switches the automatic run on asks here, so "is live invoicing allowed" and "does the saved password
 /// open" cannot be answered two ways.</para>
-/// <para><b>The shop is always named</b>, never read from the session. A platform admin manages other shops' settings
-/// and has none of their own, and the automatic run has no session at all: the tenant filter narrows neither, so a
-/// query that left the shop to it would answer with whichever shop's row came first. Every read and write here sets
-/// that filter aside and asks for the one shop's row outright (<see cref="Of"/>).</para>
+/// <para><b>The shop is always named</b>, never read from the session: a platform admin manages other shops' settings
+/// and has none of their own. A shop's own request and the automatic run's turn for it read in the shop's scope, the
+/// admin across shops; either way every read and write here asks for the one shop's row outright
+/// (<see cref="InvoicingSettingsExtensions.InvoicingSettingsOf"/>).</para>
 /// </remarks>
 public sealed class InvoicingSettingsService(
     IApplicationDbContext context,
@@ -155,8 +155,8 @@ public sealed class InvoicingSettingsService(
             return Result.Success();
         };
 
-    /// <summary>The one shop's row (<see cref="InvoicingSettingsExtensions.OfShop"/>).</summary>
-    private IQueryable<InvoicingSettings> Of(int tenantId) => context.InvoicingSettings.OfShop(tenantId);
+    /// <summary>The one shop's row (<see cref="InvoicingSettingsExtensions.InvoicingSettingsOf"/>).</summary>
+    private IQueryable<InvoicingSettings> Of(int tenantId) => context.InvoicingSettingsOf(tenantId);
 
     private async Task<Result<InvoicingSettings>> ApplyAsync(
         int tenantId,
@@ -167,8 +167,7 @@ public sealed class InvoicingSettingsService(
         var settings = await Of(tenantId).FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
-            // Named outright: the interceptor that stamps a new row with the session's shop has no shop to stamp for a
-            // platform admin.
+            // Named outright: the save stamps a new row with the scope's shop, and a platform admin's scope has none.
             settings = new InvoicingSettings { TenantId = tenantId };
             context.InvoicingSettings.Add(settings);
         }

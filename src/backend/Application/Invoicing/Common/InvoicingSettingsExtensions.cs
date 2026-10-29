@@ -5,20 +5,20 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <summary>What the invoicing settings are asked, beyond what the domain row can answer on its own.</summary>
 public static class InvoicingSettingsExtensions
 {
-    /// <summary>The one shop's row, whoever is asking — the tenant filter set aside, the shop named instead.</summary>
+    /// <summary>The one shop's row, as the caller's scope reads it.</summary>
     /// <remarks>
-    /// <b>Every read of one shop's settings starts here</b>: the whole row (<see cref="InvoicingSettingsService"/>),
-    /// its mode alone (<see cref="GetInvoicingModeAsync"/>), the automatic run's own change. A platform admin has no
-    /// shop and the run no session, so the tenant filter narrows neither; a read that named the shop without setting
-    /// the filter aside — or the other way round — would be right for an owner and wrong for both of them, and it was
-    /// spelled once at each of the three.
+    /// <b>Every read of one shop's settings starts here</b>: the whole row (<see cref="InvoicingSettingsService"/>) and
+    /// its mode alone (<see cref="GetInvoicingModeAsync"/>). A shop — its owner's request, or the automatic run's turn
+    /// for it — reads through the tenant filter, so another shop's row is never found. The platform admin, who manages
+    /// other shops' settings and stands in none, reads across shops narrowed to the one named.
     /// </remarks>
-    public static IQueryable<InvoicingSettings> OfShop(this IQueryable<InvoicingSettings> settings, int tenantId) =>
-        settings.IgnoreQueryFilters([QueryFilters.Tenant]).Where(s => s.TenantId == tenantId);
+    public static IQueryable<InvoicingSettings> InvoicingSettingsOf(this IApplicationDbContext context, int tenantId) =>
+        (context.DataScope.IsPlatform ? context.InvoicingSettings.AcrossShops() : context.InvoicingSettings).Where(s =>
+            s.TenantId == tenantId
+        );
 
     /// <summary>
-    /// The shop's invoicing mode — the demo when it never saved any settings. The shop is named, not read from a session:
-    /// the automatic run has none, and the tenant filter does not narrow a request without one.
+    /// The shop's invoicing mode — the demo when it never saved any settings (<see cref="InvoicingSettingsOf"/>).
     /// </summary>
     /// <remarks>
     /// One column, for a list or a badge that asks nothing else of the settings — as
@@ -31,7 +31,7 @@ public static class InvoicingSettingsExtensions
         CancellationToken cancellationToken
     ) =>
         await context
-            .InvoicingSettings.OfShop(tenantId)
+            .InvoicingSettingsOf(tenantId)
             .Select(s => (InvoicingMode?)s.Mode)
             .FirstOrDefaultAsync(cancellationToken)
         ?? InvoicingMode.Simulation;

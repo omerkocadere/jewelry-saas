@@ -133,7 +133,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
         var shop = FakeCurrentUser.AShop();
         await using (var write = fixture.CreateContext(shop))
         {
-            var saved = await new SetOrderChoicesCommandHandler(write, shop, new FixedTimeProvider(Now)).Handle(
+            var saved = await new SetOrderChoicesCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new SetOrderChoicesCommand { PlatingChoices = ["Rodyum"], DuplicateWindowDays = 21 },
                 CancellationToken.None
             );

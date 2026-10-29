@@ -42,7 +42,7 @@ internal sealed class SetVariantMappingCommandHandler(
         var tenantId = currentUser.TenantId!.Value;
         // The mapping and its values change together or not at all: a move without the mapping would file them under a
         // column the shop never chose.
-        var filed = await context.ExecuteInTransactionAsync(ct => FileAsync(request, tenantId, ct), cancellationToken);
+        var filed = await context.ExecuteInTransactionAsync(ct => FileAsync(request, ct), cancellationToken);
         if (filed.IsFailure)
             return Result.Failure(filed.Error);
         if (!filed.Value.Moved)
@@ -55,11 +55,7 @@ internal sealed class SetVariantMappingCommandHandler(
         return Result.Success();
     }
 
-    private async Task<Result<Filing>> FileAsync(
-        SetVariantMappingCommand request,
-        int tenantId,
-        CancellationToken cancellationToken
-    )
+    private async Task<Result<Filing>> FileAsync(SetVariantMappingCommand request, CancellationToken cancellationToken)
     {
         var mapping = await context.VariantFieldMappings.FirstOrDefaultAsync(
             m => m.Id == request.Id,
@@ -83,7 +79,6 @@ internal sealed class SetVariantMappingCommandHandler(
         mapping.MapTo(request.Field);
         var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(
             context,
-            tenantId,
             timeProvider.GetUtcNow(),
             cancellationToken
         );
