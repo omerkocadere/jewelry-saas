@@ -25,6 +25,9 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public int? ProductGroupId { get; init; }
     public CatalogFulfilment? Fulfilment { get; init; }
     public int? ProductId { get; init; }
+    public string? ChainType { get; init; }
+    public string? Size { get; init; }
+    public string? Figure { get; init; }
     public OrderSearchScope? SearchIn { get; init; }
     public int? StageId { get; init; }
     public bool? WithoutStage { get; init; }
@@ -105,12 +108,12 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("Product"), r => r.Line.ProductName),
             (Label("Quantity"), r => r.Line.Quantity),
             (Label("Personalization"), r => r.Line.Personalization),
-            (Label("Figure"), r => r.Line.Figure),
-            (Label("ChainType"), r => r.Line.ChainType),
-            (Label("Size"), r => r.Line.Size),
-            (Label("Plating"), r => r.Line.Plating),
-            (Label("StoneStyle"), r => r.Line.StoneStyle),
-            (Label("DesignTemplate"), r => r.Line.DesignTemplate),
+            (Label("Figure"), r => ValuesText(r.Line, LineField.Figure)),
+            (Label("ChainType"), r => ValuesText(r.Line, LineField.ChainType)),
+            (Label("Size"), r => ValuesText(r.Line, LineField.Size)),
+            (Label("Plating"), r => ValuesText(r.Line, LineField.Plating)),
+            (Label("StoneStyle"), r => ValuesText(r.Line, LineField.StoneStyle)),
+            (Label("DesignTemplate"), r => ValuesText(r.Line, LineField.DesignTemplate)),
             (Label("FontByImage"), r => r.Line.FontByImage ? localizer["Export.Yes"] : null),
             (Label("Stage"), r => r.Line.StageName),
             (Label("Note"), r => r.Order.Note),
@@ -133,4 +136,10 @@ internal sealed class ExportTrackedOrdersQueryHandler(
         var builder = request.Format == ExportFormat.Csv ? csvBuilder : excelBuilder;
         return builder.Build(rows, columns);
     }
+
+    /// <summary>A piece's values in one column, in one cell in the order they were picked: two charms "Nazar, Kalp".</summary>
+    private static string? ValuesText(TrackedOrderLineDto line, LineField field) =>
+        line.Choices.Any(c => c.Field == field)
+            ? string.Join(", ", line.Choices.Where(c => c.Field == field).Select(c => c.Value))
+            : null;
 }

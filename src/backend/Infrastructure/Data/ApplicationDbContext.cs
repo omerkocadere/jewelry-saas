@@ -108,6 +108,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
     public DbSet<TrackedOrder> TrackedOrders => Set<TrackedOrder>();
+    public DbSet<TrackedOrderLineChoice> TrackedOrderLineChoices => Set<TrackedOrderLineChoice>();
     public DbSet<WhatsAppCustomer> WhatsAppCustomers => Set<WhatsAppCustomer>();
     public DbSet<OrderCatalogProduct> OrderCatalogProducts => Set<OrderCatalogProduct>();
     public DbSet<OrderProductKind> OrderProductKinds => Set<OrderProductKind>();

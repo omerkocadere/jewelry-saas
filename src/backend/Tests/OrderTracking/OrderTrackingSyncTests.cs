@@ -2,11 +2,13 @@ using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
+using KuyumSmart.Application.OrderTracking.Catalog.GetOrderLineChoices;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
 using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 using KuyumSmart.Application.OrderTracking.Sync;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Marketplace;
@@ -16,6 +18,7 @@ using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KuyumSmart.Tests.OrderTracking;
@@ -376,7 +379,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Equal(2, bus.Published.Count);
 
         var line = orders[0].Lines.Single();
-        Assert.Equal("60 cm", line.Size);
+        Assert.Equal(["60 cm"], line.ValuesOf(LineField.Size));
         Assert.Equal("N K C 6 numara kalp", line.Personalization);
         Assert.NotNull(line.CatalogProductId);
 
@@ -384,7 +387,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var mappings = await read.VariantFieldMappings.ToDictionaryAsync(m => m.VariantTypeName, m => m.Field);
         Assert.Equal(LineField.Size, mappings["Zincir Uzunluğu"]);
         Assert.Equal(LineField.DesignTemplate, mappings["Tasarım Şablonu"]);
-        Assert.Equal("1 Numaralı", line.DesignTemplate);
+        Assert.Equal(["1 Numaralı"], line.ValuesOf(LineField.DesignTemplate));
     }
 
     /// <summary>
@@ -410,9 +413,12 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         );
 
         var line = (await read.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
-        Assert.Null(line.Size);
-        Assert.Null(line.DesignTemplate);
-        Assert.Contains(line.ExtraOptions, o => o.Name == "Zincir Uzunluğu" && o.Value == "60 cm");
+        Assert.Empty(line.ValuesOf(LineField.Size));
+        Assert.Empty(line.ValuesOf(LineField.DesignTemplate));
+        Assert.Contains(
+            line.Choices,
+            c => c.Field == LineField.Ignored && c.Option == "Zincir Uzunluğu" && c.Value == "60 cm"
+        );
     }
 
     /// <summary>
@@ -488,7 +494,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Equal("815962074690", updated.TrackingNumber);
         var line = updated.Lines.Single();
         Assert.Equal(lineId, line.Id);
-        Assert.Equal("70 cm", line.Size);
+        Assert.Equal(["70 cm"], line.ValuesOf(LineField.Size));
         Assert.Equal(stageId, line.ProductionStageId);
         Assert.Single(bus.Published);
     }
@@ -547,7 +553,11 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop);
         var order = await read.TrackedOrders.Include(o => o.Lines).Include(o => o.Events).SingleAsync();
-        Assert.Equal(("60 cm", null), (order.Lines.Single().Figure, order.Lines.Single().Size));
+        var piece = order.Lines.Single();
+        Assert.Equal(
+            ("60 cm", null),
+            (piece.ValuesOf(LineField.Figure).Single(), piece.ValuesOf(LineField.Size).SingleOrDefault())
+        );
         Assert.Equal([TrackedOrderEventKind.Created], order.Events.Select(e => e.Kind));
     }
 
@@ -592,7 +602,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ATypedOrder_TakesTheNextNumberAfterTheWebOnes()
     {
-        var shop = await ConnectedShopAsync();
+        var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
         var bus = new Bus();
         store.Orders.Add(WebOrder("a", Now.AddDays(-2)));
@@ -623,12 +633,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                         1,
                         1859m,
                         "A B",
-                        null,
-                        null,
-                        "50 cm",
-                        null,
-                        null,
-                        null,
+                        [new(LineField.Size, "Zincir Uzunluğu", "50 cm")],
                         false
                     ),
                 ],
@@ -642,9 +647,12 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Equal(("İstanbul", "Avcılar", "+905321234567"), (order.City, order.District, order.Phone));
     }
 
-    /// <summary>A chain length the product is not sold in cannot be typed: the form is told which ones it is.</summary>
+    /// <summary>
+    /// A chain length the product is not sold in cannot be typed: the form is told which ones it is, on the list it came
+    /// from.
+    /// </summary>
     [RequiresDockerFact]
-    public async Task AValueTheProductIsNotSoldIn_IsRefused_OnItsField()
+    public async Task AValueTheProductIsNotSoldIn_IsRefused_OnItsChoice()
     {
         var shop = await ShopWithFiledTypesAsync();
         var store = new Store();
@@ -675,12 +683,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                         1,
                         1859m,
                         "A B",
-                        null,
-                        null,
-                        "45 cm",
-                        null,
-                        null,
-                        null,
+                        [new(LineField.Size, "Zincir Uzunluğu", "45 cm")],
                         false
                     ),
                 ],
@@ -689,8 +692,259 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         );
 
         Assert.True(created.IsFailure);
-        Assert.Contains("Lines[0].Size", created.Error.ValidationErrors!.Keys);
+        Assert.Equal(["Lines[0].Choices[0].Value"], created.Error.ValidationErrors!.Keys);
+        Assert.Equal(
+            ["Validation.OrderTracking.Value.NotOffered"],
+            created.Error.ValidationErrors["Lines[0].Choices[0].Value"]
+        );
         Assert.Empty(await write.TrackedOrders.ToListAsync());
+    }
+
+    /// <summary>Çok Charmlı Eş Kolyesi: a first and a second charm, each with its own list, and a chain type.</summary>
+    private static IkasCatalogProduct CharmNecklace() =>
+        new(
+            "p-2",
+            "Çok Charmlı Eş Kolyesi",
+            "img-2",
+            1499m,
+            true,
+            [
+                new IkasVariantType("1. CHARM", ["NAZAR", "KALP", "GÖZ"]),
+                new IkasVariantType("2. CHARM", ["NAZAR", "KALP", "AY"]),
+                new IkasVariantType("Zincir Çeşidi", ["Forse ( İNCE ) Zincir", "Singapur ( KALIN ) Zincir"]),
+            ],
+            null
+        );
+
+    /// <summary>A shop selling the charm necklace too, its two charm options filed under Figür.</summary>
+    private async Task<(FakeCurrentUser Shop, Store Store)> CharmShopAsync(params IkasCatalogProduct[] products)
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            owner.VariantFieldMappings.AddRange(
+                VariantFieldMapping.Create("1. CHARM", LineField.Figure),
+                VariantFieldMapping.Create("2. CHARM", LineField.Figure),
+                VariantFieldMapping.Create("Zincir Çeşidi", LineField.ChainType)
+            );
+            await owner.SaveChangesAsync();
+        }
+        var store = new Store();
+        store.Products.AddRange(products.Length == 0 ? [CharmNecklace()] : products);
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        return (shop, store);
+    }
+
+    private async Task<Result<int>> TypeAsync(FakeCurrentUser shop, TrackedOrderLineRequest line)
+    {
+        await using var write = fixture.CreateContext(shop);
+        return await new CreateTrackedOrderCommandHandler(
+            write,
+            shop,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(Typed(0, null, null) with { Lines = [line] }, CancellationToken.None);
+    }
+
+    private static TrackedOrderLineRequest CharmPiece(int productId, params (string? Option, string Value)[] figures) =>
+        new(
+            null,
+            productId,
+            1,
+            1499m,
+            "A B",
+            [.. figures.Select(f => new TrackedOrderLineChoiceRequest(LineField.Figure, f.Option, f.Value))],
+            false
+        );
+
+    /// <summary>The one refusal a typed piece met: the choice it is on, and what it says.</summary>
+    private static (string Key, string Message) RefusalOf(Result typed)
+    {
+        var (key, messages) = Assert.Single(typed.Error.ValidationErrors!);
+        return (key, Assert.Single(messages));
+    }
+
+    /// <summary>
+    /// Each charm is picked from its own option's list: AY is a second charm only, GÖZ a first only, and a piece takes
+    /// one charm an option — saved, the two stay two figures under their options. The form is told which list is wrong:
+    /// the second charm, never both.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TwoCharms_AreTakenEachFromItsOwnList()
+    {
+        var (shop, _) = await CharmShopAsync();
+        int productId;
+        await using (var read = fixture.CreateContext(shop))
+            productId = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-2")).Id;
+
+        var taken = await TypeAsync(shop, CharmPiece(productId, ("1. CHARM", "GÖZ"), ("2. CHARM", "AY")));
+        var firstAsTheSecond = await TypeAsync(shop, CharmPiece(productId, ("1. CHARM", "NAZAR"), ("2. CHARM", "GÖZ")));
+        var twoFirsts = await TypeAsync(shop, CharmPiece(productId, ("1. CHARM", "NAZAR"), ("1. CHARM", "KALP")));
+        var unknownOption = await TypeAsync(shop, CharmPiece(productId, ("3. CHARM", "NAZAR")));
+        var noOption = await TypeAsync(shop, CharmPiece(productId, (null, "NAZAR")));
+
+        Assert.True(taken.IsSuccess);
+        Assert.Equal(
+            ("Lines[0].Choices[1].Value", "Validation.OrderTracking.Value.NotOffered"),
+            RefusalOf(firstAsTheSecond)
+        );
+        Assert.Equal(
+            ("Lines[0].Choices[1].Value", "Validation.OrderTracking.Choice.OnePerOption"),
+            RefusalOf(twoFirsts)
+        );
+        Assert.Equal(
+            ("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotOffered"),
+            RefusalOf(unknownOption)
+        );
+        Assert.Equal(("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotOffered"), RefusalOf(noOption));
+        await using var check = fixture.CreateContext(shop);
+        var line = (await check.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
+        Assert.Equal(
+            [new LineChoice(LineField.Figure, "1. CHARM", "GÖZ"), new LineChoice(LineField.Figure, "2. CHARM", "AY")],
+            line.ChoicesInOrder()
+        );
+    }
+
+    /// <summary>
+    /// A value for a column the product has no option in is refused: the form draws no box there, so it could only be a
+    /// value no screen shows. The Aile Kolyesi has a length and no chain type, and no figure.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AValueForAColumnTheProductHasNoOptionIn_IsRefused()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        await using (var db = JobContext())
+            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        int productId;
+        await using (var read = fixture.CreateContext(shop))
+            productId = (await read.OrderCatalogProducts.SingleAsync()).Id;
+
+        var necklace = Typed(productId, null, "50 cm").Lines[0];
+        var chain = await TypeAsync(
+            shop,
+            necklace with
+            {
+                Choices = [new(LineField.ChainType, "Zincir Çeşidi", "Forse"), .. necklace.Choices ?? []],
+            }
+        );
+        var figure = await TypeAsync(shop, CharmPiece(productId, ("Figür Çeşitleri", "Kalp")));
+
+        Assert.Equal(("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotSold"), RefusalOf(chain));
+        Assert.Equal(("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotSold"), RefusalOf(figure));
+    }
+
+    /// <summary>
+    /// A web order's two charms come in as two figures, and the list finds the order by either one; the piece filters
+    /// hold on one piece, so the necklace's own chain type is asked of the necklace.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AWebOrdersTwoCharms_AreFoundByEither()
+    {
+        var (shop, store) = await CharmShopAsync();
+        var order = WebOrder("a", Now.AddDays(-1));
+        store.Orders.Add(
+            order with
+            {
+                Lines =
+                [
+                    order.Lines[0] with
+                    {
+                        Id = "a-2",
+                        ProductId = "p-2",
+                        Name = "Çok Charmlı Eş Kolyesi",
+                        VariantValues =
+                        [
+                            new IkasVariantValue("1. CHARM", "NAZAR"),
+                            new IkasVariantValue("2. CHARM", "AY"),
+                            new IkasVariantValue("Zincir Çeşidi", "Forse ( İNCE ) Zincir"),
+                        ],
+                    },
+                ],
+            }
+        );
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        await using var read = fixture.CreateContext(shop);
+        var list = new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now));
+        async Task<int> Count(GetTrackedOrdersQuery query) =>
+            (await list.Handle(query, CancellationToken.None)).Value.TotalCount;
+
+        Assert.Equal(1, await Count(new() { Figure = "NAZAR" }));
+        Assert.Equal(1, await Count(new() { Figure = "AY" }));
+        Assert.Equal(0, await Count(new() { Figure = "KALP" }));
+        Assert.Equal(1, await Count(new() { Figure = "AY", ChainType = "Forse ( İNCE ) Zincir" }));
+        Assert.Equal(0, await Count(new() { Figure = "AY", ChainType = "Singapur ( KALIN ) Zincir" }));
+    }
+
+    /// <summary>
+    /// The list's chain, size and figure filters offer the web shop's own values — every product's, or the one product's
+    /// the list is narrowed to — sizes by their number.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheFilterChoices_AreTheWebShopsValues()
+    {
+        var (shop, _) = await CharmShopAsync();
+        await using var read = fixture.CreateContext(shop);
+        var charm = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-2")).Id;
+        var handler = new GetOrderLineChoicesQueryHandler(read);
+
+        var all = (await handler.Handle(new GetOrderLineChoicesQuery(), CancellationToken.None)).Value;
+        var one = (
+            await handler.Handle(new GetOrderLineChoicesQuery { ProductId = charm }, CancellationToken.None)
+        ).Value;
+
+        Assert.Equal(["40 cm", "50 cm", "60 cm", "70 cm"], all.Sizes);
+        Assert.Equal(["Forse ( İNCE ) Zincir", "Singapur ( KALIN ) Zincir"], all.ChainTypes);
+        Assert.Equal(["AY", "GÖZ", "KALP", "NAZAR"], all.Figures);
+        Assert.Empty(one.Sizes);
+        Assert.Equal(["AY", "GÖZ", "KALP", "NAZAR"], one.Figures);
+    }
+
+    /// <summary>
+    /// The filter list shows a figure once however the web shop spells it: ikas's "BÜYÜK  KALP" under a first charm and
+    /// "BÜYÜK KALP" under a second are one entry, and "Kalp" in one product and "KALP" in another are one entry too, the
+    /// spelling first met. A product's own list is no different.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheFilterChoices_AreOneSpellingEach()
+    {
+        var (shop, _) = await CharmShopAsync(
+            new IkasCatalogProduct(
+                "p-3",
+                "Büyük Charmlı Kolye",
+                "img-3",
+                1499m,
+                true,
+                [
+                    new IkasVariantType("1. CHARM", ["BÜYÜK  KALP", "Kalp", "NAZAR"]),
+                    new IkasVariantType("2. CHARM", ["BÜYÜK KALP", "AY"]),
+                ],
+                null
+            ),
+            new IkasCatalogProduct(
+                "p-4",
+                "Kalpli Kolye",
+                "img-4",
+                1299m,
+                true,
+                [new IkasVariantType("1. CHARM", ["KALP", "kalp", "GÖZ"])],
+                null
+            )
+        );
+        await using var read = fixture.CreateContext(shop);
+        var second = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-4")).Id;
+        var handler = new GetOrderLineChoicesQueryHandler(read);
+
+        var all = (await handler.Handle(new GetOrderLineChoicesQuery(), CancellationToken.None)).Value;
+        var one = (
+            await handler.Handle(new GetOrderLineChoicesQuery { ProductId = second }, CancellationToken.None)
+        ).Value;
+
+        Assert.Equal(["AY", "BÜYÜK KALP", "GÖZ", "Kalp", "NAZAR"], all.Figures);
+        Assert.Equal(["GÖZ", "KALP"], one.Figures);
     }
 
     /// <summary>
@@ -742,8 +996,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var moved = await handler.Handle(Changed(orderId, Typed(line.CatalogProductId.Value, null, "50 cm")), default);
 
         Assert.True(kept.IsSuccess);
-        Assert.True(moved.IsFailure);
-        Assert.Contains("Lines[0].Size", moved.Error.ValidationErrors!.Keys);
+        Assert.Equal(("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotOffered"), RefusalOf(moved));
     }
 
     /// <summary>
@@ -806,7 +1059,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         Assert.Equal("Address", order.Events.Single(e => e.Kind == TrackedOrderEventKind.Edited).Detail);
     }
 
-    private static CreateTrackedOrderCommand Typed(int productId, int? lineId, string size) =>
+    private static CreateTrackedOrderCommand Typed(int productId, int? lineId, string? size) =>
         new()
         {
             CustomerName = "Ayşe Yılmaz",
@@ -822,12 +1075,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
                     1,
                     1859m,
                     "A B",
-                    null,
-                    null,
-                    size,
-                    null,
-                    null,
-                    null,
+                    [new(LineField.Size, "Zincir Uzunluğu", size)],
                     false
                 ),
             ],
@@ -846,36 +1094,43 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             Lines = form.Lines,
         };
 
-    /// <summary>A blank box is no choice: a piece with no plating chosen is not refused for it.</summary>
+    /// <summary>
+    /// A blank box is no choice: a first charm left empty, a chain not picked, a size and a plating the necklace has no
+    /// box for — none is refused, none is kept. The form sends one entry a list, blanks included, so a wrong second charm
+    /// after an empty first is still told on the second list.
+    /// </summary>
     [RequiresDockerFact]
     public async Task ABlankChoice_IsNoChoice()
     {
-        var shop = await ConnectedShopAsync();
-        await using (var db = JobContext())
-            await Sync(db, new Store(), new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+        var (shop, _) = await CharmShopAsync();
+        int productId;
+        await using (var read = fixture.CreateContext(shop))
+            productId = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-2")).Id;
 
-        await using var write = fixture.CreateContext(shop);
-        var product = await write.OrderCatalogProducts.SingleAsync();
-        var created = await new CreateTrackedOrderCommandHandler(
-            write,
+        var blanks = await TypeAsync(
             shop,
-            new Bus(),
-            new FakeLocalizer(),
-            new FixedTimeProvider(Now)
-        ).Handle(
-            new CreateTrackedOrderCommand
+            CharmPiece(productId) with
             {
-                CustomerName = "Ayşe Yılmaz",
-                Phone = "05321234567",
-                City = "İstanbul",
-                District = "Avcılar",
-                AddressLine = "Merkez Mah.",
-                Lines = [new TrackedOrderLineRequest(null, product.Id, 1, 1859m, "A B", "", "", "", "", "", "", false)],
-            },
-            CancellationToken.None
+                Choices =
+                [
+                    new(LineField.Figure, "1. CHARM", ""),
+                    new(LineField.Figure, "2. CHARM", "AY"),
+                    new(LineField.ChainType, "Zincir Çeşidi", "  "),
+                    new(LineField.Size, null, ""),
+                    new(LineField.Plating, null, null),
+                ],
+            }
         );
+        var wrongAfterABlank = await TypeAsync(shop, CharmPiece(productId, ("1. CHARM", ""), ("2. CHARM", "GÖZ")));
 
-        Assert.True(created.IsSuccess);
+        Assert.True(blanks.IsSuccess);
+        Assert.Equal(
+            ("Lines[0].Choices[1].Value", "Validation.OrderTracking.Value.NotOffered"),
+            RefusalOf(wrongAfterABlank)
+        );
+        await using var check = fixture.CreateContext(shop);
+        var line = (await check.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
+        Assert.Equal([new LineChoice(LineField.Figure, "2. CHARM", "AY")], line.ChoicesInOrder());
     }
 
     /// <summary>The catalogue is searched word by word: "aile 3" finds "Aile Kolyesi ( 3 harfli )".</summary>
@@ -998,5 +1253,396 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         var published = Assert.Single(changes.Published);
         Assert.Equal(shop.TenantId, published.TenantId);
         Assert.Equal([shipped.Id], published.Change.OrderIds);
+    }
+
+    /// <summary>What a context's saves were about to write, read the moment each save begins.</summary>
+    private sealed class Writes : SaveChangesInterceptor
+    {
+        public int Saves { get; private set; }
+
+        public List<string> Pending { get; } = [];
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Saves++;
+            Pending.AddRange(
+                eventData
+                    .Context!.ChangeTracker.Entries()
+                    .Where(e => e.State != EntityState.Unchanged)
+                    .Select(e => $"{e.Metadata.ClrType.Name} {e.State}")
+            );
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The sync re-reads every order ikas lists, each turn. One ikas did not change — two charms, a value ikas spaces
+    /// its own way, an option nobody filed — leaves its save nothing to write, and says nothing to the shop's open pages.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnchangedReRead_WritesNothing()
+    {
+        var (shop, store) = await CharmShopAsync();
+        var order = WebOrder("a", Now.AddDays(-1));
+        store.Orders.Add(
+            order with
+            {
+                Lines =
+                [
+                    order.Lines[0] with
+                    {
+                        ProductId = "p-2",
+                        Name = "Çok Charmlı Eş Kolyesi",
+                        VariantValues =
+                        [
+                            new IkasVariantValue("1. CHARM", "NAZAR"),
+                            new IkasVariantValue("2. CHARM", " KALP  "),
+                            new IkasVariantValue("Zincir Çeşidi", "Singapur  ( KALIN ) Zincir"),
+                            new IkasVariantValue("Hediye paketi", "Kutulu"),
+                        ],
+                    },
+                ],
+            }
+        );
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        var writes = new Writes();
+        var changes = new OrderChangesTests.Bus();
+        await using (
+            var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin(), writes, new OrderChangeInterceptor(changes))
+        )
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        Assert.NotEqual(0, writes.Saves);
+        Assert.Empty(writes.Pending);
+        Assert.Empty(changes.Published);
+        await using var read = fixture.CreateContext(shop);
+        var line = (await read.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
+        Assert.Equal(
+            [
+                new LineChoice(LineField.Figure, "1. CHARM", "NAZAR"),
+                new LineChoice(LineField.Figure, "2. CHARM", "KALP"),
+                new LineChoice(LineField.ChainType, "Zincir Çeşidi", "Singapur ( KALIN ) Zincir"),
+                new LineChoice(LineField.Ignored, "Hediye paketi", "Kutulu"),
+            ],
+            line.ChoicesInOrder()
+        );
+    }
+
+    /// <summary>
+    /// A web order's piece holds an option no column takes ("Hediye paketi") and a length the web shop has stopped
+    /// selling since — a new piece is refused it. The edit form sends the option back never — it is the web shop's, not
+    /// the form's — and the length as the piece holds it: the save goes through, and the piece keeps both.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEdit_KeepsTheHeldIgnoredOptions_AndARetiredValue()
+    {
+        var shop = await ShopWithFiledTypesAsync();
+        var store = new Store();
+        var order = WebOrder("a", Now.AddDays(-1), size: "50 cm");
+        store.Orders.Add(
+            order with
+            {
+                Lines =
+                [
+                    order.Lines[0] with
+                    {
+                        VariantValues =
+                        [
+                            .. order.Lines[0].VariantValues,
+                            new IkasVariantValue("Hediye paketi", "Kutulu"),
+                        ],
+                    },
+                ],
+            }
+        );
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        store.Products[0] = store.Products[0] with
+        {
+            Variants =
+            [
+                new IkasVariantType("Zincir Uzunluğu", ["40 cm", "60 cm", "70 cm"]),
+                new IkasVariantType("Tasarım Şablonu", ["1 Numaralı"]),
+            ],
+        };
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            (await owner.OrderTrackingSettings.SingleAsync()).AskForCatalog();
+            await owner.SaveChangesAsync();
+        }
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId.Value, CancellationToken.None);
+
+        UpdateTrackedOrderCommand form;
+        await using (var seen = fixture.CreateContext(shop))
+        {
+            var held = await seen.TrackedOrders.AsNoTracking().Include(o => o.Lines).SingleAsync();
+            var line = held.Lines.Single();
+            form = new UpdateTrackedOrderCommand
+            {
+                Id = held.Id,
+                CustomerName = held.CustomerName,
+                Phone = held.Phone,
+                City = held.City,
+                District = held.District,
+                AddressLine = "Yeni Mah. 5",
+                PaymentMethod = held.PaymentMethod,
+                ShippingFee = held.ShippingFee,
+                GiftNote = held.GiftNote,
+                Lines =
+                [
+                    new TrackedOrderLineRequest(
+                        line.Id,
+                        line.CatalogProductId,
+                        line.Quantity,
+                        line.UnitPrice,
+                        line.Personalization,
+                        [
+                            new(LineField.Size, "Zincir Uzunluğu", "50 cm"),
+                            new(LineField.DesignTemplate, "Tasarım Şablonu", "1 Numaralı"),
+                        ],
+                        false
+                    ),
+                ],
+            };
+        }
+
+        // The length is retired: the same piece sent as a new one, which holds nothing yet, may not pick it.
+        await using (var edit = fixture.CreateContext(shop))
+        {
+            var asNew = await new UpdateTrackedOrderCommandHandler(
+                edit,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(form with { Lines = [form.Lines[0] with { Id = null }] }, CancellationToken.None);
+            Assert.Equal(("Lines[0].Choices[0].Value", "Validation.OrderTracking.Value.NotOffered"), RefusalOf(asNew));
+        }
+
+        await using (var edit = fixture.CreateContext(shop))
+        {
+            var edited = await new UpdateTrackedOrderCommandHandler(
+                edit,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(form, CancellationToken.None);
+            Assert.True(edited.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(shop);
+        var piece = (await read.TrackedOrders.Include(o => o.Lines).SingleAsync()).Lines.Single();
+        Assert.Equal(
+            [
+                new LineChoice(LineField.Size, "Zincir Uzunluğu", "50 cm"),
+                new LineChoice(LineField.DesignTemplate, "Tasarım Şablonu", "1 Numaralı"),
+                new LineChoice(LineField.Ignored, "Hediye paketi", "Kutulu"),
+            ],
+            piece.ChoicesInOrder()
+        );
+    }
+
+    private sealed class Scheduler : IOrderTrackingSyncScheduler
+    {
+        public List<int> Asked { get; } = [];
+
+        public void RunNow(int tenantId) => Asked.Add(tenantId);
+    }
+
+    /// <summary>A typed order of the bangle, its size kept as it came with a web piece: in no column.</summary>
+    private static TrackedOrder Bangle(int number) =>
+        TrackedOrder
+            .Enter(
+                number,
+                Now.AddDays(-1),
+                new OrderCustomer("Ayşe Yılmaz", "+905321234567", "İstanbul", "Avcılar", "Merkez Mah."),
+                new OrderTerms(null, false, null, null),
+                OrderPaymentMethod.CashOnDelivery,
+                0m,
+                null,
+                [
+                    new OrderLineDraft(
+                        null,
+                        "p-3",
+                        "Kelepçe Bilezik",
+                        null,
+                        1,
+                        2400m,
+                        new LineAttributes("A", [new(LineField.Ignored, "Bilezik Ölçüsü", "17 cm")])
+                    ),
+                ],
+                1,
+                Now
+            )
+            .Value;
+
+    /// <summary>
+    /// A shop selling a bangle in sizes, the size type met first and filed nowhere. A web order the shop marked
+    /// "Güncellendi" — which no re-read refiles — and a typed order each hold the bangle's size in no column; so does
+    /// an order of another shop.
+    /// </summary>
+    private async Task<(FakeCurrentUser Shop, int[] OrderIds, FakeCurrentUser Other)> BangleShopAsync()
+    {
+        var shop = await ConnectedShopAsync();
+        var store = new Store();
+        store.Products.Add(
+            new(
+                "p-3",
+                "Kelepçe Bilezik",
+                "img-3",
+                2400m,
+                true,
+                [new IkasVariantType("Bilezik Ölçüsü", ["16 cm", "17 cm", "18 cm"])],
+                null
+            )
+        );
+        var order = WebOrder("a", Now.AddDays(-1));
+        store.Orders.Add(
+            order with
+            {
+                Lines =
+                [
+                    order.Lines[0] with
+                    {
+                        ProductId = "p-3",
+                        Name = "Kelepçe Bilezik",
+                        VariantValues = [new IkasVariantValue("Bilezik Ölçüsü", "17 cm")],
+                    },
+                ],
+            }
+        );
+        await using (var db = JobContext())
+            await Sync(db, store, new Bus()).RunAsync(shop.TenantId!.Value, CancellationToken.None);
+
+        int[] orderIds;
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            var web = await owner.TrackedOrders.SingleAsync();
+            Assert.True(web.SetMarkedUpdated(true, Now).IsSuccess);
+            var typed = Bangle(number: 2);
+            owner.TrackedOrders.Add(typed);
+            await owner.SaveChangesAsync();
+            orderIds = [web.Id, typed.Id];
+        }
+
+        var other = FakeCurrentUser.AShop();
+        await using (var theirs = fixture.CreateContext(other))
+        {
+            theirs.TrackedOrders.Add(Bangle(number: 1));
+            await theirs.SaveChangesAsync();
+        }
+        return (shop, orderIds, other);
+    }
+
+    /// <summary>What a filing said to the shop's open pages, and whether it asked for the sync.</summary>
+    private sealed record Filed(List<(int TenantId, OrdersChanged Change)> Said, List<int> Synced);
+
+    /// <summary>The owner files a variant type under a column, as the setup screen does.</summary>
+    private async Task<Filed> FileAsync(FakeCurrentUser shop, string type, LineField field)
+    {
+        var scheduler = new Scheduler();
+        var changes = new OrderChangesTests.Bus();
+        await using var owner = fixture.CreateContext(shop);
+        var mappingId = (await owner.VariantFieldMappings.SingleAsync(m => m.VariantTypeName == type)).Id;
+        var filed = await new SetVariantMappingCommandHandler(
+            owner,
+            shop,
+            scheduler,
+            changes,
+            new FixedTimeProvider(Now)
+        ).Handle(new SetVariantMappingCommand(mappingId, field), CancellationToken.None);
+        Assert.True(filed.IsSuccess);
+        return new Filed(changes.Published, scheduler.Asked);
+    }
+
+    /// <summary>The column every stored bangle size of a shop is read in.</summary>
+    private async Task<List<LineField>> SizeFieldsAsync(FakeCurrentUser shop)
+    {
+        await using var read = fixture.CreateContext(shop);
+        return await read
+            .TrackedOrderLineChoices.Where(c => c.Option == "Bilezik Ölçüsü")
+            .Select(c => c.Field)
+            .ToListAsync();
+    }
+
+    /// <summary>The one change a filing said: to the shop, the orders whose stored values moved.</summary>
+    private static void AssertSaid(Filed filed, FakeCurrentUser shop, int[] orderIds)
+    {
+        var (tenantId, change) = Assert.Single(filed.Said);
+        Assert.Equal(shop.TenantId, tenantId);
+        Assert.Equal(orderIds.Order(), change.OrderIds.Order());
+        Assert.Equal([shop.TenantId!.Value], filed.Synced);
+    }
+
+    /// <summary>
+    /// The owner files the bangle's size under Boy / ölçü: every stored size of it moves there — the marked web order's
+    /// and the typed order's, which no re-read refiles — and the size filter finds both orders. Another shop's choices
+    /// under the same option name stay where they are. The shop's open pages are told those two orders changed, as a
+    /// save would tell them. Filed back under no column, the sizes move back, told again.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AMappingChange_MovesEveryStoredChoiceOfTheOption()
+    {
+        var (shop, orderIds, other) = await BangleShopAsync();
+
+        var filed = await FileAsync(shop, "Bilezik Ölçüsü", LineField.Size);
+
+        Assert.Equal([LineField.Size, LineField.Size], await SizeFieldsAsync(shop));
+        Assert.Equal([LineField.Ignored], await SizeFieldsAsync(other));
+        AssertSaid(filed, shop, orderIds);
+        await using (var read = fixture.CreateContext(shop))
+        {
+            var found = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrdersQuery { Size = "17 cm" },
+                CancellationToken.None
+            );
+            Assert.Equal(orderIds.Order(), found.Value.Items.Select(o => o.Id).Order());
+        }
+
+        var back = await FileAsync(shop, "Bilezik Ölçüsü", LineField.Ignored);
+
+        Assert.Equal([LineField.Ignored, LineField.Ignored], await SizeFieldsAsync(shop));
+        AssertSaid(back, shop, orderIds);
+    }
+
+    /// <summary>
+    /// A type no stored piece holds — the chain length of a necklace nobody ordered yet — moves no value: the web orders
+    /// are still read again, and no open page is told of a change that did not happen. Nor is one when the type is
+    /// filed where it already is, which asks for nothing at all.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AMappingChangeThatMovesNoValue_SaysNothing()
+    {
+        var (shop, _, _) = await BangleShopAsync();
+
+        var filed = await FileAsync(shop, "Zincir Uzunluğu", LineField.Size);
+        var again = await FileAsync(shop, "Zincir Uzunluğu", LineField.Size);
+
+        Assert.Empty(filed.Said);
+        Assert.Equal([shop.TenantId!.Value], filed.Synced);
+        Assert.Empty(again.Said);
+        Assert.Empty(again.Synced);
+    }
+
+    /// <summary>
+    /// Filed under the letters, the bangle's size is no letters: those are a piece's own text, so a stored size is kept
+    /// in no column — never a choice of the letters' column, which no screen reads.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AMappingToTheLetters_KeepsTheStoredChoicesInNoColumn()
+    {
+        var (shop, orderIds, _) = await BangleShopAsync();
+        await FileAsync(shop, "Bilezik Ölçüsü", LineField.Size);
+        Assert.Equal([LineField.Size, LineField.Size], await SizeFieldsAsync(shop));
+
+        var filed = await FileAsync(shop, "Bilezik Ölçüsü", LineField.Personalization);
+
+        Assert.Equal([LineField.Ignored, LineField.Ignored], await SizeFieldsAsync(shop));
+        AssertSaid(filed, shop, orderIds);
     }
 }

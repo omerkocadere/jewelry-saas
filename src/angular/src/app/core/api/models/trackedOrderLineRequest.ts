@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { TrackedOrderLineChoiceRequest } from './trackedOrderLineChoiceRequest';
 
 export interface TrackedOrderLineRequest {
   /** @nullable */
@@ -16,16 +17,6 @@ export interface TrackedOrderLineRequest {
   /** @nullable */
   personalization: string | null;
   /** @nullable */
-  figure: string | null;
-  /** @nullable */
-  chainType: string | null;
-  /** @nullable */
-  size: string | null;
-  /** @nullable */
-  plating: string | null;
-  /** @nullable */
-  stoneStyle: string | null;
-  /** @nullable */
-  designTemplate: string | null;
+  choices: TrackedOrderLineChoiceRequest[] | null;
   fontByImage: boolean;
 }

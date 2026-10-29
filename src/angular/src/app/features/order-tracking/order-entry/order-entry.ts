@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import type {
   AddressWarning,
   CatalogProductDto,
+  CatalogVariant,
   CreateTrackedOrderCommand,
   CustomerChange,
   OrderCustomerDto,
@@ -17,7 +18,7 @@ import type {
   VariantMappingDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
-import { injectT } from '@core/i18n';
+import { injectT, type TranslateFn } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { ConfirmDialogHelper, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
@@ -53,17 +54,21 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
-import { listedOptions, NoteChoices, withNote } from '../note-choices';
+import { keptOptions, listedOptions, NoteChoices, withNote } from '../note-choices';
 import {
-  CHOICE_FIELDS,
+  choiceOf,
+  choiceSlots,
+  isChoiceField,
   offered,
+  optionsOf,
   ORDER_PAYMENT_STATUSES,
   PAYMENT_METHODS,
-  type ChoiceField,
+  type ChoiceSlot,
 } from '../order-labels';
 import { customerEditOf } from './customer-edit';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { OrderDetail } from '../order-detail/order-detail';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
@@ -88,14 +93,21 @@ interface LineDraft {
   quantity: number | null;
   unitPrice: number | null;
   personalization: string;
-  figure: string | null;
-  chainType: string | null;
-  size: string | null;
-  /** Typed by hand when the product has no list of platings, so text rather than a choice. */
-  plating: string;
-  stoneStyle: string | null;
-  designTemplate: string | null;
+  /**
+   * What it is made as, one choice a list the form draws ({@link choiceSlots}) — a necklace with two charms holds two
+   * figures — then what it holds under an option the product no longer has, or under none, kept as it is.
+   */
+  choices: ChoiceSlot[];
   fontByImage: boolean;
+}
+
+/**
+ * What the form draws for one of a piece's choices: what it reads under, and the list it is picked from — none for a
+ * choice kept as it is, shown as text.
+ */
+interface ChoiceList {
+  label: string;
+  options: { name: string }[] | null;
 }
 
 interface Draft {
@@ -261,8 +273,8 @@ export class OrderEntry {
   // ── what the form chooses from ───────────────────────────────────────────
 
   private readonly places = injectPlaceOptions(() => this.draft().city);
-  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
-  protected readonly setup = valueOr(this.setupResource, null);
+  private readonly lookups = inject(OrderTrackingLookups);
+  protected readonly setup = this.lookups.setup;
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
   /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
@@ -401,13 +413,12 @@ export class OrderEntry {
   /** The shop's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
   protected readonly readyChoices = computed(() => this.setup()?.choices);
 
-  /** The shop's platings that hold what is typed in a plating box — all of them for an empty box or the arrow. */
-  /** Each piece's plating choices, when the web shop sells its product in none: the shop's list, picked, never typed. */
-  protected readonly platingOptions = computed(() =>
-    this.draft().lines.map((line) =>
-      listedOptions(this.readyChoices()?.platingChoices ?? [], line.plating || null),
-    ),
-  );
+  /** Each piece's lists, one a choice it holds ({@link choiceListsOf}). */
+  protected readonly choiceLists = computed(() => {
+    const mappings = this.setup()?.mappings ?? [];
+    const platings = this.readyChoices()?.platingChoices ?? [];
+    return this.draft().lines.map((line) => choiceListsOf(line, mappings, platings, this.t));
+  });
 
   /** A ready-made order note tapped under its box: added to what the box holds. */
   protected addNote(note: string): void {
@@ -461,6 +472,14 @@ export class OrderEntry {
 
   /** When the edited order was marked "Güncellendi", if it is. */
   protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
+
+  /**
+   * Each saved piece's product, by the piece's id. A piece holds its choices on the server only while it stays on that
+   * product (`TrackedOrderLineDrafts`): a new piece's, or one given another product, are each checked as a new pick.
+   */
+  private readonly savedProducts = computed(
+    () => new Map((this.edited()?.order.lines ?? []).map((l) => [l.id, l.catalogProductId])),
+  );
 
   /** The products of the order's pieces — their lists of values, read once the order is in. */
   private readonly existingProducts = rxResource({
@@ -628,7 +647,7 @@ export class OrderEntry {
         debounceTime(300),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.setupResource.reload());
+      .subscribe(() => this.lookups.reloadSetup());
 
     // The customer the customers page started this order for, into the form.
     effect(() => {
@@ -660,17 +679,33 @@ export class OrderEntry {
       });
     });
 
-    // The pieces' products, once read: their values to pick from, and the web shop's prompt.
+    // The pieces laid out as their products are sold, once the shop's filing of the web shop's options is in: a list
+    // for each option, holding what the piece holds under it. Again when the order's products are read (their values to
+    // pick from, and the web shop's prompt), and when the filing comes back changed. A repair is laid out anew once its
+    // product is read (`anew`).
     effect(() => {
-      if (!this.existingProducts.hasValue()) return;
-      const products = new Map(this.existingProducts.value().items.map((p) => [p.id, p]));
+      const mappings = this.setup()?.mappings;
+      if (!mappings) return;
+      const platings = this.readyChoices()?.platingChoices ?? [];
+      const products = this.existingProducts.hasValue()
+        ? new Map(this.existingProducts.value().items.map((p) => [p.id, p]))
+        : undefined;
       untracked(() =>
         this.draft.update((d) => ({
           ...d,
           lines: d.lines.map((l) => {
-            const product =
-              l.catalogProductId === null ? undefined : products.get(l.catalogProductId);
-            return product ? { ...l, product } : l;
+            const read =
+              l.catalogProductId === null ? undefined : products?.get(l.catalogProductId);
+            const product = read ?? l.product;
+            const laid = choiceSlots(product.variants, mappings, l.choices);
+            return {
+              ...l,
+              product,
+              choices:
+                this.repairOf !== null && read
+                  ? anew(laid, product.variants, mappings, platings)
+                  : laid,
+            };
           }),
         })),
       );
@@ -807,28 +842,9 @@ export class OrderEntry {
     });
   }
 
-  /** What a piece with no catalogue product was made as — the values no list draws a box for. */
-  protected uncataloguedValues(line: LineDraft): string {
-    return [line.figure, line.size, line.chainType, line.stoneStyle, line.designTemplate]
-      .filter((value): value is string => !!value)
-      .join(' · ');
-  }
-
   protected removeLine(index: number): void {
     this.draft.update((d) => ({ ...d, lines: d.lines.filter((_, i) => i !== index) }));
   }
-
-  /** The values a line's product offers for one column — a list to pick from, or none (then no box). */
-  protected choices(index: number, field: ChoiceField): string[] {
-    const line = this.draft().lines[index];
-    return line ? offered(line.product.variants, this.setup()?.mappings ?? [], field) : [];
-  }
-
-  /** Each column a product may offer a list for, with the line's member that holds it. */
-  protected readonly choiceFields = CHOICE_FIELDS.map((field) => ({
-    field,
-    key: (field.charAt(0).toLowerCase() + field.slice(1)) as Uncapitalize<ChoiceField>,
-  }));
 
   protected retryLoad(): void {
     this.existingResource.reload();
@@ -852,6 +868,9 @@ export class OrderEntry {
   /** The order as the form holds it, as the server takes it — on a new order and an edit alike. */
   private order(): Omit<CreateTrackedOrderCommand, 'repairOf'> {
     const d = this.draft();
+    const saved = this.savedProducts();
+    const holds = (l: LineDraft) =>
+      l.id !== null && saved.has(l.id) && saved.get(l.id) === l.catalogProductId;
     return {
       customerName: d.customerName.trim(),
       phone: d.phone.trim(),
@@ -874,12 +893,13 @@ export class OrderEntry {
         quantity: l.quantity ?? 0,
         unitPrice: l.unitPrice ?? 0,
         personalization: text(l.personalization),
-        figure: l.figure,
-        chainType: l.chainType,
-        size: l.size,
-        plating: text(l.plating),
-        stoneStyle: l.stoneStyle,
-        designTemplate: l.designTemplate,
+        // One a list, blank ones too: the server names a wrong one by its place, so the form marks that list. A held
+        // one goes back under its own option, none included — on a piece that holds it; on any other, every choice is
+        // a pick, under its list's option. The web shop's options no column takes are never sent.
+        choices: l.choices.map((slot) => {
+          const { field, option, value } = holds(l) ? choiceOf(slot) : slot;
+          return { field, option, value: text(value) };
+        }),
         fontByImage: l.fontByImage,
       })),
     };
@@ -890,6 +910,11 @@ export class OrderEntry {
     mappings: readonly VariantMappingDto[],
     platings: readonly string[],
   ): LineDraft {
+    // GOLD to start with: under the web shop's option that sells it, or from the shop's own list, with no option.
+    const gold = defaultPlating(offered(product.variants, mappings, 'Plating'), platings);
+    const option =
+      optionsOf(product.variants, mappings, 'Plating').find((v) => v.values.includes(gold))?.name ??
+      null;
     return {
       id: null,
       catalogProductId: product.id,
@@ -897,12 +922,11 @@ export class OrderEntry {
       quantity: 1,
       unitPrice: product.price ?? 0,
       personalization: '',
-      figure: null,
-      chainType: null,
-      size: null,
-      plating: defaultPlating(offered(product.variants, mappings, 'Plating'), platings),
-      stoneStyle: null,
-      designTemplate: null,
+      choices: choiceSlots(
+        product.variants,
+        mappings,
+        gold ? [{ field: 'Plating', option, value: gold }] : [],
+      ),
       fontByImage: false,
     };
   }
@@ -966,14 +990,86 @@ export class OrderEntry {
         quantity: l.quantity,
         unitPrice: l.unitPrice,
         personalization: l.personalization ?? '',
-        figure: l.figure,
-        chainType: l.chainType,
-        size: l.size,
-        plating: l.plating ?? '',
-        stoneStyle: l.stoneStyle,
-        designTemplate: l.designTemplate,
+        // As read, laid out under the product's options once they are in. The web shop's options no column takes stay
+        // out: the server keeps them on the piece.
+        choices: choiceSlots(
+          [],
+          [],
+          l.choices.flatMap(({ field, option, value }) =>
+            isChoiceField(field) ? [{ field, option, value }] : [],
+          ),
+        ),
         fontByImage: l.fontByImage,
       })),
     };
   }
+}
+
+/**
+ * The values a slot's list offers: those of the option it picks under, or — for a plating of a product the web shop
+ * sells in none — the shop's own list ("Hazır seçenekler"), picked, never typed. None for a choice held under an option
+ * the product no longer has, or under none: it has no list of its own.
+ */
+function listValues(
+  slot: ChoiceSlot,
+  variants: readonly CatalogVariant[],
+  mappings: readonly VariantMappingDto[],
+  platings: readonly string[],
+): readonly string[] | undefined {
+  if (slot.option === null)
+    return slot.field === 'Plating' && !optionsOf(variants, mappings, 'Plating').length
+      ? platings
+      : undefined;
+  return optionsOf(variants, mappings, slot.field).find((v) => v.name === slot.option)?.values;
+}
+
+/**
+ * A repair's choices: a repair is a new piece, and the server checks each of its choices as a new pick. What has no list
+ * to change it goes, and a list keeps only a value it offers, under its own option — the plating the piece came with
+ * under another option, or one the web shop has since dropped, would be refused with nothing on the form to say why.
+ * The shop decides the rest anew.
+ */
+function anew(
+  slots: readonly ChoiceSlot[],
+  variants: readonly CatalogVariant[],
+  mappings: readonly VariantMappingDto[],
+  platings: readonly string[],
+): ChoiceSlot[] {
+  return slots.flatMap((slot) => {
+    const values = listValues(slot, variants, mappings, platings);
+    if (values === undefined) return [];
+    const value = slot.value !== null && values.includes(slot.value) ? slot.value : null;
+    return [
+      !slot.original && value === slot.value
+        ? slot
+        : { field: slot.field, option: slot.option, value },
+    ];
+  });
+}
+
+/**
+ * What the form draws for each of a piece's choices. A list holds its values ({@link listValues}) and the value the
+ * piece holds there though the list has since dropped it; a column with one list reads under the column, one with two
+ * under their options ("1. CHARM", "2. CHARM"). A choice with no list is shown as it is held, under its option or, with
+ * none, its column.
+ */
+function choiceListsOf(
+  line: LineDraft,
+  mappings: readonly VariantMappingDto[],
+  platings: readonly string[],
+  t: TranslateFn,
+): ChoiceList[] {
+  const lists = line.choices.map((slot) =>
+    listValues(slot, line.product.variants, mappings, platings),
+  );
+  return line.choices.map(({ field, option, value }, c) => {
+    const values = lists[c];
+    const column = t(`orderTracking.lineField.${field}`);
+    if (!values) return { label: option ?? column, options: null };
+    const alone = line.choices.filter((other, k) => other.field === field && lists[k]).length === 1;
+    return {
+      label: option === null || alone ? column : option,
+      options: option === null ? listedOptions(values, value) : keptOptions(values, value),
+    };
+  });
 }

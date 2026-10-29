@@ -3,6 +3,7 @@ using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
+using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
@@ -21,12 +22,7 @@ public class TrackedOrderFormValidationTests
         Quantity: 1,
         UnitPrice: 1559m,
         Personalization: "N K C",
-        Figure: "Nazar",
-        ChainType: null,
-        Size: "50 cm",
-        Plating: null,
-        StoneStyle: null,
-        DesignTemplate: null,
+        Choices: [new(LineField.Figure, "Figür Çeşitleri", "Nazar"), new(LineField.Size, "Zincir Uzunluğu", "50 cm")],
         FontByImage: false
     );
 
@@ -106,6 +102,51 @@ public class TrackedOrderFormValidationTests
         Validator
             .TestValidate(Order() with { Lines = [Necklace with { Quantity = 0 }] })
             .ShouldHaveValidationErrorFor("Lines[0].Quantity");
+
+    /// <summary>
+    /// A piece's choice fills one of the sheet's columns: the letters are free text, an option no column takes is the web
+    /// shop's and never the form's, and a number past the columns is none.
+    /// </summary>
+    [Theory]
+    [InlineData(LineField.Personalization)]
+    [InlineData(LineField.Ignored)]
+    [InlineData((LineField)0)]
+    [InlineData((LineField)99)]
+    public void AChoiceInNoColumn_IsRefused(LineField field) =>
+        Validator
+            .TestValidate(
+                Order() with
+                {
+                    Lines = [Necklace with { Choices = [new(field, "Hediye paketi", "Kutulu")] }],
+                }
+            )
+            .ShouldHaveValidationErrorFor("Lines[0].Choices[0].Field");
+
+    /// <summary>An option or a value longer than its column holds is refused, on the choice it is.</summary>
+    [Fact]
+    public void AChoiceLongerThanItsColumn_IsRefused()
+    {
+        var tooLong = new string('a', TrackedOrderLine.AttributeMaxLength + 1);
+        var result = Validator.TestValidate(
+            Order() with
+            {
+                Lines =
+                [
+                    Necklace with
+                    {
+                        Choices =
+                        [
+                            new(LineField.Size, tooLong, "50 cm"),
+                            new(LineField.Figure, "Figür Çeşitleri", tooLong),
+                        ],
+                    },
+                ],
+            }
+        );
+
+        result.ShouldHaveValidationErrorFor("Lines[0].Choices[0].Option");
+        result.ShouldHaveValidationErrorFor("Lines[0].Choices[1].Value");
+    }
 
     [Fact]
     public void AnOrderPlacedTomorrow_IsRefused() =>

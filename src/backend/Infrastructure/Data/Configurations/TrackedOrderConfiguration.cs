@@ -44,7 +44,15 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         // A WhatsApp order's customer: a record with orders is never deleted from under them.
         builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
+        // A piece carries its order's shop, and the key to the order is the pair: the database refuses a piece under
+        // another shop's number, or under none — the sync saves with no shop session, so nothing else would stop it.
+        builder.HasAlternateKey(o => new { o.TenantId, o.Id });
+        builder
+            .HasMany(o => o.Lines)
+            .WithOne()
+            .HasForeignKey(l => new { l.TenantId, l.TrackedOrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id })
+            .OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Calls).WithOne().HasForeignKey(c => c.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
 

@@ -23,8 +23,10 @@ import type {
   GetCustomerHistoryParams,
   GetOrderCatalogParams,
   GetOrderCustomersParams,
+  GetOrderLineChoicesParams,
   GetTrackedOrdersParams,
   MarkTrackedOrderUpdatedCommand,
+  OrderLineChoicesDto,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
   PaginatedListOfOrderCustomerDto,
@@ -1295,6 +1297,50 @@ export class OrderTrackingService {
     }
 
     return this.http.get<TData>(`/api/order-tracking/catalog`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The web shop's own values, every product's or the one product's the list is narrowed to.
+   * @summary Get the values the order list's chain, size and figure filters offer
+   */
+  getOrderLineChoices<TData = OrderLineChoicesDto>(
+    params?: GetOrderLineChoicesParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getOrderLineChoices<TData = OrderLineChoicesDto>(
+    params?: GetOrderLineChoicesParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getOrderLineChoices<TData = OrderLineChoicesDto>(
+    params?: GetOrderLineChoicesParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getOrderLineChoices<TData = OrderLineChoicesDto>(
+    params?: GetOrderLineChoicesParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/catalog/choices`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/catalog/choices`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/catalog/choices`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

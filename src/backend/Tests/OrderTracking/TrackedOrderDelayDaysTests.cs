@@ -37,7 +37,7 @@ public class TrackedOrderDelayDaysTests
                         "img-1",
                         1,
                         1859m,
-                        new LineAttributes(Personalization: "N K C", Size: "50 cm"),
+                        new LineAttributes("N K C", [new(LineField.Size, "Zincir Uzunluğu", "50 cm")]),
                         ExternalLineId: "l-1"
                     ),
                 ],

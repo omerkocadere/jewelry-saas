@@ -11,7 +11,6 @@ using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,7 +45,15 @@ public class PriceScreenStreamTests
         {
             Rows =
             [
-                new PriceScreenRowDto("GOLD:24", PriceScreenLineKind.Gold, Karat.Karat24, null, null, price, price + 30m),
+                new PriceScreenRowDto(
+                    "GOLD:24",
+                    PriceScreenLineKind.Gold,
+                    Karat.Karat24,
+                    null,
+                    null,
+                    price,
+                    price + 30m
+                ),
             ],
         };
 
@@ -85,8 +92,7 @@ public class PriceScreenStreamTests
         var next = NextAsync(events);
         await RunForAsync(time, TimeSpan.FromSeconds(33));
 
-        Assert.True(next.IsCompleted);
-        Assert.True(await next);
+        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(SseEventTypes.Ping, events.Current.EventType);
     }
 
@@ -130,9 +136,24 @@ public class PriceScreenStreamTests
         });
         var source = PriceScreenStream.Source.Screen(11);
 
-        var (first, changed) = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, CancellationToken.None);
+        var (first, changed) = await PriceScreenStream.AskFirstAsync(
+            Scopes(sender),
+            feed,
+            source,
+            CancellationToken.None
+        );
         await using var events = PriceScreenStream
-            .Run(first.Value, changed, source, Scopes(sender), feed, time, Json, NullLogger.Instance, CancellationToken.None)
+            .Run(
+                first.Value,
+                changed,
+                source,
+                Scopes(sender),
+                feed,
+                time,
+                Json,
+                NullLogger.Instance,
+                CancellationToken.None
+            )
             .GetAsyncEnumerator(CancellationToken.None);
         Assert.True(await events.MoveNextAsync());
 
@@ -153,12 +174,15 @@ public class PriceScreenStreamTests
         await RunForAsync(time, TimeSpan.FromSeconds(4));
         Assert.Equal(0, sender.Asked);
 
-        // Two seconds' slack: the fallback fires at five, but the next ask is not due until ten.
+        // Two seconds' slack: the fallback fires at five, but the next ask is not due until ten. The fired
+        // tick asks on the thread pool, which a full test run can keep busy past the clock's few real
+        // milliseconds — so wait for the ask in real time, then end and drain before asserting.
         await RunForAsync(time, TimeSpan.FromSeconds(2));
-        Assert.Equal(1, sender.Asked);
+        await UntilAsync(() => sender.Asked > 0);
 
         await stop.CancelAsync();
         await next;
+        Assert.Equal(1, sender.Asked);
     }
 
     /// <summary>A change that lands while a tick is asking is not lost — the next tick comes at once.</summary>
@@ -206,8 +230,7 @@ public class PriceScreenStreamTests
         // One second's slack past the five-second fallback, so the tick has certainly run.
         await RunForAsync(time, TimeSpan.FromSeconds(6));
 
-        Assert.True(next.IsCompleted);
-        Assert.True(await next);
+        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(SseEventTypes.ScreenClosed, events.Current.EventType);
     }
 
@@ -251,7 +274,13 @@ public class PriceScreenStreamTests
         var time = new FakeTimeProvider(Start);
         var sender = new ScreenSender(_ => Result.Success(Board));
         using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, new RateFeed(), sender, stop.Token, PriceScreenStream.Source.Shop(userId: 7));
+        await using var events = Stream(
+            time,
+            new RateFeed(),
+            sender,
+            stop.Token,
+            PriceScreenStream.Source.Shop(userId: 7)
+        );
         Assert.True(await events.MoveNextAsync());
         var next = NextAsync(events);
 
@@ -316,7 +345,11 @@ public class PriceScreenStreamTests
             {
                 // The marker price identifies the specific changed board, not the board the connect-time
                 // fill already sent at the very first tick (the stream's stub "first" board starts empty).
-                if (await next && events.Current.EventType == SseEventTypes.Board && events.Current.Data.Contains("6710"))
+                if (
+                    await next
+                    && events.Current.EventType == SseEventTypes.Board
+                    && events.Current.Data.Contains("6710")
+                )
                     sawTheChangedBoard = true;
 
                 next = NextAsync(events);
@@ -465,7 +498,10 @@ public class PriceScreenStreamTests
     }
 
     private static IServiceScopeFactory Scopes(ScreenSender sender) =>
-        new ServiceCollection().AddSingleton<ISender>(sender).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+        new ServiceCollection()
+            .AddSingleton<ISender>(sender)
+            .BuildServiceProvider()
+            .GetRequiredService<IServiceScopeFactory>();
 
     /// <summary>
     /// A fresh <c>MoveNextAsync</c> held in a variable and consumed exactly once, as a <see cref="Task{T}"/> —
@@ -489,12 +525,24 @@ public class PriceScreenStreamTests
     }
 
     /// <summary>
+    /// Waits in real time, up to two seconds, for what the loop does on the thread pool once the clock has
+    /// moved. Never throws: the caller ends the stream and asserts, so a miss reads as the real failure.
+    /// </summary>
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        for (var waited = 0; waited < 2_000 && !done(); waited += 10)
+            await Task.Delay(10);
+    }
+
+    /// <summary>
     /// Answers a stream's two questions — the board (whichever board the stream carries), and the
     /// presence stamp. <paramref name="onTouch"/> runs on every touch attempt and may throw, standing in
     /// for a write that fails (a locked row, a full log) while the board keeps answering fine.
     /// </summary>
-    private sealed class ScreenSender(Func<IQuery<PriceScreenDto>, Result<PriceScreenDto>> answer, Action? onTouch = null)
-        : ISender
+    private sealed class ScreenSender(
+        Func<IQuery<PriceScreenDto>, Result<PriceScreenDto>> answer,
+        Action? onTouch = null
+    ) : ISender
     {
         private readonly ConcurrentQueue<IQuery<PriceScreenDto>> _questions = new();
         private int _touched;

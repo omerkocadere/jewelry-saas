@@ -8,6 +8,10 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
 /// <param name="StageSetAt">When the piece entered its stage — "P18 · 18.10".</param>
 /// <param name="IsMatch">The list's filters or its letters chose this piece — the row shows why the order came.</param>
+/// <param name="Choices">
+/// Every value chosen for the piece, in its order, each with its column and the web-shop option it was picked in:
+/// "1. CHARM" Nazar and "2. CHARM" Kalp are two figures; an option no column takes is Ignored.
+/// </param>
 public sealed record TrackedOrderLineDto(
     int Id,
     int? CatalogProductId,
@@ -17,19 +21,13 @@ public sealed record TrackedOrderLineDto(
     int Quantity,
     decimal UnitPrice,
     string? Personalization,
-    string? Figure,
-    string? ChainType,
-    string? Size,
-    string? Plating,
-    string? StoneStyle,
-    string? DesignTemplate,
+    IReadOnlyList<LineChoice> Choices,
     bool FontByImage,
     int? StageId,
     string? StageName,
     bool IsReadyToShip,
     CatalogFulfilment? Fulfilment,
     string? KindName,
-    IReadOnlyList<LineOption> ExtraOptions,
     DateTimeOffset? StageSetAt,
     bool IsMatch
 );

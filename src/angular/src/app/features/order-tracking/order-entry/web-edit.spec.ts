@@ -59,12 +59,10 @@ describe('changesWhatIkasOwns', () => {
         quantity: 1,
         unitPrice: 1859,
         personalization: 'Ayşe',
-        figure: null,
-        chainType: '45 cm',
-        size: null,
-        plating: 'GOLD',
-        stoneStyle: null,
-        designTemplate: null,
+        choices: [
+          { field: 'ChainType', option: 'Zincir Uzunluğu', value: '45 cm' },
+          { field: 'Plating', option: null, value: 'GOLD' },
+        ],
         fontByImage: false,
       },
     ],
@@ -104,10 +102,57 @@ describe('changesWhatIkasOwns', () => {
     );
   });
 
+  // The form lays a piece's choices out in its lists' order, a blank list among them; the order read holds them in
+  // ikas's, with no blank.
+  it('is false for the same choices in another order or beside a blank list, true for a charm changed', () => {
+    const [piece] = saved.lines;
+    const charms = (...values: (string | null)[]): OrderSave => ({
+      ...saved,
+      lines: [
+        {
+          ...piece,
+          choices: values.map((value, i) => ({
+            field: 'Figure',
+            option: `${i + 1}. CHARM`,
+            value,
+          })),
+        },
+      ],
+    });
+    const read = charms('NAZAR', 'KALP');
+    const laidOut: OrderSave = {
+      ...read,
+      lines: [
+        {
+          ...read.lines[0],
+          choices: [
+            ...[...read.lines[0].choices!].reverse(),
+            { field: 'ChainType', option: 'Zincir Çeşidi', value: null },
+          ],
+        },
+      ],
+    };
+
+    expect(changesWhatIkasOwns(read, laidOut)).toBe(false);
+    expect(changesWhatIkasOwns(read, charms('NAZAR', 'AY'))).toBe(true);
+    expect(changesWhatIkasOwns(read, charms('KALP', 'NAZAR'))).toBe(true);
+  });
+
   it('is true for a piece changed, added or removed', () => {
     const [piece] = saved.lines;
     expect(
-      changesWhatIkasOwns(saved, { ...saved, lines: [{ ...piece, chainType: '50 cm' }] }),
+      changesWhatIkasOwns(saved, {
+        ...saved,
+        lines: [
+          {
+            ...piece,
+            choices: [
+              { field: 'ChainType', option: 'Zincir Uzunluğu', value: '50 cm' },
+              { field: 'Plating', option: null, value: 'GOLD' },
+            ],
+          },
+        ],
+      }),
     ).toBe(true);
     expect(changesWhatIkasOwns(saved, { ...saved, lines: [piece, { ...piece, id: null }] })).toBe(
       true,

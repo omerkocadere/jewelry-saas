@@ -52,7 +52,10 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
                         l.ImageId,
                         l.Quantity,
                         l.UnitPrice * l.Quantity,
-                        l.Plating,
+                        l.Choices.Where(c => c.Field == LineField.Plating)
+                            .OrderBy(c => c.Position)
+                            .Select(c => c.Value)
+                            .ToList(),
                         l.ProductionStageId,
                         l.StageSetAt
                     ))
@@ -61,8 +64,12 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
-        var kinds = await context.OrderProductKinds.AsNoTracking().ToDictionaryAsync(k => k.Id, k => k.Name, cancellationToken);
-        var groups = await context.OrderProductGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.Name, cancellationToken);
+        var kinds = await context
+            .OrderProductKinds.AsNoTracking()
+            .ToDictionaryAsync(k => k.Id, k => k.Name, cancellationToken);
+        var groups = await context
+            .OrderProductGroups.AsNoTracking()
+            .ToDictionaryAsync(g => g.Id, g => g.Name, cancellationToken);
         var products = await context
             .OrderCatalogProducts.AsNoTracking()
             .Select(p => new

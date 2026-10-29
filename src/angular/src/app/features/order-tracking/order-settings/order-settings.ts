@@ -1,12 +1,14 @@
 import { Component, computed, inject, input, linkedSignal, untracked } from '@angular/core';
 import type { OrderTrackingSetupDto } from '@core/api/models';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { tap } from 'rxjs';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { LoadError, PageHeader } from '@shared/ui';
 import { TabsModule } from 'primeng/tabs';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { CatalogTab } from './catalog-tab/catalog-tab';
 import { ChoicesTab } from './choices-tab/choices-tab';
 import { KindsTab } from './kinds-tab/kinds-tab';
@@ -91,7 +93,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
               <app-mappings-tab [mappings]="setup.mappings" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="stages">
-              <app-stages-tab [stages]="setup.stages" />
+              <app-stages-tab [stages]="setup.stages" (changed)="lookups.reloadSetup()" />
             </p-tabpanel>
             <p-tabpanel value="choices">
               <app-choices-tab [choices]="setup.choices" (changed)="reload()" />
@@ -112,13 +114,18 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
 })
 export class OrderSettings {
   private readonly api = inject(OrderTrackingService);
+  protected readonly lookups = inject(OrderTrackingLookups);
   protected readonly t = injectT();
   protected readonly tabs = TABS;
   /** `?tab=kinds` opens on that tab — the list's empty filters link straight to where they are set up. */
   readonly tab = input<string>();
   private readonly setupResource = rxResource({
-    // Suppressed: the page draws its own failure, with a retry.
-    stream: () => this.api.getOrderTrackingSetup(suppressErrors()),
+    // Suppressed: the page draws its own failure, with a retry. What it reads is handed to the panel's other pages, so
+    // a save here asks the server once.
+    stream: () =>
+      this.api
+        .getOrderTrackingSetup(suppressErrors())
+        .pipe(tap((setup) => this.lookups.put(setup))),
   });
   protected readonly setup = valueOr(this.setupResource, null);
 
@@ -142,6 +149,7 @@ export class OrderSettings {
   });
   protected readonly failed = computed(() => !!this.setupResource.error() && !this.setup());
 
+  /** After a tab saved: read again, for this page and — handed on as it comes — the panel's other pages. */
   protected reload(): void {
     this.setupResource.reload();
   }

@@ -55,7 +55,9 @@ public static class OrderTrackingReportBuilder
             Share(pieces, p => [p.Product?.Kind]),
             Share(pieces, p => p.Product is { Groups.Count: > 0 } product ? [.. product.Groups] : [null]),
             Share(pieces, p => [p.Product?.Fulfilment?.ToString()]),
-            Share(pieces, p => [p.Line.Plating]),
+            // A piece counts once under each plating it holds: the same one on the chain and on the charm is one row.
+            // Compared as the report groups them, letter for letter, so a piece is never in one row twice.
+            Share(pieces, p => p.Line.Platings.Count > 0 ? [.. p.Line.Platings.Distinct()] : [null]),
             Products(placed, catalog, input.MerchantId),
             Cities(counted),
             Customers(counted),
@@ -337,7 +339,7 @@ public static class OrderTrackingReportBuilder
 
     /// <summary>
     /// The pieces by what <paramref name="slicesOf"/> files each under — several slices for a product in several
-    /// groups, a null slice for none. Most pieces first, the null slice after its equals.
+    /// groups or a piece in two platings, a null slice for none. Most pieces first, the null slice after its equals.
     /// </summary>
     private static List<ReportShareDto> Share(IReadOnlyList<Piece> pieces, Func<Piece, string?[]> slicesOf) =>
         pieces

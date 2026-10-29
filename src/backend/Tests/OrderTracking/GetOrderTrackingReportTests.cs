@@ -12,7 +12,13 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 26, 9, 0, 0, TimeSpan.Zero);
 
-    private static TrackedOrder Order(int number, string city, int? productId, string name = "Harf Kolye") =>
+    private static TrackedOrder Order(
+        int number,
+        string city,
+        int? productId,
+        string name = "Harf Kolye",
+        LineChoice[]? choices = null
+    ) =>
         TrackedOrder
             .Enter(
                 number,
@@ -22,7 +28,17 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
                 null,
                 0m,
                 null,
-                [new OrderLineDraft(productId, null, name, null, 2, 750m, new LineAttributes(Plating: "GOLD"))],
+                [
+                    new OrderLineDraft(
+                        productId,
+                        null,
+                        name,
+                        null,
+                        2,
+                        750m,
+                        new LineAttributes(Choices: choices ?? [new(LineField.Plating, null, "GOLD")])
+                    ),
+                ],
                 1,
                 Now
             )
@@ -94,10 +110,48 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
         Assert.Equal(1500m, sold.Revenue);
         Assert.Equal(1500m, report.Current.Revenue);
         Assert.Equal(
-            [new ReportStageDto(report.Now.Stages[0].StageId, "Cila", 0, null), new ReportStageDto(null, null, 2, null)],
+            [
+                new ReportStageDto(report.Now.Stages[0].StageId, "Cila", 0, null),
+                new ReportStageDto(null, null, 2, null),
+            ],
             report.Now.Stages
         );
         Assert.Equal(new DateOnly(2026, 10, 26), report.To);
+    }
+
+    /// <summary>
+    /// A necklace plated in two colours counts under both, one with no plating under the "not written" row, and a
+    /// choice of another column is no plating.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceWithTwoPlatings_CountsUnderBoth_AndOneWithNone_UnderTheUnset()
+    {
+        var shop = FakeCurrentUser.AShop();
+        await using (var db = fixture.CreateContext(shop))
+        {
+            db.TrackedOrders.AddRange(
+                Order(
+                    1,
+                    "Ankara",
+                    null,
+                    choices:
+                    [
+                        new(LineField.Plating, "Kaplama Rengi", "GOLD"),
+                        new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
+                        new(LineField.Plating, "Zincir Kaplaması", "ROSE"),
+                    ]
+                ),
+                Order(2, "Van", null, choices: [new(LineField.Size, "Zincir Uzunluğu", "50 cm")])
+            );
+            await db.SaveChangesAsync();
+        }
+
+        var report = await ReportAsync(shop);
+
+        Assert.Equal(
+            [new ReportShareDto("GOLD", 2), new ReportShareDto("ROSE", 2), new ReportShareDto(null, 2)],
+            report.Plating
+        );
     }
 }
 
@@ -110,7 +164,9 @@ public class GetOrderTrackingReportValidationTests
 
     [Fact]
     public void APreset_IsAccepted() =>
-        Validator.TestValidate(new GetOrderTrackingReportQuery(ReportPeriod.ThisMonth)).ShouldNotHaveAnyValidationErrors();
+        Validator
+            .TestValidate(new GetOrderTrackingReportQuery(ReportPeriod.ThisMonth))
+            .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
     public void ACustomRange_IsAccepted() =>

@@ -14,6 +14,8 @@ public class IkasOrderTranslatorTests
         ["Zincir Uzunluğu"] = LineField.Size,
         ["Zincir Çeşidi"] = LineField.ChainType,
         ["Figür Çeşitleri"] = LineField.Figure,
+        ["1. CHARM"] = LineField.Figure,
+        ["2. CHARM"] = LineField.Figure,
         ["Tasarım Şablonu"] = LineField.Ignored,
     };
 
@@ -80,14 +82,58 @@ public class IkasOrderTranslatorTests
     private static ChannelOrder Translate(IkasTrackedOrder order) =>
         IkasOrderTranslator.Translate(order, Fields, new Dictionary<string, int> { ["p-1"] = 7 });
 
+    private static IEnumerable<LineChoice> ChoicesOf(OrderLineDraft line, LineField field) =>
+        line.Attributes.Choices!.Where(c => c.Field == field);
+
+    private static IEnumerable<string> ValuesOf(OrderLineDraft line, LineField field) =>
+        ChoicesOf(line, field).Select(c => c.Value);
+
+    /// <summary>
+    /// A necklace sold with a first and a second charm: both are figures, each kept under its own option — never joined
+    /// into one "NAZAR, KALP" that no list holds and no filter finds. Every value is one choice, in the order ikas sent
+    /// them, and an option nobody filed is kept too, in no column.
+    /// </summary>
+    [Fact]
+    public void TwoCharms_AreTwoChoices_NothingJoined()
+    {
+        var order = Order(
+            lines:
+            [
+                Line(
+                    "l-1",
+                    null,
+                    new IkasVariantValue("1. CHARM", "NAZAR"),
+                    new IkasVariantValue("2. CHARM", "KALP"),
+                    new IkasVariantValue("Zincir Çeşidi", "Forse"),
+                    new IkasVariantValue("Hediye paketi", "Kutulu")
+                ),
+            ]
+        );
+
+        var line = Assert.Single(Translate(order).Lines);
+
+        Assert.Equal(
+            [
+                new LineChoice(LineField.Figure, "1. CHARM", "NAZAR"),
+                new LineChoice(LineField.Figure, "2. CHARM", "KALP"),
+                new LineChoice(LineField.ChainType, "Zincir Çeşidi", "Forse"),
+                new LineChoice(LineField.Ignored, "Hediye paketi", "Kutulu"),
+            ],
+            line.Attributes.Choices
+        );
+    }
+
     [Fact]
     public void VariantValues_AreFiledByTheirTypeName()
     {
         var line = Assert.Single(Translate(Order()).Lines);
 
-        Assert.Equal("Boş Kalp", line.Attributes.Figure);
-        Assert.Equal("70 cm", line.Attributes.Size);
-        Assert.Equal("Singapur ( KALIN ) Zincir", line.Attributes.ChainType);
+        Assert.Equal(
+            [new LineChoice(LineField.Figure, "Figür Çeşitleri", "Boş Kalp")],
+            ChoicesOf(line, LineField.Figure)
+        );
+        Assert.Equal(["70 cm"], ValuesOf(line, LineField.Size));
+        Assert.Equal(["Singapur ( KALIN ) Zincir"], ValuesOf(line, LineField.ChainType));
         Assert.Equal(7, line.CatalogProductId);
         Assert.Equal("l-1", line.ExternalLineId);
     }
@@ -100,9 +146,9 @@ public class IkasOrderTranslatorTests
     [Fact]
     public void AnIgnoredType_IsKeptAsAnExtraOption()
     {
-        var option = Assert.Single(Assert.Single(Translate(Order()).Lines).ExtraOptions!);
+        var option = Assert.Single(ChoicesOf(Assert.Single(Translate(Order()).Lines), LineField.Ignored));
 
-        Assert.Equal("Tasarım Şablonu", option.Name);
+        Assert.Equal("Tasarım Şablonu", option.Option);
         Assert.Equal("1 Numaralı", option.Value);
     }
 

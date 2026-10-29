@@ -51,7 +51,8 @@ public class OrderNotesTests(SqlServerFixture fixture)
         FakeCurrentUser shop,
         string? paymentNote,
         string? giftNote = null,
-        string? plating = null
+        string? plating = null,
+        string? platingOption = null
     )
     {
         await using var write = fixture.CreateContext(shop);
@@ -80,12 +81,7 @@ public class OrderNotesTests(SqlServerFixture fixture)
                         1,
                         1000m,
                         null,
-                        null,
-                        null,
-                        null,
-                        plating,
-                        null,
-                        null,
+                        [new(LineField.Plating, platingOption, plating)],
                         false
                     ),
                 ],
@@ -240,16 +236,65 @@ public class OrderNotesTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A piece whose product the web shop sells in no plating takes one from the shop's own list — picked, never typed.
+    /// The list is read in the one spelling a piece stores: the shop wrote "22  K" with two spaces, the piece holds
+    /// "22 K", and the two are one plating.
     /// </summary>
     [RequiresDockerFact]
     public async Task APlating_TheProductDoesNotSell_IsPickedFromTheShopsList()
     {
-        var shop = await ShopAsync([], ["GOLD", "22 K"]);
+        var shop = await ShopAsync([], ["GOLD", "22  K"]);
 
         Assert.True((await EnterAsync(shop, null, plating: "GOLD")).IsSuccess);
         Assert.True((await EnterAsync(shop, null)).IsSuccess);
+        var spaced = await EnterAsync(shop, null, plating: "22 K");
         var typed = await EnterAsync(shop, null, plating: "Elle yazılmış kaplama");
 
-        Assert.Contains("Lines[0].Plating", typed.Error.ValidationErrors!.Keys);
+        Assert.True(spaced.IsSuccess);
+        await using (var read = fixture.CreateContext(shop))
+            Assert.Equal(
+                ["22 K"],
+                (await read.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == spaced.Value))
+                    .Lines.Single()
+                    .ValuesOf(LineField.Plating)
+            );
+        Assert.Equal(["Lines[0].Choices[0].Value"], typed.Error.ValidationErrors!.Keys);
+        Assert.Equal(
+            ["Validation.OrderTracking.Plating.NotListed"],
+            typed.Error.ValidationErrors["Lines[0].Choices[0].Value"]
+        );
+    }
+
+    /// <summary>
+    /// A product the web shop sells in platings takes its plating from that option, not from the shop's list: "GOLD"
+    /// with no option is refused and told the option's values; the option's own value is taken.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APlating_TheProductSells_IsPickedFromItsOption()
+    {
+        var shop = await ShopAsync([], ["GOLD"]);
+        await using (var owner = fixture.CreateContext(shop))
+        {
+            var product = await owner.OrderCatalogProducts.SingleAsync();
+            product.TakeChannel(
+                "Harf Kolye",
+                null,
+                1000m,
+                null,
+                true,
+                [new CatalogVariant { Name = "Kaplama Rengi", Values = ["Sarı", "Rose"] }]
+            );
+            owner.VariantFieldMappings.Add(VariantFieldMapping.Create("Kaplama Rengi", LineField.Plating));
+            await owner.SaveChangesAsync();
+        }
+
+        var fromTheList = await EnterAsync(shop, null, plating: "GOLD");
+        var fromTheOption = await EnterAsync(shop, null, plating: "Rose", platingOption: "Kaplama Rengi");
+
+        Assert.Equal(["Lines[0].Choices[0].Value"], fromTheList.Error.ValidationErrors!.Keys);
+        Assert.Equal(
+            ["Validation.OrderTracking.Value.NotOffered"],
+            fromTheList.Error.ValidationErrors["Lines[0].Choices[0].Value"]
+        );
+        Assert.True(fromTheOption.IsSuccess);
     }
 }

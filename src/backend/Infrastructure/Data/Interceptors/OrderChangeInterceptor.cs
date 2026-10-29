@@ -12,9 +12,9 @@ namespace KuyumSmart.Infrastructure.Data.Interceptors;
 /// none can forget it.
 /// </summary>
 /// <remarks>
-/// <para><b>A change is a row EF saves</b>: the order's own (changed or deleted), or a piece, a call or a history step
-/// under it. A save that changes nothing says nothing — the sync re-reads every order ikas lists each turn, and EF marks
-/// only what differs.</para>
+/// <para><b>A change is a row EF saves</b>: the order's own (changed or deleted), or a piece, a piece's choice, a call or
+/// a history step under it. A save that changes nothing says nothing — the sync re-reads every order ikas lists each
+/// turn, and EF marks only what differs.</para>
 /// <para><b>A new order is not a change</b>: it rings as an arrival (<see cref="IOrderArrivalBus"/>), and its pieces
 /// and first step, keyed to an order not yet saved, are left out with it.</para>
 /// </remarks>
@@ -94,17 +94,38 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
                 Add(changed, order.Entity.TenantId, order.Entity.Id);
         }
 
+        // A piece's choice names its piece, not its order: gathered here, and the pieces read only when one changed.
+        HashSet<int>? choiceLines = null;
         foreach (var entry in context.ChangeTracker.Entries())
         {
-            if (
-                entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
-                || entry.Entity is not (TrackedOrderLine or TrackedOrderCall or TrackedOrderEvent)
-            )
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
 
-            var orderId = OrderOf(entry);
+            if (entry.Entity is TrackedOrderLineChoice choice)
+            {
+                (choiceLines ??= []).Add(choice.TrackedOrderLineId);
+                continue;
+            }
+            var orderId = entry.Entity is TrackedOrderLine or TrackedOrderCall or TrackedOrderEvent
+                ? OrderOf(entry)
+                : null;
             if (orderId is { } id && tenantOf.TryGetValue(id, out var tenantId))
                 Add(changed, tenantId, id);
+        }
+
+        // The piece, always loaded with its choices, names its order.
+        if (choiceLines is not null)
+        {
+            foreach (var line in context.ChangeTracker.Entries<TrackedOrderLine>())
+            {
+                var orderId = line.Entity.TrackedOrderId;
+                if (
+                    line.State != EntityState.Added
+                    && choiceLines.Contains(line.Entity.Id)
+                    && tenantOf.TryGetValue(orderId, out var tenantId)
+                )
+                    Add(changed, tenantId, orderId);
+            }
         }
 
         return changed;

@@ -12,14 +12,8 @@ const piece = (over: Partial<TrackedOrderLineDto> = {}): TrackedOrderLineDto =>
     productName: 'İsim kolye',
     quantity: 1,
     personalization: null,
-    figure: null,
-    chainType: null,
-    size: null,
-    plating: null,
-    stoneStyle: null,
-    designTemplate: null,
+    choices: [],
     fontByImage: false,
-    extraOptions: [],
     ...over,
   }) as TrackedOrderLineDto;
 
@@ -114,15 +108,26 @@ describe('differences', () => {
   // The pieces are compared as a set — the order they were typed in is no difference — each by its name and every
   // attribute that is set.
   it('compares the pieces as a sorted list of name and attributes', () => {
-    const ring = piece({ id: 2, productName: 'Yüzük', size: '14' });
+    const ring = piece({
+      id: 2,
+      productName: 'Yüzük',
+      choices: [{ field: 'Size', option: 'Yüzük Ölçüsü', value: '14' }],
+    });
     const marks = differences([
       order({ lines: [piece(), ring] }),
       order({ lines: [{ ...ring, id: 9 }, piece({ id: 8 })] }),
-      order({ lines: [piece(), { ...ring, size: '16' }] }),
+      order({
+        lines: [
+          piece(),
+          { ...ring, choices: [{ field: 'Size', option: 'Yüzük Ölçüsü', value: '16' }] },
+        ],
+      }),
       order({ lines: [piece({ personalization: 'Ali' }), ring] }),
       order({ lines: [piece(), ring, piece({ id: 3 })] }),
       order({ lines: [piece({ fontByImage: true }), ring] }),
-      order({ lines: [piece({ extraOptions: [{ name: 'Renk', value: 'Rose' }] }), ring] }),
+      order({
+        lines: [piece({ choices: [{ field: 'Ignored', option: 'Renk', value: 'Rose' }] }), ring],
+      }),
     ]);
 
     expect(marks.products).toEqual([false, false, true, true, true, true, true]);

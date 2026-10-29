@@ -68,23 +68,7 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
                 City = "Kocaeli",
                 District = "Derince",
                 AddressLine = address,
-                Lines =
-                [
-                    new TrackedOrderLineRequest(
-                        null,
-                        product.Id,
-                        1,
-                        1000m,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        false
-                    ),
-                ],
+                Lines = [new TrackedOrderLineRequest(null, product.Id, 1, 1000m, null, null, false)],
             },
             CancellationToken.None
         );
@@ -124,11 +108,6 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
                         l.CatalogProductId!.Value,
                         l.Quantity,
                         l.UnitPrice,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
                         null,
                         null,
                         false
@@ -556,8 +535,11 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(await ShopAsync());
         (
-            await new UpdateTrackedOrderCommandValidator(new FakeLocalizer(), new FixedTimeProvider(Now), db)
-                .TestValidateAsync(new UpdateTrackedOrderCommand { OrderedAt = Now.AddDays(1) })
+            await new UpdateTrackedOrderCommandValidator(
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now),
+                db
+            ).TestValidateAsync(new UpdateTrackedOrderCommand { OrderedAt = Now.AddDays(1) })
         ).ShouldHaveValidationErrorFor(x => x.OrderedAt);
     }
 }

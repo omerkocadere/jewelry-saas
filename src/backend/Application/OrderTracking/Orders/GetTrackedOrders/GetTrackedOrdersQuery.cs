@@ -36,6 +36,9 @@ public sealed record GetTrackedOrdersQuery
     public int? ProductGroupId { get; init; }
     public CatalogFulfilment? Fulfilment { get; init; }
     public int? ProductId { get; init; }
+    public string? ChainType { get; init; }
+    public string? Size { get; init; }
+    public string? Figure { get; init; }
     public OrderSearchScope? SearchIn { get; init; }
     public int? StageId { get; init; }
     public bool? WithoutStage { get; init; }

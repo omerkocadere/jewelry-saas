@@ -29,6 +29,9 @@ export type ExportTrackedOrdersParams = {
   ProductGroupId?: number;
   Fulfilment?: CatalogFulfilment;
   ProductId?: number;
+  ChainType?: string;
+  Size?: string;
+  Figure?: string;
   SearchIn?: OrderSearchScope;
   StageId?: number;
   WithoutStage?: boolean;

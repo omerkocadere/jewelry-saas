@@ -1,4 +1,4 @@
-import type { UpdateTrackedOrderCommand } from '@core/api/models';
+import type { TrackedOrderLineChoiceRequest, UpdateTrackedOrderCommand } from '@core/api/models';
 
 /** What the "Güncelle" form saves of an order — the command without what only says how to save it. */
 export type OrderSave = Omit<UpdateTrackedOrderCommand, 'id' | 'markUpdated' | 'customerChange'>;
@@ -16,6 +16,20 @@ const TERMS = new Set<keyof OrderSave>([
 ]);
 
 /**
+ * A piece's choices as one comparable set: the ones made, by column, option and value. The form lays them out in its
+ * lists' order, a blank list among them; the order read holds them in ikas's, with none blank.
+ */
+const madeChoices = (choices: readonly TrackedOrderLineChoiceRequest[] | null) =>
+  (choices ?? [])
+    .flatMap(({ field, option, value }) => (value ? [{ field, option, value }] : []))
+    .sort(
+      (a, b) =>
+        a.field.localeCompare(b.field) ||
+        (a.option ?? '').localeCompare(b.option ?? '') ||
+        a.value.localeCompare(b.value),
+    );
+
+/**
  * Everything a save holds but the terms, as one comparable value. A piece's "Görsele göre punta" is the shop's too: the
  * sync keeps it, and the server leaves it out of the pieces it compares.
  */
@@ -23,7 +37,11 @@ const ikasOwned = (save: OrderSave): string =>
   JSON.stringify(
     Object.entries({
       ...save,
-      lines: save.lines.map((piece) => ({ ...piece, fontByImage: false })),
+      lines: save.lines.map((piece) => ({
+        ...piece,
+        fontByImage: false,
+        choices: madeChoices(piece.choices),
+      })),
     })
       .filter(([key]) => !TERMS.has(key as keyof OrderSave))
       .sort(([a], [b]) => a.localeCompare(b)),

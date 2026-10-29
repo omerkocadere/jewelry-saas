@@ -63,23 +63,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
                 City = "Kocaeli",
                 District = "Derince",
                 AddressLine = address,
-                Lines =
-                [
-                    new TrackedOrderLineRequest(
-                        null,
-                        product.Id,
-                        1,
-                        1000m,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        false
-                    ),
-                ],
+                Lines = [new TrackedOrderLineRequest(null, product.Id, 1, 1000m, null, null, false)],
             },
             CancellationToken.None
         );

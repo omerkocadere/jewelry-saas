@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <para><b>Columns by variant type, not by position.</b> ikas numbers a product's variants 1, 2, 3 in whatever order
 /// the product was set up — chain length is the first on one product and the third on the next. The type's name is
 /// the same everywhere, so it decides the column (<see cref="VariantFieldMapping"/>). A type the shop has not mapped,
-/// or maps to <see cref="LineField.Ignored"/>, is kept as an extra option: nothing ikas sent is lost.</para>
+/// or maps to <see cref="LineField.Ignored"/>, is kept as an Ignored choice: nothing ikas sent is lost.</para>
 /// <para><b>The customer's text</b> — what they typed under "Harflerinizi yazınız" — is the personalization, joined to a
 /// variant mapped there too (a "Harf" chosen from a list).</para>
 /// <para><b>A line ikas cancelled or refunded</b> inside an order that goes on is left out, and the order is where its
@@ -121,20 +121,20 @@ public static class IkasOrderTranslator
         IReadOnlyDictionary<string, int> catalogIdByProductId
     )
     {
-        var fields = new Dictionary<LineField, List<string>>();
-        var extras = new List<LineOption>();
+        var personalization = new List<string>();
+        var choices = new List<LineChoice>();
 
         foreach (var value in line.VariantValues)
         {
             var field = fieldByVariantType.GetValueOrDefault(value.TypeName, LineField.Ignored);
-            if (field == LineField.Ignored)
-                extras.Add(new LineOption { Name = value.TypeName, Value = value.ValueName });
+            // Each value under the option it was picked in, never joined: "1. CHARM" Nazar and "2. CHARM" Kalp stay two.
+            if (field == LineField.Personalization)
+                personalization.Add(value.ValueName);
             else
-                Add(fields, field, value.ValueName);
+                choices.Add(new LineChoice(field, value.TypeName, value.ValueName));
         }
 
-        foreach (var text in line.TextOptions)
-            Add(fields, LineField.Personalization, text.Value);
+        personalization.AddRange(line.TextOptions.Select(t => t.Value));
 
         return new OrderLineDraft(
             line.ProductId is { } productId && catalogIdByProductId.TryGetValue(productId, out var catalogId)
@@ -145,30 +145,8 @@ public static class IkasOrderTranslator
             line.MainImageId,
             line.Quantity,
             line.UnitPrice,
-            new LineAttributes(
-                Personalization: Joined(fields, LineField.Personalization, " "),
-                Figure: Joined(fields, LineField.Figure),
-                ChainType: Joined(fields, LineField.ChainType),
-                Size: Joined(fields, LineField.Size),
-                Plating: Joined(fields, LineField.Plating),
-                StoneStyle: Joined(fields, LineField.StoneStyle),
-                DesignTemplate: Joined(fields, LineField.DesignTemplate)
-            ),
-            ExternalLineId: line.Id,
-            ExtraOptions: extras
+            new LineAttributes(personalization.Count > 0 ? string.Join(' ', personalization) : null, choices),
+            ExternalLineId: line.Id
         );
     }
-
-    private static void Add(Dictionary<LineField, List<string>> fields, LineField field, string value)
-    {
-        if (!fields.TryGetValue(field, out var values))
-            fields[field] = values = [];
-        values.Add(value);
-    }
-
-    private static string? Joined(
-        Dictionary<LineField, List<string>> fields,
-        LineField field,
-        string separator = ", "
-    ) => fields.TryGetValue(field, out var values) ? string.Join(separator, values) : null;
 }

@@ -417,7 +417,7 @@
                     <span class="font-medium">{{ piece.product.name }}</span>
                     @if (piece.catalogProductId === null) {
                       <!-- A web order's piece the catalogue never knew: no list to pick its values from, so what it
-                           was made as is said here. An edit keeps it; a new order needs a product. -->
+                           was made as is shown as it is, below. An edit keeps it; a new order needs a product. -->
                       <small class="text-muted-color">
                         {{
                           t(
@@ -426,9 +426,6 @@
                               : 'orderTracking.entry.notInCatalog.kept'
                           )
                         }}
-                        @if (uncataloguedValues(piece); as values) {
-                          · {{ values }}
-                        }
                       </small>
                     }
                     <app-field-error
@@ -542,53 +539,35 @@
                       [label]="t('orderTracking.field.personalization')"
                     />
                   </div>
-                  <!-- The product's own values, one list a column it has; a column it has none for is not drawn. -->
-                  @for (choice of choiceFields; track choice.field) {
-                    @let field = choice.field;
-                    @let options = choices(i, field);
-                    @if (options.length) {
-                      <div class="flex flex-col gap-1">
+                  <!-- The product's own values, one list an option it files under a column: a necklace sold with
+                       two charms has two Figür lists. A column it has no option for draws no list, the plating aside:
+                       that one is picked from the shop's own list ("Hazır seçenekler"), never typed. A choice held
+                       under an option the product no longer has is shown as it is, with no list to change it. -->
+                  @let lists = choiceLists()[i];
+                  @for (choice of line.choices; track choice; let c = $index) {
+                    @let list = lists[c];
+                    <div class="flex flex-col gap-1">
+                      @if (list.options; as options) {
                         <p-floatlabel variant="on">
                           <p-select
-                            [inputId]="'ot-' + field + '-' + i"
-                            [formField]="line[choice.key]"
+                            [inputId]="'ot-choice-' + i + '-' + c"
+                            [formField]="choice.value"
                             [options]="options"
-                            [showClear]="true"
-                            fluid
-                          />
-                          <label [for]="'ot-' + field + '-' + i">{{
-                            t('orderTracking.lineField.' + field)
-                          }}</label>
-                        </p-floatlabel>
-                        <app-field-error
-                          [field]="line[choice.key]"
-                          [label]="t('orderTracking.lineField.' + field)"
-                        />
-                      </div>
-                    } @else if (field === 'Plating') {
-                      <!-- The web shop sells the piece in no plating: one is picked from the shop's own list of
-                           platings ("Hazır seçenekler") — never typed. -->
-                      <div class="flex flex-col gap-1">
-                        <p-floatlabel variant="on">
-                          <p-select
-                            [inputId]="'ot-plating-' + i"
-                            [formField]="line.plating"
-                            [options]="platingOptions()[i]"
                             optionLabel="name"
                             optionValue="name"
                             [showClear]="true"
                             fluid
                           />
-                          <label [for]="'ot-plating-' + i">{{
-                            t('orderTracking.lineField.Plating')
-                          }}</label>
+                          <label [for]="'ot-choice-' + i + '-' + c">{{ list.label }}</label>
                         </p-floatlabel>
-                        <app-field-error
-                          [field]="line.plating"
-                          [label]="t('orderTracking.lineField.Plating')"
-                        />
-                      </div>
-                    }
+                      } @else {
+                        <dl class="text-sm">
+                          <dt class="text-muted-color">{{ list.label }}</dt>
+                          <dd>{{ piece.choices[c].value }}</dd>
+                        </dl>
+                      }
+                      <app-field-error [field]="choice.value" [label]="list.label" />
+                    </div>
                   }
                 </div>
               </div>

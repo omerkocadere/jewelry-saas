@@ -52,13 +52,14 @@ public sealed record ReportWindow(DateOnly From, DateOnly To)
 }
 
 /// <summary>A piece of an order, as much of it as the report reads.</summary>
+/// <param name="Platings">Every plating the piece holds, in the order it was picked; empty for one with none written.</param>
 public sealed record ReportLine(
     int? CatalogProductId,
     string ProductName,
     string? ImageId,
     int Quantity,
     decimal LineTotal,
-    string? Plating,
+    IReadOnlyList<string> Platings,
     int? StageId,
     DateTimeOffset? StageSetAt
 );

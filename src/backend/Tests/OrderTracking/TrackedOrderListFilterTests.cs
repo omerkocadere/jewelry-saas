@@ -1,4 +1,6 @@
+using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -7,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The list's filters against a real database: the kind, group, stock-or-drawing, product and stage describe one piece,
-/// the letters are looked for on that piece, and the product's name is never searched.
+/// The list's filters against a real database: the kind, group, stock-or-drawing, product, chain, size, figure and stage
+/// describe one piece, the letters are looked for on that piece, and the product's name is never searched.
 /// </summary>
 /// <remarks>
 /// Two orders, each with a necklace and a bracelet: Emel's necklace reads "H-A-H" and her bracelet nothing; Berfin's
@@ -318,6 +320,35 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal(2, page.Value.TotalCount);
     }
 
+    /// <summary>
+    /// The list only reads: a page of orders, their pieces and the WhatsApp record a row names leave nothing tracked
+    /// behind them.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheList_TracksNothingItReads()
+    {
+        var shop = await ShopAsync();
+        int recordId;
+        await using (var seed = fixture.CreateContext(shop.User))
+        {
+            var emel = await seed.TrackedOrders.SingleAsync(o => o.Number == 1);
+            var record = WhatsAppCustomer.Create(emel.CustomerName, emel.Phone);
+            Assert.Equal(emel.CustomerKey, record.Key);
+            seed.WhatsAppCustomers.Add(record);
+            await seed.SaveChangesAsync();
+            recordId = record.Id;
+        }
+
+        await using var read = fixture.CreateContext(shop.User);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery(),
+            CancellationToken.None
+        );
+
+        Assert.Equal(recordId, page.Value.Items.Single(o => o.Number == 1).CustomerId);
+        Assert.Empty(read.ChangeTracker.Entries());
+    }
+
     /// <summary>"Bileklikteki NKC'yi getirme" — the other way round: letters on the necklace do not bring the bracelet.</summary>
     [RequiresDockerFact]
     public async Task Letters_AreLookedFor_OnThePieceTheFiltersChose()
@@ -476,6 +507,173 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal("2", await NumbersAsync(shop, new() { ProductId = shop.AileKolye }));
         Assert.Equal("1,2", await NumbersAsync(shop, new() { ProductId = shop.Bracelet }));
         Assert.Equal("", await NumbersAsync(shop, new() { ProductId = shop.AileKolye, ProductKindId = shop.Bileklik }));
+    }
+
+    /// <summary>
+    /// A chain, a size and a figure are one piece's too. Sevgi's Aile Kolyesi is 60 cm on a Forse chain with a Nazar and
+    /// a Kalp; Deniz's Aile Kolyesi is 50 cm, beside a Tasma in 60 cm with a Kalp. "Aile Kolyesi in 60 cm" is Sevgi's
+    /// alone, and "a Kalp in 50 cm" is nobody's.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AChainASizeAndAFigure_AreThePiecesOwn()
+    {
+        var shop = await ShopAsync();
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            OrderLineDraft Made(int productId, string size, string? chain, params string[] figures) =>
+                new(
+                    productId,
+                    null,
+                    "Kolye",
+                    null,
+                    1,
+                    1000m,
+                    new LineAttributes(
+                        Choices:
+                        [
+                            .. figures.Select((f, i) => new LineChoice(LineField.Figure, $"{i + 1}. CHARM", f)),
+                            .. chain is null
+                                ? []
+                                : new[] { new LineChoice(LineField.ChainType, "Zincir Çeşidi", chain) },
+                            new LineChoice(LineField.Size, "Zincir Uzunluğu", size),
+                        ]
+                    )
+                );
+            write.TrackedOrders.AddRange(
+                Order(3, "Sevgi Can", Made(shop.AileKolye, "60 cm", "Forse", "Nazar", "Kalp")),
+                Order(4, "Deniz Er", Made(shop.AileKolye, "50 cm", null), Made(shop.TasmaKolye, "60 cm", null, "Kalp"))
+            );
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("3,4", await NumbersAsync(shop, new() { Size = "60 cm" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { Size = "60 cm", ProductId = shop.AileKolye }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { ChainType = "Forse" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { Figure = "Nazar" }));
+        Assert.Equal("3,4", await NumbersAsync(shop, new() { Figure = "Kalp" }));
+        Assert.Equal("", await NumbersAsync(shop, new() { Figure = "Kalp", Size = "50 cm" }));
+        Assert.Equal("1,2,3,4", await NumbersAsync(shop, new() { Size = " " }));
+
+        var deniz = (await ListAsync(shop, new() { Size = "60 cm" })).Single(o => o.Number == 4);
+        Assert.True(deniz.Lines.Single(l => l.CatalogProductId == shop.TasmaKolye).IsMatch);
+        Assert.False(deniz.Lines.Single(l => l.CatalogProductId == shop.AileKolye).IsMatch);
+    }
+
+    /// <summary>
+    /// The shop types the value as it reads it, not as a piece stores it: "60  cm" with two spaces finds "60 cm", "kalp"
+    /// finds "KALP", and a chain typed with a stray tab and extra spaces finds the one ikas names with single spaces.
+    /// The piece's choices come back in the order they were picked.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AFilterValue_IsMatchedWhateverItsSpacingAndCase()
+    {
+        var shop = await ShopAsync();
+        LineChoice[] picked =
+        [
+            new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
+            new(LineField.Figure, "1. CHARM", "KALP"),
+            new(LineField.ChainType, "Zincir Çeşidi", "Singapur ( KALIN ) Zincir"),
+        ];
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            write.TrackedOrders.Add(
+                Order(
+                    3,
+                    "Sevgi Can",
+                    new OrderLineDraft(
+                        shop.AileKolye,
+                        null,
+                        "Kolye",
+                        null,
+                        1,
+                        1000m,
+                        new LineAttributes(Choices: picked)
+                    )
+                )
+            );
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("3", await NumbersAsync(shop, new() { Size = "60  cm" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { Size = " 60 \t cm " }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { Figure = "kalp" }));
+        Assert.Equal("3", await NumbersAsync(shop, new() { ChainType = "Singapur  ( KALIN )\tZincir" }));
+        GetTrackedOrdersQuery all = new()
+        {
+            Size = "60  cm",
+            Figure = "kalp",
+            ChainType = "Singapur  ( KALIN ) Zincir",
+        };
+        Assert.Equal("3", await NumbersAsync(shop, all));
+        Assert.Equal("", await NumbersAsync(shop, new() { Size = "60  mm" }));
+
+        var found = (await ListAsync(shop, new() { Size = "60  cm" })).Single();
+        Assert.Equal(picked, found.Lines.Single().Choices);
+    }
+
+    /// <summary>
+    /// The sheet has one column a field: a piece with two charms prints "NAZAR, KALP" in Figür, in the order they were
+    /// picked, a column the piece holds nothing in stays empty, and the sheet follows the list's filter as typed.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheExport_PrintsOneColumnAField_AndFollowsTheFilter()
+    {
+        var shop = await ShopAsync();
+        await using (var write = fixture.CreateContext(shop.User))
+        {
+            write.TrackedOrders.Add(
+                Order(
+                    3,
+                    "Sevgi Can",
+                    new OrderLineDraft(
+                        shop.AileKolye,
+                        null,
+                        "Kolye",
+                        null,
+                        1,
+                        1000m,
+                        new LineAttributes(
+                            Choices:
+                            [
+                                new(LineField.Figure, "1. CHARM", "NAZAR"),
+                                new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
+                                new(LineField.Figure, "2. CHARM", "KALP"),
+                            ]
+                        )
+                    )
+                )
+            );
+            await write.SaveChangesAsync();
+        }
+        var sheet = new SheetCells();
+
+        await using var read = fixture.CreateContext(shop.User);
+        var exported = await new ExportTrackedOrdersQueryHandler(
+            read,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            sheet,
+            sheet
+        ).Handle(new ExportTrackedOrdersQuery { Size = "60  cm" }, CancellationToken.None);
+
+        Assert.True(exported.IsSuccess);
+        var row = Assert.Single(sheet.Rows);
+        Assert.Equal("NAZAR, KALP", row["Export.OrderTracking.Figure"]);
+        Assert.Equal("60 cm", row["Export.OrderTracking.Size"]);
+        Assert.Null(row["Export.OrderTracking.ChainType"]);
+        Assert.Null(row["Export.OrderTracking.Plating"]);
+    }
+
+    /// <summary>An export builder that keeps each row's cells under their headers, and builds nothing.</summary>
+    private sealed class SheetCells : IExportBuilder
+    {
+        public List<Dictionary<string, object?>> Rows { get; } = [];
+
+        public byte[] Build<T>(IEnumerable<T> rows, (string Header, Func<T, object?> Selector)[] columns)
+        {
+            Rows.AddRange(rows.Select(r => columns.ToDictionary(c => c.Header, c => c.Selector(r))));
+            return [];
+        }
     }
 
     /// <summary>A stage is one piece's too: Berfin's necklace at the workshop is not her bracelet's stage.</summary>

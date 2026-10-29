@@ -1,5 +1,6 @@
 using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
+using KuyumSmart.Application.OrderTracking.Catalog.GetOrderLineChoices;
 using KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Customers.AddCustomer;
@@ -194,6 +195,8 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff.MapGet(GetOrderCatalog, "catalog").Produces<PaginatedList<CatalogProductDto>>(StatusCodes.Status200OK);
+
+        staff.MapGet(GetOrderLineChoices, "catalog/choices").Produces<OrderLineChoicesDto>(StatusCodes.Status200OK);
 
         staff.MapGet(GetOrderTrackingSetup, "setup").Produces<OrderTrackingSetupDto>(StatusCodes.Status200OK);
 
@@ -519,6 +522,17 @@ public class OrderTracking : IEndpointGroup
     /// <summary>List the catalogue</summary>
     /// <remarks>The web shop's products, with the shop's kind, groups and stock-or-drawing for each.</remarks>
     internal static async Task<IResult> GetOrderCatalog(ISender sender, [AsParameters] GetOrderCatalogQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get the values the order list's chain, size and figure filters offer</summary>
+    /// <remarks>The web shop's own values, every product's or the one product's the list is narrowed to.</remarks>
+    internal static async Task<IResult> GetOrderLineChoices(
+        ISender sender,
+        [AsParameters] GetOrderLineChoicesQuery query
+    )
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

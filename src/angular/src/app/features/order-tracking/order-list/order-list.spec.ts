@@ -1,7 +1,8 @@
-import { signal, type WritableSignal } from '@angular/core';
+import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, type Params } from '@angular/router';
 import type {
+  OrderLineChoicesDto,
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
 } from '@core/api/models';
@@ -23,9 +24,19 @@ interface Internals {
   showAllOrders(): void;
   showDuplicates(): void;
   draft: WritableSignal<Record<string, unknown>>;
+  chainTypeOptions: Signal<{ label: string; value: string }[]>;
+  sizeOptions: Signal<{ label: string; value: string }[]>;
+  figureOptions: Signal<{ label: string; value: string }[]>;
 }
 
-function render() {
+/**
+ * The list without its template: the service answers what `api` gives — everything else stays pending — and the
+ * address holds `query`.
+ */
+function render({
+  api = {},
+  query = {},
+}: { api?: Partial<Record<keyof OrderTrackingService, unknown>>; query?: Params } = {}) {
   // What the list draws is its children's business: here the desk row's click alone.
   TestBed.overrideComponent(OrderList, { set: { imports: [], template: '' } });
   TestBed.configureTestingModule({
@@ -33,11 +44,16 @@ function render() {
       provideRouter([]),
       provideTranslocoTesting(),
       {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
+      },
+      {
         provide: OrderTrackingService,
         useValue: {
           getOrderTrackingSetup: () => NEVER,
           getTurkeyPlaces: () => NEVER,
           getTrackedOrders: () => NEVER,
+          ...api,
         },
       },
       { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
@@ -115,6 +131,86 @@ describe('OrderList — the duplicates line', () => {
       city: null,
       search: '',
     });
+  });
+});
+
+describe('OrderList — the chain, size and figure lists', () => {
+  const lists = (): OrderLineChoicesDto => ({
+    chainTypes: ['Forse ( İNCE ) Zincir'],
+    sizes: ['50 cm', '60 cm'],
+    figures: ['KALP', 'NAZAR'],
+  });
+
+  // The lists are the picked product's: asked again when the product changes — never on a letter typed in the search
+  // box or another filter tapped, when the boxes would shrink to the value held while the same lists came again.
+  it('are asked for again only when the product changes', () => {
+    const getOrderLineChoices = vi.fn(() => of(lists()));
+    const list = render({ api: { getOrderLineChoices } });
+    TestBed.tick();
+    expect(getOrderLineChoices).toHaveBeenCalledTimes(1);
+
+    for (const search of ['n', 'nk', 'nkc']) {
+      list.draft.update((draft) => ({ ...draft, search }));
+      TestBed.tick();
+    }
+    list.draft.update((draft) => ({ ...draft, status: 'Open', city: 'Ankara' }));
+    TestBed.tick();
+    expect(getOrderLineChoices).toHaveBeenCalledTimes(1);
+    expect(list.sizeOptions()).toEqual([
+      { label: '50 cm', value: '50 cm' },
+      { label: '60 cm', value: '60 cm' },
+    ]);
+
+    list.draft.update((draft) => ({ ...draft, productId: 7 }));
+    TestBed.tick();
+    expect(getOrderLineChoices).toHaveBeenCalledTimes(2);
+    expect(getOrderLineChoices).toHaveBeenLastCalledWith({ ProductId: 7 }, expect.anything());
+  });
+
+  // "?size=60%20%20cm" or "?figure=kalp" typed by hand finds the orders already — the server reads a value in any
+  // spacing or case. Once the lists come, the list's own entry stands for it: listed once, shown picked, and the
+  // filter left as typed, so the orders are not asked for again.
+  it('show a value typed in the address as the list spells it, the filter left as typed', () => {
+    const list = render({
+      api: { getOrderLineChoices: () => of(lists()) },
+      query: { size: '60  cm', figure: 'kalp', chain: ' forse ( ince )  zincir' },
+    });
+    TestBed.tick();
+
+    expect(list.draft()).toMatchObject({
+      size: '60  cm',
+      figure: 'kalp',
+      chainType: ' forse ( ince )  zincir',
+    });
+    expect(list.sizeOptions()).toEqual([
+      { label: '50 cm', value: '50 cm' },
+      { label: '60 cm', value: '60  cm' },
+    ]);
+    expect(list.figureOptions()).toEqual([
+      { label: 'KALP', value: 'kalp' },
+      { label: 'NAZAR', value: 'NAZAR' },
+    ]);
+    expect(list.chainTypeOptions()).toEqual([
+      { label: 'Forse ( İNCE ) Zincir', value: ' forse ( ince )  zincir' },
+    ]);
+  });
+
+  // Turkish letters keep their case pairs, and a mark is a letter: "ınce" is no "İNCE", and "Göz" no "GOZ". A value the
+  // list does not hold stays as typed, and its box still shows it.
+  it('keep a value the list does not hold as it was typed', () => {
+    const list = render({
+      api: {
+        getOrderLineChoices: () => of({ ...lists(), figures: ['GOZ'], chainTypes: ['İNCE'] }),
+      },
+      query: { figure: 'Göz', chain: 'ınce' },
+    });
+    TestBed.tick();
+
+    expect(list.draft()).toMatchObject({ figure: 'Göz', chainType: 'ınce' });
+    expect(list.figureOptions()).toEqual([
+      { label: 'GOZ', value: 'GOZ' },
+      { label: 'Göz', value: 'Göz' },
+    ]);
   });
 });
 

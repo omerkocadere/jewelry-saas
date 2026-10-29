@@ -6,7 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CatalogFulfilment } from './catalogFulfilment';
-import type { LineOption } from './lineOption';
+import type { LineChoice } from './lineChoice';
 
 export interface TrackedOrderLineDto {
   id: number;
@@ -21,18 +21,7 @@ export interface TrackedOrderLineDto {
   unitPrice: number;
   /** @nullable */
   personalization: string | null;
-  /** @nullable */
-  figure: string | null;
-  /** @nullable */
-  chainType: string | null;
-  /** @nullable */
-  size: string | null;
-  /** @nullable */
-  plating: string | null;
-  /** @nullable */
-  stoneStyle: string | null;
-  /** @nullable */
-  designTemplate: string | null;
+  choices: LineChoice[];
   fontByImage: boolean;
   /** @nullable */
   stageId: number | null;
@@ -42,7 +31,6 @@ export interface TrackedOrderLineDto {
   fulfilment: null | CatalogFulfilment;
   /** @nullable */
   kindName: string | null;
-  extraOptions: LineOption[];
   /** @nullable */
   stageSetAt: string | null;
   isMatch: boolean;

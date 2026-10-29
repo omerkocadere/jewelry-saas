@@ -1,6 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { maxLength, form } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +16,6 @@ import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import {
@@ -41,6 +39,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { DUPLICATE_ICON_CLASS } from '../duplicate-icon';
 import { OrderDetail } from '../order-detail/order-detail';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { CustomerDialog } from './customer-dialog';
 import { injectDeleteCustomer } from './delete-customer';
@@ -169,8 +168,7 @@ export class CustomerList {
 
   // ── the customer's drawer, and an order of theirs over it ────────────────
 
-  private readonly setupResource = rxResource({ stream: () => this.api.getOrderTrackingSetup() });
-  private readonly setup = valueOr(this.setupResource, null);
+  private readonly setup = inject(OrderTrackingLookups).setup;
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   protected readonly noteChoices = computed(() => this.setup()?.choices);
   /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */

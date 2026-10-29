@@ -1,7 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 26, 2026 (round 3: a web order is edited and cancelled in the panel, "Güncellendi" on the
-order and the only lock, possible duplicate orders)
+**Last Updated**: October 29, 2026 (a piece's choices as rows; chain, size and figure filters)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -46,8 +45,28 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **ikas's variant types decide a line's columns**, not their position on a product: `VariantFieldMapping`
   files each type name ("Zincir Uzunluğu", "HARF TÜRÜ") under a panel field once per shop. A type
   met for the first time fills no column until the owner files it — the system never guesses a column
-  from a name. An unfiled or ignored type is kept on the line as an extra option — nothing ikas sent
+  from a name. An unfiled or ignored type is kept on the line too, as choices under `Ignored` — nothing ikas sent
   is dropped.
+- **A piece's choices are rows, one per chosen value** (`TrackedOrderLineChoice`, table `TrackedOrderLineChoices`): the
+  panel `Field` it counts under (figure, chain type, size, plating, stone style, design, or `Ignored`), the ikas type it
+  was picked under (`Option`; null for a plating from the shop's list), the `Value` and its `Position` on the piece.
+  A necklace sold with a "1. CHARM" and a "2. CHARM" holds two Figure rows, the form draws a list for each, and each is
+  checked against its own type's values; two types of one product filed under one column are two rows, never joined
+  text. A value is stored with its whitespace runs collapsed to one space (`OrderText.Choice`) and its case as written.
+  The catalogue's variant values and the filters use the same spelling, and the catalogue is served through it too
+  (`CatalogVariant.Spelt`), so a product stored earlier reads right before the next read from ikas. The `Value` column
+  keeps the database's case-insensitive collation, and the filters' value list is deduplicated that way. Saving a piece
+  writes only the difference between its held choices and the wanted ones, by `(Field, Option, Value)`
+  (`TrackedOrderLine.Apply`), so the sync's re-read of an unchanged web order writes nothing.
+- **A mapping change moves the stored choices**: `SetVariantMappingCommand`, filing a type under another column (or
+  under `Ignored`), also sets `Field` on every stored choice made under that type, in the mapping's transaction — marked
+  web orders and typed orders follow, so a type first met as ignored and later filed under Boy / ölçü is found by the
+  size filter on every order.
+- **The shop number on pieces and choices is enforced by composite keys**: `(TenantId, Id)` is an alternate key of an
+  order and of a piece, and the foreign keys to them are the pairs `(TenantId, TrackedOrderId)` and
+  `(TenantId, TrackedOrderLineId)`. A row under another shop's number, or under none — the sync saves with no shop
+  session, so nothing stamps it — is refused by the database; setting the order's `TenantId` fills its pieces' and
+  choices' (`LineChoiceTenancyTests`).
 - **A new order rings every open tab of the shop, on any page**: `IOrderArrivalBus`, an in-process bus keyed by the
   shop, rides the bell's own stream (`GET /api/Notifications/stream`) as `order-arrived` events — the endpoint
   subscribes a shop user to both buses and merges them (`ServerSentEventStream.Merge`), so a tab holds one long-lived
@@ -131,9 +150,19 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   "Adana" sit inside names; the kind, group, product, province and district filters find those. Province
   and district match the place list exactly (`turkey-places.json`), which both channels store by.
 - **The piece filters describe one piece** (`TrackedOrderFilterExtensions.Filter`): kind, group,
-  stock-or-drawing, product and stage must all hold on the same line, and the letters are looked for on
-  that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. A row leads
-  with the piece it was found by (`MatchingLinesAsync`), so the screen shows why it came.
+  stock-or-drawing, product, chain type, size, figure and stage must all hold on the same line, and the letters are
+  looked for on that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. Chain type,
+  size and figure match the value whatever its spacing and case (values are stored normalised, the column's collation
+  ignores case) and offer the web shop's own values (`GetOrderLineChoicesQuery`, every product's or the picked
+  product's), so a value left only on old orders is found by the search box, not by these filters; a figure matches as
+  a first charm or a second. Each is one test on the choice rows, `l.Choices.Any(c => c.Field == F && c.Value == v)`,
+  answered by `IX_TrackedOrderLineChoices_Field_Value_TenantId (Field, Value, TenantId) INCLUDE (TrackedOrderLineId)`.
+  Over 1M orders in 100 shops, one shop's "60 cm" filter reads 3,082 pages with the tenant filter as EF writes it
+  (`@p = 1 OR TenantId = @t`, which hides the shop from the seek) and 2,835 (count) or 1,027 (page) once it is
+  `TenantId = @t` (issue #261). A row leads with the piece it was found by (`MatchingLinesAsync`), so the screen shows
+  why it came.
+- **A shop's pieces are indexed by the pair their order's key is made of**, `(TenantId, TrackedOrderId) INCLUDE
+  (ProductName)` — the name the duplicate rule matches by (`OrderDuplicates`); an index on the order alone is never read.
 - **Phones are stored one way, E.164** (`TrackedOrderFormRules.PhoneOf`): a Turkish number as `+905321234567`
   (`AddressParser.NormalizePhone`), a foreign one only when typed with `+` or `00` and its country code; a number
   read as neither is refused, on the entry form and the customer form alike. **No WhatsApp customer stands without a
@@ -170,10 +199,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   resend aside: the handler checks, and a filtered unique index (`[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND
   [Status] <> 4`) refuses the second row of a race. "Tamir / bakım gönder" on a delivered order opens the entry form filled from it (`?repairOf=`), free,
   the note saying what is to be done (required); saved, it is kind `Repair` with its source — its pieces go
-  through the typed-line check like any typed order's. A resent piece keeps the web shop's extra options through
+  through the typed-line check like any typed order's. A resent piece keeps the options no column takes (its `Ignored` choices) through
   an edit, and a web piece the catalogue never knew (`CatalogProductId` null) stays on the resend as the product it
   is: the edit form shows it and sends it back with a null product, which only an existing such line may do — a new
-  order or a repair must pick a product for it. Neither raises the customer's order count. The kind is set
+  order or a repair must pick a product for it. With no list to pick from, such a piece takes no choice it does not
+  hold already (`TrackedOrderLineDrafts`). Neither raises the customer's order count. The kind is set
   once, where the order is made (`TrackedOrder.Enter` with `repairOf`, `ResendOf`, `Import`); `OrderTerms` carries
   none. The entity owns both rules (`CanResend`, `CanRepair`), and the drawer offers the two actions by the
   server's `CanResend` / `CanRepair`, never by its own reading of the status. The drawer links each order to its
@@ -262,7 +292,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   no order of its own to give them — `SortOrder` is only the order they were added in).
 - **Deleting a production stage**: only one no piece stands on (`DeleteProductionStageCommand`); otherwise refused with
   the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read. The ready-made choices
-  are not references: a piece holds its plating as text, so a choice deleted from the list only stops being offered.
+  are not references: a piece's plating is stored as its own text, so an entry deleted from the list only stops being offered.
 - **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
   order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
   from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
@@ -327,6 +357,8 @@ Traps the report is built around:
 - **A WhatsApp order's hour is when it was typed into the panel**, not when the customer wrote — the hour grid says so
   and lets the reader pick the channel.
 - **Most web pieces carry no plating**, so the plating donut counts only what is written and names the rest under it.
+  A piece with two platings (one on the chain, another on the charm) counts under each, one holding the same plating
+  twice only once, so the rows can add up to more than the pieces.
 
 ## Traps
 
@@ -337,10 +369,10 @@ Traps the report is built around:
 - **WhatsApp orders saved before the register have no `CustomerId`** (KuyumSmartTest only — PROD had none): they
   belong to no customer until they are edited, when the edit finds or makes their record. No backfill.
 - **A typed line's choice must be one of the product's own ikas values** for a field the product has a
-  variant for; a field it has none for takes free text, the plating aside (the shop's list). The check reads the
-  catalogue, so it lives in the
-  handlers (`TrackedOrderLineDrafts`), not the validator — same field-keyed 400. A blank choice is no
-  choice, never a value to check.
+  variant for; a field it has none for takes nothing, the plating aside (the shop's list) — the form draws no box
+  there, so a value could only be one no screen shows. The check reads the catalogue, so it lives in the handlers
+  (`TrackedOrderLineDrafts`), not the validator — same field-keyed 400. A blank choice is no choice, and a value the
+  line already holds stays: an import or an old order is never refused on its next save.
 - **A variant type's name is matched exactly**, case included: a live store holds "STİL" and "Stil" as two
   types. The column has a binary collation (`VariantFieldMappingConfiguration`) — the database's Turkish
   case-insensitive one would call them one name and refuse the whole sync turn.

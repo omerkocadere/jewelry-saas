@@ -31,6 +31,8 @@ internal sealed class SetTrackedOrderLinesStageCommandHandler(IApplicationDbCont
         var orders = await context
             .TrackedOrders.Include(o => o.Lines)
             .Where(o => o.Lines.Any(l => ids.Contains(l.Id)))
+            // A stage is the piece's own: its choices are neither read nor written here, so they are left in the database.
+            .IgnoreAutoIncludes()
             .ToListAsync(cancellationToken);
         if (orders.Count == 0)
             return Result.Failure<SetLinesStageResult>(OrderTrackingErrors.OrderNotFound);

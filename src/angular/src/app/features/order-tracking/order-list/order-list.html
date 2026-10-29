@@ -218,6 +218,22 @@
         [kindId]="filterForm.productKindId().value()"
         [groupId]="filterForm.productGroupId().value()"
       />
+      <!-- The piece's chain, length and figure, from the web shop's own values — the picked product's alone when one
+           is picked. Like the product, they hold on one piece: "Aile Kolyesi, 60 cm" is that necklace in 60 cm. -->
+      @for (piece of pieceFilters; track piece.key) {
+        <p-select
+          [formField]="filterForm[piece.key]"
+          [options]="piece.options()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.lineField.' + piece.field)"
+          [ariaLabel]="t('orderTracking.lineField.' + piece.field)"
+          [showClear]="true"
+          [filter]="true"
+          filterLocale="en"
+          fluid
+        />
+      }
       <p-select
         [formField]="filterForm.fulfilment"
         [options]="fulfilmentOptions()"

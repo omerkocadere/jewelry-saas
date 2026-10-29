@@ -86,6 +86,8 @@ internal sealed class TrackedOrderReadModel
                 ? []
                 : await context
                     .WhatsAppCustomers.Where(c => keys.Contains(c.Key))
+                    // The two columns, not the record: the selectors of ToDictionaryAsync run on loaded, tracked rows.
+                    .Select(c => new { c.Key, c.Id })
                     .ToDictionaryAsync(c => c.Key, c => c.Id, cancellationToken);
 
         var duplicates = duplicateWindowDays is { } window
@@ -163,19 +165,13 @@ internal sealed class TrackedOrderReadModel
             line.Quantity,
             line.UnitPrice,
             line.Personalization,
-            line.Figure,
-            line.ChainType,
-            line.Size,
-            line.Plating,
-            line.StoneStyle,
-            line.DesignTemplate,
+            line.ChoicesInOrder(),
             line.FontByImage,
             stage?.Id,
             stage?.Name,
             stage?.IsReadyToShip ?? false,
             catalog.Fulfilment,
             catalog.KindName,
-            line.ExtraOptions,
             line.StageSetAt,
             isMatch
         );

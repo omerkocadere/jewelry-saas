@@ -66,3 +66,39 @@ export const listedOptions = (
   [...new Set(held ? [...choices, held] : choices)]
     .sort(turkishOrder.compare)
     .map((name) => ({ name }));
+
+// Alike as the server matches a filter value (`OrderText.Choice`, then the database's Turkish collation): every run of
+// white space one space, and case set aside the Turkish way — "ince" is "İNCE", "ınce" is not — a mark still a letter.
+const spaced = (value: string) => value.trim().replace(/\s+/g, ' ');
+const sameChoice = new Intl.Collator('tr', { sensitivity: 'accent' });
+
+/**
+ * A piece filter's choices: the web shop's values in the order they come, and the one the filter holds kept at the end
+ * though the list lacks it — the filter picked for another product. A value typed by hand into the address ("60  cm",
+ * "kalp") is the list's entry it matches, as the server reads it in any spacing or case: that entry reads as the list
+ * spells it and stands for the value as typed, so the box shows it picked and the filter — the list's question, the
+ * address — is left as it is.
+ */
+export const filterOptions = (
+  values: readonly string[],
+  held: string | null,
+): { label: string; value: string }[] => {
+  const typed =
+    held === null || values.includes(held)
+      ? undefined
+      : values.find((value) => sameChoice.compare(spaced(value), spaced(held)) === 0);
+  return [
+    ...values.map((value) => ({ label: value, value: value === typed ? held! : value })),
+    ...(held !== null && !values.includes(held) && typed === undefined
+      ? [{ label: held, value: held }]
+      : []),
+  ];
+};
+
+/**
+ * A box's choices in the order they come — the web shop's values, sizes by their number — and the one held kept at the
+ * end though the list lacks it: the filter picked for another product, the value the web shop has since dropped from a
+ * piece's option. The box still shows what it holds.
+ */
+export const keptOptions = (values: readonly string[], held: string | null): { name: string }[] =>
+  [...values, ...(held && !values.includes(held) ? [held] : [])].map((name) => ({ name }));
