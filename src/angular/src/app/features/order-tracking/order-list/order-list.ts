@@ -675,7 +675,7 @@ export class OrderList {
     ].filter((part): part is string => !!part);
     const what = this.t(`orderTracking.list.searchNote.${scope}`);
     return pieces.length
-      ? `${what} ${this.t('orderTracking.list.searchNote.pieces', { pieces: pieces.join(' · ') })}`
+      ? `${what} ${this.t('orderTracking.list.searchNote.pieces', { pieces: pieces.join(' / ') })}`
       : what;
   });
 
@@ -830,7 +830,7 @@ export class OrderList {
     return line
       ? ROW_ATTRIBUTES.flatMap((field) =>
           line.choices.filter((choice) => choice.field === field).map((choice) => choice.value),
-        ).join(' · ')
+        ).join(' / ')
       : '';
   }
 

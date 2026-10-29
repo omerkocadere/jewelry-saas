@@ -66,6 +66,10 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
   5122 or the port empty: the user's own start then fails with "address already in use". Check
   the port first, another session may be on it; when 5122 is not needed, use another port
   (5123+, 4300+) and close it by PID.
+- **Every Claude session shares one working tree.** Never switch or create a branch unasked, never
+  leave anything staged in the real index. Commit through a private index (`GIT_INDEX_FILE` as a
+  Windows path inside the git dir — `mktemp` under Git Bash writes to the REAL index), then reset
+  the real index to the new HEAD for your paths.
 
 ---
 
