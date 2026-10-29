@@ -191,18 +191,13 @@ internal static class TrackedOrderLineDrafts
 
     /// <summary>
     /// The product's options for one column — every variant type of it the shop files there, two for a necklace with a
-    /// first and a second charm — each value in the one spelling a piece stores.
+    /// first and a second charm — each value in the one spelling a piece stores, as the catalogue keeps them.
     /// </summary>
     public static IReadOnlyList<CatalogVariant> OptionsOf(
         OrderCatalogProduct product,
         IReadOnlyDictionary<string, LineField> fields,
         LineField field
-    ) =>
-        [
-            .. product
-                .Variants.Where(v => fields.GetValueOrDefault(v.Name, LineField.Ignored) == field)
-                .Select(v => v.Spelt()),
-        ];
+    ) => [.. product.Variants.Where(v => fields.GetValueOrDefault(v.Name, LineField.Ignored) == field)];
 
     /// <summary>The values the product is sold in for one column, every option of it there together.</summary>
     public static IReadOnlyList<string> Offered(

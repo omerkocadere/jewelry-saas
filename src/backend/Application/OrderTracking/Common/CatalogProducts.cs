@@ -5,10 +5,6 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <summary>Catalogue products as the screens read them, and the classification rules both editors share.</summary>
 internal static class CatalogProducts
 {
-    /// <remarks>
-    /// The variants' values in the one spelling a piece stores, as the check reads them (<see cref="CatalogVariant.Spelt"/>):
-    /// a row stored before the catalogue spelt them so — kept until ikas is next read — reaches the form as the rest do.
-    /// </remarks>
     public static CatalogProductDto ToDto(OrderCatalogProduct product, string? merchantId) =>
         new(
             product.Id,
@@ -21,7 +17,7 @@ internal static class CatalogProducts
             product.KindId,
             [.. product.Groups.Select(g => g.GroupId).Order()],
             product.Fulfilment,
-            [.. product.Variants.Select(v => v.Spelt())]
+            product.Variants
         );
 
     /// <summary>

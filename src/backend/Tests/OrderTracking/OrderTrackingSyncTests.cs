@@ -948,40 +948,6 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A product stored before its values were spelt one way reaches the form as the check spells them, without waiting
-    /// for the next read from ikas: "BÜYÜK  KALP" beside "BÜYÜK KALP" is one value, single-spaced, and a blank one is none.
-    /// </summary>
-    [RequiresDockerFact]
-    public async Task TheCatalogue_ServesAStoredValueInItsOneSpelling()
-    {
-        var shop = FakeCurrentUser.AShop();
-        int productId;
-        await using (var db = fixture.CreateContext(shop))
-        {
-            var product = OrderCatalogProduct.FromChannel("p-9");
-            product.TakeChannel("Büyük Charmlı Kolye", null, 1499m, null, true, []);
-            db.OrderCatalogProducts.Add(product);
-            await db.SaveChangesAsync();
-            productId = product.Id;
-            // The row as a catalogue read before this release left it: ikas's values as they came.
-            const string stored = """[{"Name":"1. CHARM","Values":["BÜYÜK  KALP","BÜYÜK KALP","  ","NAZAR"]}]""";
-            await db.Database.ExecuteSqlAsync(
-                $"UPDATE OrderCatalogProducts SET Variants = {stored} WHERE Id = {productId}"
-            );
-        }
-
-        await using var read = fixture.CreateContext(shop);
-        var page = await new GetOrderCatalogQueryHandler(read).Handle(
-            new GetOrderCatalogQuery { Ids = [productId] },
-            CancellationToken.None
-        );
-
-        var variant = Assert.Single(Assert.Single(page.Value.Items).Variants);
-        Assert.Equal("1. CHARM", variant.Name);
-        Assert.Equal(["BÜYÜK KALP", "NAZAR"], variant.Values);
-    }
-
-    /// <summary>
     /// The web shop stops selling the 50 cm chain after the order was taken: the order can still be changed — its
     /// address fixed — with the piece as the customer ordered it, but no piece can be moved onto the retired length.
     /// </summary>

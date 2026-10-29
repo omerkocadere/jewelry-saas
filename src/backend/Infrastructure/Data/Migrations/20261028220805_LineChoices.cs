@@ -41,7 +41,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         /// A value in its one spelling, as <c>OrderText.Choice</c> writes it: tabs, line breaks and no-break spaces read as
         /// spaces, every run of spaces one, trimmed. Compared byte for byte, so the helper character is matched as itself.
         /// </summary>
-        private static string Spelt(string text) =>
+        internal static string Spelt(string text) =>
             "REPLACE(REPLACE(REPLACE(LTRIM(RTRIM("
             + $"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(({text}) COLLATE Latin1_General_100_BIN2, "
             + "NCHAR(9), N' '), NCHAR(10), N' '), NCHAR(11), N' '), NCHAR(12), N' '), NCHAR(13), N' '), NCHAR(160), N' ')"
