@@ -88,8 +88,10 @@ public interface IApplicationDbContext
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
-    // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order.
+    // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order; a
+    // piece's choices are reached here too, by the owner's mapping change that moves them to another column.
     DbSet<TrackedOrder> TrackedOrders { get; }
+    DbSet<TrackedOrderLineChoice> TrackedOrderLineChoices { get; }
     DbSet<WhatsAppCustomer> WhatsAppCustomers { get; }
     DbSet<OrderCatalogProduct> OrderCatalogProducts { get; }
     DbSet<OrderProductKind> OrderProductKinds { get; }

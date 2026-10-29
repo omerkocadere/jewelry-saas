@@ -13,6 +13,8 @@ internal sealed class SetTrackedOrderLineStageCommandHandler(IApplicationDbConte
     {
         var order = await context
             .TrackedOrders.Include(o => o.Lines)
+            // One order, its pieces and their choices: a handful of rows, read in one round trip as one consistent state.
+            .AsSingleQuery()
             .FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);

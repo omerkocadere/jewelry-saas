@@ -5,8 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { LineField } from './lineField';
 
-export interface LineOption {
-  name: string;
-  value: string;
+export interface TrackedOrderLineChoiceRequest {
+  field: LineField;
+  /** @nullable */
+  option: string | null;
+  /** @nullable */
+  value: string | null;
 }

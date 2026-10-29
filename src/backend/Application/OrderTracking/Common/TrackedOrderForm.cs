@@ -12,20 +12,25 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// The catalogue product — every piece is one of the web shop's products. Null only for a piece of the order being
 /// edited that the catalogue never knew (a web order's, or one copied by a resend): it stays the product it is.
 /// </param>
+/// <param name="Choices">
+/// The values chosen for the piece, each with its column and the web-shop option it is picked under — two charms are
+/// two figures. One entry for each list the form draws, a blank one being no choice, so a refusal is told on its list
+/// (<c>Lines[i].Choices[j].Value</c>). Never an option no column takes: those are the web shop's, and the line keeps
+/// the ones it holds.
+/// </param>
 public sealed record TrackedOrderLineRequest(
     int? Id,
     int? CatalogProductId,
     int Quantity,
     decimal UnitPrice,
     string? Personalization,
-    string? Figure,
-    string? ChainType,
-    string? Size,
-    string? Plating,
-    string? StoneStyle,
-    string? DesignTemplate,
+    IReadOnlyList<TrackedOrderLineChoiceRequest>? Choices,
     bool FontByImage
 );
+
+/// <summary>One value chosen for a piece in the form.</summary>
+/// <param name="Option">The web-shop option it is picked under; none for a plating from the shop's own list.</param>
+public sealed record TrackedOrderLineChoiceRequest(LineField Field, string? Option, string? Value);
 
 /// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>
 public interface ICustomerNameAndPhone
@@ -63,6 +68,9 @@ internal static class TrackedOrderFormRules
     public const int MaxLines = 50;
     public const int MaxQuantity = 99;
     public const decimal MaxMoney = 10_000_000m;
+
+    /// <summary>More choices than any product is sold with: two charms, a chain, a length, a plating and a stone.</summary>
+    private const int MaxChoices = 20;
 
     private const string HeldCustomerKey = "OrderTracking.HeldCustomer";
 
@@ -152,25 +160,30 @@ internal static class TrackedOrderFormRules
                 line.RuleFor(l => l.Personalization)
                     .MaximumLength(TrackedOrderLine.PersonalizationMaxLength)
                     .WithName(localizer["PropertyName.Personalization"]);
-                foreach (var (attribute, name) in AttributeSelectors)
-                    line.RuleFor(attribute)
-                        .MaximumLength(TrackedOrderLine.AttributeMaxLength)
-                        .WithName(localizer[$"PropertyName.{name}"]);
+                line.RuleFor(l => l.Choices)
+                    .Must(choices => choices is null || choices.Count <= MaxChoices)
+                    .WithName(localizer["PropertyName.Choice"]);
+                line.RuleForEach(l => l.Choices)
+                    .ChildRules(choice =>
+                    {
+                        // A column of the sheet. The letters are the piece's free text, and an option no column takes
+                        // is the web shop's, never the form's: the line keeps the ones it holds.
+                        choice
+                            .RuleFor(c => c.Field)
+                            .IsInEnum()
+                            .Must(field => field is not (LineField.Personalization or LineField.Ignored))
+                            .WithName(localizer["PropertyName.LineField"]);
+                        choice
+                            .RuleFor(c => c.Option)
+                            .MaximumLength(TrackedOrderLine.AttributeMaxLength)
+                            .WithName(localizer["PropertyName.Choice"]);
+                        choice
+                            .RuleFor(c => c.Value)
+                            .MaximumLength(TrackedOrderLine.AttributeMaxLength)
+                            .WithName(localizer["PropertyName.Choice"]);
+                    });
             });
     }
-
-    private static readonly (
-        System.Linq.Expressions.Expression<Func<TrackedOrderLineRequest, string?>> Selector,
-        string Name
-    )[] AttributeSelectors =
-    [
-        (l => l.Figure, nameof(TrackedOrderLineRequest.Figure)),
-        (l => l.ChainType, nameof(TrackedOrderLineRequest.ChainType)),
-        (l => l.Size, nameof(TrackedOrderLineRequest.Size)),
-        (l => l.Plating, nameof(TrackedOrderLineRequest.Plating)),
-        (l => l.StoneStyle, nameof(TrackedOrderLineRequest.StoneStyle)),
-        (l => l.DesignTemplate, nameof(TrackedOrderLineRequest.DesignTemplate)),
-    ];
 
     /// <summary>The customer's name, and a phone the carrier's label can take — an order's and a customer record's alike.</summary>
     public static void ApplyNameAndPhone<T>(AbstractValidator<T> validator, ILocalizer localizer)

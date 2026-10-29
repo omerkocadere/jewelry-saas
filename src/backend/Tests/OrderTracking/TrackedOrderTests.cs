@@ -19,8 +19,25 @@ public class TrackedOrderTests
             "img-1",
             1,
             1859m,
-            new LineAttributes(Personalization: personalization, Size: size),
+            new LineAttributes(personalization, [new LineChoice(LineField.Size, "Zincir Uzunluğu", size)]),
             ExternalLineId: lineId
+        );
+
+    private static readonly LineChoice FirstCharm = new(LineField.Figure, "1. CHARM", "NAZAR");
+    private static readonly LineChoice SecondCharm = new(LineField.Figure, "2. CHARM", "KALP");
+    private static readonly LineChoice Length = new(LineField.Size, "Zincir Uzunluğu", "60  cm");
+
+    /// <summary>The web shop's charm necklace, sold with a first and a second charm.</summary>
+    private static OrderLineDraft Necklace(params LineChoice[] choices) =>
+        new(
+            9,
+            "p-9",
+            "Çok Charmlı Eş Kolyesi",
+            "img-9",
+            1,
+            1559m,
+            new LineAttributes(Choices: choices),
+            ExternalLineId: "l-1"
         );
 
     private static ChannelOrder Channel(
@@ -103,8 +120,77 @@ public class TrackedOrderTests
         var order = TrackedOrder.Import(1, Channel(changedAt: version), Now);
 
         Assert.True(order.ApplyChannel(Channel(changedAt: version, lines: [Draft("l-1", size: "60 cm")]), Now));
-        Assert.Equal("60 cm", order.Lines.Single().Size);
+        Assert.Equal(["60 cm"], order.Lines.Single().ValuesOf(LineField.Size));
         Assert.Equal([TrackedOrderEventKind.Created], order.Events.Select(e => e.Kind));
+    }
+
+    /// <summary>Two charms are two figures, each under its own option, in the order they came, and a size one more row.</summary>
+    [Fact]
+    public void ALine_HoldsEachChoiceAsARow()
+    {
+        var line = TrackedOrder
+            .Import(1, Channel(lines: [Necklace(FirstCharm, SecondCharm, Length)]), Now)
+            .Lines.Single();
+
+        Assert.Equal([0, 1, 2], line.Choices.Select(c => c.Position));
+        Assert.Equal("60 cm", line.Choices.Single(c => c.Field == LineField.Size).Value);
+        Assert.Equal(["NAZAR", "KALP"], line.ValuesOf(LineField.Figure));
+    }
+
+    /// <summary>The sync's re-read of an unchanged piece keeps its rows as they are: nothing to write.</summary>
+    [Fact]
+    public void ApplyingTheSameChoices_ChangesNoRow()
+    {
+        var order = TrackedOrder.Import(1, Channel(lines: [Necklace(FirstCharm, SecondCharm, Length)]), Now);
+        var line = order.Lines.Single();
+        var rows = line.Choices.ToList();
+
+        order.ApplyChannel(Channel(lines: [Necklace(FirstCharm, SecondCharm, Length)]), Now);
+
+        Assert.Equal(rows.Count, line.Choices.Count);
+        for (var position = 0; position < rows.Count; position++)
+        {
+            Assert.Same(rows[position], line.Choices[position]);
+            Assert.Equal(position, rows[position].Position);
+        }
+    }
+
+    /// <summary>
+    /// A changed piece keeps the rows that stay, the size sent with ikas's double space among them, drops the second charm,
+    /// adds the chain, and every row takes its place in the new order.
+    /// </summary>
+    [Fact]
+    public void ApplyingOtherChoices_KeepsWhatStays_AndReplacesTheRest()
+    {
+        var order = TrackedOrder.Import(1, Channel(lines: [Necklace(FirstCharm, SecondCharm, Length)]), Now);
+        var line = order.Lines.Single();
+        var nazar = line.Choices.Single(c => c.Value == "NAZAR");
+        var size = line.Choices.Single(c => c.Field == LineField.Size);
+
+        order.ApplyChannel(
+            Channel(
+                lines: [Necklace(Length, FirstCharm, new LineChoice(LineField.ChainType, "Zincir Çeşidi", "Forse"))]
+            ),
+            Now
+        );
+
+        Assert.Equal(3, line.Choices.Count);
+        Assert.Same(size, line.Choices.Single(c => c.Field == LineField.Size));
+        Assert.Same(nazar, line.Choices.Single(c => c.Value == "NAZAR"));
+        Assert.DoesNotContain(line.Choices, c => c.Value == "KALP");
+        var forse = line.Choices.Single(c => c.Field == LineField.ChainType);
+        Assert.Equal((0, 1, 2), (size.Position, nazar.Position, forse.Position));
+    }
+
+    /// <summary>A box left blank is no choice made.</summary>
+    [Fact]
+    public void ABlankChoice_IsNoRow()
+    {
+        var blank = new LineChoice(LineField.Figure, "2. CHARM", "  ");
+
+        var line = TrackedOrder.Import(1, Channel(lines: [Necklace(FirstCharm, blank)]), Now).Lines.Single();
+
+        Assert.Equal(["NAZAR"], line.Choices.Select(c => c.Value));
     }
 
     /// <summary>A newer version with the same change is the web shop's own, and says so.</summary>
@@ -461,7 +547,7 @@ public class TrackedOrderTests
         Assert.True(changed);
         Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
         Assert.Equal("815962074690", order.TrackingNumber);
-        Assert.Equal("60 cm", line.Size);
+        Assert.Equal(["60 cm"], line.ValuesOf(LineField.Size));
         Assert.Equal(4, line.ProductionStageId);
         Assert.True(order.IsUrgent);
         Assert.Equal(new DateOnly(2026, 10, 20), order.SpecialShipDate);

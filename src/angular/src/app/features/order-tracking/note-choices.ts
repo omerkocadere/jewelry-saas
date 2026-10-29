@@ -66,3 +66,26 @@ export const listedOptions = (
   [...new Set(held ? [...choices, held] : choices)]
     .sort(turkishOrder.compare)
     .map((name) => ({ name }));
+
+// Alike as the server matches a filter value (`OrderText.Choice`, then the database's Turkish collation): every run of
+// white space one space, and case set aside the Turkish way — "ince" is "İNCE", "ınce" is not — a mark still a letter.
+const spaced = (value: string) => value.trim().replace(/\s+/g, ' ');
+const sameChoice = new Intl.Collator('tr', { sensitivity: 'accent' });
+
+/**
+ * The list's own spelling of a value typed by hand — an address's "60  cm" or "kalp" — so the box holds the one entry it
+ * lists: the server reads the value in any spacing or case, so the filter is the same. The value as typed when the list
+ * has no such entry, or holds it already.
+ */
+export const listedSpelling = (values: readonly string[], typed: string | null): string | null =>
+  typed === null || values.includes(typed)
+    ? typed
+    : (values.find((value) => sameChoice.compare(spaced(value), spaced(typed)) === 0) ?? typed);
+
+/**
+ * A box's choices in the order they come — the web shop's values, sizes by their number — and the one held kept at the
+ * end though the list lacks it: the filter picked for another product, the value the web shop has since dropped from a
+ * piece's option. The box still shows what it holds.
+ */
+export const keptOptions = (values: readonly string[], held: string | null): { name: string }[] =>
+  [...values, ...(held && !values.includes(held) ? [held] : [])].map((name) => ({ name }));

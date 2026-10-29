@@ -22,8 +22,15 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     private sealed record Web(FakeCurrentUser Shop, int OrderId, int LineId, int ProductId);
 
-    /// <summary>A web order of one piece (the web shop's line "L1") — one the catalogue knows, or one it never did.</summary>
-    private async Task<Web> ImportedAsync(bool inCatalogue = true, OrderCustomer? customer = null)
+    /// <summary>
+    /// A web order of one piece (the web shop's line "L1") — one the catalogue knows, or one it never did — holding the
+    /// choices given, none by default.
+    /// </summary>
+    private async Task<Web> ImportedAsync(
+        bool inCatalogue = true,
+        OrderCustomer? customer = null,
+        IReadOnlyList<LineChoice>? choices = null
+    )
     {
         var shop = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(shop);
@@ -47,7 +54,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
                         null,
                         1,
                         1000m,
-                        new LineAttributes("A"),
+                        new LineAttributes("A", choices),
                         ExternalLineId: "L1"
                     ),
                 ],
@@ -106,41 +113,36 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         await using var read = fixture.CreateContext(web.Shop);
         var order = await read.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == web.OrderId);
         return new UpdateTrackedOrderCommand
-            {
-                Id = web.OrderId,
-                CustomerName = name ?? order.CustomerName,
-                Phone = phone ?? order.Phone,
-                City = order.City,
-                District = order.District,
-                AddressLine = order.AddressLine,
-                PaymentMethod = order.PaymentMethod,
-                PaymentStatus = order.PaymentStatus,
-                PaymentNote = order.PaymentNote,
-                ShippingFee = order.ShippingFee,
-                GiftNote = order.GiftNote,
-                Note = order.Note,
-                SpecialShipDate = order.SpecialShipDate,
-                IsUrgent = order.IsUrgent,
-                Total = total,
-                MarkUpdated = markUpdated,
-                Lines =
-                [
-                    new TrackedOrderLineRequest(
-                        web.LineId,
-                        inCatalogue ? web.ProductId : null,
-                        1,
-                        1000m,
-                        letters,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        false
-                    ),
-                ],
-            };
+        {
+            Id = web.OrderId,
+            CustomerName = name ?? order.CustomerName,
+            Phone = phone ?? order.Phone,
+            City = order.City,
+            District = order.District,
+            AddressLine = order.AddressLine,
+            PaymentMethod = order.PaymentMethod,
+            PaymentStatus = order.PaymentStatus,
+            PaymentNote = order.PaymentNote,
+            ShippingFee = order.ShippingFee,
+            GiftNote = order.GiftNote,
+            Note = order.Note,
+            SpecialShipDate = order.SpecialShipDate,
+            IsUrgent = order.IsUrgent,
+            Total = total,
+            MarkUpdated = markUpdated,
+            Lines =
+            [
+                new TrackedOrderLineRequest(
+                    web.LineId,
+                    inCatalogue ? web.ProductId : null,
+                    1,
+                    1000m,
+                    letters,
+                    null,
+                    false
+                ),
+            ],
+        };
     }
 
     /// <summary>
@@ -151,7 +153,9 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task IkasCustomerTheRulesWouldRefuse_PassesUntouched_AndIsKeptAsIs()
     {
-        var web = await ImportedAsync(customer: new OrderCustomer("John Smith", "", "London", "Westminster", "1 High St"));
+        var web = await ImportedAsync(
+            customer: new OrderCustomer("John Smith", "", "London", "Westminster", "1 High St")
+        );
         var form = await FormAsync(web, "A") with { IsUrgent = true };
         await using (var check = fixture.CreateContext(web.Shop))
         {
@@ -256,6 +260,50 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         Assert.Equal("L1", line.ExternalLineId);
         Assert.Null(line.CatalogProductId);
         Assert.Equal("B", line.Personalization);
+    }
+
+    /// <summary>
+    /// A piece the catalogue never knew has no list to pick from, so it takes no new choice: a figure the form sends, a
+    /// second length under the option that holds one, the held length sent twice — none is stored. What it holds stays,
+    /// the web shop's gift-wrap option (no column's) too.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceTheCatalogueNeverKnew_TakesNoChoiceItDoesNotHold()
+    {
+        LineChoice length = new(LineField.Size, "Zincir Uzunluğu", "50 cm");
+        LineChoice wrap = new(LineField.Ignored, "Hediye Paketi", "Kutulu");
+        var web = await ImportedAsync(inCatalogue: false, choices: [length, wrap]);
+        var form = await FormAsync(web, "A", inCatalogue: false);
+        var sent = form with
+        {
+            Lines =
+            [
+                form.Lines[0] with
+                {
+                    Choices =
+                    [
+                        new(LineField.Size, "Zincir Uzunluğu", "50 cm"),
+                        new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
+                        new(LineField.Figure, "1. CHARM", "KALP"),
+                        new(LineField.Size, "Zincir Uzunluğu", "50  cm"),
+                    ],
+                },
+            ],
+        };
+
+        await using (var write = fixture.CreateContext(web.Shop))
+        {
+            var edited = await new UpdateTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(sent, CancellationToken.None);
+            Assert.True(edited.IsSuccess);
+        }
+
+        await using var read = fixture.CreateContext(web.Shop);
+        var line = await read.TrackedOrders.Where(o => o.Id == web.OrderId).SelectMany(o => o.Lines).SingleAsync();
+        Assert.Equal([length, wrap], line.ChoicesInOrder());
     }
 
     /// <summary>

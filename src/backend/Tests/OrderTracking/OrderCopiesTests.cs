@@ -118,23 +118,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                 District = "Avcılar",
                 AddressLine = "Merkez mah.",
                 Note = "Kilidi kırık",
-                Lines =
-                [
-                    new TrackedOrderLineRequest(
-                        null,
-                        productId,
-                        1,
-                        0m,
-                        "Ü A",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        false
-                    ),
-                ],
+                Lines = [new TrackedOrderLineRequest(null, productId, 1, 0m, "Ü A", null, false)],
             };
 
         await using (var write = fixture.CreateContext(shop))
@@ -317,7 +301,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             db.OrderCatalogProducts.Add(product);
             await db.SaveChangesAsync();
 
-            LineOption[] charm = [new() { Name = "1. CHARM", Value = "Nazar" }];
+            LineChoice[] charm = [new(LineField.Ignored, "1. CHARM", "Nazar")];
             var source = TrackedOrder.Import(
                 901,
                 new ChannelOrder(
@@ -333,9 +317,8 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                             null,
                             1,
                             1000m,
-                            new LineAttributes("A Y"),
-                            ExternalLineId: "l-1",
-                            ExtraOptions: charm
+                            new LineAttributes("A Y", charm),
+                            ExternalLineId: "l-1"
                         ),
                         new OrderLineDraft(
                             null,
@@ -344,9 +327,8 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                             null,
                             1,
                             800m,
-                            new LineAttributes("M"),
-                            ExternalLineId: "l-2",
-                            ExtraOptions: charm
+                            new LineAttributes("M", charm),
+                            ExternalLineId: "l-2"
                         ),
                     ],
                     60m,
@@ -405,11 +387,6 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                             l.UnitPrice,
                             l.Personalization,
                             null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
                             false
                         )),
                     ],
@@ -427,7 +404,10 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             .ToListAsync();
         Assert.Equal(["Harf Kolye", "Eski Bileklik"], pieces.Select(l => l.ProductName));
         Assert.All(pieces, l => Assert.Equal(2, l.Quantity));
-        Assert.All(pieces, l => Assert.Equal("Nazar", Assert.Single(l.ExtraOptions).Value));
+        Assert.All(
+            pieces,
+            l => Assert.Equal("Nazar", Assert.Single(l.Choices, c => c.Field == LineField.Ignored).Value)
+        );
         Assert.Equal("p-gone", pieces[1].ExternalProductId);
     }
 
@@ -451,10 +431,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                 City = "İstanbul",
                 District = "Avcılar",
                 AddressLine = "Merkez mah.",
-                Lines =
-                [
-                    new TrackedOrderLineRequest(null, null, 1, 0m, null, null, null, null, null, null, null, false),
-                ],
+                Lines = [new TrackedOrderLineRequest(null, null, 1, 0m, null, null, false)],
             },
             CancellationToken.None
         );

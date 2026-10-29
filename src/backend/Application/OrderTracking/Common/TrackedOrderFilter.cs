@@ -5,8 +5,9 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>What the order list is narrowed by — the list's and the Excel's, the same filter.</summary>
 /// <remarks>
-/// The kind, group, stock-or-drawing, product and stage all describe one piece: an order is shown when one of its pieces
-/// answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock Bileklik.
+/// The kind, group, stock-or-drawing, product, chain, size, figure and stage all describe one piece: an order is shown
+/// when one of its pieces answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock Bileklik, and
+/// "Aile Kolyesi in 60 cm" is not an Aile Kolyesi beside another necklace in 60 cm.
 /// </remarks>
 public interface ITrackedOrderFilter
 {
@@ -28,6 +29,20 @@ public interface ITrackedOrderFilter
 
     /// <summary>Orders with a piece of this catalogue product.</summary>
     int? ProductId { get; }
+
+    /// <summary>
+    /// Orders with a piece of this chain type — one of the web shop's values, matched whatever its spacing and case.
+    /// </summary>
+    string? ChainType { get; }
+
+    /// <summary>Orders with a piece of this chain length or ring size, matched whatever its spacing and case.</summary>
+    string? Size { get; }
+
+    /// <summary>
+    /// Orders with a piece carrying this figure, as its first charm or its second alike, matched whatever its spacing and
+    /// case.
+    /// </summary>
+    string? Figure { get; }
 
     /// <summary>Orders with a piece at this production stage.</summary>
     int? StageId { get; }
@@ -178,8 +193,18 @@ internal static class TrackedOrderFilterExtensions
         || filter.ProductGroupId is not null
         || filter.Fulfilment is not null
         || filter.ProductId is not null
+        || ChoiceValue(filter.ChainType) is not null
+        || ChoiceValue(filter.Size) is not null
+        || ChoiceValue(filter.Figure) is not null
         || filter.StageId is not null
         || filter.WithoutStage == true;
+
+    /// <summary>
+    /// A value the shop typed for a chain, size or figure in the one spelling a piece stores it in
+    /// (<see cref="OrderText.Choice"/>): "60  cm" finds the pieces holding "60 cm". Its case is left alone, since the
+    /// column's collation ignores it: "kalp" finds "KALP". A blank one is no choice, as a blank box is everywhere else.
+    /// </summary>
+    private static string? ChoiceValue(string? value) => OrderText.Choice(value, TrackedOrderLine.AttributeMaxLength);
 
     /// <summary>
     /// A piece answering every piece filter at once. Each test stands aside when its filter is not set: the parameters
@@ -195,6 +220,9 @@ internal static class TrackedOrderFilterExtensions
         var groupId = filter.ProductGroupId;
         var fulfilment = filter.Fulfilment;
         var productId = filter.ProductId;
+        var chainType = ChoiceValue(filter.ChainType);
+        var size = ChoiceValue(filter.Size);
+        var figure = ChoiceValue(filter.Figure);
         var stageId = filter.StageId;
         var withoutStage = filter.WithoutStage == true;
 
@@ -206,6 +234,9 @@ internal static class TrackedOrderFilterExtensions
             )
             && (fulfilment == null || catalog.Any(p => p.Id == l.CatalogProductId && p.Fulfilment == fulfilment))
             && (productId == null || l.CatalogProductId == productId)
+            && (chainType == null || l.Choices.Any(c => c.Field == LineField.ChainType && c.Value == chainType))
+            && (size == null || l.Choices.Any(c => c.Field == LineField.Size && c.Value == size))
+            && (figure == null || l.Choices.Any(c => c.Field == LineField.Figure && c.Value == figure))
             && (stageId == null || l.ProductionStageId == stageId)
             && (!withoutStage || l.ProductionStageId == null);
     }

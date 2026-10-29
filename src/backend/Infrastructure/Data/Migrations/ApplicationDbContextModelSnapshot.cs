@@ -3130,14 +3130,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CatalogProductId")
                         .HasColumnType("int");
 
-                    b.Property<string>("ChainType")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("DesignTemplate")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<string>("ExternalLineId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -3145,10 +3137,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<string>("ExternalProductId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("Figure")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("FontByImage")
                         .HasColumnType("bit");
@@ -3160,10 +3148,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<string>("Personalization")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("Plating")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("ProductName")
                         .IsRequired()
@@ -3182,16 +3166,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(500)")
                         .UseCollation("Latin1_General_100_BIN2");
 
-                    b.Property<string>("Size")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<DateTimeOffset?>("StageSetAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<string>("StoneStyle")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
 
                     b.Property<int>("TrackedOrderId")
                         .HasColumnType("int");
@@ -3200,32 +3179,59 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "ExtraOptions", "KuyumSmart.Domain.OrderTracking.TrackedOrderLine.ExtraOptions#LineOption", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("Name")
-                                .IsRequired();
-
-                            b1.Property<string>("Value")
-                                .IsRequired();
-
-                            b1
-                                .ToJson("ExtraOptions")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
                     b.HasKey("Id");
 
                     b.HasIndex("CatalogProductId");
 
                     b.HasIndex("ProductionStageId");
 
-                    b.HasIndex("TrackedOrderId");
+                    b.HasIndex("TenantId", "TrackedOrderId");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TrackedOrderId"), new[] { "ProductName" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "TrackedOrderId"), new[] { "ProductName" });
 
                     b.ToTable("TrackedOrderLines", (string)null);
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderLineChoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Field")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Option")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrackedOrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TrackedOrderLineId");
+
+                    b.HasIndex("Field", "Value", "TenantId")
+                        .HasDatabaseName("IX_TrackedOrderLineChoices_Field_Value_TenantId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Field", "Value", "TenantId"), new[] { "TrackedOrderLineId" });
+
+                    b.ToTable("TrackedOrderLineChoices", (string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.VariantFieldMapping", b =>
@@ -6213,7 +6219,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrder", null)
                         .WithMany("Lines")
-                        .HasForeignKey("TrackedOrderId")
+                        .HasForeignKey("TenantId", "TrackedOrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderLineChoice", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrderLine", null)
+                        .WithMany("Choices")
+                        .HasForeignKey("TenantId", "TrackedOrderLineId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6755,6 +6772,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Events");
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderLine", b =>
+                {
+                    b.Navigation("Choices");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Category", b =>

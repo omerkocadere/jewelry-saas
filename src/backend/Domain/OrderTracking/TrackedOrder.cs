@@ -856,13 +856,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
                                 l.Quantity,
                                 Money(l.UnitPrice),
                                 l.Personalization,
-                                l.Figure,
-                                l.ChainType,
-                                l.Size,
-                                l.Plating,
-                                l.StoneStyle,
-                                l.DesignTemplate,
-                                string.Join(',', l.ExtraOptions.Select(o => $"{o.Name}={o.Value}"))
+                                // Sorted, not by place: the same choices sent in another order are no change.
+                                string.Join(
+                                    ',',
+                                    l.Choices.OrderBy(c => c.Field)
+                                        .ThenBy(c => c.Option, StringComparer.Ordinal)
+                                        .ThenBy(c => c.Value, StringComparer.Ordinal)
+                                        .Select(c => $"{(int)c.Field}:{c.Option}={c.Value}")
+                                )
                             )
                         )
                 )

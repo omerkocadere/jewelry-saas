@@ -6,6 +6,22 @@ public sealed record CatalogVariant
     public required string Name { get; init; }
 
     public required IReadOnlyList<string> Values { get; init; }
+
+    /// <summary>
+    /// The variant with each value in the one spelling a piece stores (<see cref="OrderText.Choice"/>): a blank value is
+    /// none, and two that spell the same are one — ikas's "BÜYÜK  KALP" beside "BÜYÜK KALP".
+    /// </summary>
+    public CatalogVariant Spelt() =>
+        this with
+        {
+            Values =
+            [
+                .. Values
+                    .Select(value => OrderText.Choice(value, TrackedOrderLine.AttributeMaxLength))
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal),
+            ],
+        };
 }
 
 /// <summary>A product of the web shop as the panel knows it — what an order picks from, with its picture.</summary>
@@ -71,7 +87,8 @@ public sealed class OrderCatalogProduct : BaseAuditableEntity<int>, ITenantEntit
             ? null
             : OrderText.Fit(personalizationPrompt.Trim(), PromptMaxLength);
         IsActive = isActive;
-        Variants = [.. variants];
+        // Each value in the one spelling a piece stores, so the form offers what the check accepts.
+        Variants = [.. variants.Select(v => v.Spelt())];
         RefreshSearchKey();
     }
 

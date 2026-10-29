@@ -6,9 +6,10 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +17,7 @@ import type {
   CatalogFulfilment,
   ExportTrackedOrdersParams,
   GetTrackedOrdersParams,
+  LineField,
   OrderChannel,
   OrderKind,
   OrderPaymentMethod,
@@ -28,6 +30,7 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
 import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
@@ -72,7 +75,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
-import { listedOptions } from '../note-choices';
+import { keptOptions, listedOptions, listedSpelling } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   FULFILMENTS,
@@ -112,6 +115,10 @@ interface Filters {
   productGroupId: number | null;
   fulfilment: CatalogFulfilment | null;
   productId: number | null;
+  /** The piece's chain type, length or ring size, and a figure — the web shop's values, in any spacing or case. */
+  chainType: string | null;
+  size: string | null;
+  figure: string | null;
   /** A stage's id, or 0 for "no stage given yet". */
   stageId: number | null;
   /** True or nothing: an unset switch is no filter, and the badge must not count it. */
@@ -267,6 +274,29 @@ export class OrderList {
   protected readonly paymentNoteOptions = computed(() =>
     listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
   );
+  /** The product the list is narrowed to — its own signal, so the rest of the draft changing does not change it. */
+  private readonly pickedProductId = computed(() => this.draft().productId);
+
+  /**
+   * The chain, size and figure filters' values: the web shop's own, the picked product's alone when one is picked.
+   * Asked again when the product changes, and only then: a resource asks again for every new params object, and a
+   * letter typed in the search box would otherwise empty the three boxes while the same lists came again.
+   * Suppressed: a list that did not come is three empty boxes, not a failure of the list.
+   */
+  private readonly lineChoicesResource = rxResource({
+    params: () => ({ ProductId: this.pickedProductId() ?? undefined }),
+    stream: ({ params }) => this.api.getOrderLineChoices(params, suppressErrors()),
+  });
+  private readonly lineChoices = valueOr(this.lineChoicesResource, null);
+  protected readonly chainTypeOptions = computed(() =>
+    keptOptions(this.lineChoices()?.chainTypes ?? [], this.draft().chainType),
+  );
+  protected readonly sizeOptions = computed(() =>
+    keptOptions(this.lineChoices()?.sizes ?? [], this.draft().size),
+  );
+  protected readonly figureOptions = computed(() =>
+    keptOptions(this.lineChoices()?.figures ?? [], this.draft().figure),
+  );
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
@@ -317,6 +347,9 @@ export class OrderList {
       productGroupId: null,
       fulfilment: null,
       productId: null,
+      chainType: null,
+      size: null,
+      figure: null,
       stageId: null,
       urgentOnly: null,
       callBackDue: null,
@@ -423,6 +456,24 @@ export class OrderList {
         order: this.linkedOrder(),
       };
       void this.router.navigate([], { queryParams, replaceUrl: true });
+    });
+
+    // A chain, size or figure typed into the address by hand ("?size=60%20%20cm", "?figure=kalp") finds the orders as it
+    // is. Once the lists come, the box takes the list's spelling of it, so it lists the value once and shows it picked.
+    // A value picked from a list is already spelt so; a value the list does not hold stays as typed.
+    effect(() => {
+      const lists = this.lineChoices();
+      if (!lists) return;
+      untracked(() =>
+        this.draft.update((draft) => {
+          const chainType = listedSpelling(lists.chainTypes, draft.chainType);
+          const size = listedSpelling(lists.sizes, draft.size);
+          const figure = listedSpelling(lists.figures, draft.figure);
+          return chainType === draft.chainType && size === draft.size && figure === draft.figure
+            ? draft
+            : { ...draft, chainType, size, figure };
+        }),
+      );
     });
 
     // A new or changed order: the list is asked again — from the top on a phone, where new orders are. An import
@@ -582,6 +633,9 @@ export class OrderList {
       ProductGroupId: f.productGroupId ?? undefined,
       Fulfilment: f.fulfilment ?? undefined,
       ProductId: f.productId ?? undefined,
+      ChainType: f.chainType ?? undefined,
+      Size: f.size ?? undefined,
+      Figure: f.figure ?? undefined,
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
@@ -626,6 +680,9 @@ export class OrderList {
       this.productFilter().picked()?.name ?? kind?.name,
       group?.name,
       f.fulfilment ? this.t(`orderTracking.fulfilment.${f.fulfilment}`) : undefined,
+      f.chainType,
+      f.size,
+      f.figure,
       stage,
     ].filter((part): part is string => !!part);
     const what = this.t(`orderTracking.list.searchNote.${scope}`);
@@ -777,12 +834,15 @@ export class OrderList {
       .filter((line) => line.length > 0);
   }
 
-  /** The line's chosen values in a row: figure, size, chain, plating — what the eye checks against the picture. */
+  /**
+   * The line's chosen values in a row: figure, size, chain, plating, stone — what the eye checks against the picture. A
+   * necklace with two charms shows both, in the order the piece holds them.
+   */
   protected attributesOf(line: TrackedOrderListItemDto['lines'][number] | undefined): string {
     return line
-      ? [line.figure, line.size, line.chainType, line.plating, line.stoneStyle]
-          .filter((value): value is string => !!value)
-          .join(' · ')
+      ? ROW_ATTRIBUTES.flatMap((field) =>
+          line.choices.filter((choice) => choice.field === field).map((choice) => choice.value),
+        ).join(' · ')
       : '';
   }
 
@@ -813,6 +873,9 @@ export class OrderList {
         productGroupId: id('group'),
         fulfilment: (query.get('fulfilment') as CatalogFulfilment | null) ?? null,
         productId: id('product'),
+        chainType: query.get('chain'),
+        size: query.get('size'),
+        figure: query.get('figure'),
         // 0 is "no stage given yet", not a record.
         stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
@@ -846,6 +909,9 @@ export class OrderList {
       group: f.productGroupId ?? null,
       fulfilment: f.fulfilment ?? null,
       product: f.productId ?? null,
+      chain: f.chainType ?? null,
+      size: f.size ?? null,
+      figure: f.figure ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
       callback: f.callBackDue ? 1 : null,
@@ -861,3 +927,12 @@ export class OrderList {
     };
   }
 }
+
+/** The columns a row's piece line shows, in the order the eye checks them against the picture. */
+const ROW_ATTRIBUTES = [
+  'Figure',
+  'Size',
+  'ChainType',
+  'Plating',
+  'StoneStyle',
+] as const satisfies readonly LineField[];

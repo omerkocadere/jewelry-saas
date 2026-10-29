@@ -28,6 +28,9 @@ export type GetTrackedOrdersParams = {
   ProductGroupId?: number;
   Fulfilment?: CatalogFulfilment;
   ProductId?: number;
+  ChainType?: string;
+  Size?: string;
+  Figure?: string;
   SearchIn?: OrderSearchScope;
   StageId?: number;
   WithoutStage?: boolean;

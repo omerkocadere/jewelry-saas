@@ -99,6 +99,63 @@ public class OrderChangesTests(SqlServerFixture fixture)
         Assert.Equal([id], Assert.Single(bus.Published).Change.OrderIds);
     }
 
+    // The owner filed a variant type anew and the sync read the same version again: only the piece's choices change —
+    // no row of the piece's own, no history step — and the open pages still hear of it.
+    [RequiresDockerFact]
+    public async Task APiecesChoicesAlone_SayItsOrderChanged()
+    {
+        var shop = FakeCurrentUser.AShop();
+        int id;
+        await using (var seed = fixture.CreateContext(shop))
+        {
+            var order = TrackedOrder.Import(1, Web(lengthFiledAs: LineField.Ignored), Now);
+            seed.TrackedOrders.Add(order);
+            await seed.SaveChangesAsync();
+            id = order.Id;
+        }
+        var bus = new Bus();
+
+        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        {
+            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
+            Assert.True(order.ApplyChannel(Web(lengthFiledAs: LineField.Size), Now));
+            Assert.Equal(EntityState.Unchanged, db.Entry(order.Lines.Single()).State);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal([id], Assert.Single(bus.Published).Change.OrderIds);
+    }
+
+    private static ChannelOrder Web(LineField lengthFiledAs) =>
+        new(
+            "ikas-1",
+            "4410",
+            Now.AddDays(-1),
+            new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+            [
+                new OrderLineDraft(
+                    null,
+                    "p-1",
+                    "Aile Kolyesi",
+                    null,
+                    1,
+                    1000m,
+                    new LineAttributes("A", [new(lengthFiledAs, "Zincir Uzunluğu", "60 cm")]),
+                    ExternalLineId: "l-1"
+                ),
+            ],
+            0m,
+            1000m,
+            OrderPaymentMethod.CreditCard,
+            null,
+            null,
+            1,
+            TrackedOrderStatus.Open,
+            new OrderShipment(null, null, null, null, null),
+            null,
+            Now.AddDays(-1)
+        );
+
     // A new order rings as an arrival; said again as a change, every open page would ask for the list twice.
     [RequiresDockerFact]
     public async Task ANewOrder_IsNoChange()

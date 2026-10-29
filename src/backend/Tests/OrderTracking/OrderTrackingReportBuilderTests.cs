@@ -19,10 +19,10 @@ public class OrderTrackingReportBuilderTests
         int quantity = 1,
         int? productId = 1,
         string name = "Harf Kolye",
-        string? plating = null,
+        string[]? platings = null,
         int? stageId = null,
         DateTimeOffset? stageSetAt = null
-    ) => new(productId, name, null, quantity, total, plating, stageId, stageSetAt);
+    ) => new(productId, name, null, quantity, total, platings ?? [], stageId, stageSetAt);
 
     private static int _nextId;
 
@@ -578,7 +578,10 @@ public class OrderTrackingReportBuilderTests
     [Fact]
     public void AProductInTwoGroups_CountsInBoth()
     {
-        var report = BuildWithCatalog(Order(lines: [Line(quantity: 2, productId: 1)]), Order(lines: [Line(productId: 2)]));
+        var report = BuildWithCatalog(
+            Order(lines: [Line(quantity: 2, productId: 1)]),
+            Order(lines: [Line(productId: 2)])
+        );
 
         Assert.Equal(
             [new ReportShareDto("Aile", 2), new ReportShareDto("Harf", 2), new ReportShareDto(null, 1)],
@@ -592,11 +595,33 @@ public class OrderTrackingReportBuilderTests
     public void Plating_CountsPieces_TheUnsetIncluded()
     {
         var report = BuildWithCatalog(
-            Order(lines: [Line(quantity: 2, plating: "GOLD"), Line(plating: null)]),
-            Order(status: TrackedOrderStatus.Cancelled, lines: [Line(plating: "GOLD")])
+            Order(lines: [Line(quantity: 2, platings: ["GOLD"]), Line()]),
+            Order(status: TrackedOrderStatus.Cancelled, lines: [Line(platings: ["GOLD"])])
         );
 
         Assert.Equal([new ReportShareDto("GOLD", 2), new ReportShareDto(null, 1)], report.Plating);
+    }
+
+    /// <summary>GOLD on the chain and GOLD on the charm is one plating of the piece: counted once, not per option.</summary>
+    [Fact]
+    public void ThePlatingTwoOptionsShare_CountsThePieceOnce()
+    {
+        var report = BuildWithCatalog(Order(lines: [Line(quantity: 2, platings: ["GOLD", "GOLD", "ROSE"])]));
+
+        Assert.Equal([new ReportShareDto("GOLD", 2), new ReportShareDto("ROSE", 2)], report.Plating);
+    }
+
+    [Fact]
+    public void APieceWithTwoPlatings_CountsUnderBoth_AndOneWithNoneUnderTheUnset()
+    {
+        var report = BuildWithCatalog(
+            Order(lines: [Line(quantity: 2, platings: ["GOLD", "ROSE"]), Line(platings: ["ROSE"]), Line()])
+        );
+
+        Assert.Equal(
+            [new ReportShareDto("ROSE", 3), new ReportShareDto("GOLD", 2), new ReportShareDto(null, 1)],
+            report.Plating
+        );
     }
 
     // ===== Customers and places =====
@@ -611,16 +636,18 @@ public class OrderTrackingReportBuilderTests
             Order(city: "İzmir", total: 300m)
         );
 
-        Assert.Equal(
-            [new ReportCityDto("Ankara", 2, 1000m), new ReportCityDto("İzmir", 1, 300m)],
-            report.Cities
-        );
+        Assert.Equal([new ReportCityDto("Ankara", 2, 1000m), new ReportCityDto("İzmir", 1, 300m)], report.Cities);
     }
 
     [Fact]
     public void NewAndReturning_FollowTheCustomersOrderCount()
     {
-        var report = Build(Last30(), Order(customerOrderCount: 1), Order(customerOrderCount: 3), Order(customerOrderCount: 2));
+        var report = Build(
+            Last30(),
+            Order(customerOrderCount: 1),
+            Order(customerOrderCount: 3),
+            Order(customerOrderCount: 2)
+        );
 
         Assert.Equal(1, report.Customers.NewOrders);
         Assert.Equal(2, report.Customers.ReturningOrders);
@@ -632,18 +659,16 @@ public class OrderTrackingReportBuilderTests
         var orders = Enumerable
             .Range(1, 12)
             .Select(i => Order(customerKey: $"k{i}", customerName: $"Müşteri {i}"))
-            .Concat(
-                [
-                    Order(customerKey: "k5", customerName: "eski ad", orderedAt: NoonOn(Today.AddDays(-2))),
-                    Order(
-                        customerKey: "k5",
-                        customerName: "Ayşe Yılmaz",
-                        channel: OrderChannel.WhatsApp,
-                        customerId: 9,
-                        orderedAt: new DateTimeOffset(2026, 10, 26, 15, 0, 0, TimeSpan.Zero)
-                    ),
-                ]
-            )
+            .Concat([
+                Order(customerKey: "k5", customerName: "eski ad", orderedAt: NoonOn(Today.AddDays(-2))),
+                Order(
+                    customerKey: "k5",
+                    customerName: "Ayşe Yılmaz",
+                    channel: OrderChannel.WhatsApp,
+                    customerId: 9,
+                    orderedAt: new DateTimeOffset(2026, 10, 26, 15, 0, 0, TimeSpan.Zero)
+                ),
+            ])
             .ToArray();
 
         var report = Build(Last30(), orders);

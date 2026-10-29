@@ -219,6 +219,9 @@ public sealed class OrderTrackingSync(
             .TrackedOrders.IgnoreQueryFilters([QueryFilters.Tenant])
             .Include(o => o.Lines)
             .Where(o => o.TenantId == tenantId && o.ExternalOrderId != null && ids.Contains(o.ExternalOrderId))
+            // Every order of ikas's answer at once, tens to hundreds: one query would repeat each order's wide row for
+            // every choice of every piece, so the orders, the pieces and the choices are read apart.
+            .AsSplitQuery()
             .ToDictionaryAsync(o => o.ExternalOrderId!, cancellationToken);
 
         var now = timeProvider.GetUtcNow();

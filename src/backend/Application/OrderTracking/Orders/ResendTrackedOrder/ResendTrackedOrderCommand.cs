@@ -21,6 +21,8 @@ internal sealed class ResendTrackedOrderCommandHandler(
     {
         var source = await context
             .TrackedOrders.Include(o => o.Lines)
+            // One order, its pieces and their choices: a handful of rows, read in one round trip as one consistent state.
+            .AsSingleQuery()
             .FirstOrDefaultAsync(o => o.Id == request.SourceId, cancellationToken);
         if (source is null)
             return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);

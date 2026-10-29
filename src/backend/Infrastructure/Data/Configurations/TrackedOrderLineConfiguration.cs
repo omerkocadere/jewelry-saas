@@ -15,12 +15,6 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(l => l.ImageId).HasMaxLength(TrackedOrder.ExternalIdMaxLength);
         builder.Property(l => l.UnitPrice).HasPrecision(18, 2);
         builder.Property(l => l.Personalization).HasMaxLength(TrackedOrderLine.PersonalizationMaxLength);
-        builder.Property(l => l.Figure).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
-        builder.Property(l => l.ChainType).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
-        builder.Property(l => l.Size).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
-        builder.Property(l => l.Plating).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
-        builder.Property(l => l.StoneStyle).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
-        builder.Property(l => l.DesignTemplate).HasMaxLength(TrackedOrderLine.AttributeMaxLength);
         // Folded before it is stored and compared exactly, as the order's own key is (TrackedOrderConfiguration).
         builder
             .Property(l => l.SearchKey)
@@ -28,11 +22,22 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
 
-        // An order's pieces, with the name the duplicate rule matches them by (OrderDuplicates.Pairs): no key lookup.
-        builder.HasIndex(l => l.TrackedOrderId).IncludeProperties(l => l.ProductName);
+        // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule matches
+        // them by (OrderDuplicates.Pairs): every join to the pieces names the shop as well as the order, so an index on
+        // the order alone is never the one read, and without the name the rule looked up every piece's row for it.
+        builder.HasIndex(l => new { l.TenantId, l.TrackedOrderId }).IncludeProperties(l => l.ProductName);
 
-        // Options nobody filters on: one JSON column rather than a child table.
-        builder.ComplexCollection(l => l.ExtraOptions, options => options.ToJson());
+        // A choice carries its piece's shop, held to it by the pair as the piece is to its order.
+        builder.HasAlternateKey(l => new { l.TenantId, l.Id });
+        builder
+            .HasMany(l => l.Choices)
+            .WithOne()
+            .HasForeignKey(c => new { c.TenantId, c.TrackedOrderLineId })
+            .HasPrincipalKey(l => new { l.TenantId, l.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        // A piece is read with its choices wherever it is read: they are what it is made as, and a save compares them
+        // (TrackedOrderLine.Apply) — a piece loaded without them would take every choice again as new.
+        builder.Navigation(l => l.Choices).AutoInclude();
 
         // A product dropped from the catalogue never takes an order's lines with it — but the catalogue never deletes.
         builder
