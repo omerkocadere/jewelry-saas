@@ -46,12 +46,14 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
 /// <para><b>Whose shop.</b> A turn runs in the shop's own scope, opened by the job: the tenant filter narrows every
-/// read to the shop, and the save stamps every new row with it. The shop is named only where it is more than a
-/// filter — a secret sealed for it, its owner's notice, the log. Only the list of shops (<see cref="ShopsAsync"/>)
-/// reads across shops, in the platform's scope. A shop whose plan has no online orders, or whose subscription does not let it act,
-/// has nothing new invoiced — the middleware that checks a request never sees this run — but what it already sent
-/// PayFlex is still asked after and recorded: those invoices exist, whatever became of its plan. A deleted shop has no
-/// turn at all; its settings went with it.</para>
+/// read to the shop, and the save stamps every new row with it. The shop is still named where a call needs it: its
+/// settings, read through the door the platform admin shares (<see cref="InvoicingSettingsService"/>), where the name
+/// has to match the filter's shop; a secret sealed for it; the invoice claimed for one of its orders; its owner's
+/// notice; the log. Only the list of shops (<see cref="ShopsAsync"/>) reads across shops, in the platform's scope. A
+/// shop whose plan has no online orders, or whose subscription does not let it act, has nothing new invoiced — the
+/// middleware that checks a request never sees this run — but what it already sent PayFlex is still asked after and
+/// recorded: those invoices exist, whatever became of its plan. A deleted shop has no turn at all; its settings went
+/// with it.</para>
 /// <para><b>Closures are every shop's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
 /// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
 /// the plan — and nothing it meets ends the turn but an ikas connection that does not work, which stops the shop as the
