@@ -10,7 +10,8 @@ public sealed class GetUserProfileQueryHandler(
     ICurrentUser currentUser,
     IApplicationDbContext dbContext,
     IUserManager userManager,
-    ISubscriptionStatusService subscriptionStatus
+    ISubscriptionStatusService subscriptionStatus,
+    IIdentityDirectory directory
 ) : IQueryHandler<GetUserProfileQuery, UserProfileDto>
 {
     public async Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
@@ -36,19 +37,12 @@ public sealed class GetUserProfileQueryHandler(
         // Roles come from UserManager — can change without re-login (not in DB projection)
         var roles = await userManager.GetRolesAsync(userId);
 
-        // Resolve impersonator's display name when this is an impersonated session.
-        // IgnoreQueryFilters(["TenantFilter"]): during impersonation the tenant context is that of
-        // the impersonated user, so the TenantFilter would exclude the SuperAdmin (TenantId = null).
-        // Only TenantFilter needs bypassing — the SuperAdmin is always active (not soft-deleted).
-        // EF Core 10 named-filter syntax: selectively disables only the TenantFilter.
+        // Resolve impersonator's display name when this is an impersonated session. The request is the
+        // impersonated shop's, and the SuperAdmin is no row of it: the directory reads the platform account.
         string? impersonatorName = null;
         if (currentUser.ImpersonatorId is { } impersonatorId)
         {
-            impersonatorName = await dbContext
-                .Users.IgnoreQueryFilters([QueryFilters.Tenant])
-                .Where(u => u.Id == impersonatorId && u.TenantId == null)
-                .Select(u => (u.FirstName + " " + u.LastName).Trim())
-                .FirstOrDefaultAsync(cancellationToken);
+            impersonatorName = await directory.GetPlatformUserDisplayNameAsync(impersonatorId, cancellationToken);
         }
 
         return Result.Success(

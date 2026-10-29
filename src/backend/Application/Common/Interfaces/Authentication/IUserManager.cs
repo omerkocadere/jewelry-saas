@@ -7,11 +7,6 @@ namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 public interface IUserManager
 {
     /// <summary>
-    /// Find user by email address.
-    /// </summary>
-    Task<IUser?> FindByEmailAsync(string email);
-
-    /// <summary>
     /// Find user by ID.
     /// </summary>
     Task<IUser?> FindByIdAsync(int userId);
@@ -144,15 +139,4 @@ public interface IUserManager
     /// Used by Update and Delete commands to enforce the last-admin protection rule.
     /// </summary>
     Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Returns true if the email address is already registered (including soft-deleted accounts).
-    /// Soft-deleted users' email addresses remain reserved to prevent re-registration.
-    /// Pass excludeUserId to allow the current user to keep their own email during updates.
-    /// </summary>
-    Task<bool> IsEmailTakenAsync(
-        string email,
-        int? excludeUserId = null,
-        CancellationToken cancellationToken = default
-    );
 }

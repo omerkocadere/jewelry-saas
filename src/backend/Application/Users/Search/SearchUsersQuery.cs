@@ -9,15 +9,14 @@ namespace KuyumSmart.Application.Users.Search;
 public record UserSearchDto(int Id, string FullName, bool IsDeleted);
 
 /// <summary>
-/// Returns up to 20 users in the current tenant matching the search term.
-/// Used by the product-list "filter by seller" autocomplete.
+/// Returns up to 20 users matching the search term: every shop's for the platform, the shop's own for a shop.
+/// Used by the SuperAdmin's "filter by seller" autocomplete, the only caller (the endpoint is SuperAdmin-only).
 /// </summary>
 /// <remarks>
-/// Tenant scoping is handled by the global EF query filter in <c>QueryFilterConventions</c>,
-/// which applies to both <see cref="ITenantEntity"/> and <see cref="IMayBelongToTenant"/> entities.
-/// <c>ApplicationUser</c> implements <c>IMayBelongToTenant</c> and is therefore auto-scoped.
-/// SuperAdmins (<c>TenantId == null</c>) satisfy the <c>CurrentTenantId == null</c> branch of
-/// the filter and receive users across all tenants.
+/// <para>
+/// <b>Whose users.</b> A shop's request reads its own shop's accounts through the tenant filter. The platform's reads
+/// every shop's, and says so with <c>AcrossShops()</c>: its own filter would show it the platform accounts alone.
+/// </para>
 /// <para>
 /// <b>Why no caching (unlike <see cref="SearchTenantsQuery"/>):</b>
 /// Caching is appropriate for <c>SearchTenantsQuery</c> because the tenant list is small,
@@ -39,8 +38,9 @@ internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext)
         var term = request.Term?.Trim();
         var hasTerm = !string.IsNullOrWhiteSpace(term);
 
-        var query = dbContext
-            .Users.WithDeleted()
+        var accounts = dbContext.DataScope.IsPlatform ? dbContext.Users.AcrossShops() : dbContext.Users;
+        var query = accounts
+            .WithDeleted()
             .WhereIf(hasTerm, u => u.FirstName.Contains(term!) || u.LastName.Contains(term!))
             // Deleted last, and not for looks: Take(MaxResults) over an unordered mix would let
             // leavers crowd live staff out of the suggestions, which is the opposite of the point.

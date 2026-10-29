@@ -27,8 +27,8 @@ public interface IUserAuthService
     );
 
     /// <summary>
-    /// Signs in an existing user by ID.
-    /// Used to restore the original SuperAdmin session when exiting impersonation.
+    /// Signs a platform account (one with no shop) back in by id: the SuperAdmin an impersonation ends with.
+    /// Any other id fails as <c>ImpersonationErrors.UserNotFound</c>.
     /// </summary>
     Task<Result> SignInWithIdAsync(int userId, bool isPersistent, CancellationToken cancellationToken = default);
 }

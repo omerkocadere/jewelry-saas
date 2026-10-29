@@ -16,10 +16,31 @@ public static class TenancyQueryExtensions
     public static IQueryable<T> AcrossShops<T>(this DbSet<T> set)
         where T : class
     {
+        RequirePlatform(set);
+        return set.IgnoreQueryFilters([QueryFilters.Tenant]);
+    }
+
+    /// <summary>
+    /// Every shop's accounts: <see cref="AcrossShops{T}(DbSet{T})"/> for <c>IApplicationDbContext.Users</c>, the set
+    /// Application is handed by the interface its accounts implement rather than as a set.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The context's data scope is not <c>Platform</c>, or <paramref name="users"/> is a query over the accounts
+    /// rather than the set, which cannot say whose context it belongs to.
+    /// </exception>
+    public static IQueryable<IUser> AcrossShops(this IQueryable<IUser> users)
+    {
+        if (users is not IInfrastructure<IServiceProvider> set)
+            throw new InvalidOperationException("A cross-shop read starts from the set itself, not a query over it");
+
+        RequirePlatform(set);
+        return users.IgnoreQueryFilters([QueryFilters.Tenant]);
+    }
+
+    private static void RequirePlatform(IInfrastructure<IServiceProvider> set)
+    {
         var context = set.GetService<ICurrentDbContext>().Context as IApplicationDbContext;
         if (context?.DataScope.IsPlatform != true)
             throw new InvalidOperationException("A cross-shop read needs the platform scope");
-
-        return set.IgnoreQueryFilters([QueryFilters.Tenant]);
     }
 }

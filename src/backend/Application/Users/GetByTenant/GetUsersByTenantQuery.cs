@@ -26,7 +26,8 @@ public sealed class GetUsersByTenantQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        int tenantId = 0;
+        int tenantId;
+        IQueryable<IUser> accounts;
 
         if (currentUser.IsSuperAdmin)
         {
@@ -37,11 +38,15 @@ public sealed class GetUsersByTenantQueryHandler(
 
             if (!tenantExists)
                 return Result.Failure<List<UserProfileDto>>(TenantErrors.NotFound);
+
+            // The platform reads the shop it names: across shops, narrowed to that one.
+            accounts = dbContext.Users.AcrossShops();
         }
         else if (currentUser.IsTenantAdmin || currentUser.IsStockOfficer)
         {
             // Non-SuperAdmin roles can only see users within their own tenant
             tenantId = currentUser.TenantId!.Value;
+            accounts = dbContext.Users;
         }
         else
         {
@@ -49,8 +54,9 @@ public sealed class GetUsersByTenantQueryHandler(
         }
 
         // Get users for tenant
-        var source = request.IncludeDeleted ? dbContext.Users.WithDeleted() : dbContext.Users;
-        var users = await source.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
+        if (request.IncludeDeleted)
+            accounts = accounts.WithDeleted();
+        var users = await accounts.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
 
         // Get roles for all users in single batch query (avoids N+1 problem)
         var userIds = users.Select(u => u.Id).ToList();

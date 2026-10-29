@@ -145,7 +145,7 @@ public class ModuleGateEndpointFilterTests
     [Fact]
     public void OnlyTheAccountAndPlatformGroups_BelongToNoModule()
     {
-        var groups = typeof(Users)
+        var groups = typeof(IEndpointGroup)
             .Assembly.GetExportedTypes()
             .Where(t => t is { IsAbstract: false, IsInterface: false } && t.IsAssignableTo(typeof(IEndpointGroup)))
             .ToDictionary(t => t.Name, EndpointGroupModules.Of);

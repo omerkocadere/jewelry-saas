@@ -35,8 +35,10 @@ public sealed class GetAllUsersQueryHandler(
         // Delete and Reset password. The "filter by user" pickers are the surface that needs deleted
         // accounts, and they go through GetUsersByTenantQuery(IncludeDeleted: true). UserProfileDto
         // still carries IsDeleted here — always false — so a "show deleted" toggle costs one WithDeleted().
+        // Every shop's accounts, and the platform's own: the SuperAdmin's request reads across shops.
         var query = dbContext
-            .Users.Include(u => u.Tenant)
+            .Users.AcrossShops()
+            .Include(u => u.Tenant)
             .WhereIf(request.FirstName, u => u.FirstName.Contains(request.FirstName!))
             .WhereIf(request.LastName, u => u.LastName.Contains(request.LastName!))
             .WhereIf(request.Email, u => u.NormalizedEmail!.Contains(request.Email!.ToUpperInvariant()))

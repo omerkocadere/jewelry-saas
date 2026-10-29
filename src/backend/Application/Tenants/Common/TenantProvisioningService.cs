@@ -34,6 +34,7 @@ public sealed record ProvisionedTenant(int TenantId, int UserId);
 /// </summary>
 public sealed class TenantProvisioningService(
     IUserManager userManager,
+    IIdentityDirectory directory,
     IApplicationDbContext dbContext,
     ILocalizer localizer,
     IOptions<SubscriptionOptions> subscriptionOptions,
@@ -54,8 +55,8 @@ public sealed class TenantProvisioningService(
     )
     {
         // Check before entering the transaction — avoids creating a Tenant unnecessarily.
-        // IsEmailTakenAsync covers soft-deleted accounts via IgnoreQueryFilters() internally.
-        if (await userManager.IsEmailTakenAsync(request.AdminEmail, cancellationToken: cancellationToken))
+        // Every shop's accounts count, deleted ones included.
+        if (await directory.IsEmailTakenAsync(request.AdminEmail, null, cancellationToken))
             return Result.Failure<ProvisionedTenant>(UserErrors.EmailAlreadyExists);
 
         // All work here is DB-only, so a transient-failure replay (handled by the execution strategy inside

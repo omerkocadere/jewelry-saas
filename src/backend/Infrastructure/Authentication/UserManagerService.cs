@@ -8,34 +8,30 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// Implementation of IUserManager using ASP.NET Core Identity.
 /// Wraps UserManager and RoleManager for Application layer abstraction.
 /// </summary>
+/// <remarks>
+/// <b>Whose accounts.</b> Every lookup by id reads <see cref="Accounts"/>: a shop's request acts on its own shop's
+/// accounts only, and the platform (a SuperAdmin managing any shop's users) on every shop's. Soft delete stays on in
+/// both, so a deleted account is not found. Whether an e-mail is free is the one question asked across every shop
+/// whatever the scope, through <see cref="IIdentityDirectory"/>.
+/// </remarks>
 internal sealed partial class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
     ApplicationDbContext dbContext,
+    IIdentityDirectory directory,
     ILogger<UserManagerService> logger
 ) : IUserManager
 {
-    public async Task<IUser?> FindByEmailAsync(string email)
-    {
-        // SoftDelete filter active — deleted users are invisible by default.
-        // TenantFilter: when CurrentTenantId is null the filter is already a no-op,
-        // so no explicit bypass is needed for typical unauthenticated call sites.
-        // Callers in authenticated/impersonation contexts must use dbContext directly
-        // with IgnoreQueryFilters(["TenantFilter"]) if cross-tenant lookup is required.
-        // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
-        // (EmailIndex = non-unique) — consistent with IsEmailTakenAsync. In this system
-        // UserName == Email so NormalizeName and NormalizeEmail produce identical output.
-        var normalizedUserName = userManager.NormalizeName(email);
-        return await dbContext.Users.FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName);
-    }
+    /// <summary>The accounts this unit of work acts on: its shop's, or every shop's in the platform scope.</summary>
+    /// <remarks>
+    /// Tracked, so the instance a handler loads is the one Identity's own lookups resolve to when it saves it.
+    /// </remarks>
+    private IQueryable<ApplicationUser> Accounts =>
+        dbContext.DataScope.IsPlatform ? dbContext.Users.AcrossShops() : dbContext.Users;
 
     public async Task<IUser?> FindByIdAsync(int userId)
     {
-        // Uses dbContext.Users so EF Core named query filters apply automatically:
-        // - "SoftDelete"  → excludes soft-deleted users (ISoftDeletable)
-        // - "TenantFilter" → scopes results to the current tenant (IMayBelongToTenant);
-        //                    bypassed when CurrentTenantId is null (SuperAdmin)
-        return await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        return await Accounts.FirstOrDefaultAsync(u => u.Id == userId);
     }
 
     public async Task<Result<IUser>> CreateUserAsync(
@@ -59,7 +55,7 @@ internal sealed partial class UserManagerService(
             StoreId = storeId, // null for TenantAdmin; set for StoreStaff / StockOfficer
         };
 
-        if (await IsEmailTakenAsync(email))
+        if (await directory.IsEmailTakenAsync(email, null, CancellationToken.None))
         {
             return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
         }
@@ -76,9 +72,7 @@ internal sealed partial class UserManagerService(
 
     public async Task<Result> DeleteUserAsync(int userId)
     {
-        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
-        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
-        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await Accounts.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure(UserErrors.NotFound(userId));
@@ -117,9 +111,7 @@ internal sealed partial class UserManagerService(
 
     public async Task<Result> AddToRoleAsync(int userId, string role)
     {
-        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
-        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
-        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await Accounts.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure(UserErrors.NotFound(userId));
@@ -160,9 +152,7 @@ internal sealed partial class UserManagerService(
 
     public async Task<IList<string>> GetRolesAsync(int userId)
     {
-        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
-        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant data exposure.
-        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await Accounts.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return [];
@@ -266,9 +256,7 @@ internal sealed partial class UserManagerService(
         string? preferredLanguage = null
     )
     {
-        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
-        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
-        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await Accounts.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure<IUser>(UserErrors.NotFound(userId));
@@ -297,7 +285,7 @@ internal sealed partial class UserManagerService(
         // Check if email is already in use by another user
         if (emailChanged)
         {
-            if (await IsEmailTakenAsync(email, excludeUserId: appUser.Id))
+            if (await directory.IsEmailTakenAsync(email, appUser.Id, CancellationToken.None))
             {
                 return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
             }
@@ -404,36 +392,11 @@ internal sealed partial class UserManagerService(
     public async Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default)
     {
         var tenantAdminSubquery = GetUserIdsByRoleQueryable(Roles.TenantAdmin);
-        var count = await dbContext.Users.CountAsync(
+        var count = await Accounts.CountAsync(
             u => u.TenantId == tenantId && tenantAdminSubquery.Contains(u.Id),
             cancellationToken
         );
         return count <= 1;
-    }
-
-    /// <summary>
-    /// Checks whether the given email is already registered (including soft-deleted accounts).
-    /// Uses NormalizedUserName for the lookup: UserNameIndex is UNIQUE (vs EmailIndex which is
-    /// non-unique), so the query hits the unique index directly. In this system UserName == Email,
-    /// so NormalizeName(email) and NormalizeEmail(email) produce identical results.
-    /// IgnoreQueryFilters() bypasses SoftDelete + TenantFilter so that soft-deleted users'
-    /// email addresses remain unavailable for re-registration or re-use.
-    /// </summary>
-    public async Task<bool> IsEmailTakenAsync(
-        string email,
-        int? excludeUserId = null,
-        CancellationToken cancellationToken = default
-    )
-    {
-        var normalizedUserName = userManager.NormalizeName(email);
-        return await dbContext
-            .Users.IgnoreQueryFilters()
-            .AnyAsync(
-                u =>
-                    u.NormalizedUserName == normalizedUserName
-                    && (excludeUserId == null || u.Id != excludeUserId.Value),
-                cancellationToken
-            );
     }
 
     #region Identity Error Helpers

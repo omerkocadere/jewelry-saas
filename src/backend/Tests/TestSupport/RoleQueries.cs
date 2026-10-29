@@ -16,8 +16,6 @@ internal sealed class RoleQueries(ApplicationDbContext db) : IUserManager
             .Where(x => x.NormalizedName == roleName.ToUpperInvariant())
             .Select(x => x.UserId);
 
-    public Task<IUser?> FindByEmailAsync(string email) => throw new NotSupportedException();
-
     public Task<IUser?> FindByIdAsync(int userId) => throw new NotSupportedException();
 
     public Task<Result<IUser>> CreateUserAsync(
@@ -75,17 +73,10 @@ internal sealed class RoleQueries(ApplicationDbContext db) : IUserManager
         string? preferredLanguage = null
     ) => throw new NotSupportedException();
 
-    public Task<Result> AdminResetPasswordAsync(IUser user, string newPassword) =>
-        throw new NotSupportedException();
+    public Task<Result> AdminResetPasswordAsync(IUser user, string newPassword) => throw new NotSupportedException();
 
     public Task<Result> UpdateUserRoleAsync(IUser user, string newRole) => throw new NotSupportedException();
 
     public Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-
-    public Task<bool> IsEmailTakenAsync(
-        string email,
-        int? excludeUserId = null,
-        CancellationToken cancellationToken = default
-    ) => throw new NotSupportedException();
 }

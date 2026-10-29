@@ -1,22 +1,23 @@
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
 
 namespace KuyumSmart.Infrastructure.Authentication;
 
 /// <summary>
 /// Read-only user statistics implementation of <see cref="IUserStatisticsService"/>.
-/// Only depends on <see cref="UserManager{TUser}"/> — no session, sign-in, or claim dependencies.
-/// <para>
-/// <strong>Ambient query filters:</strong> All queries run through <c>UserManager.Users</c>,
-/// which is backed by the scoped <c>ApplicationDbContext</c>. Results are automatically
-/// filtered by the TenantFilter (tenant isolation) and SoftDelete (excludes deleted users)
-/// global query filters. SuperAdmin callers (TenantId == null) receive platform-wide results.
-/// </para>
+/// No session, sign-in, or claim dependencies.
 /// </summary>
-internal sealed class UserStatisticsService(UserManager<ApplicationUser> userManager) : IUserStatisticsService
+/// <remarks>
+/// Every count reads <see cref="Accounts"/>, every shop's accounts with deleted ones left out, so the service answers
+/// in the platform scope and throws in any other (<c>AcrossShops()</c>).
+/// </remarks>
+internal sealed class UserStatisticsService(ApplicationDbContext dbContext) : IUserStatisticsService
 {
+    private IQueryable<ApplicationUser> Accounts => dbContext.Users.AcrossShops();
+
     public async Task<int> CountUsersByTenantAsync(int tenantId, CancellationToken cancellationToken = default)
     {
-        return await userManager.Users.Where(u => u.TenantId == tenantId).CountAsync(cancellationToken);
+        return await Accounts.Where(u => u.TenantId == tenantId).CountAsync(cancellationToken);
     }
 
     public async Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(
@@ -30,8 +31,8 @@ internal sealed class UserStatisticsService(UserManager<ApplicationUser> userMan
             return [];
         }
 
-        return await userManager
-            .Users.Where(u => u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value))
+        return await Accounts
+            .Where(u => u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value))
             .GroupBy(u => u.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
@@ -39,7 +40,7 @@ internal sealed class UserStatisticsService(UserManager<ApplicationUser> userMan
 
     public async Task<int> CountAllUsersAsync(CancellationToken cancellationToken = default)
     {
-        return await userManager.Users.CountAsync(cancellationToken);
+        return await Accounts.CountAsync(cancellationToken);
     }
 
     public async Task<int> CountUsersCreatedAfterAsync(
@@ -47,7 +48,7 @@ internal sealed class UserStatisticsService(UserManager<ApplicationUser> userMan
         CancellationToken cancellationToken = default
     )
     {
-        return await userManager.Users.CountAsync(u => u.Created >= date, cancellationToken);
+        return await Accounts.CountAsync(u => u.Created >= date, cancellationToken);
     }
 
     public async Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(
@@ -56,8 +57,8 @@ internal sealed class UserStatisticsService(UserManager<ApplicationUser> userMan
     )
     {
         // Soft-deleted users are already excluded by the global SoftDelete query filter.
-        var data = await userManager
-            .Users.Where(u => u.Created >= since)
+        var data = await Accounts
+            .Where(u => u.Created >= since)
             .GroupBy(u => new { u.Created.Year, u.Created.Month })
             .Select(g => new
             {

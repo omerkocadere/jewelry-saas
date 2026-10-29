@@ -4,14 +4,11 @@ namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 /// Provides read-only user statistics queries for analytics and dashboard scenarios.
 /// Separated from <see cref="IUserManager"/> to keep auth/session operations and reporting
 /// concerns independent (SRP / ISP).
-/// <para>
-/// <strong>Ambient query filters:</strong> All results are subject to the EF Core global query
-/// filters active on the current <c>ApplicationDbContext</c> — specifically the TenantFilter
-/// (scopes to current user's tenant when <c>TenantId != null</c>) and the SoftDelete filter
-/// (excludes deleted users). Callers running under a SuperAdmin context (TenantId == null)
-/// receive platform-wide counts; tenant-scoped callers receive counts for their tenant only.
-/// </para>
 /// </summary>
+/// <remarks>
+/// <b>Platform statistics.</b> Every count reads across shops (<c>AcrossShops()</c>), deleted accounts left out, so
+/// it answers only in the platform scope (the SuperAdmin's dashboard and shop list) and throws in any other.
+/// </remarks>
 public interface IUserStatisticsService
 {
     /// <summary>
@@ -29,14 +26,13 @@ public interface IUserStatisticsService
     );
 
     /// <summary>
-    /// Count all users visible in the current query-filter context (excluding soft-deleted).
-    /// Under a SuperAdmin context this returns the platform-wide user count.
+    /// Count every account on the platform, every shop's and the platform's own.
     /// Used for SuperAdmin dashboard summary statistics.
     /// </summary>
     Task<int> CountAllUsersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Count users created after a specific date in the current query-filter context.
+    /// Count the accounts created after a specific date, across the platform.
     /// Used for growth statistics (e.g., new users in last 7/30 days).
     /// </summary>
     Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date, CancellationToken cancellationToken = default);
