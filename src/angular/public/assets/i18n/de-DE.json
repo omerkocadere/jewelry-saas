@@ -3822,7 +3822,7 @@
   "orderTracking.field.markUpdated": "Geändert",
   "orderTracking.list.updatedOnly": "Geänderte Aufträge",
   "orderTracking.event.PieceMarkedUpdated": "Teil als geändert markiert",
-  "orderTracking.list.callBackDue": "Rückrufe",
+  "orderTracking.list.withCallBack": "Rückrufe",
   "orderTracking.list.callBackIcon": "Heute zurückrufen",
   "orderTracking.duplicate.icon": "Mögliches Duplikat: {{numbers}}",
   "orderTracking.duplicate.title": "Mögliches Duplikat",

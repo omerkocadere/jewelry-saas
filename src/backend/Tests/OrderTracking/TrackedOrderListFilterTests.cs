@@ -343,21 +343,24 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         );
     }
 
-    /// <summary>"Aranacaklar": a call-back day today or past is work for today; next week's is not.</summary>
+    /// <summary>
+    /// "Aranacaklar" lists every order the shop said to call again, whichever day it named — a call-back for the 25th is
+    /// found on the 21st, not first on the 25th. Only the row's phone icon says which of them is due today.
+    /// </summary>
     [RequiresDockerFact]
-    public async Task ADueCallBack_IsFound_AndAFutureOneIsNot()
+    public async Task ACallBack_IsFound_DueTodayOrLater()
     {
         var shop = await ShopAsync();
         await using (var db = fixture.CreateContext(shop.User))
         {
             var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
-            // Now is 21.10 in the shop: Emel's is due today, Berfin's on the 25th.
+            // Now is 21.10 in the shop: Emel's is due today, Berfin's on the 25th, the third order has none.
             orders[0].RecordCall("Arayacağız", new DateOnly(2026, 10, 21), Now);
             orders[1].RecordCall("Arayacağız", new DateOnly(2026, 10, 25), Now);
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBackDue = true }));
+        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { WithCallBack = true }));
         var rows = await ListAsync(shop, new GetTrackedOrdersQuery());
         Assert.True(rows.Single(o => o.Number == 1).CallBackDue);
         Assert.False(rows.Single(o => o.Number == 2).CallBackDue);

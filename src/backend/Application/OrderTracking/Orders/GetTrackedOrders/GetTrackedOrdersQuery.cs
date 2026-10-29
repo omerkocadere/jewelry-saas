@@ -28,7 +28,7 @@ public sealed record GetTrackedOrdersQuery
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public bool? CallBackDue { get; init; }
+    public bool? WithCallBack { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -66,7 +66,7 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
                 ? await OrderDuplicates.FlaggedIdsAsync(context, window, cancellationToken)
                 : null;
         var page = await context
-            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
+            .TrackedOrders.Filter(request, context, duplicateIds)
             .OrderBy(request.OrderBy ?? "orderedAt desc", GetTrackedOrdersQuery.Sorts)
             .Include(o => o.Lines)
             .AsSplitQuery()

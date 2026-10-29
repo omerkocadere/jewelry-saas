@@ -78,8 +78,12 @@ public interface ITrackedOrderFilter
     /// <summary>One customer's orders — the phone and the folded name (<see cref="TrackedOrder.CustomerKey"/>).</summary>
     string? CustomerKey { get; }
 
-    /// <summary>"Aranacaklar": orders whose latest call set a call-back day that has come (today or before).</summary>
-    bool? CallBackDue { get; }
+    /// <summary>
+    /// "Aranacaklar": orders whose latest call set a call-back day, whichever day it named — the one for next week is
+    /// listed now, not first on the day. Which of them is due today is the row's phone icon
+    /// (<see cref="TrackedOrderListItemDto.CallBackDue"/>).
+    /// </summary>
+    bool? WithCallBack { get; }
 
     /// <summary>Orders of this day or later (<see cref="DateOf"/>) — the shop's day (Europe/Istanbul), not UTC's.</summary>
     DateOnly? From { get; }
@@ -122,7 +126,6 @@ internal static class TrackedOrderFilterExtensions
         this IQueryable<TrackedOrder> orders,
         ITrackedOrderFilter filter,
         IApplicationDbContext context,
-        DateOnly today,
         IReadOnlyCollection<int>? duplicateIds
     )
     {
@@ -147,7 +150,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
             .WhereIf(filter.PaymentNote, o => o.PaymentNote == filter.PaymentNote)
-            .WhereIf(filter.CallBackDue == true, o => o.CallBackOn != null && o.CallBackOn <= today)
+            .WhereIf(filter.WithCallBack == true, o => o.CallBackOn != null)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
             .Dated(filter)

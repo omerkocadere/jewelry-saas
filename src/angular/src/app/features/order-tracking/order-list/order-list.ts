@@ -161,8 +161,8 @@ interface Filters {
   paymentNote: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
-  /** "Aranacaklar": orders whose call-back day has come. True or nothing, like the urgent switch. */
-  callBackDue: true | null;
+  /** "Aranacaklar": orders the shop said to call again, whichever day. True or nothing, like the urgent switch. */
+  withCallBack: true | null;
   /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
   duplicatesOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
@@ -408,7 +408,7 @@ export class OrderList {
       figure: null,
       stageId: null,
       urgentOnly: null,
-      callBackDue: null,
+      withCallBack: null,
       updatedOnly: null,
       duplicatesOnly: null,
       customerKey: null,
@@ -586,8 +586,8 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, updatedOnly: on ? true : null }));
   }
 
-  protected setCallBackDue(on: boolean): void {
-    this.draft.update((draft) => ({ ...draft, callBackDue: on ? true : null }));
+  protected setWithCallBack(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, withCallBack: on ? true : null }));
   }
 
   protected setDuplicatesOnly(on: boolean): void {
@@ -683,7 +683,7 @@ export class OrderList {
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
-      CallBackDue: f.callBackDue || undefined,
+      WithCallBack: f.withCallBack || undefined,
       UpdatedOnly: f.updatedOnly || undefined,
       DuplicatesOnly: f.duplicatesOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
@@ -928,7 +928,7 @@ export class OrderList {
         // 0 is "no stage given yet", not a record.
         stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
-        callBackDue: query.get('callback') === '1' ? true : null,
+        withCallBack: query.get('callback') === '1' ? true : null,
         updatedOnly: query.get('updated') === '1' ? true : null,
         duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         customerKey: query.get('customer'),
@@ -964,7 +964,7 @@ export class OrderList {
       figure: f.figure ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
-      callback: f.callBackDue ? 1 : null,
+      callback: f.withCallBack ? 1 : null,
       updated: f.updatedOnly ? 1 : null,
       duplicates: f.duplicatesOnly ? 1 : null,
       customer: f.customerKey ?? null,

@@ -3822,7 +3822,7 @@
   "orderTracking.field.markUpdated": "Güncellendi",
   "orderTracking.list.updatedOnly": "Güncellenenler",
   "orderTracking.event.PieceMarkedUpdated": "Ürün güncellendi olarak işaretlendi",
-  "orderTracking.list.callBackDue": "Aranacaklar",
+  "orderTracking.list.withCallBack": "Aranacaklar",
   "orderTracking.list.callBackIcon": "Bugün aranacak",
   "orderTracking.duplicate.icon": "Mükerrer olabilir: {{numbers}}",
   "orderTracking.duplicate.title": "Mükerrer olabilir",

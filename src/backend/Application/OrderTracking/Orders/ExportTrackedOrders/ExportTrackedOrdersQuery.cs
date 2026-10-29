@@ -15,7 +15,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public bool? CallBackDue { get; init; }
+    public bool? WithCallBack { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -64,7 +64,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
                 : null;
         var orders = await context
             .TrackedOrders.AsNoTracking()
-            .Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
+            .Filter(request, context, duplicateIds)
             .OrderByDescending(o => o.OrderedAt)
             .ThenByDescending(o => o.Id)
             .Take(ExportLimit)

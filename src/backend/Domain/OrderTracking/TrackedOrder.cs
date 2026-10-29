@@ -163,8 +163,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? DeliveredAt { get; private set; }
 
     /// <summary>
-    /// The day the latest call said to call the customer again — "Aranacaklar" lists it from that day on. A later call
-    /// without one ends it.
+    /// The day the latest call said to call the customer again — "Aranacaklar" lists the order from the call on, and the
+    /// row's phone icon marks it from that day. A later call without one ends it.
     /// </summary>
     public DateOnly? CallBackOn { get; private set; }
 

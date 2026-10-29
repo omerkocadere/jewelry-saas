@@ -19,7 +19,7 @@ export type GetTrackedOrdersParams = {
   From?: string;
   To?: string;
   DateOf?: OrderDate;
-  CallBackDue?: boolean;
+  WithCallBack?: boolean;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;

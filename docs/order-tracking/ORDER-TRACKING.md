@@ -237,8 +237,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the shop's days), read on the day the shop picks beside it (`OrderDate`: the order day, "Oluşturulma" or
-  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the latest call's
-  call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (the order's mark),
+  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (every order whose
+  latest call named a call-back day, whichever day — `TrackedOrder.CallBackOn`, set by every call; the filter is `WithCallBack`,
+  and only the row's phone icon, `CallBackDue`, says the day has come), "Güncellenenler" (the order's mark),
   "Mükerrerler" (below), and one customer (`CustomerKey`, from the customer drawer's or the customers page's
   "Siparişlerini listede gör").
 - **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every

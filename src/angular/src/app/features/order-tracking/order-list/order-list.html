@@ -368,14 +368,14 @@
         />
         <label for="ot-urgent">{{ t('orderTracking.list.urgentOnly') }}</label>
       </div>
-      <!-- The call log's "tekrar arama tarihi": the customers to call today. -->
+      <!-- The call log's "tekrar arama tarihi": every customer to call again; the row's phone icon marks today's. -->
       <div class="flex items-center gap-2">
         <p-toggleswitch
-          [ngModel]="filterForm.callBackDue().value() === true"
-          (ngModelChange)="setCallBackDue($event)"
+          [ngModel]="filterForm.withCallBack().value() === true"
+          (ngModelChange)="setWithCallBack($event)"
           inputId="ot-callback"
         />
-        <label for="ot-callback">{{ t('orderTracking.list.callBackDue') }}</label>
+        <label for="ot-callback">{{ t('orderTracking.list.withCallBack') }}</label>
       </div>
       <div class="flex items-center gap-2">
         <p-toggleswitch

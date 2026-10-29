@@ -111,10 +111,12 @@ The call log is the drawer's phone button ("Arama kaydı": what was said, and **
 `TrackedOrderCall.CallBackOn`); the calls are listed in the drawer under "Müşteri aramaları". Ünal set a
 call-back for 31 Ekim and asked how he would find it again:
 
-- A list filter **"Aranacaklar"**: orders whose **latest** call carries a call-back day that is today or
-  past. Logging a new call without a call-back day takes the order off. **My call:** "due", not "any
-  call-back ever set" — a call-back for next week is not work for today.
-- A phone icon on the row while a call-back is due (both widths).
+- A list filter **"Aranacaklar"**: orders whose **latest** call carries a call-back day, whichever day.
+  Logging a new call without a call-back day takes the order off. *(First built as "due only" — today or
+  past — on the guess that a call-back for next week is not work for today. Wrong: the shop set the 31st
+  and the order was not on the list until the 31st, so nobody could find it again. Corrected 2026-10-29.)*
+- A phone icon on the row while a call-back is due, today or past (both widths) — that is what tells today's
+  calls from the later ones inside the filter.
 
 ### G8. Payment on a WhatsApp order: a state, and a filter
 
