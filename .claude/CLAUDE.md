@@ -29,6 +29,9 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 - **Write it right, not patched.** Fix root causes; if the old shape is in the way, rewrite it.
   Improve what you pass through, pragmatically.
 - **Verify, never assert.** No "this should work". Run the checks below and show the output.
+  Run every test and probe yourself, never hand the user homework; fix real review minors in the same
+  run (a skill's "defer minors" rule loses here). The closing report's open list holds only product
+  decisions, each as one plain yes/no.
 - **Judge against best practice, not convention.** A convention that is itself a smell (records under
   `Interfaces/`, a god-component, a type that wraps nothing, logic in an endpoint or template) gets
   fixed, not copied. Convention only breaks ties between equally correct options.
