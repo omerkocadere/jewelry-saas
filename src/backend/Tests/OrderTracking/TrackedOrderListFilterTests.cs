@@ -198,6 +198,66 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// The period reads the day the shop chose: the order day, the day the order came into the panel, or the day of its
+    /// latest step. A piece moved to a stage is a step — the order's own row is not what changed — and a recount of the
+    /// customer's orders is none. The row says what the step was, and the list sorts by it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ThePeriod_ReadsTheChosenDay()
+    {
+        var shop = await ShopAsync();
+        var staged = Now.AddDays(2);
+        await using (var db = fixture.CreateContext(shop.User))
+        {
+            var emel = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
+            Assert.True(emel.SetLinesStage([emel.Lines.First().Id], shop.Workshop, "Atölyede", staged).IsSuccess);
+            var berfin = await db.TrackedOrders.SingleAsync(o => o.Number == 2);
+            berfin.CountAs(5);
+            // Typed five days after it was placed.
+            berfin.Created = Now.AddDays(5);
+            await db.SaveChangesAsync();
+        }
+
+        var orderDay = new DateOnly(2026, 10, 21);
+        var stageDay = new DateOnly(2026, 10, 23);
+        var typedDay = new DateOnly(2026, 10, 26);
+        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = orderDay, To = orderDay }));
+        Assert.Equal("", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = stageDay, To = stageDay }));
+        Assert.Equal(
+            "1",
+            await NumbersAsync(
+                shop,
+                new GetTrackedOrdersQuery
+                {
+                    From = stageDay,
+                    To = stageDay,
+                    DateOf = OrderDate.LastActivity,
+                }
+            )
+        );
+        Assert.Equal(
+            "2",
+            await NumbersAsync(
+                shop,
+                new GetTrackedOrdersQuery
+                {
+                    From = typedDay,
+                    To = typedDay,
+                    DateOf = OrderDate.Added,
+                }
+            )
+        );
+
+        var rows = await ListAsync(shop, new GetTrackedOrdersQuery { OrderBy = "lastActivityAt desc" });
+        Assert.Equal([1, 2], rows.Select(o => o.Number));
+        Assert.Equal(TrackedOrderEventKind.StageChanged, rows[0].LastActivity.Kind);
+        Assert.Equal(staged, rows[0].LastActivity.At);
+        Assert.Equal(TrackedOrderEventKind.Created, rows[1].LastActivity.Kind);
+        Assert.Equal(Now, rows[1].LastActivity.At);
+        Assert.Equal(Now.AddDays(5), rows[1].Created);
+    }
+
+    /// <summary>
     /// "Güncellenenler" is an order filter: it finds the orders the shop marked, whatever their pieces are, and the row
     /// says when.
     /// </summary>

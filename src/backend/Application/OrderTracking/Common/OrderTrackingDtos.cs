@@ -38,6 +38,9 @@ public sealed record TrackedOrderLineDto(
 /// <param name="CustomerId">The WhatsApp customer to open: the order's own, else the record of its phone and name (a web order of a known customer); null for a web customer with no record.</param>
 /// <param name="MarkedUpdatedAt">When the shop marked the order "Güncellendi"; null while it is not marked.</param>
 /// <param name="Duplicates">Other orders of the same customer that look like this one taken twice; empty when none.</param>
+/// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
+/// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
+/// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -67,8 +70,14 @@ public sealed record TrackedOrderListItemDto(
     string CustomerKey,
     int? CustomerId,
     DateTimeOffset? MarkedUpdatedAt,
-    IReadOnlyList<DuplicateOrderDto> Duplicates
+    IReadOnlyList<DuplicateOrderDto> Duplicates,
+    DateTimeOffset Created,
+    UserDisplay? CreatedBy,
+    OrderActivityDto LastActivity
 );
+
+/// <summary>An order's latest step: what it was, when, and who took it — null <paramref name="By"/>: the web shop's sync.</summary>
+public sealed record OrderActivityDto(TrackedOrderEventKind Kind, DateTimeOffset At, UserDisplay? By);
 
 /// <summary>The shop called the customer.</summary>
 public sealed record TrackedOrderCallDto(

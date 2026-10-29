@@ -116,6 +116,43 @@ describe('OrderList — "Bu müşterinin siparişleri"', () => {
   });
 });
 
+describe('OrderList — which day the period reads', () => {
+  interface Period {
+    onPeriodChange(preset: string): void;
+    onDateOfChange(dateOf: string): void;
+    question(f: Record<string, unknown>): { DateOf?: string; From?: string };
+  }
+  const periodOf = (list: Internals) => list as unknown as Period;
+
+  // "Bugün, son işleme göre" in the address opens as it was left, and is what the list asks.
+  it('reads the day from the address while a period is chosen', () => {
+    const list = render({ query: { period: 'today', dateOf: 'LastActivity' } });
+
+    expect(list.draft()).toMatchObject({ period: 'today', dateOf: 'LastActivity' });
+    expect(periodOf(list).question(list.draft()).DateOf).toBe('LastActivity');
+  });
+
+  // With no period the day reads nothing: it is neither kept nor counted on the badge.
+  it('lets go of the day with no period, and when the period goes', () => {
+    expect(render({ query: { dateOf: 'Added' } }).draft()).toMatchObject({ dateOf: null });
+    TestBed.resetTestingModule();
+
+    const list = render({ query: { period: 'week', dateOf: 'Added' } });
+    periodOf(list).onPeriodChange('all');
+    expect(list.draft()).toMatchObject({ period: null, dateOf: null });
+    expect(periodOf(list).question(list.draft()).DateOf).toBeUndefined();
+  });
+
+  // The order day is the default, so picking it back is no filter at all.
+  it('keeps the order day out of the filter', () => {
+    const list = render({ query: { period: 'month', dateOf: 'Added' } });
+
+    periodOf(list).onDateOfChange('Ordered');
+
+    expect(list.draft()).toMatchObject({ period: 'month', dateOf: null });
+  });
+});
+
 describe('OrderList — the duplicates line', () => {
   // The line over the list opens what it counts: the orders that may duplicate another, and nothing else that
   // was filtered before.

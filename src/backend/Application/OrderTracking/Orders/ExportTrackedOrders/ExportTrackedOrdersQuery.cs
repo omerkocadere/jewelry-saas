@@ -14,6 +14,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public TrackedOrderStatus[]? Statuses { get; init; }
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
+    public OrderDate? DateOf { get; init; }
     public bool? CallBackDue { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
@@ -94,6 +95,8 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("Kind"), r => localizer[$"Export.OrderTracking.Kind.{r.Order.Kind}"]),
             (Label("WebNumber"), r => r.Order.ExternalOrderNumber),
             (Label("OrderedAt"), r => Local(r.Order.OrderedAt)),
+            (Label("Created"), r => Local(r.Order.Created)),
+            (Label("LastActivity"), r => Local(r.Order.LastActivity.At)),
             (Label("DelayDays"), r => r.Order.DelayDays),
             (
                 Label("SpecialShipDate"),

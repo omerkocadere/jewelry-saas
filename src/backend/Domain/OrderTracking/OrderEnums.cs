@@ -89,6 +89,22 @@ public enum OrderSearchScope
     Number = 4,
 }
 
+/// <summary>Which of an order's days the list's period reads.</summary>
+public enum OrderDate
+{
+    /// <summary>The day the customer ordered — typed, or the web shop's.</summary>
+    Ordered = 0,
+
+    /// <summary>
+    /// The day the order came into the panel: typed, or brought in by the sync. Apart from <see cref="Ordered"/> for an
+    /// order typed late, and for one imported from the shop's old sheet.
+    /// </summary>
+    Added = 1,
+
+    /// <summary>The day of the order's latest timeline step (<see cref="TrackedOrder.LastActivityAt"/>).</summary>
+    LastActivity = 2,
+}
+
 /// <summary>How a product is fulfilled: picked off the shelf, or drawn and made for this order.</summary>
 public enum CatalogFulfilment
 {

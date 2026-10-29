@@ -18,6 +18,7 @@ import type {
   GetTrackedOrdersParams,
   LineField,
   OrderChannel,
+  OrderDate,
   OrderKind,
   OrderPaymentMethod,
   OrderPaymentStatus,
@@ -46,12 +47,15 @@ import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import {
+  ColumnPicker,
   EmptyState,
   Explain,
   FilterPanel,
   InfiniteScrollFooter,
+  injectColumnChoice,
   LoadError,
   PageHeader,
+  UserName,
 } from '@shared/ui';
 import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
 import { formatDay, parseDay } from '@shared/utils/date-range';
@@ -95,6 +99,26 @@ import { OrderProductFilter } from './product-filter/product-filter';
 const PERIODS = ['today', 'week', 'month', 'custom'] as const;
 type Period = (typeof PERIODS)[number];
 
+/** The days a period can read; the order day is the default, and stays out of the address. */
+const DATES: readonly OrderDate[] = ['Ordered', 'Added', 'LastActivity'];
+
+/**
+ * The desk table's columns that can be hidden, in its order. The number, the customer, the parcel and the piece always
+ * show: the parcel's cell carries what must never be hidden — the payment awaited, the days waited, the ship-after day
+ * and the notes.
+ */
+const OPTIONAL_COLUMNS = ['orderedAt', 'created', 'stage', 'lastActivity', 'total'] as const;
+type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
+
+/**
+ * A first visit's columns. "Oluşturulma" is offered but off: for an order typed on time it is the order day again, and
+ * for the shop's imported history it is the import day.
+ */
+const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['orderedAt', 'stage', 'lastActivity', 'total'];
+
+/** The desk table's columns that always show: the tick, the number, the customer, the parcel and the piece. */
+const FIXED_COLUMN_COUNT = 5;
+
 /** What the filter panel holds — every one of it in the address, so a search opens in a second tab as it is. */
 interface Filters {
   search: string;
@@ -108,6 +132,11 @@ interface Filters {
   /** The range's two ends, while the period is "Aralık". */
   from: Date | null;
   to: Date | null;
+  /**
+   * Which day the period reads, while one is chosen: the day it came into the panel, or its latest step. Null is the
+   * order day, so the badge counts only another day actually chosen.
+   */
+  dateOf: Exclude<OrderDate, 'Ordered'> | null;
   channel: OrderChannel | null;
   /** How the order came to be — a new sale, a resend after a return, a repair — not the product's kind (`productKindId`). */
   orderKind: OrderKind | null;
@@ -184,6 +213,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     ButtonDirective,
     Card,
     Checkbox,
+    ColumnPicker,
     CurrencyPipe,
     DatePicker,
     DatePipe,
@@ -214,6 +244,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     TableStateDirective,
     Tag,
     ToggleSwitch,
+    UserName,
   ],
   providers: [TableState],
   templateUrl: './order-list.html',
@@ -337,6 +368,24 @@ export class OrderList {
   protected readonly periodOptions = computed(() =>
     datePresetOptions(['all', ...PERIODS] as const, this.t),
   );
+  protected readonly dateOfOptions = computed(() =>
+    labelledOptions(this.t, DATES, 'orderTracking.list.dateOf'),
+  );
+
+  // ── the desk table's columns ─────────────────────────────────────────────
+
+  private readonly columnOptions = computed(() =>
+    OPTIONAL_COLUMNS.map((key) => ({ key, label: this.t(`orderTracking.list.column.${key}`) })),
+  );
+  protected readonly columns = injectColumnChoice({
+    storageKey: 'ks-order-cols',
+    defaults: DEFAULT_COLUMNS,
+    options: this.columnOptions,
+  });
+  protected shows(column: OptionalColumn): boolean {
+    return this.columns.shown().has(column);
+  }
+  protected readonly colspan = computed(() => FIXED_COLUMN_COUNT + this.columns.shown().size);
 
   // ── the question, read from and written back to the address ──────────────
 
@@ -347,6 +396,7 @@ export class OrderList {
       period: null,
       from: null,
       to: null,
+      dateOf: null,
       channel: null,
       orderKind: null,
       productKindId: null,
@@ -449,7 +499,7 @@ export class OrderList {
         criteria: this.draft,
         clear: () => this.draft.set(OrderList.noFilters()),
         // The newest number, the latest day and the biggest sum first — the name and the state keep A to Z.
-        descendingFirst: ['number', 'orderedAt', 'total'],
+        descendingFirst: ['number', 'orderedAt', 'created', 'lastActivityAt', 'total'],
         params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
@@ -587,8 +637,8 @@ export class OrderList {
   }
 
   /**
-   * A period picked: "Tümü" is no period, and leaving "Aralık" lets go of its two days — one write, so one
-   * request.
+   * A period picked: "Tümü" is no period, and lets go of the day it read; leaving "Aralık" lets go of its two days —
+   * one write, so one request.
    */
   protected onPeriodChange(preset: Period | 'all'): void {
     this.draft.update((draft) => ({
@@ -596,7 +646,12 @@ export class OrderList {
       period: preset === 'all' ? null : preset,
       from: preset === 'custom' ? draft.from : null,
       to: preset === 'custom' ? draft.to : null,
+      dateOf: preset === 'all' ? null : draft.dateOf,
     }));
+  }
+
+  protected onDateOfChange(dateOf: OrderDate): void {
+    this.draft.update((draft) => ({ ...draft, dateOf: dateOf === 'Ordered' ? null : dateOf }));
   }
 
   /** Another province lets go of a district of the old one — one write, so one request. */
@@ -613,6 +668,7 @@ export class OrderList {
     return {
       Statuses: f.status ? [f.status] : undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
+      DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
       SearchTerm: f.search,
       SearchIn: this.searchedIn(f.search),
       Channel: f.channel ?? undefined,
@@ -843,6 +899,7 @@ export class OrderList {
     const id = (key: string) => (isRecordId(query.get(key)) ? Number(query.get(key)) : null);
     const status = query.get('status') as TrackedOrderStatus | null;
     const period = query.get('period') as Period | null;
+    const dateOf = query.get('dateOf') as OrderDate | null;
     // A day in the address, as `formatDay` writes it; anything else is no day.
     const day = (key: string) => {
       const value = query.get(key);
@@ -855,6 +912,10 @@ export class OrderList {
         period: period && PERIODS.includes(period) ? period : null,
         from: period === 'custom' ? day('from') : null,
         to: period === 'custom' ? day('to') : null,
+        dateOf:
+          period && PERIODS.includes(period) && (dateOf === 'Added' || dateOf === 'LastActivity')
+            ? dateOf
+            : null,
         channel: (query.get('channel') as OrderChannel | null) ?? null,
         orderKind: (query.get('orderKind') as OrderKind | null) ?? null,
         productKindId: id('kind'),
@@ -891,6 +952,7 @@ export class OrderList {
       period: f.period ?? null,
       from: f.period === 'custom' ? (formatDay(f.from) ?? null) : null,
       to: f.period === 'custom' ? (formatDay(f.to) ?? null) : null,
+      dateOf: f.period ? (f.dateOf ?? null) : null,
       channel: f.channel ?? null,
       orderKind: f.orderKind ?? null,
       kind: f.productKindId ?? null,

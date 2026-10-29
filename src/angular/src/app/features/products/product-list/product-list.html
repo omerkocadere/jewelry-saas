@@ -56,36 +56,7 @@
     <app-exchange-rate-bar class="block w-full min-w-0 sm:w-auto" />
     <div class="flex items-center gap-2 ml-auto">
       @if (mode === 'table') {
-        <!-- Says "Sütunlar" whatever is ticked: twenty column names would not fit the box, and what
-             the box is for is opening the list. -->
-        @let columnToggle = t('productList.columnToggle');
-        <p-select
-          [ngModel]="selectedColumnKeys()"
-          (ngModelChange)="onColumnSelectionChange($event)"
-          [options]="columnOptions()"
-          optionLabel="label"
-          optionValue="key"
-          [multiple]="true"
-          [checkmark]="true"
-          [filter]="true"
-          [placeholder]="columnToggle"
-          [ariaLabel]="columnToggle"
-          [style]="{ 'min-width': '160px' }"
-        >
-          <ng-template #selectedItem>{{ columnToggle }}</ng-template>
-          <ng-template #header let-headerClass="class">
-            <div [class]="headerClass" class="flex items-center gap-2">
-              <p-checkbox
-                inputId="columnToggleAll"
-                [ngModel]="allColumnsShown()"
-                (ngModelChange)="showAllColumns($event)"
-                [binary]="true"
-                [indeterminate]="someColumnsShown()"
-              />
-              <label for="columnToggleAll" class="text-sm">{{ t('common.selectAll') }}</label>
-            </div>
-          </ng-template>
-        </p-select>
+        <app-column-picker [choice]="columns" />
       }
       @let trashLabel = t('productList.trash');
       <button

@@ -6,12 +6,14 @@
  * OpenAPI spec version: v1
  */
 import type { DuplicateOrderDto } from './duplicateOrderDto';
+import type { OrderActivityDto } from './orderActivityDto';
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { TrackedOrderLineDto } from './trackedOrderLineDto';
 import type { TrackedOrderStatus } from './trackedOrderStatus';
+import type { UserDisplay } from './userDisplay';
 
 export interface TrackedOrderListItemDto {
   id: number;
@@ -53,4 +55,7 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   markedUpdatedAt: string | null;
   duplicates: DuplicateOrderDto[];
+  created: string;
+  createdBy: null | UserDisplay;
+  lastActivity: OrderActivityDto;
 }

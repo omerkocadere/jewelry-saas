@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 29, 2026 (a piece's choices as rows; chain, size and figure filters)
+**Last Updated**: October 29, 2026 (the list's columns, "Oluşturulma" and "Son işlem"; a piece's choices as rows; chain, size and figure filters)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -230,8 +230,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   piece (`TrackedOrder.SetLineStage`) is held to the same rule and refused with `NotOpen`. A phone ticks through
   "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
   the table's `selectionPageOnly`) — and go when the filters change.
-- **The list's other filters**: the order day (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
-  in the shop's days), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the latest call's
+- **The desk table's columns are the shop's choice** (the shared `ColumnPicker`, kept per browser). Nothing the shop
+  must see lives in a hideable cell: the parcel's cell, which always shows, carries the payment awaited, the days
+  waited, the ship-after day and the notes.
+- **"Son işlem" is the latest timeline step** (`TrackedOrder.LastActivityAt`, written by `Record`), never
+  `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
+- **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
+  in the shop's days), read on the day the shop picks beside it (`OrderDate`: the order day, "Oluşturulma" or
+  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the latest call's
   call-back day has come — `TrackedOrder.CallBackOn`, set by every call), "Güncellenenler" (the order's mark),
   "Mükerrerler" (below), and one customer (`CustomerKey`, from the customer drawer's or the customers page's
   "Siparişlerini listede gör").

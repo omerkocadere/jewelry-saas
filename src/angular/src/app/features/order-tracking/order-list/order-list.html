@@ -118,7 +118,8 @@
     <div
       class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
     >
-      <!-- The order day — the Faturalar list's presets; "Aralık" opens its two days beside it. -->
+      <!-- The period — the Faturalar list's presets; "Aralık" opens its two days beside it. A period chosen asks which
+           day it reads: the order day, the day the order came into the panel, or its latest step. -->
       <div class="flex flex-col gap-2 sm:col-span-full sm:flex-row sm:flex-wrap sm:items-center">
         <p-selectbutton
           [ngModel]="filterForm.period().value() ?? 'all'"
@@ -127,9 +128,21 @@
           optionLabel="label"
           optionValue="value"
           [allowEmpty]="false"
-          [attr.aria-label]="t('orderTracking.field.orderedAt')"
+          [attr.aria-label]="t('orderTracking.list.dateOf.label')"
           [pt]="{ root: { class: 'flex flex-wrap' } }"
         />
+        @if (filterForm.period().value()) {
+          <p-select
+            [ngModel]="filterForm.dateOf().value() ?? 'Ordered'"
+            (ngModelChange)="onDateOfChange($event)"
+            [options]="dateOfOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('orderTracking.list.dateOf.label')"
+            class="sm:w-52"
+            fluid
+          />
+        }
         @if (filterForm.period().value() === 'custom') {
           <!-- `selectOtherMonths`: opened on the first of a month, the very first cell is otherwise a dead day. -->
           <p-datepicker
@@ -603,6 +616,26 @@
     }
   </ng-template>
 
+  <!-- A moment in a desk cell: the day and the hour, then what happened and who did it, each on a line of its own —
+       three lines at most, the customer cell's height, so the row grows no taller. No one is the web shop's sync, as
+       in the drawer's timeline. -->
+  <ng-template #stamp let-at let-by="by" let-what="what">
+    <div class="whitespace-nowrap tabular-nums">
+      {{ at | date: 'dd.MM.yyyy' }}
+      <span class="text-muted-color ms-1">{{ at | date: 'HH:mm' }}</span>
+    </div>
+    @if (what) {
+      <div class="text-sm">{{ what }}</div>
+    }
+    <div class="text-muted-color text-sm">
+      @if (by) {
+        <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+      } @else {
+        {{ t('orderTracking.detail.byWebShop') }}
+      }
+    </div>
+  </ng-template>
+
   <!-- "Güncellendi": the order changed after it was taken — once, on the order, as the drawer shows it. -->
   <ng-template #marked let-order>
     @if (order.markedUpdatedAt) {
@@ -720,6 +753,9 @@
       [endOfResultsLabel]="t('orderTracking.list.allShown')"
     />
   } @else {
+    <div class="-mt-2 flex justify-end">
+      <app-column-picker [choice]="columns" />
+    </div>
     <!-- ── Desk: a row per piece; the order's own cells span its pieces — PrimeNG's rowspan grouping. Its sort
          puts the group first, so the server gets only the column clicked (`sortOfOrders`). The list still pages
          orders, so a page never cuts one in two. ── -->
@@ -746,9 +782,16 @@
             <th scope="col" pSortableColumn="number">
               {{ t('orderTracking.field.number') }} <p-sorticon field="number" />
             </th>
-            <th scope="col" pSortableColumn="orderedAt">
-              {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
-            </th>
+            @if (shows('orderedAt')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="orderedAt">
+                {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
+              </th>
+            }
+            @if (shows('created')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="created">
+                {{ t('orderTracking.list.column.created') }} <p-sorticon field="created" />
+              </th>
+            }
             <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others.
                  Never narrower than its heading on one line: an empty list has no box to hold it open. -->
             <th scope="col" class="w-px whitespace-nowrap">
@@ -758,10 +801,20 @@
               {{ t('orderTracking.field.status') }} <p-sorticon field="status" />
             </th>
             <th scope="col">{{ t('orderTracking.field.product') }}</th>
-            <th scope="col">{{ t('orderTracking.field.stage') }}</th>
-            <th scope="col" class="text-right" pSortableColumn="total">
-              {{ t('orderTracking.field.total') }} <p-sorticon field="total" />
-            </th>
+            @if (shows('stage')) {
+              <th scope="col">{{ t('orderTracking.field.stage') }}</th>
+            }
+            @if (shows('lastActivity')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="lastActivityAt">
+                {{ t('orderTracking.list.column.lastActivity') }}
+                <p-sorticon field="lastActivityAt" />
+              </th>
+            }
+            @if (shows('total')) {
+              <th scope="col" class="text-right" pSortableColumn="total">
+                {{ t('orderTracking.field.total') }} <p-sorticon field="total" />
+              </th>
+            }
           </tr>
         </ng-template>
 
@@ -812,19 +865,21 @@
                   </div>
                 }
               </td>
-              <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap tabular-nums">
-                {{ order.orderedAt | date: 'dd.MM.yyyy' }}
-                <span class="text-muted-color ms-2">{{ order.orderedAt | date: 'HH:mm' }}</span>
-                @if (order.specialShipDate) {
-                  <div class="text-accent-info text-sm">
-                    {{
-                      t('orderTracking.list.shipAfter', {
-                        date: (order.specialShipDate | date: 'dd.MM'),
-                      })
-                    }}
-                  </div>
-                }
-              </td>
+              @if (shows('orderedAt')) {
+                <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap tabular-nums">
+                  {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                  <div class="text-muted-color text-sm">{{ order.orderedAt | date: 'HH:mm' }}</div>
+                </td>
+              }
+              <!-- When it came into the panel, and who typed it; the sync's says the web shop, as the timeline does. -->
+              @if (shows('created')) {
+                <td [attr.rowspan]="rowspan" class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="stamp"
+                    [ngTemplateOutletContext]="{ $implicit: order.created, by: order.createdBy }"
+                  />
+                </td>
+              }
               <td [attr.rowspan]="rowspan" class="align-top">
                 <div class="w-56">
                   <div class="flex items-center gap-1.5">
@@ -870,18 +925,34 @@
                   </div>
                 </div>
               </td>
-              <!-- Where the parcel is — the order's — and how long it has waited to leave. -->
+              <!-- Where the parcel is — the order's — whether its money is awaited, and how long it has waited to leave and
+                   the day it may leave after. A column that can be hidden carries none of these: they show at every
+                   choice of columns, as the phone's head shows them. -->
               <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap">
-                <p-tag
-                  [value]="t('orderTracking.status.' + order.status)"
-                  [severity]="statusSeverity(order.status)"
-                />
+                <span class="flex flex-wrap items-center gap-1.5">
+                  <p-tag
+                    [value]="t('orderTracking.status.' + order.status)"
+                    [severity]="statusSeverity(order.status)"
+                  />
+                  @if (paymentTag(order); as payment) {
+                    <p-tag [value]="payment" severity="warn" />
+                  }
+                </span>
                 <div class="mt-1 text-sm">
                   <ng-container
                     [ngTemplateOutlet]="delay"
                     [ngTemplateOutletContext]="{ $implicit: order }"
                   />
                 </div>
+                @if (order.specialShipDate) {
+                  <div class="text-accent-info text-sm">
+                    {{
+                      t('orderTracking.list.shipAfter', {
+                        date: (order.specialShipDate | date: 'dd.MM'),
+                      })
+                    }}
+                  </div>
+                }
                 <!-- The order's notes under the parcel: the gift note rides in it as a card, and the order note says what
                      to do before it leaves. The customer cell keeps to who and where. -->
                 <div class="mt-1 max-w-64">
@@ -919,18 +990,33 @@
                 </div>
               </div>
             </td>
-            <td class="whitespace-nowrap">
-              <ng-container
-                [ngTemplateOutlet]="pieceStage"
-                [ngTemplateOutletContext]="{ $implicit: line, order: order }"
-              />
-              @if (line.fulfilment) {
-                <div class="text-muted-color mt-1 text-sm">
-                  {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
-                </div>
-              }
-            </td>
-            @if (rowgroup) {
+            @if (shows('stage')) {
+              <td class="whitespace-nowrap">
+                <ng-container
+                  [ngTemplateOutlet]="pieceStage"
+                  [ngTemplateOutletContext]="{ $implicit: line, order: order }"
+                />
+                @if (line.fulfilment) {
+                  <div class="text-muted-color mt-1 text-sm">
+                    {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
+                  </div>
+                }
+              </td>
+            }
+            <!-- The order's latest step: when, what, and who — the top line of the drawer's timeline. -->
+            @if (rowgroup && shows('lastActivity')) {
+              <td [attr.rowspan]="rowspan" class="align-top">
+                <ng-container
+                  [ngTemplateOutlet]="stamp"
+                  [ngTemplateOutletContext]="{
+                    $implicit: order.lastActivity.at,
+                    by: order.lastActivity.by,
+                    what: t('orderTracking.event.' + order.lastActivity.kind),
+                  }"
+                />
+              </td>
+            }
+            @if (rowgroup && shows('total')) {
               <td
                 [attr.rowspan]="rowspan"
                 class="text-right align-top whitespace-nowrap tabular-nums"
@@ -941,9 +1027,6 @@
                     {{ t('orderTracking.payment.' + order.paymentMethod) }}
                   </div>
                 }
-                @if (paymentTag(order); as payment) {
-                  <p-tag [value]="payment" severity="warn" class="mt-1" />
-                }
               </td>
             }
           </tr>
@@ -951,7 +1034,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="8">
+            <td [attr.colspan]="colspan()">
               <app-empty-state icon="pi pi-list-check" [message]="t('orderTracking.list.none')" />
             </td>
           </tr>

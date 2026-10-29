@@ -859,6 +859,8 @@
   "Export.OrderTracking.Kind": "Auftragsart",
   "Export.OrderTracking.WebNumber": "Webauftragsnr.",
   "Export.OrderTracking.OrderedAt": "Bestelldatum",
+  "Export.OrderTracking.Created": "Angelegt am",
+  "Export.OrderTracking.LastActivity": "Letzte Aktivität",
   "Export.OrderTracking.DelayDays": "Wartetage",
   "Export.OrderTracking.SpecialShipDate": "Versand ab",
   "Export.OrderTracking.Urgent": "Dringend",

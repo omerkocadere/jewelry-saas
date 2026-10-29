@@ -8,6 +8,7 @@
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { ExportFormat } from './exportFormat';
 import type { OrderChannel } from './orderChannel';
+import type { OrderDate } from './orderDate';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
@@ -18,6 +19,7 @@ export type ExportTrackedOrdersParams = {
   Statuses?: TrackedOrderStatus[];
   From?: string;
   To?: string;
+  DateOf?: OrderDate;
   CallBackDue?: boolean;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;

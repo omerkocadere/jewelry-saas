@@ -7,6 +7,7 @@
  */
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { OrderChannel } from './orderChannel';
+import type { OrderDate } from './orderDate';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
@@ -17,6 +18,7 @@ export type GetTrackedOrdersParams = {
   Statuses?: TrackedOrderStatus[];
   From?: string;
   To?: string;
+  DateOf?: OrderDate;
   CallBackDue?: boolean;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;

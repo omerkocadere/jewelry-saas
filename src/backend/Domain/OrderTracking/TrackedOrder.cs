@@ -193,6 +193,13 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>When the shop said this order is not a duplicate of an earlier one, so it is not offered as one again. Null until then.</summary>
     public DateTimeOffset? DuplicateDismissedAt { get; private set; }
 
+    /// <summary>
+    /// When the order's latest timeline step was taken — the list's "Son işlem", kept here so the list can sort and filter
+    /// by it. Not <see cref="BaseAuditableEntity{T}.LastModified"/>: that moves when a new order recounts the customer's
+    /// older ones, and stays put when a piece changes stage, the most common change of all.
+    /// </summary>
+    public DateTimeOffset LastActivityAt { get; private set; }
+
     /// <summary>The customer's name, folded for the search.</summary>
     public string CustomerSearchKey { get; private set; } = string.Empty;
 
@@ -909,8 +916,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         ReturnedAt = shipment.ReturnedAt;
     }
 
-    private void Record(TrackedOrderEventKind kind, string? detail, DateTimeOffset now) =>
+    private void Record(TrackedOrderEventKind kind, string? detail, DateTimeOffset now)
+    {
         Events.Add(TrackedOrderEvent.Create(kind, detail, now));
+        LastActivityAt = now;
+    }
 
     private void RefreshSearchKey()
     {

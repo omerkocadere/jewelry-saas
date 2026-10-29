@@ -81,11 +81,14 @@ public interface ITrackedOrderFilter
     /// <summary>"Aranacaklar": orders whose latest call set a call-back day that has come (today or before).</summary>
     bool? CallBackDue { get; }
 
-    /// <summary>Orders placed on or after this day — the shop's day (Europe/Istanbul), not UTC's.</summary>
+    /// <summary>Orders of this day or later (<see cref="DateOf"/>) — the shop's day (Europe/Istanbul), not UTC's.</summary>
     DateOnly? From { get; }
 
-    /// <summary>Orders placed on or before this day, the whole of it.</summary>
+    /// <summary>Orders of this day or earlier, the whole of it.</summary>
     DateOnly? To { get; }
+
+    /// <summary>Which day <see cref="From"/> and <see cref="To"/> read; none is the order day.</summary>
+    OrderDate? DateOf { get; }
 
     /// <summary>
     /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
@@ -147,8 +150,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.CallBackDue == true, o => o.CallBackOn != null && o.CallBackOn <= today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
-            .WhereIf(filter.From, o => o.OrderedAt >= filter.From!.Value.AtShopMidnight())
-            .WhereIf(filter.To, o => o.OrderedAt < filter.To!.Value.AddDays(1).AtShopMidnight())
+            .Dated(filter)
             .WhereIf(
                 term.Length > 0,
                 o =>
@@ -157,6 +159,25 @@ internal static class TrackedOrderFilterExtensions
                     || (inNumber && o.NumberSearchKey.Contains(term))
                     || (inLetters && o.Lines.AsQueryable().Where(piece).Any(l => l.SearchKey.Contains(term)))
             );
+    }
+
+    /// <summary>The period, on the day the shop chose (<see cref="ITrackedOrderFilter.DateOf"/>).</summary>
+    private static IQueryable<TrackedOrder> Dated(this IQueryable<TrackedOrder> orders, ITrackedOrderFilter filter)
+    {
+        var from = filter.From?.AtShopMidnight();
+        var until = filter.To?.AddDays(1).AtShopMidnight();
+        return filter.DateOf switch
+        {
+            OrderDate.Added => orders
+                .WhereIf(from, o => o.Created >= from!.Value)
+                .WhereIf(until, o => o.Created < until!.Value),
+            OrderDate.LastActivity => orders
+                .WhereIf(from, o => o.LastActivityAt >= from!.Value)
+                .WhereIf(until, o => o.LastActivityAt < until!.Value),
+            _ => orders
+                .WhereIf(from, o => o.OrderedAt >= from!.Value)
+                .WhereIf(until, o => o.OrderedAt < until!.Value),
+        };
     }
 
     /// <summary>

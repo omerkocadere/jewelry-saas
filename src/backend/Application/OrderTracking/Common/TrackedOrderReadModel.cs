@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Common;
@@ -17,6 +18,8 @@ internal sealed class TrackedOrderReadModel
     private readonly DateOnly _today;
     private readonly Dictionary<string, int> _customers;
     private readonly IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> _duplicates;
+    private readonly Dictionary<int, (TrackedOrderEventKind Kind, int? By)> _latestSteps;
+    private readonly UserNameLookup _names;
 
     private TrackedOrderReadModel(
         Dictionary<int, ProductionStage> stages,
@@ -24,7 +27,9 @@ internal sealed class TrackedOrderReadModel
         string? merchantId,
         DateOnly today,
         Dictionary<string, int> customers,
-        IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> duplicates
+        IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> duplicates,
+        Dictionary<int, (TrackedOrderEventKind, int?)> latestSteps,
+        UserNameLookup names
     )
     {
         _stages = stages;
@@ -33,6 +38,8 @@ internal sealed class TrackedOrderReadModel
         _today = today;
         _customers = customers;
         _duplicates = duplicates;
+        _latestSteps = latestSteps;
+        _names = names;
     }
 
     /// <param name="duplicateWindowDays">
@@ -94,13 +101,39 @@ internal sealed class TrackedOrderReadModel
             ? await OrderDuplicates.OfAsync(context, orders, window, cancellationToken)
             : new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
 
+        // Each order's latest timeline step — its "Son işlem" — and who took it; the step's day is the order's own
+        // LastActivityAt, the one the list sorts and filters by.
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var latestSteps =
+            orderIds.Count == 0
+                ? []
+                : await context
+                    .TrackedOrders.Where(o => orderIds.Contains(o.Id))
+                    .Select(o => new
+                    {
+                        o.Id,
+                        Step = o
+                            .Events.OrderByDescending(e => e.At)
+                            .ThenByDescending(e => e.Id)
+                            .Select(e => new { e.Kind, e.CreatedBy })
+                            .FirstOrDefault(),
+                    })
+                    .Where(o => o.Step != null)
+                    .ToDictionaryAsync(o => o.Id, o => (o.Step!.Kind, o.Step.CreatedBy), cancellationToken);
+        var names = await context.Users.ResolveAsync(
+            orders.Select(o => o.CreatedBy).Concat(latestSteps.Values.Select(s => s.CreatedBy)),
+            cancellationToken
+        );
+
         return new TrackedOrderReadModel(
             stages,
             catalog,
             merchantId,
             timeProvider.GetShopToday(),
             customers,
-            duplicates
+            duplicates,
+            latestSteps,
+            names
         );
     }
 
@@ -144,8 +177,23 @@ internal sealed class TrackedOrderReadModel
             order.CustomerKey,
             CustomerIdOf(order),
             order.MarkedUpdatedAt,
-            _duplicates.GetValueOrDefault(order.Id) ?? []
+            _duplicates.GetValueOrDefault(order.Id) ?? [],
+            order.Created,
+            _names.GetOrNull(order.CreatedBy),
+            LastActivity(order)
         );
+
+    /// <summary>
+    /// The order's latest step. Every order is born with its Created step, so one with none is only an order read before
+    /// its timeline was saved — its creation is its latest step.
+    /// </summary>
+    private OrderActivityDto LastActivity(TrackedOrder order)
+    {
+        var (kind, by) = _latestSteps.TryGetValue(order.Id, out var step)
+            ? step
+            : (TrackedOrderEventKind.Created, order.CreatedBy);
+        return new OrderActivityDto(kind, order.LastActivityAt, _names.GetOrNull(by));
+    }
 
     /// <summary>The WhatsApp customer an order belongs to, its own or the record of its phone and name.</summary>
     public int? CustomerIdOf(TrackedOrder order) =>

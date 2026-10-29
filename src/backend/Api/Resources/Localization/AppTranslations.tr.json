@@ -859,6 +859,8 @@
   "Export.OrderTracking.Kind": "Sipariş türü",
   "Export.OrderTracking.WebNumber": "Web sipariş no",
   "Export.OrderTracking.OrderedAt": "Sipariş tarihi",
+  "Export.OrderTracking.Created": "Oluşturulma tarihi",
+  "Export.OrderTracking.LastActivity": "Son işlem",
   "Export.OrderTracking.DelayDays": "Sevk gecikme (gün)",
   "Export.OrderTracking.SpecialShipDate": "Özel kargo tarihi",
   "Export.OrderTracking.Urgent": "Acil",

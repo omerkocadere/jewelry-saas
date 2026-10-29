@@ -17,7 +17,9 @@ public sealed record GetTrackedOrdersQuery
         ("customerName", nameof(TrackedOrder.CustomerName)),
         ("total", nameof(TrackedOrder.Total)),
         ("specialShipDate", nameof(TrackedOrder.SpecialShipDate)),
-        ("status", nameof(TrackedOrder.Status))
+        ("status", nameof(TrackedOrder.Status)),
+        ("created", nameof(TrackedOrder.Created)),
+        ("lastActivityAt", nameof(TrackedOrder.LastActivityAt))
     );
 
     public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
@@ -25,6 +27,7 @@ public sealed record GetTrackedOrdersQuery
     public TrackedOrderStatus[]? Statuses { get; init; }
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
+    public OrderDate? DateOf { get; init; }
     public bool? CallBackDue { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
