@@ -15,7 +15,6 @@ public sealed class GetUsageQueryHandler(
     public async Task<Result<UsageInfoDto>> Handle(GetUsageQuery request, CancellationToken cancellationToken)
     {
         int tenantId;
-        IQueryable<Subscription> subscriptions;
 
         if (currentUser.IsSuperAdmin)
         {
@@ -25,20 +24,20 @@ public sealed class GetUsageQueryHandler(
             var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Id == tenantId, cancellationToken);
             if (!tenantExists)
                 return Result.Failure<UsageInfoDto>(TenantErrors.NotFound);
-
-            // The platform reads the shop it names: across shops, narrowed to that one.
-            subscriptions = dbContext.Subscriptions.AcrossShops();
         }
         else if (currentUser.IsTenantAdmin)
         {
             tenantId = currentUser.TenantId!.Value;
-            subscriptions = dbContext.Subscriptions;
         }
         else
         {
             return Result.Failure<UsageInfoDto>(SubscriptionErrors.AccessDenied);
         }
 
+        // Whose rows: the platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
+        var subscriptions = dbContext.DataScope.IsPlatform
+            ? dbContext.Subscriptions.AcrossShops()
+            : dbContext.Subscriptions;
         var subscription = await subscriptions
             .AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.None)

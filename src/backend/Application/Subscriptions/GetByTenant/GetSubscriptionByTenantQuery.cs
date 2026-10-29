@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Subscriptions.Common;
-using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 
@@ -26,27 +25,24 @@ public sealed class GetSubscriptionByTenantQueryHandler(
     )
     {
         int tenantId;
-        IQueryable<Subscription> subscriptions;
-        IQueryable<Payment> payments;
 
         if (currentUser.IsSuperAdmin)
         {
             tenantId = request.TenantId;
-
-            // The platform reads the shop it names: across shops, narrowed to that one.
-            subscriptions = dbContext.Subscriptions.AcrossShops();
-            payments = dbContext.Payments.AcrossShops();
         }
         else if (currentUser.IsTenantAdmin)
         {
             tenantId = currentUser.TenantId!.Value;
-            subscriptions = dbContext.Subscriptions;
-            payments = dbContext.Payments;
         }
         else
         {
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.AccessDenied);
         }
+
+        // Whose rows: the platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
+        var acrossShops = dbContext.DataScope.IsPlatform;
+        var subscriptions = acrossShops ? dbContext.Subscriptions.AcrossShops() : dbContext.Subscriptions;
+        var payments = acrossShops ? dbContext.Payments.AcrossShops() : dbContext.Payments;
 
         // Fetch the tenant's VIP flag and validate existence (for SuperAdmin requests).
         // TenantAdmin: tenant is always valid from auth claims, but we still need IsVip.

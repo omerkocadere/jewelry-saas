@@ -13,6 +13,7 @@ using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Subscriptions.Create;
 using KuyumSmart.Application.Subscriptions.GetByTenant;
 using KuyumSmart.Application.Subscriptions.GetUsage;
+using KuyumSmart.Application.Subscriptions.RecordPayment;
 using KuyumSmart.Application.Subscriptions.UndoCancellation;
 using KuyumSmart.Application.Subscriptions.Update;
 using KuyumSmart.Application.Tenants.GetAll;
@@ -98,8 +99,8 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The platform's list of shops: one without a subscription row is listed as having none, and a paying one beside
-    /// it shows its own plan, people, stores and MASAK switch.
+    /// The platform's list of shops: one without a subscription row is listed as having none, and found by the
+    /// "inactive" filter it is shown under; a paying one beside it shows its own plan, people, stores and MASAK switch.
     /// </summary>
     [RequiresDockerFact]
     public async Task GetAllTenants_lists_a_shop_without_a_subscription_row()
@@ -116,12 +117,18 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         AddUsers(db, paying, count: 2);
         await db.SaveChangesAsync();
 
-        var listed = await new GetAllTenantsQueryHandler(
+        var handler = new GetAllTenantsQueryHandler(
             db,
             new UserStatisticsService(db),
             new FixedTimeProvider(Now),
             Options.Create(Terms)
-        ).Handle(new GetAllTenantsQuery { SearchTerm = name }, CancellationToken.None);
+        );
+
+        var listed = await handler.Handle(new GetAllTenantsQuery { SearchTerm = name }, CancellationToken.None);
+        var inactive = await handler.Handle(
+            new GetAllTenantsQuery { SearchTerm = name, SubscriptionStatus = SubscriptionStatus.Inactive },
+            CancellationToken.None
+        );
 
         Assert.True(listed.IsSuccess, listed.IsFailure ? listed.Error.Code : null);
         var none = Assert.Single(listed.Value.Items, t => t.Id == bare.Id).Subscription;
@@ -133,6 +140,7 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         Assert.Equal(plan.Name, shop.Subscription.Plan?.PlanName);
         Assert.Equal((2, 1), (shop.UserCount, shop.StoreCount));
         Assert.False(shop.ComplianceEnabled);
+        Assert.Equal([bare.Id], inactive.Value.Items.Select(t => t.Id));
     }
 
     /// <summary>
@@ -245,7 +253,9 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
 
     /// <summary>
     /// The platform's subscription commands find the shop they name, and change it alone: a second subscription is
-    /// refused, the cancellation is scheduled and undone, the seats are changed.
+    /// refused, the cancellation is scheduled and undone, the seats are changed, and a payment is recorded once. Pressed
+    /// twice it is refused, without a reference by the short window and with one by the reference, which another shop
+    /// may use too.
     /// </summary>
     [RequiresDockerFact]
     public async Task Subscription_commands_find_the_named_shop_from_platform()
@@ -255,9 +265,30 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         var plan = await PlanAsync(db);
         var shop = await PayingShopAsync(db, plan, seats: 2);
         var another = await PayingShopAsync(db, plan, seats: 2);
+        var reference = $"R{Guid.NewGuid():N}"[..20];
+        db.Payments.Add(
+            new Payment
+            {
+                TenantId = another,
+                Amount = 80m,
+                PaidAt = Now,
+                PaymentMethod = PaymentMethod.Manual,
+                TransactionReference = reference,
+            }
+        );
+        await db.SaveChangesAsync();
         var notifier = Notifier();
         var limits = new SubscriptionLimitService(db);
         var clock = new FixedTimeProvider(Now);
+        var payments = new RecordPaymentCommandHandler(
+            db,
+            Options.Create(Terms),
+            notifier,
+            clock,
+            NullLogger<RecordPaymentCommandHandler>.Instance
+        );
+        RecordPaymentCommand Payment(decimal amount, string? withReference = null) =>
+            new(shop, PeriodCount: 1, IsSupplementary: false, PaymentMethod.Manual, amount, withReference);
 
         var twice = await new CreateSubscriptionCommandHandler(db, Options.Create(Terms), notifier, clock).Handle(
             new CreateSubscriptionCommand(
@@ -282,17 +313,27 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             new UpdateSubscriptionCommand(shop, null, null, NewSeatCount: 6, ProductLimitOverride: null),
             CancellationToken.None
         );
+        var paid = await payments.Handle(Payment(75m), CancellationToken.None);
+        var paidAgain = await payments.Handle(Payment(75m), CancellationToken.None);
+        var referenced = await payments.Handle(Payment(80m, reference), CancellationToken.None);
+        var referencedAgain = await payments.Handle(Payment(80m, reference), CancellationToken.None);
 
         Assert.Equal(SubscriptionErrors.TenantAlreadyHasSubscription.Code, twice.Error.Code);
         Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Code : null);
         Assert.True(cancelledFlag);
         Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Code : null);
         Assert.True(updated.IsSuccess, updated.IsFailure ? updated.Error.Code : null);
+        Assert.True(paid.IsSuccess, paid.IsFailure ? paid.Error.Code : null);
+        Assert.Equal(SubscriptionErrors.DuplicatePayment.Code, paidAgain.Error.Code);
+        Assert.True(referenced.IsSuccess, referenced.IsFailure ? referenced.Error.Code : null);
+        Assert.Equal(SubscriptionErrors.DuplicateTransactionReference.Code, referencedAgain.Error.Code);
         db.ChangeTracker.Clear();
         Assert.False(await CancelledAsync(db, shop));
         Assert.Equal(6, await SeatsOfAsync(db, shop));
+        Assert.Equal(3, await PeriodsOfAsync(db, shop));
         Assert.False(await CancelledAsync(db, another));
         Assert.Equal(2, await SeatsOfAsync(db, another));
+        Assert.Equal(1, await PeriodsOfAsync(db, another));
     }
 
     // ---- The status cache ------------------------------------------------------------------------------------------
@@ -421,6 +462,9 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
 
     private static Task<int> SeatsOfAsync(ApplicationDbContext db, int shop) =>
         db.Subscriptions.AcrossShops().Where(s => s.TenantId == shop).Select(s => s.SeatCount).SingleAsync();
+
+    private static Task<int> PeriodsOfAsync(ApplicationDbContext db, int shop) =>
+        db.Subscriptions.AcrossShops().Where(s => s.TenantId == shop).Select(s => s.Periods.Count).SingleAsync();
 
     private static Task<bool> CancelledAsync(ApplicationDbContext db, int shop) =>
         db
