@@ -96,9 +96,9 @@ public sealed class Notifications : IEndpointGroup
     /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
     /// the payload typed as the list's are. For a user of a tenant, 'order-arrived' events carry the tenant's new
     /// orders (an OrderArrival each), and 'order-changed' events the ids of its orders that changed in one save (by the
-    /// web-shop sync or in the panel) and whether the save may have changed the possible duplicates (an OrdersChanged
-    /// each). Every stream of the tenant hears each, the one whose user made the change included. A 'ping' keepalive
-    /// event is sent every 30 s to prevent proxy idle-timeout disconnects.
+    /// web-shop sync or in the panel; none when the save moved the duplicate window) and whether the save may have
+    /// changed the possible duplicates (an OrdersChanged each). Every stream of the tenant hears each, the one whose user
+    /// made the change included. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
     /// </remarks>
     internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,

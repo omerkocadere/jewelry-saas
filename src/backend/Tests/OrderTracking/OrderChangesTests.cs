@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Infrastructure.Data;
@@ -154,6 +156,139 @@ public class OrderChangesTests(SqlServerFixture fixture)
         var said = await SavedAsync(tenant, id, order => Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess));
 
         Assert.True(said.DuplicatesMayChange);
+    }
+
+    // A cancel taken back: the order counts again.
+    [RequiresDockerFact]
+    public async Task A_reopen_publishes_a_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+
+        var said = await SavedAsync(tenant, id, order => Assert.True(order.Reopen(Now).IsSuccess));
+
+        Assert.True(said.DuplicatesMayChange);
+    }
+
+    // Whether an order counts is the rule's own question (OrderDuplicates.Counts), not whether its status moved: a parcel
+    // that leaves and arrives is the same sale, and only one that comes back leaves the rule.
+    [RequiresDockerFact]
+    public async Task A_parcel_changes_duplicates_only_when_it_comes_back()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+
+        var steps = new (string What, OrderShipment Parcel, bool MayChange)[]
+        {
+            ("shipped", new("DHL", "TR1", null, Now, null), false),
+            ("delivered", new("DHL", "TR1", null, Now, Now.AddDays(1)), false),
+            ("returned", new("DHL", "TR1", null, Now, Now.AddDays(1), Now.AddDays(5)), true),
+        };
+
+        foreach (var (what, parcel, mayChange) in steps)
+        {
+            var said = await SavedAsync(tenant, id, order => Assert.True(order.RecordShipment(parcel, Now).IsSuccess));
+            Assert.True(mayChange == said.DuplicatesMayChange, what);
+        }
+    }
+
+    // The customer set right on an order that counts for no one pairs it with no one, before or after.
+    [RequiresDockerFact]
+    public async Task A_customer_set_right_on_a_cancelled_order_publishes_no_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+
+        var said = await SavedAsync(
+            tenant,
+            id,
+            order => Assert.True(order.CorrectCustomer("Ayşe Yılmaz", "+905320009999", Now).IsSuccess)
+        );
+
+        Assert.False(said.DuplicatesMayChange);
+    }
+
+    // "Siparişi sil" takes the order with its pieces. Said the same whether the pieces were read with it or the database
+    // takes them: a piece taken off is a change, so a deleted order is one too.
+    [RequiresDockerFact]
+    public async Task A_deletion_publishes_a_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+        var bus = new Bus();
+
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
+            Assert.True(
+                (
+                    await new DeleteTrackedOrderCommandHandler(db).Handle(
+                        new DeleteTrackedOrderCommand(id),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
+
+        var (_, said) = Assert.Single(bus.Published);
+        Assert.Equal([id], said.OrderIds);
+        Assert.True(said.DuplicatesMayChange);
+    }
+
+    private static TrackedOrder Cancelled(TrackedOrder order)
+    {
+        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        return order;
+    }
+
+    // The window is part of the rule: moved, every order's duplicates may have changed, and the change names none. The
+    // first save of a tenant's choices makes its settings row, which moves the window only if it leaves the default.
+    [RequiresDockerFact]
+    public async Task A_window_change_publishes_a_duplicate_change_naming_no_order()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+
+        var first = await ChoicesSavedAsync(tenant, OrderTrackingSettings.DefaultDuplicateWindowDays + 4);
+        var back = await ChoicesSavedAsync(tenant, OrderTrackingSettings.DefaultDuplicateWindowDays);
+
+        foreach (var said in new[] { first, back })
+        {
+            var (tenantId, change) = Assert.Single(said);
+            Assert.Equal(tenant.TenantId, tenantId);
+            Assert.Empty(change.OrderIds);
+            Assert.True(change.DuplicatesMayChange);
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task A_save_of_the_choices_that_keeps_the_window_publishes_nothing()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+
+        var first = await ChoicesSavedAsync(tenant, OrderTrackingSettings.DefaultDuplicateWindowDays, "Altın");
+        var again = await ChoicesSavedAsync(tenant, OrderTrackingSettings.DefaultDuplicateWindowDays, "Gümüş");
+
+        Assert.Empty(first);
+        Assert.Empty(again);
+    }
+
+    /// <summary>The owner saves the order choices, as the settings screen does: what the save said to the open pages.</summary>
+    private async Task<List<(int TenantId, OrdersChanged Change)>> ChoicesSavedAsync(
+        FakeCurrentUser tenant,
+        int windowDays,
+        string plating = "Altın"
+    )
+    {
+        var bus = new Bus();
+        await using var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus));
+        var saved = await new SetOrderChoicesCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+            new SetOrderChoicesCommand
+            {
+                PlatingChoices = [plating],
+                CancelReasonChoices = ["Müşteri vazgeçti"],
+                DuplicateWindowDays = windowDays,
+            },
+            CancellationToken.None
+        );
+        Assert.True(saved.IsSuccess);
+        return bus.Published;
     }
 
     // The customer (their key), the day and the pieces' products are what the rule pairs orders by; each edit alone is
@@ -360,17 +495,45 @@ public class OrderChangesTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Whatever decides whether an order counts for the rule (<see cref="OrderDuplicates.Counts"/>) is a column the save
-    /// watches: a condition added there and not here would leave the count stale after the change that should move it.
+    /// The save asks <see cref="OrderDuplicates.Counts"/> of the order as it was, which it has only as the order's own
+    /// columns: a condition on a piece, a call or the customer's record would read nothing there and miss the change.
     /// </summary>
     [Fact]
-    public void Every_column_the_duplicate_rule_counts_by_is_watched()
+    public void Counts_reads_only_the_orders_own_columns()
     {
         var read = new MembersOf<TrackedOrder>();
         read.Visit(OrderDuplicates.Counts);
 
         Assert.NotEmpty(read.Names);
-        Assert.Subset(OrderChangeInterceptor.DuplicateColumns.ToHashSet(), read.Names);
+        Assert.All(
+            read.Names,
+            name =>
+            {
+                var type = typeof(TrackedOrder).GetProperty(name)!.PropertyType;
+                Assert.True(type.IsValueType || type == typeof(string), name);
+            }
+        );
+    }
+
+    /// <summary>
+    /// What the rule's rows carry of an order (<see cref="DuplicateCandidate"/>) besides its id, the number and status
+    /// shown beside it and a piece's product, is what pairs it — and a column the save watches: one added to the rows and
+    /// not here would leave the count stale after the change that should move it.
+    /// </summary>
+    [Fact]
+    public void Every_column_the_duplicate_rule_pairs_by_is_watched()
+    {
+        string[] notPairing =
+        [
+            nameof(DuplicateCandidate.OrderId),
+            nameof(DuplicateCandidate.Number),
+            nameof(DuplicateCandidate.Status),
+            nameof(DuplicateCandidate.ProductName),
+        ];
+
+        var pairing = typeof(DuplicateCandidate).GetProperties().Select(p => p.Name).Except(notPairing).Order();
+
+        Assert.Equal(pairing, OrderChangeInterceptor.PairingColumns.Order());
     }
 
     private sealed class MembersOf<T> : ExpressionVisitor

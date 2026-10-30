@@ -351,10 +351,12 @@ It must fail on today's SQL and pass on the new query.
 
 ### 9.4 Recount only when it can change
 
-- **Server:** `OrdersChanged` gains `DuplicatesMayChange`. It is true when a saved `TrackedOrder` changed `Kind`,
-  `Status`, `DuplicateDismissedAt`, `CustomerKey` or `OrderedAt`, when an order was deleted, or when a piece was
-  added, removed or changed `ProductName`. It is set by `OrderChangeInterceptor`. The mapping move in
-  `SetVariantMappingCommand` publishes false.
+- **Server:** `OrdersChanged` gains `DuplicatesMayChange`. It is true when a saved `TrackedOrder` joined or left the
+  rule (`OrderDuplicates.Counts`, asked of the order as it was and as it is: a parcel that leaves and arrives is no
+  change, a cancel, a return, a reopen or a dismissal is), when one that counts on either side changed `CustomerKey` or
+  `OrderedAt`, when an order was deleted, when a piece was added, removed or changed `ProductName`, or when the
+  tenant's `DuplicateWindowDays` moved (a change naming no order). It is set by `OrderChangeInterceptor`. The mapping
+  move in `SetVariantMappingCommand` publishes false.
 - **Client:** `OrderDuplicateAlerts` counts on start, on an arrival, on a stream resync, and on a change carrying the
   flag.
 - **The author's tab:** it hears its own change through the same stream, so `reloadOrders()` stops calling

@@ -108,7 +108,19 @@ describe('OrderDuplicateAlerts', () => {
     expect(asked).toHaveLength(2);
   });
 
-  // A stage, a call, a note, a parcel's choice: every open tab would count for nothing.
+  // The owner moved the duplicate window: the change names no order, and every order's pairs may read otherwise.
+  it('counts_on_a_window_change', async () => {
+    const { asked, changed$, settled, quiet } = setUp({ answers: [1, 2] });
+    await settled(1);
+
+    changed$.next({ orderIds: [], duplicatesMayChange: true });
+    await quiet();
+
+    await settled(2);
+    expect(asked).toHaveLength(2);
+  });
+
+  // A stage, a call, a note, a parcel leaving or arriving, a piece's choice: every open tab would count for nothing.
   it('does_not_count_on_a_change_that_cannot', async () => {
     const { asked, changed$, settled, quiet } = setUp({ answers: [1, 2] });
     await settled(1);

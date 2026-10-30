@@ -25,7 +25,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// subquery followed whichever tenant compiled it, so <see cref="CandidatesAsync"/> is two, and a tenant reads within
 /// twice its own plan's pages under another tenant's (<c>DuplicatePlanStabilityTests</c>).</para>
 /// </remarks>
-internal static class OrderDuplicates
+public static class OrderDuplicates
 {
     /// <summary>
     /// The most repeat customers one rows statement asks for: under SQL Server's 2,100 parameters, the tenant's beside
@@ -34,7 +34,7 @@ internal static class OrderDuplicates
     private const int KeysPerStatement = 2_000;
 
     /// <summary>The owner's window, the default when the tenant has no settings row yet.</summary>
-    public static async Task<int> WindowAsync(IApplicationDbContext context, CancellationToken cancellationToken) =>
+    internal static async Task<int> WindowAsync(IApplicationDbContext context, CancellationToken cancellationToken) =>
         await context
             .OrderTrackingSettings.Select(s => (int?)s.DuplicateWindowDays)
             .FirstOrDefaultAsync(cancellationToken)
@@ -44,6 +44,11 @@ internal static class OrderDuplicates
     /// An order that takes part: a new sale — a resend or a repair is a deliberate copy of its source — neither cancelled
     /// nor returned (a re-order after a return is no mistake), and not dismissed by the tenant.
     /// </summary>
+    /// <remarks>
+    /// The one part of the rule outside this assembly: the save asks it of an order before and after a change, so the
+    /// open pages count the duplicates again only when an order joined or left them (<c>OrderChangeInterceptor</c>). It
+    /// reads the order's own columns only, which is all the save has of the order as it was.
+    /// </remarks>
     public static Expression<Func<TrackedOrder, bool>> Counts { get; } =
         o =>
             o.Kind == OrderKind.NewSale
@@ -64,7 +69,7 @@ internal static class OrderDuplicates
     /// rows and reads by nested loops. As one statement, with the keys in a subquery, a small tenant's plan was the big
     /// tenant's too.
     /// </remarks>
-    public static async Task<List<DuplicateCandidate>> CandidatesAsync(
+    internal static async Task<List<DuplicateCandidate>> CandidatesAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<string>? customerKeys,
         CancellationToken cancellationToken
@@ -102,14 +107,14 @@ internal static class OrderDuplicates
     /// Every order of the tenant that may duplicate another — each once, however many others it has. A handful even in
     /// a busy tenant: a duplicate is a mistake, not a habit.
     /// </summary>
-    public static Task<List<int>> FlaggedIdsAsync(
+    internal static Task<List<int>> FlaggedIdsAsync(
         IApplicationDbContext context,
         int windowDays,
         CancellationToken cancellationToken
     ) => FlaggedIdsAsync(context, windowDays, null, cancellationToken);
 
     /// <summary>The same, of <paramref name="customerKeys"/>' customers only, when given.</summary>
-    public static async Task<List<int>> FlaggedIdsAsync(
+    internal static async Task<List<int>> FlaggedIdsAsync(
         IApplicationDbContext context,
         int windowDays,
         IReadOnlyCollection<string>? customerKeys,
@@ -121,7 +126,7 @@ internal static class OrderDuplicates
     /// customers only.
     /// </summary>
     /// <remarks>An order with none is not in the answer.</remarks>
-    public static async Task<IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>>> OfAsync(
+    internal static async Task<IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>>> OfAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<TrackedOrder> orders,
         int windowDays,

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, type Params } from '@angular/router';
 import type {
   OrderLineChoicesDto,
+  OrdersChanged,
   PaginatedListOfTrackedOrderListItemDto,
   TrackedOrderListItemDto,
 } from '@core/api/models';
@@ -15,7 +16,7 @@ import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
-import { EMPTY, NEVER, of } from 'rxjs';
+import { EMPTY, NEVER, of, Subject, type Observable } from 'rxjs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { OrderList } from './order-list';
 
@@ -34,13 +35,18 @@ interface Internals {
 }
 
 /**
- * The list without its template: the service answers what `api` gives — everything else stays pending — and the
- * address holds `query`.
+ * The list without its template: the service answers what `api` gives — everything else stays pending — the address
+ * holds `query`, and the stream's changes come from `changed$`.
  */
 function render({
   api = {},
   query = {},
-}: { api?: Partial<Record<keyof OrderTrackingService, unknown>>; query?: Params } = {}) {
+  changed$ = EMPTY,
+}: {
+  api?: Partial<Record<keyof OrderTrackingService, unknown>>;
+  query?: Params;
+  changed$?: Observable<OrdersChanged>;
+} = {}) {
   // What the list draws is its children's business: here the desk row's click alone.
   TestBed.overrideComponent(OrderList, { set: { imports: [], template: '' } });
   TestBed.configureTestingModule({
@@ -60,7 +66,7 @@ function render({
           ...api,
         },
       },
-      { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
+      { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$, resynced$: EMPTY } },
       {
         provide: OrderDuplicateAlerts,
         useValue: { count: signal(0) },
@@ -102,6 +108,33 @@ describe('OrderList — a desk row', () => {
 
     list.openRow(clickOn('td:last-child'), 5);
     expect(list.openOrderId()).toBe(5);
+  });
+});
+
+describe('OrderList — the stream', () => {
+  // A change naming no order is the duplicate window moved: every row's "Mükerrer olabilir" may read otherwise, and
+  // with "Mükerrerler" on, which rows there are. The list asks again, whatever filter is on.
+  it.each([
+    ['every order', {}],
+    ['"Mükerrerler"', { duplicates: '1' }],
+  ])('reads %s again on a change that names no order', async (_, query) => {
+    vi.useFakeTimers();
+    try {
+      const changed$ = new Subject<OrdersChanged>();
+      const getTrackedOrders = vi.fn(() => NEVER);
+      render({ api: { getTrackedOrders }, query, changed$ });
+      TestBed.tick();
+      const asked = getTrackedOrders.mock.calls.length;
+      expect(asked).toBeGreaterThan(0);
+
+      changed$.next({ orderIds: [], duplicatesMayChange: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      TestBed.tick();
+
+      expect(getTrackedOrders).toHaveBeenCalledTimes(asked + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -76,11 +76,21 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   A resend announces itself like a typed order. No notification row is written — a few hundred orders a week would
   drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
 - **A changed order refreshes the open lists, with no ring**: `IOrderChangeBus`, the arrival bus's twin, rides the same
-  stream as `order-changed` (`OrdersChanged`, the order ids of one save). The save publishes it, not the commands
-  (`OrderChangeInterceptor`): any saved change to an existing order, its pieces, calls or history steps — by the ikas
-  sync or in the panel — once it has landed. A save that changes nothing publishes nothing, and EF marks only what
-  differs, so the sync's re-read of unchanged orders is silent. A new order is left to its arrival. The list and the
-  duplicate count read `OrderArrivals.changed$`; an open order drawer does not reload.
+  stream as `order-changed` (`OrdersChanged`: the order ids of one save, and whether it may have changed the possible
+  duplicates). The save publishes it, not the commands (`OrderChangeInterceptor`): any saved change to an existing
+  order, its pieces, calls or history steps — by the ikas sync or in the panel — once it has landed. A save that
+  changes nothing publishes nothing, and EF marks only what differs, so the sync's re-read of unchanged orders is
+  silent. A new order is left to its arrival. Every stream of the tenant hears each change, the author's own included.
+  - **`DuplicatesMayChange` is the rule's own question**: an order joined or left it (`OrderDuplicates.Counts`, asked
+    of the order as it was and as it is — a cancel, a return, a reopen, a dismissal), one that counts on either side
+    changed its customer key or day, an order was deleted, or a piece was added, taken off or renamed. A stage, a call,
+    a note, a piece's choice or a parcel that leaves and arrives is not. A moved duplicate window
+    (`OrderTrackingSettings.DuplicateWindowDays`) publishes a change naming no order and saying true. The mapping move
+    (`SetVariantMappingCommand`) goes past the change tracker and says its own change, saying false.
+  - **Who reads it**: the list reads again on every change (each row's "Mükerrer olabilir" depends on the window too);
+    the duplicate count (`OrderDuplicateAlerts`) only on one saying true, besides start, an arrival and a resync — so
+    the tab that saved asks nothing of its own, its change comes back on the stream. An open order drawer does not
+    reload.
 - **The sync spends the tenant's ikas call budget** with the Pazar Yeri screens — one app, one budget
   (`IkasShopReader` goes through `IkasAdminApi`, see [IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)).
 - **Addresses are checked against Turkey's 81 provinces and 973 districts**, embedded in the Application
