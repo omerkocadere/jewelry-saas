@@ -6,7 +6,7 @@ using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
-/// <summary>The owner's report read from a real database: one shop's orders, their pieces and the catalogue's filing.</summary>
+/// <summary>The owner's report read from a real database: one tenant's orders, their pieces and the catalogue's filing.</summary>
 [Collection(SqlServerCollection.Name)]
 public class GetOrderTrackingReportTests(SqlServerFixture fixture)
 {
@@ -44,9 +44,9 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
             )
             .Value;
 
-    private async Task<OrderTrackingReportDto> ReportAsync(FakeCurrentUser shop)
+    private async Task<OrderTrackingReportDto> ReportAsync(FakeCurrentUser tenant)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var result = await new GetOrderTrackingReportQueryHandler(read, new FixedTimeProvider(Now)).Handle(
             new GetOrderTrackingReportQuery(ReportPeriod.Last30Days),
             CancellationToken.None
@@ -56,22 +56,22 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheReport_ReadsOnlyTheCallersShop()
+    public async Task TheReport_ReadsOnlyTheCallersTenant()
     {
-        var shopA = FakeCurrentUser.AShop();
-        var shopB = FakeCurrentUser.AShop();
-        await using (var db = fixture.CreateContext(shopA))
+        var tenantA = FakeCurrentUser.ATenant();
+        var tenantB = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenantA))
         {
             db.TrackedOrders.Add(Order(1, "Ankara", null));
             await db.SaveChangesAsync();
         }
-        await using (var db = fixture.CreateContext(shopB))
+        await using (var db = fixture.CreateContext(tenantB))
         {
             db.TrackedOrders.Add(Order(1, "Van", null));
             await db.SaveChangesAsync();
         }
 
-        var report = await ReportAsync(shopA);
+        var report = await ReportAsync(tenantA);
 
         Assert.Equal(1, report.Current.Orders);
         Assert.Equal(["Ankara"], report.Cities.Select(c => c.City));
@@ -80,8 +80,8 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheReport_ProjectsLinesStagesAndTheCataloguesFiling()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenant))
         {
             var kolye = OrderProductKind.Create("Kolye", 1);
             db.OrderProductKinds.Add(kolye);
@@ -99,7 +99,7 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        var report = await ReportAsync(shop);
+        var report = await ReportAsync(tenant);
 
         Assert.Equal([new ReportShareDto("Kolye", 2)], report.Kinds);
         Assert.Equal([new ReportShareDto("Aile", 2)], report.Groups);
@@ -126,8 +126,8 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APieceWithTwoPlatings_CountsUnderBoth_AndOneWithNone_UnderTheUnset()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenant))
         {
             db.TrackedOrders.AddRange(
                 Order(
@@ -146,7 +146,7 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        var report = await ReportAsync(shop);
+        var report = await ReportAsync(tenant);
 
         Assert.Equal(
             [new ReportShareDto("GOLD", 2), new ReportShareDto("ROSE", 2), new ReportShareDto(null, 2)],

@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// </summary>
 /// <remarks>
 /// <para><b>Custody, not money.</b> This says which document holds the piece and nothing about what
-/// the shop made — that is a figure of the whole fiş, read on the fiş, by whoever may see earnings. A
+/// the tenant made — that is a figure of the whole fiş, read on the fiş, by whoever may see earnings. A
 /// document number is not a cost and cannot be turned back into one, so this travels to every role —
 /// which is the point: the seller who may revert a sale is precisely the one who has to be told that
 /// this one is not theirs to revert.</para>

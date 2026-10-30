@@ -60,7 +60,7 @@ describe('OrderDuplicateAlerts', () => {
   });
 
   // A plan without the order panel has no such list, and its endpoint answers 403: nothing is asked.
-  it('asks nothing for a shop without the order panel', async () => {
+  it('asks nothing for a tenant without the order panel', async () => {
     const { alerts, asked } = setUp({ modules: ['Core'] });
 
     TestBed.tick();

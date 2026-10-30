@@ -105,7 +105,7 @@ public class TrackedOrderFormValidationTests
 
     /// <summary>
     /// A piece's choice fills one of the sheet's columns: the letters are free text, an option no column takes is the web
-    /// shop's and never the form's, and a number past the columns is none.
+    /// tenant's and never the form's, and a number past the columns is none.
     /// </summary>
     [Theory]
     [InlineData(LineField.Personalization)]
@@ -171,7 +171,7 @@ public class TrackedOrderFormValidationTests
     }
 }
 
-/// <summary>A typed order's parcel, as the shop records it.</summary>
+/// <summary>A typed order's parcel, as the tenant records it.</summary>
 public class TrackedOrderShipmentValidationTests
 {
     // The sync rules never read the order: its day is ValidateAsync's read, run against a database in OrderDaysTests.
@@ -183,7 +183,7 @@ public class TrackedOrderShipmentValidationTests
 
     private static readonly DateOnly Shipped = new(2026, 10, 20);
 
-    /// <summary>Nothing has happened to a parcel tomorrow — the shop's tomorrow, not UTC's.</summary>
+    /// <summary>Nothing has happened to a parcel tomorrow — the tenant's tomorrow, not UTC's.</summary>
     [Fact]
     public void ADayToCome_IsRefused()
     {
@@ -228,7 +228,7 @@ public class TrackedOrderShipmentValidationTests
             .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", Shipped, null, Shipped.AddDays(4)))
             .ShouldNotHaveAnyValidationErrors();
 
-    /// <summary>A day at the calendar's edge is refused, not thrown on when it becomes the shop's midnight.</summary>
+    /// <summary>A day at the calendar's edge is refused, not thrown on when it becomes the tenant's midnight.</summary>
     [Fact]
     public void ADayOutsideTheCalendar_IsRefused()
     {
@@ -247,7 +247,7 @@ public class TrackedOrderEditValidationTests
     private static readonly KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator EditValidator =
         new(new FakeLocalizer(), TimeProvider.System, context: null!);
 
-    /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
+    /// <summary>The tenant's answer is one of the two the form offers — a number past them is not "another customer".</summary>
     [Fact]
     public void AnUnknownCustomerChange_IsRefused() =>
         EditValidator
@@ -259,7 +259,7 @@ public class TrackedOrderEditValidationTests
             )
             .ShouldHaveValidationErrorFor(x => x.CustomerChange);
 
-    /// <summary>A web order's total is the figure the shop types — money: never below nothing, never past the form's ceiling.</summary>
+    /// <summary>A web order's total is the figure the tenant types — money: never below nothing, never past the form's ceiling.</summary>
     [Theory]
     [InlineData("-0.01")]
     [InlineData("10000000.01")]

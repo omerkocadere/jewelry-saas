@@ -35,7 +35,7 @@ import { statusSeverity } from '../order-labels';
 
 /**
  * A WhatsApp customer, opened from wherever they are named — the customers page, the order list, the order drawer, the
- * order form: who they are, the shop's note, how they buy, and their orders. Their details are edited here in place,
+ * order form: who they are, the tenant's note, how they buy, and their orders. Their details are edited here in place,
  * beside what they are about. An order tapped opens its own drawer over this one; closing it comes back here.
  */
 @Component({

@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 /// <summary>
 /// "Müşteriyi düzenle": the name and phone set right in one place — every WhatsApp order of theirs follows — and the last
 /// address, the record's own (a shipped parcel went where it went). Set to another recorded customer's phone and name,
-/// the two are one only on the shop's word (<see cref="Merge"/>); without it the save is refused.
+/// the two are one only on the tenant's word (<see cref="Merge"/>); without it the save is refused.
 /// </summary>
 public sealed record UpdateWhatsAppCustomerCommand : ICommand, ITenantScoped, IWhatsAppCustomerForm
 {

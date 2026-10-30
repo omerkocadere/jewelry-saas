@@ -15,9 +15,9 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 internal static class ModelOnlyContext
 {
-    /// <summary>A context in the default session's shop, tenant 1.</summary>
+    /// <summary>A context in the default session's tenant, tenant 1.</summary>
     internal static ApplicationDbContext Create(Action<DbContextOptionsBuilder>? configure = null) =>
-        Create(DataScope.Shop(1), configure);
+        Create(DataScope.Tenant(1), configure);
 
     /// <summary>A context in <paramref name="scope"/>.</summary>
     internal static ApplicationDbContext Create(DataScope scope, Action<DbContextOptionsBuilder>? configure = null)

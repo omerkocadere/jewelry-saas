@@ -76,17 +76,13 @@ public class ValuableRefTests
     [InlineData(ValuableKind.GoldJewelry)]
     public void GoldKinds_RejectASilverPurity(ValuableKind kind)
     {
-        var invalid = new ValuableRef
-        {
-            Kind = kind,
-            Purity = Karat.Silver925,
-        };
+        var invalid = new ValuableRef { Kind = kind, Purity = Karat.Silver925 };
 
         Assert.False(invalid.IsValid());
     }
 
     /// <summary>
-    /// Gold is one kind at every karat — the shop's own milyem prices any hallmark — and none of the silver ones.
+    /// Gold is one kind at every karat — the tenant's own milyem prices any hallmark — and none of the silver ones.
     /// </summary>
     [Fact]
     public void Gold_TakesEveryGoldHallmark_AndNoSilverOne()

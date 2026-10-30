@@ -37,17 +37,17 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.Subscriptions;
 
 /// <summary>
-/// A shop's subscription is read for the shop the caller names, whoever the caller is: the shop itself, the platform
-/// that manages every shop, or a job that has said nothing about whose rows it reads.
+/// A tenant's subscription is read for the tenant the caller names, whoever the caller is: the tenant itself, the
+/// platform that manages every tenant, or a job that has said nothing about whose rows it reads.
 /// </summary>
 /// <remarks>
-/// <para><b>The status cache.</b> One entry per shop, read by the subscription gate and the module gate for the shop's
-/// own users. A caller whose scope is not that shop and that computed the status through its own filter would cache
-/// "no subscription" under the shop's key, and lock the shop out until midnight.</para>
+/// <para><b>The status cache.</b> One entry per tenant, read by the subscription gate and the module gate for the
+/// tenant's own users. A caller whose scope is not that tenant and that computed the status through its own filter
+/// would cache "no subscription" under the tenant's key, and lock the tenant out until midnight.</para>
 ///
-/// <para><b>The platform's screens and guards.</b> Each reads the shop it names in the platform scope, the whole
+/// <para><b>The platform's screens and guards.</b> Each reads the tenant it names in the platform scope, the whole
 /// handler: a guard that counted through the filter would read nothing and let the change through. Each seeds a second
-/// shop, so a read that forgot the shop it names shows too.</para>
+/// tenant, so a read that forgot the tenant it names shows too.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
@@ -67,14 +67,14 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
     static SubscriptionStatusScopeTests() => TypeAdapterConfig.GlobalSettings.Scan(typeof(PlanInfoDto).Assembly);
 
     [RequiresDockerFact]
-    public async Task A_platform_caller_never_caches_a_shop_as_inactive()
+    public async Task A_platform_caller_never_caches_a_tenant_as_inactive()
     {
-        var (shop, plan) = await PayingShopAsync();
+        var (tenant, plan) = await PayingTenantAsync();
         await using var services = StatusServices();
         var runner = services.GetRequiredService<IDataScopeRunner>();
 
-        var told = await runner.InPlatformAsync(platform => StatusOf(platform, shop));
-        var cached = await runner.InShopAsync(shop, own => StatusOf(own, shop));
+        var told = await runner.InPlatformAsync(platform => StatusOf(platform, tenant));
+        var cached = await runner.InTenantAsync(tenant, own => StatusOf(own, tenant));
 
         AssertPaidUp(told, plan);
         AssertPaidUp(cached, plan);
@@ -82,28 +82,28 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
 
     /// <remarks>The job's scope is left unset, as it is for work no runner opened.</remarks>
     [RequiresDockerFact]
-    public async Task A_job_without_a_scope_never_caches_a_shop_as_inactive()
+    public async Task A_job_without_a_scope_never_caches_a_tenant_as_inactive()
     {
-        var (shop, plan) = await PayingShopAsync();
+        var (tenant, plan) = await PayingTenantAsync();
         await using var services = StatusServices();
 
         SubscriptionStatusDto told;
         await using (var job = services.CreateAsyncScope())
-            told = await StatusOf(job.ServiceProvider, shop);
+            told = await StatusOf(job.ServiceProvider, tenant);
         var cached = await services
             .GetRequiredService<IDataScopeRunner>()
-            .InShopAsync(shop, own => StatusOf(own, shop));
+            .InTenantAsync(tenant, own => StatusOf(own, tenant));
 
         AssertPaidUp(told, plan);
         AssertPaidUp(cached, plan);
     }
 
     /// <summary>
-    /// The platform's list of shops: one without a subscription row is listed as having none, and found by the
+    /// The platform's list of tenants: one without a subscription row is listed as having none, and found by the
     /// "inactive" filter it is shown under; a paying one beside it shows its own plan, people, stores and MASAK switch.
     /// </summary>
     [RequiresDockerFact]
-    public async Task GetAllTenants_lists_a_shop_without_a_subscription_row()
+    public async Task GetAllTenants_lists_a_tenant_without_a_subscription_row()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -111,7 +111,7 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         var bare = new Tenant { Name = $"{name} bare" };
         db.Tenants.Add(bare);
         var plan = await PlanAsync(db);
-        var paying = await PayingShopAsync(db, plan, name: $"{name} paying");
+        var paying = await PayingTenantAsync(db, plan, name: $"{name} paying");
         db.Stores.Add(new Store { TenantId = paying, Name = "Vitrin" });
         db.TenantSettings.Add(new TenantSettings { TenantId = paying, ComplianceEnabled = false });
         AddUsers(db, paying, count: 2);
@@ -135,17 +135,17 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         Assert.Equal(SubscriptionStatus.Inactive, none.Status);
         Assert.Equal(AccessLevel.PaymentOnly, none.AccessLevel);
         Assert.Null(none.Plan);
-        var shop = Assert.Single(listed.Value.Items, t => t.Id == paying);
-        Assert.Equal(SubscriptionStatus.Active, shop.Subscription.Status);
-        Assert.Equal(plan.Name, shop.Subscription.Plan?.PlanName);
-        Assert.Equal((2, 1), (shop.UserCount, shop.StoreCount));
-        Assert.False(shop.ComplianceEnabled);
+        var tenant = Assert.Single(listed.Value.Items, t => t.Id == paying);
+        Assert.Equal(SubscriptionStatus.Active, tenant.Subscription.Status);
+        Assert.Equal(plan.Name, tenant.Subscription.Plan?.PlanName);
+        Assert.Equal((2, 1), (tenant.UserCount, tenant.StoreCount));
+        Assert.False(tenant.ComplianceEnabled);
         Assert.Equal([bare.Id], inactive.Value.Items.Select(t => t.Id));
     }
 
     /// <summary>
-    /// Three people work in the shop, one more has left: two seats are refused, four are given, though the other shop
-    /// and every shop the shared database holds have people of their own.
+    /// Three people work for the tenant, one more has left: two seats are refused, four are given, though the other
+    /// tenant and every tenant the shared database holds have people of their own.
     /// </summary>
     [RequiresDockerFact]
     public async Task Seat_count_cannot_go_below_active_users_from_platform()
@@ -153,38 +153,38 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
         var plan = await PlanAsync(db);
-        var shop = await PayingShopAsync(db, plan, seats: 3);
-        var another = await PayingShopAsync(db, plan, seats: 5);
-        AddUsers(db, shop, count: 3);
-        AddUsers(db, shop, count: 1, deleted: true);
+        var tenant = await PayingTenantAsync(db, plan, seats: 3);
+        var another = await PayingTenantAsync(db, plan, seats: 5);
+        AddUsers(db, tenant, count: 3);
+        AddUsers(db, tenant, count: 1, deleted: true);
         AddUsers(db, another, count: 5);
         await db.SaveChangesAsync();
         var handler = new ChangeSeatCountCommandHandler(db, new SubscriptionLimitService(db), Notifier());
 
-        var refused = await handler.Handle(new ChangeSeatCountCommand(shop, 2), CancellationToken.None);
-        var given = await handler.Handle(new ChangeSeatCountCommand(shop, 4), CancellationToken.None);
+        var refused = await handler.Handle(new ChangeSeatCountCommand(tenant, 2), CancellationToken.None);
+        var given = await handler.Handle(new ChangeSeatCountCommand(tenant, 4), CancellationToken.None);
 
         Assert.Equal("Subscription.Seats.BelowActiveUsers", refused.Error.Code);
         Assert.Equal([3, 2], refused.Error.MessageArgs!);
         Assert.True(given.IsSuccess, given.IsFailure ? given.Error.Code : null);
         db.ChangeTracker.Clear();
-        Assert.Equal(4, await SeatsOfAsync(db, shop));
+        Assert.Equal(4, await SeatsOfAsync(db, tenant));
         Assert.Equal(5, await SeatsOfAsync(db, another));
     }
 
     /// <summary>
-    /// Two shops are on the plan: taking a module away is refused, counting both, and adding one tells both their cached
-    /// status is stale, and no shop on another plan.
+    /// Two tenants are on the plan: taking a module away is refused, counting both, and adding one tells both their cached
+    /// status is stale, and no tenant on another plan.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Module_in_use_guard_counts_shops_on_the_plan_from_platform()
+    public async Task Module_in_use_guard_counts_tenants_on_the_plan_from_platform()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
         var plan = await PlanAsync(db);
-        var shop = await PayingShopAsync(db, plan);
-        var another = await PayingShopAsync(db, plan);
-        var elsewhere = await PayingShopAsync(db, await PlanAsync(db));
+        var tenant = await PayingTenantAsync(db, plan);
+        var another = await PayingTenantAsync(db, plan);
+        var elsewhere = await PayingTenantAsync(db, await PlanAsync(db));
         var notified = new Notified();
         var handler = new UpdateSubscriptionPlanCommandHandler(db, Notifier(notified));
 
@@ -205,45 +205,45 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         Assert.Equal("SubscriptionPlan.Update.ModuleInUse", removed.Error.Code);
         Assert.Equal([2], removed.Error.MessageArgs!);
         Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : null);
-        Assert.Equal([shop, another], notified.Shops.Order());
-        Assert.DoesNotContain(elsewhere, notified.Shops);
+        Assert.Equal([tenant, another], notified.Tenants.Order());
+        Assert.DoesNotContain(elsewhere, notified.Tenants);
     }
 
     /// <summary>
-    /// The subscription screen and its usage box, for the shop the platform names and for the shop's own admin: the
-    /// named shop's payments, people, pieces and stores, none of the other shop's.
+    /// The subscription screen and its usage box, for the tenant the platform names and for the tenant's own admin: the
+    /// named tenant's payments, people, pieces and stores, none of the other tenant's.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Subscription_detail_and_usage_read_the_named_shop()
+    public async Task Subscription_detail_and_usage_read_the_named_tenant()
     {
-        var (shop, plan) = await PayingShopAsync(paid: 250m, seats: 4);
-        var (another, _) = await PayingShopAsync(paid: 900m);
-        await ShopSeed.UserAsync(fixture, shop, Roles.TenantAdmin);
-        await ShopSeed.UserAsync(fixture, shop, Roles.StoreStaff);
-        await ShopSeed.UserAsync(fixture, another, Roles.TenantAdmin);
-        await ShopSeed.ProductsAsync(fixture, shop, 2);
-        await ShopSeed.ProductsAsync(fixture, another, 3);
+        var (tenant, plan) = await PayingTenantAsync(paid: 250m, seats: 4);
+        var (another, _) = await PayingTenantAsync(paid: 900m);
+        await TenantSeed.UserAsync(fixture, tenant, Roles.TenantAdmin);
+        await TenantSeed.UserAsync(fixture, tenant, Roles.StoreStaff);
+        await TenantSeed.UserAsync(fixture, another, Roles.TenantAdmin);
+        await TenantSeed.ProductsAsync(fixture, tenant, 2);
+        await TenantSeed.ProductsAsync(fixture, another, 3);
         try
         {
             var superAdmin = FakeCurrentUser.SuperAdmin();
             await using (var platform = fixture.CreateContext(superAdmin))
             {
-                AssertNamedShop(await DetailAsync(platform, superAdmin, shop), plan);
-                AssertNamedShop(await UsageAsync(platform, superAdmin, shop), plan);
+                AssertNamedTenant(await DetailAsync(platform, superAdmin, tenant), plan);
+                AssertNamedTenant(await UsageAsync(platform, superAdmin, tenant), plan);
             }
 
-            // The shop's own admin is pinned to the shop, whatever it names.
-            var owner = FakeCurrentUser.OnTenant(shop);
+            // The tenant's own admin is pinned to the tenant, whatever it names.
+            var owner = FakeCurrentUser.OnTenant(tenant);
             await using var own = fixture.CreateContext(owner);
-            AssertNamedShop(await DetailAsync(own, owner, another), plan);
-            AssertNamedShop(await UsageAsync(own, owner, another), plan);
+            AssertNamedTenant(await DetailAsync(own, owner, another), plan);
+            AssertNamedTenant(await UsageAsync(own, owner, another), plan);
         }
         finally
         {
-            await ShopSeed.ClearShelvesAsync(fixture, shop, another);
+            await TenantSeed.ClearShelvesAsync(fixture, tenant, another);
         }
 
-        static void AssertNamedShop(UsageInfoDto usage, SubscriptionPlan plan)
+        static void AssertNamedTenant(UsageInfoDto usage, SubscriptionPlan plan)
         {
             Assert.Equal((2, 2, 1), (usage.UserCount, usage.ProductCount, usage.StoreCount));
             Assert.Equal(4, usage.Limits.SeatCount);
@@ -252,19 +252,19 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The platform's subscription commands find the shop they name, and change it alone: a second subscription is
+    /// The platform's subscription commands find the tenant they name, and change it alone: a second subscription is
     /// refused, the cancellation is scheduled and undone, the seats are changed, and a payment is recorded once. Pressed
-    /// twice it is refused, without a reference by the short window and with one by the reference, which another shop
+    /// twice it is refused, without a reference by the short window and with one by the reference, which another tenant
     /// may use too.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Subscription_commands_find_the_named_shop_from_platform()
+    public async Task Subscription_commands_find_the_named_tenant_from_platform()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
         var plan = await PlanAsync(db);
-        var shop = await PayingShopAsync(db, plan, seats: 2);
-        var another = await PayingShopAsync(db, plan, seats: 2);
+        var tenant = await PayingTenantAsync(db, plan, seats: 2);
+        var another = await PayingTenantAsync(db, plan, seats: 2);
         var reference = $"R{Guid.NewGuid():N}"[..20];
         db.Payments.Add(
             new Payment
@@ -288,11 +288,11 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             NullLogger<RecordPaymentCommandHandler>.Instance
         );
         RecordPaymentCommand Payment(decimal amount, string? withReference = null) =>
-            new(shop, PeriodCount: 1, IsSupplementary: false, PaymentMethod.Manual, amount, withReference);
+            new(tenant, PeriodCount: 1, IsSupplementary: false, PaymentMethod.Manual, amount, withReference);
 
         var twice = await new CreateSubscriptionCommandHandler(db, Options.Create(Terms), notifier, clock).Handle(
             new CreateSubscriptionCommand(
-                shop,
+                tenant,
                 plan.Id,
                 BillingCycle.Monthly,
                 SeatCount: 2,
@@ -301,16 +301,16 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             CancellationToken.None
         );
         var cancelled = await new CancelSubscriptionCommandHandler(db, notifier).Handle(
-            new CancelSubscriptionCommand(shop, "Kapanıyor"),
+            new CancelSubscriptionCommand(tenant, "Kapanıyor"),
             CancellationToken.None
         );
-        var cancelledFlag = await CancelledAsync(db, shop);
+        var cancelledFlag = await CancelledAsync(db, tenant);
         var undone = await new UndoCancellationCommandHandler(db, notifier).Handle(
-            new UndoCancellationCommand(shop),
+            new UndoCancellationCommand(tenant),
             CancellationToken.None
         );
         var updated = await new UpdateSubscriptionCommandHandler(db, limits, notifier).Handle(
-            new UpdateSubscriptionCommand(shop, null, null, NewSeatCount: 6, ProductLimitOverride: null),
+            new UpdateSubscriptionCommand(tenant, null, null, NewSeatCount: 6, ProductLimitOverride: null),
             CancellationToken.None
         );
         var paid = await payments.Handle(Payment(75m), CancellationToken.None);
@@ -328,9 +328,9 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         Assert.True(referenced.IsSuccess, referenced.IsFailure ? referenced.Error.Code : null);
         Assert.Equal(SubscriptionErrors.DuplicateTransactionReference.Code, referencedAgain.Error.Code);
         db.ChangeTracker.Clear();
-        Assert.False(await CancelledAsync(db, shop));
-        Assert.Equal(6, await SeatsOfAsync(db, shop));
-        Assert.Equal(3, await PeriodsOfAsync(db, shop));
+        Assert.False(await CancelledAsync(db, tenant));
+        Assert.Equal(6, await SeatsOfAsync(db, tenant));
+        Assert.Equal(3, await PeriodsOfAsync(db, tenant));
         Assert.False(await CancelledAsync(db, another));
         Assert.Equal(2, await SeatsOfAsync(db, another));
         Assert.Equal(1, await PeriodsOfAsync(db, another));
@@ -351,8 +351,8 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             }
         );
 
-    private static Task<SubscriptionStatusDto> StatusOf(IServiceProvider services, int shop) =>
-        services.GetRequiredService<ISubscriptionStatusService>().GetStatusAsync(shop);
+    private static Task<SubscriptionStatusDto> StatusOf(IServiceProvider services, int tenant) =>
+        services.GetRequiredService<ISubscriptionStatusService>().GetStatusAsync(tenant);
 
     private static void AssertPaidUp(SubscriptionStatusDto status, SubscriptionPlan plan)
     {
@@ -363,7 +363,7 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
 
     // ---- The subscription screen -----------------------------------------------------------------------------------
 
-    private static async Task<UsageInfoDto> DetailAsync(ApplicationDbContext db, ICurrentUser caller, int shop)
+    private static async Task<UsageInfoDto> DetailAsync(ApplicationDbContext db, ICurrentUser caller, int tenant)
     {
         var detail = await new GetSubscriptionByTenantQueryHandler(
             db,
@@ -371,7 +371,7 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             caller,
             new SubscriptionLimitService(db),
             new FixedTimeProvider(Now)
-        ).Handle(new GetSubscriptionByTenantQuery(shop), CancellationToken.None);
+        ).Handle(new GetSubscriptionByTenantQuery(tenant), CancellationToken.None);
 
         Assert.True(detail.IsSuccess, detail.IsFailure ? detail.Error.Code : null);
         Assert.Equal(SubscriptionStatus.Active, detail.Value!.CurrentStatus);
@@ -379,10 +379,10 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         return detail.Value.Usage;
     }
 
-    private static async Task<UsageInfoDto> UsageAsync(ApplicationDbContext db, ICurrentUser caller, int shop)
+    private static async Task<UsageInfoDto> UsageAsync(ApplicationDbContext db, ICurrentUser caller, int tenant)
     {
         var usage = await new GetUsageQueryHandler(db, new SubscriptionLimitService(db), caller).Handle(
-            new GetUsageQuery(shop),
+            new GetUsageQuery(tenant),
             CancellationToken.None
         );
 
@@ -392,12 +392,12 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
 
     // ---- Seeds -----------------------------------------------------------------------------------------------------
 
-    /// <summary>A shop paid up for this month on a plan of its own, saved for good: the work under test opens its own contexts.</summary>
-    private async Task<(int Shop, SubscriptionPlan Plan)> PayingShopAsync(decimal paid = 100m, int seats = 2)
+    /// <summary>A tenant paid up for this month on a plan of its own, saved for good: the work under test opens its own contexts.</summary>
+    private async Task<(int Tenant, SubscriptionPlan Plan)> PayingTenantAsync(decimal paid = 100m, int seats = 2)
     {
         await using var db = fixture.CreateContext(DataScope.Platform);
         var plan = await PlanAsync(db);
-        return (await PayingShopAsync(db, plan, seats, paid), plan);
+        return (await PayingTenantAsync(db, plan, seats, paid), plan);
     }
 
     private static async Task<SubscriptionPlan> PlanAsync(
@@ -411,8 +411,8 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         return plan;
     }
 
-    /// <summary>A shop on <paramref name="plan"/>, paid up for this month.</summary>
-    private static async Task<int> PayingShopAsync(
+    /// <summary>A tenant on <paramref name="plan"/>, paid up for this month.</summary>
+    private static async Task<int> PayingTenantAsync(
         ApplicationDbContext db,
         SubscriptionPlan plan,
         int seats = 2,
@@ -420,17 +420,17 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
         string? name = null
     )
     {
-        var shop = new Tenant { Name = name ?? $"Scope {Guid.NewGuid():N}" };
-        db.Tenants.Add(shop);
+        var tenant = new Tenant { Name = name ?? $"Scope {Guid.NewGuid():N}" };
+        db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
 
-        var subscription = Subscription.Create(shop.Id, plan, BillingCycle.Monthly, Today, seats);
+        var subscription = Subscription.Create(tenant.Id, plan, BillingCycle.Monthly, Today, seats);
         var period = subscription.CreatePeriodForPayment(paid, periodCount: 1, Terms.GracePeriodDays, Today);
         db.Subscriptions.Add(subscription);
         db.Payments.Add(
             new Payment
             {
-                TenantId = shop.Id,
+                TenantId = tenant.Id,
                 Amount = paid,
                 PaidAt = Now,
                 PaymentMethod = PaymentMethod.Manual,
@@ -438,10 +438,10 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
             }
         );
         await db.SaveChangesAsync();
-        return shop.Id;
+        return tenant.Id;
     }
 
-    private static void AddUsers(ApplicationDbContext db, int shop, int count, bool deleted = false)
+    private static void AddUsers(ApplicationDbContext db, int tenant, int count, bool deleted = false)
     {
         for (var i = 0; i < count; i++)
         {
@@ -453,41 +453,41 @@ public class SubscriptionStatusScopeTests(SqlServerFixture fixture)
                     NormalizedUserName = name.ToUpperInvariant(),
                     Email = $"{name}@example.com",
                     NormalizedEmail = $"{name}@EXAMPLE.COM".ToUpperInvariant(),
-                    TenantId = shop,
+                    TenantId = tenant,
                     IsDeleted = deleted,
                 }
             );
         }
     }
 
-    private static Task<int> SeatsOfAsync(ApplicationDbContext db, int shop) =>
-        db.Subscriptions.AcrossShops().Where(s => s.TenantId == shop).Select(s => s.SeatCount).SingleAsync();
+    private static Task<int> SeatsOfAsync(ApplicationDbContext db, int tenant) =>
+        db.Subscriptions.AcrossTenants().Where(s => s.TenantId == tenant).Select(s => s.SeatCount).SingleAsync();
 
-    private static Task<int> PeriodsOfAsync(ApplicationDbContext db, int shop) =>
-        db.Subscriptions.AcrossShops().Where(s => s.TenantId == shop).Select(s => s.Periods.Count).SingleAsync();
+    private static Task<int> PeriodsOfAsync(ApplicationDbContext db, int tenant) =>
+        db.Subscriptions.AcrossTenants().Where(s => s.TenantId == tenant).Select(s => s.Periods.Count).SingleAsync();
 
-    private static Task<bool> CancelledAsync(ApplicationDbContext db, int shop) =>
+    private static Task<bool> CancelledAsync(ApplicationDbContext db, int tenant) =>
         db
-            .Subscriptions.AcrossShops()
+            .Subscriptions.AcrossTenants()
             .AsNoTracking()
-            .Where(s => s.TenantId == shop)
+            .Where(s => s.TenantId == tenant)
             .Select(s => s.CancelAtPeriodEnd)
             .SingleAsync();
 
     private static SubscriptionStatusChangeNotifier Notifier(IPublisher? publisher = null) =>
         new(publisher ?? new Notified(), NullLogger<SubscriptionStatusChangeNotifier>.Instance);
 
-    /// <summary>The shops whose cached status a handler said is stale.</summary>
+    /// <summary>The tenants whose cached status a handler said is stale.</summary>
     private sealed class Notified : IPublisher
     {
-        private readonly ConcurrentQueue<int> _shops = new();
+        private readonly ConcurrentQueue<int> _tenants = new();
 
-        public IEnumerable<int> Shops => _shops;
+        public IEnumerable<int> Tenants => _tenants;
 
         public Task Publish(object notification, CancellationToken cancellationToken = default)
         {
             if (notification is SubscriptionStatusChangedEvent changed)
-                _shops.Enqueue(changed.TenantId);
+                _tenants.Enqueue(changed.TenantId);
             return Task.CompletedTask;
         }
 

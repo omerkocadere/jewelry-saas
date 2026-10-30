@@ -184,7 +184,7 @@ export class ProductDetail {
    * at a ring in a window has no session and no tenant, and the label resolving is the entire
    * feature. That is the one place in the app that asks for `AnyTenant`.</p>
    *
-   * <p>As a drawer it is a panel on the shop's own screens — the product list and the kiosk — where
+   * <p>As a drawer it is a panel on the tenant's own screens — the product list and the kiosk — where
    * another tenant's piece is not an answer to anything and putting a stranger's catalogue on a
    * staff screen is the whole thing the default exists to prevent.</p>
    */
@@ -367,8 +367,8 @@ export class ProductDetail {
 
   /**
    * Whether the piece's fine metal (its has: fineness × net weight) is listed among the details. The
-   * owner's admins read it, and so does the platform, read-only: a SuperAdmin is never another shop's
-   * owner, so none of the owner's writes come with it. A customer, a seller and another shop do not.
+   * owner's admins read it, and so does the platform, read-only: a SuperAdmin is never another tenant's
+   * owner, so none of the owner's writes come with it. A customer, a seller and another tenant do not.
    */
   readonly showsFineMetal = computed(() => this.showAdminFeatures() || this.session.isSuperAdmin());
 

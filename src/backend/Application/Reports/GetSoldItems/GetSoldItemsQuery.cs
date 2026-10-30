@@ -56,7 +56,7 @@ internal sealed class GetSoldItemsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Defaulted rather than left open: an omitted bound reads as "the day", and every fiş the shop
+        // Defaulted rather than left open: an omitted bound reads as "the day", and every fiş the tenant
         // ever wrote is not what anyone asking meant. UTC days, cut where the sales report cuts its own.
         var today = timeProvider.GetUtcToday();
         var from = (request.From ?? today).AtMidnightUtc();

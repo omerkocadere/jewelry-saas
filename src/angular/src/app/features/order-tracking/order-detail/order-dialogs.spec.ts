@@ -10,7 +10,7 @@ import { OrderShipmentDialog } from './order-dialogs';
 
 const detail = (): TrackedOrderDetailDto =>
   ({
-    // 00:30 at the shop on the 29th — still the 28th in UTC.
+    // 00:30 tenant time on the 29th — still the 28th in UTC.
     order: { id: 7, trackingNumber: null, orderedAt: '2026-10-28T21:30:00Z' },
     carrier: null,
     shippedAt: null,
@@ -57,7 +57,7 @@ describe('OrderShipmentDialog', () => {
     expect(form.returnedOn().disabled()).toBe(true);
   });
 
-  // #1490: a return typed eight days before its order. Nothing happens to a parcel before the shop's order day; a
+  // #1490: a return typed eight days before its order. Nothing happens to a parcel before the tenant's order day; a
   // delivery or a return comes no earlier than the day it left, or — none written — that order day.
   it('offers no day before the order, and none before the parcel left', () => {
     const { fixture, form } = open(detail());
@@ -130,7 +130,7 @@ describe('OrderShipmentDialog', () => {
     expect(seams.warnsOfMark()).toBe(true);
   });
 
-  // The shop ships its own orders by DHL: a typed order with no carrier opens with it, ready to save.
+  // The tenant ships its own orders by DHL: a typed order with no carrier opens with it, ready to save.
   it('fills the carrier in only on a WhatsApp order', () => {
     const { form } = open({ ...detail(), isManual: true } as unknown as TrackedOrderDetailDto);
 

@@ -10,7 +10,7 @@ import { badgeOf, counterpartyLabelOf, directionOf } from './sale-reading';
  */
 describe('directionOf', () => {
   it('a ring leaving reads as metal out', () => {
-    // 2026-00001: 4,626 has walked out of the shop for ₺42.000.
+    // 2026-00001: 4,626 has went out for ₺42.000.
     expect(directionOf(0, 4.626)).toBe('out');
   });
 
@@ -20,7 +20,7 @@ describe('directionOf', () => {
   });
 
   it('metal both ways that balances is a swap, not a cash fiş', () => {
-    // The customer's old chain against a new one. Metal moved; the shop is no heavier.
+    // The customer's old chain against a new one. Metal moved; the tenant is no heavier.
     expect(directionOf(4.626, 4.626)).toBe('even');
   });
 

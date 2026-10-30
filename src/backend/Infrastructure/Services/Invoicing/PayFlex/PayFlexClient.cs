@@ -107,7 +107,8 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     {
         // An invoice numbered from a prefix of the wrong kind is refused when it is sent ("Belge ön eki bulunamadı"):
         // an online order is an internet sale, a fiş a normal one. So each prefix is refused here, before it is saved.
-        // The e-Fatura one is asked last and always, so the account is proved even for a shop with one e-Arşiv prefix.
+        // The e-Fatura one is asked last and always, so the account is proved even for a tenant with one e-Arşiv
+        // prefix.
         (string? Prefix, PayFlexPrefixKind Kind, Func<string, Error> Refusal)[] expected =
         [
             (

@@ -179,7 +179,7 @@ export class Tenants {
     if (!this.invoicingDialogVisible()) this.invoicingTenant.set(null);
   }
 
-  /** MASAK on or off for one shop. Off only at the shop's written request: the law's duties stay theirs. */
+  /** MASAK on or off for one tenant. Off only at the tenant's written request: the law's duties stay theirs. */
   protected toggleCompliance(tenant: TenantDto): void {
     const enabled = !tenant.complianceEnabled;
     const key = enabled ? 'complianceOn' : 'complianceOff';

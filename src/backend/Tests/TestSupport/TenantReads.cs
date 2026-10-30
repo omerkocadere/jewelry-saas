@@ -7,12 +7,12 @@ namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
 /// What the statements a unit of work sent say about whose rows it touched: read through the tenant filter, set to one
-/// shop, with no shop named by hand.
+/// tenant, with no tenant named by hand.
 /// </summary>
 /// <remarks>
 /// What it cannot see: the <c>TenantId</c> an INSERT writes (its column list never reads <c>[TenantId] = @…</c>), and
 /// raw SQL that names no table the EF way, such as <c>TrackedOrderNumbering</c>'s MERGE. A test proves those apart, by
-/// reading what the work added back in the shop's own scope.
+/// reading what the work added back in the tenant's own scope.
 /// </remarks>
 internal static partial class TenantReads
 {
@@ -20,13 +20,14 @@ internal static partial class TenantReads
     private const string FilterParameter = "ef_filter__";
 
     /// <summary>
-    /// Every shop's table a statement reads or changes by a query is narrowed by the tenant filter, and every shop the
-    /// statements name is <paramref name="shop"/>: no ignore lifted the filter, nothing reached another shop's rows.
+    /// Every tenant's table a statement reads or changes by a query is narrowed by the tenant filter, and every tenant
+    /// the statements name is <paramref name="tenant"/>: no ignore lifted the filter, nothing reached another tenant's
+    /// rows.
     /// <paramref name="read"/> are tables the work must have read, so work that read nothing never passes.
     /// </summary>
     public static void AssertEveryReadFilteredTo(
         SqlServerFixture fixture,
-        int shop,
+        int tenant,
         IEnumerable<SentStatement> sent,
         IReadOnlyCollection<string> read
     )
@@ -50,14 +51,14 @@ internal static partial class TenantReads
             }
 
             foreach (Match comparison in TenantComparison().Matches(statement.Sql))
-                Assert.Equal(shop, statement.Parameters[comparison.Groups["parameter"].Value]);
+                Assert.Equal(tenant, statement.Parameters[comparison.Groups["parameter"].Value]);
         }
 
         Assert.Superset(read.ToHashSet(), queried);
     }
 
-    /// <summary><c>TenantId</c> is compared with the filter's value alone: no shop is written by hand.</summary>
-    public static void AssertNoShopWrittenByHand(IEnumerable<SentStatement> sent)
+    /// <summary><c>TenantId</c> is compared with the filter's value alone: no tenant is written by hand.</summary>
+    public static void AssertNoTenantWrittenByHand(IEnumerable<SentStatement> sent)
     {
         foreach (var statement in sent)
         {
@@ -73,7 +74,7 @@ internal static partial class TenantReads
     }
 
     /// <summary>Whether <paramref name="statement"/> reads <paramref name="table"/> past the tenant filter.</summary>
-    /// <remarks>For the one statement a test expects to cross shops: the named platform lookup before the
+    /// <remarks>For the one statement a test expects to cross tenants: the named platform lookup before the
     /// work.</remarks>
     public static bool ReadsPastTheFilter(SentStatement statement, string table) =>
         QueriedTable()
@@ -86,7 +87,7 @@ internal static partial class TenantReads
                 )
             );
 
-    /// <summary>The tables the tenant filter narrows: every shop's entity, and the accounts.</summary>
+    /// <summary>The tables the tenant filter narrows: every tenant's entity, and the accounts.</summary>
     private static HashSet<string?> TenantTables(SqlServerFixture fixture)
     {
         using var model = fixture.CreateContext(DataScope.None);

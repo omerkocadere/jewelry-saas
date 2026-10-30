@@ -19,7 +19,7 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// Pazar Yeri Siparişleri — the shop's ikas orders, read live from ikas. The connection itself is
+/// Pazar Yeri Siparişleri — the tenant's ikas orders, read live from ikas. The connection itself is
 /// <see cref="IkasConnection"/>'s: the tracking panel uses it too.
 /// Route prefix: /api/marketplace/ikas
 /// </summary>
@@ -36,7 +36,7 @@ public class MarketplaceIkas : IEndpointGroup
         // address and identity number, and the counter's phone is shared.
         groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
 
-        // ===== Every shop role — the module decides whether the screens exist at all =====
+        // ===== Every tenant role — the module decides whether the screens exist at all =====
         var marketplace = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
@@ -142,15 +142,15 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
-    /// <summary>List the shop's ikas orders</summary>
-    /// <remarks>Orders placed in the given days (the shop's calendar, last day included), newest first, read live from ikas.</remarks>
+    /// <summary>List the tenant's ikas orders</summary>
+    /// <remarks>Orders placed in the given days (the tenant's calendar, last day included), newest first, read live from ikas.</remarks>
     internal static async Task<IResult> GetIkasOrders(ISender sender, [AsParameters] GetIkasOrdersQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Count the shop's ikas orders per period</summary>
+    /// <summary>Count the tenant's ikas orders per period</summary>
     /// <remarks>
     /// How many orders each period holds under the list's status and search, in the order the periods were given — each
     /// the list that period opens, marked when it holds at least that many. Each period is yyyy-MM-dd/yyyy-MM-dd, both
@@ -173,7 +173,7 @@ public class MarketplaceIkas : IEndpointGroup
     /// <summary>Preview the invoice an ikas order would get</summary>
     /// <remarks>
     /// The order's total split into gold and workmanship, the workmanship's special base and VAT, line by line — figured
-    /// from the order as ikas has it now, at the workmanship share given or the shop's own when it is left out. At a share
+    /// from the order as ikas has it now, at the workmanship share given or the tenant's own when it is left out. At a share
     /// of 0 there is no workmanship line. Refused with the reason when the order gets no invoice.
     /// </remarks>
     internal static async Task<IResult> PreviewIkasOrderInvoice(
@@ -190,7 +190,7 @@ public class MarketplaceIkas : IEndpointGroup
     /// <remarks>
     /// The invoice as it would go out, rendered by PayFlex without being issued: no invoice number is taken, the number
     /// is left blank and the page is marked as a copy. In the demo it is drawn watermarked. Figured at the workmanship
-    /// share given, or the shop's own when it is left out. Refused with the reason the order gets no invoice, or the one
+    /// share given, or the tenant's own when it is left out. Refused with the reason the order gets no invoice, or the one
     /// PayFlex would refuse it for.
     /// </remarks>
     internal static async Task<IResult> PreviewIkasOrderInvoiceFile(
@@ -208,8 +208,8 @@ public class MarketplaceIkas : IEndpointGroup
 
     /// <summary>Issue the invoice for an ikas order</summary>
     /// <remarks>
-    /// In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
-    /// the request names, at the workmanship share given or the shop's own. An order gets one invoice per mode; a second
+    /// In the tenant's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
+    /// the request names, at the workmanship share given or the tenant's own. An order gets one invoice per mode; a second
     /// request is refused.
     /// </remarks>
     internal static async Task<IResult> IssueIkasOrderInvoice(

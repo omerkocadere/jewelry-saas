@@ -3,13 +3,13 @@ using Hangfire;
 namespace KuyumSmart.Infrastructure.Services.Background;
 
 /// <summary>
-/// The shops whose turn of a per-shop job is in its queue and not yet taken by a worker. A dispatcher gives such a shop
-/// no second turn: when the workers cannot get through every shop before the next dispatch, the queue would otherwise
-/// grow by every shop each time, and each shop run turn after turn as its stale jobs came up.
+/// The tenants whose turn of a per-tenant job is in its queue and not yet taken by a worker. A dispatcher gives such a
+/// tenant no second turn: when the workers cannot get through every tenant before the next dispatch, the queue would
+/// otherwise grow by every tenant each time, and each tenant run turn after turn as its stale jobs came up.
 /// </summary>
-internal static class WaitingShopTurns
+internal static class WaitingTenantTurns
 {
-    /// <param name="method">The job's per-shop method; its first argument is the shop.</param>
+    /// <param name="method">The job's per-tenant method; its first argument is the tenant.</param>
     public static HashSet<int> In<TJob>(JobStorage storage, string queue, string method)
     {
         var monitoring = storage.GetMonitoringApi();

@@ -150,7 +150,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? SoldAt { get; set; }
 
     /// <summary>
-    /// The has this piece counted for when it left the shop — <c>net gram × (milyem + işçilik)</c>,
+    /// The has this piece counted for when it was sold — <c>net gram × (milyem + işçilik)</c>,
     /// sealed at that moment and never recomputed.
     /// </summary>
     /// <remarks>

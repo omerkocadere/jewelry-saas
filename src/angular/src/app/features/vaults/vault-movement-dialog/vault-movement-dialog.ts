@@ -54,7 +54,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
 
 /**
  * Record a movement against a drawer: what it started with, something put in, something taken out,
- * or something the shop spent — one valuable, or several at once.
+ * or something the tenant spent — one valuable, or several at once.
  *
  * <p><b>Several valuables, one movement.</b> "3 çeyrek, 10 yarım, 2 tam" is one opening balance, and
  * it lands as one transaction in the drawer's history with a line per valuable. The lines are filled
@@ -62,7 +62,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
  * of what is sent.</p>
  *
  * <p><b>A quantity and nothing else.</b> None of these is a trade, so none of them earns or loses the
- * shop anything: there is no price to ask, no rate to type and no value to carry. What the drawer
+ * tenant anything: there is no price to ask, no rate to type and no value to carry. What the drawer
  * holds is worth what the Kasa screen says it is worth at today's rate.</p>
  *
  * <p>This is also how an admin puts a drawer right after a count: a count records the difference and
@@ -74,7 +74,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
  *
  * <p><b>A bank account takes an amount, not the palette.</b> It holds exactly one valuable — its own
  * money (`Vault.Holds`) — so every other tile would be an option the server refuses. The same four
- * types apply: the balance it already had when the shop started, money paid in or taken out that no
+ * types apply: the balance it already had when the tenant started, money paid in or taken out that no
  * fiş, transfer or collection brought, and a bank charge.</p>
  *
  * <p><b>"Düzelt" is this same dialog, opened on the wrong entry.</b> Given {@link corrects} it starts

@@ -18,17 +18,17 @@ public static class PriceScreenErrors
     );
 
     /// <summary>
-    /// The currency notice is the shop's own liability, accepted in its admin's name — never by a
+    /// The currency notice is the tenant's own liability, accepted in its admin's name — never by a
     /// SuperAdmin standing in for that admin.
     /// </summary>
     public static readonly Error ImpersonatedConsent = Error.Forbidden(
         "PriceScreen.Currencies.ImpersonatedConsent",
-        "The legal notice must be accepted by the shop's own admin, not in a support session."
+        "The legal notice must be accepted by the tenant's own admin, not in a support session."
     );
 
-    /// <summary>The shop's subscription has lapsed to payment-only access; its screens go dark with it.</summary>
+    /// <summary>The tenant's subscription has lapsed to payment-only access; its screens go dark with it.</summary>
     public static readonly Error SubscriptionInactive = Error.Forbidden(
         "PriceScreen.Subscription.Inactive",
-        "The shop's subscription is not active, so its price screens are paused."
+        "The tenant's subscription is not active, so its price screens are paused."
     );
 }

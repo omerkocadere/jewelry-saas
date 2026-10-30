@@ -77,7 +77,7 @@ import {
  * tab. Compared by value, a reload only re-seeds when the server state the form mirrors actually
  * moved.
  *
- * The record-payment form has no use for it: its seed is the shop and the opening, never the DTO,
+ * The record-payment form has no use for it: its seed is the tenant and the opening, never the DTO,
  * so a refetch is not a change of seed at all.
  */
 const sameSeed = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
@@ -425,9 +425,9 @@ export class SubscriptionView {
 
   // ── Record payment ────────────────────────────────────────────────────────
   /**
-   * A payment not yet typed. The amount starts empty, not at a figure: every shop is on a price of
+   * A payment not yet typed. The amount starts empty, not at a figure: every tenant is on a price of
    * its own, so there is none to suggest — and a box that arrives filled is saved by habit, which
-   * opens a period at an amount nobody agreed. A shop that pays nothing is a typed 0.
+   * opens a period at an amount nobody agreed. A tenant that pays nothing is a typed 0.
    */
   private static blankPayment() {
     return {
@@ -441,9 +441,9 @@ export class SubscriptionView {
   }
 
   /**
-   * Blank again for every shop and every opening. The dialog stays mounted between shops, so a form
-   * that only held what was typed would show the next shop the last one's amount, typed and waiting.
-   * A reload of the same shop — a VIP toggle, an undone cancellation — leaves it as typed; going back
+   * Blank again for every tenant and every opening. The dialog stays mounted between tenants, so a form
+   * that only held what was typed would show the next tenant the last one's amount, typed and waiting.
+   * A reload of the same tenant — a VIP toggle, an undone cancellation — leaves it as typed; going back
    * to blank after a save is the save's own job, below.
    */
   private readonly payment = linkedSignal({
@@ -455,7 +455,7 @@ export class SubscriptionView {
     this.payment,
     (path) => {
       // The amount is the admin's to say and the server records it as said: nothing computes what a
-      // shop pays. Nothing for a period (a shop that pays nothing), no less than 1 for money added
+      // tenant pays. Nothing for a period (a tenant that pays nothing), no less than 1 for money added
       // to a period already open.
       requiredWhenTouched(path.amount);
       atLeast(path.amount, () => leastAmountOf(this.payment().isSupplementary));

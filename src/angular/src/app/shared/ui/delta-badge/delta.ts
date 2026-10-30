@@ -22,7 +22,7 @@ const DELTA_SIGNS: Record<number, string> = { [-1]: '-', 0: '', 1: '+' };
 /**
  * How far a change has to move, in whole percent, before it is called good or bad.
  *
- * A shop's day is noisy: 9,7 gr against a usual 10 is a slow minute, not a bad day, and painting it
+ * A tenant's day is noisy: 9,7 gr against a usual 10 is a slow minute, not a bad day, and painting it
  * red teaches the jeweler to read past red. Inside the band the arrow and the sign still say which
  * way it went — only the verdict stays out of it, and the tile stays blue. Measured on the
  * *displayed* percentage, so "5%" is blue every time and "6%" is red or green every time, never two
@@ -76,7 +76,7 @@ export interface DeltaReading {
  * The figure is built here rather than with `DecimalPipe`, which cannot prefix a sign.
  *
  * @param running The figure belongs to a period that has not ended — see {@link toneOf}.
- * @param lowerIsBetter A figure the shop wants down — cancellations, returns, days to the carrier: a
+ * @param lowerIsBetter A figure the tenant wants down — cancellations, returns, days to the carrier: a
  *   rise is the bad verdict and a fall the good one. The arrow and the sign still follow the figure.
  */
 export function deltaReading(
@@ -96,7 +96,7 @@ export function deltaReading(
 }
 
 /**
- * {@link toneOf}'s verdict turned over, for a figure the shop wants down. A running period's
+ * {@link toneOf}'s verdict turned over, for a figure the tenant wants down. A running period's
  * cancellations only accumulate too, so here it is the rise that is already proven and the fall that is not: 26 against
  * a whole month's 1 is bad whatever the rest of the month brings, while fewer so far says nothing yet.
  */

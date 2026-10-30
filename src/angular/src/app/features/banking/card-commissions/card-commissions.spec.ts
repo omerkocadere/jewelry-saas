@@ -416,7 +416,7 @@ describe('CardCommissions — the sheet as one form', () => {
   /**
    * The form is the whole page, so every button on it sits inside the form — and a button that does
    * not say what it is, is a submit. One left that way would be a second "Kaydet": the way out of a
-   * shop with no terminal would save an empty sheet on its way to the bank accounts. With no
+   * tenant with no terminal would save an empty sheet on its way to the bank accounts. With no
    * terminal there is no sheet, so there is no "Kaydet" at all: it is the sheet card's footer.
    */
   it.each([

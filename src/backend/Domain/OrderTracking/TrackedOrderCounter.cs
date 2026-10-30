@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
-/// <summary>The per-shop order-number sequence, bumped by one <c>MERGE … WITH (HOLDLOCK)</c> like the fiş counter.</summary>
+/// <summary>The per-tenant order-number sequence, bumped by one <c>MERGE … WITH (HOLDLOCK)</c> like the fiş counter.</summary>
 public sealed class TrackedOrderCounter
 {
     public int TenantId { get; set; }

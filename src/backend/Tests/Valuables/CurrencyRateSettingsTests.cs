@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.Valuables;
 
-/// <summary>The shop's spread on dollars and euros, as the valuation sheet reads and writes it.</summary>
+/// <summary>The tenant's spread on dollars and euros, as the valuation sheet reads and writes it.</summary>
 [Collection(SqlServerCollection.Name)]
 public class CurrencyRateSettingsTests(SqlServerFixture fixture)
 {
@@ -82,14 +82,14 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Every fiş is in the shop's own currency, and only a lira fiş trades a note at the shop's spread. A
-    /// dollar shop is offered no spread it could never charge — and keeps what it saved in lira, hidden rather
+    /// Every fiş is in the tenant's own currency, and only a lira fiş trades a note at the tenant's spread. A
+    /// dollar tenant is offered no spread it could never charge — and keeps what it saved in lira, hidden rather
     /// than deleted, for the day it switches back.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopNotInLira_IsOfferedNoNoteSpreads_AndKeepsTheOnesItSaved()
+    public async Task ATenantNotInLira_IsOfferedNoNoteSpreads_AndKeepsTheOnesItSaved()
     {
-        int shop;
+        int tenantId;
         await using (var db = fixture.CreateContext())
         {
             var tenant = new Tenant { Name = "Dollar Kuyum" };
@@ -107,10 +107,10 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
                 }
             );
             await db.SaveChangesAsync();
-            shop = tenant.Id;
+            tenantId = tenant.Id;
         }
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenantId);
 
         await using (var read = fixture.CreateContext(user))
             Assert.Empty((await SheetAsync(read)).CurrencyRates);
@@ -118,7 +118,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext())
             await db
                 .TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId == shop)
+                .Where(s => s.TenantId == tenantId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.TRY));
 
         await using (var read = fixture.CreateContext(user))

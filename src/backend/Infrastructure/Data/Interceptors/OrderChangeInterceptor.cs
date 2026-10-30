@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace KuyumSmart.Infrastructure.Data.Interceptors;
 
 /// <summary>
-/// Tells a shop's open panel pages that orders already on it changed (<see cref="IOrderChangeBus"/>), once the save
+/// Tells a tenant's open panel pages that orders already on it changed (<see cref="IOrderChangeBus"/>), once the save
 /// that changed them has landed. One place for every writer — the ikas sync, each panel command, one added later — so
 /// none can forget it.
 /// </summary>
@@ -76,7 +76,7 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
         pending = [];
     }
 
-    /// <summary>The changed orders of this save, by shop.</summary>
+    /// <summary>The changed orders of this save, by tenant.</summary>
     private static Dictionary<int, HashSet<int>> Collect(DbContext? context)
     {
         var changed = new Dictionary<int, HashSet<int>>();

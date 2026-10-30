@@ -8,9 +8,9 @@ public class PriceScreenPrincipalTests
 {
     private static readonly PairedScreen Screen = new(TenantId: 7, StoreId: 3, ScreenId: 11);
 
-    /// <summary>A TV's principal names its shop and its screen — not the store, which nothing on the screen's side reads.</summary>
+    /// <summary>A TV's principal names its tenant and its screen — not the store, which nothing on the screen's side reads.</summary>
     [Fact]
-    public void AScreensPrincipal_CarriesItsShop_AndItsScreen_AndNoStore()
+    public void AScreensPrincipal_CarriesItsTenant_AndItsScreen_AndNoStore()
     {
         var principal = PriceScreenAuthentication.CreatePrincipal(Screen);
 

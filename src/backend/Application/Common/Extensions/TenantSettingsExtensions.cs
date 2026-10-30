@@ -4,9 +4,9 @@ namespace KuyumSmart.Application.Common.Extensions;
 public static class TenantSettingsExtensions
 {
     /// <summary>
-    /// The preferred display currency of the shop the context reads, read fresh from the DB so a currency
-    /// change takes effect on the next request. Lira when nothing says otherwise: a shop with no settings row
-    /// yet, and a scope with no shop — the platform's — whose tenant filter reads no settings row at all.
+    /// The preferred display currency of the tenant the context reads, read fresh from the DB so a currency
+    /// change takes effect on the next request. Lira when nothing says otherwise: a tenant with no settings row
+    /// yet, and a scope with no tenant — the platform's — whose tenant filter reads no settings row at all.
     /// </summary>
     /// <remarks>
     /// This read used to be hand-rolled at three call sites in two shapes — two of them a
@@ -26,10 +26,10 @@ public static class TenantSettingsExtensions
         ?? DisplayCurrency.TRY;
 
     /// <summary>
-    /// Whether the software enforces MASAK for the shop the context reads
-    /// (<see cref="TenantSettings.ComplianceEnabled"/>): on unless the platform turned it off, a shop with no settings
-    /// row included. That shop is the caller's scope — its own request, or the scope the daily rescan opens for each
-    /// card's shop.
+    /// Whether the software enforces MASAK for the tenant the context reads
+    /// (<see cref="TenantSettings.ComplianceEnabled"/>): on unless the platform turned it off, a tenant with no
+    /// settings row included. That tenant is the caller's scope — its own request, or the scope the daily rescan opens
+    /// for each card's tenant.
     /// </summary>
     public static async Task<bool> IsComplianceEnabledAsync(
         this IApplicationDbContext context,

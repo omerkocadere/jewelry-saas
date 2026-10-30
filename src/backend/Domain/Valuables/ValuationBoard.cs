@@ -5,8 +5,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// <summary>The price of one gram of fine metal, where the figure came from and when it was read.</summary>
 /// <param name="Price">Gram rate in the currency this entry is filed under. Always above zero.</param>
 /// <param name="Source">
-/// The feed, or in its silence the counter — and, on a board the shop's holdings are counted on, the
-/// shop's own has fiyatı over both. See <see cref="PureGoldRateSource"/>.
+/// The feed, or in its silence the counter — and, on a board the tenant's holdings are counted on, the
+/// tenant's own has fiyatı over both. See <see cref="PureGoldRateSource"/>.
 /// </param>
 /// <param name="AsOf">
 /// When the figure was read or set, or <c>null</c> when nothing dates it. The Kasa screen prints it
@@ -16,7 +16,7 @@ public sealed record FineRate(decimal Price, PureGoldRateSource Source, DateTime
 
 /// <summary>
 /// Everything a fiş needs in order to say what its legs are worth in has — the day's rates and the
-/// shop's own hasa dönüşüm çarpanları, read once and then answered from.
+/// tenant's own hasa dönüşüm çarpanları, read once and then answered from.
 /// </summary>
 /// <remarks>
 /// <para><b>A snapshot, not a service.</b> Every leg of one document has to be measured against the
@@ -27,7 +27,7 @@ public sealed record FineRate(decimal Price, PureGoldRateSource Source, DateTime
 ///
 /// <para><b>Resolved, not raw.</b> Every fallback — "no row for this hallmark means the hallmark
 /// itself", "no row for this coin means the catalog figure" — is spent while the board is built, in
-/// <see cref="ValuationRates.FineConversions"/>. What arrives here is the shop's final answer for
+/// <see cref="ValuationRates.FineConversions"/>. What arrives here is the tenant's final answer for
 /// each valuable, so the arithmetic below reads one table and decides nothing.</para>
 /// </remarks>
 public sealed record ValuationBoard
@@ -39,7 +39,7 @@ public sealed record ValuationBoard
     public required IReadOnlyDictionary<DisplayCurrency, FineRate> SilverRates { get; init; }
 
     /// <summary>
-    /// The shop's hasa dönüşüm çarpanı for every countable valuable: has grams one unit of it counts
+    /// The tenant's hasa dönüşüm çarpanı for every countable valuable: has grams one unit of it counts
     /// for.
     /// </summary>
     /// <remarks>
@@ -60,7 +60,7 @@ public sealed record ValuationBoard
         (metal == FineMetal.Gold ? GoldRates : SilverRates).GetValueOrDefault(currency);
 
     /// <summary>
-    /// Has grams one unit of <paramref name="asset"/> counts for, or <c>null</c> when the shop's board
+    /// Has grams one unit of <paramref name="asset"/> counts for, or <c>null</c> when the tenant's board
     /// has no answer for it.
     /// </summary>
     /// <remarks>

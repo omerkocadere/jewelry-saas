@@ -4,7 +4,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A WhatsApp customer is a record: the same phone and folded name as an order's key, and the last address the shop
+/// A WhatsApp customer is a record: the same phone and folded name as an order's key, and the last address the tenant
 /// sent to — never one older than the address it already holds.
 /// </summary>
 public class WhatsAppCustomerTests

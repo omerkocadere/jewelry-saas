@@ -7,8 +7,8 @@ namespace KuyumSmart.Tests.Architecture;
 
 /// <summary>
 /// Whose rows production code reads is said in one place each: the data scope a unit of work runs in, and
-/// <c>AcrossShops()</c> for the one read that crosses shops. These tests read the sources, so a new way round either
-/// fails the build rather than a review.
+/// <c>AcrossTenants()</c> for the one read that crosses tenants. These tests read the sources, so a new way round
+/// either fails the build rather than a review.
 /// </summary>
 /// <remarks>
 /// <para>The sources are read as C# syntax trees, not as text: a call is found however it is spelled — through the
@@ -23,7 +23,7 @@ public class TenancyArchitectureTests
 
     /// <summary>
     /// An unnamed <c>IgnoreQueryFilters()</c> lifts the tenant filter and soft delete together, so a read that wanted
-    /// one of them gets both. A read across shops is <c>AcrossShops()</c>; one that wants deleted rows is
+    /// one of them gets both. A read across tenants is <c>AcrossTenants()</c>; one that wants deleted rows is
     /// <c>WithDeleted()</c>.
     /// </summary>
     [Fact]
@@ -38,17 +38,17 @@ public class TenancyArchitectureTests
     }
 
     /// <summary>
-    /// Filters are lifted in two places alone, each by the one name it owns: <c>AcrossShops()</c>
+    /// Filters are lifted in two places alone, each by the one name it owns: <c>AcrossTenants()</c>
     /// (<c>TenancyQueryExtensions</c>) lifts the tenant filter, refusing every scope but the platform's, and the
     /// soft-delete helpers (<c>QueryableExtensions</c>) lift soft delete. A lift anywhere else — of any filter, by any
-    /// key — would read across shops from a shop's own request, or past a filter nobody named.
+    /// key — would read across tenants from a tenant's own request, or past a filter nobody named.
     /// </summary>
     /// <remarks>
     /// One rule covers every way to name a filter: a constant, a <c>using static</c> alias, a variable. A lift outside
     /// the two files fails whatever it names, and the two files' own lifts must name their filter as the constant.
     /// </remarks>
     [Fact]
-    public void No_named_tenant_lift_outside_AcrossShops()
+    public void No_named_tenant_lift_outside_AcrossTenants()
     {
         var sources = Sources();
         Assert.NotEmpty(sources);
@@ -60,10 +60,10 @@ public class TenancyArchitectureTests
     }
 
     /// <summary>
-    /// A platform scope reads every shop. Opened from a shop's own request it would hand that request the platform's
-    /// reach, so the platform lookups a shop request may make go through <c>IdentityDirectory</c> (spec §8.6), and
-    /// every other file that opens one is work no shop's request runs: a job, a sweep, the seeder, a SuperAdmin's own
-    /// cookie or request.
+    /// A platform scope reads every tenant. Opened from a tenant's own request it would hand that request the
+    /// platform's reach, so the platform lookups a tenant request may make go through <c>IdentityDirectory</c> (spec
+    /// §8.6), and every other file that opens one is work no tenant's request runs: a job, a sweep, the seeder, a
+    /// SuperAdmin's own cookie or request.
     /// </summary>
     /// <remarks>
     /// <para>A scope is opened by <c>InPlatformAsync</c>, or set by naming <c>DataScope.Platform</c>; both count.</para>
@@ -71,7 +71,7 @@ public class TenancyArchitectureTests
     /// is gone.</para>
     /// </remarks>
     [Fact]
-    public void Only_IdentityDirectory_opens_a_platform_scope_from_a_shop_request()
+    public void Only_IdentityDirectory_opens_a_platform_scope_from_a_tenant_request()
     {
         var sources = Sources();
         Assert.NotEmpty(sources);
@@ -128,7 +128,8 @@ public class TenancyArchitectureTests
     /// <summary>
     /// The ways to name the platform's scope without <c>DataScope.Platform</c>: a <c>using static</c> or an alias of either
     /// type (lines 1-3; a bare <c>Platform</c> under one cannot be told from any other name, so the directive itself
-    /// counts), and the kind it is made of (lines 11, 13). Neither a plain namespace import nor a shop's scope counts.
+    /// counts), and the kind it is made of (lines 11, 13). Neither a plain namespace import nor a tenant's scope
+    /// counts.
     /// </summary>
     private const string PlatformEvasions = """
         using static KuyumSmart.Application.Common.Tenancy.DataScope;
@@ -144,7 +145,7 @@ public class TenancyArchitectureTests
                 holder.Set(new DataScope(DataScopeKind.Platform, null));
                 holder.Set(S.Platform);
                 var kind = DataScopeKind.Platform;
-                holder.Set(DataScope.Shop(7));
+                holder.Set(DataScope.Tenant(7));
             }
         }
         """;
@@ -177,38 +178,38 @@ public class TenancyArchitectureTests
         }
         """;
 
-    /// <summary>The files that may open a platform scope, each with why it is no shop's request.</summary>
+    /// <summary>The files that may open a platform scope, each with why it is no tenant's request.</summary>
     private static readonly Dictionary<string, string> PlatformScopeOpeners = new()
     {
         ["Application/Common/Tenancy/DataScope.cs"] = "Defines the platform scope.",
         ["Infrastructure/Tenancy/DataScopeRunner.cs"] = "Defines InPlatformAsync, the one way work opens one.",
         ["Api/Middleware/DataScopeMiddleware.cs"] =
-            "Gives a SuperAdmin's own request, a principal with no shop, the platform's scope; a shop user's is its shop.",
+            "Gives a SuperAdmin's own request, a principal with no tenant, the platform's scope; a tenant user's is its tenant.",
         ["Infrastructure/Identity/IdentityDirectory.cs"] =
-            "The named platform lookups a shop request may make (spec §8.6): the e-mail check, the impersonator.",
+            "The named platform lookups a tenant request may make (spec §8.6): the e-mail check, the impersonator.",
         ["Infrastructure/Identity/SessionVersionStampValidator.cs"] =
-            "Re-checks a SuperAdmin's own cookie, a principal with no shop; a shop user's is re-checked in its shop.",
+            "Re-checks a SuperAdmin's own cookie, a principal with no tenant; a tenant user's is re-checked in its tenant.",
         ["Infrastructure/Data/Seeders/DatabaseSeeder.cs"] = "Seeds at startup, before any request.",
         ["Infrastructure/Services/Background/AiStudioRenderJob.cs"] =
-            "Hangfire: reads the render's shop off its row, then runs the render in that shop.",
+            "Hangfire: reads the render's tenant off its row, then runs the render in that tenant.",
         ["Infrastructure/Services/Background/AiStudioJobSweeper.cs"] =
-            "Background service: re-delivers every shop's stranded renders.",
+            "Background service: re-delivers every tenant's stranded renders.",
         ["Infrastructure/Services/Background/CreditExpirySweeper.cs"] =
-            "Hangfire: expires every shop's lapsed credit lots.",
+            "Hangfire: expires every tenant's lapsed credit lots.",
         ["Infrastructure/Services/Background/FreezeListRefreshJob.cs"] =
-            "Hangfire: refreshes the platform's list, then rescans each shop's open accounts in that shop.",
+            "Hangfire: refreshes the platform's list, then rescans each tenant's open accounts in that tenant.",
         ["Infrastructure/Services/Background/InvoiceAutoIssueJob.cs"] =
-            "Hangfire dispatcher: lists the shops with invoicing work; each turn runs in its shop.",
+            "Hangfire dispatcher: lists the tenants with invoicing work; each turn runs in its tenant.",
         ["Infrastructure/Services/Background/OrderTrackingSyncJob.cs"] =
-            "Hangfire dispatcher: lists the shops whose orders it syncs; each turn runs in its shop.",
+            "Hangfire dispatcher: lists the tenants whose orders it syncs; each turn runs in its tenant.",
         ["Infrastructure/Services/Background/QrScanAutoCancelService.cs"] =
-            "Background service: cancels every shop's stale QR scans.",
+            "Background service: cancels every tenant's stale QR scans.",
         ["Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs"] =
             "Background service: watches the platform's rate feed.",
         ["Infrastructure/Services/ExchangeRates/DevExchangeRateFeedService.cs"] =
             "Background service, Development only: feeds the platform's rates.",
         ["Infrastructure/Services/Telemetry/BusinessMetricsService.cs"] =
-            "Background service: counts across every shop.",
+            "Background service: counts across every tenant.",
     };
 
     /// <summary>Where filters are lifted, and the one filter each place lifts.</summary>

@@ -22,7 +22,7 @@ interface Shown {
 /**
  * How an order is paid and whether the money is in — "Havale bekleniyor", then "geldi" — changed where it is read and
  * saved as it is changed, like the terms beside it. Either channel: a web order whose method so changes is marked
- * "Güncellendi" by the server, and ikas no longer writes it back. Whether the money came is the shop's own record, which
+ * "Güncellendi" by the server, and ikas no longer writes it back. Whether the money came is the tenant's own record, which
  * marks nothing.
  *
  * <p><b>Applied first, put back on failure</b>: the control shows the change at once; if the server refuses, the
@@ -71,7 +71,7 @@ export class OrderPaymentPanel {
 
   readonly order = input.required<TrackedOrderListItemDto>();
 
-  /** A web order not yet marked "Güncellendi": a change of the method marks it, so the shop is asked before it is sent. */
+  /** A web order not yet marked "Güncellendi": a change of the method marks it, so the tenant is asked before it is sent. */
   readonly confirmFirst = input(false);
 
   /** The order is being read again — the last change is still on its way back. */

@@ -49,7 +49,7 @@ interface InvoiceRow {
 }
 
 /**
- * Faturalar — every invoice the shop's counter and online orders have drawn, newest first. The owner's
+ * Faturalar — every invoice the tenant's counter and online orders have drawn, newest first. The owner's
  * list: it carries what was invoiced and how far each has come, and the sale it is for is one tap away
  * (a fiş opens the fiş, an order opens its drawer over this list), which is where the invoice itself is
  * read, issued again and downloaded.
@@ -147,7 +147,7 @@ export class InvoiceList {
     ),
   );
 
-  /** Asked only of a shop that sells both ways: one with a single channel has nothing to tell apart. */
+  /** Asked only of a tenant that sells both ways: one with a single channel has nothing to tell apart. */
   protected readonly choosesSource = computed(
     () => this.session.canUseModule('Core') && this.session.canUseModule('Marketplace'),
   );
@@ -200,7 +200,7 @@ export class InvoiceList {
 
   /**
    * A fiş opens on its own screen; an online order opens in its drawer, over this list. The drawer reads
-   * from ikas only once an order is opened, so a shop without the Marketplace module never asks it.
+   * from ikas only once an order is opened, so a tenant without the Marketplace module never asks it.
    */
   protected open({ invoice }: InvoiceRow): void {
     if (invoice.saleDocumentId !== null && invoice.saleDocumentId !== undefined) {

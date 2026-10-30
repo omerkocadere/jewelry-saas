@@ -7,7 +7,7 @@ import type { TranslateFn } from '@core/i18n';
 import { labelledOptions } from '@shared/utils/labelled-options';
 
 /**
- * Whose card it is, as the screens say it: someone the shop sells to, or someone it buys its goods
+ * Whose card it is, as the screens say it: someone the tenant sells to, or someone it buys its goods
  * from — a wholesaler or a workshop.
  *
  * <p>Both are one card with one account behind it, and the screens that read an account as an

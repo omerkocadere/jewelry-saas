@@ -165,7 +165,7 @@ describe('TenantInvoicingDialog', () => {
   });
 
   it('keeps the tenant’s own mode shown as picked where it could not be picked afresh', async () => {
-    // A live shop on a server that issues no live invoices: it is in a mode nothing may be moved to.
+    // A live tenant on a server that issues no live invoices: it is in a mode nothing may be moved to.
     const { page, fixture } = await render({
       ...WITH_TEST_ACCOUNT,
       mode: 'PayFlexLive',

@@ -6,11 +6,11 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.GetById;
 
 /// <summary>
-/// Returns full product details by product ID: a shop's own piece, or any shop's for the platform.
+/// Returns full product details by product ID: a tenant's own piece, or any tenant's for the platform.
 /// </summary>
 /// <remarks>
-/// <para><b>The id is the boundary.</b> A shop finds its own pieces through the tenant filter; the platform
-/// finds any shop's across shops, and is not that shop's owner (<see cref="ProductDto.IsOwner"/>).</para>
+/// <para><b>The id is the boundary.</b> A tenant finds its own pieces through the tenant filter; the platform
+/// finds any tenant's across tenants, and is not that tenant's owner (<see cref="ProductDto.IsOwner"/>).</para>
 ///
 /// <para><b>Priced live, or on a basket's rate lock.</b> The product screen sends none. The counter sends its
 /// basket's lock when the rate is renewed and each piece's label has to be read again on the new copy.
@@ -33,7 +33,7 @@ internal sealed class GetProductByIdQueryHandler(
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
         // TenantPreferredCurrency is projected via Mapster from Tenant.Settings.PreferredCurrency (SQL JOIN) —
-        // no separate DB round-trip for the tenant's currency. Across shops, the lift covers that join too.
+        // no separate DB round-trip for the tenant's currency. Across tenants, the lift covers that join too.
         var product = await context
             .Products.WithinScope()
             .Where(p => p.Id == request.Id)
@@ -72,8 +72,8 @@ internal sealed class GetProductByIdQueryHandler(
         // Last, after every figure that needs the margin has been worked out from it.
         ProductConfidentiality.Redact(product, currentUser.CanSeeProductCost);
 
-        // The caller's shop is the piece's shop — always, for a shop's own read through the tenant filter, and
-        // never for the platform, which stands in no shop and may not edit or sell another's piece.
+        // The caller's tenant is the piece's tenant — always, for a tenant's own read through the tenant filter, and
+        // never for the platform, which stands in no tenant and may not edit or sell another's piece.
         product.IsOwner = currentUser.TenantId == product.TenantId;
 
         return product;

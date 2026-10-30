@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Notifications.Common;
 public static class NotificationFanout
 {
     /// <summary>A row for each recipient, the payload written once for all of them.</summary>
-    /// <remarks>The shop is the caller's scope: the save stamps each row with it.</remarks>
+    /// <remarks>The tenant is the caller's scope: the save stamps each row with it.</remarks>
     /// <param name="payload">
     /// What the bell draws for it — the shape <paramref name="type"/> carries (<see cref="NotificationPayloads.ShapeOf"/>).
     /// </param>

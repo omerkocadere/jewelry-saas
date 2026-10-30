@@ -21,7 +21,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 ///
 /// <para><b>Two guards, and both must pass.</b> The environment must be Development <i>and</i>
 /// <see cref="ExchangeRateOptions.UseDevFeed"/> must be on. One guard is what you get away with until
-/// somebody deploys with the wrong <c>ASPNETCORE_ENVIRONMENT</c> and a shop starts pricing gold off a
+/// somebody deploys with the wrong <c>ASPNETCORE_ENVIRONMENT</c> and a tenant starts pricing gold off a
 /// captured file — with no way to tell from the reading that it is not live.</para>
 ///
 /// <para>Prices carry a small deterministic wobble so a stalled feed is visible on screen as a figure

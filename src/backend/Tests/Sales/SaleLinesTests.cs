@@ -60,7 +60,7 @@ public class SaleLinesTests
     }
 
     /// <summary>
-    /// The takas this rule is accused of blocking, and does not: the shop pays out the difference in
+    /// The takas this rule is accused of blocking, and does not: the tenant pays out the difference in
     /// cash and takes scrap, which is two different valuables moving in two directions.
     /// </summary>
     [Fact]
@@ -76,7 +76,7 @@ public class SaleLinesTests
 
     /// <summary>
     /// The same wash, run over a card instead of a banknote — and it is the same wash, because what
-    /// washes is a position and the shop's bank money shares one with its till.
+    /// washes is a position and the tenant's bank money shares one with its till.
     /// </summary>
     /// <remarks>
     /// <para><b>This replaced its own opposite.</b> Card and transfer lines were exempt here, on the
@@ -87,8 +87,8 @@ public class SaleLinesTests
     /// a hole.</para>
     ///
     /// <para><b>What it costs.</b> ₺5.000 counted out of the çekmece is relieved at the drawer's
-    /// average and books what the rate did while the shop held it; ₺5.000 arriving at the bank is
-    /// sealed at today's rate and lifts that same average back. The shop is holding what it held, in
+    /// average and books what the rate did while the tenant held it; ₺5.000 arriving at the bank is
+    /// sealed at today's rate and lifts that same average back. The tenant is holding what it held, in
     /// the same currency, to the lira — and the fiş reports earnings. Smaller than the
     /// banknote-for-banknote case only because the sums are equal; identical in kind.</para>
     ///
@@ -116,7 +116,7 @@ public class SaleLinesTests
     /// The guard against over-correcting. The rule intersects what the document <i>gives</i> with what
     /// it <i>takes</i>; two tenders sit on the same side and cannot pair with each other. Written down
     /// because dropping the card exemption is one careless edit away from also folding the taken side
-    /// together, and that edit would refuse a sale the shop makes every day.
+    /// together, and that edit would refuse a sale the tenant makes every day.
     /// </remarks>
     [Fact]
     public void TwoTendersOfTheSameMoney_DoNotCollideWithEachOther()

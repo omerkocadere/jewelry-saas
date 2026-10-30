@@ -302,7 +302,7 @@ export class ProductFormDialog {
   /**
    * The drawers this user works, read only while a new piece is being added: an edit moves no
    * drawer, so it has no use for them. No inline error state — a failed read leaves the field
-   * undrawn, which is also what a shop with no unbarcoded goods sees, and the interceptor reports it.
+   * undrawn, which is also what a tenant with no unbarcoded goods sees, and the interceptor reports it.
    */
   private readonly drawersResource = rxResource({
     params: () => (this.visible() && !this.isEditMode() ? {} : undefined),

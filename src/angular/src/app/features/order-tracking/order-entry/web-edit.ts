@@ -4,7 +4,7 @@ import type { TrackedOrderLineChoiceRequest, UpdateTrackedOrderCommand } from '@
 export type OrderSave = Omit<UpdateTrackedOrderCommand, 'id' | 'markUpdated' | 'customerChange'>;
 
 /**
- * The shop's terms: what it decides about any order, and whether the money came — none of which the web shop writes, so
+ * The tenant's terms: what it decides about any order, and whether the money came — none of which the web shop writes, so
  * changing them marks no web order (the server's `TrackedOrder.TermsParts`).
  */
 const TERMS = new Set<keyof OrderSave>([
@@ -30,7 +30,7 @@ const madeChoices = (choices: readonly TrackedOrderLineChoiceRequest[] | null) =
     );
 
 /**
- * Everything a save holds but the terms, as one comparable value. A piece's "Görsele göre punta" is the shop's too: the
+ * Everything a save holds but the terms, as one comparable value. A piece's "Görsele göre punta" is the tenant's too: the
  * sync keeps it, and the server leaves it out of the pieces it compares.
  */
 const ikasOwned = (save: OrderSave): string =>
@@ -58,7 +58,7 @@ export function changesWhatIkasOwns(before: OrderSave, after: OrderSave): boolea
 
 /**
  * The order's "Güncellendi" switch. A web order whose save changes what the web shop owns is marked whatever the switch
- * says, so it shows on and closed; otherwise it shows what the shop holds — a web order changed in nothing may be handed
+ * says, so it shows on and closed; otherwise it shows what the tenant holds — a web order changed in nothing may be handed
  * back to ikas by turning it off.
  */
 export function markSwitchState(
@@ -69,7 +69,7 @@ export function markSwitchState(
   return isWeb && dirty ? { on: true, locked: true } : { on: held, locked: false };
 }
 
-/** What a piece keeps of itself when the shop gives it another product. */
+/** What a piece keeps of itself when the tenant gives it another product. */
 interface HeldPiece {
   id: number | null;
   quantity: number | null;
@@ -100,7 +100,7 @@ export function marksOnSave(isWeb: boolean, dirty: boolean, markedBefore: boolea
 
 /**
  * Whether the save takes a web order's mark off — the switch turned off on an order that held it. The order then follows
- * ikas again, and ikas's next change of it rewrites what the shop set right: the form asks before it sends.
+ * ikas again, and ikas's next change of it rewrites what the tenant set right: the form asks before it sends.
  */
 export function unmarksOnSave(isWeb: boolean, markedBefore: boolean, switchOn: boolean): boolean {
   return isWeb && markedBefore && !switchOn;

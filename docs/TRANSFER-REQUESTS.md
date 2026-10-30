@@ -389,7 +389,7 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 
 - `pendingCount` signal; `refreshProducts()` re-reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
 - Recounts on a live transfer-request notification (covers cross-reviewer activity), when the notification stream reconnects, on login, and after the user's own approve/reject/create (`transfer-list` calls `refreshProducts()`).
-- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
+- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every tenant role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
 
 ### Product Move Dialog (modified)
 

@@ -11,10 +11,10 @@ namespace KuyumSmart.Application.CardCommissions.GetCardCommissions;
 /// <para><b>Read by the counter, not only by the settings screen.</b> The tender dialog asks for it
 /// on every card line to fill in the rate and to know which instalment runs this bank actually sells.
 /// That is why it is cached and why its endpoint is open to any tenant role, unlike the neighbouring
-/// valuation sheet: a bank's published rate is not the shop's margin, and the seller has been typing
+/// valuation sheet: a bank's published rate is not the tenant's margin, and the seller has been typing
 /// it by hand all along.</para>
 ///
-/// <para><b>A block per active account, rows or no rows.</b> An account the shop has not configured
+/// <para><b>A block per active account, rows or no rows.</b> An account the tenant has not configured
 /// comes back with an empty list rather than being left out, so the screen renders every terminal it
 /// could configure and the counter can tell "this bank has no sheet" from "no such bank" — the two
 /// call for different behaviour, one falls back to typing a rate and the other is a bug.</para>
@@ -39,7 +39,7 @@ internal sealed class GetCardCommissionsQueryHandler(IApplicationDbContext conte
     {
         // Closed accounts are left out here, unlike GetBankAccounts which returns them flagged. That
         // list feeds a picker which must still name the account an old fiş points at; this one is a
-        // sheet of rates for terminals the shop is going to charge cards on tomorrow.
+        // sheet of rates for terminals the tenant is going to charge cards on tomorrow.
         var accounts = await context
             .Vaults.AsNoTracking()
             .BankAccounts()

@@ -3,8 +3,8 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Common;
 
-/// <summary>One piece of an order, with what the shop decided about its product.</summary>
-/// <param name="ThumbnailUrl">The product's picture, small — null when the shop's store is not known yet.</param>
+/// <summary>One piece of an order, with what the tenant decided about its product.</summary>
+/// <param name="ThumbnailUrl">The product's picture, small — null when the tenant's store is not known yet.</param>
 /// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
 /// <param name="StageSetAt">When the piece entered its stage — "P18 · 18.10".</param>
 /// <param name="IsMatch">The list's filters or its letters chose this piece — the row shows why the order came.</param>
@@ -33,19 +33,19 @@ public sealed record TrackedOrderLineDto(
 );
 
 /// <summary>An order as the list shows it.</summary>
-/// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
+/// <param name="DelayDays">Tenant days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
 /// <param name="CallBackOn">The day to call the customer again — the order's one plan, null with none. "Aranacaklar" lists the order for it, the row shows it.</param>
-/// <param name="CallBackInDays">Days from today to <paramref name="CallBackOn"/>: 0 is today, negative is overdue, null with no plan. Counted on the shop's day, so the screen never guesses it from the browser's clock.</param>
+/// <param name="CallBackInDays">Days from today to <paramref name="CallBackOn"/>: 0 is today, negative is overdue, null with no plan. Counted on the tenant's day, so the screen never guesses it from the browser's clock.</param>
 /// <param name="CustomerId">The WhatsApp customer to open: the order's own, else the record of its phone and name (a web order of a known customer); null for a web customer with no record.</param>
-/// <param name="MarkedUpdatedAt">When the shop marked the order "Güncellendi"; null while it is not marked.</param>
+/// <param name="MarkedUpdatedAt">When the tenant marked the order "Güncellendi"; null while it is not marked.</param>
 /// <param name="Duplicates">Other orders of the same customer that look like this one taken twice; empty when none.</param>
 /// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
 /// <param name="HasChannelConflict">"Çakışma": cancelled here, while ikas has not cancelled the order — still open there, or its parcel has left (<see cref="TrackedOrder.InChannelConflict"/>).</param>
 /// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds. The conflict's urgency reads off it: the parcel has left when it is Shipped or Delivered. Null for a typed order.</param>
-/// <param name="CancelReason">Why a cancelled order was cancelled — one of the shop's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
-/// <param name="CancelNote">What the shop wrote beside the reason; null when it wrote none.</param>
+/// <param name="CancelReason">Why a cancelled order was cancelled — one of the tenant's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
+/// <param name="CancelNote">What the tenant wrote beside the reason; null when it wrote none.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -89,8 +89,8 @@ public sealed record TrackedOrderListItemDto(
 /// <summary>An order's latest step: what it was, when, and who took it — null <paramref name="By"/>: the web shop's sync.</summary>
 public sealed record OrderActivityDto(TrackedOrderEventKind Kind, DateTimeOffset At, UserDisplay? By);
 
-/// <summary>The shop called the customer.</summary>
-/// <param name="CanDelete">This caller may take the call out: the one who logged it, or the shop's owner.</param>
+/// <summary>The tenant called the customer.</summary>
+/// <param name="CanDelete">This caller may take the call out: the one who logged it, or the tenant's owner.</param>
 public sealed record TrackedOrderCallDto(
     int Id,
     DateTimeOffset CalledAt,
@@ -117,8 +117,8 @@ public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrd
 public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus Status, DateTimeOffset OrderedAt);
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
-/// <param name="DuplicateDismissedAt">When the shop said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
-/// <param name="CustomerShopNote">The shop's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
+/// <param name="DuplicateDismissedAt">When the tenant said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
+/// <param name="CustomerTenantNote">The tenant's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
 /// <param name="CustomerSales">The customer's WhatsApp purchases, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
 /// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
 /// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
@@ -142,7 +142,7 @@ public sealed record TrackedOrderDetailDto(
     int CustomerReturnCount,
     int CustomerSales,
     int CustomerOtherOrders,
-    string? CustomerShopNote,
+    string? CustomerTenantNote,
     OrderLinkDto? Source,
     IReadOnlyList<OrderLinkDto> Copies,
     bool CanResend,
@@ -151,7 +151,7 @@ public sealed record TrackedOrderDetailDto(
     bool CanReopen
 );
 
-/// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>
+/// <summary>A product of the catalogue: the web shop's half and the tenant's half.</summary>
 public sealed record CatalogProductDto(
     int Id,
     string Name,
@@ -176,7 +176,7 @@ public sealed record ProductionStageDto(int Id, string Name, int SortOrder, bool
 public sealed record VariantMappingDto(int Id, string VariantTypeName, LineField Field, int ProductCount);
 
 /// <summary>Where the sync stands.</summary>
-/// <param name="IsConnected">The shop's ikas store is connected — the sync and the catalogue need it.</param>
+/// <param name="IsConnected">The tenant's ikas store is connected — the sync and the catalogue need it.</param>
 /// <param name="ConnectionRefusedAt">When ikas refused the connection; the sync waits for the store to be connected again.</param>
 public sealed record OrderTrackingStatusDto(
     bool IsConnected,
@@ -187,7 +187,7 @@ public sealed record OrderTrackingStatusDto(
 );
 
 /// <summary>Everything the panel's forms and its settings screen choose from, in one read.</summary>
-/// <param name="SystemCancelReasons">The reasons a cancelled order may hold that are not on the shop's list — the system's own ("ikas'ta iptal edildi"), nobody picks them; the order list's filter offers them beside the list.</param>
+/// <param name="SystemCancelReasons">The reasons a cancelled order may hold that are not on the tenant's list — the system's own ("ikas'ta iptal edildi"), nobody picks them; the order list's filter offers them beside the list.</param>
 public sealed record OrderTrackingSetupDto(
     IReadOnlyList<ProductKindDto> Kinds,
     IReadOnlyList<ProductionStageDto> Stages,
@@ -197,7 +197,7 @@ public sealed record OrderTrackingSetupDto(
     IReadOnlyList<string> SystemCancelReasons
 );
 
-/// <summary>The shop's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
+/// <summary>The tenant's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
 /// <param name="DuplicateWindowDays">How many days apart two orders of one customer can be and still be offered as a possible duplicate.</param>
 public sealed record OrderChoicesDto(
     IReadOnlyList<string> PlatingChoices,

@@ -10,9 +10,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KuyumSmart.Tests.Subscriptions;
 
 /// <summary>
-/// A plan edit reaches every shop on the plan at once. Adding a module is a gift; taking one away closes those
+/// A plan edit reaches every tenant on the plan at once. Adding a module is a gift; taking one away closes those
 /// screens for every one of them — one unticked box locking a whole customer base out of its counter. So a plan in
-/// use can gain modules and never lose them; a downgrade is a new plan and a move, one shop at a time.
+/// use can gain modules and never lose them; a downgrade is a new plan and a move, one tenant at a time.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class PlanModuleRemovalTests(SqlServerFixture fixture)
@@ -25,8 +25,16 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
             where TNotification : INotification => Task.CompletedTask;
     }
 
-    private static UpdateSubscriptionPlanCommandHandler Handler(Application.Common.Interfaces.IApplicationDbContext db) =>
-        new(db, new SubscriptionStatusChangeNotifier(new NoPublisher(), NullLogger<SubscriptionStatusChangeNotifier>.Instance));
+    private static UpdateSubscriptionPlanCommandHandler Handler(
+        Application.Common.Interfaces.IApplicationDbContext db
+    ) =>
+        new(
+            db,
+            new SubscriptionStatusChangeNotifier(
+                new NoPublisher(),
+                NullLogger<SubscriptionStatusChangeNotifier>.Instance
+            )
+        );
 
     private static UpdateSubscriptionPlanCommand Edit(SubscriptionPlan plan, TenantModules modules) =>
         new(plan.Id, plan.Name, modules.Split(), plan.DefaultProductLimit);
@@ -37,11 +45,17 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var plan = SubscriptionPlan.Create($"Both {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, null);
-        var shop = new Tenant { Name = "Goldman" };
-        db.AddRange(plan, shop);
+        var plan = SubscriptionPlan.Create(
+            $"Both {Guid.NewGuid():N}",
+            TenantModules.Core | TenantModules.Marketplace,
+            null
+        );
+        var tenant = new Tenant { Name = "Goldman" };
+        db.AddRange(plan, tenant);
         await db.SaveChangesAsync();
-        db.Subscriptions.Add(Subscription.Create(shop.Id, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 1), seatCount: 2));
+        db.Subscriptions.Add(
+            Subscription.Create(tenant.Id, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 1), seatCount: 2)
+        );
         await db.SaveChangesAsync();
 
         var dropped = await Handler(db).Handle(Edit(plan, TenantModules.Marketplace), CancellationToken.None);
@@ -61,7 +75,11 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var plan = SubscriptionPlan.Create($"Spare {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, null);
+        var plan = SubscriptionPlan.Create(
+            $"Spare {Guid.NewGuid():N}",
+            TenantModules.Core | TenantModules.Marketplace,
+            null
+        );
         db.Add(plan);
         await db.SaveChangesAsync();
 
@@ -77,13 +95,16 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var transaction = await db.Database.BeginTransactionAsync();
 
         var plan = SubscriptionPlan.Create($"Counter {Guid.NewGuid():N}", TenantModules.Core, null);
-        var shop = new Tenant { Name = "Goldman" };
-        db.AddRange(plan, shop);
+        var tenant = new Tenant { Name = "Goldman" };
+        db.AddRange(plan, tenant);
         await db.SaveChangesAsync();
-        db.Subscriptions.Add(Subscription.Create(shop.Id, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 1), seatCount: 2));
+        db.Subscriptions.Add(
+            Subscription.Create(tenant.Id, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 1), seatCount: 2)
+        );
         await db.SaveChangesAsync();
 
-        var result = await Handler(db).Handle(Edit(plan, TenantModules.Core | TenantModules.Marketplace), CancellationToken.None);
+        var result = await Handler(db)
+            .Handle(Edit(plan, TenantModules.Core | TenantModules.Marketplace), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
     }

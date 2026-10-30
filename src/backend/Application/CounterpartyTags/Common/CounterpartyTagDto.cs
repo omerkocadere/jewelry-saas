@@ -1,6 +1,6 @@
 namespace KuyumSmart.Application.CounterpartyTags.Common;
 
-/// <summary>A label the shop puts on its own customers — VIP, toptancı, düzenli.</summary>
+/// <summary>A label the tenant puts on its own customers — VIP, toptancı, düzenli.</summary>
 /// <param name="Color">
 /// Design-system token name, not a hex value: the chip has to stay readable when the app switches
 /// theme, and a stored <c>#ffdd00</c> cannot.

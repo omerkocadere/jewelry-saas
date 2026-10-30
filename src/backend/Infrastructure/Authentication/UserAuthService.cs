@@ -13,8 +13,8 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// the only consumers of these dependencies in the auth layer.
 /// </summary>
 /// <remarks>
-/// <b>Each step reads an account where it lives, and opens no scope of its own.</b> A login has no shop yet, and an
-/// impersonation ends inside the shop the SuperAdmin is no row of, so both find their account, and bump its session
+/// <b>Each step reads an account where it lives, and opens no scope of its own.</b> A login has no tenant yet, and an
+/// impersonation ends inside the tenant the SuperAdmin is no row of, so both find their account, and bump its session
 /// version, through <see cref="IdentityDirectory"/>. An impersonation starts on the platform, where the SuperAdmin
 /// stands, and reads its target there.
 /// </remarks>
@@ -36,7 +36,7 @@ internal sealed partial class UserAuthService(
 
     public async Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        // Step 1: Find the account in whichever shop it is: the request is anonymous, so it has none.
+        // Step 1: Find the account in whichever tenant it is: the request is anonymous, so it has none.
         // SoftDelete stays on — soft-deleted users cannot authenticate.
         // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
         // (EmailIndex = non-unique) — consistent with IdentityDirectory.IsEmailTakenAsync. In this
@@ -101,11 +101,11 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        // The SuperAdmin's request is the platform's, and the target is in some shop: read across shops.
+        // The SuperAdmin's request is the platform's, and the target is in some tenant: read across tenants.
         // SoftDelete stays on — impersonating a deleted user must be prevented.
         // userManager.FindByIdAsync() does not accept a CancellationToken, so dbContext is used
         // directly to honour request cancellation.
-        var user = await dbContext.Users.AcrossShops().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        var user = await dbContext.Users.AcrossTenants().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
@@ -135,7 +135,7 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        // The request is the impersonated shop's, and the SuperAdmin is no row of it: the directory
+        // The request is the impersonated tenant's, and the SuperAdmin is no row of it: the directory
         // finds the platform account. SoftDelete stays on.
         var user = await directory.FindPlatformUserAsync(userId, cancellationToken);
         if (user is null)

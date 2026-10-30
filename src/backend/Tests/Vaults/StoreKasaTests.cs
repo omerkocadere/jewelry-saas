@@ -39,7 +39,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
     private static readonly DateTimeOffset Morning = new(2026, 9, 22, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Shop(
+    private sealed record Seeded(
         int AvcilarId,
         int KadikoyId,
         int AvcilarKasaId,
@@ -59,7 +59,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         public string Format(string key, params ReadOnlySpan<object?> args) => key;
     }
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await ClearAsync();
 
@@ -105,7 +105,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
 
-        return new Shop(
+        return new Seeded(
             avcilar.Id,
             kadikoy.Id,
             avcilarKasa.Id,
@@ -195,14 +195,19 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_CollectsIntoTheirStoresKasa_WithoutBeingAssignedToIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 100_000m);
+            var result = await CollectAsync(
+                tenant.AvcilarSeller,
+                tenant.CounterpartyId,
+                tenant.AvcilarKasaId,
+                100_000m
+            );
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -213,18 +218,23 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_IsRefusedAnotherStoresKasa_AndNothingIsWritten()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.KadikoyKasaId, 100_000m);
+            var result = await CollectAsync(
+                tenant.AvcilarSeller,
+                tenant.CounterpartyId,
+                tenant.KadikoyKasaId,
+                100_000m
+            );
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.NotAssigned.Code, result.Error.Code);
 
             await using var db = fixture.CreateContext();
             Assert.False(await db.CurrentAccountEntries.AnyAsync());
-            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.KadikoyKasaId));
         }
         finally
         {
@@ -235,17 +245,17 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_RecordsAHavaleInTheBankAccountItReached_WithoutBeingAssigned()
     {
-        // The shop's choice: a seller may name the account a havale landed in, the way a card tender
+        // The tenant's choice: a seller may name the account a havale landed in, the way a card tender
         // names one, and still never reads what is in it.
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.BankId, 40_000m);
+            var result = await CollectAsync(tenant.AvcilarSeller, tenant.CounterpartyId, tenant.BankId, 40_000m);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-            Assert.Equal(40_000m, await LiraInAsync(shop.BankId));
-            Assert.Equal(0m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(40_000m, await LiraInAsync(tenant.BankId));
+            Assert.Equal(0m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -256,18 +266,18 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AClosedBankAccount_TakesNoHavale()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             await using (var db = fixture.CreateContext())
             {
                 await db
-                    .Vaults.Where(v => v.Id == shop.BankId)
+                    .Vaults.Where(v => v.Id == tenant.BankId)
                     .ExecuteUpdateAsync(s => s.SetProperty(v => v.IsActive, false));
             }
 
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.BankId, 40_000m);
+            var result = await CollectAsync(tenant.AvcilarSeller, tenant.CounterpartyId, tenant.BankId, 40_000m);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.Inactive.Code, result.Error.Code);
@@ -283,7 +293,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
     {
         // The endpoint admits the counter for money taken and paid; a balance moved with no money
         // changing hands stays supervised.
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         async Task<Result<int>> CorrectAsync(ICurrentUser user)
         {
@@ -299,7 +309,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 IdentificationGates.For(context, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
-                    shop.CounterpartyId,
+                    tenant.CounterpartyId,
                     SettlementUnit.TRY,
                     250m,
                     CurrentAccountEntryType.Adjustment,
@@ -314,7 +324,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            var bySeller = await CorrectAsync(shop.AvcilarSeller);
+            var bySeller = await CorrectAsync(tenant.AvcilarSeller);
 
             Assert.True(bySeller.IsFailure);
             Assert.Equal(CurrentAccountErrors.CorrectionIsSupervised.Code, bySeller.Error.Code);
@@ -334,7 +344,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
     {
         // A has gram collection names no drawer, so it settles a debt with nothing arriving anywhere a
         // count can find — a correction in all but name, and supervised like one.
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         async Task<Result<int>> CollectHasAsync(ICurrentUser user)
         {
@@ -350,7 +360,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 IdentificationGates.For(context, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
-                    shop.CounterpartyId,
+                    tenant.CounterpartyId,
                     SettlementUnit.PureGoldGram,
                     5m,
                     CurrentAccountEntryType.Collection,
@@ -365,7 +375,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            var bySeller = await CollectHasAsync(shop.AvcilarSeller);
+            var bySeller = await CollectHasAsync(tenant.AvcilarSeller);
 
             Assert.True(bySeller.IsFailure);
             Assert.Equal(CurrentAccountErrors.MetalEntryIsSupervised.Code, bySeller.Error.Code);
@@ -383,25 +393,25 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ThePicker_OffersTheKasaAsTheirs_AndAnotherDrawerInTheStoreAsNot()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         await using (var db = fixture.CreateContext())
         {
-            var vitrin = Vault.OpenDrawer("Vitrin", shop.AvcilarId);
+            var vitrin = Vault.OpenDrawer("Vitrin", tenant.AvcilarId);
             vitrin.TenantId = Tenant;
             db.Vaults.Add(vitrin);
             await db.SaveChangesAsync();
         }
 
-        await using var context = fixture.CreateContext(shop.AvcilarSeller);
+        await using var context = fixture.CreateContext(tenant.AvcilarSeller);
         var options = (
-            await new GetVaultOptionsQueryHandler(context, shop.AvcilarSeller).Handle(
+            await new GetVaultOptionsQueryHandler(context, tenant.AvcilarSeller).Handle(
                 new GetVaultOptionsQuery(),
                 CancellationToken.None
             )
         ).Value;
 
-        var kasa = Assert.Single(options, o => o.Id == shop.AvcilarKasaId);
+        var kasa = Assert.Single(options, o => o.Id == tenant.AvcilarKasaId);
         Assert.True(kasa.CanWork);
         Assert.True(kasa.IsStoreDefault);
 
@@ -410,7 +420,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         Assert.False(other.IsStoreDefault);
 
         // Narrowed to the seller's own store: Kadıköy's kasa is not even named.
-        Assert.DoesNotContain(options, o => o.Id == shop.KadikoyKasaId);
+        Assert.DoesNotContain(options, o => o.Id == tenant.KadikoyKasaId);
     }
 
     [RequiresDockerFact]
@@ -441,13 +451,13 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AKasaNameADrawerAlreadyHas_IsNumbered()
     {
-        // A shop that hand-named a drawer after the branch before kasas existed: the store still opens,
+        // A tenant that hand-named a drawer after the branch before kasas existed: the store still opens,
         // and its kasa takes the next free name rather than failing on the unique name index.
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         await using (var db = fixture.CreateContext())
         {
-            var named = Vault.OpenDrawer("Bakırköy Kasası", shop.AvcilarId);
+            var named = Vault.OpenDrawer("Bakırköy Kasası", tenant.AvcilarId);
             named.TenantId = Tenant;
             db.Vaults.Add(named);
             await db.SaveChangesAsync();
@@ -470,10 +480,10 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStoreHasOneKasa()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         await using var db = fixture.CreateContext();
-        var avcilar = await db.Stores.SingleAsync(s => s.Id == shop.AvcilarId);
+        var avcilar = await db.Stores.SingleAsync(s => s.Id == tenant.AvcilarId);
 
         db.Vaults.Add(Vault.OpenStoreDefault(avcilar, "İkinci Kasa"));
 
@@ -483,19 +493,21 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStoreWhoseKasaHoldsMoney_CannotBeDeleted()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             Assert.True(
-                (await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 5_000m)).IsSuccess
+                (
+                    await CollectAsync(tenant.AvcilarSeller, tenant.CounterpartyId, tenant.AvcilarKasaId, 5_000m)
+                ).IsSuccess
             );
 
             var admin = new FakeCurrentUser();
             await using var context = SoftDeletingContext(admin);
 
             var result = await new DeleteStoreCommandHandler(context, admin).Handle(
-                new DeleteStoreCommand(shop.AvcilarId),
+                new DeleteStoreCommand(tenant.AvcilarId),
                 CancellationToken.None
             );
 
@@ -513,19 +525,19 @@ public class StoreKasaTests(SqlServerFixture fixture)
     {
         // ₺1.000 left Kadıköy's kasa for its vitrin and nobody has taken it yet. Both drawers read empty,
         // and deleting them would leave a transfer nobody can accept or send back.
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             await using (var db = fixture.CreateContext())
             {
-                var vitrin = Vault.OpenDrawer("Vitrin", shop.KadikoyId);
+                var vitrin = Vault.OpenDrawer("Vitrin", tenant.KadikoyId);
                 vitrin.TenantId = Tenant;
                 db.Vaults.Add(vitrin);
                 await db.SaveChangesAsync();
 
                 var transfer = VaultTransfer.Start(
-                    shop.KadikoyKasaId,
+                    tenant.KadikoyKasaId,
                     vitrin.Id,
                     Morning,
                     "Vitrine",
@@ -540,7 +552,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
             await using var context = SoftDeletingContext(admin);
 
             var result = await new DeleteStoreCommandHandler(context, admin).Handle(
-                new DeleteStoreCommand(shop.KadikoyId),
+                new DeleteStoreCommand(tenant.KadikoyId),
                 CancellationToken.None
             );
 
@@ -556,13 +568,13 @@ public class StoreKasaTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task DeletingAnEmptyStore_TakesItsKasaWithIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var admin = new FakeCurrentUser();
         await using (var context = SoftDeletingContext(admin))
         {
             var result = await new DeleteStoreCommandHandler(context, admin).Handle(
-                new DeleteStoreCommand(shop.KadikoyId),
+                new DeleteStoreCommand(tenant.KadikoyId),
                 CancellationToken.None
             );
 
@@ -571,8 +583,8 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         // Soft-deleted, both: gone from every list, still there for the history that names them.
         await using var db = fixture.CreateContext();
-        Assert.False(await db.Vaults.AnyAsync(v => v.Id == shop.KadikoyKasaId));
-        Assert.True(await db.Vaults.IgnoreQueryFilters().AnyAsync(v => v.Id == shop.KadikoyKasaId && v.IsDeleted));
-        Assert.True(await db.Vaults.AnyAsync(v => v.Id == shop.AvcilarKasaId));
+        Assert.False(await db.Vaults.AnyAsync(v => v.Id == tenant.KadikoyKasaId));
+        Assert.True(await db.Vaults.IgnoreQueryFilters().AnyAsync(v => v.Id == tenant.KadikoyKasaId && v.IsDeleted));
+        Assert.True(await db.Vaults.AnyAsync(v => v.Id == tenant.AvcilarKasaId));
     }
 }

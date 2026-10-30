@@ -65,7 +65,7 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
     {
         // No `Where(f => f.TenantId == …)`: AiStudioInspirationFavorite is ITenantEntity, so the global filter
         // already narrows this to the caller's rows and a hand-written predicate would only double-filter. A
-        // caller with no shop reads none.
+        // caller with no tenant reads none.
         var favoriteIds = dbContext.AiStudioInspirationFavorites;
 
         var filtered = dbContext

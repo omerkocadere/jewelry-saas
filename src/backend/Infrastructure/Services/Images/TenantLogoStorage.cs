@@ -3,17 +3,17 @@ using KuyumSmart.Infrastructure.Services.Common;
 
 namespace KuyumSmart.Infrastructure.Services.Images;
 
-/// <summary>A shop's logo: checked like any upload, cut to header size, kept as WebP.</summary>
+/// <summary>A tenant's logo: checked like any upload, cut to header size, kept as WebP.</summary>
 /// <remarks>
 /// <para><b>512 px on the longest side.</b> A TV header draws the logo a few hundred pixels tall; a
-/// phone photo of the shop's sign does not need to reach the TV at full size, only crisply at that.</para>
+/// phone photo of the tenant's sign does not need to reach the TV at full size, only crisply at that.</para>
 ///
 /// <para><b>Transparency survives.</b> The decoder keeps the alpha channel and WebP carries it, so a
 /// logo on a clear ground sits on the dark screen as a mark, not as a white box.</para>
 ///
 /// <para><b>Under the product-image prefix.</b> <see cref="EnvironmentScopedObjectStorage"/> only lets an
-/// environment write under its own prefixes, and a branding folder per shop inside the image prefix is
-/// the shop's own corner of it: <c>{prefix}/{tenantId}/branding/</c>.</para>
+/// environment write under its own prefixes, and a branding folder per tenant inside the image prefix is
+/// the tenant's own corner of it: <c>{prefix}/{tenantId}/branding/</c>.</para>
 /// </remarks>
 internal sealed partial class TenantLogoStorage(
     IObjectStorage storage,
@@ -47,7 +47,12 @@ internal sealed partial class TenantLogoStorage(
                 return Result.Failure<string>(load.Error);
 
             using var image = load.Value;
-            using var webp = await WebpEncoding.EncodeResizedAsync(image, MaxDimension, WebpEncoding.SourceQuality, cancellationToken);
+            using var webp = await WebpEncoding.EncodeResizedAsync(
+                image,
+                MaxDimension,
+                WebpEncoding.SourceQuality,
+                cancellationToken
+            );
 
             await storage.PutAsync(key, webp, WebpEncoding.ContentType, cancellationToken);
             return Result.Success(key);

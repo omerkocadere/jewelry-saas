@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.CurrentAccounts.SetCreditLimit;
 /// <summary>Sets — or clears — the risk limit on a customer's account.</summary>
 /// <param name="Limit"><c>null</c> removes the limit. The default state; most customers never get one.</param>
 /// <param name="Unit">
-/// Which register the limit is in. A shop that caps lira exposure has said nothing about gold, and a
+/// Which register the limit is in. A tenant that caps lira exposure has said nothing about gold, and a
 /// limit without a unit cannot be checked against anything.
 /// </param>
 public sealed record SetCreditLimitCommand(int CounterpartyId, decimal? Limit, SettlementUnit? Unit)

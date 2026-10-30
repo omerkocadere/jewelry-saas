@@ -88,7 +88,7 @@ public void APhoneCopiedFromWhatsApp_IsRead()
   - `TrackedOrderLine.SetStage(int? stageId, DateTimeOffset now)` sets `StageSetAt = stageId is null ? null : now`. `TrackedOrder.SetLineStage` passes `now`.
   - `StatusOf`: `ReturnedAt` → `Returned` (checked first), then `Delivered`, then `Shipped`, then `Open`.
   - `SetShipment` copies `ReturnedAt`. `TrackedOrder.ReturnedAt` is a property with a private setter.
-- [ ] **Step 4:** Command and validator. Map `ReturnedOn?.AtShopMidnight()`. Validator: `ReturnedOn >= ShippedOn` when both are set; `DeliveredOn` and `ReturnedOn` are never both set — a 400 on `ReturnedOn` with the new key `Validation.OrderTracking.Shipment.DeliveredAndReturned` ("Bir paket hem teslim edilip hem iade gelemez."). Add `PropertyName.ReturnedOn` ("İade geldiği gün").
+- [ ] **Step 4:** Command and validator. Map `ReturnedOn?.AtTenantMidnight()`. Validator: `ReturnedOn >= ShippedOn` when both are set; `DeliveredOn` and `ReturnedOn` are never both set — a 400 on `ReturnedOn` with the new key `Validation.OrderTracking.Shipment.DeliveredAndReturned` ("Bir paket hem teslim edilip hem iade gelemez."). Add `PropertyName.ReturnedOn` ("İade geldiği gün").
 - [ ] **Step 5:** DTOs. `TrackedOrderReadModel.Line` passes `line.StageSetAt`; the detail passes `order.ReturnedAt`.
 - [ ] **Step 6:** Migration `OrderReturnsAndStageDays`: two nullable `datetimeoffset` columns. Run the tests: PASS.
 - [ ] **Step 7:** Regenerate the client. Shipment dialog: a third date, "İade geldiği gün" (`returnedOn`, `minDate` = shipped day, the same `app-date-presets [days]="[0, -1, -2]"`); `deliveredOn` and `returnedOn` disable each other while either is set. Drawer parcel section: show "İade geldi · dd.MM.yyyy" when `returnedAt` is set. Drawer pieces: the stage reads "P18 · 18.10" (`stageSetAt | date: 'dd.MM'`).
@@ -131,9 +131,9 @@ public void APhoneCopiedFromWhatsApp_IsRead()
 - Test: `TrackedOrderListFilterTests.cs`
 
 **Interfaces:**
-- Produces: `ITrackedOrderFilter.From : DateOnly?`, `ITrackedOrderFilter.To : DateOnly?` — shop days, matched as `OrderedAt >= From.AtShopMidnight() && OrderedAt < To.AddDays(1).AtShopMidnight()`; validators call `this.ApplyDateRangeRules(x => x.From, x => x.To, localizer)`.
+- Produces: `ITrackedOrderFilter.From : DateOnly?`, `ITrackedOrderFilter.To : DateOnly?` — tenant days, matched as `OrderedAt >= From.AtTenantMidnight() && OrderedAt < To.AddDays(1).AtTenantMidnight()`; validators call `this.ApplyDateRangeRules(x => x.From, x => x.To, localizer)`.
 
-- [ ] **Step 1: Write the failing test** `TheOrderDay_IsTheShopsDay`: an order at 2026-10-20 21:30 UTC (00:30 on the 21st in Istanbul) is found with `From = To = 2026-10-21` and not with `2026-10-20`.
+- [ ] **Step 1: Write the failing test** `TheOrderDay_IsTheTenantsDay`: an order at 2026-10-20 21:30 UTC (00:30 on the 21st in Istanbul) is found with `From = To = 2026-10-21` and not with `2026-10-20`.
 - [ ] **Step 2:** See it fail; implement both filter lines with `WhereIf`; PASS. Add `RangeBackwards_IsRefused` to the validator tests (`To < From` → error on `To`).
 - [ ] **Step 3:** Regenerate the client. In the panel, before "Kargo durumu", add the Faturalar picker: `datePresetOptions(['all', 'today', 'week', 'month', 'custom'] as const, this.t)` in a `p-selectbutton` (with `[pt]="{ root: { class: 'flex flex-wrap' } }"`), and a range `p-datepicker` shown for `custom`. Send `...presetWindow(preset, from, to)` mapped to `From`/`To`.
   - **Unlike the invoice list, the preset is part of `Filters`** (`period: ListPreset`, `from`, `to`; default `'all'`). The spec makes it a filter like the others: counted on the badge, reset by "Temizle", in the address as `period`, `from`, `to`. This deliberately departs from frontend.md's "a period picker is the list's tab": the list has no tabs any more.
@@ -182,7 +182,7 @@ public void APhoneCopiedFromWhatsApp_IsRead()
 - [ ] **Step 1: Write the failing tests:**
   - `TheLatestCall_DecidesTheCallBack` (domain): a call with 31.10, then one without a day → `CallBackOn` is null.
   - `ADueCallBack_IsFound_AndAFutureOneIsNot` (SQL, `Now` = 2026-10-21): orders with 21.10 and 20.10 are found, one with 25.10 is not.
-- [ ] **Step 2:** Implement and run the migration (one nullable `date` column, no backfill); thread `timeProvider.GetShopToday()` from both handlers into `Filter`. PASS.
+- [ ] **Step 2:** Implement and run the migration (one nullable `date` column, no backfill); thread `timeProvider.GetTenantToday()` from both handlers into `Filter`. PASS.
 - [ ] **Step 3:** Regenerate the client. Panel: a toggle "Aranacaklar" beside "Yalnız acil olanlar" (`callBackDue: true | null`, in the address as `callback=1`). Row: a `pi pi-phone` icon with `sr-only` "Aranacak" at both widths when `callBackDue`.
 - [ ] **Step 4:** Check against the test DB: log a call with today's call-back in the drawer, the order appears under the filter with the icon.
 

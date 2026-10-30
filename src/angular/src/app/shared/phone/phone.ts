@@ -7,7 +7,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js';
  * <p>Two jobs, and they used to sit in two folders under the same name — `utils/phone.ts` and
  * `pipes/phone.pipe.ts` — which reads as one thing written twice. It is not: one goes towards the
  * API and the other towards the screen. They belong together because they are the two ends of the
- * same rule, and a change to how the shop writes a number touches both.</p>
+ * same rule, and a change to how the tenant writes a number touches both.</p>
  */
 
 /**
@@ -41,7 +41,7 @@ export function isWholePhone(value: string): boolean {
 }
 
 /**
- * A stored E.164 number (`+905321112233`) as the shop writes it: `532 111 22 33`.
+ * A stored E.164 number (`+905321112233`) as the tenant writes it: `532 111 22 33`.
  *
  * A local number is the international format with the country code taken off: libphonenumber's
  * national format carries the trunk zero — `0532 …`, `(0380) …` for a landline — and nobody here

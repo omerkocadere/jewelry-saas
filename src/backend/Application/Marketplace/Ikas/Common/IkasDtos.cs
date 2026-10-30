@@ -3,8 +3,8 @@ using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
 
-/// <summary>Whether the shop has an ikas store connected. Never carries the secret.</summary>
-/// <param name="IsConnected">A connection row exists for the shop.</param>
+/// <summary>Whether the tenant has an ikas store connected. Never carries the secret.</summary>
+/// <param name="IsConnected">A connection row exists for the tenant.</param>
 /// <param name="ClientIdHint">Enough of the client ID to tell which ikas app is connected — not the whole of it.</param>
 /// <param name="VerifiedAt">When ikas last accepted these credentials.</param>
 /// <param name="RequiresReconnect">
@@ -73,7 +73,7 @@ public sealed record IkasLineState(string Status, decimal Quantity);
 /// shows it raw rather than the list failing to load.
 /// </remarks>
 /// <param name="Id">ikas's order id.</param>
-/// <param name="OrderNumber">The number the customer and the shop see.</param>
+/// <param name="OrderNumber">The number the customer and the tenant see.</param>
 /// <param name="OrderedAt">When the customer placed it.</param>
 /// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
 /// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
@@ -109,7 +109,7 @@ public sealed record IkasOrderListItemDto(
     /// </summary>
     public IkasSearchMatch? MatchedOn { get; init; }
 
-    /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
+    /// <summary>The order's invoice from KuyumSmart, in the tenant's current mode. Null when it has none.</summary>
     public InvoiceStateDto? Invoice { get; init; }
 }
 
@@ -147,7 +147,7 @@ public sealed record IkasOrderDetailDto(
     IReadOnlyList<IkasInvoiceDto> Invoices
 )
 {
-    /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
+    /// <summary>The order's invoice from KuyumSmart, in the tenant's current mode. Null when it has none.</summary>
     public InvoiceStateDto? Invoice { get; init; }
 }
 
@@ -181,7 +181,14 @@ public sealed record IkasAddressDto(
 /// </remarks>
 /// <param name="ListPrice">The catalogue price, before any campaign.</param>
 /// <param name="SalePrice">The price it sold at, after product-level discounts.</param>
-public sealed record IkasOrderLineDto(string Id, string Name, string? Sku, decimal Quantity, decimal ListPrice, decimal? SalePrice);
+public sealed record IkasOrderLineDto(
+    string Id,
+    string Name,
+    string? Sku,
+    decimal Quantity,
+    decimal ListPrice,
+    decimal? SalePrice
+);
 
 /// <summary>A shipping line or an order-level adjustment: a named amount.</summary>
 /// <param name="IsDiscount">An adjustment that lowers the total (ikas's DECREMENT).</param>
@@ -206,7 +213,7 @@ public sealed record IkasInvoiceDto(
     string? AppName
 );
 
-/// <summary>A page of the shop's ikas orders.</summary>
+/// <summary>A page of the tenant's ikas orders.</summary>
 public sealed class IkasOrderList(
     IReadOnlyCollection<IkasOrderListItemDto> items,
     int totalCount,
@@ -222,7 +229,7 @@ public sealed class IkasOrderList(
     public int? SearchScanLimit { get; } = searchScanLimit;
 }
 
-/// <summary>How many of the shop's ikas orders each period holds — each the list that period opens.</summary>
+/// <summary>How many of the tenant's ikas orders each period holds — each the list that period opens.</summary>
 /// <param name="Periods">One per period, in the order the periods were asked.</param>
 public sealed record IkasOrderCountsDto(IReadOnlyList<IkasPeriodCountDto> Periods);
 
@@ -272,7 +279,7 @@ public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity, string
 /// <summary>An invoice issued for an order, on its way to be recorded on it in ikas.</summary>
 /// <param name="IsCompany">The buyer is a company — ikas records the invoice as COMPANY, else INDIVIDUAL.</param>
 /// <param name="Pdf">The invoice itself: ikas keeps the file, not a link to it.</param>
-/// <param name="ViewUrl">Where PayFlex shows the invoice — kept with it in ikas, for the shop.</param>
+/// <param name="ViewUrl">Where PayFlex shows the invoice — kept with it in ikas, for the tenant.</param>
 public sealed record IkasOrderInvoiceRecord(
     string OrderId,
     string InvoiceNumber,

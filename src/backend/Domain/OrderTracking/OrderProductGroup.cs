@@ -1,6 +1,7 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
-/// <summary>A group within a kind — "Eş Kolye", "Aile Kolye", "Tasma Kolye" under Kolye. The shop names them.</summary>
+/// <summary>A group within a kind — "Eş Kolye", "Aile Kolye", "Tasma Kolye" under Kolye. The tenant names
+/// them.</summary>
 public sealed class OrderProductGroup : BaseAuditableEntity<int>, ITenantEntity
 {
     public const int NameMaxLength = 100;

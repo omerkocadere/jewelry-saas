@@ -42,8 +42,8 @@ public sealed record AiStudioLikeStatRow(
 /// <summary>
 /// SuperAdmin like-rate analytics over the append-only asset event log: for every value of the chosen
 /// dimension, how many images were produced and how many of them earned a positive signal (favorite, link,
-/// download, upscale, edit, reproduce). Cross-tenant by construction — the log is read across shops
-/// (<c>AcrossShops()</c>), which refuses any scope but the platform's; the endpoint is SuperAdmin-only.
+/// download, upscale, edit, reproduce). Cross-tenant by construction — the log is read across tenants
+/// (<c>AcrossTenants()</c>), which refuses any scope but the platform's; the endpoint is SuperAdmin-only.
 /// Deliberately uncached: it is a rare admin read and freshness beats latency here.
 /// </summary>
 public sealed record GetAiStudioLikeStatsQuery(
@@ -77,7 +77,7 @@ internal sealed class GetAiStudioLikeStatsQueryHandler(IApplicationDbContext dbC
     )
     {
         var events = dbContext
-            .AiStudioAssetEvents.AcrossShops()
+            .AiStudioAssetEvents.AcrossTenants()
             .AsNoTracking()
             .WhereIf(request.From, e => e.OccurredAt >= request.From!.Value)
             .WhereIf(request.To, e => e.OccurredAt < request.To!.Value)

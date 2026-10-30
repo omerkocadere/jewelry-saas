@@ -128,7 +128,7 @@ import {
   type PieceRefusal,
   type UnpricedArrival,
 } from '../shared/piece-scan-flow';
-import { type ShopPriceReader } from '../shared/rate-renewal';
+import { type TenantPriceReader } from '../shared/rate-renewal';
 import { RateRenewalFlow } from '../shared/rate-renewal-flow';
 import { kindOfValuable } from '../shared/sale-kind';
 import { valuableQuery } from '../shared/valuable-quote';
@@ -323,10 +323,10 @@ export class PosScreen {
   private readonly rememberedDrawer = inject(RememberedDrawer);
 
   /**
-   * The basket, denominated in the shop's own money.
+   * The basket, denominated in the tenant's own money.
    *
    * <p>`preferredCurrency` is passed in rather than defaulted inside {@link SaleDraft}, which is what
-   * it used to be: a `signal('TRY')` nothing ever wrote to. Every fiş a USD or EUR shop completed was
+   * it used to be: a `signal('TRY')` nothing ever wrote to. Every fiş a USD or EUR tenant completed was
    * therefore written to the ledger as lira — `CompleteSaleDocumentCommand.currency` is read straight
    * off this — while the summary screen printed those same figures under a dollar sign.</p>
    *
@@ -378,7 +378,7 @@ export class PosScreen {
    * merely refused later.
    *
    * <p><b>Gold is here at one karat.</b> {@link GIVEN_VALUABLE_KINDS} carries the same buttons the
-   * taking grid does bar unbarcoded jewellery, but its gold tray holds gram altın alone: a shop takes
+   * taking grid does bar unbarcoded jewellery, but its gold tray holds gram altın alone: a tenant takes
    * gold in at any karat and hands it out at 24 ayar. A drawer of nothing but 22 ayar has no gold to
    * give, so the button greys — see `kindsInStock`.</p>
    *
@@ -407,7 +407,7 @@ export class PosScreen {
    * The tender buttons: substances A–Z, then the two rails.
    *
    * <p><b>A fixed-cost fiş shows money only.</b> A watch may not be paid for in gold, sarrafiye or
-   * silver bars — the shop would be taking metal against a lira cost, and the server refuses the fiş — so
+   * silver bars — the tenant would be taking metal against a lira cost, and the server refuses the fiş — so
    * those three buttons leave the grid while a watch is in the basket, and come back when it goes.
    * On a gold or a silver fiş the other metal stays, and pressing it says why it cannot be taken.</p>
    *
@@ -771,7 +771,7 @@ export class PosScreen {
    * ShortCode by equality, which is the only honest answer to "what did I just scan".</p>
    *
    * <p><b>No code type, deliberately.</b> The default keeps the lookup inside this tenant, and a
-   * till has no use for anything else: another shop's ring cannot be sold here, so fetching it would
+   * till has no use for anything else: another tenant's ring cannot be sold here, so fetching it would
    * only put a stranger's catalogue on the counter before refusing it. Who produced the code stops
    * mattering once the reach is fixed " a ShortCode, a CustomBarcode and a product Code all resolve,
    * typed or swept, as long as the piece is ours.</p>
@@ -985,7 +985,7 @@ export class PosScreen {
    * True when the basket does not settle and nobody's name is on it.
    *
    * The one refusal a seller meets often, so it is shown as a hint under the total rather than as a
-   * toast after the tap — veresiye with nobody's name on it is a debt the shop cannot collect.
+   * toast after the tap — veresiye with nobody's name on it is a debt the tenant cannot collect.
    */
   protected readonly needsCustomer = computed(
     () => !this.draft.isSettled() && this.draft.customer() === null,
@@ -1272,7 +1272,7 @@ export class PosScreen {
    *
    * <p>Signed away — each basket is offered the shortfall that is <i>its</i> to close. A positive
    * residual is what the customer still owes, so it belongs in the tender basket; a negative one is
-   * what the shop owes back, and that leaves as change on the sell side. Offering each side the
+   * what the tenant owes back, and that leaves as change on the sell side. Offering each side the
    * other's figure would pre-fill exactly the wrong number in the box that is hardest to notice.</p>
    *
    * <p>Null once the fiş settles: there is nothing outstanding to suggest, and a stale figure in the
@@ -1493,7 +1493,7 @@ export class PosScreen {
    * The colour "Kalan" is drawn in — the same rule the cari screens use, because it is the balance
    * this fiş would leave on the customer's account.
    *
-   * Positive means they owe us, and a fiş the shop owes on is the direction a seller least wants to
+   * Positive means they owe us, and a fiş the tenant owes on is the direction a seller least wants to
    * misread; nought is muted, since a settled fiş has nothing to chase.
    */
   protected readonly balanceTone = balanceToneClass;
@@ -1501,11 +1501,11 @@ export class PosScreen {
   // ── Renewing the rate ────────────────────────────────────────────────
 
   /**
-   * Reads the shop's own price for a line on a named lock — what a renewal re-prices the basket
+   * Reads the tenant's own price for a line on a named lock — what a renewal re-prices the basket
    * from. Suppressed: a renewal that fails says so once, for the line that failed, not once per
    * request.
    */
-  private readonly shopPrices: ShopPriceReader = {
+  private readonly tenantPrices: TenantPriceReader = {
     // No price from the server is "nothing prices this piece on that lock", and is read as said.
     product: async (productId, rateLockId) =>
       (
@@ -1529,7 +1529,7 @@ export class PosScreen {
    * of the rule is `RateRenewalFlow`'s; this screen hands it the basket and a way to read prices,
    * and says its two reports in words.
    */
-  protected readonly renewal = new RateRenewalFlow(this.draft, this.shopPrices, {
+  protected readonly renewal = new RateRenewalFlow(this.draft, this.tenantPrices, {
     lineNotRepriced: (line) => this.toast.warn(this.t('rate.renewFailed', { line: line.label })),
     interrupted: () => this.toast.warn(this.t('rate.renewInterrupted')),
   });
@@ -1673,12 +1673,12 @@ export class PosScreen {
   }
 
   /**
-   * Sends the fiş, and asks once if the shop would be trading at a loss.
+   * Sends the fiş, and asks once if the tenant would be trading at a loss.
    *
    * <p><b>Asked after the refusal, not before it.</b> Whether a line is under cost is a question only
    * the server can answer — the basket holds prices and quantities, and the cost is deliberately not
    * on the wire even for an owner's POS. So the first attempt goes out plainly, and the one error
-   * code that means "the shop can still choose this" turns into a question rather than a dead end.
+   * code that means "the tenant can still choose this" turns into a question rather than a dead end.
    * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
    *
    * <p><b>Sealed on the basket's own rate lock, or not at all.</b> One that has lapsed is never

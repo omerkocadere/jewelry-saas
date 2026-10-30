@@ -28,7 +28,7 @@ internal static class VaultTransferAccess
     /// <remarks>
     /// <para>An admin names any vault. Anyone else names their own store's drawers, every store's kasa —
     /// where a transfer to another branch is received — and any drawer they work. Not another store's
-    /// other drawers, nor the shop's accounts: naming those would tell a counter seller the name of every
+    /// other drawers, nor the tenant's accounts: naming those would tell a counter seller the name of every
     /// drawer in the company, one id at a time. A non-admin with no store, a stale cookie, names kasas and
     /// their own drawers only.</para>
     ///
@@ -58,7 +58,7 @@ internal static class VaultTransferAccess
     /// </param>
     /// <remarks>
     /// Whoever started a transfer may not be the one who accepts it: that is what asking the receiving side is
-    /// for. Admins are exempt — they are who the rule protects, and a shop with one person in it has to be
+    /// for. Admins are exempt — they are who the rule protects, and a tenant with one person in it has to be
     /// able to accept its own.
     /// </remarks>
     public static Error? ReviewRefusal(

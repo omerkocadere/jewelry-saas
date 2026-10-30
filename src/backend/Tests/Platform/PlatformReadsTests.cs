@@ -57,16 +57,17 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.Platform;
 
 /// <summary>
-/// The platform's reads of shop data: a SuperAdmin standing in no shop reads every shop's rows, narrows to the one a
-/// request names, and never sees a soft-deleted row a shop would not see.
+/// The platform's reads of tenant data: a SuperAdmin standing in no tenant reads every tenant's rows, narrows to the
+/// one a request names, and never sees a soft-deleted row a tenant would not see.
 /// </summary>
 /// <remarks>
-/// <para><b>One test per request a platform admin sends.</b> Each seeds two shops of its own and asks from the
-/// platform scope: both shops' rows come back, or the one shop named, and a purged piece, a deleted store or a
+/// <para><b>One test per request a platform admin sends.</b> Each seeds two tenants of its own and asks from the
+/// platform scope: both tenants' rows come back, or the one tenant named, and a purged piece, a deleted store or a
 /// deleted render stays out.</para>
 ///
 /// <para><b>A net for every platform read.</b> The tenant filter is one equality and answers a platform scope with no
-/// shop's rows, so a handler that forgot to say <c>AcrossShops()</c> reads nothing, and its test here goes red.</para>
+/// tenant's rows, so a handler that forgot to say <c>AcrossTenants()</c> reads nothing, and its test here goes
+/// red.</para>
 ///
 /// <para><b>Each test runs in one transaction it rolls back</b>, so nothing it seeds reaches the shared container's
 /// other classes. The dates are in 2041 and the codes carry a token of the test's own, so a read the shared rows could
@@ -87,10 +88,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     // ── Reports ─────────────────────────────────────────────────────────────────────────────────────
 
     [RequiresDockerFact]
-    public async Task TenantReport_covers_every_shop()
+    public async Task TenantReport_covers_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.PieceAsync(a, "A1");
         await run.PieceAsync(b, "B1");
         await run.PieceAsync(b, "B2", purged: true);
@@ -110,10 +111,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task SalesReport_names_other_shops_sellers()
+    public async Task SalesReport_names_other_tenants_sellers()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.SaleAsync(a, "A1");
         await run.SaleAsync(b, "B1");
         await run.LeaveAsync(b.Person);
@@ -130,15 +131,15 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         var stays = Assert.Single(report.Value.BySeller, s => s.Id == a.Person.Id);
         var left = Assert.Single(report.Value.BySeller, s => s.Id == b.Person.Id);
         Assert.Equal((a.SellerName, false), (stays.Label, stays.IsDeleted));
-        // The other shop's seller has left: the flag is read among every shop's people, the label stays the fiş's.
+        // The other tenant's seller has left: the flag is read among every tenant's people, the label stays the fiş's.
         Assert.Equal((b.SellerName, true), (left.Label, left.IsDeleted));
     }
 
     [RequiresDockerFact]
-    public async Task SoldItems_lists_every_shops_lines()
+    public async Task SoldItems_lists_every_tenants_lines()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.SaleAsync(a, "A1");
         await run.SaleAsync(b, "B1");
         await run.LeaveAsync(b.Person);
@@ -165,10 +166,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task ProfitReport_covers_every_shop()
+    public async Task ProfitReport_covers_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.SaleAsync(a, "A1");
         await run.SaleAsync(b, "B1");
 
@@ -179,9 +180,9 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         ).Handle(new GetProfitReportQuery(SaleDay, SaleDay), CancellationToken.None);
 
         Assert.True(report.IsSuccess);
-        foreach (var shop in new[] { a, b })
+        foreach (var tenant in new[] { a, b })
         {
-            var row = Assert.Single(report.Value.ByStore, r => r.Id == shop.Store.Id);
+            var row = Assert.Single(report.Value.ByStore, r => r.Id == tenant.Store.Id);
             var earned = Assert.Single(row.Profits);
             Assert.Equal(
                 (SettlementUnit.TRY, PlatformRun.Earned, 1),
@@ -193,10 +194,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     // ── Products ────────────────────────────────────────────────────────────────────────────────────
 
     [RequiresDockerFact]
-    public async Task ProductExport_narrows_to_the_named_shop()
+    public async Task ProductExport_narrows_to_the_named_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aPiece = await run.PieceAsync(a, "A1");
         var bPiece = await run.PieceAsync(b, "B1");
         await run.PieceAsync(b, "B2", purged: true);
@@ -206,18 +207,18 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         Assert.Equal([aPiece.Code, bPiece.Code], every.Select(r => r.Code).Order());
         var only = Assert.Single(named);
-        // The other shop's person is named on the row, read among every shop's people.
+        // The other tenant's person is named on the row, read among every tenant's people.
         Assert.Equal((bPiece.Code, b.PersonName), (only.Code, only.CreatedByFullName));
     }
 
     /// <summary>
-    /// Closed to the platform: its one caller is the link dialog, a shop's write the platform's library never offers.
+    /// Closed to the platform: its one caller is the link dialog, a tenant's write the platform's library never offers.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ProductSearch_answers_only_inside_a_shop()
+    public async Task ProductSearch_answers_only_inside_a_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aPiece = await run.PieceAsync(a, "A1");
         await run.PieceAsync(b, "B1");
         var handler = new SearchProductsQueryHandler(run.Db);
@@ -229,8 +230,8 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             _ => handler.Handle(new SearchProductsQuery(run.Token), CancellationToken.None),
             CancellationToken.None
         );
-        await using var shop = await run.InShopAsync(a);
-        var found = await new SearchProductsQueryHandler(shop).Handle(
+        await using var tenant = await run.InTenantAsync(a);
+        var found = await new SearchProductsQueryHandler(tenant).Handle(
             new SearchProductsQuery(run.Token),
             CancellationToken.None
         );
@@ -240,10 +241,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task ProductList_covers_every_shop()
+    public async Task ProductList_covers_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aPiece = await run.PieceAsync(a, "A1");
         var bPiece = await run.PieceAsync(b, "B1");
         await run.PieceAsync(b, "B2", state: ProductState.Deleted);
@@ -278,10 +279,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task ProductById_reads_another_shops_piece_and_is_not_its_owner()
+    public async Task ProductById_reads_another_tenants_piece_and_is_not_its_owner()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (_, b) = await run.TwoShopsAsync();
+        var (_, b) = await run.TwoTenantsAsync();
         var (piece, fis) = await run.SaleAsync(b, "B1");
         var platform = new GetProductByIdQueryHandler(
             run.Db,
@@ -292,9 +293,9 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         );
 
         var read = await platform.Handle(new GetProductByIdQuery(piece.Id), CancellationToken.None);
-        await using var shop = await run.InShopAsync(b);
+        await using var tenant = await run.InTenantAsync(b);
         var own = await new GetProductByIdQueryHandler(
-            shop,
+            tenant,
             FakeCurrentUser.OnTenant(b.Id),
             Rates(),
             new PrefixUrlSigner(),
@@ -303,16 +304,16 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         Assert.True(read.IsSuccess, read.IsFailure ? read.Error.Code : null);
         Assert.False(read.Value.IsOwner);
-        // The fiş that holds it is the piece's own shop's, read across shops with it.
+        // The fiş that holds it is the piece's own tenant's, read across tenants with it.
         Assert.Equal(fis.DocumentNo, read.Value.SoldOnDocument?.DocumentNo);
         Assert.True(own.Value.IsOwner);
     }
 
     [RequiresDockerFact]
-    public async Task Trash_lists_every_shops_bin()
+    public async Task Trash_lists_every_tenants_bin()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
         var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
         await run.PieceAsync(b, "B2", state: ProductState.Deleted, purged: true);
@@ -344,10 +345,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task DeleteProduct_bins_another_shops_piece()
+    public async Task DeleteProduct_bins_another_tenants_piece()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (_, b) = await run.TwoShopsAsync();
+        var (_, b) = await run.TwoTenantsAsync();
         var piece = await run.PieceAsync(b, "B1");
         var gone = await run.PieceAsync(b, "B2", purged: true);
         var handler = new DeleteProductCommandHandler(run.Db, new RecordingCache(), new FixedTimeProvider(Now));
@@ -361,10 +362,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task BulkDelete_bins_pieces_of_every_shop()
+    public async Task BulkDelete_bins_pieces_of_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aPiece = await run.PieceAsync(a, "A1");
         var bPiece = await run.PieceAsync(b, "B1");
         var gone = await run.PieceAsync(b, "B2", purged: true);
@@ -381,10 +382,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task Restore_brings_back_another_shops_piece()
+    public async Task Restore_brings_back_another_tenants_piece()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (_, b) = await run.TwoShopsAsync();
+        var (_, b) = await run.TwoTenantsAsync();
         var binned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
         var gone = await run.PieceAsync(b, "B2", state: ProductState.Deleted, purged: true);
         var handler = new RestoreProductCommandHandler(run.Db, new RecordingCache(), new FixedTimeProvider(Now));
@@ -398,10 +399,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task PermanentDelete_purges_pieces_of_every_shop()
+    public async Task PermanentDelete_purges_pieces_of_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
         var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
 
@@ -418,10 +419,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task EmptyTrash_purges_only_the_named_shop()
+    public async Task EmptyTrash_purges_only_the_named_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
         var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
         var cache = new RecordingCache();
@@ -439,18 +440,18 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         Assert.DoesNotContain(CacheTags.ForTenant(b.Id, CacheTags.TenantReport), cache.RemovedTags);
     }
 
-    /// <summary>A shop's admin empties their own bin, whichever shop the request names.</summary>
+    /// <summary>A tenant's admin empties their own bin, whichever tenant the request names.</summary>
     [RequiresDockerFact]
-    public async Task EmptyTrash_of_a_shop_never_reaches_the_shop_it_names()
+    public async Task EmptyTrash_of_a_tenant_never_reaches_the_tenant_it_names()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
         var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
         var cache = new RecordingCache();
-        await using var shop = await run.InShopAsync(a);
+        await using var tenant = await run.InTenantAsync(a);
 
-        var emptied = await new EmptyTrashCommandHandler(shop, cache, new NoImages()).Handle(
+        var emptied = await new EmptyTrashCommandHandler(tenant, cache, new NoImages()).Handle(
             new EmptyTrashCommand(TenantId: b.Id),
             CancellationToken.None
         );
@@ -468,10 +469,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     // ── Stores ──────────────────────────────────────────────────────────────────────────────────────
 
     [RequiresDockerFact]
-    public async Task Stores_lists_every_shops_stores()
+    public async Task Stores_lists_every_tenants_stores()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var closed = await run.StoreAsync(b, deleted: true);
 
         var stores = await new GetStoresQueryHandler(run.Db).Handle(new GetStoresQuery(), CancellationToken.None);
@@ -482,10 +483,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task StoreById_finds_another_shops_store()
+    public async Task StoreById_finds_another_tenants_store()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (_, b) = await run.TwoShopsAsync();
+        var (_, b) = await run.TwoTenantsAsync();
         var closed = await run.StoreAsync(b, deleted: true);
         var handler = new GetStoreByIdQueryHandler(run.Db);
 
@@ -503,7 +504,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     public async Task AiLibrary_keeps_soft_deleted_variations_hidden()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var aRender = await run.RenderAsync(a);
         var bRender = await run.RenderAsync(b);
         await run.RenderAsync(a, deleted: true);
@@ -535,10 +536,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AiDownload_exports_another_shops_asset_without_voting_for_it()
+    public async Task AiDownload_exports_another_tenants_asset_without_voting_for_it()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         var render = await run.RenderAsync(b);
         var gone = await run.RenderAsync(a, deleted: true);
         var votes = new RecordingPublisher();
@@ -553,16 +554,16 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         var deleted = await handler.Handle(new DownloadAiStudioAssetQuery(gone.Id), CancellationToken.None);
 
         Assert.True(exported.IsSuccess, exported.IsFailure ? exported.Error.Code : null);
-        // The curator's download is not the shop's like.
+        // The curator's download is not the tenant's like.
         Assert.Empty(votes.Published);
         Assert.Equal(AiStudioErrors.AssetNotFound(gone.Id).Code, deleted.Error.Code);
     }
 
     [RequiresDockerFact]
-    public async Task AiLikeStats_count_every_shops_renders()
+    public async Task AiLikeStats_count_every_tenants_renders()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.RenderAsync(a);
         await run.RenderAsync(b);
 
@@ -578,23 +579,23 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     // ── The platform's own figures ──────────────────────────────────────────────────────────────────
 
     [RequiresDockerFact]
-    public async Task Dashboard_counts_every_shop()
+    public async Task Dashboard_counts_every_tenant()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.PieceAsync(a, "A1");
         await run.PieceAsync(b, "B1");
         await run.PieceAsync(b, "B2", purged: true);
         await run.StoreAsync(b, deleted: true);
         await run.SubscribeAsync(a);
         await run.SubscribeAsync(b);
-        // The newest two shops on the platform, so the "recent shops" card lists both.
+        // The newest two tenants on the platform, so the "recent tenants" card lists both.
         await run
             .Db.Tenants.Where(t => t.Id == a.Id || t.Id == b.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Created, Now));
-        var stores = await run.Db.Stores.AcrossShops().CountAsync();
-        var products = await run.Db.Products.AcrossShops().CountAsync();
-        var subscriptions = await run.Db.Subscriptions.AcrossShops().CountAsync();
+        var stores = await run.Db.Stores.AcrossTenants().CountAsync();
+        var products = await run.Db.Products.AcrossTenants().CountAsync();
+        var subscriptions = await run.Db.Subscriptions.AcrossTenants().CountAsync();
 
         var figures = await new GetDashboardStatisticsQueryHandler(
             run.Db,
@@ -618,7 +619,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             subscriptions,
             dto.ActiveSubscriptions + dto.OverdueSubscriptions + dto.SuspendedSubscriptions + dto.InactiveSubscriptions
         );
-        // Each shop's own stores and people, counted across shops; the closed store is not one.
+        // Each tenant's own stores and people, counted across tenants; the closed store is not one.
         var aRecent = Assert.Single(dto.RecentTenants, t => t.Id == a.Id);
         var bRecent = Assert.Single(dto.RecentTenants, t => t.Id == b.Id);
         Assert.Equal((1, 1), (aRecent.StoreCount, aRecent.UserCount));
@@ -626,23 +627,23 @@ public class PlatformReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task UserNames_resolve_other_shops_people_in_platform_only()
+    public async Task UserNames_resolve_other_tenants_people_in_platform_only()
     {
         await using var run = await PlatformRun.StartAsync(fixture);
-        var (a, b) = await run.TwoShopsAsync();
+        var (a, b) = await run.TwoTenantsAsync();
         await run.LeaveAsync(b.Person);
         int?[] ids = [a.Person.Id, b.Person.Id];
 
         var names = await ((IApplicationDbContext)run.Db).Users.ResolveAsync(ids);
         var left = await ((IApplicationDbContext)run.Db).Users.DeletedIdsAsync(ids);
-        await using var shop = await run.InShopAsync(a);
-        var ownNames = await ((IApplicationDbContext)shop).Users.ResolveAsync(ids);
-        var ownLeft = await ((IApplicationDbContext)shop).Users.DeletedIdsAsync(ids);
+        await using var tenant = await run.InTenantAsync(a);
+        var ownNames = await ((IApplicationDbContext)tenant).Users.ResolveAsync(ids);
+        var ownLeft = await ((IApplicationDbContext)tenant).Users.DeletedIdsAsync(ids);
 
         Assert.Equal(new UserDisplay(a.PersonName, false), names.Get(a.Person.Id));
         Assert.Equal(new UserDisplay(b.PersonName, true), names.Get(b.Person.Id));
         Assert.Equal([b.Person.Id], left);
-        // A shop names its own people, and nobody else's.
+        // A tenant names its own people, and nobody else's.
         Assert.Null(ownNames.GetOrNull(b.Person.Id));
         Assert.Empty(ownLeft);
     }
@@ -700,20 +701,21 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         public static async Task<PlatformRun> StartAsync(SqlServerFixture fixture)
         {
-            await EnsureShopOneAsync(fixture);
+            await EnsureTenantOneAsync(fixture);
             var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
             var transaction = await db.Database.BeginTransactionAsync();
             return new PlatformRun(db, transaction);
         }
 
-        /// <summary>Two shops, each with a store and a person in it.</summary>
-        public async Task<(Shop A, Shop B)> TwoShopsAsync() => (await ShopAsync("A"), await ShopAsync("B"));
+        /// <summary>Two tenants, each with a store and a person in it.</summary>
+        public async Task<(SeededTenant A, SeededTenant B)> TwoTenantsAsync() =>
+            (await TenantAsync("A"), await TenantAsync("B"));
 
-        /// <summary>A piece on <paramref name="shop"/>'s shelf, entered by its person.</summary>
+        /// <summary>A piece on <paramref name="tenant"/>'s shelf, entered by its person.</summary>
         /// <param name="suffix">Two characters after the token, so each piece's code is its own.</param>
         /// <param name="purged">Purged from the bin: soft-deleted, which no platform read but the sales' may see.</param>
         public async Task<Product> PieceAsync(
-            Shop shop,
+            SeededTenant tenant,
             string suffix,
             ProductState state = ProductState.Active,
             bool purged = false
@@ -721,15 +723,15 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         {
             var piece = new Product
             {
-                TenantId = shop.Id,
-                StoreId = shop.Store.Id,
+                TenantId = tenant.Id,
+                StoreId = tenant.Store.Id,
                 CategoryId = (await CategoryAsync()).Id,
                 Code = Token + suffix,
                 State = state,
                 TrashedAt = state == ProductState.Deleted ? Now.AddDays(-1) : null,
                 IsDeleted = purged,
                 Created = Now.AddDays(-5),
-                CreatedBy = shop.Person.Id,
+                CreatedBy = tenant.Person.Id,
                 PricingMode = PricingMode.GramBased,
                 MetalType = MetalType.Gold,
                 Purity = Karat.Karat22,
@@ -743,24 +745,24 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         }
 
         /// <summary>
-        /// A watch bought for ₺500 sold for ₺800 by <paramref name="shop"/>'s person, on a completed fiş of the
-        /// shop's own drawer, the day before <see cref="Now"/>.
+        /// A watch bought for ₺500 sold for ₺800 by <paramref name="tenant"/>'s person, on a completed fiş of the
+        /// tenant's own drawer, the day before <see cref="Now"/>.
         /// </summary>
-        public async Task<(Product Piece, SaleDocument Fis)> SaleAsync(Shop shop, string suffix)
+        public async Task<(Product Piece, SaleDocument Fis)> SaleAsync(SeededTenant tenant, string suffix)
         {
             var piece = new Product
             {
-                TenantId = shop.Id,
-                StoreId = shop.Store.Id,
+                TenantId = tenant.Id,
+                StoreId = tenant.Store.Id,
                 CategoryId = (await CategoryAsync()).Id,
                 Code = Token + suffix,
                 Created = Now.AddDays(-30),
-                CreatedBy = shop.Person.Id,
+                CreatedBy = tenant.Person.Id,
                 PricingMode = PricingMode.FixedCost,
                 FixedCostInfo = new FixedCostInfo(Cost, DisplayCurrency.TRY),
             };
-            var drawer = Vault.OpenDrawer($"Kasa {suffix}", shop.Store.Id);
-            drawer.TenantId = shop.Id;
+            var drawer = Vault.OpenDrawer($"Kasa {suffix}", tenant.Store.Id);
+            drawer.TenantId = tenant.Id;
             Db.Products.Add(piece);
             Db.Vaults.Add(drawer);
             await Db.SaveChangesAsync();
@@ -776,7 +778,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             ];
             var fis = SaleDocument.Complete(
                 $"{Token}-{suffix}",
-                shop.Store.Id,
+                tenant.Store.Id,
                 drawer.Id,
                 counterpartyId: null,
                 DisplayCurrency.TRY,
@@ -785,22 +787,22 @@ public class PlatformReadsTests(SqlServerFixture fixture)
                 [FisLines.Taken(Price)],
                 LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                 new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-                new SaleDocumentContext(SoldAt, shop.Person.Id, shop.SellerName),
+                new SaleDocumentContext(SoldAt, tenant.Person.Id, tenant.SellerName),
                 IdentificationStamps.Small
             );
-            fis.TenantId = shop.Id;
-            piece.MarkSold(Price, DisplayCurrency.TRY, SoldAt, shop.Person.Id, shop.SellerName);
+            fis.TenantId = tenant.Id;
+            piece.MarkSold(Price, DisplayCurrency.TRY, SoldAt, tenant.Person.Id, tenant.SellerName);
             Db.SaleDocuments.Add(fis);
             await Db.SaveChangesAsync();
             return (piece, fis);
         }
 
-        /// <summary>A second store of <paramref name="shop"/>'s, closed when <paramref name="deleted"/>.</summary>
-        public async Task<Store> StoreAsync(Shop shop, bool deleted)
+        /// <summary>A second store of <paramref name="tenant"/>'s, closed when <paramref name="deleted"/>.</summary>
+        public async Task<Store> StoreAsync(SeededTenant tenant, bool deleted)
         {
             var store = new Store
             {
-                TenantId = shop.Id,
+                TenantId = tenant.Id,
                 Name = $"Kapanan {Token}",
                 IsDeleted = deleted,
             };
@@ -810,14 +812,14 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         }
 
         /// <summary>
-        /// A variation of a render job of <paramref name="shop"/>'s, made in <see cref="Direction"/>, and its
+        /// A variation of a render job of <paramref name="tenant"/>'s, made in <see cref="Direction"/>, and its
         /// "produced" fact — or a deleted one, with none.
         /// </summary>
-        public async Task<AiStudioAsset> RenderAsync(Shop shop, bool deleted = false)
+        public async Task<AiStudioAsset> RenderAsync(SeededTenant tenant, bool deleted = false)
         {
             var job = new AiStudioJob
             {
-                TenantId = shop.Id,
+                TenantId = tenant.Id,
                 SourceImageKey = $"sources/{Guid.NewGuid():N}.webp",
                 CreativeDirectionKey = Direction,
                 Status = AiStudioJobStatus.Completed,
@@ -828,7 +830,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
             var asset = new AiStudioAsset
             {
-                TenantId = shop.Id,
+                TenantId = tenant.Id,
                 JobId = job.Id,
                 AssetKey = $"variations/{Guid.NewGuid():N}.webp",
                 VariationNumber = 1,
@@ -843,7 +845,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
                 Db.AiStudioAssetEvents.Add(
                     new AiStudioAssetEvent
                     {
-                        TenantId = shop.Id,
+                        TenantId = tenant.Id,
                         AssetId = asset.Id,
                         JobId = job.Id,
                         EventType = AiStudioAssetEventType.Produced,
@@ -857,20 +859,20 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             return asset;
         }
 
-        /// <summary>A subscription of <paramref name="shop"/>'s on a plan of its own.</summary>
-        public async Task SubscribeAsync(Shop shop)
+        /// <summary>A subscription of <paramref name="tenant"/>'s on a plan of its own.</summary>
+        public async Task SubscribeAsync(SeededTenant tenant)
         {
             var plan = SubscriptionPlan.Create($"Plan {Guid.NewGuid():N}", TenantModules.Core, null);
             Db.SubscriptionPlans.Add(plan);
             await Db.SaveChangesAsync();
 
             Db.Subscriptions.Add(
-                Subscription.Create(shop.Id, plan, BillingCycle.Monthly, DateOnly.FromDateTime(Now.UtcDateTime), 2)
+                Subscription.Create(tenant.Id, plan, BillingCycle.Monthly, DateOnly.FromDateTime(Now.UtcDateTime), 2)
             );
             await Db.SaveChangesAsync();
         }
 
-        /// <summary>The person's account is deleted: they have left the shop.</summary>
+        /// <summary>The person's account is deleted: they have left the tenant.</summary>
         public async Task LeaveAsync(ApplicationUser person)
         {
             person.IsDeleted = true;
@@ -879,23 +881,24 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         /// <summary>A piece as it now stands, whatever the handler did to it: binned, restored or purged.</summary>
         public Task<Product> ReadBackAsync(int id) =>
-            Db.Products.AcrossShops().WithDeleted().AsNoTracking().SingleAsync(p => p.Id == id);
+            Db.Products.AcrossTenants().WithDeleted().AsNoTracking().SingleAsync(p => p.Id == id);
 
         /// <summary>
-        /// A context in <paramref name="shop"/>'s scope on this run's connection and transaction, so it sees what the
+        /// A context in <paramref name="tenant"/>'s scope on this run's connection and transaction, so it sees what the
         /// run seeded and nothing is held open against it.
         /// </summary>
         /// <remarks>
-        /// It saves as the app does: new rows stamped with the shop, and a removed piece soft-deleted rather than gone.
+        /// It saves as the app does: new rows stamped with the tenant, and a removed piece soft-deleted rather than
+        /// gone.
         /// </remarks>
-        public async Task<ApplicationDbContext> InShopAsync(Shop shop)
+        public async Task<ApplicationDbContext> InTenantAsync(SeededTenant tenant)
         {
-            var scope = TestDataScope.Of(DataScope.Shop(shop.Id));
+            var scope = TestDataScope.Of(DataScope.Tenant(tenant.Id));
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(Db.Database.GetDbConnection())
                 .AddInterceptors(
                     new TenantEntityInterceptor(scope),
-                    new SoftDeleteInterceptor(TimeProvider.System, FakeCurrentUser.OnTenant(shop.Id))
+                    new SoftDeleteInterceptor(TimeProvider.System, FakeCurrentUser.OnTenant(tenant.Id))
                 )
                 .Options;
             var context = new ApplicationDbContext(options, scope);
@@ -910,7 +913,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         }
 
         /// <summary>
-        /// The container's first shop, committed before any of this class's own: the classes that seed through the
+        /// The container's first tenant, committed before any of this class's own: the classes that seed through the
         /// default session stand in tenant 1, and make it only when no tenant exists at all.
         /// </summary>
         /// <remarks>
@@ -918,7 +921,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         /// would leave the table empty and the next id past 1, and every one of those classes would then seed a store
         /// for a tenant that is not there.
         /// </remarks>
-        private static async Task EnsureShopOneAsync(SqlServerFixture fixture)
+        private static async Task EnsureTenantOneAsync(SqlServerFixture fixture)
         {
             await using var db = fixture.CreateContext();
             if (await db.Tenants.AnyAsync())
@@ -928,7 +931,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        private async Task<Shop> ShopAsync(string letter)
+        private async Task<SeededTenant> TenantAsync(string letter)
         {
             var tenant = new Tenant { Name = $"Platform {letter} {Token}" };
             Db.Tenants.Add(tenant);
@@ -950,7 +953,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             Db.Users.Add(person);
             await Db.SaveChangesAsync();
 
-            return new Shop(tenant.Id, tenant.Name, store, person);
+            return new SeededTenant(tenant.Id, tenant.Name, store, person);
         }
 
         /// <summary>Categories are the platform's: any one there is will do, and one is made only when there are none.</summary>
@@ -967,8 +970,8 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         }
     }
 
-    /// <summary>A shop of a test's: its row, its store, and the one person who works there.</summary>
-    private sealed record Shop(int Id, string Name, Store Store, ApplicationUser Person)
+    /// <summary>A tenant of a test's: its row, its store, and the one person who works there.</summary>
+    private sealed record SeededTenant(int Id, string Name, Store Store, ApplicationUser Person)
     {
         /// <summary>How the person's name reads on a screen.</summary>
         public string PersonName => $"{Person.FirstName} {Person.LastName}";

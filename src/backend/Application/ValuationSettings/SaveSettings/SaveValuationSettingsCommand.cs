@@ -7,16 +7,16 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's own board: what it buys, sells and counts gold, sarrafiye and silver bars at, what it
+/// Sets the tenant's own board: what it buys, sells and counts gold, sarrafiye and silver bars at, what it
 /// quotes has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para><b>A row is all-or-nothing, and the screen sends the sheet whole.</b> These numbers are read
-/// together: a shop that lowered its buying milyem and raised its selling one in the same sitting must
+/// together: a tenant that lowered its buying milyem and raised its selling one in the same sitting must
 /// not be able to land half of that, because the half that landed is a spread nobody chose. Every row
 /// arrives complete for that reason. <b>Rows left out are left alone</b> rather than cleared — the
 /// screen never omits one, and reading an omission as "delete this" would make a narrower caller wipe
-/// the shop's board.</para>
+/// the tenant's board.</para>
 ///
 /// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys, sells and
 /// counts at 916‰" — gold or bar — and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
@@ -26,16 +26,16 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 ///
 /// <para><b>Sarrafiye is the exception: every coin row sent is stored</b>, even one that equals the
 /// catalog figure. A hallmark is a physical constant, while a coin's catalog has is a market convention
-/// the startup seeder exists to correct and push out to every database. A shop that typed 1,605 has
+/// the startup seeder exists to correct and push out to every database. A tenant that typed 1,605 has
 /// said 1,605 — dropping the row because it matches today's convention would let the next correction
 /// silently restate what the owner chose.</para>
 ///
 /// <para><b>Gold and the silver bar are two tables saved by one routine.</b> The rows share
-/// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
+/// <see cref="IFinenessRate"/>, so "what happens when a tenant types the hallmark" has one answer.</para>
 ///
-/// <para><b>The shop's rows, through the tenant filter.</b> <see cref="TenantRateSheet"/> reads with no
+/// <para><b>The tenant's rows, through the tenant filter.</b> <see cref="TenantRateSheet"/> reads with no
 /// tracking, so the sheet a command edits is loaded here off the context rather than through it. A request
-/// with no shop is refused before it gets here — the command is <see cref="ITenantScoped"/> and opens itself
+/// with no tenant is refused before it gets here — the command is <see cref="ITenantScoped"/> and opens itself
 /// to nobody else: there is no sheet to edit, and the TenantAdmin policy on the route is not where that
 /// belongs.</para>
 ///
@@ -71,8 +71,8 @@ internal sealed class SaveValuationSettingsCommandHandler(
         await context.SaveChangesAsync(cancellationToken);
 
         // After the write, never before: a read racing the save lands on the old key and stays there. The key is
-        // the data scope's shop, as TenantRateSheet's is; ITenantScoped guarantees there is one.
-        versions.Advance(context.DataScope.ShopId!.Value);
+        // the data scope's tenant, as TenantRateSheet's is; ITenantScoped guarantees there is one.
+        versions.Advance(context.DataScope.TenantId!.Value);
 
         return Result.Success();
     }
@@ -80,7 +80,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
     /// <summary>Saves one hallmark sheet — gold or the silver bar — row by row.</summary>
     /// <remarks>
     /// A row at the hallmark on all three figures is the fallback itself, so it is removed rather than
-    /// stored (see the class remarks); anything else is written over the shop's row or added as one.
+    /// stored (see the class remarks); anything else is written over the tenant's row or added as one.
     /// </remarks>
     private static async Task ApplyFinenessRatesAsync<TRow>(
         DbSet<TRow> rows,
@@ -157,7 +157,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
     }
 
     /// <summary>
-    /// The has line: written over the shop's row, added as one, or — at 1 and 1, which is the has itself and
+    /// The has line: written over the tenant's row, added as one, or — at 1 and 1, which is the has itself and
     /// what no row already means — removed.
     /// </summary>
     private async Task ApplyPureGoldAsync(PureGoldRateDto? rate, CancellationToken cancellationToken)
@@ -213,17 +213,17 @@ internal sealed class SaveValuationSettingsCommandHandler(
     }
 
     /// <summary>
-    /// Sets or clears the shop's own has fiyatı per pair.
+    /// Sets or clears the tenant's own has fiyatı per pair.
     /// </summary>
     /// <remarks>
     /// <b>No fallback to compare against, so the empty case is <c>null</c> rather than a figure.</b> A
-    /// milyem has a hallmark to mean "the shop set nothing"; a price has nothing of the kind — the market
-    /// moves, and any stored figure would be the shop claiming it. So a cleared pair is an absent row,
+    /// milyem has a hallmark to mean "the tenant set nothing"; a price has nothing of the kind — the market
+    /// moves, and any stored figure would be the tenant claiming it. So a cleared pair is an absent row,
     /// and an absent row reads the feed.
     /// </remarks>
     private async Task ApplyFineRatesAsync(IReadOnlyList<FineRateInput> rates, CancellationToken cancellationToken)
     {
-        var today = timeProvider.GetShopToday();
+        var today = timeProvider.GetTenantToday();
 
         var existing = await context.TenantFineRates.ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
 

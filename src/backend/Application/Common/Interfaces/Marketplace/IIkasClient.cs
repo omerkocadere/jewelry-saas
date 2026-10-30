@@ -7,10 +7,10 @@ namespace KuyumSmart.Application.Common.Interfaces.Marketplace;
 /// <c>HttpClient</c>; every failure comes back as a <see cref="Result"/> carrying a <c>MarketplaceErrors</c> error.
 /// </summary>
 /// <remarks>
-/// <para>One retry, and only for an expired token: ikas refusing the shop's token drops it and repeats the call
+/// <para>One retry, and only for an expired token: ikas refusing the tenant's token drops it and repeats the call
 /// once with a fresh one. Nothing else is retried — not a throttled call, not a malformed one: ikas blocks an app
-/// for an hour once a quarter of its calls in an hour fail, and a retry loop is how a shop would get there.</para>
-/// <para>Every call to ikas spends the shop's budget there (50 in ten seconds, per app), and this side keeps under
+/// for an hour once a quarter of its calls in an hour fail, and a retry loop is how a tenant would get there.</para>
+/// <para>Every call to ikas spends the tenant's budget there (50 in ten seconds, per app), and this side keeps under
 /// it: a burst past it waits its turn rather than being refused by ikas — a refusal counts as a failure.</para>
 /// </remarks>
 public interface IIkasClient
@@ -21,7 +21,7 @@ public interface IIkasClient
     /// </summary>
     Task<Result> VerifyCredentialsAsync(string clientId, string clientSecret, CancellationToken cancellationToken);
 
-    /// <summary>One page of the shop's orders, ikas's own paging or — for a search, which is ranked — this side's.</summary>
+    /// <summary>One page of the tenant's orders, ikas's own paging or — for a search, which is ranked — this side's.</summary>
     Task<Result<IkasOrderList>> ListOrdersAsync(
         IkasCredentials credentials,
         IkasOrderSearch search,

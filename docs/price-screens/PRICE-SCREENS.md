@@ -1,6 +1,6 @@
 # Price Screens
 
-A shop's TV showing its own buy and sell prices, live — and the same board in the app, for the shop's
+A tenant's TV showing its own buy and sell prices, live — and the same board in the app, for the tenant's
 own people (Canlı Fiyatlar, `/live-prices`). Issue #242, phase 1.
 
 ## How the parts fit
@@ -12,16 +12,16 @@ TV browser  /tv (features/price-screens/tv)          phone  /admin/price-screens
    │  ← screen cookie                                    │  GET/PUT/DELETE — TenantAdmin
    │  GET screen · GET screen/stream (SSE)
    ▼
-GetPriceScreenQuery ── PriceScreenSheet.ForAsync (the screen's half + the shop's half: 10 min, tagged)
-                    └─ PriceScreenQuotes  (the shop's prices: keyed on the rate copy's stamp + the
-                                            shop's margin version, shared by every board of the shop)
+GetPriceScreenQuery ── PriceScreenSheet.ForAsync (the screen's half + the tenant's half: 10 min, tagged)
+                    └─ PriceScreenQuotes  (the tenant's prices: keyed on the rate copy's stamp + the
+                                            tenant's margin version, shared by every board of the tenant)
                     └─ PriceScreenBoard.Compose (pure: the screen's rows, in board order)
 
 app  /live-prices (features/price-screens/live) — any tenant role, under the person's own session
    │  GET live · GET live/stream (SSE)
    ▼
-GetLivePricesQuery  ── PriceScreenSheet.ShopAsync · PriceScreenQuotes (the same entry as the TVs')
-                    └─ PriceScreenBoard.ComposeShop (pure: the default rows)
+GetLivePricesQuery  ── PriceScreenSheet.TenantAsync · PriceScreenQuotes (the same entry as the TVs')
+                    └─ PriceScreenBoard.ComposeTenant (pure: the default rows)
 
 PriceScreenStream   ── one loop per open board, its Source naming the query it asks and the TV it
                        keeps present (none for the app): wakes on a signal or a 5 s fallback, sends on
@@ -54,13 +54,13 @@ shorter** (`PriceScreenDefaults.VisibleAssets`): has, gram altın, 22 and 14 aya
 silver and the two notes; the other karats are a tick on the edit dialog. A screen's saved list can still outlive the
 catalog — a coin taken out of trade — so the admin list hands the dialog only keys the catalog still has
 (the board skips the rest anyway), and a save never sends one back to be refused. The dialog keeps a key
-it does not offer as a box — the notes, on a shop that prices in dollars — exactly as it was, so ticking
+it does not offer as a box — the notes, on a tenant that prices in dollars — exactly as it was, so ticking
 something else never drops it. A row's `Kind` is a `PriceScreenLineKind` — the
 valuable kinds a board can quote (every one but `GoldJewelry`) plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
 valuation switch should have to refuse it.
 
-**The has line is the shop's has milyem × the live has rate** (`PURE:GOLD`). "Has Altın" heads every
-board, and it follows the rule every other line does — the shop's own spread over one side of the rate,
+**The has line is the tenant's has milyem × the live has rate** (`PURE:GOLD`). "Has Altın" heads every
+board, and it follows the rule every other line does — the tenant's own spread over one side of the rate,
 never the market's bid and ask — so it cannot quote a spread the rest of the board does not use. The two
 milyem are set on Değerleme Ayarları (`TenantPureGoldRate`, alış ≤ 1 ≤ satış); with no row both sides are
 the rate itself. A newly paired screen shows it first (`PriceScreenDefaults`); the migration that added it
@@ -68,7 +68,7 @@ put it on every screen that existed. Detail:
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
 **The board carries prices only.** No milyem, çarpan, margin or spread reaches the payload; a buy and a
-sell per row are what the shop shows the street anyway.
+sell per row are what the tenant shows the street anyway.
 
 **A TV is not a user.** It authenticates with a cookie of its own scheme (`PriceScreenAuthentication`:
 `.KuyumSmart.Screen`, path `/api/PriceScreens/screen`, 400-day sliding) carrying `tenant_id` and
@@ -77,16 +77,16 @@ scheme, so a screen cookie opens no staff endpoint and a staff cookie opens no s
 `ICurrentUser` reads `tenant_id` from it like any other principal, so the tenant filter applies as usual.
 
 **Its answers decide the TV's state.** 401 or 404 → pairing code (a removed screen's 404 also signs its
-cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the shop may not read —
+cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the tenant may not read —
 `SubscriptionStatusDto.MayRead()`, the same reading of `AccessLevel` and `IsVip`
 (`EffectiveAccessLevel()`) that `SubscriptionStatusMiddleware` enforces, so the two gates cannot drift;
 anything else keeps the board and backs off. The stream ends with `screen-closed` when the
-screen is removed or the shop pauses, and the TV asks again. A store's screens go with the store —
-`SoftDeleteInterceptor`'s store cascade removes them, so a shop's deletion, which reaches its stores
+screen is removed or the tenant pauses, and the TV asks again. A store's screens go with the store —
+`SoftDeleteInterceptor`'s store cascade removes them, so a tenant's deletion, which reaches its stores
 only through that cascade, takes them too. Both cached halves of a board carry the unprefixed tenants tag
-that a deletion clears, and the shop's half reads a deleted shop as none: a TV's board then answers 404,
+that a deletion clears, and the tenant's half reads a deleted tenant as none: a TV's board then answers 404,
 the app's board and the admin list `Tenant.Get.NotFound` — never a throw on every tick of every stream
-the shop still has open.
+the tenant still has open.
 
 **A TV's line reads one board at a time.** `BoardLine.start()` cancels a read still on its way before
 starting another, and the owner going away cancels it too. A paired TV is asked to start again every
@@ -95,11 +95,11 @@ nothing closes, and one refused late would flip a live TV back to its pairing co
 
 **The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
 session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists what a new screen would
-(`PriceScreenDefaults`, composed by `ComposeShop`), and it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
+(`PriceScreenDefaults`, composed by `ComposeTenant`), and it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
 same currency consent, the same silence rule taking the figures down, Turkey time, and the same pause — a
-suspended shop still sees it (`SubscriptionStatusMiddleware.ReadOnlyPaths`), one down to its payment page
+suspended tenant still sees it (`SubscriptionStatusMiddleware.ReadOnlyPaths`), one down to its payment page
 stops on the next tick (`GetLivePricesQuery` checks, as the TV's query does). A 403 is an account with no
-shop and is not retried; a 401 never reaches the page — the auth interceptor signs the person out.
+tenant and is not retried; a 401 never reaches the page — the auth interceptor signs the person out.
 
 **An honest screen shows no figure it cannot stand behind.** A row whose rate is missing comes as
 `null` and reads "Sorunuz". The whole board comes down to "ask for today's price, since …" when the TV
@@ -112,31 +112,31 @@ stream goes silent starts over rather than wait for the dead connection to repor
 **Currencies show only on a lira board, and only once the owner accepts the legal notice.** Turning them
 on requires `AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`),
 and is refused in an impersonated session — the record would name the owner; turning them off asks
-nothing. The rule is `ShopBoardSettings`' own: `Draws` drops every `Cash` row unless both hold — on the
-app's board too, since a shop's own computer can face its window as well as a TV can — the shop's spread
+nothing. The rule is `TenantBoardSettings`' own: `Draws` drops every `Cash` row unless both hold — on the
+app's board too, since a tenant's own computer can face its window as well as a TV can — the tenant's spread
 on a foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
 conversion rate on both sides — and always drops the quote currency's own row. The edit dialog's
-checklist reads the same rule without the notice (`CanDraw`), so a dollar or euro shop is offered no
-notes at all, and a lira shop is offered them with the notice explained beside them. The kur is the shop's side
+checklist reads the same rule without the notice (`CanDraw`), so a dollar or euro tenant is offered no
+notes at all, and a lira tenant is offered them with the notice explained beside them. The kur is the tenant's side
 of the market plus its own margin — see
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
 **Caches key on versions, never delete.** Three keys carry a version instead of being invalidated: the
-rate copy (`exchange-rate-snapshot:{RateFeed.Version}`), a shop's margins
-(`tenant-rates:{shop day}:{margin version}`), and a shop's board
+rate copy (`exchange-rate-snapshot:{RateFeed.Version}`), a tenant's margins
+(`tenant-rates:{tenant day}:{margin version}`), and a tenant's board
 (`price-screen-quotes:{currency}:{rate stamp}:{margin version}`). `HybridCache`'s delete is logical — it
 marks entries expired as of the call, with no documented rule for a load already in flight — so a load
 that started before a save could still finish after it and write the stale value back under a live key.
 Versioning removes the race structurally: an old load can only ever write an old key, and a new read
 always asks for the current one. The margin version and the rate stamp are counted in memory, so each
 process counts them from a random origin of its own: counted from zero, a restart would build the keys
-the last process wrote, and a distributed cache (L2) would hand back the margins from before the shop's
+the last process wrote, and a distributed cache (L2) would hand back the margins from before the tenant's
 last save as current. A board entry lives 10 s (`PriceScreenQuotes.Lifetime`) — its key moves with every
 rate copy, so a longer life only keeps boards nobody can ask for. Detail:
 [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md) § Versioned keys.
 
-**A tick is cheap by construction.** The board's cached halves (`ScreenRow`, `ShopBoardSettings`), its
-prices (`ScreenQuotes`), the shop's margin rows (`TenantRateRows`) and the rate copy (`RateSnapshot`,
+**A tick is cheap by construction.** The board's cached halves (`ScreenRow`, `TenantBoardSettings`), its
+prices (`ScreenQuotes`), the tenant's margin rows (`TenantRateRows`) and the rate copy (`RateSnapshot`,
 frozen once per load) are sealed and `[ImmutableObject(true)]`, so `HybridCache` hands every board the one instance instead of deserializing a
 copy per read. A stream compares each answer with the board it last sent as values, row by row, rather
 than serializing it to tell. Its first board and its presence stamp are asked in scopes of their own, as
@@ -155,7 +155,7 @@ first read, the presence stamp, the first frame's flush — is already waiting, 
 since-text and its "is this today" check, and the TV's nightly 04:00 reload all render at +03:00
 (`turkey-time.ts`, provided by the TV page and the app's page alike) — Turkey has no DST, and a TV's own
 clock is routinely wrong. The backend computes the
-shop's day (`GetShopToday`) the same way, in `Europe/Istanbul`.
+tenant's day (`GetTenantToday`) the same way, in `Europe/Istanbul`.
 
 **The type is sized off the price area, not guessed from the window.** The price area (`.tv-groups`) is
 a size container, and the type is the smallest of a cap, its height over the fullest column's height in
@@ -184,7 +184,7 @@ failed write only logs (`PriceScreenTouch`), and a stream stamps after its tick'
 **Pairing codes live in one process's memory** (`PriceScreenPairings`, a singleton). A code opened on
 one server can be claimed only on that server, and a restart forgets every pending code — harmless on
 one server, where the TV simply shows a new one. On more than one instance the pairing endpoints need
-sticky sessions or a shared store; the stream itself does not. A shop's margin version
+sticky sessions or a shared store; the stream itself does not. A tenant's margin version
 (`TenantRatesVersion`) is the same kind of state and the same risk, one save deep — see
 [SSE-SCALING.md](../platform/SSE-SCALING.md) § The single-server trap. `RateFeed.Version` looks the same
 but is not: it mirrors a shared table, so a second server's own watcher converges to it within about a
@@ -193,7 +193,7 @@ second on its own.
 **Pairing has two budgets, not one.** Opening a code (`POST screen/pairing`) is limited to
 `RateLimitPolicies.PriceScreenCode` — 10/min per client network. Claiming one
 (`POST /api/PriceScreens`) is limited to `RateLimitPolicies.PriceScreenClaim` — 10/min per user, so one
-account guessing another shop's waiting code cannot brute-force it. Polling for a claim's answer
+account guessing another tenant's waiting code cannot brute-force it. Polling for a claim's answer
 (`POST screen/pairing/complete`) carries no policy of its own; the code's own secret is the guard, and it
 answers under the global limit alone.
 
@@ -248,13 +248,13 @@ puts it back on leaving, without touching the preference `ThemeManager` stores.
 
 ## Deliberately not built
 
-- **No ons (XAU) and no currency beyond USD and EUR** — the board shows what the shop trades.
+- **No ons (XAU) and no currency beyond USD and EUR** — the board shows what the tenant trades.
 - **No burn-in protection** — the owner judged it unnecessary for today's TVs.
-- **Phases 2 and 3 of #242** — a live showcase from stock, a QR to the shop's page, a daily story image.
+- **Phases 2 and 3 of #242** — a live showcase from stock, a QR to the tenant's page, a daily story image.
 - **A database-to-application notification** (`SqlDependency`, `sp_invoke_external_rest_endpoint`, an HTTP
   step on the writing job) — `RateFeedWatcher`'s 1 s poll already reaches a new row within a second, the
   feed itself writes every ~4 s on weekdays, and the clock-driven work (midnight, subscription checks)
   still needs a loop regardless of how a rate change is heard.
 - **A "Delayed" badge keyed on `RateDate` instead of `QueryDate`** — the gap it would flag never opens
-  inside shop hours (see EXCHANGE-RATE-SERVICE.md § Why 20 and not 15); the one freshness rule that
+  inside tenant hours (see EXCHANGE-RATE-SERVICE.md § Why 20 and not 15); the one freshness rule that
   matters in practice is `MaxRateAgeMinutes` against `QueryDate`.

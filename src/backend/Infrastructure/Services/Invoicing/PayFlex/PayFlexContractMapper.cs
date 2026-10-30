@@ -26,7 +26,7 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 /// a note.</para>
 /// <para>PayFlex numbers the invoice from the prefix (<c>ID</c> left empty) and the ETTN is ours: this attempt's track
 /// number, so a resend of the same attempt is refused by GİB as a duplicate rather than issued twice.</para>
-/// <para>Times are the shop's clock, as the invoice prints them.</para>
+/// <para>Times are the tenant's clock, as the invoice prints them.</para>
 /// </remarks>
 internal static class PayFlexContractMapper
 {
@@ -77,7 +77,7 @@ internal static class PayFlexContractMapper
         new()
         {
             Header = Header(credentials),
-            AcceptanceDateTime = invoice.IssuedAt.AtShop().DateTime,
+            AcceptanceDateTime = invoice.IssuedAt.AtTenant().DateTime,
             Invoices = [new OutgoingInvoice { Header = InvoiceHeader(invoice), Body = Body(invoice) }],
         };
 
@@ -122,7 +122,7 @@ internal static class PayFlexContractMapper
                 {
                     WebAddress = sale.WebAddress,
                     PaymentType = sale.PaymentType,
-                    PaymentDate = sale.PaymentDate.AtShop().DateTime,
+                    PaymentDate = sale.PaymentDate.AtTenant().DateTime,
                     PaymentAgent = sale.PaymentAgent,
                     OtherExplanations = sale.OtherExplanation,
                     ShippingInfo = Shipping(sale.Carrier, sale.ShippedAt),
@@ -143,14 +143,18 @@ internal static class PayFlexContractMapper
             ProfileID = BasicScenario,
             CopyIndicator = false,
             UUID = invoice.TrackNumber,
-            IssueDateTime = invoice.IssuedAt.AtShop().DateTime,
+            IssueDateTime = invoice.IssuedAt.AtTenant().DateTime,
             InvoiceTypeCode = TypeOf(invoice.Plan),
             DocumentCurrencyCode = Currency,
             Notes = NotesOf(invoice),
             // An order is referred to as one. A fiş is not an order: it is named in the note.
             OrderReference =
                 invoice.Source == InvoiceSourceKind.ChannelOrder
-                    ? new OrderReference { ID = invoice.NumberOnInvoice, IssueDate = invoice.SoldAt.AtShop().DateTime }
+                    ? new OrderReference
+                    {
+                        ID = invoice.NumberOnInvoice,
+                        IssueDate = invoice.SoldAt.AtTenant().DateTime,
+                    }
                     : null,
             AccountingSupplierParty = new SupplierParty { Party = Seller(invoice.Seller) },
             AccountingCustomerParty = new CustomerParty { Party = Buyer(invoice.Buyer) },
@@ -261,7 +265,7 @@ internal static class PayFlexContractMapper
             Person = InvoiceParty.IsPerson(seller.TaxNumber) ? PersonOf(seller.Title) : null,
             PostalAddress = Address(seller.AddressLine, seller.District, seller.City, "Türkiye"),
             Contact = new Contact { Telephone = seller.Phone, ElectronicMail = seller.Email },
-            // A shop that only sells over the counter has no site to name.
+            // A tenant that only sells over the counter has no site to name.
             WebsiteURI = seller.HasWebAddress ? seller.WebAddress : null,
         };
 
@@ -311,7 +315,7 @@ internal static class PayFlexContractMapper
             AgentName = person?.FirstName ?? carrier.Title,
             AgentSurName = person?.FamilyName,
             AgentIdentification = carrier.TaxNumber,
-            ShippingDate = shippedAt.AtShop().DateTime,
+            ShippingDate = shippedAt.AtTenant().DateTime,
         };
     }
 

@@ -383,13 +383,13 @@ public enum LinkedAnswer
 ```csharp
 namespace KuyumSmart.Domain.Compliance;
 
-/// <summary>Which way a transaction moved value, from the shop's side — what "the same kind" means for linking.</summary>
+/// <summary>Which way a transaction moved value, from the tenant's side — what "the same kind" means for linking.</summary>
 public enum TransactionSide
 {
-    /// <summary>The shop handed over more than it took: a sale, a payment out.</summary>
+    /// <summary>The tenant handed over more than it took: a sale, a payment out.</summary>
     Gave = 1,
 
-    /// <summary>The shop took more than it handed over: scrap bought, a collection.</summary>
+    /// <summary>The tenant took more than it handed over: scrap bought, a collection.</summary>
     Received = 2,
 }
 ```
@@ -494,7 +494,7 @@ public class IdentityVerification : BaseAuditableEntity<int>, ITenantEntity
 - Diğer alanların biçimiyle (`{ get; private set; }` ya da dosya ne kullanıyorsa) beş alan ekle:
 
 ```csharp
-    /// <summary>The fiş's value in lira for identification: the larger of what the shop gave and took, at the fiş's rates.</summary>
+    /// <summary>The fiş's value in lira for identification: the larger of what the tenant gave and took, at the fiş's rates.</summary>
     public decimal IdentificationAmountTry { get; private set; }
 
     public TransactionSide IdentificationSide { get; private set; }
@@ -1072,7 +1072,7 @@ public sealed class LiraValuation(IExchangeRateService exchangeRates)
         return factors.GetValueOrDefault(currency);
     }
 
-    /// <summary>The larger of what the shop gave (every item line) and took (every tender, at what it was charged),
+    /// <summary>The larger of what the tenant gave (every item line) and took (every tender, at what it was charged),
     /// in lira. A residual left on the account is on the larger side already: it is what the smaller side lacks.</summary>
     public static (decimal AmountTry, TransactionSide Side) OfFis(
         decimal itemsTotal,
@@ -1148,7 +1148,7 @@ Kayıtlar:
   - `record IdentificationPass(IdentificationStamp Stamp, IdentityVerification? Verification)`. `Verification` izlenen
     (tracked) satırdır; çağıran, işlem satırı yazıldıktan sonra `MarkUsedBy…` der.
 
-- [ ] **Step 1: Failing tests** — `IdentificationGateTests` (SQL; `ShopSeed` ve `FakeCurrentUser`). Kurulum:
+- [ ] **Step 1: Failing tests** — `IdentificationGateTests` (SQL; `TenantSeed` ve `FakeCurrentUser`). Kurulum:
   - bir tenant ve bir kişi kartı;
   - gerekiyorsa önceki fişler. `SaleDocument`'ı doğrudan yazmak zor olabilir. O zaman `CompleteSaleTransactionTests`'teki
     yardımcıyla gerçek fiş kes ya da `ExecuteUpdate` ile `IdentificationAmountTry`'yi ayarla.
@@ -1306,10 +1306,10 @@ public sealed class IdentificationGate(
 {
     public async Task<Result<IdentificationPass>> CheckAsync(IdentificationRequest request, CancellationToken cancellationToken)
     {
-        var day = DateOnly.FromDateTime(request.OccurredAt.AtShop().DateTime);
+        var day = DateOnly.FromDateTime(request.OccurredAt.AtTenant().DateTime);
         var threshold = options.Value.ThresholdTry;
 
-        // Identification is asked of the shop's customers only — never of a wholesaler or a workshop it trades with
+        // Identification is asked of the tenant's customers only — never of a wholesaler or a workshop it trades with
         // (owner's decision, 12.10.2026). The card is read for its role alone.
         if (request.CounterpartyId is { } cardId)
         {
@@ -1366,7 +1366,7 @@ public sealed class IdentificationGate(
         CancellationToken cancellationToken
     )
     {
-        var from = day.AddDays(-options.Value.LinkedLookbackDays).AtShopMidnight();
+        var from = day.AddDays(-options.Value.LinkedLookbackDays).AtTenantMidnight();
 
         if (request.Source == IdentifiedSource.Fis)
             return await context
@@ -1402,7 +1402,7 @@ public sealed class IdentificationGate(
 Okuman gerekenler:
 - `CurrentAccountEntry`'nin hesabına gezinme özelliğinin adını (`CurrentAccount`) ve `OccurredAt`'in adını oku. Farklıysa
   `Join` ile yaz.
-- `AtShopMidnight` `DateOnlyExtensions`'tadır, imzasını oku.
+- `AtTenantMidnight` `DateOnlyExtensions`'tadır, imzasını oku.
 - `IApplicationDbContext`'te `CurrentAccountEntries` DbSet'inin adını doğrula.
 
 Kayıt: `services.AddScoped<IdentificationGate>();`.
@@ -1463,10 +1463,10 @@ yüzden `Identification` grubu `AnyTenantRolePolicy`'dir. Kart görünürlüğü
 - [ ] **Step 1: Failing tests**
 
 `PrivacyNoticeTests` (birim; `PrivacyNotice.Compose`):
-- `TheNotice_NamesTheShopAndTheLegalGround`: `Compose(new ShopIdentity("Örnek Kuyumculuk", "Kapalıçarşı 1, Fatih/İstanbul", "0212 000 00 00", "a@b.c"))`
+- `TheNotice_NamesTheTenantAndTheLegalGround`: `Compose(new TenantIdentity("Örnek Kuyumculuk", "Kapalıçarşı 1, Fatih/İstanbul", "0212 000 00 00", "a@b.c"))`
   sonucu şunları içerir: `"Örnek Kuyumculuk"`, `"5549"`, `"8 yıl"`, `"md. 11"`, `"açık rızanız alınmaz"`.
   Ayrıca `{` içermez; bütün yer tutucular dolmuş olmalı.
-- `AShopWithoutAnAddress_SaysSoPlainly`: adres null ise metin `"adres: mağazadan öğrenilebilir"` içerir. Boş bir
+- `ATenantWithoutAnAddress_SaysSoPlainly`: adres null ise metin `"adres: mağazadan öğrenilebilir"` içerir. Boş bir
   `"Adres: "` satırı kalmaz.
 
 `RecordIdentityVerificationTests` (SQL):
@@ -1519,13 +1519,13 @@ denir.**
 ```csharp
 namespace KuyumSmart.Application.Compliance.Identification;
 
-/// <summary>Who the shop is, as the notice names it — from the invoicing seller block when it is filled in.</summary>
-public sealed record ShopIdentity(string Name, string? Address, string? Phone, string? Email);
+/// <summary>Who the tenant is, as the notice names it — from the invoicing seller block when it is filled in.</summary>
+public sealed record TenantIdentity(string Name, string? Address, string? Phone, string? Email);
 
 /// <summary>The privacy notice (aydınlatma metni, KVKK md. 10) shown when a customer is identified for MASAK.</summary>
 /// <remarks>
-/// <para>One standard text for every shop in this first version; the shop's own name and address are written into it.
-/// Its <see cref="Version"/> is recorded on every verification, so the shop can show which text a customer was given.</para>
+/// <para>One standard text for every tenant in this first version; the tenant's own name and address are written into it.
+/// Its <see cref="Version"/> is recorded on every verification, so the tenant can show which text a customer was given.</para>
 /// <para>No consent box: the processing rests on a legal obligation (KVKK md. 5/2-a and ç), and the Board's 2026/347
 /// decision says a notice must then not be dressed up as a consent.</para>
 /// <para>Turkish only — the text is a legal one and the customer is in Turkey. Change the text, change the version.</para>
@@ -1534,17 +1534,17 @@ public static class PrivacyNotice
 {
     public const string Version = "2026-10-12";
 
-    public static string Compose(ShopIdentity shop)
+    public static string Compose(TenantIdentity tenant)
     {
         var contact = string.Join(
             ", ",
-            new[] { shop.Address ?? "adres: mağazadan öğrenilebilir", shop.Phone, shop.Email }.Where(s => !string.IsNullOrWhiteSpace(s))
+            new[] { tenant.Address ?? "adres: mağazadan öğrenilebilir", tenant.Phone, tenant.Email }.Where(s => !string.IsNullOrWhiteSpace(s))
         );
 
         return $"""
             KİŞİSEL VERİLERİN İŞLENMESİNE İLİŞKİN AYDINLATMA METNİ
 
-            Veri sorumlusu: {shop.Name} ({contact}).
+            Veri sorumlusu: {tenant.Name} ({contact}).
 
             İşlenen veriler: Ad, soyad veya unvan; T.C. kimlik numarası; doğum tarihi; uyruk; yabancılar için doğum yeri; kimlik belgesinin türü ve numarası; adres; iş ve meslek; varsa telefon ve e-posta; imza örneği. Tüzel kişilerde ticaret sicil numarası, vergi kimlik numarası, faaliyet konusu ve temsile yetkili kişinin aynı bilgileri.
 
@@ -1564,9 +1564,9 @@ public static class PrivacyNotice
 
 `GetPrivacyNoticeQuery`:
 - Mağazanın kimliğini `InvoicingSettingsService` üzerinden `Seller`'dan okur. `IsComplete` ise
-  `ShopIdentity(Title, $"{AddressLine}, {District}/{City}", Phone, Email)` kullanılır.
+  `TenantIdentity(Title, $"{AddressLine}, {District}/{City}", Phone, Email)` kullanılır.
 - Değilse `Tenant.Name`, `null`, `ContactPhone`, `ContactEmail` kullanılır.
-- `PrivacyNoticeDto(PrivacyNotice.Version, PrivacyNotice.Compose(shop))` döner.
+- `PrivacyNoticeDto(PrivacyNotice.Version, PrivacyNotice.Compose(tenant))` döner.
 - `ITenantScoped` ve `ICacheableQuery` değildir; metin kısa ve nadiren istenir.
 
 - [ ] **Step 4: The identity read**
@@ -1923,7 +1923,7 @@ Bunlar `shared/compliance/`'ta durur: üç tüketicisi var (kasa, hızlı satı�
 - `app-identity-dialog`:
   - girdiler: `visible` (model), `counterpartyId: input.required<number>()`, `demand` (gösterim için)
   - çıktı: `recorded: output<number>()`. Tespitin id'sini taşır.
-- `printIdentityForm(doc: Document, model, notice: string, shopName: string): void`
+- `printIdentityForm(doc: Document, model, notice: string, tenantName: string): void`
 
 - [ ] **Step 1: `identification.ts` — failing spec, then code**
 

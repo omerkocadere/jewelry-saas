@@ -29,8 +29,8 @@ public class LedgerBalanceColumnTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     private static readonly DateTimeOffset October = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
 
-    /// <summary>A shop of its own, so the server's other accounts are not in the way.</summary>
-    private readonly FakeCurrentUser _owner = FakeCurrentUser.AShop();
+    /// <summary>A tenant of its own, so the server's other accounts are not in the way.</summary>
+    private readonly FakeCurrentUser _owner = FakeCurrentUser.ATenant();
 
     private int _cardId;
     private int _accountId;

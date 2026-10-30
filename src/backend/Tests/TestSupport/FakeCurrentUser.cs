@@ -11,26 +11,26 @@ namespace KuyumSmart.Tests.TestSupport;
 /// needs.
 /// </summary>
 /// <remarks>
-/// Only the members that change an answer are settable: whether anyone is signed in, which shop the
+/// Only the members that change an answer are settable: whether anyone is signed in, which tenant the
 /// request belongs to, which role it carries, and — for a store-bound role, whose drawers are the ones
 /// assigned to them — which user it is. Everything else is a fixed value and nothing here models a real
 /// session.
 /// </remarks>
 internal sealed class FakeCurrentUser : ICurrentUser
 {
-    /// <summary>The same TenantAdmin, standing in another shop.</summary>
+    /// <summary>The same TenantAdmin, standing in another tenant.</summary>
     public static FakeCurrentUser OnTenant(int tenantId) => new() { TenantId = tenantId };
 
-    /// <summary>The TenantAdmin of a shop of its own, so a test on the shared database never meets another's rows.</summary>
-    public static FakeCurrentUser AShop() => new() { TenantId = Random.Shared.Next(100_000, int.MaxValue) };
+    /// <summary>The TenantAdmin of a tenant of its own, so a test on the shared database never meets another's rows.</summary>
+    public static FakeCurrentUser ATenant() => new() { TenantId = Random.Shared.Next(100_000, int.MaxValue) };
 
     /// <summary>
-    /// A platform admin: authenticated, and belonging to no shop at all.
+    /// A platform admin: authenticated, and belonging to no tenant at all.
     /// </summary>
     /// <remarks>
-    /// The case worth having a name for. With no tenant, the global tenant filter reads no shop's rows,
+    /// The case worth having a name for. With no tenant, the global tenant filter reads no tenant's rows,
     /// so anything that reads a per-tenant table for this caller has to say what it means by "no tenant":
-    /// the platform reads across shops on purpose (<c>AcrossShops()</c>), and every other answer is "no rows".
+    /// the platform reads across tenants on purpose (<c>AcrossTenants()</c>), and every other answer is "no rows".
     /// </remarks>
     public static FakeCurrentUser SuperAdmin() => new() { TenantId = null, Role = AppRoles.SuperAdmin };
 

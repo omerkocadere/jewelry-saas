@@ -43,13 +43,13 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <remarks>
     /// <para><b>The money that actually lands</b> — the net of <see cref="CardSettlement"/>, which is
     /// <see cref="UnitPrice"/> × <see cref="Quantity"/> on everything but a <i>store</i>-borne card.
-    /// A fiş is settled by money the shop has, not by money it was promised: closed on the charge
+    /// A fiş is settled by money the tenant has, not by money it was promised: closed on the charge
     /// instead, ₺500 of cash counted out against a ₺500 card slip read as square while the drawer was
     /// nine lira short.</para>
     ///
     /// <para><b>So a store-borne card leaves the fiş open by the bank's cut.</b> A 1.000 ring on a 2,5%
-    /// card the shop bears lands 975, and the 25 stands on the fiş until the counter answers it the way
-    /// the trade does: the customer covers it in cash, it goes on their account, or the shop agrees a
+    /// card the tenant bears lands 975, and the 25 stands on the fiş until the counter answers it the way
+    /// the trade does: the customer covers it in cash, it goes on their account, or the tenant agrees a
     /// price of 975 and absorbs it.</para>
     ///
     /// <para>The customer-borne arm is the mirror: the terminal is given more than the goods came to,
@@ -64,14 +64,14 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     public decimal? RateUsed { get; private set; }
 
     /// <summary>
-    /// What this tender is worth at the shop's <b>own</b> rates, in money — <c>2,60 g × 0,570 × 7.000
-    /// = 10.374 ₺</c> for scrap, the shop's alış çarpanı for a coin, face value for money in the
+    /// What this tender is worth at the tenant's <b>own</b> rates, in money — <c>2,60 g × 0,570 × 7.000
+    /// = 10.374 ₺</c> for scrap, the tenant's alış çarpanı for a coin, face value for money in the
     /// document's own currency.
     /// </summary>
     /// <remarks>
     /// <para><b>The counter's negotiating figure, and nothing else now.</b> "Bu hurdanın standart alış
     /// değeri 10.374 ₺" is what the seller reads on screen and argues from, and what
-    /// <c>SalePolicy</c> holds the agreed price to. It is not a term of this fiş's profit: the shop's
+    /// <c>SalePolicy</c> holds the agreed price to. It is not a term of this fiş's profit: the tenant's
     /// buying milyem is what it pays, and what it <i>earns</i> is measured at its has milyemi, which
     /// is <see cref="FineValue"/>'s business.</para>
     ///
@@ -84,13 +84,13 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// What arrived on this line, in the fiş's own metal — the has of <see cref="SettledQuantity"/>.
     /// </summary>
     /// <remarks>
-    /// <para><b>Measured on what actually lands, which is what makes a card's commission cost the shop
+    /// <para><b>Measured on what actually lands, which is what makes a card's commission cost the tenant
     /// real money.</b> A ₺2.000 store-borne card at 2,5% deposits ₺1.950, so 0,279 has arrives where
-    /// ₺2.000 of cash would have brought 0,286 — the fee is the shop's and the fiş says so without
+    /// ₺2.000 of cash would have brought 0,286 — the fee is the tenant's and the fiş says so without
     /// anyone folding it in. A customer-borne card deposits the whole ₺2.000 and the two are equal.</para>
     ///
     /// <para><b>The seal.</b> Twelve thousand lira taken today is 1,714 has today and something else
-    /// next month; whatever the shop later makes or loses holding that cash is a separate story and
+    /// next month; whatever the tenant later makes or loses holding that cash is a separate story and
     /// must not restate the sale that produced it.</para>
     ///
     /// <para><c>null</c> when nothing can say — a currency the feed has no has pair for — which leaves
@@ -125,21 +125,21 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     public decimal ChargedAmount { get; private set; }
 
     /// <summary>
-    /// What the shop ends up with once the bank has taken its cut — <c>Charged × (1 − rate)</c>.
+    /// What the tenant ends up with once the bank has taken its cut — <c>Charged × (1 − rate)</c>.
     /// </summary>
     /// <remarks>
     /// <b>The figure that settles the fiş</b>, and therefore always equal to <see cref="LineAmount"/>;
     /// the pair is kept because one is the line's money and the other is the bank's statement, and a
-    /// reader following either back should not have to know they coincide. What the shop absorbed is
+    /// reader following either back should not have to know they coincide. What the tenant absorbed is
     /// the gap between this and the goods price — <c>Charged − Net</c> on a store-borne card, which
     /// <c>GetSalesSummaryQuery</c> sums into <c>CommissionBorne</c> — and the fiş stands open by it
     /// until the counter collects it. Closed documents are never rewritten: their totals and their cari
-    /// postings are what the shop and the customer agreed at the time.
+    /// postings are what the tenant and the customer agreed at the time.
     /// </remarks>
     public decimal NetAmount { get; private set; }
 
     /// <summary>
-    /// How much of the valuable actually reaches one of the shop's own holdings — the figure a drawer
+    /// How much of the valuable actually reaches one of the tenant's own holdings — the figure a drawer
     /// or a bank balance moves by.
     /// </summary>
     /// <remarks>
@@ -180,14 +180,14 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <param name="pricing">
     /// What the line came to and which half of it the counter agreed. On a card it is one end of the
     /// equation and the bearer says which end — the charge to key into the terminal, or the sum the
-    /// shop wants to be left with.
+    /// tenant wants to be left with.
     /// </param>
     /// <param name="settlement">
     /// The register the fiş settles in and the board that values it. Consulted after the card
     /// arithmetic, because what arrives is <see cref="SettledQuantity"/> and not what was typed.
     /// </param>
     /// <param name="standardAmount">
-    /// The shop's own value for this valuable at the moment it was taken, in money, or <c>null</c>
+    /// The tenant's own value for this valuable at the moment it was taken, in money, or <c>null</c>
     /// when nothing quoted it.
     /// </param>
     public static SaleDocumentTender Take(
@@ -225,8 +225,8 @@ public sealed class SaleDocumentTender : BaseEntity<int>
             // What the bank will actually deposit — see LineAmount for why that, and not the charge,
             // is what settles the fiş.
             LineAmount = settled.Net,
-            // What of this line actually reaches a holding of the shop's: the bank's cut is not money
-            // the shop received, so it must not appear in a balance.
+            // What of this line actually reaches a holding of the tenant's: the bank's cut is not money
+            // the tenant received, so it must not appear in a balance.
             SettledQuantity = settled.Landed(pricing.Quantity),
             PureGoldGrams = pureGoldGrams,
             RateUsed = rateUsed,
@@ -241,12 +241,12 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 
         // The standard follows the figure that settles. Money is worth its face, so a card that
         // deposits ₺491 of a ₺500 charge is a ₺491 tender; left at the charge while the line moved to
-        // the deposit, the counter would be shown ₺9 more of "standart alış değeri" than the shop
+        // the deposit, the counter would be shown ₺9 more of "standart alış değeri" than the tenant
         // actually received, and the price policy would judge the line against it. Scaled rather than
         // re-quoted, so a card drawn in another money keeps its own conversion.
         tender.StandardAmount = standardAmount is { } standard ? settled.Landed(standard) : null;
 
-        // What actually reached the shop, valued in the fiş's own metal. Asked of SettledQuantity and
+        // What actually reached the tenant, valued in the fiş's own metal. Asked of SettledQuantity and
         // not of the quantity the seller typed: a store-borne card's commission never arrives, so it
         // never counts as has taken in, and the fee lowers the fiş's profit by itself.
         tender.FineValue = settlement.Of(tender.Asset, tender.SettledQuantity);
@@ -258,7 +258,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
 /// <summary>The card-specific part of a tender: how many months, whose commission, at what rate.</summary>
 /// <remarks>
 /// Grouped because they are meaningless apart — an instalment count with no bearer says nothing about
-/// what the shop received — and because it keeps three nullable parameters off every non-card call.
+/// what the tenant received — and because it keeps three nullable parameters off every non-card call.
 /// </remarks>
 public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRate, CommissionBearer? Bearer)
 {
@@ -275,7 +275,7 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
     /// </summary>
     /// <remarks>
     /// <para>Exclusive because 100% has no answer on a customer-borne line: no charge is large enough
-    /// to leave the shop the line, so <see cref="CardSettlement"/> falls through untouched rather than dividing by
+    /// to leave the tenant the line, so <see cref="CardSettlement"/> falls through untouched rather than dividing by
     /// zero. Bounding it here is what makes that fall-through unreachable rather than merely handled.</para>
     ///
     /// <para>Here for the same reason as <see cref="MaxInstalments"/>, and with more cause: the sheet
@@ -286,7 +286,7 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
 }
 
 /// <summary>
-/// What the terminal is given and what the shop is left with, from the goods figure the seller typed.
+/// What the terminal is given and what the tenant is left with, from the goods figure the seller typed.
 /// </summary>
 /// <param name="Amount">The goods figure the seller typed — <see cref="LinePricing.Amount"/>.</param>
 /// <param name="Charged">What the terminal is given: the customer's card statement.</param>
@@ -298,9 +298,9 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
 /// <para><b>The bearer decides which side of the goods price the fee falls on.</b> The seller types
 /// the goods figure either way:</para>
 /// <list type="bullet">
-/// <item><b>Store</b> — the terminal is given the goods price and the shop receives less. The fee is
-/// the shop's own cost, visible as <c>Charged − Net</c>, and the fiş stands open by it.</item>
-/// <item><b>Customer</b> — the terminal is given more, so the shop still receives the goods price.
+/// <item><b>Store</b> — the terminal is given the goods price and the tenant receives less. The fee is
+/// the tenant's own cost, visible as <c>Charged − Net</c>, and the fiş stands open by it.</item>
+/// <item><b>Customer</b> — the terminal is given more, so the tenant still receives the goods price.
 /// The fee rides on top of what the customer agreed to pay.</item>
 /// </list>
 ///
@@ -309,7 +309,7 @@ public sealed record SaleTenderCardTerms(int Instalments, decimal? CommissionRat
 /// arithmetic and nothing else. Asked of the same function twice, the two answers cannot differ.</para>
 ///
 /// <para><b>Grossing up divides.</b> The bank takes its percentage of what the terminal was given, so
-/// <c>goods × (1 + rate)</c> would leave the shop short by the commission on the commission — 62 kuruş
+/// <c>goods × (1 + rate)</c> would leave the tenant short by the commission on the commission — 62 kuruş
 /// on a 1.000 TL sale at 2,5%, in the one case whose entire point is that the customer is paying it.
 /// Division is the exact inverse, which is what makes the sentence true. The Angular twin is
 /// <c>cardSettlement</c> in <c>sale-draft.ts</c>, pinned to the same figures on both sides of the
@@ -333,7 +333,11 @@ public readonly record struct CardSettlement(decimal Amount, decimal Charged, de
 
         return card.Bearer switch
         {
-            CommissionBearer.Customer when remaining > 0 => new(amount, ValuationMath.RoundMoney(amount / remaining), amount),
+            CommissionBearer.Customer when remaining > 0 => new(
+                amount,
+                ValuationMath.RoundMoney(amount / remaining),
+                amount
+            ),
             CommissionBearer.Store => new(amount, amount, ValuationMath.RoundMoney(amount * remaining)),
             _ => new(amount, amount, amount),
         };

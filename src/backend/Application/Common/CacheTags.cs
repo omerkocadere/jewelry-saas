@@ -45,14 +45,14 @@ public static class CacheTags
     /// Realised has-profit report cache (tenant-scoped). Separate from <see cref="SalesReport"/>
     /// although both read the lines of completed fişler, because they move on different events: the
     /// sales analytics label their rows with what they read live off a piece's card and its store — a
-    /// category, a store's name, the shop's currency — so editing a card or renaming a store moves
+    /// category, a store's name, the tenant's currency — so editing a card or renaming a store moves
     /// them, while profit reads only the fiş's own sealed figures and moves only when a fiş is
     /// completed or cancelled.
     /// </summary>
     public const string ProfitReport = "profit-report";
 
     /// <summary>
-    /// The shop's bank accounts (tenant-scoped). A handful of rows that change about never and are
+    /// The tenant's bank accounts (tenant-scoped). A handful of rows that change about never and are
     /// read on every POS load — unlike the sale documents themselves, which are never cached because
     /// a seller refreshes the list while working.
     /// </summary>
@@ -60,7 +60,7 @@ public static class CacheTags
 
     /// <summary>
     /// The card commission sheets (tenant-scoped). Read by the tender dialog on every card line, so
-    /// it carries the same argument as <see cref="BankAccounts"/> — a handful of rows a shop edits
+    /// it carries the same argument as <see cref="BankAccounts"/> — a handful of rows a tenant edits
     /// once a year, fetched at the counter with a customer waiting.
     /// </summary>
     public const string CardCommissions = "card-commissions";
@@ -82,10 +82,11 @@ public static class CacheTags
     /// <summary>AI Studio creative direction catalog cache (global — seed + SuperAdmin-managed).</summary>
     public const string AiStudioDirections = "ai-studio-directions";
 
-    /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped pipeline).</summary>
+    /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped
+    /// pipeline).</summary>
     public const string SubscriptionStatus = "subscription-status";
 
-    /// <summary>A shop's price screens and what each shows. Tenant-scoped.</summary>
+    /// <summary>A tenant's price screens and what each shows. Tenant-scoped.</summary>
     public const string PriceScreens = "price-screens";
 
     /// <summary>
@@ -99,7 +100,7 @@ public static class CacheTags
     /// Auto-discovered from <c>public const string</c> fields in this class.
     /// <c>IsTenantScoped</c> is determined by scanning the <see cref="ITenantScoped"/> requests that name a
     /// tag — an <see cref="ICacheableQuery"/> caching under it or an <see cref="ICacheInvalidating"/> command
-    /// clearing it. Both pipelines prefix such a tag with the shop, so a tag only a manual cache writes
+    /// clearing it. Both pipelines prefix such a tag with the tenant, so a tag only a manual cache writes
     /// (<see cref="PriceScreens"/>) is still found through the commands that clear it.
     /// </summary>
     public static IReadOnlyList<CacheTagInfo> GetRegisteredTags() => RegisteredTagsLazy.Value;

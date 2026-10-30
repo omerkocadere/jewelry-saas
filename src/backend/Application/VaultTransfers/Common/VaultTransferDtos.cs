@@ -26,7 +26,7 @@ public sealed record VaultTransferItemDto(ValuableRefDto Asset, decimal Quantity
 /// </param>
 /// <param name="TotalPureGold">
 /// The has altın of the gold the transfer moves — sarrafiye, hurda and külçe — valued exactly as the
-/// Kasa card values the same goods: a coin at the shop's has çarpanı, hurda at its has milyemi, a bar at
+/// Kasa card values the same goods: a coin at the tenant's has çarpanı, hurda at its has milyemi, a bar at
 /// its hallmark. So the figure is what the sending drawer's has total loses and the receiving one's
 /// gains for those lines, never a second "has" for the same goods.
 /// <para>Cash and silver stay out, as they always did here. The Kasa turns cash into has at the live

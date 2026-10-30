@@ -17,13 +17,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Tests.AiStudio;
 
 /// <summary>
-/// A render belongs to the shop that asked for it. Its Hangfire job reads that shop off the job's row — the one read
-/// that crosses shops — and runs the whole render there: the job, its source, the charge and the refund, the new
-/// variation and its analytics fact, each through the tenant filter set to that shop.
+/// A render belongs to the tenant that asked for it. Its Hangfire job reads that tenant off the job's row — the one
+/// read that crosses tenants — and runs the whole render there: the job, its source, the charge and the refund, the new
+/// variation and its analytics fact, each through the tenant filter set to that tenant.
 /// </summary>
 /// <remarks>
 /// Each test runs the job as Hangfire does, through <see cref="AiStudioRenderJob"/>, on a container wired as the app's,
-/// with a double for every vendor. Another shop has a wallet of its own, which must come out as it went in.
+/// with a double for every vendor. Another tenant has a wallet of its own, which must come out as it went in.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class AiStudioJobScopeTests(SqlServerFixture fixture)
@@ -31,20 +31,20 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Now = new(2026, 10, 20, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>
-    /// An upscale of a variation the shop has since deleted: rendered as before — the deleted source still lends its
-    /// look — charged to the shop's own wallet, delivered into the shop's library.
+    /// An upscale of a variation the tenant has since deleted: rendered as before — the deleted source still lends its
+    /// look — charged to the tenant's own wallet, delivered into the tenant's library.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Ai_job_runs_in_its_shop()
+    public async Task Ai_job_runs_in_its_tenant()
     {
         var spy = new StatementSpy();
         var storage = new RecordingStorage();
         await using var services = Services(spy, storage);
-        var shop = await ShopWithCreditsAsync(5m);
-        var other = await ShopWithCreditsAsync(5m);
-        var source = await DeletedVariationAsync(shop);
+        var tenant = await TenantWithCreditsAsync(5m);
+        var other = await TenantWithCreditsAsync(5m);
+        var source = await DeletedVariationAsync(tenant);
         var job = await JobAsync(
-            shop,
+            tenant,
             new AiStudioJob
             {
                 Kind = AiStudioJobKind.Upscale,
@@ -57,7 +57,7 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
         spy.Clear();
         await RunAsync(services, job);
 
-        await using (var read = fixture.CreateContext(DataScope.Shop(shop)))
+        await using (var read = fixture.CreateContext(DataScope.Tenant(tenant)))
         {
             Assert.Equal(
                 AiStudioJobStatus.Completed,
@@ -67,26 +67,26 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
             Assert.Equal(("recipe-of-the-source", "topaz"), (delivered.RecipeJson, delivered.ModelId));
             Assert.True(await read.AiStudioAssetEvents.AnyAsync(e => e.AssetId == delivered.Id));
         }
-        Assert.Equal(5m - AiStudioChannels.UpscaleCreditCost, await RemainingAsync(shop));
+        Assert.Equal(5m - AiStudioChannels.UpscaleCreditCost, await RemainingAsync(tenant));
         Assert.Equal(5m, await RemainingAsync(other));
-        Assert.Equal([(shop, job, 1)], storage.Uploaded);
-        AssertLookupThenShop(spy.Sent, shop, ["AiStudioJobs", "AiStudioAssets", "CreditLots"]);
+        Assert.Equal([(tenant, job, 1)], storage.Uploaded);
+        AssertLookupThenTenant(spy.Sent, tenant, ["AiStudioJobs", "AiStudioAssets", "CreditLots"]);
     }
 
     /// <summary>
     /// A render a worker died in the middle of, delivered again by Hangfire: failed as interrupted and its charge given
-    /// back to the shop's own wallet, in the shop's scope like the render itself.
+    /// back to the tenant's own wallet, in the tenant's scope like the render itself.
     /// </summary>
     [RequiresDockerFact]
-    public async Task An_interrupted_ai_job_is_failed_and_refunded_in_its_shop()
+    public async Task An_interrupted_ai_job_is_failed_and_refunded_in_its_tenant()
     {
         var spy = new StatementSpy();
         var storage = new RecordingStorage();
         await using var services = Services(spy, storage);
-        var shop = await ShopWithCreditsAsync(5m);
-        var other = await ShopWithCreditsAsync(5m);
+        var tenant = await TenantWithCreditsAsync(5m);
+        var other = await TenantWithCreditsAsync(5m);
         var job = await JobAsync(
-            shop,
+            tenant,
             new AiStudioJob
             {
                 Status = AiStudioJobStatus.Rendering,
@@ -100,15 +100,15 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
                 (
                     await ActivatorUtilities
                         .CreateInstance<CreditWalletService>(charge.ServiceProvider)
-                        .ConsumeAsync(shop, 1m, $"ai-studio-job:{job}")
+                        .ConsumeAsync(tenant, 1m, $"ai-studio-job:{job}")
                 ).IsSuccess
             );
-        Assert.Equal(4m, await RemainingAsync(shop));
+        Assert.Equal(4m, await RemainingAsync(tenant));
 
         spy.Clear();
         await RunAsync(services, job);
 
-        await using (var read = fixture.CreateContext(DataScope.Shop(shop)))
+        await using (var read = fixture.CreateContext(DataScope.Tenant(tenant)))
         {
             var failed = await read.AiStudioJobs.AsNoTracking().SingleAsync(j => j.Id == job);
             Assert.Equal(
@@ -116,45 +116,45 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
                 (failed.Status, failed.FailureCode)
             );
         }
-        Assert.Equal(5m, await RemainingAsync(shop));
+        Assert.Equal(5m, await RemainingAsync(tenant));
         Assert.Equal(5m, await RemainingAsync(other));
-        Assert.Equal([(shop, job)], storage.Cleared);
-        AssertLookupThenShop(spy.Sent, shop, ["AiStudioJobs", "CreditLots", "CreditTransactions"]);
+        Assert.Equal([(tenant, job)], storage.Cleared);
+        AssertLookupThenTenant(spy.Sent, tenant, ["AiStudioJobs", "CreditLots", "CreditTransactions"]);
     }
 
     /// <summary>
-    /// A platform admin reading a shop's balance: the wallet reads that shop's lots in that shop's scope, not the
-    /// platform's across every shop.
+    /// A platform admin reading a tenant's balance: the wallet reads that tenant's lots in that tenant's scope, not the
+    /// platform's across every tenant.
     /// </summary>
     [RequiresDockerFact]
-    public async Task A_wallet_reads_its_own_shop_whoever_asks()
+    public async Task A_wallet_reads_its_own_tenant_whoever_asks()
     {
         var spy = new StatementSpy();
         await using var services = Services(spy, new RecordingStorage());
-        var shop = await ShopWithCreditsAsync(3m);
-        await ShopWithCreditsAsync(7m);
+        var tenant = await TenantWithCreditsAsync(3m);
+        await TenantWithCreditsAsync(7m);
 
         spy.Clear();
         await using var platform = services.CreateAsyncScope();
         platform.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
         var balance = await ActivatorUtilities
             .CreateInstance<CreditWalletService>(platform.ServiceProvider)
-            .GetBalanceAsync(shop);
+            .GetBalanceAsync(tenant);
 
         Assert.Equal(3m, balance.TotalCredits);
-        TenantReads.AssertEveryReadFilteredTo(fixture, shop, spy.Sent, ["CreditLots"]);
-        TenantReads.AssertNoShopWrittenByHand(spy.Sent);
+        TenantReads.AssertEveryReadFilteredTo(fixture, tenant, spy.Sent, ["CreditLots"]);
+        TenantReads.AssertNoTenantWrittenByHand(spy.Sent);
     }
 
     /// <summary>
-    /// The first statement is the job's one read past the filter, which finds its shop; every one after it reads
-    /// through the filter set to that shop, and names no shop by hand.
+    /// The first statement is the job's one read past the filter, which finds its tenant; every one after it reads
+    /// through the filter set to that tenant, and names no tenant by hand.
     /// </summary>
-    private void AssertLookupThenShop(IReadOnlyList<SentStatement> sent, int shop, IReadOnlyCollection<string> read)
+    private void AssertLookupThenTenant(IReadOnlyList<SentStatement> sent, int tenant, IReadOnlyCollection<string> read)
     {
         Assert.True(TenantReads.ReadsPastTheFilter(sent[0], "AiStudioJobs"), $"Not the job's lookup:\n{sent[0].Sql}");
-        TenantReads.AssertEveryReadFilteredTo(fixture, shop, sent.Skip(1), read);
-        TenantReads.AssertNoShopWrittenByHand(sent.Skip(1));
+        TenantReads.AssertEveryReadFilteredTo(fixture, tenant, sent.Skip(1), read);
+        TenantReads.AssertNoTenantWrittenByHand(sent.Skip(1));
     }
 
     private static Task RunAsync(ServiceProvider services, int job) =>
@@ -185,13 +185,13 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
             }
         );
 
-    private async Task<int> ShopWithCreditsAsync(decimal credits)
+    private async Task<int> TenantWithCreditsAsync(decimal credits)
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         db.CreditLots.Add(
             CreditLot.Create(
-                shop,
+                tenant,
                 credits,
                 Now.AddDays(-1),
                 Now.AddDays(30),
@@ -200,14 +200,14 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
             )
         );
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
-    /// <summary>A finished variation of the shop's, deleted from its library since.</summary>
-    private async Task<AiStudioAsset> DeletedVariationAsync(int shop)
+    /// <summary>A finished variation of the tenant's, deleted from its library since.</summary>
+    private async Task<AiStudioAsset> DeletedVariationAsync(int tenant)
     {
         var job = await JobAsync(
-            shop,
+            tenant,
             new AiStudioJob
             {
                 Status = AiStudioJobStatus.Completed,
@@ -215,11 +215,11 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
                 VariationCount = 1,
             }
         );
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         var asset = new AiStudioAsset
         {
             JobId = job,
-            AssetKey = $"ai/{shop}/{job}/1.webp",
+            AssetKey = $"ai/{tenant}/{job}/1.webp",
             VariationNumber = 1,
             RecipeJson = "recipe-of-the-source",
             CreativeDirectionKey = "auto",
@@ -230,18 +230,18 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
         return asset;
     }
 
-    private async Task<int> JobAsync(int shop, AiStudioJob job)
+    private async Task<int> JobAsync(int tenant, AiStudioJob job)
     {
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         job.CreativeDirectionKey = "auto";
         db.AiStudioJobs.Add(job);
         await db.SaveChangesAsync();
         return job.Id;
     }
 
-    private async Task<decimal> RemainingAsync(int shop)
+    private async Task<decimal> RemainingAsync(int tenant)
     {
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         return await db.CreditLots.SumAsync(l => l.RemainingCredits);
     }
 
@@ -284,12 +284,12 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
             throw new NotSupportedException();
     }
 
-    /// <summary>The bucket: remembers what was put in and what was cleared, under whose shop.</summary>
+    /// <summary>The bucket: remembers what was put in and what was cleared, under whose tenant.</summary>
     private sealed class RecordingStorage : IAiStudioAssetService
     {
-        public List<(int Shop, int Job, int Variation)> Uploaded { get; } = [];
+        public List<(int Tenant, int Job, int Variation)> Uploaded { get; } = [];
 
-        public List<(int Shop, int Job)> Cleared { get; } = [];
+        public List<(int Tenant, int Job)> Cleared { get; } = [];
 
         public string GetExternalDownloadUrl(string key) => $"https://bucket/{key}";
 

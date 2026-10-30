@@ -2,7 +2,7 @@
 
 **Last Updated**: September 26, 2026
 
-The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
+The places a tenant keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
 
 > For `ValuableRef`, the coin catalog and the fineness arithmetic, see
@@ -31,7 +31,7 @@ and the immutable history that explains what is in them.
 
 ## How the parts fit
 
-A shop runs several drawers inside one store — the sales call describes seven, each with a till two or
+A tenant runs several drawers inside one store — the sales call describes seven, each with a till two or
 three sellers share. A drawer holds cash, minted coins, gold by weight at any karat, silver bars and
 finished jewellery that has not been barcoded yet (etiketsiz mamul): things that are counted, weighed or tallied, and that have no
 barcode.
@@ -43,7 +43,7 @@ inventory flows.
 **A bank account is a `Vault` of kind `Bank`, and that is not a stretch of the abstraction.** A card or
 a havale settles into a vault like any drawer's cash: same seal-free ledger, same balance, same
 tenant-wide holding. What was missing before this model existed was the movement itself — card and
-havale money reached no ledger at all, so a shop taking half its turnover on card had no screen that
+havale money reached no ledger at all, so a tenant taking half its turnover on card had no screen that
 could say what it held there. Bringing it in needed no new machinery: the never-negative balance,
 transfers and counts all apply unchanged. Money nothing else brought — the balance an account already
 had on day one, a bank charge — is typed in on the account's own ledger like a drawer's entry, as an
@@ -127,7 +127,7 @@ loud and "no such vault" sends a seller looking for a bug instead of to their ma
 
 `VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It also matches
 `TenantId` by hand: `ApplicationUser` does carry the tenant filter, but that filter turns into a bypass
-whenever the session has no tenant, and a user from another shop handed a drawer can read, write and
+whenever the session has no tenant, and a user from another tenant handed a drawer can read, write and
 empty it. `null` means "leave assignments alone"; an empty list means "remove them all". Only a
 **newcomer** is checked: a row already on the drawer is kept as sent, so a leaver the form sends back
 stays until someone unticks them instead of refusing every save of that drawer.
@@ -137,7 +137,7 @@ stays until someone unticks them instead of refusing every save of that drawer.
 ## The drawer's invariant
 
 **A drawer cannot hold less than nothing.** That is what a current account does not have — a customer
-may owe the shop or the shop the customer, but a çeyrek that is not there cannot be handed over, and a
+may owe the tenant or the tenant the customer, but a çeyrek that is not there cannot be handed over, and a
 balance that says otherwise is one the morning count contradicts with no way to explain the
 difference.
 
@@ -173,7 +173,7 @@ counter's dialog does not offer those types and the handler rejects them anyway.
 
 A document supplies **two** movement types, not one: whatever the customer handed over is a
 `SaleTender` and whatever left the drawer is a `SaleItemOut`. That covers a purchase over the counter
-too — the shop buying scrap is scrap in and cash out — which is why a fiş has no separate purchase type
+too — the tenant buying scrap is scrap in and cash out — which is why a fiş has no separate purchase type
 to keep in step. Goods taken in from a supplier are not a fiş and do have one, `StockPurchase`; a piece
 barcoded out of them leaves as `Labelled`.
 
@@ -318,8 +318,8 @@ corrected çarpan fixes every drawer at once instead of only the rows written af
 
 The Kasa screen (`GetVaultSummaryQuery`, menu **Kasa**) reads every drawer this way: has altın total
 first, a separate has gümüş total when the drawer holds silver, cash floating with today's rate — which
-is the shop's own has fiyatı where it has set one, and the card says so beside the figure, because a
-quote is as old as its stamp while a shop's decision stays in force until somebody changes it — and
+is the tenant's own has fiyatı where it has set one, and the card says so beside the figure, because a
+quote is as old as its stamp while a tenant's decision stays in force until somebody changes it — and
 `IsTotalPureGoldComplete` / `IsTotalPureSilverComplete` false whenever a holding **of that
 register** has no rate to be valued at — "kur yok" rather than a short figure presented as the whole
 drawer. Per register, because an unvalued sterling note shortens the drawer's gold and leaves its
@@ -327,13 +327,13 @@ silver bars exactly right; one flag warned over both and was wrong about one of 
 to every role: a drawer holds no shelf stock, so nothing here can be subtracted from anything to reach
 a workmanship, and no figure on this screen can rebuild a fiş's profit on its own.
 
-**`GET /api/Assets` (Mağaza Mevcudu) answers a different question** — what the shop holds across drawers
+**`GET /api/Assets` (Mağaza Mevcudu) answers a different question** — what the tenant holds across drawers
 *and* shelves together, in the has a fiş would count it at. It is the one place a drawer's metal is folded
 into a shelf total, and it may be because both sides answer that same question: the drawers go through
 the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldings.Of` →
 `FineValuation.Of`), and a shelf piece counts at its net gram × (milyem + işçilik) (`StockValuation`, see
 PRICING-MODES.md). Unbarcoded jewellery is the exception: no fiş carries it, it counts at its hallmark
-in full, and it takes on its işçilik only when it is labelled onto the shelf. It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
+in full, and it takes on its işçilik only when it is labelled onto the shelf. It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a tenant
 that had set either read two different figures for one drawer on two screens.
 
 Its drawer rows are **one per valuable, not one per drawer** (`AssetFold.MetalRows` groups by
@@ -342,7 +342,7 @@ in two drawers used to print as two "Çeyrek" rows. The drawers' cash is on the 
 "Nakit" heading, each currency with its has at today's rate, and outside the card's has total, which
 is metal. The money's has (`MoneyInGoldDto`, split drawers / bank) has a summary tile of its own and
 is **never** added to the metal figure headed "elimdeki altın" — which is what keeps grams on that
-heading that a drawer can actually be opened to find. Cash in a pending transfer is the shop's too: on
+heading that a drawer can actually be opened to find. Cash in a pending transfer is the tenant's too: on
 lines of its own (`VaultAssetsDto.InTransitCash`), and counted in `MoneyInGoldDto.VaultFineGoldGrams` as
 metal in flight is in the gold figure.
 
@@ -362,7 +362,7 @@ count should find it. That is the whole reason `VaultTransfer` exists rather tha
 it is what every screen, handler and status label has to keep saying.
 
 **Every transfer waits to be accepted.** There is no tenant setting and no way to land one at once: a
-transfer is a request, decided the way a product transfer between stores is. A one-person shop has an
+transfer is a request, decided the way a product transfer between stores is. A one-person tenant has an
 admin accept its own, which the review allows.
 
 **It may cross stores, and a bank account is just another end.** Whoever works the **source** drawer
@@ -373,7 +373,7 @@ what arrives. Neither end may be handed something it cannot hold.
 
 **The transfer dialog reads its own picker, `GetTransferVaultsQuery`, not `GetVaultOptions`.** The
 latter stays narrowed to the caller's own store; a transfer's list adds each other store's *kasa* —
-never its other drawers or the shop's accounts — so a seller can name where value is going without
+never its other drawers or the tenant's accounts — so a seller can name where value is going without
 learning every drawer in the company. It also lists any drawer the caller works, wherever it stands.
 **The picker's list is the server's rule, not only a screen's** (`VaultTransferAccess.NameableBy`):
 `CreateVaultTransferCommand` answers a target outside it `Vault.Get.NotFound`, exactly as it answers an
@@ -526,7 +526,7 @@ What matters after that migration has run:
   totals were sealed when it was written, and a migration that quietly restated a past fiş — one the
   customer holds a copy of — would be the worse of the two answers. Decide per tenant before running
   it: reset that tenant's trading history first (`tools/demo-data/run-reset-trading-history.ps1`), or
-  accept that those fişler and those days restate, and tell the shop.
+  accept that those fişler and those days restate, and tell the tenant.
 - **A full backup first, and a real one.** The migration's `Down()` throws — restoring the backup is
   the only way back. Its own data guards `THROW` and abort the whole migration on data they cannot
   reconcile (a movement pairing its source kind and id wrongly, a sourced movement naming no saved
@@ -542,17 +542,17 @@ What matters after that migration has run:
   and run it with `sqlcmd -I -b`, which has no timeout.
 - **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
   until its admin sets its own figures in Değerleme Ayarları › Sarrafiye. Scrap's çarpan starts equal to
-  the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
-- **Gold starts at its hallmark, and a shop that sells gram altın should not leave the 24K row there.** The
-  market pays a premium for a certified bar, so 0,995 understates what the shop is holding and gives that
+  the buying milyem it already had. Tell the tenants, or seed the defaults before deploying.
+- **Gold starts at its hallmark, and a tenant that sells gram altın should not leave the 24K row there.** The
+  market pays a premium for a certified bar, so 0,995 understates what the tenant is holding and gives that
   premium away on the first sale. Değerleme Ayarları › Altın is where it is set; nothing breaks until it
-  is, the shop simply earns nothing on gram altın's own margin.
-- **No tenant has a has fiyatı of its own after this migration**, so every shop keeps reading the feed
-  exactly as before. A shop that wants to work off its own board — or to keep computing profit through an
+  is, the tenant simply earns nothing on gram altın's own margin.
+- **No tenant has a has fiyatı of its own after this migration**, so every tenant keeps reading the feed
+  exactly as before. A tenant that wants to work off its own board — or to keep computing profit through an
   outage, which is the only way a silver fiş can — sets it on the same screen.
 - **Every live store gets a new, empty kasa** (`AddStoreKasa`, named "{store} Kasası", falling back to
   the store id on a name clash). No existing drawer is promoted, so no assignment changes — but every
-  seller of that store can now work the new one, and the till and the cari dialog start on it. A shop
+  seller of that store can now work the new one, and the till and the cari dialog start on it. A tenant
   that has no use for it closes it.
 - **The external feed keeps writing the twelve coin-quote codes**; the app reads none of them — see
   [EXCHANGE-RATE-CONTRACT.md](../exchange-rates/EXCHANGE-RATE-CONTRACT.md). The owner deletes the

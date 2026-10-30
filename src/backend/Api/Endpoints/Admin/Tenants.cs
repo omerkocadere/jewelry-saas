@@ -16,7 +16,7 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public class Tenants : IEndpointGroup
 {
-    /// <summary>The platform's own screens: a platform admin has no shop and no plan.</summary>
+    /// <summary>The platform's own screens: a platform admin has no tenant and no plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
@@ -117,8 +117,8 @@ public class Tenants : IEndpointGroup
 
     /// <summary>Turn MASAK enforcement on or off for a tenant</summary>
     /// <remarks>
-    /// Off, the shop's sales and account entries no longer ask for identification at the threshold and its cards are no
-    /// longer screened against the freeze list. The legal obligations stay the shop's. SuperAdmin only.
+    /// Off, the tenant's sales and account entries no longer ask for identification at the threshold and its cards are
+    /// no longer screened against the freeze list. The legal obligations stay the tenant's. SuperAdmin only.
     /// </remarks>
     internal static async Task<IResult> SetTenantCompliance(
         ISender sender,

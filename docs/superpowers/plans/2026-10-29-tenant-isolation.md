@@ -4,12 +4,12 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fail-closed tenant isolation with an explicit data scope (#261), a duplicate rule whose cost is bounded
-whatever shop compiled its plan, recounts only when duplicates can change, `TenantId` on every tenant-owned table,
+whatever tenant compiled its plan, recounts only when duplicates can change, `TenantId` on every tenant-owned table,
 and an evidence-based index cleanup (#239).
 
-**Architecture:** One scoped `DataScope` (`None` / `Shop(id)` / `Platform`) answers "whose rows" for every unit of
+**Architecture:** One scoped `DataScope` (`None` / `Tenant(id)` / `Platform`) answers "whose rows" for every unit of
 work. HTTP sets it after authentication, background work gets it through `IDataScopeRunner` child scopes, and the
-EF tenant filter becomes the single equality `TenantId = @shop`. Cross-shop reads are `AcrossShops()` and work
+EF tenant filter becomes the single equality `TenantId = @tenant`. Cross-tenant reads are `AcrossTenants()` and work
 only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmin`, and the project has none.
 
 **Tech Stack:** .NET 10 / C# 14, EF Core 10 (named query filters), ASP.NET Core Identity (cookies), SQL Server
@@ -52,23 +52,23 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 - **Banned anywhere (spec §6).** Plan forcing, `RECOMPILE`, `OPTIMIZE FOR`, new `FORCESEEK`, an `OR` in the tenant
   filter, an unnamed `IgnoreQueryFilters()` in production code, a compatibility shim, a feature flag for the old
   filter.
-- **Cross-shop reads.** `AcrossShops()` only, and only where the scope is `Platform`. A platform read for one named
-  shop is `AcrossShops()` plus an explicit `Where(x => x.TenantId == id)`.
+- **Cross-tenant reads.** `AcrossTenants()` only, and only where the scope is `Platform`. A platform read for one named
+  tenant is `AcrossTenants()` plus an explicit `Where(x => x.TenantId == id)`.
 - **No UI text changes.** If an error key is added, all six localisation files get it.
 - **Docs** follow the project's comment style: rationale in `<remarks>`, no story.
 
 ## Review Focus
 
 1. **A scope opened per tick of a long-lived stream** (`PriceScreenStream`, the notifications SSE): each tick must
-   read in the TV's or user's shop. Tested in Task 6.
-2. **Impersonation start and exit:** the SuperAdmin's session becomes the target's shop and comes back to
+   read in the TV's or user's tenant. Tested in Task 6.
+2. **Impersonation start and exit:** the SuperAdmin's session becomes the target's tenant and comes back to
    `Platform`. The banner still names the impersonator. Tested in Task 2.
 3. **A Hangfire job or `BackgroundService` that reaches the database without a scope** must fail loudly once
    Task 7 makes an unset scope throw. Task 7 runs every job entry point once (test
    `Every_background_entry_point_establishes_a_scope`).
 4. **A middleware that reads the database before `DataScopeMiddleware`** (subscription status, identity
    enrichment) reads in the right scope. Tested in Task 1 (`Pipeline_sets_the_scope_before_any_reader`).
-5. **A shop that only ever writes (the TV pairing, the order sync's first run)** gets its rows stamped with its own
+5. **A tenant that only ever writes (the TV pairing, the order sync's first run)** gets its rows stamped with its own
    `TenantId` by `TenantEntityInterceptor` reading the scope. Tested in Task 1.
 
 ---
@@ -86,9 +86,9 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
   - `src/backend/Api/Middleware/DataScopeMiddleware.cs`
 - Modify:
   - `src/backend/Infrastructure/Data/ApplicationDbContext.cs`: the constructor takes `IDataScope`, and
-    `CurrentTenantId => dataScope.Current.ShopId`.
+    `CurrentTenantId => dataScope.Current.TenantId`.
   - `src/backend/Application/Common/Interfaces/IApplicationDbContext.cs`: add `DataScope DataScope { get; }`.
-  - `src/backend/Infrastructure/Data/Interceptors/TenantEntityInterceptor.cs`: stamp from `IDataScope`'s `ShopId`,
+  - `src/backend/Infrastructure/Data/Interceptors/TenantEntityInterceptor.cs`: stamp from `IDataScope`'s `TenantId`,
     not `ICurrentUser`.
   - `src/backend/Infrastructure/Identity/SessionVersionStampValidator.cs`: the user lookup runs in a child scope.
   - `src/backend/Api/Program.cs`: `app.UseDataScope()` immediately after `app.UseAuthentication()` (line 111).
@@ -99,14 +99,14 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 - Test:
   - `src/backend/Tests/Tenancy/DataScopeTests.cs`
   - `src/backend/Tests/Tenancy/DataScopeMiddlewareTests.cs`
-  - `src/backend/Tests/Tenancy/AcrossShopsTests.cs`
+  - `src/backend/Tests/Tenancy/AcrossTenantsTests.cs`
   - `src/backend/Tests/Identity/SessionVersionStampValidatorTests.cs` (extend if it exists)
 
 **Interfaces:**
 - Produces:
-  - `public enum DataScopeKind { None, Shop, Platform }`
-  - `public readonly record struct DataScope(DataScopeKind Kind, int? ShopId)` with the statics `None`, `Platform`
-    and `Shop(int id)`, and the properties `IsPlatform` and `IsShop`.
+  - `public enum DataScopeKind { None, Tenant, Platform }`
+  - `public readonly record struct DataScope(DataScopeKind Kind, int? TenantId)` with the statics `None`, `Platform`
+    and `Tenant(int id)`, and the properties `IsPlatform` and `IsTenant`.
   - `public interface IDataScope { DataScope Current { get; } }`
   - `DataScopeHolder : IDataScope`, scoped, with `void Set(DataScope scope)`.
     - Setting the same value again is a no-op.
@@ -114,18 +114,18 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
       `InvalidOperationException`.
     - Reading while unset returns `DataScope.None` in this task. Task 7 makes it throw.
   - `public interface IDataScopeRunner` with:
-    - `Task InShopAsync(int shopId, Func<IServiceProvider, Task> work)`
-    - `Task<T> InShopAsync<T>(int shopId, Func<IServiceProvider, Task<T>> work)`
+    - `Task InTenantAsync(int tenantId, Func<IServiceProvider, Task> work)`
+    - `Task<T> InTenantAsync<T>(int tenantId, Func<IServiceProvider, Task<T>> work)`
     - `Task InPlatformAsync(Func<IServiceProvider, Task> work)`
     - `Task<T> InPlatformAsync<T>(Func<IServiceProvider, Task<T>> work)`
 
     Each opens a child async DI scope, sets its holder, runs `work`, and disposes the scope.
-  - `public static IQueryable<T> AcrossShops<T>(this DbSet<T> set) where T : class`: throws
-    `InvalidOperationException("A cross-shop read needs the platform scope")` unless the owning context's
+  - `public static IQueryable<T> AcrossTenants<T>(this DbSet<T> set) where T : class`: throws
+    `InvalidOperationException("A cross-tenant read needs the platform scope")` unless the owning context's
     `DataScope.IsPlatform`; otherwise `set.IgnoreQueryFilters([QueryFilters.Tenant])`. Reach the context through
     `set.GetService<ICurrentDbContext>().Context` as `IApplicationDbContext`.
   - `DataScopeMiddleware` (`app.UseDataScope()`):
-    - an authenticated principal with a tenant claim → `Shop(tenant)`; impersonation carries the target's claim;
+    - an authenticated principal with a tenant claim → `Tenant(tenant)`; impersonation carries the target's claim;
     - an authenticated SuperAdmin without one → `Platform`;
     - anything else → `None`.
 
@@ -136,29 +136,29 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
     - `Setting_a_different_scope_throws`
     - `Setting_after_a_read_throws`
     - `Runner_gives_the_child_its_own_scope_and_leaves_the_parent_unset`
-    - `Runner_child_context_filters_to_its_shop` (SQL fixture, two shops seeded; a `Products` count in
-      `InShopAsync(1)` equals shop 1's rows)
+    - `Runner_child_context_filters_to_its_tenant` (SQL fixture, two tenants seeded; a `Products` count in
+      `InTenantAsync(1)` equals tenant 1's rows)
   - `DataScopeMiddlewareTests`:
-    - `A_shop_user_gets_their_shop`
-    - `An_impersonated_session_gets_the_target_shop`
-    - `A_SuperAdmin_without_a_shop_gets_platform`
+    - `A_tenant_user_gets_their_tenant`
+    - `An_impersonated_session_gets_the_target_tenant`
+    - `A_SuperAdmin_without_a_tenant_gets_platform`
     - `An_anonymous_request_gets_none`
     - `Pipeline_sets_the_scope_before_any_reader`: `WebApplicationFactory` request; the subscription middleware's
-      read sees the shop scope.
-  - `AcrossShopsTests`:
-    - `AcrossShops_outside_platform_throws`, for `Shop` and for `None`
-    - `AcrossShops_in_platform_reads_every_shop_and_keeps_soft_delete`: a soft-deleted product stays hidden.
+      read sees the tenant scope.
+  - `AcrossTenantsTests`:
+    - `AcrossTenants_outside_platform_throws`, for `Tenant` and for `None`
+    - `AcrossTenants_in_platform_reads_every_tenant_and_keeps_soft_delete`: a soft-deleted product stays hidden.
   - Stamping and the cookie re-check:
-    - `A_write_in_a_shop_scope_is_stamped_with_that_shop`: an `ITenantEntity` added with `TenantId = 0` in
-      `InShopAsync(7)` is saved with 7.
+    - `A_write_in_a_tenant_scope_is_stamped_with_that_tenant`: an `ITenantEntity` added with `TenantId = 0` in
+      `InTenantAsync(7)` is saved with 7.
     - `The_security_stamp_check_finds_the_user_in_the_principals_own_scope`: the validator, called with an unset
-      request scope, finds a shop user and leaves the request scope unset.
+      request scope, finds a tenant user and leaves the request scope unset.
 - [ ] **Step 2: Run them and see them fail.** Run:
   `dotnet test src/backend/Tests --artifacts-path src/backend/Tests/bin/alt --filter "FullyQualifiedName~Tenancy|FullyQualifiedName~SessionVersionStamp"`.
   Expected: compile errors, then failures.
 - [ ] **Step 3: Implement the types above.**
   - `SessionVersionStampValidator` overrides `VerifySecurityStamp`. It reads the user id and the tenant claim from
-    the principal and runs the lookup and the stamp/version comparison in `runner.InShopAsync(tenant)`, or in
+    the principal and runs the lookup and the stamp/version comparison in `runner.InTenantAsync(tenant)`, or in
     `InPlatformAsync` when there is no tenant, resolving `UserManager<ApplicationUser>` from the child provider. It
     returns the user it found.
   - The background entry points: wrap the body, change nothing inside.
@@ -189,9 +189,9 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
   - `src/backend/Tests/Users/PlatformUserReadsTests.cs`
 
 **Interfaces:**
-- Consumes: Task 1's `IDataScopeRunner`, `AcrossShops()` and `DataScope`.
+- Consumes: Task 1's `IDataScopeRunner`, `AcrossTenants()` and `DataScope`.
 - Produces: `public interface IIdentityDirectory` with exactly:
-  - `Task<bool> IsEmailTakenAsync(string email, int? exceptUserId, CancellationToken ct)`: every shop, deleted
+  - `Task<bool> IsEmailTakenAsync(string email, int? exceptUserId, CancellationToken ct)`: every tenant, deleted
     accounts included.
   - `Task<bool> IsUserNameTakenAsync(string userName, int? exceptUserId, CancellationToken ct)`
   - `Task<string?> GetPlatformUserDisplayNameAsync(int userId, CancellationToken ct)`: only a user without a
@@ -205,11 +205,11 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 
 - [ ] **Step 1: Write the failing tests**
   - `IdentityDirectoryTests`:
-    - `An_email_used_in_another_shop_is_taken`
+    - `An_email_used_in_another_tenant_is_taken`
     - `An_email_of_a_deleted_account_is_taken`
     - `The_users_own_email_is_not_taken_for_them`
-    - `A_platform_users_name_is_found_from_a_shop_scope`
-    - `A_shop_users_id_gives_no_platform_name`
+    - `A_platform_users_name_is_found_from_a_tenant_scope`
+    - `A_tenant_users_id_gives_no_platform_name`
     - `IIdentityDirectory_has_exactly_its_three_methods` (reflection pin)
   - `ImpersonationScopeTests`:
     - `Impersonation_start_finds_the_target_from_platform`
@@ -218,14 +218,14 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
     - `The_banner_names_the_impersonator`
     - `An_impersonated_session_survives_the_security_stamp_check`
   - `PlatformUserReadsTests`, for a `Platform` scope:
-    - `SearchUsers_lists_every_shop`
-    - `GetUsersByTenant_lists_the_named_shop_only`
-    - `Last_admin_guard_counts_the_named_shops_admins`
-    - `SuperAdmin_can_reset_a_shop_users_password`
-  - `Login_finds_a_shop_user_and_keeps_soft_delete`
+    - `SearchUsers_lists_every_tenant`
+    - `GetUsersByTenant_lists_the_named_tenant_only`
+    - `Last_admin_guard_counts_the_named_tenants_admins`
+    - `SuperAdmin_can_reset_a_tenant_users_password`
+  - `Login_finds_a_tenant_user_and_keeps_soft_delete`
 - [ ] **Step 2: Run, expect failures.** Use `--filter "FullyQualifiedName~Identity|FullyQualifiedName~PlatformUserReads"`.
-- [ ] **Step 3: Implement.** Replace each lookup recon-261 §2.6 and §2.2 list with `IIdentityDirectory` (shop
-  requests) or `AcrossShops()` (platform requests). Leave `IsEmailTakenAsync`'s existing unnamed ignore behaviour
+- [ ] **Step 3: Implement.** Replace each lookup recon-261 §2.6 and §2.2 list with `IIdentityDirectory` (tenant
+  requests) or `AcrossTenants()` (platform requests). Leave `IsEmailTakenAsync`'s existing unnamed ignore behaviour
   inside `IdentityDirectory` as named ignores plus `WithDeleted()`.
 - [ ] **Step 4: Run the filtered tests, then the whole suite.** Expected: green.
 - [ ] **Step 5: Commit.** Message: `🛡️ feat(identity): sign-in, impersonation and the e-mail check name their scope`.
@@ -235,7 +235,7 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 **Files:**
 - Modify (recon-261 §2.1 #19-#20, §2.4 first row, §6 items 2-5):
   - `Infrastructure/Services/Subscriptions/CachedSubscriptionStatusService.cs`: the database fetch runs in
-    `InShopAsync(tenantId)`.
+    `InTenantAsync(tenantId)`.
   - `Application/Subscriptions/Common/SubscriptionQueryExtensions.cs`
   - `SubscriptionLimitService`
   - `GetSubscriptionByTenantQuery`, `GetUsageQuery`
@@ -252,20 +252,20 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 **Interfaces:**
 - Consumes: Task 1.
 - Produces: `ForTenant(int tenantId, PeriodIncludeStrategy)` keeps its signature. Callers in `Platform` compose it
-  after `AcrossShops()`.
+  after `AcrossTenants()`.
 
 - [ ] **Step 1: Write the failing tests**
-  - `A_platform_caller_never_caches_a_shop_as_inactive`: fetch the status from `InPlatformAsync`; the cached value
-    equals the shop's real status.
-  - `A_job_without_a_scope_never_caches_a_shop_as_inactive`
-  - `GetAllTenants_lists_a_shop_without_a_subscription_row` (no exception)
+  - `A_platform_caller_never_caches_a_tenant_as_inactive`: fetch the status from `InPlatformAsync`; the cached value
+    equals the tenant's real status.
+  - `A_job_without_a_scope_never_caches_a_tenant_as_inactive`
+  - `GetAllTenants_lists_a_tenant_without_a_subscription_row` (no exception)
   - `Seat_count_cannot_go_below_active_users_from_platform`
-  - `Module_in_use_guard_counts_shops_on_the_plan_from_platform`
+  - `Module_in_use_guard_counts_tenants_on_the_plan_from_platform`
 - [ ] **Step 2: Run, expect failures.** Use `--filter "FullyQualifiedName~Subscription|FullyQualifiedName~Tenant"`.
-- [ ] **Step 3: Implement.** Each handler's `Platform` branch reads through `AcrossShops()`: the whole handler,
+- [ ] **Step 3: Implement.** Each handler's `Platform` branch reads through `AcrossTenants()`: the whole handler,
   every query in it, not just the first.
 - [ ] **Step 4: Run the filtered tests and the whole suite.** Expected: green.
-- [ ] **Step 5: Commit.** Message: `🛡️ fix(subscriptions): the status cache and the platform guards read the shop they name`.
+- [ ] **Step 5: Commit.** Message: `🛡️ fix(subscriptions): the status cache and the platform guards read the tenant they name`.
 
 ### Task 4: Platform reads of products, reports, stores and the AI library
 
@@ -278,7 +278,7 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
   - `GetStoresQuery` and `GetStoreByIdQuery`;
   - `GetAiStudioLibraryQuery` and `DownloadAiStudioAssetQuery`;
   - the dashboard statistics;
-  - `UserNameExtensions.ResolveAsync` and `DeletedIdsAsync`, which resolve other shops' names in `Platform` (spec
+  - `UserNameExtensions.ResolveAsync` and `DeletedIdsAsync`, which resolve other tenants' names in `Platform` (spec
     §13.4);
   - `SearchProductsQuery`: keeps `IOpenToSuperAdmin` only if a platform screen calls `/api/Products/search` as a
     SuperAdmin (`grep` the Angular `features/platform` and `features/ai-studio` callers); otherwise the marker goes.
@@ -286,25 +286,25 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 - Fix the comments recon-261 §6.10 lists, in the files touched.
 - Test: `src/backend/Tests/Platform/PlatformReadsTests.cs`, one test per request.
 
-**Interfaces:** Consumes Task 1's `AcrossShops()`.
+**Interfaces:** Consumes Task 1's `AcrossTenants()`.
 
-- [ ] **Step 1: Write the tests.** Two shops are seeded. A `Platform` caller gets both shops' rows. A caller naming
-  one shop (`request.TenantId`, `EmptyTrash`) gets only that shop's. Soft-deleted rows stay hidden unless the
+- [ ] **Step 1: Write the tests.** Two tenants are seeded. A `Platform` caller gets both tenants' rows. A caller naming
+  one tenant (`request.TenantId`, `EmptyTrash`) gets only that tenant's. Soft-deleted rows stay hidden unless the
   request is the trash. Names:
-  - `TenantReport_covers_every_shop`
-  - `SalesReport_names_other_shops_sellers`
-  - `ProductExport_narrows_to_the_named_shop`
-  - `EmptyTrash_purges_only_the_named_shop`
+  - `TenantReport_covers_every_tenant`
+  - `SalesReport_names_other_tenants_sellers`
+  - `ProductExport_narrows_to_the_named_tenant`
+  - `EmptyTrash_purges_only_the_named_tenant`
   - `AiLibrary_keeps_soft_deleted_variations_hidden`
   - …one per row of recon-261 §2.1 that breaks.
 
   Under today's filter these pass already. They are the net that must stay green when Task 7 flips the filter.
 - [ ] **Step 2: Run them.** Expected: pass.
-- [ ] **Step 3: Move each listed read to `AcrossShops()`.** Fix the three lying markers.
+- [ ] **Step 3: Move each listed read to `AcrossTenants()`.** Fix the three lying markers.
 - [ ] **Step 4: Run the platform tests and the whole suite.** Expected: green.
-- [ ] **Step 5: Commit.** Message: `🛡️ refactor(platform): every cross-shop read says so with AcrossShops`.
+- [ ] **Step 5: Commit.** Message: `🛡️ refactor(platform): every cross-tenant read says so with AcrossTenants`.
 
-### Task 5: Order sync and automatic invoicing run per shop
+### Task 5: Order sync and automatic invoicing run per tenant
 
 **Files:**
 - Modify (recon-261 §2.4 *OrderTrackingSyncJob* and *InvoiceAutoIssueJob* rows):
@@ -313,39 +313,39 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
   - `InvoiceAutoIssueRun`, `InvoiceIssuer`, `InvoiceQueries`, `OrderClosureCheck`, `IkasCredentialsReader`
   - `InvoicingSettingsExtensions`
 - Test: the existing `OrderTrackingSyncTests` and the invoicing auto-issue tests, plus
-  `src/backend/Tests/Tenancy/PerShopJobTests.cs`.
+  `src/backend/Tests/Tenancy/PerTenantJobTests.cs`.
 
 **Interfaces:** Consumes Task 1's `IDataScopeRunner`.
 
 - [ ] **Step 1: Write the failing tests**
-  - `Order_sync_reads_and_writes_only_the_shop_it_runs_for`: two connected shops; shop 2's rows are untouched
-    while shop 1 syncs; no unnamed or named tenant ignore runs inside the per-shop body, asserted by a
+  - `Order_sync_reads_and_writes_only_the_tenant_it_runs_for`: two connected tenants; tenant 2's rows are untouched
+    while tenant 1 syncs; no unnamed or named tenant ignore runs inside the per-tenant body, asserted by a
     command-interceptor spy that sees `TenantId = @…` in each statement.
-  - `Auto_issue_runs_each_shop_in_its_own_scope`
+  - `Auto_issue_runs_each_tenant_in_its_own_scope`
 - [ ] **Step 2: Run, expect failures.**
 - [ ] **Step 3: Implement.**
-  - The list of shops to run is read in `Platform`, as today.
-  - Each shop's work runs `runner.InShopAsync(shopId, …)`.
-  - Inside it, delete the `IgnoreQueryFilters(...)` and the hand-written `TenantId` predicates the shop scope now
+  - The list of tenants to run is read in `Platform`, as today.
+  - Each tenant's work runs `runner.InTenantAsync(tenantId, …)`.
+  - Inside it, delete the `IgnoreQueryFilters(...)` and the hand-written `TenantId` predicates the tenant scope now
     covers.
   - Keep explicit `TenantId` on new rows only where the scope would not stamp them.
 - [ ] **Step 4: Run the filtered tests and the whole suite.** Expected: green.
-- [ ] **Step 5: Commit.** Message: `🛡️ refactor(jobs): order sync and auto-invoicing run in the shop they serve`.
+- [ ] **Step 5: Commit.** Message: `🛡️ refactor(jobs): order sync and auto-invoicing run in the tenant they serve`.
 
 ### Task 6: The remaining background work, anonymous endpoints, streams and unnamed ignores
 
 **Files:**
 - Modify (recon-261 §2.4 remaining rows, §2.5, §3.2):
   - `FreezeListRefreshJob`, `FreezeListScreener`, `ComplianceNotifier`, `TenantOwnerNotifier` and
-    `TenantSettingsExtensions.IsComplianceEnabledAsync`: per-shop work in `InShopAsync`;
+    `TenantSettingsExtensions.IsComplianceEnabledAsync`: per-tenant work in `InTenantAsync`;
     `OpenRelationshipRescan` stays `Platform`.
   - `CreditExpirySweeper`, `CreditWalletService`, `AiStudioJobSweeper`, `QrScanAutoCancelService`: `Platform`
-    sweeps with `AcrossShops()`.
-  - `AiStudioJobRunner`: a job runs `InShopAsync(job.TenantId)`; its asset reads keep soft-deleted rows through
+    sweeps with `AcrossTenants()`.
+  - `AiStudioJobRunner`: a job runs `InTenantAsync(job.TenantId)`; its asset reads keep soft-deleted rows through
     `WithDeleted()`, as today.
-  - `ScanProductQuery`, `GetProductImageQuery`: one named platform lookup resolves the shop, then the read runs in
-    `InShopAsync`.
-  - `Api/Common/PriceScreenStream.cs`: each tick runs `InShopAsync(tv's tenant)`.
+  - `ScanProductQuery`, `GetProductImageQuery`: one named platform lookup resolves the tenant, then the read runs in
+    `InTenantAsync`.
+  - `Api/Common/PriceScreenStream.cs`: each tick runs `InTenantAsync(tv's tenant)`.
   - `SoftDeleteInterceptor`'s six unnamed ignores; the `DeleteTenant`, `UpdateTenant` and `DeleteStore` commands.
   - `Users.cs`'s `MapIdentityApi`: unmapped only if neither the SPA (`grep -r "identity/" src/angular/src`) nor the
     docs use its routes. Record what was found in the task report.
@@ -356,12 +356,12 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
   - `TenancyArchitectureTests`:
     - `Production_code_has_no_unnamed_IgnoreQueryFilters`: scans `src/backend/{Application,Infrastructure,Api}`
       for `IgnoreQueryFilters()`, excluding comments.
-    - `Only_IdentityDirectory_opens_a_platform_scope_from_a_shop_request`: no file under `Application` calls
+    - `Only_IdentityDirectory_opens_a_platform_scope_from_a_tenant_request`: no file under `Application` calls
       `InPlatformAsync`, except the files listed in the test.
   - Per path:
-    - `Price_screen_tick_reads_its_own_shop`
-    - `Scan_by_short_code_reads_only_the_owning_shop`
-    - `Ai_job_runs_in_its_shop`
+    - `Price_screen_tick_reads_its_own_tenant`
+    - `Scan_by_short_code_reads_only_the_owning_tenant`
+    - `Ai_job_runs_in_its_tenant`
 - [ ] **Step 2: Run, expect failures.**
 - [ ] **Step 3: Implement as listed.**
 - [ ] **Step 4: Run the whole suite.** Expected: green.
@@ -372,7 +372,7 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 **Files:**
 - Modify:
   - `src/backend/Infrastructure/Data/ModelConfiguration/QueryFilterConventions.cs`: the tenant filter becomes
-    `e.TenantId == ShopId`, and `ApplicationUser` uses the same expression on its nullable column. Delete the
+    `e.TenantId == TenantId`, and `ApplicationUser` uses the same expression on its nullable column. Delete the
     super-admin bypass and its comments.
   - `src/backend/Application/Common/QueryFilters.cs` (doc)
   - `src/backend/Infrastructure/Tenancy/DataScopeHolder.cs`: reading while unset throws
@@ -381,12 +381,12 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 - Fix everything the full suite turns red, in place, as part of this task.
 
 - [ ] **Step 1: Write the failing tests**
-  - `Tenant_filter_is_one_equality`: `ToQueryString()` of `Products`, `TrackedOrders` and `Users` in `Shop(1)`
+  - `Tenant_filter_is_one_equality`: `ToQueryString()` of `Products`, `TrackedOrders` and `Users` in `Tenant(1)`
     contains `[TenantId] = @` and no ` OR `.
   - `A_none_scope_reads_nothing`: for every `DbSet` of an `ITenantEntity` (reflection over
-    `IApplicationDbContext`), with two shops seeded, the count is 0.
-  - `Shop_A_reads_none_of_shop_B`: the same matrix in `Shop(1)`; every row read has `TenantId == 1`.
-  - `A_platform_scope_without_AcrossShops_reads_nothing`
+    `IApplicationDbContext`), with two tenants seeded, the count is 0.
+  - `Tenant_A_reads_none_of_tenant_B`: the same matrix in `Tenant(1)`; every row read has `TenantId == 1`.
+  - `A_platform_scope_without_AcrossTenants_reads_nothing`
   - `Every_background_entry_point_establishes_a_scope`: resolve each registered `BackgroundService`, each recurring
     job type and `DatabaseSeeder`, and run one iteration against the fixture. None throws the no-scope exception.
   - `A_SuperAdmin_profile_loads` and `Users_query_in_platform_sees_platform_users` (the null-semantics case).
@@ -394,7 +394,7 @@ only in `Platform`. SQL Server RLS is designed and deferred: it needs a `sysadmi
 - [ ] **Step 3: Implement the two changes, then run the whole suite.** Fix every red test's root cause in the code
   it names, which is a path an earlier task missed, never in the test. List each fix in the task report.
 - [ ] **Step 4: Run the whole backend suite, the frontend suite, lint and the build.** Expected: green, 0 skipped.
-- [ ] **Step 5: Commit.** Message: `🛡️ fix(tenancy): the filter is one equality, and a shopless scope reads nothing (#261)`.
+- [ ] **Step 5: Commit.** Message: `🛡️ fix(tenancy): the filter is one equality, and a tenantless scope reads nothing (#261)`.
 
 ### Task 8: Every tenant-owned table carries `TenantId`
 
@@ -418,8 +418,8 @@ interceptor), and EF's composite key propagation fills it from the parent.
     Identity's role, claim, login and token tables.
   - `Backfill_takes_the_parents_tenant` and `Backfill_refuses_a_row_without_a_parent`: temp tables, the
     `LineChoicesMigrationTests` pattern.
-  - `A_child_of_another_shops_parent_cannot_be_saved`: the composite foreign key refuses it.
-  - Task 7's matrix (`Shop_A_reads_none_of_shop_B`) now covers the child tables with no change to it. Confirm it
+  - `A_child_of_another_tenants_parent_cannot_be_saved`: the composite foreign key refuses it.
+  - Task 7's matrix (`Tenant_A_reads_none_of_tenant_B`) now covers the child tables with no change to it. Confirm it
     lists them.
 - [ ] **Step 2: Run, expect failures.**
 - [ ] **Step 3: Implement the entities, the configurations and the migration.** Apply the migration to
@@ -450,7 +450,7 @@ interceptor), and EF's composite key propagation fills it from the parent.
     `public static IReadOnlyDictionary<int, IReadOnlyList<int>> Find(IEnumerable<DuplicateCandidate> rows, int windowDays)`:
     for each order, the other orders it may duplicate.
   - `OrderDuplicates.CandidatesAsync(IApplicationDbContext context, IReadOnlyCollection<string>? customerKeys, CancellationToken ct)`:
-    - the shop's counting orders (`OrderDuplicates.Counts`) whose `CustomerKey` is held by two or more counting
+    - the tenant's counting orders (`OrderDuplicates.Counts`) whose `CustomerKey` is held by two or more counting
       orders, joined to their pieces' `ProductName`;
     - `customerKeys` narrows it for a page;
     - the SQL shape is the spec §3 winner: `CustomerKey IN (SELECT … GROUP BY … HAVING COUNT(*) > 1)`.
@@ -467,15 +467,15 @@ interceptor), and EF's composite key propagation fills it from the parent.
     - `Product_name_compares_case_insensitively_under_tr_TR` (`"İnci Kolye"` vs `"inci kolye"` pair; the dotless
       `ı` does not equal `i`)
     - `Customer_key_compares_ordinally`
-  - `DuplicateRuleDifferentialTests` (SQL fixture): seeds two shops with every case, including cancelled, returned,
+  - `DuplicateRuleDifferentialTests` (SQL fixture): seeds two tenants with every case, including cancelled, returned,
     dismissed, resend and repair orders. It keeps today's `Pairs` SQL as a private copy inside the test and asserts
     `FlaggedIdsAsync` returns its exact set.
   - `DuplicatePlanStabilityTests` (SQL fixture):
-    - seeds shop 1 (9 orders) and shop 2 (5,000 orders shaped as the spec §3 spike: 4 % repeat customers, 1.09
+    - seeds tenant 1 (9 orders) and tenant 2 (5,000 orders shaped as the spec §3 spike: 4 % repeat customers, 1.09
       pieces per order);
-    - runs `FlaggedIdsAsync` for shop 1, then for shop 2, collecting logical reads with a `SET STATISTICS IO ON`
+    - runs `FlaggedIdsAsync` for tenant 1, then for tenant 2, collecting logical reads with a `SET STATISTICS IO ON`
       command interceptor;
-    - frees the plan cache (`DBCC FREEPROCCACHE`, the container is ours) and runs shop 2 first;
+    - frees the plan cache (`DBCC FREEPROCCACHE`, the container is ours) and runs tenant 2 first;
     - asserts the first figure ≤ 2 × the second. It must fail on the old SQL. Run it once against a temporary
       copy of the old `Pairs` to see it fail, and record that run in the report.
 - [ ] **Step 2: Run, expect failures.**
@@ -485,7 +485,7 @@ interceptor), and EF's composite key propagation fills it from the parent.
   - one entry per (order, product).
 - [ ] **Step 4: Run the order-tracking tests and the whole suite.** Expected: green. The badge-equals-list test
   (existing) stays green.
-- [ ] **Step 5: Commit.** Message: `🛡️ fix(order-tracking): the duplicate rule reads the shop's repeat customers, whoever compiled its plan`.
+- [ ] **Step 5: Commit.** Message: `🛡️ fix(order-tracking): the duplicate rule reads the tenant's repeat customers, whoever compiled its plan`.
 
 ### Task 10: Count duplicates only when they can change
 
@@ -522,7 +522,7 @@ interceptor), and EF's composite key propagation fills it from the parent.
 - [ ] **Step 2: Run both suites, expect failures.**
 - [ ] **Step 3: Implement.** Before removing `duplicateAlerts.refresh()` from `reloadOrders()`, confirm the author's
   own stream receives its change: an integration test or a reading of `OrderChangeBus.Publish` showing it fans out
-  to every subscriber of the shop. If it doesn't, keep the call for duplicate-relevant saves only.
+  to every subscriber of the tenant. If it doesn't, keep the call for duplicate-relevant saves only.
 - [ ] **Step 4: Run the backend suite, the frontend suite (`TZ=UTC`), lint and the build.**
 - [ ] **Step 5: Commit.** Message: `🛡️ perf(order-tracking): the duplicate count runs only when duplicates can change`.
 
@@ -561,7 +561,7 @@ interceptor), and EF's composite key propagation fills it from the parent.
 
 **Files:**
 - Modify:
-  - `.claude/rules/backend.md`: the data scope, `AcrossShops()`, no unnamed ignores, adding a tenant table (it
+  - `.claude/rules/backend.md`: the data scope, `AcrossTenants()`, no unnamed ignores, adding a tenant table (it
     carries `TenantId` and a composite FK), and the sweep line that names `BusinessMetricsService`.
   - `.claude/CLAUDE.md`: the "Never trust a client-supplied tenant ID" paragraph, which says what `ICurrentUser`
     is for and what the scope is for.
@@ -575,4 +575,4 @@ interceptor), and EF's composite key propagation fills it from the parent.
 - [ ] **Step 2:** Check that every name and path written exists (`grep`).
 - [ ] **Step 3:** Draft the outcome comments for issues #261 and #239 into the task report. They are posted only
   with the user's go.
-- [ ] **Step 4: Commit.** Message: `🛡️ docs(tenancy): the data scope, AcrossShops and the tenant-owned tables`.
+- [ ] **Step 4: Commit.** Message: `🛡️ docs(tenancy): the data scope, AcrossTenants and the tenant-owned tables`.

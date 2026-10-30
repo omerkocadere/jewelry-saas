@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// <para>Sibling of <see cref="SalesWindow"/>, split out for the same reason — the calendar rules are
 /// the part worth testing on their own, while the handler around them is EF query plumbing.</para>
 ///
-/// <para><b>UTC, like every other bucket in this report.</b> A shop open 09:00-20:00 Istanbul trades
+/// <para><b>UTC, like every other bucket in this report.</b> A tenant open 09:00-20:00 Istanbul trades
 /// between 06:00 and 17:00 UTC, so its UTC and local calendar days are the same day. The monthly window
 /// documents the same decision and the same refusal to patch it with a fixed offset.</para>
 ///
@@ -123,7 +123,7 @@ internal sealed class SalesCalendar
     /// The best day, week and month on record, in each of the three metrics.
     /// </summary>
     /// <param name="days">
-    /// Every day the shop ever traded, sparse and in any order. The whole history rather than the
+    /// Every day the tenant ever traded, sparse and in any order. The whole history rather than the
     /// windowed slice: "all-time" is the point, and the handler already holds this list to build the
     /// slice from, so the records cost a pass over memory instead of a second query.
     /// </param>

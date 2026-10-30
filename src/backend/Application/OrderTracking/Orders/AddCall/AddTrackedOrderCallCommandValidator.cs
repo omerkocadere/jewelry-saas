@@ -22,9 +22,9 @@ public sealed class AddTrackedOrderCallCommandValidator : AbstractValidator<AddT
             .WithMessage(localizer["Validation.OrderTracking.Call.DayMissing"])
             .WithName(localizer["PropertyName.CallBackOn"]);
 
-        // A call-back is a day to come: never one already gone, on the shop's day.
+        // A call-back is a day to come: never one already gone, on the tenant's day.
         RuleFor(x => x.CallBackOn)
-            .Must(day => day >= timeProvider.GetShopToday())
+            .Must(day => day >= timeProvider.GetTenantToday())
             .When(x => x.After == CallBackChoice.Set && x.CallBackOn is not null)
             .WithMessage(localizer["Validation.OrderTracking.Call.DayPast"])
             .WithName(localizer["PropertyName.CallBackOn"]);

@@ -16,7 +16,7 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
+import { formatDay, parseDay, tenantDayOf } from '@shared/utils/date-range';
 import { startOfToday } from 'date-fns';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -28,7 +28,7 @@ import { DatePresets } from '../date-presets';
 
 const text = (value: string): string | null => value.trim() || null;
 
-/** A parcel as the server compares it: trimmed text, and each day as the shop's day. */
+/** A parcel as the server compares it: trimmed text, and each day as the tenant's day. */
 interface ParcelDays {
   carrier: string | null;
   trackingNumber: string | null;
@@ -37,20 +37,32 @@ interface ParcelDays {
   returnedOn: string | null;
 }
 
-const dayOf = (at: string | null): string | null => (at ? shopDayOf(at) : null);
+const dayOf = (at: string | null): string | null => (at ? tenantDayOf(at) : null);
 
 /** What the call window sends for each of its choices. */
-const CHOICE = { done: 'Done', keep: 'Keep', set: 'Set' } as const satisfies Record<string, CallBackChoice>;
+const CHOICE = { done: 'Done', keep: 'Keep', set: 'Set' } as const satisfies Record<
+  string,
+  CallBackChoice
+>;
 type After = keyof typeof CHOICE;
 
 /**
- * The shop called the customer: what was said, and what becomes of the order's call-back. With none set the choices are
+ * The tenant called the customer: what was said, and what becomes of the order's call-back. With none set the choices are
  * "Aradım, iş bitti" and "Tekrar ara"; with one, "Aynı kalsın" joins them and is pre-selected — a call that only adds a
  * note never types the day again, and never closes a call-back by forgetting to say so.
  */
 @Component({
   selector: 'app-order-call-dialog',
-  imports: [AppDialog, DatePicker, DatePipe, DatePresets, FloatLabel, RadioButton, SIGNAL_FORM, Textarea],
+  imports: [
+    AppDialog,
+    DatePicker,
+    DatePipe,
+    DatePresets,
+    FloatLabel,
+    RadioButton,
+    SIGNAL_FORM,
+    Textarea,
+  ],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -89,17 +101,25 @@ type After = keyof typeof CHOICE;
                 @switch (choice) {
                   @case ('done') {
                     <span>{{ t('orderTracking.call.afterDone') }}</span>
-                    <span class="text-muted-color">{{ t('orderTracking.call.afterDoneHint') }}</span>
+                    <span class="text-muted-color">{{
+                      t('orderTracking.call.afterDoneHint')
+                    }}</span>
                   }
                   @case ('keep') {
                     <span>{{
-                      t('orderTracking.call.afterKeep', { date: (callBackOn() | date: 'dd.MM.yyyy') })
+                      t('orderTracking.call.afterKeep', {
+                        date: (callBackOn() | date: 'dd.MM.yyyy'),
+                      })
                     }}</span>
-                    <span class="text-muted-color">{{ t('orderTracking.call.afterKeepHint') }}</span>
+                    <span class="text-muted-color">{{
+                      t('orderTracking.call.afterKeepHint')
+                    }}</span>
                   }
                   @case ('set') {
                     <span>{{
-                      hasDay() ? t('orderTracking.call.afterSetMove') : t('orderTracking.call.afterSetNew')
+                      hasDay()
+                        ? t('orderTracking.call.afterSetMove')
+                        : t('orderTracking.call.afterSetNew')
                     }}</span>
                   }
                 }
@@ -127,7 +147,10 @@ type After = keyof typeof CHOICE;
               </p-datepicker>
               <label for="ot-call-back">{{ t('orderTracking.call.callBackOn') }}</label>
             </p-floatlabel>
-            <app-field-error [field]="callForm.callBackOn" [label]="t('orderTracking.call.callBackOn')" />
+            <app-field-error
+              [field]="callForm.callBackOn"
+              [label]="t('orderTracking.call.callBackOn')"
+            />
           </div>
         }
         <app-field-error [field]="callForm" />
@@ -229,7 +252,10 @@ export class OrderCallDialog {
             </p-datepicker>
             <label for="ot-call-back-day">{{ t('orderTracking.call.callBackOn') }}</label>
           </p-floatlabel>
-          <app-field-error [field]="dayForm.callBackOn" [label]="t('orderTracking.call.callBackOn')" />
+          <app-field-error
+            [field]="dayForm.callBackOn"
+            [label]="t('orderTracking.call.callBackOn')"
+          />
         </div>
         <app-field-error [field]="dayForm" />
       </form>
@@ -282,7 +308,7 @@ export class OrderCallBackDialog {
 }
 
 /**
- * The parcel of an order, as the shop handed it to the carrier — either channel. On a web order not yet marked, a save
+ * The parcel of an order, as the tenant handed it to the carrier — either channel. On a web order not yet marked, a save
  * that changes the parcel marks it "Güncellendi" (the server does), and the dialog says so before, once something
  * differs from what the order holds.
  */
@@ -409,8 +435,8 @@ export class OrderShipmentDialog {
   readonly order = input.required<TrackedOrderDetailDto>();
   readonly saved = output<void>();
 
-  /** The shop's day the order was placed: nothing happens to its parcel before it. */
-  protected readonly orderDay = computed(() => parseDay(shopDayOf(this.order().order.orderedAt)));
+  /** The tenant's day the order was placed: nothing happens to its parcel before it. */
+  protected readonly orderDay = computed(() => parseDay(tenantDayOf(this.order().order.orderedAt)));
 
   /** The first day a parcel can arrive or come back: the day it left, or — none written — the order's. */
   protected readonly arrivesFrom = computed(() => this.draft().shippedOn ?? this.orderDay());
@@ -424,17 +450,17 @@ export class OrderShipmentDialog {
     computation: () => {
       const order = untracked(this.order);
       return {
-        // The shop ships its own orders by DHL: a typed order opens with it. A web order opens with its own carrier or
+        // The tenant ships its own orders by DHL: a typed order opens with it. A web order opens with its own carrier or
         // none — a prefilled one would differ from what it holds, and its save would mark it.
         carrier: order.carrier ?? (order.isManual ? 'DHL eCommerce' : ''),
         trackingNumber: order.order.trackingNumber ?? '',
-        // Each day was stored as the shop's midnight: the shop's day, not the reader's clock's.
-        shippedOn: order.shippedAt ? parseDay(shopDayOf(order.shippedAt)) : (null as Date | null),
+        // Each day was stored as the tenant's midnight: the tenant's day, not the reader's clock's.
+        shippedOn: order.shippedAt ? parseDay(tenantDayOf(order.shippedAt)) : (null as Date | null),
         deliveredOn: order.deliveredAt
-          ? parseDay(shopDayOf(order.deliveredAt))
+          ? parseDay(tenantDayOf(order.deliveredAt))
           : (null as Date | null),
         returnedOn: order.returnedAt
-          ? parseDay(shopDayOf(order.returnedAt))
+          ? parseDay(tenantDayOf(order.returnedAt))
           : (null as Date | null),
       };
     },

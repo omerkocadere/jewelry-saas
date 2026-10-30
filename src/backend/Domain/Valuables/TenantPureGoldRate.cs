@@ -5,7 +5,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// </summary>
 /// <remarks>
 /// <para><b>Priced the way everything else on the board is:</b> milyem × the live has rate. A kuyumcu's
-/// board heads with "HAS", and the shop's two figures on it are its own spread on fine gold, never the
+/// board heads with "HAS", and the tenant's two figures on it are its own spread on fine gold, never the
 /// market's bid and ask — the same rule a bar or a çeyrek follows, so the has line cannot quote a spread
 /// the rest of the board does not use.</para>
 ///
@@ -14,16 +14,16 @@ namespace KuyumSmart.Domain.Valuables;
 /// counts as a gram of has — and no drawer or fiş ever reads this row.</para>
 ///
 /// <para><b>At most one row per tenant.</b> A missing row quotes the has rate itself on both sides — see
-/// <see cref="ValuationRates.PureGoldPayableFineness"/> — which earns the shop nothing and is what a board
-/// showed before a shop could set anything.</para>
+/// <see cref="ValuationRates.PureGoldPayableFineness"/> — which earns the tenant nothing and is what a board
+/// showed before a tenant could set anything.</para>
 /// </remarks>
 public class TenantPureGoldRate : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
-    /// <summary>Alış milyemi — what the shop pays for a gram of has, × the live has rate. At most 1.</summary>
+    /// <summary>Alış milyemi — what the tenant pays for a gram of has, × the live has rate. At most 1.</summary>
     public decimal BuyFineness { get; set; }
 
-    /// <summary>Satış milyemi — what the shop charges for a gram of has, × the live has rate. At least 1.</summary>
+    /// <summary>Satış milyemi — what the tenant charges for a gram of has, × the live has rate. At least 1.</summary>
     public decimal SellFineness { get; set; }
 }

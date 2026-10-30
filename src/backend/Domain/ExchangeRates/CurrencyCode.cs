@@ -5,7 +5,7 @@ namespace KuyumSmart.Domain.ExchangeRates;
 /// </summary>
 /// <remarks>
 /// <para><b>No minted coins.</b> A provider quotes each coin in lira per piece, but a coin is not priced
-/// from that quote: the shop counts it as a has figure (<c>TenantCoinRate</c>, falling back to the
+/// from that quote: the tenant counts it as a has figure (<c>TenantCoinRate</c>, falling back to the
 /// catalog's) and values that figure at <see cref="HAS_ALTIN"/>, the same way it values every other
 /// piece of gold. A per-piece quote nothing reads is a column of numbers that looks like a price and
 /// is not one, so the coin members went, and their stored rows with them.</para>
@@ -18,7 +18,7 @@ namespace KuyumSmart.Domain.ExchangeRates;
 public enum CurrencyCode
 {
     // ── Has altın: one gram of fine gold ────────────────────────────────────
-    // The reference the shop values *scrap* against — melt a bracelet down and this is what the metal
+    // The reference the tenant values *scrap* against — melt a bracelet down and this is what the metal
     // in it is worth per gram. It is not the price of anything a customer can pick up: a bar has its
     // own quote (GRAM_ALTIN below) and a çeyrek has its own (100+).
 
@@ -58,7 +58,7 @@ public enum CurrencyCode
     /// it under <c>SARRAFIYE</c> alongside the coins rather than under <c>MADEN</c>. Measured on the
     /// live feed: has 7126,48/7163,45 against bullion 7090,00/7176,93 — the bar's bid sits
     /// <i>below</i> has and its ask <i>above</i>, a spread twice as wide. Pricing a bar off has cost
-    /// the shop roughly 27 lira a gram on each side of the trade.</para>
+    /// the tenant roughly 27 lira a gram on each side of the trade.</para>
     /// </remarks>
     GRAM_ALTIN = 10,
 

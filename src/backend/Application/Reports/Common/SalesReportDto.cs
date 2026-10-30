@@ -37,7 +37,7 @@ public record SalesReportDto
     /// <remarks>
     /// <para><b>The valuation has, read off a seal and not recomputed.</b> A gram-priced piece counts for
     /// <c>net gram × (milyem + işçilik)</c> and a çeyrek for its has çarpanı, sealed on the fiş line
-    /// (<c>SaleDocumentItem.FineValue</c>) the moment it left the shop. So a ring the dashboard counted at
+    /// (<c>SaleDocumentItem.FineValue</c>) the moment it was sold. So a ring the dashboard counted at
     /// 1,714 g on the shelf is counted at 1,714 g here once it sells, and an edit to its card next month
     /// cannot restate a closed sale.</para>
     ///
@@ -79,15 +79,15 @@ public record SalesReportDto
     public double? AverageDaysToSell { get; init; }
 
     /// <summary>
-    /// The money every <c>Revenue</c> on this response is in: the shop's own currency, as it stood when the
+    /// The money every <c>Revenue</c> on this response is in: the tenant's own currency, as it stood when the
     /// report was built.
     /// </summary>
     /// <remarks>
     /// <para><b>What the pieces sold for</b> — each fiş line's own total, so it counts exactly the sales
     /// the piece count and the has beside it count.</para>
     ///
-    /// <para><b>One currency, never a sum across two.</b> A fiş is written in the shop's currency of the day,
-    /// and a customer's dollars are a tender on it, already in that money — so in a shop that never changed
+    /// <para><b>One currency, never a sum across two.</b> A fiş is written in the tenant's currency of the day,
+    /// and a customer's dollars are a tender on it, already in that money — so in a tenant that never changed
     /// its currency every sale is here. Sales rung up while it priced in another are in every count and has
     /// figure and in no revenue: each day's <see cref="SalesDayDto.OtherCurrencySaleCount"/> says how many.</para>
     /// </remarks>
@@ -232,7 +232,7 @@ public record SalesSeriesDto
     /// </summary>
     /// <remarks>
     /// <b>What stock is set beside, and only this.</b> A row's share of sales is read against its share of
-    /// the case to say whether the shop holds too much or too little of it — and the case holds barcoded
+    /// the case to say whether the tenant holds too much or too little of it — and the case holds barcoded
     /// pieces. A hundred çeyrek sold out of the drawer are sales and are in every total above; counted
     /// into that comparison they would make every category read as overstocked.
     /// </remarks>

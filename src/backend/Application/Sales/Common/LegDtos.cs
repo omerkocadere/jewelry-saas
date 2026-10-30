@@ -21,29 +21,29 @@ public enum LegKind
     /// <summary>What the customer still owes after the fiş (cari alacak, "CA").</summary>
     Receivable = 4,
 
-    /// <summary>What the shop still owes the customer after the fiş (cari borç, "CB").</summary>
+    /// <summary>What the tenant still owes the customer after the fiş (cari borç, "CB").</summary>
     Payable = 5,
 
     /// <summary>A drawer movement that belongs to no fiş — a transfer, a cari entry, a hand-typed row.</summary>
     VaultMovement = 6,
 }
 
-/// <summary>Which way a leg crossed the counter, from the shop's side.</summary>
+/// <summary>Which way a leg crossed the counter, from the tenant's side.</summary>
 public enum LegDirection
 {
-    /// <summary>Arrived: the shop is heavier by it.</summary>
+    /// <summary>Arrived: the tenant is heavier by it.</summary>
     In = 1,
 
-    /// <summary>Left: the shop is lighter by it.</summary>
+    /// <summary>Left: the tenant is lighter by it.</summary>
     Out = 2,
 }
 
 /// <summary>A card tender's own terms, and the two figures they turn the goods price into.</summary>
 /// <param name="Instalments">One for a single charge.</param>
 /// <param name="CommissionRate">The bank's cut, as a percentage of what the terminal was given.</param>
-/// <param name="Bearer">Whose money the cut was — the shop's, or added on top for the customer.</param>
+/// <param name="Bearer">Whose money the cut was — the tenant's, or added on top for the customer.</param>
 /// <param name="Charged">What the terminal was given: the customer's card statement.</param>
-/// <param name="Net">What the bank deposits: the shop's statement. The cut is <c>Charged − Net</c>.</param>
+/// <param name="Net">What the bank deposits: the tenant's statement. The cut is <c>Charged − Net</c>.</param>
 public sealed record LegCardDto(
     int Instalments,
     decimal? CommissionRate,
@@ -94,7 +94,7 @@ public sealed record LegCardDto(
 /// <param name="CostCurrency">The currency <paramref name="CostAmount"/> and <paramref name="Profit"/> are in.</param>
 /// <param name="Profit">What a fixed-cost line earned, in its cost currency. Withheld from sellers.</param>
 /// <param name="StandardAmount">
-/// The shop's own standard value for a tender, the figure the counter negotiated against. Visible:
+/// The tenant's own standard value for a tender, the figure the counter negotiated against. Visible:
 /// the seller argues from it at the counter.
 /// </param>
 /// <param name="RateUsed">The market figure a line was quoted from, or the rate a residual was converted at.</param>

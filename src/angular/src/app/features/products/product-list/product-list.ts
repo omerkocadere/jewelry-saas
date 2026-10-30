@@ -402,7 +402,7 @@ export class ProductList {
 
   // ── Column visibility toggle ──────────────────────────────────
   /**
-   * Columns that state what the shop paid.
+   * Columns that state what the tenant paid.
    *
    * <p>Not offered at all to anyone who may not see it, rather than offered and left empty: the
    * server withholds the values (<c>ProductConfidentiality</c>), so a seller who ticked these got two

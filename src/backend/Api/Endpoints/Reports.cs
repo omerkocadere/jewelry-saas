@@ -106,7 +106,7 @@ public class Reports : IEndpointGroup
 
     /// <summary>Get the invoices issued today, this week and this month</summary>
     /// <remarks>
-    /// Returns how many invoices the shop issued and what they came to (VAT included) over the same three periods the
+    /// Returns how many invoices the tenant issued and what they came to (VAT included) over the same three periods the
     /// sales analytics cuts, with the invoicing mode they were issued in. Only issued invoices are counted - one still
     /// on its way, a refused one and one that could not be made are not. Optionally filter by StoreId, which keeps a
     /// store's counter invoices and leaves online orders out. Optionally count as of a past day with AsOf, read

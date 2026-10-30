@@ -23,38 +23,38 @@ namespace KuyumSmart.Tests.CurrentAccounts;
 /// <para><b>Against a real server</b>: the opening balance is a SUM and the period two WHERE clauses, and
 /// "the last day is on the page" is what SQL returns for a movement posted at 14:00 on it.</para>
 ///
-/// <para>A shop of its own. Mehmet Demir's lira account: ₺10.000 owed from before the books were kept
+/// <para>A tenant of its own. Mehmet Demir's lira account: ₺10.000 owed from before the books were kept
 /// here (1 September), ₺5.000 bought on account (15 September), ₺3.000 paid at 14:00 on 30 September.
 /// ₺12.000 owed.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    /// <summary>The shops this test seeded, removed when it ends.</summary>
+    /// <summary>The tenants this test seeded, removed when it ends.</summary>
     /// <remarks>
-    /// Each test seeds a shop of its own, so nothing here clashes with a neighbour — but a card left
-    /// behind holds its account, and a neighbour that clears cards across shops then trips the account's
+    /// Each test seeds a tenant of its own, so nothing here clashes with a neighbour — but a card left
+    /// behind holds its account, and a neighbour that clears cards across tenants then trips the account's
     /// restricting foreign key. What this class writes, it takes away.
     /// </remarks>
-    private readonly List<Shop> _seeded = [];
+    private readonly List<Seeded> _seeded = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        foreach (var shop in _seeded)
+        foreach (var tenant in _seeded)
         {
-            await using var db = fixture.CreateContext(shop.Owner);
+            await using var db = fixture.CreateContext(tenant.Owner);
 
             var accountIds = await db
-                .CurrentAccounts.Where(a => a.CounterpartyId == shop.CounterpartyId)
+                .CurrentAccounts.Where(a => a.CounterpartyId == tenant.CounterpartyId)
                 .Select(a => a.Id)
                 .ToListAsync();
 
             await db.CurrentAccountEntries.Where(e => accountIds.Contains(e.CurrentAccountId)).ExecuteDeleteAsync();
             await db.CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId)).ExecuteDeleteAsync();
             await db.CurrentAccounts.Where(a => accountIds.Contains(a.Id)).ExecuteDeleteAsync();
-            await db.Counterparties.WithDeleted().Where(c => c.Id == shop.CounterpartyId).ExecuteDeleteAsync();
+            await db.Counterparties.WithDeleted().Where(c => c.Id == tenant.CounterpartyId).ExecuteDeleteAsync();
         }
     }
 
@@ -68,7 +68,7 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     /// <summary>When the file is made.</summary>
     private static readonly DateTimeOffset Now = new(2026, 10, 10, 11, 30, 0, TimeSpan.Zero);
 
-    private sealed record Shop(FakeCurrentUser Owner, int CounterpartyId);
+    private sealed record Seeded(FakeCurrentUser Owner, int CounterpartyId);
 
     /// <summary>What the sheet was built from, in the column order the handler declares.</summary>
     private sealed class RecordingExport : IExportBuilder
@@ -86,12 +86,12 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     private const int Label = 1;
     private const int RunningBalance = 6;
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         int tenantId;
         await using (var db = fixture.CreateContext())
         {
-            var tenant = new Tenant { Name = $"Shop {Guid.NewGuid():N}"[..20] };
+            var tenant = new Tenant { Name = $"Tenant {Guid.NewGuid():N}"[..20] };
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync();
             tenantId = tenant.Id;
@@ -128,9 +128,9 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
         );
         await own.SaveChangesAsync();
 
-        var shop = new Shop(owner, card.Id);
-        _seeded.Add(shop);
-        return shop;
+        var seeded = new Seeded(owner, card.Id);
+        _seeded.Add(seeded);
+        return seeded;
     }
 
     private static CurrentAccountEntry Entry(
@@ -154,14 +154,14 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
         return entry;
     }
 
-    private async Task<Statement> LoadAsync(Shop shop, DateTimeOffset? from, DateTimeOffset? to)
+    private async Task<Statement> LoadAsync(Seeded tenant, DateTimeOffset? from, DateTimeOffset? to)
     {
-        await using var db = fixture.CreateContext(shop.Owner);
+        await using var db = fixture.CreateContext(tenant.Owner);
 
         var loaded = await StatementLoader.LoadAsync(
             db,
-            shop.Owner,
-            shop.CounterpartyId,
+            tenant.Owner,
+            tenant.CounterpartyId,
             SettlementUnit.TRY,
             from,
             to,
@@ -172,19 +172,19 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
         return loaded.Value.Statement;
     }
 
-    private async Task<List<object?[]>> SheetAsync(Shop shop, DateTimeOffset? from, DateTimeOffset? to)
+    private async Task<List<object?[]>> SheetAsync(Seeded tenant, DateTimeOffset? from, DateTimeOffset? to)
     {
-        await using var db = fixture.CreateContext(shop.Owner);
+        await using var db = fixture.CreateContext(tenant.Owner);
         var sheet = new RecordingExport();
 
         var built = await new GetCurrentAccountStatementExportQueryHandler(
             db,
-            shop.Owner,
+            tenant.Owner,
             new FakeLocalizer(),
             sheet,
             new FixedTimeProvider(Now)
         ).Handle(
-            new GetCurrentAccountStatementExportQuery(shop.CounterpartyId, SettlementUnit.TRY, from, to),
+            new GetCurrentAccountStatementExportQuery(tenant.CounterpartyId, SettlementUnit.TRY, from, to),
             CancellationToken.None
         );
 
@@ -195,9 +195,9 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task WithNoPeriod_TheStatementIsTheWholeLedger_AndOpensFromZero()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var statement = await LoadAsync(shop, from: null, to: null);
+        var statement = await LoadAsync(tenant, from: null, to: null);
 
         Assert.Equal(0m, statement.OpeningBalance);
         Assert.Equal([10_000m, 15_000m, 12_000m], statement.Lines.Select(l => l.RunningBalance));
@@ -207,9 +207,9 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task WithAStartOnly_WhatCameBeforeIsCarriedIn_AndThePageRunsToTheLastMovement()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var statement = await LoadAsync(shop, from: September15.AddDays(-5), to: null);
+        var statement = await LoadAsync(tenant, from: September15.AddDays(-5), to: null);
 
         Assert.Equal(10_000m, statement.OpeningBalance);
         Assert.Equal([15_000m, 12_000m], statement.Lines.Select(l => l.RunningBalance));
@@ -219,14 +219,14 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task WithAnEndOnly_ThePageStartsAtTheFirstMovement_AndItsLastDayIsOnIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         // The date box sends the 30th's midnight; what was paid at 14:00 that day belongs on the page.
-        var throughThe30th = await LoadAsync(shop, from: null, to: September30);
+        var throughThe30th = await LoadAsync(tenant, from: null, to: September30);
         Assert.Equal(0m, throughThe30th.OpeningBalance);
         Assert.Equal(12_000m, throughThe30th.ClosingBalance);
 
-        var throughThe29th = await LoadAsync(shop, from: null, to: September30.AddDays(-1));
+        var throughThe29th = await LoadAsync(tenant, from: null, to: September30.AddDays(-1));
         Assert.Equal([10_000m, 15_000m], throughThe29th.Lines.Select(l => l.RunningBalance));
         Assert.Equal(15_000m, throughThe29th.ClosingBalance);
     }
@@ -234,9 +234,9 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ASheetWithNoStart_HasNoDevirRow_AndClosesWhereTheBooksStandAsItIsMade()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var rows = await SheetAsync(shop, from: null, to: null);
+        var rows = await SheetAsync(tenant, from: null, to: null);
 
         // Three movements and the closing balance: nothing was carried in from before the first of them,
         // so no row says so — and no row carries a date nobody picked.
@@ -253,10 +253,10 @@ public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ASheetWithAPeriod_OpensWithTheDevirOfItsFirstDay_AndClosesOnItsLast()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         var from = September15.AddDays(-5);
 
-        var rows = await SheetAsync(shop, from, to: September30);
+        var rows = await SheetAsync(tenant, from, to: September30);
 
         Assert.Equal(4, rows.Count);
         Assert.Equal("Export.OpeningBalance", rows[0][Label]);

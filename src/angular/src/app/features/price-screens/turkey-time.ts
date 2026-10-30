@@ -1,7 +1,7 @@
 import type { DatePipeConfig } from '@angular/common';
 
 /**
- * The shop's clock. Turkey keeps +03:00 all year, and the backend counts the shop's day in Istanbul — so a
+ * The tenant's clock. Turkey keeps +03:00 all year, and the backend counts the tenant's day in Istanbul — so a
  * TV whose box is set to another zone must not move the board's clock, its "since" line or its nightly reload.
  */
 export const TURKEY_OFFSET = '+0300';

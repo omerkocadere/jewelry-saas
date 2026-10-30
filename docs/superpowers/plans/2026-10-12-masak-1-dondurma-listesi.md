@@ -264,9 +264,9 @@ public enum FreezeListSection
 ```csharp
 namespace KuyumSmart.Domain.Compliance;
 
-/// <summary>One row of MASAK's freeze list as it was published — the platform's one copy, shared by every shop.</summary>
+/// <summary>One row of MASAK's freeze list as it was published — the platform's one copy, shared by every tenant.</summary>
 /// <remarks>
-/// <para><b>Not a tenant's.</b> The list is the state's, and every shop reads the same one; a shop's own records
+/// <para><b>Not a tenant's.</b> The list is the state's, and every tenant reads the same one; a tenant's own records
 /// about it are <see cref="FreezeListMatch"/> and <see cref="FreezeListScreening"/>.</para>
 /// <para><b>Kept as published.</b> MASAK's fields are free text — a passport paragraph in the identity column, three
 /// date formats in the birth column — so nothing is parsed into a type here. Matching reads what it needs out of the
@@ -483,7 +483,7 @@ public enum FreezeListMatchDecision
 ```csharp
 namespace KuyumSmart.Domain.Compliance;
 
-/// <summary>A shop's card that matched an entry of the freeze list, and the owner's decision about it.</summary>
+/// <summary>A tenant's card that matched an entry of the freeze list, and the owner's decision about it.</summary>
 /// <remarks>
 /// <para><b>Keyed by what was compared.</b> A match is the card as it read (<see cref="CardFingerprint"/>) against the
 /// entry as it read (<see cref="EntrySourceNumber"/>, <see cref="EntryFingerprint"/>). The owner's "somebody else" is
@@ -822,7 +822,7 @@ Expected: hepsi yeşil. `ErrorTranslationTests` yeni kodları bulur ve çevirile
 git add src/backend/Domain/Compliance src/backend/Infrastructure/Data/Configurations/FreezeList*.cs \
   src/backend/Application/Common/Interfaces/IApplicationDbContext.cs src/backend/Infrastructure/Data/ApplicationDbContext.cs \
   src/backend/Infrastructure/Data/Migrations src/backend/Api/Resources/Localization src/backend/Tests/Compliance
-git commit -m "feat(compliance): the freeze list, its versions and a shop's reviews of it"
+git commit -m "feat(compliance): the freeze list, its versions and a tenant's reviews of it"
 ```
 
 ---
@@ -2243,7 +2243,7 @@ kullanıcısı. Kullanıcı ve rol ekleme kodunu o testten kopyala; burada yenid
 
 ```csharp
     [RequiresDockerFact]
-    public async Task AReview_IsToldToTheShopsOwnersOnly()
+    public async Task AReview_IsToldToTheTenantsOwnersOnly()
     // ReviewRequestedAsync(tenantA, 5) → tenantA'nın TenantAdmin'ine 1 satır (Type=ComplianceReviewRequested,
     // ReferenceId=5), StoreStaff'a 0, tenantB'ye 0.
 
@@ -2266,12 +2266,12 @@ using KuyumSmart.Domain.Notifications;
 
 namespace KuyumSmart.Application.Notifications.Common;
 
-/// <summary>Tells a shop's owners — its TenantAdmins — something, in the bell and live to an open tab.</summary>
-/// <remarks>For senders with no session (a background run) as much as for ones with: the shop is named and its users are
+/// <summary>Tells a tenant's owners — its TenantAdmins — something, in the bell and live to an open tab.</summary>
+/// <remarks>For senders with no session (a background run) as much as for ones with: the tenant is named and its users are
 /// read past the tenant filter. The rows are saved here; the push goes out only after they are.</remarks>
 public sealed class TenantOwnerNotifier(IApplicationDbContext context, IUserManager userManager, INotificationEventBus bus)
 {
-    /// <returns>Whether anyone was told — false for a shop with no owner account.</returns>
+    /// <returns>Whether anyone was told — false for a tenant with no owner account.</returns>
     public async Task<bool> NotifyAsync(
         int tenantId,
         NotificationType type,
@@ -2381,7 +2381,7 @@ public sealed class ComplianceNotifier(IApplicationDbContext context, TenantOwne
 - [ ] **Step 4: Run tests to verify they pass** — aynı filtre ve `FullyQualifiedName~Marketplace` (InvoicingNotifier
       kullanıcıları), hepsi PASS.
 
-- [ ] **Step 5: Commit** (izin varsa) — `refactor(notifications): one sender for a shop's owners; feat(compliance): review and outage notices`
+- [ ] **Step 5: Commit** (izin varsa) — `refactor(notifications): one sender for a tenant's owners; feat(compliance): review and outage notices`
 
 ---
 
@@ -2469,7 +2469,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact] public async Task AConfirmedMatch_KeepsHolding_UntilTheEntryLeavesTheList()
     // Confirmed → Held; kaynaktan Row(1)'i çıkar (dolguyla sayı %80'in üstünde kalsın), refresh → tara → Held=false.
 
-    [RequiresDockerFact] public async Task AnotherShopsCardWithTheSameNumber_IsItsOwnReview()
+    [RequiresDockerFact] public async Task AnotherTenantsCardWithTheSameNumber_IsItsOwnReview()
     // tenant 2'de aynı TC'li kart → tenant 2'de ayrı match; tenant 1'in kararı tenant 2'yi etkilemez.
 
     [RequiresDockerFact] public async Task AStaleList_TellsTheOwnerOnce_AndStillLetsTheSaleThrough()
@@ -2540,7 +2540,7 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// as it reads holds nothing; a hit that has left the list is no hit.</para>
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
-/// <para><b>A shop's own.</b> Reads and writes name the tenant: the half-hourly rescan has no session.</para>
+/// <para><b>A tenant's own.</b> Reads and writes name the tenant: the half-hourly rescan has no session.</para>
 /// </remarks>
 internal sealed class FreezeListScreener(
     IApplicationDbContext context,
@@ -2858,7 +2858,7 @@ Bakiye satırlarını `CurrentAccount` + `CurrentAccountBalance` ile doğrudan e
 `DeleteCounterparty` ya da `CurrentAccounts` testlerinde var.
 
 ```csharp
-    [RequiresDockerFact] public async Task AfterANewVersion_EveryCardWithAnOpenBalance_IsScreened_InEveryShop()
+    [RequiresDockerFact] public async Task AfterANewVersion_EveryCardWithAnOpenBalance_IsScreened_InEveryTenant()
     // refresher.EnsureFresh(Zero) → CatchUpAsync → 4 (iki tenant × iki açık kart); screenings Trigger=ListChanged;
     // listede olan kart için Pending match; status.LastRescannedVersionId = current version.
 
@@ -2884,9 +2884,9 @@ using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
 
-/// <summary>Screens, once per list version, every card a shop has an open account with — in every shop.</summary>
+/// <summary>Screens, once per list version, every card a tenant has an open account with — in every tenant.</summary>
 /// <remarks>
-/// <para><b>Who.</b> A card with any non-zero balance, in any unit: the shop owes them or they owe the shop. 6415 md. 12/3
+/// <para><b>Who.</b> A card with any non-zero balance, in any unit: the tenant owes them or they owe the tenant. 6415 md. 12/3
 /// gives whoever has a claim on or a debt to a listed person 30 days from the Gazette to report it, and md. 13/1 forbids
 /// handing them what is theirs. A card with a closed account is screened when it next comes in. The platform keeps no
 /// custody (emanet) or undelivered work, so a balance is the whole of an "open relationship" here.</para>
@@ -3029,11 +3029,11 @@ public class BusinessDaysTests
 Eşleşmeleri doğrudan `FreezeListMatch.Open` ile yaz.
 
 ```csharp
-    [RequiresDockerFact] public async Task TheList_ShowsOnlyThisShopsReviews_PendingFirst_NewestFirst()
+    [RequiresDockerFact] public async Task TheList_ShowsOnlyThisTenantsReviews_PendingFirst_NewestFirst()
     [RequiresDockerFact] public async Task TheList_FiltersByStatus()
     [RequiresDockerFact] public async Task OneReview_ShowsTheCardAndTheEntrySideBySide()
     // Card.FullName/NationalId ve Entry.FullName/IdentityText/Section dolu; Duties null (Pending).
-    [RequiresDockerFact] public async Task AnotherShopsReview_IsNotFound()
+    [RequiresDockerFact] public async Task AnotherTenantsReview_IsNotFound()
     [RequiresDockerFact] public async Task AnImpersonatedSession_IsRefused_OnEveryReviewRequest()
     // Get list, get one, decide → üçü de ComplianceErrors.NotWhileImpersonating.
     [RequiresDockerFact] public async Task SayingSomebodyElse_NeedsAReason()
@@ -3057,7 +3057,7 @@ using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.Reviews;
 
-/// <summary>Who may read a review: the shop's owner in their own session — never a SuperAdmin wearing the owner's account.</summary>
+/// <summary>Who may read a review: the tenant's owner in their own session — never a SuperAdmin wearing the owner's account.</summary>
 /// <remarks>The endpoint already admits TenantAdmins only. An impersonated session is an owner's account in someone
 /// else's hands; a review can lead to a suspicious-transaction report, whose existence may be told to nobody
 /// (5549 md. 4/2, Tedbirler md. 29).</remarks>
@@ -3112,7 +3112,7 @@ public sealed record FreezeListMatchListItemDto(
     DateTimeOffset? DecidedAt
 );
 
-/// <summary>One review: the shop's card beside the list's entry, the decision, and what a confirmed match obliges.</summary>
+/// <summary>One review: the tenant's card beside the list's entry, the decision, and what a confirmed match obliges.</summary>
 public sealed record FreezeListMatchDto(
     int Id,
     FreezeListMatchKind Kind,
@@ -3166,7 +3166,7 @@ public sealed record MatchDutiesDto(
     bool CashPaymentsForbidden
 );
 
-/// <summary>How the shop's copy of the list stands — for the owner's page; no list content.</summary>
+/// <summary>How the tenant's copy of the list stands — for the owner's page; no list content.</summary>
 public sealed record FreezeListStateDto(DateTimeOffset? LastConfirmedAt, bool Unavailable);
 ```
 
@@ -3177,7 +3177,7 @@ using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.Reviews.GetFreezeListMatches;
 
-/// <summary>The shop's reviews, waiting ones first, newest first.</summary>
+/// <summary>The tenant's reviews, waiting ones first, newest first.</summary>
 public sealed record GetFreezeListMatchesQuery
     : QueryParamsBase,
         IQuery<PaginatedList<FreezeListMatchListItemDto>>,
@@ -3294,7 +3294,7 @@ internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext conte
     private static MatchDutiesDto DutiesOf(FreezeListMatch match, bool hasOpenBalance)
     {
         var immediately = match.EntrySection == FreezeListSection.UnSecurityCouncil;
-        var seen = DateOnly.FromDateTime(match.FirstSeenAt.AtShop().DateTime);
+        var seen = DateOnly.FromDateTime(match.FirstSeenAt.AtTenant().DateTime);
         return new MatchDutiesDto(
             immediately,
             immediately ? null : BusinessDays.After(seen, ReportWithinWorkingDays),
@@ -3475,7 +3475,7 @@ public sealed class Compliance : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
-    /// <summary>List the shop's freeze-list reviews</summary>
+    /// <summary>List the tenant's freeze-list reviews</summary>
     internal static async Task<IResult> GetFreezeListMatches([AsParameters] GetFreezeListMatchesQuery query, ISender sender)
     {
         var result = await sender.Send(query);
@@ -4018,7 +4018,7 @@ interface DecisionModel {
 }
 
 /**
- * One review: the shop's card beside the list's entry, and the owner's decision. Once decided it shows
+ * One review: the tenant's card beside the list's entry, and the owner's decision. Once decided it shows
  * who decided and why, and — for "same person" — what the owner now has to do outside the platform.
  */
 @Component({

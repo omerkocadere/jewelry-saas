@@ -107,7 +107,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
         // document, so the drawer has only its metal to give back.
         //
         // A refusal means the drawer has already spent what the fiş put into it. Cancelling would drive
-        // the balance negative, which is metal that is not there — the shop has to settle it as its own
+        // the balance negative, which is metal that is not there — the tenant has to settle it as its own
         // movement instead.
         return await vaultPosting.ReverseAsync(
             originals,
@@ -138,14 +138,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
             )
             .ToListAsync(ct);
 
-        return await LedgerPosting.ReverseAsync(
-            context,
-            originals,
-            at,
-            currentUser,
-            reason ?? document.DocumentNo,
-            ct
-        );
+        return await LedgerPosting.ReverseAsync(context, originals, at, currentUser, reason ?? document.DocumentNo, ct);
     }
 
     /// <summary>

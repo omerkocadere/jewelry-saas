@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// The shop's price rules for a barcoded piece: the lines its agreed price is judged against, and the
+/// The tenant's price rules for a barcoded piece: the lines its agreed price is judged against, and the
 /// latitude staff are allowed under the label.
 /// </summary>
 /// <remarks>
@@ -23,7 +23,7 @@ namespace KuyumSmart.Application.Products.Common;
 internal static class ProductPriceGuard
 {
     /// <summary>
-    /// The two lines this piece's price is judged against: its label, and what it cost the shop.
+    /// The two lines this piece's price is judged against: its label, and what it cost the tenant.
     /// </summary>
     /// <param name="pureGoldRate">
     /// The has gram rate the caller is sealed at, in <paramref name="costCtx"/>'s currency.
@@ -40,7 +40,7 @@ internal static class ProductPriceGuard
     /// that difference refused a seller who typed exactly what the screen said.</para>
     ///
     /// <para>A gram-based gold piece is costed at the caller's own sealed has rate. A fiş is sealed at
-    /// the market's has alış and never at the shop's own has fiyatı, so that rate is the reading the
+    /// the market's has alış and never at the tenant's own has fiyatı, so that rate is the reading the
     /// label itself was priced from (<c>GetMetalGramRateAsync</c> routes through the same call product
     /// pricing uses): the label and the floor under it cannot disagree, and asking the board again would
     /// only price one line off a second instant. Everything else — silver, a fixed-cost piece — needs
@@ -49,7 +49,7 @@ internal static class ProductPriceGuard
     public static PriceLines LinesFor(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx) =>
         PriceLines.ForProduct(MoneyCostOf(product, pureGoldRate, costCtx), product.ProfitMargin);
 
-    /// <summary>The shop's latitude for staff, or zero when it has never set one.</summary>
+    /// <summary>The tenant's latitude for staff, or zero when it has never set one.</summary>
     /// <remarks>
     /// Never read for an owner — <see cref="SalePolicy"/> binds them to the red line alone — so the
     /// question is asked here rather than at the call site, and an owner's sale costs no query at all.
@@ -66,7 +66,7 @@ internal static class ProductPriceGuard
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? 0m;
 
-    /// <summary>What the piece cost the shop, in <paramref name="costCtx"/>'s money.</summary>
+    /// <summary>What the piece cost the tenant, in <paramref name="costCtx"/>'s money.</summary>
     private static decimal? MoneyCostOf(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)
     {
         if (product is { PricingMode: PricingMode.GramBased, MetalType: MetalType.Gold })

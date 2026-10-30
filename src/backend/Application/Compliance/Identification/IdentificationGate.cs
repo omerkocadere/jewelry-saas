@@ -49,11 +49,11 @@ public sealed class IdentificationGate(
     /// card (it cannot reach the threshold without one). A wholesaler's or a workshop's never is (owner's decision,
     /// 12.10.2026).</summary>
     /// <remarks>Asked before a transaction's lira value is worked out: a payment in grams to a workshop must not need a
-    /// rate it has no use for. Never of a shop the platform turned MASAK off for
+    /// rate it has no use for. Never of a tenant the platform turned MASAK off for
     /// (<see cref="TenantSettings.ComplianceEnabled"/>).</remarks>
     public async Task<bool> AppliesToAsync(int? counterpartyId, CancellationToken cancellationToken)
     {
-        // The tenant filter narrows this to the session's own shop.
+        // The tenant filter narrows this to the session's own tenant.
         if (await context.TenantSettings.AnyAsync(s => !s.ComplianceEnabled, cancellationToken))
             return false;
 
@@ -73,7 +73,7 @@ public sealed class IdentificationGate(
         CancellationToken cancellationToken
     )
     {
-        var day = DateOnly.FromDateTime(request.OccurredAt.AtShop().DateTime);
+        var day = DateOnly.FromDateTime(request.OccurredAt.AtTenant().DateTime);
         var threshold = options.Value.ThresholdTry;
 
         if (!await AppliesToAsync(request.CounterpartyId, cancellationToken))
@@ -233,7 +233,7 @@ public sealed class IdentificationGate(
         CancellationToken cancellationToken
     )
     {
-        var from = day.AddDays(-options.Value.LinkedLookbackDays).AtShopMidnight();
+        var from = day.AddDays(-options.Value.LinkedLookbackDays).AtTenantMidnight();
 
         if (request.Source == IdentifiedSource.Fis)
             return await context

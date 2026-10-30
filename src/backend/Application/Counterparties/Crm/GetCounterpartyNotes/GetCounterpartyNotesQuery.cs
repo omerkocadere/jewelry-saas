@@ -45,7 +45,7 @@ internal sealed class GetCounterpartyNotesQueryHandler(IApplicationDbContext con
             .PageByAsync(request, cancellationToken);
 
         // Resolved after paging, against a user query that lifts the soft-delete filter: a note whose
-        // author has since left the shop still has to say who wrote it.
+        // author has since left the tenant still has to say who wrote it.
         var authors = await context.Users.ResolveAsync(page.Items.Select(n => n.CreatedBy), cancellationToken);
 
         return Result.Success(

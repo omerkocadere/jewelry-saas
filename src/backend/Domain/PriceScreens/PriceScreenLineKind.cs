@@ -12,7 +12,7 @@ namespace KuyumSmart.Domain.PriceScreens;
 /// </remarks>
 public enum PriceScreenLineKind
 {
-    /// <summary>Has altın — a gram of fine gold at the shop's own has milyem. See <see cref="TenantPureGoldRate"/>.</summary>
+    /// <summary>Has altın — a gram of fine gold at the tenant's own has milyem. See <see cref="TenantPureGoldRate"/>.</summary>
     PureGold,
 
     Cash,
@@ -33,7 +33,7 @@ public static class PriceScreenLines
     public const string PureGoldKey = "PURE:GOLD";
 
     /// <summary>
-    /// The karats a new screen shows, and the shop's own board: gram altın, 22 ayar and 14 ayar. Any other
+    /// The karats a new screen shows, and the tenant's own board: gram altın, 22 ayar and 14 ayar. Any other
     /// karat is one tick away on a screen's edit list, and priced at the counter whether a board shows it or not.
     /// </summary>
     public static readonly FrozenSet<Karat> DefaultGoldKarats = FrozenSet.Create(
@@ -48,7 +48,7 @@ public static class PriceScreenLines
     /// yeni.
     /// </summary>
     /// <remarks>
-    /// The counter still trades them: this is what a <i>board</i> is read for, not what a shop may take in.
+    /// The counter still trades them: this is what a <i>board</i> is read for, not what a tenant may take in.
     /// </remarks>
     public static readonly FrozenSet<string> CoinsOffTheBoard = FrozenSet.Create(
         StringComparer.Ordinal,

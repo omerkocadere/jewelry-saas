@@ -1,8 +1,8 @@
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>
-/// The payment note is picked from the shop's own list ("Hazır seçenekler"), never typed — one value, so the order list
-/// filters by it exactly. A note the order already holds stays though the list has since dropped or renamed it.
+/// The payment note is picked from the tenant's own list ("Hazır seçenekler"), never typed — one value, so the order
+/// list filters by it exactly. A note the order already holds stays though the list has since dropped or renamed it.
 /// </summary>
 internal static class PaymentNotes
 {

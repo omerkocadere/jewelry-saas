@@ -9,9 +9,9 @@ import { parseDay } from '@shared/utils/date-range';
  * every branch below decides what an admin is shown beside the "Ödeme Kaydet" button, and a spec pins
  * that without rendering the screen.
  *
- * <p><b>The amount is the admin's to say.</b> Every shop is on a price of its own, so nothing here
+ * <p><b>The amount is the admin's to say.</b> Every tenant is on a price of its own, so nothing here
  * computes what a period costs: the form takes the amount collected as typed, the server records it,
- * and a shop that pays nothing is a period at 0 — typed, like any other figure.</p>
+ * and a tenant that pays nothing is a period at 0 — typed, like any other figure.</p>
  *
  * <p><b>Why every reader asks whether the figure is one a payment can have.</b> The form's boxes
  * refuse a figure outside their bounds and leave it as typed. They used to move it to the bound
@@ -25,7 +25,7 @@ import { parseDay } from '@shared/utils/date-range';
 export const MIN_PERIOD_COUNT = 1;
 
 /**
- * The least a payment may be for. A period may be opened at nothing — a shop that pays nothing; a
+ * The least a payment may be for. A period may be opened at nothing — a tenant that pays nothing; a
  * supplementary payment is money added to a period already open, and nothing is not a payment.
  */
 export function leastAmountOf(isSupplementary: boolean): number {

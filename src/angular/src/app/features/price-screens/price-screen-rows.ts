@@ -47,7 +47,7 @@ export function groupRows<T extends Pick<PriceScreenRowDto, 'kind'>>(
 /**
  * How long a screen may hear nothing before it stops trusting its figures. The server sends a board
  * whenever one changes and a ping every 30 s otherwise, so two missed pings mean the line is cut —
- * and a price that stays up after the market has moved is one the shop may be held to.
+ * and a price that stays up after the market has moved is one the tenant may be held to.
  */
 export const STALE_AFTER_MS = 60_000;
 
@@ -67,7 +67,7 @@ export function isFeedSilent(rows: readonly Pick<PriceScreenRowDto, 'buy' | 'sel
   return rows.length > 0 && rows.every((row) => row.buy === null && row.sell === null);
 }
 
-/** "Since 23:55" the same shop day; "since Friday 23:55" once the day has turned — counted in Turkey. */
+/** "Since 23:55" the same tenant day; "since Friday 23:55" once the day has turned — counted in Turkey. */
 export function sinceFormat(at: Date, now: Date): 'HH:mm' | 'EEEE HH:mm' {
   return turkeyDay(at) === turkeyDay(now) ? 'HH:mm' : 'EEEE HH:mm';
 }

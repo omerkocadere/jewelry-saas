@@ -12,10 +12,11 @@ namespace KuyumSmart.Infrastructure.Tenancy;
 /// </remarks>
 internal sealed class DataScopeRunner(IServiceScopeFactory scopes) : IDataScopeRunner
 {
-    public Task InShopAsync(int shopId, Func<IServiceProvider, Task> work) => RunAsync(DataScope.Shop(shopId), work);
+    public Task InTenantAsync(int tenantId, Func<IServiceProvider, Task> work) =>
+        RunAsync(DataScope.Tenant(tenantId), work);
 
-    public Task<T> InShopAsync<T>(int shopId, Func<IServiceProvider, Task<T>> work) =>
-        RunAsync(DataScope.Shop(shopId), work);
+    public Task<T> InTenantAsync<T>(int tenantId, Func<IServiceProvider, Task<T>> work) =>
+        RunAsync(DataScope.Tenant(tenantId), work);
 
     public Task InPlatformAsync(Func<IServiceProvider, Task> work) => RunAsync(DataScope.Platform, work);
 

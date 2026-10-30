@@ -54,8 +54,8 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewCard_IsScreened_AndSavedEvenWhenHeld()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         var screening = FakeScreening.Holding();
         await using var db = fixture.CreateContext(user);
 
@@ -75,14 +75,14 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEmptyBoxOnACardWithNoNumber_IsNotAChangeOfWhoItIs()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         int cardId;
         await using (var seed = fixture.CreateContext(user))
         {
             var card = new Counterparty
             {
-                TenantId = shop,
+                TenantId = tenant,
                 FullName = "Ayşe Yılmaz",
                 Type = CounterpartyType.Individual,
                 Role = CounterpartyRole.Customer,
@@ -111,14 +111,14 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEditedCard_IsScreenedOnlyWhenItsNameOrNumbersChange()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         int cardId;
         await using (var seed = fixture.CreateContext(user))
         {
             var card = new Counterparty
             {
-                TenantId = shop,
+                TenantId = tenant,
                 FullName = "Ayşe Yılmaz",
                 Type = CounterpartyType.Individual,
                 Role = CounterpartyRole.Customer,

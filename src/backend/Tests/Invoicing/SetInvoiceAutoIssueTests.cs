@@ -31,10 +31,10 @@ public class SetInvoiceAutoIssueTests(SqlServerFixture fixture)
             new FixedTimeProvider(Now)
         );
 
-    /// <summary>A shop ready to invoice online in PayFlex's test environment, through <paramref name="account"/>.</summary>
-    private async Task<FakeCurrentUser> ShopInPayFlexTestAsync(PayFlexAccount account)
+    /// <summary>A tenant ready to invoice online in PayFlex's test environment, through <paramref name="account"/>.</summary>
+    private async Task<FakeCurrentUser> TenantInPayFlexTestAsync(PayFlexAccount account)
     {
-        var owner = FakeCurrentUser.AShop();
+        var owner = FakeCurrentUser.ATenant();
         var settings = Settings();
         settings.SetPayFlexAccount(
             account,
@@ -53,8 +53,8 @@ public class SetInvoiceAutoIssueTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnAccountWithNoInternetSalePrefix_CannotSwitchTheRunOn()
     {
-        // A shop that sells both ways, saved with the counter's prefix only.
-        var owner = await ShopInPayFlexTestAsync(Account() with { OnlineEArchivePrefix = null });
+        // A tenant that sells both ways, saved with the counter's prefix only.
+        var owner = await TenantInPayFlexTestAsync(Account() with { OnlineEArchivePrefix = null });
 
         await using var db = fixture.CreateContext(owner);
         var result = await Handler(db, owner).Handle(new SetInvoiceAutoIssueCommand(true), CancellationToken.None);
@@ -66,7 +66,7 @@ public class SetInvoiceAutoIssueTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnAccountWithTheInternetSalePrefix_SwitchesTheRunOn()
     {
-        var owner = await ShopInPayFlexTestAsync(Account());
+        var owner = await TenantInPayFlexTestAsync(Account());
 
         await using var db = fixture.CreateContext(owner);
         var result = await Handler(db, owner).Handle(new SetInvoiceAutoIssueCommand(true), CancellationToken.None);
@@ -75,11 +75,11 @@ public class SetInvoiceAutoIssueTests(SqlServerFixture fixture)
         Assert.True(result.Value.AutoIssueEnabled);
     }
 
-    /// <summary>A day chosen is the shop's: its orders are invoiced from that day's midnight in Istanbul.</summary>
+    /// <summary>A day chosen is the tenant's: its orders are invoiced from that day's midnight in Istanbul.</summary>
     [RequiresDockerFact]
-    public async Task AChosenDay_StartsTheRunFromTheShopsMidnight()
+    public async Task AChosenDay_StartsTheRunFromTheTenantsMidnight()
     {
-        var owner = await ShopInPayFlexTestAsync(Account());
+        var owner = await TenantInPayFlexTestAsync(Account());
 
         await using var db = fixture.CreateContext(owner);
         var result = await Handler(db, owner)
@@ -92,7 +92,7 @@ public class SetInvoiceAutoIssueTests(SqlServerFixture fixture)
     }
 }
 
-/// <summary>How far back the run may be started: today, or up to five of the shop's days before it — never ahead.</summary>
+/// <summary>How far back the run may be started: today, or up to five of the tenant's days before it — never ahead.</summary>
 public class SetInvoiceAutoIssueValidationTests
 {
     // 2026-10-01 15:00 in Istanbul.

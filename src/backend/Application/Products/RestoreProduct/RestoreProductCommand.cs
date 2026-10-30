@@ -29,7 +29,7 @@ internal sealed class RestoreProductCommandHandler(
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
-        // The id is the boundary: a shop finds its own piece through the tenant filter, the platform any shop's.
+        // The id is the boundary: a tenant finds its own piece through the tenant filter, the platform any tenant's.
         var product = await context
             .Products.WithinScope()
             .Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
@@ -68,9 +68,9 @@ internal sealed class RestoreProductCommandHandler(
             return Result.Failure(ProductErrors.StateChanged);
         }
 
-        // Invalidate the product's tenant cache directly using product.TenantId.
-        // CacheInvalidationBehaviour is NOT used here because it derives TenantId from
-        // the current user — which is null for SuperAdmin, causing invalidation to be skipped.
+        // Invalidate the product's tenant cache directly using product.TenantId. CacheInvalidationBehaviour is
+        // NOT used here because it prefixes the tags with the data scope's tenant, and a SuperAdmin restores
+        // in the platform scope, which names none, so the behaviour would skip the invalidation.
         await cacheService.RemoveByTagAsync(
             CacheTags.ForTenant(product.TenantId, CacheTags.TenantReport),
             cancellationToken

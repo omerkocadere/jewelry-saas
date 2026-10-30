@@ -15,7 +15,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// <summary>
 /// "Mükerrer olabilir": two new sales of one customer — the same phone and name — with a piece of the same product,
 /// placed within the owner's window of each other, either channel, shipped ones too. A cancelled or returned order, a
-/// resend, a repair and one the shop dismissed never take part.
+/// resend, a repair and one the tenant dismissed never take part.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderDuplicatesTests(SqlServerFixture fixture)
@@ -88,11 +88,11 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             Start.AddDays(day)
         );
 
-    /// <summary>A shop holding the given orders — and the owner's duplicate window, when one is set.</summary>
-    private async Task<FakeCurrentUser> ShopAsync(int? window, params TrackedOrder[] orders)
+    /// <summary>A tenant holding the given orders — and the owner's duplicate window, when one is set.</summary>
+    private async Task<FakeCurrentUser> TenantAsync(int? window, params TrackedOrder[] orders)
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         if (window is { } days)
         {
             var settings = OrderTrackingSettings.Start(Start);
@@ -101,15 +101,15 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         }
         db.TrackedOrders.AddRange(orders);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         GetTrackedOrdersQuery? query = null
     )
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
             query ?? new GetTrackedOrdersQuery(),
             CancellationToken.None
@@ -119,31 +119,31 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     }
 
     /// <summary>Each order's number with the numbers it may duplicate: "1:2 2:1" — "1: 2:" when none.</summary>
-    private async Task<string> DuplicatesAsync(FakeCurrentUser shop) =>
+    private async Task<string> DuplicatesAsync(FakeCurrentUser tenant) =>
         string.Join(
             ' ',
-            (await ListAsync(shop))
+            (await ListAsync(tenant))
                 .OrderBy(o => o.Number)
                 .Select(o => $"{o.Number}:{string.Join(',', o.Duplicates.Select(d => d.Number))}")
         );
 
     /// <summary>The numbers the "Mükerrerler" filter brings: "1,2" — "" for none.</summary>
-    private async Task<string> DuplicatesOnlyAsync(FakeCurrentUser shop) =>
+    private async Task<string> DuplicatesOnlyAsync(FakeCurrentUser tenant) =>
         string.Join(
             ',',
-            (await ListAsync(shop, new GetTrackedOrdersQuery { DuplicatesOnly = true })).Select(o => o.Number).Order()
+            (await ListAsync(tenant, new GetTrackedOrdersQuery { DuplicatesOnly = true })).Select(o => o.Number).Order()
         );
 
-    private async Task<int> IdOfAsync(FakeCurrentUser shop, int number)
+    private async Task<int> IdOfAsync(FakeCurrentUser tenant, int number)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         return await read.TrackedOrders.Where(o => o.Number == number).Select(o => o.Id).SingleAsync();
     }
 
-    private async Task DismissAsync(FakeCurrentUser shop, int number, bool dismissed)
+    private async Task DismissAsync(FakeCurrentUser tenant, int number, bool dismissed)
     {
-        var id = await IdOfAsync(shop, number);
-        await using var write = fixture.CreateContext(shop);
+        var id = await IdOfAsync(tenant, number);
+        await using var write = fixture.CreateContext(tenant);
         var result = await new DismissTrackedOrderDuplicateCommandHandler(write, new FixedTimeProvider(Now)).Handle(
             new DismissTrackedOrderDuplicateCommand(id, dismissed),
             CancellationToken.None
@@ -151,11 +151,11 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         Assert.True(result.IsSuccess);
     }
 
-    private async Task<TrackedOrderDetailDto> DetailAsync(FakeCurrentUser shop, int number)
+    private async Task<TrackedOrderDetailDto> DetailAsync(FakeCurrentUser tenant, int number)
     {
-        var id = await IdOfAsync(shop, number);
-        await using var read = fixture.CreateContext(shop);
-        var detail = await new GetTrackedOrderQueryHandler(read, shop, new FixedTimeProvider(Now)).Handle(
+        var id = await IdOfAsync(tenant, number);
+        await using var read = fixture.CreateContext(tenant);
+        var detail = await new GetTrackedOrderQueryHandler(read, tenant, new FixedTimeProvider(Now)).Handle(
             new GetTrackedOrderQuery(id),
             CancellationToken.None
         );
@@ -167,39 +167,39 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     public async Task TwoOrdersOfOneCustomerAndProduct_WithinTheWindow_AreDuplicates()
     {
         // A WhatsApp order and, three days on, the same piece bought again in the web shop; someone else's order beside.
-        var shop = await ShopAsync(
+        var tenant = await TenantAsync(
             null,
             Typed(1, day: 0),
             Web(2, day: 3),
             Typed(3, day: 1, customer: Ayse with { Name = "Fatma Demir", Phone = "+905330009988" })
         );
 
-        Assert.Equal("1:2 2:1 3:", await DuplicatesAsync(shop));
-        Assert.Equal("1,2", await DuplicatesOnlyAsync(shop));
+        Assert.Equal("1:2 2:1 3:", await DuplicatesAsync(tenant));
+        Assert.Equal("1,2", await DuplicatesOnlyAsync(tenant));
 
         // The drawer names the other order, its day and status beside its number.
-        var other = Assert.Single((await DetailAsync(shop, 1)).Order.Duplicates);
+        var other = Assert.Single((await DetailAsync(tenant, 1)).Order.Duplicates);
         Assert.Equal((2, TrackedOrderStatus.Open, Start.AddDays(3)), (other.Number, other.Status, other.OrderedAt));
     }
 
     [RequiresDockerFact]
     public async Task ShippedOrders_StillCount()
     {
-        // The first left the shop before the second came: a duplicate placed after the first shipped is still one.
+        // The first went out before the second came: a duplicate placed after the first shipped is still one.
         var shipped = Typed(1, day: 0);
         Assert.True(
             shipped.RecordShipment(new OrderShipment("DHL", "T-1", null, Start.AddDays(1), null), Start).IsSuccess
         );
-        var shop = await ShopAsync(null, shipped, Web(2, day: 3));
+        var tenant = await TenantAsync(null, shipped, Web(2, day: 3));
 
-        Assert.Equal("1:2 2:1", await DuplicatesAsync(shop));
-        Assert.Equal("1,2", await DuplicatesOnlyAsync(shop));
+        Assert.Equal("1:2 2:1", await DuplicatesAsync(tenant));
+        Assert.Equal("1,2", await DuplicatesOnlyAsync(tenant));
     }
 
     [RequiresDockerFact]
     public async Task OutsideTheWindow_OrAnotherProduct_OrAnotherPhone_IsNot()
     {
-        var shop = await ShopAsync(
+        var tenant = await TenantAsync(
             null,
             Typed(1, day: 0),
             // Eleven days on: past the default ten.
@@ -210,8 +210,8 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             Typed(4, day: 0, customer: Ayse with { Phone = "+905339998877" })
         );
 
-        Assert.Equal("1: 2: 3: 4:", await DuplicatesAsync(shop));
-        Assert.Equal("", await DuplicatesOnlyAsync(shop));
+        Assert.Equal("1: 2: 3: 4:", await DuplicatesAsync(tenant));
+        Assert.Equal("", await DuplicatesOnlyAsync(tenant));
     }
 
     [RequiresDockerFact]
@@ -226,33 +226,33 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             {
                 var cancelled = Typed(2, day: 3);
                 Assert.True(cancelled.Cancel(Start.AddDays(3), "Müşteri vazgeçti").IsSuccess);
-                return await ShopAsync(null, Typed(1, day: 0), cancelled);
+                return await TenantAsync(null, Typed(1, day: 0), cancelled);
             },
             ["returned"] = async () =>
             {
                 var returned = Typed(2, day: 3);
                 Assert.True(returned.RecordShipment(Returned(), Start.AddDays(3)).IsSuccess);
-                return await ShopAsync(null, Typed(1, day: 0), returned);
+                return await TenantAsync(null, Typed(1, day: 0), returned);
             },
             // Order 1 returned and sent again: neither the returned order nor its resend counts — 3 stands alone.
             ["resent"] = async () =>
             {
                 var returned = Typed(1, day: 0);
                 Assert.True(returned.RecordShipment(Returned(), Start.AddDays(2)).IsSuccess);
-                var shop = await ShopAsync(null, returned, Typed(3, day: 3));
-                await using var db = fixture.CreateContext(shop);
+                var tenant = await TenantAsync(null, returned, Typed(3, day: 3));
+                await using var db = fixture.CreateContext(tenant);
                 var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
                 db.TrackedOrders.Add(TrackedOrder.ResendOf(source, 2, 1, Start.AddDays(3)).Value);
                 await db.SaveChangesAsync();
-                return shop;
+                return tenant;
             },
             // Order 1 delivered and back for a repair: the repair is a deliberate copy, never a duplicate of it.
             ["repaired"] = async () =>
             {
                 var delivered = Typed(1, day: 0);
                 Assert.True(delivered.RecordShipment(Delivered(), Start.AddDays(2)).IsSuccess);
-                var shop = await ShopAsync(null, delivered);
-                await using var db = fixture.CreateContext(shop);
+                var tenant = await TenantAsync(null, delivered);
+                await using var db = fixture.CreateContext(tenant);
                 var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
                 var repair = TrackedOrder.Enter(
                     2,
@@ -269,21 +269,21 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
                 );
                 db.TrackedOrders.Add(repair.Value);
                 await db.SaveChangesAsync();
-                return shop;
+                return tenant;
             },
             ["dismissed"] = async () =>
             {
                 var dismissed = Typed(2, day: 3);
                 dismissed.DismissDuplicate(true, Start.AddDays(4));
-                return await ShopAsync(null, Typed(1, day: 0), dismissed);
+                return await TenantAsync(null, Typed(1, day: 0), dismissed);
             },
         };
 
         var found = new Dictionary<string, string>();
         foreach (var (name, arrange) in cases)
         {
-            var shop = await arrange();
-            found[name] = $"{await DuplicatesAsync(shop)} | {await DuplicatesOnlyAsync(shop)}";
+            var tenant = await arrange();
+            found[name] = $"{await DuplicatesAsync(tenant)} | {await DuplicatesOnlyAsync(tenant)}";
         }
 
         Assert.Equal(
@@ -302,17 +302,17 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ADismissal_IsUndone()
     {
-        var shop = await ShopAsync(null, Typed(1, day: 0), Web(2, day: 3));
+        var tenant = await TenantAsync(null, Typed(1, day: 0), Web(2, day: 3));
 
-        await DismissAsync(shop, 2, dismissed: true);
+        await DismissAsync(tenant, 2, dismissed: true);
         // Said twice, it is one step: nothing changed the second time.
-        await DismissAsync(shop, 2, dismissed: true);
-        Assert.Equal("1: 2:", await DuplicatesAsync(shop));
-        Assert.Equal(Now, (await DetailAsync(shop, 2)).DuplicateDismissedAt);
+        await DismissAsync(tenant, 2, dismissed: true);
+        Assert.Equal("1: 2:", await DuplicatesAsync(tenant));
+        Assert.Equal(Now, (await DetailAsync(tenant, 2)).DuplicateDismissedAt);
 
-        await DismissAsync(shop, 2, dismissed: false);
-        Assert.Equal("1:2 2:1", await DuplicatesAsync(shop));
-        var detail = await DetailAsync(shop, 2);
+        await DismissAsync(tenant, 2, dismissed: false);
+        Assert.Equal("1:2 2:1", await DuplicatesAsync(tenant));
+        var detail = await DetailAsync(tenant, 2);
         Assert.Null(detail.DuplicateDismissedAt);
         Assert.Equal(
             [TrackedOrderEventKind.DuplicateDismissed, TrackedOrderEventKind.DuplicateRestored],
@@ -328,9 +328,9 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheCustomersPage_FlagsACustomerWithDuplicates()
     {
-        var shop = await CustomersShopAsync();
+        var tenant = await CustomersTenantAsync();
 
-        var page = await CustomersAsync(shop, new GetOrderCustomersQuery());
+        var page = await CustomersAsync(tenant, new GetOrderCustomersQuery());
 
         Assert.Equal(
             [("Ayşe Yılmaz", true), ("Fatma Demir", false), ("Hande Şen", true), ("Zeynep Kaya", true)],
@@ -340,14 +340,14 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
 
     /// <summary>
     /// The customers page's "Mükerrerler": only the customers it flags, narrowed before the page is cut — the count and
-    /// the pages are the flagged customers', not the shop's.
+    /// the pages are the flagged customers', not the tenant's.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheCustomersPage_DuplicatesOnly_ShowsTheFlaggedCustomers_CountedAndPaged()
     {
-        var shop = await CustomersShopAsync();
+        var tenant = await CustomersTenantAsync();
 
-        var all = await CustomersAsync(shop, new GetOrderCustomersQuery { DuplicatesOnly = true });
+        var all = await CustomersAsync(tenant, new GetOrderCustomersQuery { DuplicatesOnly = true });
         Assert.Equal(["Ayşe Yılmaz", "Hande Şen", "Zeynep Kaya"], all.Items.Select(c => c.Name).Order());
         Assert.All(all.Items, c => Assert.True(c.HasDuplicates));
         Assert.Equal(3, all.TotalCount);
@@ -358,18 +358,18 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             OrderBy = "name asc",
             PageSize = 2,
         };
-        var first = await CustomersAsync(shop, byName);
-        var second = await CustomersAsync(shop, byName with { PageNumber = 2 });
+        var first = await CustomersAsync(tenant, byName);
+        var second = await CustomersAsync(tenant, byName with { PageNumber = 2 });
         Assert.Equal((3, 2), (first.TotalCount, first.TotalPages));
         Assert.Equal(["Ayşe Yılmaz", "Hande Şen", "Zeynep Kaya"], first.Items.Concat(second.Items).Select(c => c.Name));
     }
 
     private async Task<PaginatedList<OrderCustomerDto>> CustomersAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         GetOrderCustomersQuery query
     )
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = await new GetOrderCustomersQueryHandler(read).Handle(query, CancellationToken.None);
         Assert.True(page.IsSuccess);
         return page.Value;
@@ -380,7 +380,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     /// no WhatsApp order; Hande's two WhatsApp orders are, with no web order beside them; Fatma has one order and nothing
     /// to compare it with.
     /// </summary>
-    private async Task<FakeCurrentUser> CustomersShopAsync()
+    private async Task<FakeCurrentUser> CustomersTenantAsync()
     {
         var zeynep = Ayse with { Name = "Zeynep Kaya", Phone = "+905350001111" };
         var fatma = Ayse with { Name = "Fatma Demir", Phone = "+905330009988" };
@@ -388,8 +388,8 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         var ayseOrder = Typed(1, day: 0);
         var fatmaOrder = Typed(4, day: 0, customer: fatma);
         TrackedOrder[] handeOrders = [Typed(6, day: 0, customer: hande), Typed(7, day: 5, customer: hande)];
-        var shop = FakeCurrentUser.AShop();
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenant))
         {
             var ayseRecord = WhatsAppCustomer.Create(Ayse.Name, Ayse.Phone);
             var fatmaRecord = WhatsAppCustomer.Create(fatma.Name, fatma.Phone);
@@ -414,14 +414,14 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             db.TrackedOrders.AddRange(handeOrders);
             await db.SaveChangesAsync();
         }
-        return shop;
+        return tenant;
     }
 
     /// <summary>The sheet the list's "Mükerrerler" filter exports holds only the orders the list shows.</summary>
     [RequiresDockerFact]
     public async Task TheExport_FollowsTheDuplicatesFilter()
     {
-        var shop = await ShopAsync(
+        var tenant = await TenantAsync(
             null,
             Typed(1, day: 0),
             Web(2, day: 3),
@@ -429,7 +429,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         );
         var sheet = new SheetRows();
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var exported = await new ExportTrackedOrdersQueryHandler(
             read,
             new FakeLocalizer(),
@@ -463,7 +463,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
     public async Task TheDuplicatesFilter_ReadsEachFlaggedOrderOnce_AndPagesWithTheOtherFilters()
     {
         // Three orders of one purchase, a fourth of someone else's.
-        var shop = await ShopAsync(
+        var tenant = await TenantAsync(
             null,
             Typed(1, day: 0),
             Web(2, day: 2),
@@ -471,11 +471,11 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             Typed(4, day: 1, customer: Ayse with { Name = "Fatma Demir", Phone = "+905330009988" })
         );
 
-        await using (var read = fixture.CreateContext(shop))
+        await using (var read = fixture.CreateContext(tenant))
         {
             var flagged = await OrderDuplicates.FlaggedIdsAsync(read, 10, CancellationToken.None);
             Assert.Equal(
-                [await IdOfAsync(shop, 1), await IdOfAsync(shop, 2), await IdOfAsync(shop, 3)],
+                [await IdOfAsync(tenant, 1), await IdOfAsync(tenant, 2), await IdOfAsync(tenant, 3)],
                 flagged.Order()
             );
         }
@@ -486,17 +486,17 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             Channel = OrderChannel.WhatsApp,
             PageSize = 1,
         };
-        Assert.Equal([3], (await ListAsync(shop, typedOnly)).Select(o => o.Number));
-        Assert.Equal([1], (await ListAsync(shop, typedOnly with { PageNumber = 2 })).Select(o => o.Number));
+        Assert.Equal([3], (await ListAsync(tenant, typedOnly)).Select(o => o.Number));
+        Assert.Equal([1], (await ListAsync(tenant, typedOnly with { PageNumber = 2 })).Select(o => o.Number));
     }
 
     [RequiresDockerFact]
     public async Task TheOwnersWindow_IsUsed()
     {
-        var shop = await ShopAsync(2, Typed(1, day: 0), Web(2, day: 3), Typed(3, day: 5));
+        var tenant = await TenantAsync(2, Typed(1, day: 0), Web(2, day: 3), Typed(3, day: 5));
 
         // Two days: 1 and 2 are three apart, 2 and 3 two.
-        Assert.Equal("1: 2:3 3:2", await DuplicatesAsync(shop));
-        Assert.Equal("2,3", await DuplicatesOnlyAsync(shop));
+        Assert.Equal("1: 2:3 3:2", await DuplicatesAsync(tenant));
+        Assert.Equal("2,3", await DuplicatesOnlyAsync(tenant));
     }
 }

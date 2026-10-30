@@ -23,7 +23,7 @@ public sealed class UpdateTrackedOrderCommandValidator : AbstractValidator<Updat
             .LessThanOrEqualTo(_ => timeProvider.GetUtcNow().AddMinutes(10))
             .Must(
                 (_, placed, validation) =>
-                    !(HeldDaysOf(validation)?.FirstParcelDay is { } left && placed!.Value.ShopDay() > left)
+                    !(HeldDaysOf(validation)?.FirstParcelDay is { } left && placed!.Value.TenantDay() > left)
             )
             .WithMessage(localizer["Validation.OrderTracking.OrderedAt.AfterParcel"])
             .WithName(localizer["PropertyName.OrderedAt"])
@@ -31,8 +31,9 @@ public sealed class UpdateTrackedOrderCommandValidator : AbstractValidator<Updat
 
         // The day not to ship before is no earlier than the order — the one the form sets, or the one it holds.
         RuleFor(x => x.SpecialShipDate)
-            .Must((form, day, validation) =>
-                !((form.OrderedAt?.ShopDay() ?? HeldDaysOf(validation)?.Ordered) is { } placed && day < placed)
+            .Must(
+                (form, day, validation) =>
+                    !((form.OrderedAt?.TenantDay() ?? HeldDaysOf(validation)?.Ordered) is { } placed && day < placed)
             )
             .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
             .WithName(localizer["PropertyName.SpecialShipDate"])
@@ -56,7 +57,7 @@ public sealed class UpdateTrackedOrderCommandValidator : AbstractValidator<Updat
         context.RootContextData.TryGetValue(HeldDaysKey, out var days) ? (HeldDays)days : null;
 
     /// <summary>
-    /// Reads what the order holds first: its customer, so a field the shop left as it is passes as it stands
+    /// Reads what the order holds first: its customer, so a field the tenant left as it is passes as it stands
     /// (<see cref="TrackedOrderFormRules"/>), and its days, which a new order day must not pass. An order not found holds
     /// nothing: the handler answers it.
     /// </summary>
@@ -83,8 +84,8 @@ public sealed class UpdateTrackedOrderCommandValidator : AbstractValidator<Updat
             TrackedOrderFormRules.HoldCustomer(context, held.Customer);
             DateTimeOffset?[] parcel = [held.ShippedAt, held.DeliveredAt, held.ReturnedAt];
             context.RootContextData[HeldDaysKey] = new HeldDays(
-                held.OrderedAt.ShopDay(),
-                parcel.Where(at => at is not null).Select(at => (DateOnly?)at!.Value.ShopDay()).Min()
+                held.OrderedAt.TenantDay(),
+                parcel.Where(at => at is not null).Select(at => (DateOnly?)at!.Value.TenantDay()).Min()
             );
         }
         return await base.ValidateAsync(context, cancellation);

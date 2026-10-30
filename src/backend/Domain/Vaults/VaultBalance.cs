@@ -16,7 +16,7 @@ namespace KuyumSmart.Domain.Vaults;
 /// of the two movements.</para>
 ///
 /// <para><b>A drawer cannot hold less than nothing.</b> That is the invariant a current account does
-/// not have — a customer may owe the shop or the shop the customer, but a çeyrek that is not there
+/// not have — a customer may owe the tenant or the tenant the customer, but a çeyrek that is not there
 /// cannot be handed over. <see cref="TryApply"/> is where it is enforced.</para>
 /// </remarks>
 public sealed class VaultBalance : BaseAuditableEntity<int>, ITenantEntity

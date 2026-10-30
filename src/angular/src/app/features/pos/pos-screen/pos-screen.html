@@ -29,7 +29,7 @@
         />
         <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
            so an ungated trigger would offer to open a drawer while the list is still loading, or on
-           a shop that has none — a panel whose only possible answer is "kasa boş". -->
+           a tenant that has none — a panel whose only possible answer is "kasa boş". -->
         @if (gate() === 'ready') {
           <app-vault-contents-drawer [vault]="activeVault()" />
         }
@@ -79,7 +79,7 @@
       }
 
       @default {
-        <!-- Which drawer everything moves through. Hidden entirely on a single-drawer shop — a select
+        <!-- Which drawer everything moves through. Hidden entirely on a single-drawer tenant — a select
            with one option is a control that asks a question with one answer. Looking *inside* that
            drawer is a page action and lives in the header; it belongs to neither basket. -->
         @if (vaults().length > 1) {
@@ -766,7 +766,7 @@
   @if (renewal.offer(); as offer) {
     <!-- Two full-width buttons, one above the other: each carries its own figure, and
          "Eski fiyat ₺21.233,14 kalsın" does not fit half of 375 px. The new price is the filled
-         one — it is the shop's own on the lock the fiş will be sealed on — and keeping the old one
+         one — it is the tenant's own on the lock the fiş will be sealed on — and keeping the old one
          is a choice the seller makes on purpose. Nothing in the basket has moved yet: either tap
          is what writes. -->
     <div class="flex flex-col gap-2">

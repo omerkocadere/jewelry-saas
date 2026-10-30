@@ -1,9 +1,9 @@
 namespace KuyumSmart.Application.Tenants.Logo;
 
-/// <summary>Set or replace the shop's logo — the one its price screens draw in their header.</summary>
+/// <summary>Set or replace the tenant's logo — the one its price screens draw in their header.</summary>
 /// <remarks>
 /// The new logo is stored before the tenant row points at it, and the old one is deleted only after
-/// the row has moved: a failure at any step leaves the shop with a working logo, never a broken link.
+/// the row has moved: a failure at any step leaves the tenant with a working logo, never a broken link.
 /// </remarks>
 public sealed record UploadTenantLogoCommand(Stream Content) : ICommand<string>, ITenantScoped, ICacheInvalidating
 {

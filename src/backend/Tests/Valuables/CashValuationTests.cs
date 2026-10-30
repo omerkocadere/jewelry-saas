@@ -10,13 +10,13 @@ namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
 /// A foreign note priced through the counter's engine: the side of the market it trades on, the
-/// shop's own spread on top, and only ever the requesting shop's spread.
+/// tenant's own spread on top, and only ever the requesting tenant's spread.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class CashValuationTests(SqlServerFixture fixture)
 {
     private const int Us = 1;
-    private const int TheOtherShop = 2;
+    private const int TheOtherTenant = 2;
     private const decimal Bid = 41.10m;
     private const decimal Ask = 41.30m;
 
@@ -30,7 +30,7 @@ public class CashValuationTests(SqlServerFixture fixture)
     };
 
     [RequiresDockerFact]
-    public async Task ADollarIsTakenInAtTheBid_AndHandedOutAtTheAsk_EachWithTheShopsMargin()
+    public async Task ADollarIsTakenInAtTheBid_AndHandedOutAtTheAsk_EachWithTheTenantsMargin()
     {
         await SeedAsync();
 
@@ -39,16 +39,16 @@ public class CashValuationTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task EachShopQuotesItsOwnSpread_AndNoOneElses()
+    public async Task EachTenantQuotesItsOwnSpread_AndNoOneElses()
     {
         await SeedAsync();
 
-        Assert.Equal(40.10m, await DollarInLiraAsync(FakeCurrentUser.OnTenant(TheOtherShop), ValuationSide.Buy));
-        Assert.Equal(42.30m, await DollarInLiraAsync(FakeCurrentUser.OnTenant(TheOtherShop), ValuationSide.Sell));
+        Assert.Equal(40.10m, await DollarInLiraAsync(FakeCurrentUser.OnTenant(TheOtherTenant), ValuationSide.Buy));
+        Assert.Equal(42.30m, await DollarInLiraAsync(FakeCurrentUser.OnTenant(TheOtherTenant), ValuationSide.Sell));
     }
 
     /// <summary>
-    /// The spread is the shop's trade against lira. A dollar priced in euros is a conversion, and a
+    /// The spread is the tenant's trade against lira. A dollar priced in euros is a conversion, and a
     /// conversion stays at the ask on both sides as it always did.
     /// </summary>
     [RequiresDockerFact]
@@ -92,7 +92,7 @@ public class CashValuationTests(SqlServerFixture fixture)
 
         await db
             .TenantCurrencyRates.IgnoreQueryFilters()
-            .Where(rate => rate.TenantId == Us || rate.TenantId == TheOtherShop)
+            .Where(rate => rate.TenantId == Us || rate.TenantId == TheOtherTenant)
             .ExecuteDeleteAsync(CancellationToken.None);
 
         db.TenantCurrencyRates.AddRange(
@@ -105,7 +105,7 @@ public class CashValuationTests(SqlServerFixture fixture)
             },
             new TenantCurrencyRate
             {
-                TenantId = TheOtherShop,
+                TenantId = TheOtherTenant,
                 Currency = SettlementUnit.USD,
                 BuyMargin = 1.00m,
                 SellMargin = 1.00m,

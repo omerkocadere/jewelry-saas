@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// "An order on the panel changed", said to the shop's open pages by the save itself (<see cref="OrderChangeInterceptor"/>):
+/// "An order on the panel changed", said to the tenant's open pages by the save itself (<see cref="OrderChangeInterceptor"/>):
 /// whatever command or job changed an order or one of its pieces, calls or history steps — and only when something did.
 /// A new order is not a change: it rings as an arrival.
 /// </summary>
@@ -45,9 +45,9 @@ public class OrderChangesTests(SqlServerFixture fixture)
             )
             .Value;
 
-    private async Task<int> SeededAsync(FakeCurrentUser shop)
+    private async Task<int> SeededAsync(FakeCurrentUser tenant)
     {
-        await using var db = fixture.CreateContext(shop);
+        await using var db = fixture.CreateContext(tenant);
         var order = Typed(1);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
@@ -55,13 +55,13 @@ public class OrderChangesTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AChangedOrder_IsSaidToItsShop()
+    public async Task AChangedOrder_IsSaidToItsTenant()
     {
-        var shop = FakeCurrentUser.AShop();
-        var id = await SeededAsync(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
         var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             order.DismissDuplicate(true, Now);
@@ -69,7 +69,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         }
 
         var published = Assert.Single(bus.Published);
-        Assert.Equal(shop.TenantId, published.TenantId);
+        Assert.Equal(tenant.TenantId, published.TenantId);
         Assert.Equal([id], published.Change.OrderIds);
     }
 
@@ -77,10 +77,10 @@ public class OrderChangesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APieceMovedToAStage_SaysItsOrderChanged()
     {
-        var shop = FakeCurrentUser.AShop();
-        var id = await SeededAsync(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
         int stageId;
-        await using (var seed = fixture.CreateContext(shop))
+        await using (var seed = fixture.CreateContext(tenant))
         {
             var stage = ProductionStage.Create("Döküm", 1, isReadyToShip: false, isActive: true);
             seed.ProductionStages.Add(stage);
@@ -89,7 +89,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         }
         var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             Assert.True(order.SetLineStage(order.Lines.Single().Id, stageId, "Döküm", Now).IsSuccess);
@@ -104,9 +104,9 @@ public class OrderChangesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APiecesChoicesAlone_SayItsOrderChanged()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
         int id;
-        await using (var seed = fixture.CreateContext(shop))
+        await using (var seed = fixture.CreateContext(tenant))
         {
             var order = TrackedOrder.Import(1, Web(lengthFiledAs: LineField.Ignored), Now);
             seed.TrackedOrders.Add(order);
@@ -115,7 +115,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         }
         var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             Assert.True(order.ApplyChannel(Web(lengthFiledAs: LineField.Size), Now));
@@ -160,10 +160,10 @@ public class OrderChangesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewOrder_IsNoChange()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
         var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             db.TrackedOrders.Add(Typed(1));
             await db.SaveChangesAsync();
@@ -175,11 +175,11 @@ public class OrderChangesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASaveThatChangesNothing_SaysNothing()
     {
-        var shop = FakeCurrentUser.AShop();
-        var id = await SeededAsync(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
         var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(shop, new OrderChangeInterceptor(bus)))
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             order.DismissDuplicate(false, Now);

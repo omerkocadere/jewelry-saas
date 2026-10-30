@@ -6,9 +6,9 @@ namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 /// <summary>
 /// "Güncelle" on an order of either channel: the customer changed their mind — the address, the payment, a letter. On a
 /// WhatsApp order the panel owns all of it, and the customer's record follows. On a web order it sets right what the web
-/// shop sent — the customer, address, pieces and total — and a save that changes any of it marks the order "Güncellendi",
-/// so the next sync leaves it (<see cref="TrackedOrder.Edit"/>). What the shop decides about an order, without opening
-/// the form, is <c>UpdateTrackedOrderTermsCommand</c>'s.
+/// tenant sent — the customer, address, pieces and total — and a save that changes any of it marks the order "Güncellendi",
+/// so the next sync leaves it (<see cref="TrackedOrder.Edit"/>). What the tenant decides about an order, without
+/// opening the form, is <c>UpdateTrackedOrderTermsCommand</c>'s.
 /// </summary>
 public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrackedOrderForm
 {
@@ -33,8 +33,8 @@ public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrack
     public IReadOnlyList<TrackedOrderLineRequest> Lines { get; init; } = [];
 
     /// <summary>
-    /// A web order's total as the shop sets it right — the web shop's figure, never its pieces summed. None keeps it. A
-    /// WhatsApp order's total is its pieces and shipping, so the form sends none.
+    /// A web order's total as the tenant sets it right — the web shop's figure, never its pieces summed. None keeps it.
+    /// A WhatsApp order's total is its pieces and shipping, so the form sends none.
     /// </summary>
     public decimal? Total { get; init; }
 
@@ -89,7 +89,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var customer = TrackedOrderFormRules.CustomerOf(request, order.Recipient());
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
-        // A web order's customer is the web shop's: set right on this order alone, never a record of the shop's own.
+        // A web order's customer is the web shop's: set right on this order alone, never a record of the tenant's own.
         var record = order is { IsManual: true, CustomerId: { } customerId }
             ? await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken)
             : null;
@@ -100,7 +100,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                 .Where(o => o.Id != order.Id)
                 .ToListAsync(cancellationToken);
 
-        // Another key, with other orders to the customer, is the shop's to say.
+        // Another key, with other orders to the customer, is the tenant's to say.
         if (key != savedKey && others.Count > 0 && request.CustomerChange is null)
             return Result.Failure(OrderTrackingErrors.CustomerChangeUnstated);
 
@@ -149,7 +149,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
 
     /// <summary>
     /// The edited order's customer record, after the edit: set right with all their orders, joined to the customer the
-    /// shop already has under the new key, or left for another customer — the order's address offered to whichever.
+    /// tenant already has under the new key, or left for another customer — the order's address offered to whichever.
     /// Refused only by a merge whose two notes do not fit together.
     /// </summary>
     private async Task<Result> LinkCustomerAsync(
@@ -197,7 +197,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             return Result.Success();
         }
 
-        // The customer set right — asked, or with nothing else to move. A customer the shop already has under the new
+        // The customer set right — asked, or with nothing else to move. A customer the tenant already has under the new
         // key takes them in: one person, one record.
         var existing = await context.WhatsAppCustomers.FirstOrDefaultAsync(
             c => c.Key == order.CustomerKey && c.Id != record.Id,

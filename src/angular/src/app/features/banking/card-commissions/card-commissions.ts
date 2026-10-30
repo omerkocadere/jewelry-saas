@@ -81,19 +81,19 @@ function unclaimedRuns(taken: readonly number[]): number[] {
 }
 
 /**
- * What each of the shop's POS terminals charges, per instalment run.
+ * What each of the tenant's POS terminals charges, per instalment run.
  *
  * <p><b>Why this screen exists.</b> The rate was typed by hand into every card line, so two sellers
  * could book the same bank and the same run at different percentages and the day's commission figure
  * was only ever as good as the typing. Set here once, the tender dialog fills it in — and the sheet
  * doubles as the list of runs that bank actually sells, replacing a hard-coded `[1,2,3,6,9,12]` that
- * both offered runs the shop could not honour and hid the ones it could.</p>
+ * both offered runs the tenant could not honour and hid the ones it could.</p>
  *
  * <p><b>Only the rate is a setting.</b> Who bears the commission stays a per-sale question, decided
  * at the counter — `CommissionBearer`'s own docblock is emphatic that it is a negotiation and not a
- * shop policy, and nothing here is allowed to answer it in advance.</p>
+ * tenant policy, and nothing here is allowed to answer it in advance.</p>
  *
- * <p><b>One form, saved at once</b>, on `ValuationSettings`' reasoning: a shop comparing 3 taksit
+ * <p><b>One form, saved at once</b>, on `ValuationSettings`' reasoning: a tenant comparing 3 taksit
  * against 6 before deciding what to offer is editing one thing, and landing half of it leaves the
  * counter quoting a spread nobody chose. Every terminal's rows are one Signal Form
  * ({@link commissionForm}), so a refusal — the form's own or the server's — is said under the box it
@@ -146,7 +146,7 @@ export class CardCommissions {
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
-  /** A shop with no terminals has nothing to configure — it needs an account first, not a rate. */
+  /** A tenant with no terminals has nothing to configure — it needs an account first, not a rate. */
   protected readonly hasAccounts = computed(() => this.saved().length > 0);
 
   /**

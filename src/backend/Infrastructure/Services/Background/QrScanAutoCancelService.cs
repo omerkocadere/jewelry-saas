@@ -18,7 +18,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// (<see cref="IDataScopeRunner"/>) because <c>DbContext</c> is registered as Scoped and cannot be resolved from a
 /// singleton.
 /// <para>
-/// Every shop's scans are read by saying so (<c>AcrossShops()</c>), which the platform scope allows.
+/// Every tenant's scans are read by saying so (<c>AcrossTenants()</c>), which the platform scope allows.
 /// </para>
 /// <para>
 /// Failures are caught and logged per sweep so a transient DB hiccup never tears down the host.
@@ -88,9 +88,9 @@ public sealed class QrScanAutoCancelService : BackgroundService
         // InventoryStock.Created is DateTimeOffset (BaseAuditableEntity), so compare in UTC.
         var cutoff = DateTimeOffset.UtcNow - StaleThreshold;
 
-        // Every shop's scans, by name. InventoryStock is not soft-deletable, so there is no other filter to keep.
+        // Every tenant's scans, by name. InventoryStock is not soft-deletable, so there is no other filter to keep.
         var staleScans = await dbContext
-            .InventoryStocks.AcrossShops()
+            .InventoryStocks.AcrossTenants()
             .Where(s =>
                 s.ScanType == InventoryScanType.QrCode && s.Status == InventoryStockStatus.Open && s.Created < cutoff
             )

@@ -104,7 +104,7 @@ export function boardQuestion(
 }
 
 export interface PriceBoardParams {
-  /** Which way the metal moves: the shop sells what it gives and buys what it takes. */
+  /** Which way the metal moves: the tenant sells what it gives and buys what it takes. */
   readonly side: Signal<ValuationSide>;
   readonly quoteIn: Signal<DisplayCurrency>;
   /**

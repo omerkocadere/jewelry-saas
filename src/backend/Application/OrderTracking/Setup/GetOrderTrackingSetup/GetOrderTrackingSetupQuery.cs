@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 
 /// <summary>
 /// What the panel's forms and its settings screen choose from: kinds with their groups, the production stages, the
-/// variant mappings, the shop's ready-made choices, and where the web-shop sync stands.
+/// variant mappings, the tenant's ready-made choices, and where the web-shop sync stands.
 /// </summary>
 public sealed record GetOrderTrackingSetupQuery : IQuery<OrderTrackingSetupDto>, ITenantScoped;
 
@@ -37,7 +37,8 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             .ToListAsync(cancellationToken);
         var stages = await context
             .ProductionStages.AsNoTracking()
-            // Alphabetical, as the database's Turkish collation sorts — the shop has no order of its own to give them.
+            // Alphabetical, as the database's Turkish collation sorts — the tenant has no order of its own to give
+            // them.
             .OrderBy(s => s.Name)
             .ThenBy(s => s.Id)
             .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.IsReadyToShip, s.IsActive))
@@ -87,7 +88,7 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             ],
             new OrderTrackingStatusDto(
                 connected,
-                DateOnly.FromDateTime(importFrom.AtShop().DateTime),
+                DateOnly.FromDateTime(importFrom.AtTenant().DateTime),
                 settings?.OrdersCheckedUntil,
                 settings?.CatalogSyncedAt,
                 settings?.ConnectionRefusedAt
@@ -97,9 +98,9 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
                 settings?.PaymentNoteChoices ?? [],
                 settings?.OrderNoteChoices ?? [],
                 // Before the first sync there is no row: the lists a new row starts with.
-                settings?.CancelReasonChoices ?? [.. OrderTrackingSettings.DefaultCancelReasons],
-                settings?.DuplicateWindowDays
-                    ?? OrderTrackingSettings.DefaultDuplicateWindowDays
+                settings?.CancelReasonChoices
+                    ?? [.. OrderTrackingSettings.DefaultCancelReasons],
+                settings?.DuplicateWindowDays ?? OrderTrackingSettings.DefaultDuplicateWindowDays
             ),
             TrackedOrder.SystemCancelReasons
         );

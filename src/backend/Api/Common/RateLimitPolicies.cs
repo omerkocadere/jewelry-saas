@@ -29,12 +29,12 @@ public static class RateLimitPolicies
     /// <summary>A TV opening a pairing code — anonymous, per client network.</summary>
     public const string PriceScreenCode = "price-screen-code";
 
-    /// <summary>A shop admin typing a TV's code, per user — guessing another shop's waiting code.</summary>
+    /// <summary>A tenant admin typing a TV's code, per user — guessing another tenant's waiting code.</summary>
     public const string PriceScreenClaim = "price-screen-claim";
 
-    /// <summary>A shop admin saving an integration's credentials (ikas), per tenant.</summary>
+    /// <summary>A tenant admin saving an integration's credentials (ikas), per tenant.</summary>
     public const string IntegrationCredentials = "integration-credentials";
 
-    /// <summary>A platform admin saving a shop's third-party credentials (its PayFlex account), per user.</summary>
+    /// <summary>A platform admin saving a tenant's third-party credentials (its PayFlex account), per user.</summary>
     public const string PlatformCredentials = "platform-credentials";
 }

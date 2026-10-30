@@ -132,8 +132,8 @@ function filterParams(
 export class InvoicingService {
   private readonly http = inject(HttpClient);
   /**
-   * A fiş's and an online order's, newest first, one for each sale, in the shop's current invoicing mode.
-   * @summary List the invoices the shop issued
+   * A fiş's and an online order's, newest first, one for each sale, in the tenant's current invoicing mode.
+   * @summary List the invoices the tenant issued
    */
   getInvoices<TData = PaginatedListOfInvoiceListItemDto>(
     params?: GetInvoicesParams,
@@ -176,8 +176,8 @@ export class InvoicingService {
     });
   }
   /**
-   * A shop that never saved any reads the defaults: the demo, nothing set.
-   * @summary Get the shop's invoicing settings
+   * A tenant that never saved any reads the defaults: the demo, nothing set.
+   * @summary Get the tenant's invoicing settings
    */
   getInvoicingSettings<TData = InvoicingSettingsDto>(
     options?: HttpClientBodyOptions,

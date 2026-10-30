@@ -45,7 +45,7 @@ export interface OrderInvoiceMove {
  * same bands, the money straight after the lines it adds up.</p>
  *
  * <p>An empty invoice list is stated, not left blank — and stated honestly: it means ikas has no
- * invoice on record, not that none was cut. A shop whose accountant invoices elsewhere sees every
+ * invoice on record, not that none was cut. A tenant whose accountant invoices elsewhere sees every
  * order that way until the invoice is written back to ikas.</p>
  *
  * <p><b>The invoice from KuyumSmart comes right after the summary</b> — the question the screen is

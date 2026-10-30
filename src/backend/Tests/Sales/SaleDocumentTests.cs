@@ -83,7 +83,7 @@ public class SaleDocumentTests
     [Fact]
     public void ADocumentCannotBeCompletedOnCreditWithNoCustomer()
     {
-        // Veresiye with nobody's name on it is a debt the shop cannot collect. The handler returns a
+        // Veresiye with nobody's name on it is a debt the tenant cannot collect. The handler returns a
         // field error long before this; the guard is here because it is the invariant, and a second
         // caller would otherwise get to skip it.
         Assert.Throws<InvalidOperationException>(() => Complete(100_000m, 80_000m, counterpartyId: null));

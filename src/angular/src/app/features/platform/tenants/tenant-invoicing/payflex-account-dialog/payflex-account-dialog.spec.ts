@@ -106,12 +106,12 @@ async function render(invoicing: TenantInvoicingDto, refused: HttpErrorResponse)
 }
 
 /**
- * The server decides which e-Arşiv prefix a shop cannot do without, by its plan, and names the box
- * in its refusal. Each of those boxes is drawn for the shop the refusal can be said to, so the
+ * The server decides which e-Arşiv prefix a tenant cannot do without, by its plan, and names the box
+ * in its refusal. Each of those boxes is drawn for the tenant the refusal can be said to, so the
  * sentence lands under it and never at the foot of the form.
  */
 describe('PayFlexAccountDialog — a prefix the server will not do without', () => {
-  it('writes a counter-only shop’s refusal under the counter’s box', async () => {
+  it('writes a counter-only tenant’s refusal under the counter’s box', async () => {
     const { account, save, submit, under, box } = await render(
       { ...BOTH_WAYS, sellsOnline: false },
       refusal('counterEArchivePrefix', 'Tezgâh e-Arşiv ön eki gerekli.'),
@@ -128,7 +128,7 @@ describe('PayFlexAccountDialog — a prefix the server will not do without', () 
     expect(box('payFlexOnlineEArchivePrefix')).toBeNull();
   });
 
-  it('writes an online-only shop’s refusal under the internet-sale box', async () => {
+  it('writes an online-only tenant’s refusal under the internet-sale box', async () => {
     const { account, save, submit, under, box } = await render(
       { ...BOTH_WAYS, sellsAtCounter: false },
       refusal('onlineEArchivePrefix', 'İnternet satışı e-Arşiv ön eki gerekli.'),
@@ -142,13 +142,13 @@ describe('PayFlexAccountDialog — a prefix the server will not do without', () 
     expect(box('payFlexCounterEArchivePrefix')).toBeNull();
   });
 
-  it('writes "neither was given" under the counter’s box, for a shop that sells both ways', async () => {
+  it('writes "neither was given" under the counter’s box, for a tenant that sells both ways', async () => {
     const { save, submit, under } = await render(
       BOTH_WAYS,
       refusal('counterEArchivePrefix', 'En az bir e-Arşiv ön eki gerekli.'),
     );
 
-    // Neither box is required of a shop that may invoice one way only, so the form lets it through.
+    // Neither box is required of a tenant that may invoice one way only, so the form lets it through.
     await submit();
 
     expect(save).toHaveBeenCalledTimes(1);

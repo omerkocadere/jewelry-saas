@@ -10,11 +10,11 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 
 /// <summary>
 /// What the one who issues a fiş's invoice may change before it goes: the workmanship share and the VAT rate. Left
-/// <c>null</c>, each takes its default — the shop's share, and the law's rate.
+/// <c>null</c>, each takes its default — the tenant's share, and the law's rate.
 /// </summary>
 public sealed record SaleInvoiceTerms(decimal? LaborSharePercent, decimal? VatPercent)
 {
-    /// <summary>Nothing changed: the invoice as the shop's settings would cut it.</summary>
+    /// <summary>Nothing changed: the invoice as the tenant's settings would cut it.</summary>
     public static readonly SaleInvoiceTerms Defaults = new(null, null);
 }
 
@@ -23,7 +23,7 @@ public sealed record SaleInvoiceTerms(decimal? LaborSharePercent, decimal? VatPe
 /// came to. The preview shows it while the share is still being typed.
 /// </summary>
 /// <param name="Total">What the goods sold came to, VAT included — the invoice's total.</param>
-/// <param name="DefaultLaborSharePercent">The shop's own share, when it has set one. Null on a standard invoice, which has no such split.</param>
+/// <param name="DefaultLaborSharePercent">The tenant's own share, when it has set one. Null on a standard invoice, which has no such split.</param>
 public sealed record SaleInvoiceBasis(
     TaxScheme Scheme,
     InvoiceBuyer Buyer,
@@ -61,8 +61,8 @@ public sealed record SaleInvoiceBasis(
 }
 
 /// <summary>
-/// The invoice a fiş would get under the shop's settings — or why it gets none. Figured, not issued: the preview shows
-/// it, and the issuer claims it.
+/// The invoice a fiş would get under the tenant's settings — or why it gets none. Figured, not issued: the preview
+/// shows it, and the issuer claims it.
 /// </summary>
 /// <remarks>
 /// <para><b>How it is taxed comes from the fiş's kind</b>, which the counter already settled (<see cref="SaleKind"/> —
@@ -113,7 +113,7 @@ public static class SaleInvoiceDraft
             : settings.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument);
 
     /// <summary>
-    /// Everything but the figures — or why the fiş gets no invoice: its own reason first, then the shop's settings, then
+    /// Everything but the figures — or why the fiş gets no invoice: its own reason first, then the tenant's settings, then
     /// the customer's card.
     /// </summary>
     public static Result<SaleInvoiceBasis> BasisOf(

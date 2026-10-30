@@ -10,10 +10,10 @@ namespace KuyumSmart.Application.Counterparties.Common;
 /// </remarks>
 public enum CounterpartyBalanceFilter
 {
-    /// <summary>Owes the shop in at least one unit.</summary>
+    /// <summary>Owes the tenant in at least one unit.</summary>
     Debtor = 0,
 
-    /// <summary>Is owed by the shop, and owes nothing in any unit.</summary>
+    /// <summary>Is owed by the tenant, and owes nothing in any unit.</summary>
     Creditor = 1,
 
     /// <summary>Square in every unit.</summary>

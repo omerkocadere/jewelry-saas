@@ -178,9 +178,9 @@ describe('fineGramsOf', () => {
     expect(fineGramsOf(10_000, 6_625.67)).toBe(1.509);
   });
 
-  it('keeps a debt the shop owes on the shop"s side of zero', () => {
+  it('keeps a debt the tenant owes on the tenant"s side of zero', () => {
     // Signed, exactly as ValuationMath.FineGramsOf is. Dropping the sign here would turn a debt the
-    // shop owes into one it is owed, and the result is a valid number nothing downstream can catch.
+    // tenant owes into one it is owed, and the result is a valid number nothing downstream can catch.
     expect(fineGramsOf(-10_000, 6_625.67)).toBe(-1.509);
   });
 
@@ -545,7 +545,7 @@ describe('SaleDraft coalescing', () => {
 
   it('never folds the three money instruments together', () => {
     // All three are made of cash and all three are lira — `tenderValuableKind` maps every one of
-    // them to `Cash`. Only `tenderKind` tells them apart, and the shop is owed by three different
+    // them to `Cash`. Only `tenderKind` tells them apart, and the tenant is owed by three different
     // parties depending on which it was.
     const basket = draft();
     basket.addTender(tender({ tenderKind: 'Cash' }));
@@ -657,13 +657,13 @@ describe('SaleDraft coalescing', () => {
 
 /**
  * The card commission, which is the one figure at this counter that is said out loud to a customer
- * before it is ever written down. Both numbers are money the shop either collects or does not.
+ * before it is ever written down. Both numbers are money the tenant either collects or does not.
  */
 describe('cardSettlement', () => {
   const RATE = 2.5;
 
-  it('leaves the charge alone and thins the takings when the shop bears it', () => {
-    // The customer is charged the face amount by definition — "mağaza öder" means the shop absorbs
+  it('leaves the charge alone and thins the takings when the tenant bears it', () => {
+    // The customer is charged the face amount by definition — "mağaza öder" means the tenant absorbs
     // the bank's cut, not that it re-collects it.
     expect(cardSettlement(1000, RATE, 'Store')).toEqual({
       charged: 1000,
@@ -692,7 +692,7 @@ describe('cardSettlement', () => {
 
   /**
    * The reason the gross-up divides. This is the property that makes "müşteri öder" true: run the
-   * charge back through the backend's own `NetOf` and the shop must land on the line exactly.
+   * charge back through the backend's own `NetOf` and the tenant must land on the line exactly.
    */
   it('is the exact inverse of the arithmetic the fiş will be written with', () => {
     for (const line of [1000, 4500, 137.4, 99_999.99]) {
@@ -705,7 +705,7 @@ describe('cardSettlement', () => {
     }
   });
 
-  it('does not add the rate, which would leave the shop short every time', () => {
+  it('does not add the rate, which would leave the tenant short every time', () => {
     // The rejected formula, pinned so nobody "simplifies" the division back into a multiplication:
     // the bank takes its cut of the *charged* figure, so 1.000 × 1,025 nets 999,38.
     const naive = round(1000 * (1 + RATE / 100));
@@ -726,11 +726,11 @@ describe('cardSettlement', () => {
   });
 
   it('refuses a customer-borne 100% rather than printing Infinity', () => {
-    // No charge is large enough to leave the shop the line, so there is no answer to give.
+    // No charge is large enough to leave the tenant the line, so there is no answer to give.
     expect(cardSettlement(1000, 100, 'Customer')).toBeNull();
   });
 
-  it.each([100, 150])('says nothing for a shop-borne rate of %s either', (rate) => {
+  it.each([100, 150])('says nothing for a tenant-borne rate of %s either', (rate) => {
     // A rate the form refuses stays in the box as it was typed, and the block under the box is
     // worked out from the box: a refused 150 drew "Mağazaya kalan −₺500,00" and a commission of
     // ₺1.500, for a card nobody can save. At the ceiling and over it there is no settlement to
@@ -738,7 +738,7 @@ describe('cardSettlement', () => {
     expect(cardSettlement(1000, rate, 'Store')).toBeNull();
   });
 
-  it('still answers for a shop-borne rate one hundredth under the ceiling', () => {
+  it('still answers for a tenant-borne rate one hundredth under the ceiling', () => {
     // 99,99 — the largest rate either card screen takes.
     expect(cardSettlement(1000, 99.99, 'Store')).toEqual({
       charged: 1000,
@@ -838,7 +838,7 @@ describe('what a card tender settles', () => {
 
   it('settles a store-borne card at the deposit, leaving the fiş short by the cut', () => {
     // ₺1.000 of goods, a ₺1.000 slip, ₺900 in the bank — the customer is a hundred lira short and the
-    // document has to say so. Settled at the charge, the shop had handed over a thousand lira of
+    // document has to say so. Settled at the charge, the tenant had handed over a thousand lira of
     // goods against nine hundred in the bank and every figure read square.
     expect(
       tenderSettles(card({ card: { instalments: 1, commissionRate: 10, bearer: 'Store' } })),
@@ -865,12 +865,12 @@ describe('what a card tender settles', () => {
   it('puts the fee where the bearer says, without touching the settled figure', () => {
     const settled = 1_000;
 
-    // The shop bears it: the terminal is given the goods price and the shop banks less.
+    // The tenant bears it: the terminal is given the goods price and the tenant banks less.
     const store = cardSettlement(settled, 10, 'Store')!;
     expect(store.charged).toBe(1_000);
     expect(store.netToStore).toBe(900);
 
-    // The customer bears it: the terminal is given more so the shop still banks the goods price.
+    // The customer bears it: the terminal is given more so the tenant still banks the goods price.
     const customer = cardSettlement(settled, 10, 'Customer')!;
     expect(customer.charged).toBe(1_111.11);
     expect(customer.netToStore).toBe(1_000);
@@ -949,7 +949,7 @@ describe('SaleDraft givenAndTaken', () => {
   });
 
   /**
-   * A card settles at a bank rather than in the çekmece, but the shop's bank money and its till money
+   * A card settles at a bank rather than in the çekmece, but the tenant's bank money and its till money
    * are one holding — so cash out against a card in is the same wash as cash out against cash in, and
    * is refused as one.
    */
@@ -1081,7 +1081,7 @@ describe('SaleDraft netGivenAndTaken', () => {
   });
 
   /**
-   * A card slip and a wire each have a counterpart the shop does not own — a line on the bank's own
+   * A card slip and a wire each have a counterpart the tenant does not own — a line on the bank's own
    * statement. `foldableTender` refuses to fold two of them into one for that reason, and a button
    * that made one disappear against cash would be the same lie told louder. Only the seller knows
    * whether a slip exists, so the refusal stands and they fix it themselves.
@@ -1156,7 +1156,7 @@ describe('SaleDraft netGivenAndTaken', () => {
   });
 
   /**
-   * ⭐ The spread is the shop's. Two çeyrek sold at 11.250 against one bought back at 10.900 leaves a
+   * ⭐ The spread is the tenant's. Two çeyrek sold at 11.250 against one bought back at 10.900 leaves a
    * residual of 11.600; folded onto the sold row it would read 11.250, and the ₺350 would be gone with
    * nothing said. Only the quantity may change, so the refusal stands.
    */
@@ -2586,7 +2586,7 @@ describe('opensOnAQuote', () => {
   });
 
   it('reads “the fiş’s own” off the fiş, not off the lira', () => {
-    // A dollar shop: its dollars have no rate, and a lira note has one.
+    // A dollar tenant: its dollars have no rate, and a lira note has one.
     expect(opensOnAQuote('Cash', dollar, 'USD')).toBe(false);
     expect(opensOnAQuote('Cash', lira, 'USD')).toBe(true);
     expect(opensOnAQuote('Cash', null, 'USD')).toBe(false);
@@ -2603,7 +2603,7 @@ describe('opensOnAQuote', () => {
 });
 
 /**
- * Whether a line still stands at the shop's own price — the one question a rate renewal asks of it.
+ * Whether a line still stands at the tenant's own price — the one question a rate renewal asks of it.
  * At its label it may move to the new one; argued, it is left exactly where the counter put it.
  */
 describe('isAtLabel', () => {
@@ -2614,7 +2614,7 @@ describe('isAtLabel', () => {
     ...over,
   });
 
-  it('is at its label while the price is the shop’s own', () => {
+  it('is at its label while the price is the tenant’s own', () => {
     expect(isAtLabel(line({}))).toBe(true);
   });
 

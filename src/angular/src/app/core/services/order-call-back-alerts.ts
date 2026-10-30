@@ -4,7 +4,7 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { heldCount } from '@core/utils/resource-value';
-import { msUntilShopMidnight } from '@shared/utils/date-range';
+import { msUntilTenantMidnight } from '@shared/utils/date-range';
 import { auditTime, filter, fromEvent, map, merge } from 'rxjs';
 import { OrderArrivals } from './order-arrivals';
 
@@ -15,14 +15,14 @@ const RECOUNT_MS = 1_000;
 const MIDNIGHT_SLACK_MS = 2_000;
 
 /**
- * The orders whose call-back day has come — today or gone by, on the shop's day — and nobody has called: the line over
- * the order list that opens them ("N arama günü geldi"). Counted over the whole shop, so it stays while other filters
+ * The orders whose call-back day has come — today or gone by, on the tenant's day — and nobody has called: the line over
+ * the order list that opens them ("N arama günü geldi"). Counted over the whole tenant, so it stays while other filters
  * narrow the list.
  *
  * <p><b>Read off the list's own question</b> ("Aranacaklar", the due form, one row asked for its `totalCount`), so the
  * count and the list it opens cannot disagree. Counted again when an order arrives or changes — here, in a colleague's
  * browser or by the web-shop sync — when the notification stream comes back, on {@link refresh} after this tab changed
- * an order, when the tab is looked at again, and at the shop's midnight: a day turning over is the one thing that makes
+ * an order, when the tab is looked at again, and at the tenant's midnight: a day turning over is the one thing that makes
  * an order due with nothing happening to it, and a counter's tab stays open all night.</p>
  */
 @Service()
@@ -33,7 +33,7 @@ export class OrderCallBackAlerts {
   /** Bumped by {@link refresh}: a params change restarts the count in any state, where `reload()` is a no-op while loading. */
   private readonly tick = signal(0);
 
-  /** Whether this session has an order panel: a shop's user whose plan includes it — the endpoint's own gate. */
+  /** Whether this session has an order panel: a tenant's user whose plan includes it — the endpoint's own gate. */
   private readonly counted = () =>
     this.session.hasTenantRole() && this.session.canUseModule('OrderTracking');
 
@@ -71,14 +71,14 @@ export class OrderCallBackAlerts {
     this.tick.update((tick) => tick + 1);
   }
 
-  /** Counts again each time the shop's day turns over, as long as the service lives. */
+  /** Counts again each time the tenant's day turns over, as long as the service lives. */
   private countAtMidnight(destroyed: DestroyRef): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       timer = setTimeout(() => {
         this.refresh();
         arm();
-      }, msUntilShopMidnight() + MIDNIGHT_SLACK_MS);
+      }, msUntilTenantMidnight() + MIDNIGHT_SLACK_MS);
     };
     arm();
     destroyed.onDestroy(() => clearTimeout(timer));

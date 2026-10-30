@@ -14,10 +14,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
-/// <summary>A shop's prices for its screens: both sides, from the counter's engine, cached per shop.</summary>
+/// <summary>A tenant's prices for its screens: both sides, from the counter's engine, cached per tenant.</summary>
 public class PriceScreenQuotesTests
 {
-    private const int Shop = 7;
+    private const int Tenant = 7;
 
     private static readonly GoldCoin Ceyrek = new()
     {
@@ -55,7 +55,7 @@ public class PriceScreenQuotesTests
 
     /// <summary>
     /// A kuyumcu's board heads with has. It is priced by the same engine as every other line, on both sides
-    /// and in the board's own currency — the shop's has milyem × the has rate — never the market's bid/ask.
+    /// and in the board's own currency — the tenant's has milyem × the has rate — never the market's bid/ask.
     /// </summary>
     [Fact]
     public async Task TheHasLine_HeadsTheBoard_PricedOnBothSides_ByTheCountersEngine()
@@ -113,11 +113,11 @@ public class PriceScreenQuotesTests
     }
 
     /// <summary>
-    /// Ten TVs in one shop ask together; the prices are made once per shop per rate copy, not once per
+    /// Ten TVs in one tenant ask together; the prices are made once per tenant per rate copy, not once per
     /// TV — keyed so plainly that the key itself names the copy and the margin version it came from.
     /// </summary>
     [Fact]
-    public async Task ThePricesAreCachedPerShopCurrencyRateCopyAndMarginVersion()
+    public async Task ThePricesAreCachedPerTenantCurrencyRateCopyAndMarginVersion()
     {
         await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
         var callsAfterFirst = _valuation.Calls.Count;
@@ -126,26 +126,26 @@ public class PriceScreenQuotesTests
         Assert.Equal(callsAfterFirst, _valuation.Calls.Count);
 
         var write = Assert.Single(_cache.Writes);
-        Assert.Equal(CacheTags.ForTenant(Shop, $"price-screen-quotes:TRY:1:{_versions.For(Shop)}"), write.Key);
+        Assert.Equal(CacheTags.ForTenant(Tenant, $"price-screen-quotes:TRY:1:{_versions.For(Tenant)}"), write.Key);
         Assert.Equal(PriceScreenQuotes.Lifetime, write.Expiration);
     }
 
     /// <summary>
-    /// The key names the data scope's shop — the shop whose margins the prices were counted on, and whose saved margin
-    /// moves the version — so two shops never share a board, and a scope with no shop has none to read.
+    /// The key names the data scope's tenant — the tenant whose margins the prices were counted on, and whose saved
+    /// margin moves the version — so two tenants never share a board, and a scope with no tenant has none to read.
     /// </summary>
     [Fact]
-    public async Task EachShopsScope_HasPricesOfItsOwn_AndAScopeWithNoShop_HasNone()
+    public async Task EachTenantsScope_HasPricesOfItsOwn_AndAScopeWithNoTenant_HasNone()
     {
-        const int Other = Shop + 1;
+        const int Other = Tenant + 1;
         _versions.Advance(Other);
 
         await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
-        await Quotes(scope: DataScope.Shop(Other)).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+        await Quotes(scope: DataScope.Tenant(Other)).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
 
         Assert.Equal(
             [
-                CacheTags.ForTenant(Shop, $"price-screen-quotes:TRY:1:{_versions.For(Shop)}"),
+                CacheTags.ForTenant(Tenant, $"price-screen-quotes:TRY:1:{_versions.For(Tenant)}"),
                 CacheTags.ForTenant(Other, $"price-screen-quotes:TRY:1:{_versions.For(Other)}"),
             ],
             _cache.Writes.Select(write => write.Key)
@@ -156,7 +156,7 @@ public class PriceScreenQuotesTests
     }
 
     [Fact]
-    public async Task TwoScreensOfOneShop_ShareOneCount_OfTheSameCopy()
+    public async Task TwoScreensOfOneTenant_ShareOneCount_OfTheSameCopy()
     {
         var quotes = Quotes();
 
@@ -187,13 +187,13 @@ public class PriceScreenQuotesTests
         await Quotes(versions: versions).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
         var calls = _valuation.Calls.Count;
 
-        versions.Advance(Shop);
+        versions.Advance(Tenant);
         await Quotes(versions: versions).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
 
         Assert.Equal(calls * 2, _valuation.Calls.Count);
     }
 
-    /// <summary>Ten TVs woken by one change ask at once; the shop's board is counted once.</summary>
+    /// <summary>Ten TVs woken by one change ask at once; the tenant's board is counted once.</summary>
     [Fact]
     public async Task ManyScreensWokenTogether_AreCountedOnce()
     {
@@ -225,7 +225,7 @@ public class PriceScreenQuotesTests
             Catalog(),
             rates ?? new StubExchangeRateService(gramRate: 7_000m),
             cache ?? _cache,
-            TestDataScope.Of(scope ?? DataScope.Shop(Shop)),
+            TestDataScope.Of(scope ?? DataScope.Tenant(Tenant)),
             versions ?? _versions
         );
 

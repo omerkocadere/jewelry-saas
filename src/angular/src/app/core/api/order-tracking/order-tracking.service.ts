@@ -170,7 +170,7 @@ export class OrderTrackingService {
   private readonly http = inject(HttpClient);
   /**
    * Both channels, newest first unless asked otherwise. The search matches letters however they are spaced.
-   * @summary List the shop's orders
+   * @summary List the tenant's orders
    */
   getTrackedOrders<TData = PaginatedListOfTrackedOrderListItemDto>(
     params?: GetTrackedOrdersParams,
@@ -253,7 +253,7 @@ export class OrderTrackingService {
   }
   /**
    * The orders the list's filter shows, one row per piece, as Excel or CSV.
-   * @summary Export the shop's orders
+   * @summary Export the tenant's orders
    */
   exportTrackedOrders(
     params?: ExportTrackedOrdersParams,
@@ -337,8 +337,8 @@ export class OrderTrackingService {
     });
   }
   /**
-   * Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
-   * "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+   * Any order, a web one included: the tenant sets right what the web shop sent, and a web order so changed is
+   * marked "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
    * @summary Change an order
    */
   updateTrackedOrder<TData = void>(
@@ -418,7 +418,7 @@ export class OrderTrackingService {
   }
   /**
    * The kind, the ship-after date, urgency and the notes — any order, a web one included.
-   * @summary Change what the shop decides about an order
+   * @summary Change what the tenant decides about an order
    */
   updateTrackedOrderTerms<TData = void>(
     id: number,
@@ -896,7 +896,7 @@ export class OrderTrackingService {
     );
   }
   /**
-   * The shop gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+   * The tenant gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
    * order with no call-back changes nothing.
    * @summary Cancel the call-back day of an order
    */
@@ -937,8 +937,8 @@ export class OrderTrackingService {
   }
   /**
    * A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
-   * and when stays. Only by the one who logged it or the shop's owner. There is no edit: delete it and log it again.
-   * The order's call-back day is not touched.
+   * and when stays. Only by the one who logged it or the tenant's owner. There is no edit: delete it and log it
+   * again. The order's call-back day is not touched.
    * @summary Delete a logged call of an order
    */
   deleteTrackedOrderCall<TData = void>(
@@ -1035,8 +1035,8 @@ export class OrderTrackingService {
     );
   }
   /**
-   * Says why: the reason is one of the shop's own list, and a cancelled order always holds it. The note is free text
-   * beside it. A web order is still to be cancelled in ikas by hand.
+   * Says why: the reason is one of the tenant's own list, and a cancelled order always holds it. The note is free
+   * text beside it. A web order is still to be cancelled in ikas by hand.
    * @summary Cancel an order
    */
   cancelTrackedOrder<TData = void>(
@@ -1243,7 +1243,7 @@ export class OrderTrackingService {
   }
   /**
    * One row per customer — the phone and the name — with their latest order's address, newest first.
-   * @summary List the shop's WhatsApp customers
+   * @summary List the tenant's WhatsApp customers
    */
   getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
     params?: GetOrderCustomersParams,
@@ -1458,7 +1458,7 @@ export class OrderTrackingService {
     });
   }
   /**
-   * The web shop's products, with the shop's kind, groups and stock-or-drawing for each.
+   * The web shop's products, with the tenant's kind, groups and stock-or-drawing for each.
    * @summary List the catalogue
    */
   getOrderCatalog<TData = PaginatedListOfCatalogProductDto>(
@@ -2024,7 +2024,7 @@ export class OrderTrackingService {
   }
   /**
    * The platings and the notes the order forms offer, each list whole. The forms still take any text.
-   * @summary Set the shop's ready-made choices
+   * @summary Set the tenant's ready-made choices
    */
   setOrderChoices<TData = void>(
     setOrderChoicesCommand: SetOrderChoicesCommand,

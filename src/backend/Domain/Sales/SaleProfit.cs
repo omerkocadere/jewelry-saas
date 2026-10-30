@@ -39,8 +39,8 @@ public sealed class SaleProfitAmount
 /// <para><b>One rule.</b> A fiş's profit is the has of everything that arrived minus the has of
 /// everything that left — the ring, the hurda, the banknotes, the card's net deposit, what was left
 /// on the customer's account. The agreed sale price takes no part: it decides what the customer owes,
-/// not what the shop made. A fiş that sells a 1,714 has ring for ₺12.000 and one that sells it for
-/// ₺9.000 earn exactly the same, because in both the shop received 1,768 has of stuff.</para>
+/// not what the tenant made. A fiş that sells a 1,714 has ring for ₺12.000 and one that sells it for
+/// ₺9.000 earn exactly the same, because in both the tenant received 1,768 has of stuff.</para>
 ///
 /// <para><b>A leg nobody can value stops the whole figure.</b> Not a smaller profit — no profit. A
 /// difference missing one of its terms is not an approximation of anything, and a partial figure
@@ -71,7 +71,7 @@ public static class SaleProfitMath
     /// <param name="lines">
     /// Every item on the document. <b>Only the barcoded ones are folded</b>: a fixed-cost fiş may hand
     /// change back over the counter, and that cash is part of what settled the sale rather than a
-    /// thing the shop earned on. The classifier has already guaranteed that every <i>product</i> line
+    /// thing the tenant earned on. The classifier has already guaranteed that every <i>product</i> line
     /// on such a document is a fixed-cost piece.
     /// </param>
     /// <returns>

@@ -14,8 +14,8 @@ import { Textarea } from 'primeng/textarea';
 const CANCEL_NOTE_MAX_LENGTH = 1000;
 
 /**
- * "Siparişi iptal et": the order is cancelled for one of the shop's own reasons, picked from its list ("Hazır
- * seçenekler"), never typed — so the order list can filter by it and the report count it. Whatever the shop wants to
+ * "Siparişi iptal et": the order is cancelled for one of the tenant's own reasons, picked from its list ("Hazır
+ * seçenekler"), never typed — so the order list can filter by it and the report count it. Whatever the tenant wants to
  * add goes in the note, which is optional. The server refuses a reason the list does not hold (`CancelReasons`), and
  * the table refuses a cancelled order without one, so this dialog is the first of three places that ask.
  *
@@ -93,7 +93,7 @@ export class OrderCancelDialog {
   readonly visible = model.required<boolean>();
   readonly orderId = input.required<number>();
 
-  /** The shop's cancel reasons, in the order its owner set them. */
+  /** The tenant's cancel reasons, in the order its owner set them. */
   readonly reasons = input<readonly string[]>([]);
 
   /** A web order: its cancel here is still to be made in ikas, and the dialog says so. */

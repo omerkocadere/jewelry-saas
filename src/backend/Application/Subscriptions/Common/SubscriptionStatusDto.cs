@@ -22,13 +22,13 @@ public sealed record SubscriptionStatusDto
     public bool IsVip { get; init; }
 
     /// <summary>
-    /// The shop's standing on <paramref name="today"/>: what its <paramref name="subscription"/> says, or fully
+    /// The tenant's standing on <paramref name="today"/>: what its <paramref name="subscription"/> says, or fully
     /// inactive with no plan when it has none on file.
     /// </summary>
-    /// <param name="subscription">The shop's subscription with its plan, and its periods and their payments, loaded.</param>
+    /// <param name="subscription">The tenant's subscription with its plan, and its periods and their payments, loaded.</param>
     /// <remarks>
-    /// The one reading for the cached status the gates enforce and for the platform's list of shops, so the list
-    /// cannot show a shop a standing its own users are not held to.
+    /// The one reading for the cached status the gates enforce and for the platform's list of tenants, so the list
+    /// cannot show a tenant a standing its own users are not held to.
     /// </remarks>
     public static SubscriptionStatusDto Of(
         Subscription? subscription,
@@ -67,7 +67,7 @@ public sealed record SubscriptionStatusDto
     public AccessLevel EffectiveAccessLevel() => IsVip ? AccessLevel.Full : AccessLevel;
 
     /// <summary>
-    /// Whether the shop may still look at its data — fully active, or suspended to read-only. Any other level,
+    /// Whether the tenant may still look at its data — fully active, or suspended to read-only. Any other level,
     /// one added later included, reads nothing, as the middleware refuses a level it does not know.
     /// </summary>
     public bool MayRead() => EffectiveAccessLevel() is AccessLevel.Full or AccessLevel.ReadOnly;
@@ -76,7 +76,7 @@ public sealed record SubscriptionStatusDto
     /// <remarks>
     /// The one reading for the endpoint-group gate and for the profile the menu locks its rows by, so the screens and
     /// the wire cannot disagree. A VIP is not read differently: VIP lifts what the subscription restricts (the
-    /// access level), never what the plan includes — a module is what the shop was given, not a payment state.
+    /// access level), never what the plan includes — a module is what the tenant was given, not a payment state.
     /// </remarks>
     public IReadOnlyList<TenantModules> EffectiveModules() => Plan?.EnabledModules ?? [];
 }

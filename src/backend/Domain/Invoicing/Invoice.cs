@@ -101,8 +101,8 @@ public sealed record InvoiceAttempt(
 );
 
 /// <summary>
-/// An invoice for one of the shop's sales — an online order, or a fiş rung up at the counter — and the claim that stops
-/// a second one. It carries no personal data: only what it is for, the money and what became of it.
+/// An invoice for one of the tenant's sales — an online order, or a fiş rung up at the counter — and the claim that
+/// stops a second one. It carries no personal data: only what it is for, the money and what became of it.
 /// </summary>
 /// <remarks>
 /// <para><b>One source, never two.</b> An invoice is for an order (<see cref="Channel"/> and
@@ -154,7 +154,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The fiş invoiced (<c>SaleDocument</c>); null for an order.</summary>
     public int? SaleDocumentId { get; private set; }
 
-    /// <summary>The number the customer and the shop see: the order's, or the fiş's.</summary>
+    /// <summary>The number the customer and the tenant see: the order's, or the fiş's.</summary>
     public string SourceNumber { get; private set; } = string.Empty;
 
     /// <summary>
@@ -297,8 +297,8 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     private Invoice() { }
 
     /// <summary>
-    /// A first attempt at invoicing a sale, claimed before anything is sent. The shop is named by the source: the
-    /// automatic run has no signed-in shop to take it from.
+    /// A first attempt at invoicing a sale, claimed before anything is sent. The tenant is named by the source: the
+    /// automatic run has no signed-in tenant to take it from.
     /// </summary>
     public static Invoice Claim(InvoiceSource source, InvoicingMode mode, InvoiceAttempt attempt)
     {
@@ -379,8 +379,8 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// The demo's invoice: numbered from this row's id, so it needs no counter and never looks like a GİB number.
     /// </summary>
-    /// <param name="shopYear">The year at the shop — the number carries it.</param>
-    public void IssueAsDemo(DateTimeOffset at, int shopYear)
+    /// <param name="tenantYear">The tenant's year — the number carries it.</param>
+    public void IssueAsDemo(DateTimeOffset at, int tenantYear)
     {
         if (Mode != InvoicingMode.Simulation)
             throw new InvalidOperationException("Only the demo issues an invoice by itself.");
@@ -390,7 +390,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
         EnsureStatus(InvoiceStatus.Pending);
         Status = InvoiceStatus.Issued;
         IssuedAt = at;
-        InvoiceNumber = $"DEMO-{shopYear}-{Id:D6}";
+        InvoiceNumber = $"DEMO-{tenantYear}-{Id:D6}";
     }
 
     /// <summary>
@@ -444,7 +444,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// The mark was a mistake: the order is back where it was — refused, unissuable or held — with what PayFlex said or
-    /// why it could not be invoiced. Nothing left the shop when it was marked, so nothing is taken back anywhere else.
+    /// why it could not be invoiced. Nothing went out when it was marked, so nothing is taken back anywhere else.
     /// </summary>
     public void UndoInvoicedElsewhere()
     {

@@ -21,12 +21,12 @@ export class NotificationManager {
   readonly sseEvents$ = this.#sseEvents.asObservable();
 
   readonly #orderArrivals = new Subject<OrderArrival>();
-  /** A shop's new orders, which ride this stream for a user of a shop — the order panel's ring reads them
+  /** A tenant's new orders, which ride this stream for a user of a tenant — the order panel's ring reads them
    *  (`OrderArrivals`). One stream per tab: a second one per tab filled a browser's six HTTP/1.1 connections. */
   readonly orderArrivals$ = this.#orderArrivals.asObservable();
 
   readonly #orderChanges = new Subject<void>();
-  /** The shop's orders already on the panel changed in one save — by the web-shop sync or in the panel. Which ones the
+  /** The tenant's orders already on the panel changed in one save — by the web-shop sync or in the panel. Which ones the
    *  event names is not read: a page that shows orders asks for its whole list again. */
   readonly orderChanges$ = this.#orderChanges.asObservable();
 

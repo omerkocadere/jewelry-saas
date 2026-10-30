@@ -137,7 +137,7 @@ public static class SaleErrors
     );
 
     /// <summary>
-    /// A seller went outside the latitude the shop gave them, and the limit cannot be named.
+    /// A seller went outside the latitude the tenant gave them, and the limit cannot be named.
     /// </summary>
     /// <remarks>
     /// <b>Deliberately carries no figure.</b> Naming the floor would hand back the label times a
@@ -163,7 +163,7 @@ public static class SaleErrors
     /// <remarks>
     /// <b>Discloses nothing.</b> The figure is <c>label × (1 − latitude)</c> — both of which the counter
     /// already has, and which <c>SellerLimits</c> computes client-side to print the same number. What
-    /// it adds is the <i>current</i> one: the shop's floor tracks the metal, so a piece scanned before
+    /// it adds is the <i>current</i> one: the tenant's floor tracks the metal, so a piece scanned before
     /// a rate tick is quoted against a floor that has since moved, and the seller was reading a
     /// snapshot. Without the figure they retype until something sticks, with a customer waiting.
     /// </remarks>
@@ -201,7 +201,7 @@ public static class SaleErrors
             productCode ?? "?"
         );
 
-    /// <summary>The shop would lose on these lines, and nobody has said they mean it.</summary>
+    /// <summary>The tenant would lose on these lines, and nobody has said they mean it.</summary>
     /// <remarks>
     /// <para>Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something
     /// different with it: staff never see it — the latitude refuses them first — and an owner is asked
@@ -217,7 +217,7 @@ public static class SaleErrors
     public static Error PriceBelowCostNeedsConfirmation(IReadOnlyList<LineLoss> losses) =>
         Error.Conflict(
             "Sale.Price.BelowCostNeedsConfirmation",
-            "This fiş has {0} line(s) trading below what the goods are worth to the shop. Confirm to continue.",
+            "This fiş has {0} line(s) trading below what the goods are worth to the tenant. Confirm to continue.",
             losses.Count
         ) with
         {
@@ -234,14 +234,14 @@ public static class SaleErrors
 /// </remarks>
 public enum SaleLineSide
 {
-    /// <summary>Something the shop handed over.</summary>
+    /// <summary>Something the tenant handed over.</summary>
     Item = 0,
 
-    /// <summary>Something the shop took in.</summary>
+    /// <summary>Something the tenant took in.</summary>
     Tender = 1,
 }
 
-/// <summary>One line the shop loses on: where it sits, what was agreed, and the line it crossed.</summary>
+/// <summary>One line the tenant loses on: where it sits, what was agreed, and the line it crossed.</summary>
 /// <remarks>
 /// <para><b>An index, not a label.</b> The server knows this line as a karat and a quantity; the
 /// counter knows it as "YZK-00007 · HAS karlılık testi" or "0,44 gr 24K Hurda Altın", named by

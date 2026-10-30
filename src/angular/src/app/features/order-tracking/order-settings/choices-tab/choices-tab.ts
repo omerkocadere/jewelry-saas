@@ -45,7 +45,7 @@ function sameChoices(a: OrderChoicesDto, b: OrderChoicesDto): boolean {
 }
 
 /**
- * What the order forms offer to pick instead of typing: the shop's platings ("14K altın 0,10 mikron"), the notes it
+ * What the order forms offer to pick instead of typing: the tenant's platings ("14K altın 0,10 mikron"), the notes it
  * writes again and again ("Görselden sonra havale bekleniyor"), and the reasons it cancels for ("Müşteri vazgeçti").
  * Each list is a row of tags — Enter, or leaving the box, adds what was typed — and the four are saved together. The
  * platings and notes are shortcuts: the forms still take any text. The cancel reasons are the rule: an order is
@@ -172,7 +172,7 @@ export class ChoicesTab {
 
   /**
    * The days the "?" names: the number being typed once the form takes it — the stored one while the box is empty or
-   * holds a number outside 1–60, which is no rule the shop can have.
+   * holds a number outside 1–60, which is no rule the tenant can have.
    */
   protected readonly explainDays = computed(() => {
     const typed = this.draft().duplicateWindowDays;

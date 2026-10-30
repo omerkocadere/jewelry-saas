@@ -11,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing;
 
 /// <summary>A demo invoice drawn the way an e-Arşiv invoice reads — and stamped, on every page, as no invoice at all.</summary>
 /// <remarks>
-/// It shows the shop exactly what its real invoice will carry — for gold and silver, the metal and the workmanship on
+/// It shows the tenant exactly what its real invoice will carry — for gold and silver, the metal and the workmanship on
 /// lines of their own under the special base, VAT only on the workmanship; for anything else, a line per piece — and
 /// cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-… (a preview's is none), and the
 /// foot says so in words.
@@ -84,18 +84,18 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                                     Fact(
                                         c,
                                         "Fatura Tarihi",
-                                        invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)
+                                        invoice.IssuedAt.AtTenant().ToString("dd.MM.yyyy HH:mm", Turkish)
                                     )
                                 );
                             info.Item().Element(c => Fact(c, "Fatura Tipi", TypeName(invoice.Plan.Scheme)));
-                            // What it was cut for, in the shop's own words: an online order, or a fiş rung up at the counter.
+                            // What it was cut for, in the tenant's own words: an online order, or a fiş rung up at the counter.
                             var (number, date) =
                                 invoice.Source == InvoiceSourceKind.ChannelOrder
                                     ? ("Sipariş No", "Sipariş Tarihi")
                                     : ("Fiş No", "Satış Tarihi");
                             info.Item().Element(c => Fact(c, number, invoice.NumberOnInvoice));
                             info.Item()
-                                .Element(c => Fact(c, date, invoice.SoldAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
+                                .Element(c => Fact(c, date, invoice.SoldAt.AtTenant().ToString("dd.MM.yyyy", Turkish)));
                         });
                 });
         });

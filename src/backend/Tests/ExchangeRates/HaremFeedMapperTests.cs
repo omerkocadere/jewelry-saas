@@ -16,13 +16,13 @@ namespace KuyumSmart.Tests.ExchangeRates;
 ///
 /// <para><b>Has and bullion are different instruments.</b> <c>ALTIN</c> is the metal, the reference
 /// scrap is valued against; <c>KULCEALTIN</c> is a stamped bar with its own market, bid under has and
-/// ask over it. Pricing a bar off has cost the shop on both sides of the trade.</para>
+/// ask over it. Pricing a bar off has cost the tenant on both sides of the trade.</para>
 ///
 /// <para>The feed cross-checks itself, which is what these tests use: a gram price in USD times
 /// <c>USDTRY</c> must land on the lira gram price.</para>
 ///
 /// <para><b>It also quotes every sarrafiye, several ways, and none of it is read.</b> A coin is valued
-/// from the shop's has multipliers at the has altın rate, so a per-piece lira quote — plain or under a
+/// from the tenant's has multipliers at the has altın rate, so a per-piece lira quote — plain or under a
 /// <c>DS_</c> prefix — has no row to land on. The feed keeps sending them, and these tests keep all of
 /// them out.</para>
 /// </remarks>
@@ -221,7 +221,7 @@ public class HaremFeedMapperTests
         // which is a different and wrong answer.
         var cross = Map()[CurrencyCode.XAG_EUR];
 
-        // Each side crosses against the OPPOSITE side of EURUSD, because that is the trade a shop can
+        // Each side crosses against the OPPOSITE side of EURUSD, because that is the trade a tenant can
         // actually put on. Realising the bid means selling silver at 2.3193 USD and buying euros at
         // the 1.1617 ask; the ask means buying silver at 2.5138 and funding it by selling euros at
         // the 1.1595 bid.
@@ -234,7 +234,7 @@ public class HaremFeedMapperTests
     {
         // The bug this pins. Dividing bid by bid and ask by ask gave 2.0003/2.1639 — a bid ABOVE and
         // an ask BELOW what the market would give, tightened from both ends by roughly the EURUSD
-        // spread. A shop buying silver against a euro document paid over and selling received under,
+        // spread. A tenant buying silver against a euro document paid over and selling received under,
         // on every gram, and the quote looked perfectly ordinary.
         var cross = Map()[CurrencyCode.XAG_EUR];
         var silver = Map()[CurrencyCode.XAG_USD];
@@ -298,7 +298,7 @@ public class HaremFeedMapperTests
     public void JewelryTiers_MapToTheirOwnGramAltinCode_NotScrap()
     {
         // AYAR22 and AYAR14 price finished jewelry, quoted directly — a third and fourth gram-gold
-        // retail tier alongside 24-karat GRAM_ALTIN, no fineness multiplier applied. What a shop pays
+        // retail tier alongside 24-karat GRAM_ALTIN, no fineness multiplier applied. What a tenant pays
         // for scrap is a different question and still stays the counter's own milyem.
         var rates = Map();
 
@@ -326,7 +326,7 @@ public class HaremFeedMapperTests
     [Fact]
     public void CoinQuotes_TheFeedStillSends_AreIgnored()
     {
-        // A sarrafiye is valued from the shop's has multipliers at the has altın rate, so the feed's
+        // A sarrafiye is valued from the tenant's has multipliers at the has altın rate, so the feed's
         // lira-per-piece coin quotes — the plain symbols and their DS_ restatements — reach no row.
         // Ignored, not refused: the rest of the payload still maps.
         var quotes = HaremFeedMapper.Parse(Payload);
@@ -348,8 +348,8 @@ public class HaremFeedMapperTests
         var rows = EveryCoinSymbol()
             .Select(symbol =>
                 $$"""
-                {"symbol":"{{symbol}}","category":"SARRAFIYE","bid":10690,"ask":10806,"timestamp":"2026-05-22T02:41:04.142Z"}
-                """
+                    {"symbol":"{{symbol}}","category":"SARRAFIYE","bid":10690,"ask":10806,"timestamp":"2026-05-22T02:41:04.142Z"}
+                    """
             );
 
         var payload = """{"data":{"data":[""" + string.Join(',', rows) + """]}}""";

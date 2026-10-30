@@ -38,7 +38,7 @@ export interface BasketRow {
   /** The unit price, or null where there is no rate — a lira against a lira is 1. */
   readonly rate: string | null;
   /**
-   * What this row settles of the fiş — on a card, the money that reached the shop.
+   * What this row settles of the fiş — on a card, the money that reached the tenant.
    *
    * <p>Right of the name and on the same line as it, so a column of totals reads straight down: this
    * is what the basket header and "Kalan" are the sum of, and a column the rows do not add up to is

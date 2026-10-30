@@ -16,7 +16,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// and a customer's entry settled through it. Each is a place the money went, and a drawer deleted from
 /// under them is one nobody can open to answer "nereye gitti" — those are closed instead, which keeps
 /// the lot. The balance row is in the list although a movement always comes with it: a row that
-/// reached zero is kept, and a balance with no movement behind it would be money in the shop's totals
+/// reached zero is kept, and a balance with no movement behind it would be money in the tenant's totals
 /// with no drawer to stand in.</para>
 ///
 /// <para><b>Not the staff.</b> An assignment is who may open the drawer, not where anything went; it

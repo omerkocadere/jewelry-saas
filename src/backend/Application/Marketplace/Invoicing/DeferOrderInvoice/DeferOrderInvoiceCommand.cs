@@ -13,9 +13,16 @@ public sealed record DeferOrderInvoiceCommand(string OrderId) : ICommand<Invoice
 internal sealed class DeferOrderInvoiceCommandHandler(OrderInvoiceIssuer orders, ICurrentUser currentUser)
     : ICommandHandler<DeferOrderInvoiceCommand, InvoiceStateDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(DeferOrderInvoiceCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoiceStateDto>> Handle(
+        DeferOrderInvoiceCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var invoice = await orders.FindInShopModeAsync(currentUser.TenantId!.Value, request.OrderId, cancellationToken);
+        var invoice = await orders.FindInTenantModeAsync(
+            currentUser.TenantId!.Value,
+            request.OrderId,
+            cancellationToken
+        );
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (!invoice.IsUnresolved || invoice.NeedsNoInvoice)

@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Stores;
 namespace KuyumSmart.Application.Stores.GetStoreById;
 
 /// <summary>
-/// Query to get a store by its ID: a shop's own, or any shop's for the platform — the id is the boundary.
+/// Query to get a store by its ID: a tenant's own, or any tenant's for the platform — the id is the boundary.
 /// </summary>
 public sealed record GetStoreByIdQuery(int Id) : IQuery<StoreDto>, ITenantScoped, IOpenToSuperAdmin;
 

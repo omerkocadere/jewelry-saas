@@ -1,6 +1,6 @@
 namespace KuyumSmart.Application.Common.Interfaces.Storage;
 
-/// <summary>Where a shop's logo lives — the one its price screens draw in their header.</summary>
+/// <summary>Where a tenant's logo lives — the one its price screens draw in their header.</summary>
 public interface ITenantLogoStorage
 {
     /// <summary>Checks, re-encodes and stores an uploaded logo.</summary>

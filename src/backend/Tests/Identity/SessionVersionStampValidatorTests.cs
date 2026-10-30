@@ -18,8 +18,8 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task The_security_stamp_check_finds_the_user_in_the_principals_own_scope()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(scope: null);
 
@@ -32,25 +32,25 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
         Assert.True(check.ShouldRenew, "The principal was not refreshed from the user found.");
 
         // Neither set nor read: the pipeline's DataScopeMiddleware can still set it.
-        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Shop(shop));
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Tenant(tenant));
     }
 
     /// <summary>
-    /// The lookup reads the shop the cookie's tenant claim names, so a cookie naming another shop finds no such
+    /// The lookup reads the tenant the cookie's tenant claim names, so a cookie naming another tenant finds no such
     /// user there and is rejected — a lookup in the platform scope would have found them.
     /// </summary>
     [RequiresDockerFact]
-    public async Task A_cookie_naming_another_shop_finds_no_user_there()
+    public async Task A_cookie_naming_another_tenant_finds_no_user_there()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        var user = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(scope: null);
 
         var check = await IdentityHost.CheckCookieAsync(
             request,
-            IdentityHost.SessionOf(user, Roles.StoreStaff, claimedShop: another)
+            IdentityHost.SessionOf(user, Roles.StoreStaff, claimedTenant: another)
         );
 
         Assert.Null(check.Principal);
@@ -61,8 +61,8 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task A_session_a_newer_login_displaced_is_rejected_as_a_takeover()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         var cookie = IdentityHost.SessionOf(user, Roles.StoreStaff);
         await IdentityHost.SignedInElsewhereAsync(fixture, user);
         await using var host = new IdentityHost(fixture);

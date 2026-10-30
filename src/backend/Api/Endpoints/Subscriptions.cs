@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Subscriptions.Cancel;
 using KuyumSmart.Application.Subscriptions.ChangeSeatCount;
 using KuyumSmart.Application.Subscriptions.Common;
@@ -8,6 +7,7 @@ using KuyumSmart.Application.Subscriptions.GetUsage;
 using KuyumSmart.Application.Subscriptions.RecordPayment;
 using KuyumSmart.Application.Subscriptions.UndoCancellation;
 using KuyumSmart.Application.Subscriptions.Update;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -17,7 +17,7 @@ namespace KuyumSmart.Api.Endpoints;
 /// </summary>
 public sealed class Subscriptions : IEndpointGroup
 {
-    /// <summary>What a shop pays for, reachable whatever it pays for.</summary>
+    /// <summary>What a tenant pays for, reachable whatever it pays for.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)

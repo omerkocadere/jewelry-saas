@@ -8,9 +8,9 @@ import { moduleGuard } from '@core/auth/module.guard';
  * Guard (adminGuard) is applied at the loadChildren boundary in app.routes.ts.
  *
  * Users and the subscription are the account itself and stay open on every plan — and so is how the
- * shop invoices, which a counter's fiş and an online order share. The rest tune the counter and sit
+ * tenant invoices, which a counter's fiş and an online order share. The rest tune the counter and sit
  * in its group — after the plan-free screens, since the group's guard redirects rather than declines.
- * The stores are among them: a shop that bought only the online orders keeps the one it was opened
+ * The stores are among them: a tenant that bought only the online orders keeps the one it was opened
  * with, for its users to belong to, and has no counter to put another on.
  */
 export const adminRoutes: Routes = [
@@ -30,7 +30,7 @@ export const adminRoutes: Routes = [
       import('@features/admin/user-management/user-management').then((m) => m.UserManagement),
     title: 'userManagement',
   },
-  // How the shop invoices — its fişler and its online orders alike, so on every plan, as the endpoints
+  // How the tenant invoices — its fişler and its online orders alike, so on every plan, as the endpoints
   // are (`/api/Invoicing` belongs to no module).
   {
     path: 'invoicing',

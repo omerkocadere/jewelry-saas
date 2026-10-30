@@ -4,9 +4,9 @@ public sealed class SetTrackedOrderCallBackCommandValidator : AbstractValidator<
 {
     public SetTrackedOrderCallBackCommandValidator(ILocalizer localizer, TimeProvider timeProvider)
     {
-        // A call-back is a day to come: never one already gone, on the shop's day.
+        // A call-back is a day to come: never one already gone, on the tenant's day.
         RuleFor(x => x.CallBackOn)
-            .Must(day => day >= timeProvider.GetShopToday())
+            .Must(day => day >= timeProvider.GetTenantToday())
             .WithMessage(localizer["Validation.OrderTracking.Call.DayPast"])
             .WithName(localizer["PropertyName.CallBackOn"]);
     }

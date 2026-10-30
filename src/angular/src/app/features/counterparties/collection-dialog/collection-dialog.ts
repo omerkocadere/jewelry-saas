@@ -82,9 +82,9 @@ interface EntryDraft {
 }
 
 /**
- * What each kind of card opens on. The shop takes money from a customer and pays a supplier, so the
+ * What each kind of card opens on. The tenant takes money from a customer and pays a supplier, so the
  * movement it posts there nine times in ten is the one this names — and the other is one tap away. A
- * supplier's card that opened on "Tahsilat" made the shop's own payment a collection: the money went
+ * supplier's card that opened on "Tahsilat" made the tenant's own payment a collection: the money went
  * into the drawer, and the debt to the supplier grew instead of shrinking.
  */
 const OPENS_ON: Record<CardKind, CurrentAccountEntryType> = {
@@ -258,7 +258,7 @@ export class CollectionDialog {
   );
 
   /**
-   * The drawers first, then the shop's accounts in the entry's own currency. An account holds only
+   * The drawers first, then the tenant's accounts in the entry's own currency. An account holds only
    * its own money, so a dollar account offered for a lira collection would be a choice that could
    * only be refused.
    */

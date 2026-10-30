@@ -4,8 +4,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 
 /// <summary>
-/// A page of the shop's orders, both channels, newest first unless asked otherwise — with "Aranacaklar" on, the soonest
-/// call-back first.
+/// A page of the tenant's orders, both channels, newest first unless asked otherwise — with "Aranacaklar" on, the
+/// soonest call-back first.
 /// </summary>
 public sealed record GetTrackedOrdersQuery
     : QueryParamsBase,
@@ -72,7 +72,7 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
                 ? await OrderDuplicates.FlaggedIdsAsync(context, window, cancellationToken)
                 : null;
         var page = await context
-            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
+            .TrackedOrders.Filter(request, context, timeProvider.GetTenantToday(), duplicateIds)
             // "Aranacaklar" is a call queue: the soonest call-back first, the overdue ones on top. The id the sort adds
             // settles orders of one day, so a page never repeats or skips one.
             .OrderBy(

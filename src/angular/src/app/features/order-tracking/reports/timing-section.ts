@@ -39,7 +39,7 @@ export class TimingSection {
     ),
   );
 
-  /** Orders in the chosen channel — WhatsApp picked in a shop with none draws a sentence, not an empty grid. */
+  /** Orders in the chosen channel — WhatsApp picked in a tenant with none draws a sentence, not an empty grid. */
   protected readonly hasHours = computed(() =>
     this.report().hours.some((cell) => this.channel() === 'all' || cell.channel === this.channel()),
   );
@@ -71,7 +71,11 @@ export class TimingSection {
       series: grid
         .map((row, weekday) => ({
           name: names[weekday],
-          data: row.map((orders, h) => ({ x: hour(h), y: orders, label: `${names[weekday]} ${hour(h)}` })),
+          data: row.map((orders, h) => ({
+            x: hour(h),
+            y: orders,
+            label: `${names[weekday]} ${hour(h)}`,
+          })),
         }))
         .reverse(),
     };

@@ -19,14 +19,14 @@ public sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
         // As long as an IBAN gets — 34 characters, the ISO ceiling, same as the column it replaces.
         builder.Property(v => v.Iban).HasMaxLength(34);
 
-        // Unique per tenant, not per store: staff talk about "A deposu" across the whole shop, and two
+        // Unique per tenant, not per store: staff talk about "A deposu" across the whole tenant, and two
         // drawers with one name in two branches is a transfer nobody can address out loud. Filtered on
         // IsDeleted so a name frees up when its drawer is removed.
         builder.HasIndex(v => new { v.TenantId, v.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
 
         // The store filter on the vault list, and the store-scoped roles' own view of it. Bank accounts
         // carry a null here and fall out of every narrowing written as an equality — which is the rule
-        // the shop wanted, since only an admin has no store.
+        // the tenant wanted, since only an admin has no store.
         builder.HasIndex(v => new { v.TenantId, v.StoreId });
 
         // One kasa per store. Named, so it is a second index over the same two columns rather than a

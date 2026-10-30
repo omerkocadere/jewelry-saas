@@ -14,35 +14,35 @@ namespace KuyumSmart.Tests.Compliance;
 /// (md. 46), and the customer's card is the only way into them — so the card cannot be deleted, and cannot be turned
 /// into a supplier's (which has no such tab). A customer who was never identified is as free as before.
 /// </summary>
-/// <remarks>Each test has a shop of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
+/// <remarks>Each test has a tenant of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
 [Collection(SqlServerCollection.Name)]
 public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly List<int> _shops = [];
+    private readonly List<int> _tenants = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
         await using var db = fixture.CreateContext();
-        foreach (var shop in _shops)
+        foreach (var tenant in _tenants)
         {
-            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == shop).ExecuteDeleteAsync();
+            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == tenant).ExecuteDeleteAsync();
         }
     }
 
-    private async Task<(int Shop, int Identified, int Plain)> ShopWithTwoCustomersAsync()
+    private async Task<(int Tenant, int Identified, int Plain)> TenantWithTwoCustomersAsync()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _shops.Add(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _tenants.Add(tenant);
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         var identified = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ahmet Örnek",
             Type = CounterpartyType.Individual,
             Role = CounterpartyRole.Customer,
@@ -50,7 +50,7 @@ public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetim
         };
         var plain = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ayşe Yılmaz",
             Type = CounterpartyType.Individual,
             Role = CounterpartyRole.Customer,
@@ -60,7 +60,7 @@ public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetim
 
         db.IdentityVerifications.Add(
             IdentityVerification.Record(
-                shop,
+                tenant,
                 identified.Id,
                 IdentitySnapshot.Of(identified, IdentificationMethod.HandwrittenForm),
                 IdentificationMethod.HandwrittenForm,
@@ -73,7 +73,7 @@ public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetim
             )
         );
         await db.SaveChangesAsync();
-        return (shop, identified.Id, plain.Id);
+        return (tenant, identified.Id, plain.Id);
     }
 
     private static UpdateCounterpartyCommand Edit(int id, string name, CounterpartyRole role) =>
@@ -82,8 +82,8 @@ public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ACustomerWhoseIdentityWasTaken_CannotBeDeleted_ButAnotherCan()
     {
-        var (shop, identified, plain) = await ShopWithTwoCustomersAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, identified, plain) = await TenantWithTwoCustomersAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var refused = await new DeleteCounterpartyCommandHandler(db).Handle(
@@ -102,8 +102,8 @@ public class IdentifiedCardIsKeptTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ACustomerWhoseIdentityWasTaken_StaysACustomer_ButCanStillBeEdited()
     {
-        var (shop, identified, plain) = await ShopWithTwoCustomersAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, identified, plain) = await TenantWithTwoCustomersAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         UpdateCounterpartyCommandHandler Handler() =>
             new(db, user, FakeScreening.Passing(), NullLogger<UpdateCounterpartyCommandHandler>.Instance);

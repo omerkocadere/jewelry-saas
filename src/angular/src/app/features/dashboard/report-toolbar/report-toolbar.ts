@@ -62,7 +62,7 @@ export class ReportToolbar {
   readonly refresh = output<void>();
 
   /**
-   * "Every store", then each one. A shop with a single store gets no picker at all: one store and
+   * "Every store", then each one. A tenant with a single store gets no picker at all: one store and
    * "every store" are the same report, and a control that changes nothing is noise in a phone header.
    */
   protected readonly storeOptions = computed<{ label: string; value: number | undefined }[]>(() => [

@@ -44,7 +44,7 @@ internal static class HangfireServiceExtensions
         // The default queue: AI Studio's renders and the credit sweep.
         services.AddHangfireServer();
 
-        // Automatic invoicing, on a server and queue of its own: its worker count is how many shops are invoiced at once
+        // Automatic invoicing, on a server and queue of its own: its worker count is how many tenants are invoiced at once
         // (see InvoiceAutoIssueJob), and an AI render waiting for a worker never holds up an invoice, nor one a render.
         services.AddHangfireServer(
             (provider, server) =>

@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 /// - Can be restored within 30-day retention period
 /// - Includes remaining days until auto-deletion</para>
 ///
-/// <para><b>Whose bin.</b> A shop's own through the tenant filter; every shop's for the platform, narrowable to
+/// <para><b>Whose bin.</b> A tenant's own through the tenant filter; every tenant's for the platform, narrowable to
 /// one by <see cref="TenantId"/>.</para>
 /// </remarks>
 public sealed record GetDeletedProductsQuery

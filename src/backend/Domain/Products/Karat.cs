@@ -57,6 +57,7 @@ public static class KaratFineness
     public const decimal Karat18Fineness = 0.750m;
     public const decimal Karat21Fineness = 0.875m; // Hallmark 875‰. Gulf-standard purity; reaches Turkish counters as scrap (hurda).
     public const decimal Karat22Fineness = 0.916m; // Jewelry hallmark standard (916‰) — not the mathematical fraction 22/24 = 0.9166…
+
     /// <summary>
     /// 995‰, and it means the same thing whether the metal arrives as scrap, as a certified bar or as
     /// a finished piece: on a Turkish counter "24 ayar" <i>is</i> 995. The 999.9 figure is a refinery
@@ -83,8 +84,8 @@ public static class KaratFineness
     );
 
     /// <summary>
-    /// The one karat the shop hands out by the gram: 24 ayar, gram altın. Gold is taken in at every karat in
-    /// <see cref="GoldKarats"/> — the shop's own milyem prices any hallmark it is brought — but only 24 ayar is
+    /// The one karat the tenant hands out by the gram: 24 ayar, gram altın. Gold is taken in at every karat in
+    /// <see cref="GoldKarats"/> — the tenant's own milyem prices any hallmark it is brought — but only 24 ayar is
     /// ever <i>sold</i> loose. 22 ayar and 14 ayar reach a customer as finished pieces, which are barcoded
     /// stock and priced on the piece's own card.
     /// </summary>

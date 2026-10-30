@@ -67,7 +67,7 @@ async function render(held: TrackedOrderDetailDto) {
     pencil: () =>
       host.querySelector<HTMLButtonElement>('button[aria-label="orderTracking.notes.edit"]'),
     boxes: () => [...host.querySelectorAll<HTMLTextAreaElement>('textarea')],
-    /** The payment note's box: a pick from the shop's list, never typed. */
+    /** The payment note's box: a pick from the tenant's list, never typed. */
     paymentPick: () => host.querySelector('p-select'),
     form: () => host.querySelector<HTMLFormElement>('form'),
     labels: () => [...host.querySelectorAll('dt')].map((dt) => dt.textContent?.trim()),
@@ -81,7 +81,7 @@ function type(box: HTMLTextAreaElement, value: string): void {
 }
 
 describe('OrderNotesPanel', () => {
-  it('lists the notes that hold something, the shop’s own two first, each by name', async () => {
+  it('lists the notes that hold something, the tenant’s own two first, each by name', async () => {
     const { labels } = await render(
       detail({
         note: 'Görsel atılacak',
@@ -110,7 +110,7 @@ describe('OrderNotesPanel', () => {
     expect(pencil()).toBeNull();
   });
 
-  it('turns the shop’s two notes into boxes in place — the payment note a pick — and keeps the customer’s read-only below', async () => {
+  it('turns the tenant’s two notes into boxes in place — the payment note a pick — and keeps the customer’s read-only below', async () => {
     const { pencil, boxes, paymentPick, labels, settle } = await render(
       detail({ paymentNote: 'Havale', note: 'Görsel', customerNote: 'Hızlı olsun' }),
     );

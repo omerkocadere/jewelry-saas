@@ -20,22 +20,22 @@ internal sealed class EmptyTrashCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        // Whose bin. The platform stands in no shop and reads across shops, so it names the one it empties:
-        // every shop's bin at once is never what anyone meant. A shop empties its own, whatever it names —
-        // the data scope's shop, never the request's, so a TenantAdmin cannot reach another shop's bin or cache.
-        var acrossShops = context.DataScope.IsPlatform;
-        if (acrossShops && request.TenantId is null)
+        // Whose bin. The platform stands in no tenant and reads across tenants, so it names the one it empties:
+        // every tenant's bin at once is never what anyone meant. A tenant empties its own, whatever it names —
+        // the data scope's tenant, never the request's, so a TenantAdmin cannot reach another tenant's bin or cache.
+        var acrossTenants = context.DataScope.IsPlatform;
+        if (acrossTenants && request.TenantId is null)
         {
             return Result.Failure<BulkDeleteResultDto>(ProductErrors.EmptyTrashRequiresTenantSelection);
         }
 
-        var shopId = acrossShops ? request.TenantId!.Value : context.DataScope.ShopId!.Value;
-        var shopProducts = context.Products.WithinScope().Where(p => p.TenantId == shopId);
+        var tenantId = acrossTenants ? request.TenantId!.Value : context.DataScope.TenantId!.Value;
+        var tenantProducts = context.Products.WithinScope().Where(p => p.TenantId == tenantId);
 
-        // Load all trashed products for the shop, optionally filtered by store.
+        // Load all trashed products for the tenant, optionally filtered by store.
         // Products in trash have State == Deleted but IsDeleted == false,
         // so they pass the soft-delete filter naturally.
-        var products = await shopProducts
+        var products = await tenantProducts
             .Include(p => p.Images)
             .Where(p => p.State == ProductState.Deleted)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
@@ -51,12 +51,12 @@ internal sealed class EmptyTrashCommandHandler(
         if (purged.IsFailure)
             return Result.Failure<BulkDeleteResultDto>(purged.Error);
 
-        // The shop whose bin was emptied, chosen above.
-        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(shopId, CacheTags.TenantReport), cancellationToken);
+        // The tenant whose bin was emptied, chosen above.
+        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.TenantReport), cancellationToken);
 
         // The sales report too: purging is the one product operation that removes a row the report
         // still counts. Trashing only moves State, which the sales query deliberately ignores.
-        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(shopId, CacheTags.SalesReport), cancellationToken);
+        await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.SalesReport), cancellationToken);
 
         return Result.Success(new BulkDeleteResultDto(products.Count));
     }

@@ -16,23 +16,23 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
-/// A request's data scope comes from the principal authentication produced: the shop its tenant claim names, the
+/// A request's data scope comes from the principal authentication produced: the tenant its tenant claim names, the
 /// platform for a SuperAdmin with none, nothing for anyone else.
 /// </summary>
 public class DataScopeMiddlewareTests
 {
     [Fact]
-    public async Task A_shop_user_gets_their_shop() =>
+    public async Task A_tenant_user_gets_their_tenant() =>
         Assert.Equal(
-            DataScope.Shop(5),
+            DataScope.Tenant(5),
             await ScopeOfAsync(SignedIn(Roles.TenantAdmin, new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, "5")))
         );
 
-    /// <summary>The claims are the target's: the shop, the target's role, and only a note of who is acting.</summary>
+    /// <summary>The claims are the target's: the tenant, the target's role, and only a note of who is acting.</summary>
     [Fact]
-    public async Task An_impersonated_session_gets_the_target_shop() =>
+    public async Task An_impersonated_session_gets_the_target_tenant() =>
         Assert.Equal(
-            DataScope.Shop(9),
+            DataScope.Tenant(9),
             await ScopeOfAsync(
                 SignedIn(
                     Roles.StoreStaff,
@@ -43,7 +43,7 @@ public class DataScopeMiddlewareTests
         );
 
     [Fact]
-    public async Task A_SuperAdmin_without_a_shop_gets_platform() =>
+    public async Task A_SuperAdmin_without_a_tenant_gets_platform() =>
         Assert.Equal(DataScope.Platform, await ScopeOfAsync(SignedIn(Roles.SuperAdmin)));
 
     [Fact]
@@ -51,19 +51,19 @@ public class DataScopeMiddlewareTests
     {
         Assert.Equal(DataScope.None, await ScopeOfAsync(new ClaimsPrincipal(new ClaimsIdentity())));
 
-        // A claim on an identity nobody authenticated names no shop.
+        // A claim on an identity nobody authenticated names no tenant.
         var unauthenticated = new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, "5")])
         );
         Assert.Equal(DataScope.None, await ScopeOfAsync(unauthenticated));
 
-        // Nor does a signed-in principal that is neither a shop's nor the platform's.
+        // Nor does a signed-in principal that is neither a tenant's nor the platform's.
         Assert.Equal(DataScope.None, await ScopeOfAsync(SignedIn(Roles.TenantAdmin)));
     }
 
     /// <summary>
-    /// The subscription gate reads the database for the shop before any endpoint runs; by then the request's scope
-    /// is the shop's.
+    /// The subscription gate reads the database for the tenant before any endpoint runs; by then the request's scope
+    /// is the tenant's.
     /// </summary>
     /// <remarks>
     /// The two middlewares on one request, in the order <c>Program.cs</c> puts them. The test project has no HTTP
@@ -93,7 +93,7 @@ public class DataScopeMiddlewareTests
 
         await pipeline.InvokeAsync(http, request.ServiceProvider.GetRequiredService<DataScopeHolder>());
 
-        Assert.Equal(DataScope.Shop(7), reader.Seen);
+        Assert.Equal(DataScope.Tenant(7), reader.Seen);
     }
 
     private static async Task<DataScope> ScopeOfAsync(ClaimsPrincipal user)

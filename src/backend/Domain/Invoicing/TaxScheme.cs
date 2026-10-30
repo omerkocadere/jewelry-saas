@@ -14,13 +14,13 @@ public enum TaxScheme
     Standard = 3,
 
     /// <summary>
-    /// Gold sold online, the way the shop's accountant has it invoiced: the metal exempt under 230 (md. 17/4-g) and the
-    /// workmanship taxed — invoice type <c>ISTISNA</c>, both lines named for the product.
+    /// Gold sold online, the way the tenant's accountant has it invoiced: the metal exempt under 230 (md. 17/4-g) and
+    /// the workmanship taxed — invoice type <c>ISTISNA</c>, both lines named for the product.
     /// </summary>
     GoldExempt = 4,
 }
 
-/// <summary>The type an e-invoice declares (<i>fatura tipi</i>) — GİB's own, of which a shop's sales fall under three.</summary>
+/// <summary>The type an e-invoice declares (<i>fatura tipi</i>) — GİB's own, of which a tenant's sales fall under three.</summary>
 /// <remarks>
 /// Decided by the <see cref="TaxScheme"/> (<see cref="TaxSchemes.InvoiceTypeOf"/>). Whoever writes an invoice out — the
 /// PayFlex request, the demo's PDF — turns it into its own code or wording, and none of them decides it again.
@@ -37,21 +37,21 @@ public enum InvoiceType
     SpecialBase = 3,
 }
 
-/// <summary>What the law fixes about each <see cref="TaxScheme"/>, and the rates a shop may pick between.</summary>
+/// <summary>What the law fixes about each <see cref="TaxScheme"/>, and the rates a tenant may pick between.</summary>
 /// <remarks>
 /// <para>KDV Kanunu md. 23: on gold and silver jewelry and coins the VAT base is the price less the bullion in it — a
 /// special base (<i>özel matrah</i>). On an e-invoice that is invoice type <c>OZELMATRAH</c> with a special-base code
 /// (GİB UBL-TR Kod Listeleri v1.26): 805 for gold, 808 for silver.</para>
-/// <para><b>Two lines, the shop's rule made visible:</b> the metal at 0% with no special base, and the workmanship at
+/// <para><b>Two lines, the tenant's rule made visible:</b> the metal at 0% with no special base, and the workmanship at
 /// its rate on its whole amount, its special base under the code — so the invoice stays <c>OZELMATRAH</c> and a reader
 /// sees which part is metal and which is workmanship. Not a normal sale with a 351 metal line: that is the form for VAT
 /// outside the return's codes, and 805 / 808 exist for exactly this.</para>
-/// <para><b>Gold bars are invoiced as coins are</b> — the owner's rule (2026-10-03), under 805 with the shop's share.</para>
+/// <para><b>Gold bars are invoiced as coins are</b> — the owner's rule (2026-10-03), under 805 with the tenant's share.</para>
 /// <para><b>An online order's gold is the other reading</b>: the same two lines and the same figures, but the metal is
-/// exempt under 230 (md. 17/4-g) on an <c>ISTISNA</c> invoice rather than outside a special base — the form the shop's
-/// accountant issues (a sample invoice, 2026-10-06). 230 names bullion and precious stones, not worked jewelry: the
-/// shop's accountant owns that reading, and the counter's fişler stay under 805.</para>
-/// <para>The rates are the law's, not a shop setting: 18% became 20% in 2023 by decree. The one who issues an invoice
+/// exempt under 230 (md. 17/4-g) on an <c>ISTISNA</c> invoice rather than outside a special base — the form the
+/// tenant's accountant issues (a sample invoice, 2026-10-06). 230 names bullion and precious stones, not worked
+/// jewelry: the tenant's accountant owns that reading, and the counter's fişler stay under 805.</para>
+/// <para>The rates are the law's, not a tenant setting: 18% became 20% in 2023 by decree. The one who issues an invoice
 /// may pick another of them for it — a piece taxed at a reduced rate — never a figure of their own.</para>
 /// </remarks>
 public static class TaxSchemes
@@ -59,7 +59,7 @@ public static class TaxSchemes
     /// <summary>The rate an invoice starts from, as a percentage.</summary>
     public const decimal DefaultVatPercent = 20m;
 
-    /// <summary>What an online order's invoice calls what was sold, until the shop says otherwise.</summary>
+    /// <summary>What an online order's invoice calls what was sold, until the tenant says otherwise.</summary>
     public const string DefaultOnlineItemName = "Kişiselleştirilebilir takı";
 
     /// <summary>What the workmanship line is called on the invoice.</summary>
@@ -151,7 +151,7 @@ public static class TaxSchemes
 
     /// <summary>
     /// What the metal and the workmanship lines are called. A special-base invoice names the metal and says the rest is
-    /// workmanship; an exempt one names the product on both, as the shop's accountant issues it.
+    /// workmanship; an exempt one names the product on both, as the tenant's accountant issues it.
     /// </summary>
     /// <param name="productName">What the exempt invoice calls what was sold. Not used by a special-base one.</param>
     /// <exception cref="ArgumentOutOfRangeException">A standard sale has no such lines.</exception>

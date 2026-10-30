@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KuyumSmart.Tests.TestSupport;
 
-/// <summary><see cref="SubscriptionStatusMiddleware"/> asked about one request, from a signed-in shop at one access level.</summary>
+/// <summary><see cref="SubscriptionStatusMiddleware"/> asked about one request, from a signed-in tenant at one access level.</summary>
 internal static class SubscriptionGate
 {
     /// <summary>Whether a request of <paramref name="method"/> to <paramref name="path"/> gets past the gate to its endpoint.</summary>

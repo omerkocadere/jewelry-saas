@@ -32,7 +32,8 @@ public class StoresModuleGateTests
 
     public class SenderThatMarksTheHandler : DispatchProxy
     {
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => throw new ReachedTheHandlerException();
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new ReachedTheHandlerException();
     }
 
     private static async Task<(int Status, bool ReachedTheHandler, string Said)> Send(
@@ -97,19 +98,19 @@ public class StoresModuleGateTests
         string method,
         string route,
         string? body,
-        bool anOnlineOnlyShopMayCall
+        bool anOnlineOnlyTenantMayCall
     )
     {
         var counter = await Send(method, route, body, TenantModules.Core);
         Assert.True(
             counter.ReachedTheHandler,
-            $"{method} {route} is refused to a shop with the counter (status {counter.Status}: {counter.Said})."
+            $"{method} {route} is refused to a tenant with the counter (status {counter.Status}: {counter.Said})."
         );
 
         var onlineOnly = await Send(method, route, body, TenantModules.Marketplace);
-        if (anOnlineOnlyShopMayCall)
+        if (anOnlineOnlyTenantMayCall)
         {
-            Assert.True(onlineOnly.ReachedTheHandler, $"{method} {route} is refused to an online-orders-only shop.");
+            Assert.True(onlineOnly.ReachedTheHandler, $"{method} {route} is refused to an online-orders-only tenant.");
         }
         else
         {

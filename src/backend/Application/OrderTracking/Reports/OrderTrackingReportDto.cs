@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.OrderTracking.Reports;
 /// year earlier, and the series and breakdowns its charts draw. Every figure is defined in
 /// <see cref="OrderTrackingReportBuilder"/>.
 /// </summary>
-/// <param name="FirstOrderDay">The shop day of the earliest stored order — the panel holds nothing before it.</param>
+/// <param name="FirstOrderDay">The tenant day of the earliest stored order — the panel holds nothing before it.</param>
 public sealed record OrderTrackingReportDto(
     DateOnly From,
     DateOnly To,
@@ -62,7 +62,7 @@ public sealed record ReportFiguresDto(
     double? AverageShipDays
 );
 
-/// <summary>One shop day of the window, and the same date a year earlier.</summary>
+/// <summary>One tenant day of the window, and the same date a year earlier.</summary>
 public sealed record ReportDayDto(
     DateOnly Day,
     int WebOrders,
@@ -90,18 +90,18 @@ public sealed record ReportPaymentDto(
 public sealed record ReportCountDto(int Days, int Orders);
 
 /// <summary>
-/// A production stage's pieces on orders still in the shop, and how long the oldest has stood on it. The row with no
+/// A production stage's pieces on orders still in the tenant's hands, and how long the oldest has stood on it. The row with no
 /// stage is the pieces nobody has moved yet.
 /// </summary>
 public sealed record ReportStageDto(int? StageId, string? Name, int Pieces, int? OldestDays);
 
-/// <summary>The shop as it stands today, whatever window the report reads.</summary>
-/// <param name="Waiting">Orders still in the shop — any kind, not handed to the carrier.</param>
+/// <summary>The tenant as it stands today, whatever window the report reads.</summary>
+/// <param name="Waiting">Orders still in the tenant's hands — any kind, not handed to the carrier.</param>
 /// <param name="NormalDays">
 /// The days nine orders in ten of the last 90 days took to the carrier; null below twenty such orders.
 /// </param>
-/// <param name="LongWaiting">Orders still in the shop longer than <paramref name="NormalDays"/>.</param>
-/// <param name="CallsDue">Orders still in the shop whose call-back day has come.</param>
+/// <param name="LongWaiting">Orders still in the tenant's hands longer than <paramref name="NormalDays"/>.</param>
+/// <param name="CallsDue">Orders still in the tenant's hands whose call-back day has come.</param>
 /// <param name="AwaitingPayments">WhatsApp orders, not cancelled, whose money is still awaited.</param>
 public sealed record ReportNowDto(
     int TodayWeb,
@@ -128,7 +128,7 @@ public sealed record ReportShippingDto(
     IReadOnlyList<ReportShipWeekDto> Weeks
 );
 
-/// <summary>Orders placed in one hour of one weekday of the window, by the shop's clock; empty cells are not sent.</summary>
+/// <summary>Orders placed in one hour of one weekday of the window, by the tenant's clock; empty cells are not sent.</summary>
 /// <param name="IsoWeekday">1 is Monday, 7 Sunday.</param>
 public sealed record ReportHourDto(OrderChannel Channel, int IsoWeekday, int Hour, int Orders);
 
@@ -157,7 +157,7 @@ public sealed record ReportProductDto(
 /// <summary>A province's orders in the window, and their ciro.</summary>
 public sealed record ReportCityDto(string City, int Orders, decimal Revenue);
 
-/// <summary>A reason the window's cancelled sales were cancelled for, and how many were — the shop's list, or ikas's own.</summary>
+/// <summary>A reason the window's cancelled sales were cancelled for, and how many were — the tenant's list, or ikas's own.</summary>
 public sealed record ReportReasonDto(string Reason, int Orders);
 
 /// <summary>A customer of the window, named by their latest order; <paramref name="CustomerId"/> is a WhatsApp record.</summary>

@@ -7,7 +7,7 @@ import { SettlementPipe } from '@shared/money';
 /**
  * A has altın rate some money was divided by, with the `DatePipe` format its read time is printed in.
  *
- * <p>`source` rides along from the server: a shop that has set its own has fiyatı is measured by that
+ * <p>`source` rides along from the server: a tenant that has set its own has fiyatı is measured by that
  * rather than by the market, and the line says so. It is the one figure here that can go stale while
  * looking current — a quote is as old as its stamp, a decision stays in force.</p>
  */

@@ -10,7 +10,7 @@ internal static class OrderTrackingServiceExtensions
     /// <remarks>The ikas reader it uses is the online orders' wire (<c>AddMarketplaceInfrastructure</c>).</remarks>
     internal static IServiceCollection AddOrderTrackingInfrastructure(this IServiceCollection services)
     {
-        // One bus for the process: an order saved on one request rings on every page the shop has open.
+        // One bus for the process: an order saved on one request rings on every page the tenant has open.
         services.AddSingleton<IOrderArrivalBus, OrderArrivalBus>();
         // And one for changes to the orders already there, which the save itself publishes (OrderChangeInterceptor).
         services.AddSingleton<IOrderChangeBus, OrderChangeBus>();

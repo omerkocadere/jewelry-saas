@@ -16,21 +16,21 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Tests.Users;
 
 /// <summary>
-/// A SuperAdmin's user screens read every shop's accounts, or the one shop they name, from the platform scope — the
-/// scope whose own filter sees only platform accounts. Each test seeds two shops, so a read that leans on the filter,
-/// or forgets the shop it names, shows.
+/// A SuperAdmin's user screens read every tenant's accounts, or the one tenant they name, from the platform scope — the
+/// scope whose own filter sees only platform accounts. Each test seeds two tenants, so a read that leans on the filter,
+/// or forgets the tenant it names, shows.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class PlatformUserReadsTests(SqlServerFixture fixture)
 {
-    /// <summary>Every shop's matches, a leaver's included and marked: the seller filter has to be able to name them.</summary>
+    /// <summary>Every tenant's matches, a leaver's included and marked: the seller filter has to be able to name them.</summary>
     [RequiresDockerFact]
-    public async Task SearchUsers_lists_every_shop()
+    public async Task SearchUsers_lists_every_tenant()
     {
         var term = $"Zq{Guid.NewGuid():N}"[..10];
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        var here = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff, term + "a");
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        var here = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff, term + "a");
         var there = await IdentityHost.AccountAsync(fixture, another, Roles.StoreStaff, term + "b", deleted: true);
         await using var host = new IdentityHost(fixture);
         await using var request = AsSuperAdmin(host);
@@ -46,12 +46,12 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task GetUsersByTenant_lists_the_named_shop_only()
+    public async Task GetUsersByTenant_lists_the_named_tenant_only()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        var first = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
-        var second = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        var first = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
+        var second = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         await IdentityHost.AccountAsync(fixture, another, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
         await using var request = AsSuperAdmin(host);
@@ -61,23 +61,23 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
             services.GetRequiredService<IUserManager>(),
             services.GetRequiredService<ICurrentUser>(),
             services.GetRequiredService<IApplicationDbContext>()
-        ).Handle(new GetUsersByTenantQuery(shop), default);
+        ).Handle(new GetUsersByTenantQuery(tenant), default);
 
         Assert.Equal([first.Id, second.Id], listed.Value.Select(u => u.Id).Order());
         Assert.Equal([Roles.TenantAdmin], listed.Value.Single(u => u.Id == first.Id).Roles);
     }
 
     /// <summary>
-    /// The guard counts the admins of the target's shop and no other: one of two may step down, the last may not,
-    /// though another shop still has an admin of its own.
+    /// The guard counts the admins of the target's tenant and no other: one of two may step down, the last may not,
+    /// though another tenant still has an admin of its own.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Last_admin_guard_counts_the_named_shops_admins()
+    public async Task Last_admin_guard_counts_the_named_tenants_admins()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        var first = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
-        var last = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        var first = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
+        var last = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         await IdentityHost.AccountAsync(fixture, another, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
 
@@ -89,10 +89,10 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task SuperAdmin_can_reset_a_shop_users_password()
+    public async Task SuperAdmin_can_reset_a_tenant_users_password()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var account = await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var account = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         await using var host = new IdentityHost(fixture);
         await using var request = AsSuperAdmin(host);
         var services = request.ServiceProvider;
@@ -111,11 +111,11 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task GetAllUsers_lists_every_shop()
+    public async Task GetAllUsers_lists_every_tenant()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        var here = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        var here = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         var there = await IdentityHost.AccountAsync(fixture, another, Roles.StoreStaff);
         await using var host = new IdentityHost(fixture);
         await using var request = AsSuperAdmin(host);
@@ -135,23 +135,23 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
         Assert.Equal([here.Id, there.Id], listed);
     }
 
-    /// <summary>The platform dashboard and the shop list count each shop's accounts.</summary>
+    /// <summary>The platform dashboard and the tenant list count each tenant's accounts.</summary>
     [RequiresDockerFact]
-    public async Task User_statistics_count_every_shop()
+    public async Task User_statistics_count_every_tenant()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var another = await ShopSeed.ShopAsync(fixture);
-        await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
-        await IdentityHost.AccountAsync(fixture, shop, Roles.StoreStaff);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var another = await TenantSeed.TenantAsync(fixture);
+        await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
+        await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         await IdentityHost.AccountAsync(fixture, another, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
         await using var request = AsSuperAdmin(host);
 
         var counts = await request
             .ServiceProvider.GetRequiredService<IUserStatisticsService>()
-            .GetUserCountsByTenantsAsync([shop, another]);
+            .GetUserCountsByTenantsAsync([tenant, another]);
 
-        Assert.Equal(2, counts[shop]);
+        Assert.Equal(2, counts[tenant]);
         Assert.Equal(1, counts[another]);
     }
 
@@ -159,7 +159,7 @@ public class PlatformUserReadsTests(SqlServerFixture fixture)
     private static AsyncServiceScope AsSuperAdmin(IdentityHost host) =>
         host.Request(DataScope.Platform, IdentityHost.SessionOf(SuperAdmin, Roles.SuperAdmin));
 
-    /// <summary>A SuperAdmin with no shop. Never stored: nothing here reads the SuperAdmin's own account.</summary>
+    /// <summary>A SuperAdmin with no tenant. Never stored: nothing here reads the SuperAdmin's own account.</summary>
     private static readonly ApplicationUser SuperAdmin = new()
     {
         Id = int.MaxValue,

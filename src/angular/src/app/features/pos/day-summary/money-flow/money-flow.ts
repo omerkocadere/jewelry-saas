@@ -9,7 +9,7 @@ import { tenderIcon, tenderTone } from '../../shared/sale-draft';
 import { Card } from 'primeng/card';
 
 /**
- * ⭐ The lira half of a day: what the shop was paid, what it handed over, and how.
+ * ⭐ The lira half of a day: what the tenant was paid, what it handed over, and how.
  *
  * <p><b>Money is separated from metal before either is split by direction.</b> The screen used to
  * report the two sides of a fiş — what the drawer gave, what it took — and a purchase fills those the
@@ -25,7 +25,7 @@ import { Card } from 'primeng/card';
  * <p><b>That row is drawn all the same, and it earns its place on the count.</b> The side was left
  * bare on the reasoning that a row under it would repeat the figure above — the figure would, and
  * the count beside it would not: one hurda paid ₺60.000 and three paid ₺20.000 each read
- * identically without it. The shop owner read the gap as something missing, which was the second
+ * identically without it. The owner read the gap as something missing, which was the second
  * reason.</p>
  *
  * <p>375 px: every row is label-left, figure-right, with the secondary figures stacked under the

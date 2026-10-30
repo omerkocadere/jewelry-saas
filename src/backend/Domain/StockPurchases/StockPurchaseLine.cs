@@ -13,8 +13,8 @@ namespace KuyumSmart.Domain.StockPurchases;
 /// nothing is computed from it.</para>
 ///
 /// <para><b>Labour is a rate per gram, in the unit it was agreed in.</b> Quoted in milyem it is fine
-/// gold — 40 milyem is 0,040 g of has for every gram — and the shop owes it as has, on top of the
-/// metal. Quoted in money it is dollars or lira a gram, and the shop owes it as that money. Neither is
+/// gold — 40 milyem is 0,040 g of has for every gram — and the tenant owes it as has, on top of the
+/// metal. Quoted in money it is dollars or lira a gram, and the tenant owes it as that money. Neither is
 /// converted into the other here: a rate would be needed, and the debt is whatever the two of them
 /// said. <see cref="LabourUnit"/> is therefore the register the labour is owed in, which is exactly
 /// what <see cref="SettlementUnit"/> names.</para>
@@ -110,7 +110,7 @@ public sealed class StockPurchaseLine : BaseEntity<int>
 
     /// <summary>
     /// Whether labour may be quoted in <paramref name="unit"/>: milyem of fine gold, or a money the
-    /// shop prices in.
+    /// tenant prices in.
     /// </summary>
     /// <remarks>
     /// Fine silver is out because the goods are gold; sterling because nothing here quotes it — the

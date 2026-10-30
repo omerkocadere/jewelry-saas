@@ -28,7 +28,7 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// the morning needs it dated yesterday, or the ageing is wrong by a day for the rest of its life.
 /// </param>
 /// <param name="VaultId">
-/// Where the money went: a drawer the seller works, or one of the shop's bank accounts. <b>Naming one
+/// Where the money went: a drawer the seller works, or one of the tenant's bank accounts. <b>Naming one
 /// moves it</b> — a collection writes a deposit and a payment a withdrawal, in the same transaction as
 /// the ledger entry.
 ///
@@ -55,7 +55,7 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// would be two places for the sign convention to be got wrong. The counter still shows two
 /// buttons.</para>
 ///
-/// <para><b>No trade rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
+/// <para><b>No trade rate.</b> A collection settles a debt; it is not a trade, and it earns the tenant
 /// nothing. What the money is worth in has is the Kasa screen's to say at today's rate, not a figure
 /// this entry has to seal. The one rate it reads is its lira value for the identification threshold, and
 /// only a card that is ever asked for identification waits on it.</para>
@@ -268,7 +268,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     }
 
     /// <summary>
-    /// Moves the till — or the account — by what the customer handed over, or by what the shop paid out.
+    /// Moves the till — or the account — by what the customer handed over, or by what the tenant paid out.
     /// </summary>
     /// <remarks>
     /// <para>A collection is money arriving outside any document, which is what
@@ -276,7 +276,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     /// history tells the two apart from a deposit somebody merely typed in by its transaction —
     /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id.</para>
     ///
-    /// <para>A payment can fail with <see cref="VaultErrors.InsufficientQuantity"/> — the shop owes the
+    /// <para>A payment can fail with <see cref="VaultErrors.InsufficientQuantity"/> — the tenant owes the
     /// customer and the till has not got it — and a bank account refuses money in a currency other than
     /// its own (<see cref="VaultErrors.BankHoldsOnlyItsOwnMoney"/>). Both are ordinary counter
     /// conditions and 409s, and the whole transaction rolls back rather than leaving the ledger settled

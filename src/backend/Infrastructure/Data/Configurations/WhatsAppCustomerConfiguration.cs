@@ -24,7 +24,8 @@ public sealed class WhatsAppCustomerConfiguration : IEntityTypeConfiguration<Wha
             .HasMaxLength(TrackedOrder.PhoneSearchKeyMaxLength)
             .UseCollation("Latin1_General_100_BIN2");
 
-        // One record per person in a shop: two saves making the same new customer at once, the second is refused here.
+        // One record per person in a tenant: two saves making the same new customer at once, the second is refused
+        // here.
         builder.HasIndex(c => new { c.TenantId, c.Key }).IsUnique();
 
         // A customer is never recorded without a number: every form refuses one, and the table holds the line.

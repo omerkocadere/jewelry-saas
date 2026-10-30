@@ -21,12 +21,12 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.Products;
 
 /// <summary>
-/// A ShortCode names its shop. The two anonymous reads by one — a label scanned on a stranger's phone, a photo asked
-/// for by the RFID handheld — read the piece in that shop's scope, through the tenant filter, and nothing else.
+/// A ShortCode names its tenant. The two anonymous reads by one — a label scanned on a stranger's phone, a photo asked
+/// for by the RFID handheld — read the piece in that tenant's scope, through the tenant filter, and nothing else.
 /// </summary>
 /// <remarks>
-/// The caller has no shop and no scope of its own; another shop holds a piece too, so a read that reached past the
-/// shop the code names would have one to find.
+/// The caller has no tenant and no scope of its own; another tenant holds a piece too, so a read that reached past the
+/// tenant the code names would have one to find.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class ShortCodeReadsTests(SqlServerFixture fixture) : IAsyncLifetime
@@ -35,47 +35,48 @@ public class ShortCodeReadsTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static readonly ShortCodeService ShortCodes = new(Options.Create(new ShortCodeOptions()));
 
-    /// <summary>The shops this test stocked: their shelves are cleared after it, the container being shared.</summary>
+    /// <summary>The tenants this test stocked: their shelves are cleared after it, the container being
+    /// shared.</summary>
     private readonly List<int> _stocked = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public Task DisposeAsync() => ShopSeed.ClearShelvesAsync(fixture, [.. _stocked]);
+    public Task DisposeAsync() => TenantSeed.ClearShelvesAsync(fixture, [.. _stocked]);
 
     [RequiresDockerFact]
-    public async Task Scan_by_short_code_reads_only_the_owning_shop()
+    public async Task Scan_by_short_code_reads_only_the_owning_tenant()
     {
         var spy = new StatementSpy();
         await using var services = Services(spy);
-        var (shop, piece) = await PublicPieceAsync(withPhoto: false);
+        var (tenant, piece) = await PublicPieceAsync(withPhoto: false);
         await PublicPieceAsync(withPhoto: false);
 
         spy.Clear();
-        var result = await ScanAsync(services, ShortCodes.Encode(shop, piece));
+        var result = await ScanAsync(services, ShortCodes.Encode(tenant, piece));
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-        Assert.Equal((piece, shop), (result.Value.Id, result.Value.TenantId));
-        TenantReads.AssertEveryReadFilteredTo(fixture, shop, spy.Sent, ["Products"]);
-        TenantReads.AssertNoShopWrittenByHand(spy.Sent);
+        Assert.Equal((piece, tenant), (result.Value.Id, result.Value.TenantId));
+        TenantReads.AssertEveryReadFilteredTo(fixture, tenant, spy.Sent, ["Products"]);
+        TenantReads.AssertNoTenantWrittenByHand(spy.Sent);
     }
 
     [RequiresDockerFact]
-    public async Task Product_image_reads_only_the_owning_shop()
+    public async Task Product_image_reads_only_the_owning_tenant()
     {
         var spy = new StatementSpy();
         await using var services = Services(spy);
-        var (shop, piece) = await PublicPieceAsync();
+        var (tenant, piece) = await PublicPieceAsync();
         await PublicPieceAsync();
 
         spy.Clear();
         await using var request = services.CreateAsyncScope();
         var result = await ActivatorUtilities
             .CreateInstance<GetProductImageQueryHandler>(request.ServiceProvider)
-            .Handle(new GetProductImageQuery(ShortCodes.Encode(shop, piece), "small"), CancellationToken.None);
+            .Handle(new GetProductImageQuery(ShortCodes.Encode(tenant, piece), "small"), CancellationToken.None);
 
         Assert.Equal($"signed:{PhotoOf(piece)}_small.webp", result.Value);
-        TenantReads.AssertEveryReadFilteredTo(fixture, shop, spy.Sent, ["Products"]);
-        TenantReads.AssertNoShopWrittenByHand(spy.Sent);
+        TenantReads.AssertEveryReadFilteredTo(fixture, tenant, spy.Sent, ["Products"]);
+        TenantReads.AssertNoTenantWrittenByHand(spy.Sent);
     }
 
     /// <summary>The handler as an anonymous request runs it: in a request scope of its own, set to no one's.</summary>
@@ -107,13 +108,13 @@ public class ShortCodeReadsTests(SqlServerFixture fixture) : IAsyncLifetime
             }
         );
 
-    /// <summary>A shop of its own that shows its pieces to the public, and one public piece of it.</summary>
-    private async Task<(int Shop, int Piece)> PublicPieceAsync(bool withPhoto = true)
+    /// <summary>A tenant of its own that shows its pieces to the public, and one public piece of it.</summary>
+    private async Task<(int Tenant, int Piece)> PublicPieceAsync(bool withPhoto = true)
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _stocked.Add(shop);
-        var piece = (await ShopSeed.ProductsAsync(fixture, shop, 1))[0];
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _stocked.Add(tenant);
+        var piece = (await TenantSeed.ProductsAsync(fixture, tenant, 1))[0];
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         db.TenantSettings.Add(new TenantSettings { AllowPublicProducts = true });
         var product = await db.Products.SingleAsync(p => p.Id == piece);
         product.State = ProductState.Active;
@@ -121,7 +122,7 @@ public class ShortCodeReadsTests(SqlServerFixture fixture) : IAsyncLifetime
         if (withPhoto)
             db.ProductImages.Add(new ProductImage { ProductId = piece, ImageKey = PhotoOf(piece) });
         await db.SaveChangesAsync();
-        return (shop, piece);
+        return (tenant, piece);
     }
 
     private static string PhotoOf(int piece) => $"product-images/{piece}";

@@ -120,10 +120,7 @@ export interface CalendarWeeks {
 }
 
 /** Whole Monday-to-Sunday weeks from the one holding the calendar's first day to the one holding today. */
-export function calendarWeeks(
-  days: readonly ReportCalendarDayDto[],
-  today: string,
-): CalendarWeeks {
+export function calendarWeeks(days: readonly ReportCalendarDayDto[], today: string): CalendarWeeks {
   const end = dayNumber(today);
   const firstMonday = mondayOf(end - CALENDAR_DAYS + 1);
   const weekCount = (mondayOf(end) - firstMonday) / 7 + 1;
@@ -140,7 +137,7 @@ export function calendarWeeks(
   };
 }
 
-/** A part of a whole, in percent; null where the whole is nothing — never NaN on a new shop's page. */
+/** A part of a whole, in percent; null where the whole is nothing — never NaN on a new tenant's page. */
 export function share(part: number, whole: number): number | null {
   return whole === 0 ? null : (part / whole) * 100;
 }
@@ -185,8 +182,8 @@ export function rangeTooLong(from: Date, to: Date): boolean {
 
 /**
  * Whether a comparison window lies wholly inside the stored history. One that starts before the first stored order
- * holds only its tail — the panel took in orders from 30 days before the shop connected — so a percentage against it
- * ("+1.547%") measures the import, not the shop.
+ * holds only its tail — the panel took in orders from 30 days before the tenant connected — so a percentage against it
+ * ("+1.547%") measures the import, not the tenant.
  */
 export function comparable(firstOrderDay: string | null, windowFrom: string): boolean {
   return firstOrderDay !== null && windowFrom >= firstOrderDay;

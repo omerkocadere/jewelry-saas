@@ -45,7 +45,7 @@ gram-based piece, or the cross-rate into the display currency for a fixed-cost o
 > answers a different question on the scan path — what a *stranger* sees of the barcode, the sale block
 > and the name of whoever rang it up — and `ScanProductQuery.NullConfidentialFields` keeps only that.
 >
-> What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
+> What a seller uses instead of the cost is the tenant's latitude; see POS-SALES-SYSTEM.md.
 
 **Aggregated, this is "Has Altın" — one figure, on every screen that prints those two words.**
 `StockValuation` (`Application/Products/Common/`) sums the same `(İşçilik + Milyem) × NetGram` over
@@ -54,8 +54,8 @@ compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for
 screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
 need the tenant's own figures, and Mağaza Mevcudu reads them off the request's `ValuationBoard`
 (`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
-çeyrek, gold of any karat and a silver bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
-where it has set none; unbarcoded jewellery always at its hallmark, with no row of the shop's and no
+çeyrek, gold of any karat and a silver bar each at the tenant's own çarpan for it, the hallmark or the catalog standing in
+where it has set none; unbarcoded jewellery always at its hallmark, with no row of the tenant's and no
 fiş to count it. Both halves therefore
 answer "what would a fiş count this at", which is what lets them be added under one heading.
 
@@ -67,11 +67,11 @@ stays visible and one subtraction would give the hidden half straight back. With
 nought.
 
 **Still never printed: both figures for the same pieces.** A piece's has and the physical metal inside it
-differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a screen showing the pair
+differ by the tenant's own labour (5,131 against 4,626 on the fixture ring), so a screen showing the pair
 invites a subtraction that reads as a permanent loss. No screen does.
 
 **Sold pieces are counted at the same has, read rather than recomputed.** Every sale seals the figure
-when the piece leaves the shop, on the fiş line (`SaleDocumentItem.FineValue`), and the sales report reads
+when the piece goes out, on the fiş line (`SaleDocumentItem.FineValue`), and the sales report reads
 the lines of completed fişler and nothing else — so an edit to a card cannot restate a closed sale, and a
 cancelled fiş stops counting. `Product.SoldFineValue` is the same figure kept on the card, for the product
 screen and the stock report; the sales report never reads it. A sale neither seal could value is reported as

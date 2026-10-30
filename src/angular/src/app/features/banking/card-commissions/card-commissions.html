@@ -25,7 +25,7 @@
     </div>
   } @else if (!hasAccounts()) {
     <!-- A rate belongs to a terminal, so there is nothing to configure until one exists. The empty
-         state points at the screen that fixes it rather than leaving the shop to find it. Its button
+         state points at the screen that fixes it rather than leaving the tenant to find it. Its button
          says it is a plain one: inside the form, a button left untyped is a second "Kaydet". -->
     <app-empty-state
       framed
@@ -63,7 +63,7 @@
 
             @for (row of sheet.rows; track row) {
               <!-- One run per line at every width. A (bank × run) matrix would need horizontal
-                   scroll at 375 px, and the shop reads down a bank's sheet rather than across banks. -->
+                   scroll at 375 px, and the tenant reads down a bank's sheet rather than across banks. -->
               @let instalments = row.instalments().value();
               @let run = runName(instalments);
               @let rateId = 'rate-' + vaultId + '-' + instalments;

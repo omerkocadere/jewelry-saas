@@ -27,7 +27,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Now = new(2026, 9, 28, 11, 0, 0, TimeSpan.Zero);
 
     [RequiresDockerFact]
-    public async Task AShopsScreen_ShowsItsShop_ItsChoices_AndItsPrices()
+    public async Task ATenantsScreen_ShowsItsTenant_ItsChoices_AndItsPrices()
     {
         var (us, _, screenId) = await SeedAsync();
 
@@ -45,20 +45,20 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         Assert.Equal(Now, screen.ServerTime);
     }
 
-    /// <summary>A screen id in a cookie means nothing outside the shop that paired it.</summary>
+    /// <summary>A screen id in a cookie means nothing outside the tenant that paired it.</summary>
     [RequiresDockerFact]
-    public async Task AScreenIsOnlyEverReadInItsOwnShop()
+    public async Task AScreenIsOnlyEverReadInItsOwnTenant()
     {
-        var (_, theOtherShop, screenId) = await SeedAsync();
+        var (_, theOtherTenant, screenId) = await SeedAsync();
 
-        var result = await AskAsync(FakeCurrentUser.OnTenant(theOtherShop), screenId);
+        var result = await AskAsync(FakeCurrentUser.OnTenant(theOtherTenant), screenId);
 
         Assert.Equal("PriceScreen.Get.NotFound", result.Error.Code);
     }
 
-    /// <summary>A shop down to its payment page does not keep a live board in its window.</summary>
+    /// <summary>A tenant down to its payment page does not keep a live board in its window.</summary>
     [RequiresDockerFact]
-    public async Task APausedShopsScreen_ShowsNothing()
+    public async Task APausedTenantsScreen_ShowsNothing()
     {
         var (us, _, screenId) = await SeedAsync();
 
@@ -67,9 +67,9 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         Assert.Equal("PriceScreen.Subscription.Inactive", result.Error.Code);
     }
 
-    /// <summary>Read-only is a suspended shop that can still look — its screen still shows.</summary>
+    /// <summary>Read-only is a suspended tenant that can still look — its screen still shows.</summary>
     [RequiresDockerFact]
-    public async Task ASuspendedShopsScreen_StillShows()
+    public async Task ASuspendedTenantsScreen_StillShows()
     {
         var (us, _, screenId) = await SeedAsync();
 
@@ -78,11 +78,11 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
 
     /// <summary>The admin screen's online badge reads this; the TV stamps it as it connects.</summary>
     [RequiresDockerFact]
-    public async Task ATouch_StampsWhenTheScreenWasLastSeen_InItsOwnShopOnly()
+    public async Task ATouch_StampsWhenTheScreenWasLastSeen_InItsOwnTenantOnly()
     {
-        var (us, theOtherShop, screenId) = await SeedAsync();
+        var (us, theOtherTenant, screenId) = await SeedAsync();
 
-        await using (var db = fixture.CreateContext(FakeCurrentUser.OnTenant(theOtherShop)))
+        await using (var db = fixture.CreateContext(FakeCurrentUser.OnTenant(theOtherTenant)))
             await new TouchPriceScreenCommandHandler(db, new FixedTimeProvider(Now)).Handle(
                 new TouchPriceScreenCommand(screenId),
                 CancellationToken.None
@@ -104,7 +104,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A board's settings are cached in two halves, and each edit must clear the half it changes: the
-    /// shop's for a logo or the currency notice (screens tag), the preferred currency (settings tag) or a
+    /// tenant's for a logo or the currency notice (screens tag), the preferred currency (settings tag) or a
     /// rename (the platform's tenants tag); the screen's for its own edit or removal (screens tag) and a
     /// store rename (stores tag). A tag missing here is an edit the boards miss for ten minutes.
     /// </summary>
@@ -121,13 +121,15 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
             CancellationToken.None
         );
 
-        var shop = cache.Writes.Single(write => write.Key.EndsWith(":price-board-shop", StringComparison.Ordinal)).Tags;
+        var tenant = cache
+            .Writes.Single(write => write.Key.EndsWith(":price-board-shop", StringComparison.Ordinal))
+            .Tags;
         var screen = cache
             .Writes.Single(write => write.Key.EndsWith($":price-screen:{screenId}", StringComparison.Ordinal))
             .Tags;
-        Assert.Contains(CacheTags.ForTenant(us, CacheTags.PriceScreens), shop);
-        Assert.Contains(CacheTags.ForTenant(us, CacheTags.TenantSettings), shop);
-        Assert.Contains(CacheTags.Tenants, shop);
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.PriceScreens), tenant);
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.TenantSettings), tenant);
+        Assert.Contains(CacheTags.Tenants, tenant);
         Assert.Contains(CacheTags.ForTenant(us, CacheTags.PriceScreens), screen);
         Assert.Contains(CacheTags.ForTenant(us, CacheTags.Stores), screen);
     }
@@ -157,16 +159,16 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         return await handler.Handle(new GetPriceScreenQuery(screenId), CancellationToken.None);
     }
 
-    /// <summary>Two shops, a store in the first, and one screen on it; the two shop ids and the screen's.</summary>
-    private async Task<(int Us, int TheOtherShop, int ScreenId)> SeedAsync()
+    /// <summary>Two tenants, a store in the first, and one screen on it; the two tenant ids and the screen's.</summary>
+    private async Task<(int Us, int TheOtherTenant, int ScreenId)> SeedAsync()
     {
         await using var db = fixture.CreateContext();
 
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
 
         var us = new Tenant { Name = "Goldman", LogoImageKey = "logos/goldman.webp" };
-        var theOtherShop = new Tenant { Name = "Silverman" };
-        db.Tenants.AddRange(us, theOtherShop);
+        var theOtherTenant = new Tenant { Name = "Silverman" };
+        db.Tenants.AddRange(us, theOtherTenant);
         await db.SaveChangesAsync();
 
         db.TenantSettings.Add(new TenantSettings { TenantId = us.Id });
@@ -186,6 +188,6 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         db.PriceScreens.Add(screen);
         await db.SaveChangesAsync();
 
-        return (us.Id, theOtherShop.Id, screen.Id);
+        return (us.Id, theOtherTenant.Id, screen.Id);
     }
 }

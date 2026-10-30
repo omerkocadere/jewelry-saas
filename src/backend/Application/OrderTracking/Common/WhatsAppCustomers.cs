@@ -9,8 +9,8 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 public static class WhatsAppCustomers
 {
     /// <summary>
-    /// The record of this phone and name — folded, as <see cref="TrackedOrder.KeyOf"/> — made if the shop has none. Not
-    /// saved: the caller's <see cref="SaveAsync"/> does, with the order that needed it.
+    /// The record of this phone and name — folded, as <see cref="TrackedOrder.KeyOf"/> — made if the tenant has none.
+    /// Not saved: the caller's <see cref="SaveAsync"/> does, with the order that needed it.
     /// </summary>
     public static async Task<WhatsAppCustomer> FindOrMakeAsync(
         IApplicationDbContext context,
@@ -84,8 +84,8 @@ public static class WhatsAppCustomers
 
     /// <summary>
     /// An order leaving the customer — moved to someone else, or cancelled — takes its door with it: the address it gave
-    /// goes back to the customer's latest order still standing, or to none. An address the shop typed in the dialog, or
-    /// another order's, stays.
+    /// goes back to the customer's latest order still standing, or to none. An address the tenant typed in the dialog,
+    /// or another order's, stays.
     /// </summary>
     public static async Task GiveBackAddressAsync(
         IApplicationDbContext context,

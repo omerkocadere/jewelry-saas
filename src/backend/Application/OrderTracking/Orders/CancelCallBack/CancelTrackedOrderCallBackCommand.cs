@@ -3,7 +3,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
 
 /// <summary>
-/// The shop gives up calling the customer back: the day a call planned is taken off, and the order leaves "Aranacaklar".
+/// The tenant gives up calling the customer back: the day a call planned is taken off, and the order leaves "Aranacaklar".
 /// The calls already logged stay.
 /// </summary>
 public sealed record CancelTrackedOrderCallBackCommand(int Id) : ICommand, ITenantScoped;

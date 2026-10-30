@@ -12,8 +12,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// Written per leg kind at each call site it would be written differently at least once, and a
 /// document whose two sides were measured differently reports a profit nobody made.</para>
 ///
-/// <para><b>Metal counts at what the shop counts it at, never at what it paid.</b> That is the whole
-/// mechanism: a shop that buys 22K at 890 milyem and counts it at 900 earns ten milyem a gram the
+/// <para><b>Metal counts at what the tenant counts it at, never at what it paid.</b> That is the whole
+/// mechanism: a tenant that buys 22K at 890 milyem and counts it at 900 earns ten milyem a gram the
 /// moment the chain crosses the counter, and it is the has milyemi — not the buying one — that says
 /// so. Prices are <see cref="ValuationMath"/>'s business and take no part here.</para>
 ///
@@ -43,10 +43,10 @@ public static class FineValuation
     /// <remarks>
     /// <b>Every countable valuable is quantity × its hasa dönüşüm çarpanı, and there is nothing else to
     /// it.</b> A çeyrek at adet × 1,605, a gram of 22K hurda at gram × 0,900, a gram altın at gram × the
-    /// shop's own çarpan: one multiplication whose multiplier used to be fetched three different ways
+    /// tenant's own çarpan: one multiplication whose multiplier used to be fetched three different ways
     /// here — the coin from the board, the hurda from the board with a hallmark fallback, the bar from
     /// <c>PureMetal</c> and never from the board at all, which is how the bar came to be the one
-    /// instrument a shop could not set. The sources are resolved once while the board is built
+    /// instrument a tenant could not set. The sources are resolved once while the board is built
     /// (<see cref="ValuationRates.FineConversions"/>), so what is left here is the arithmetic.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="quantity"/> is negative.</exception>
@@ -113,12 +113,12 @@ public static class FineValuation
     /// </summary>
     /// <param name="amount">
     /// Signed. A payout is negative to its caller and stays negative through the division — dropping
-    /// the sign would turn money the shop handed over into money it took in.
+    /// the sign would turn money the tenant handed over into money it took in.
     /// </param>
     /// <remarks>
     /// Gold reads <c>HAS_ALTIN</c>/<c>HAS_USD</c>/<c>HAS_EUR</c> and silver <c>GUMUS_TL</c>/
     /// <c>XAG_USD</c>/<c>XAG_EUR</c>. <b>Never the other metal's rate</b>: a silver fiş's profit is
-    /// has gümüş, and converting its lira at the gold rate would report the shop's silver margin as
+    /// has gümüş, and converting its lira at the gold rate would report the tenant's silver margin as
     /// gold it never owned.
     /// </remarks>
     public static decimal? OfMoney(decimal amount, DisplayCurrency currency, FineMetal metal, ValuationBoard board) =>

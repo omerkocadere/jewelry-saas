@@ -31,8 +31,8 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     public DateOnly GracePeriodEnd { get; set; }
 
     /// <summary>
-    /// What this period cost the shop: the amount agreed with it and said by the platform as the period was
-    /// opened. 0 for a trial, and for a shop that pays nothing.
+    /// What this period cost the tenant: the amount agreed with it and said by the platform as the period was
+    /// opened. 0 for a trial, and for a tenant that pays nothing.
     /// </summary>
     public decimal Amount { get; set; }
 

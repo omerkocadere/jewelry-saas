@@ -60,7 +60,7 @@ describe('OrderConflictAlerts', () => {
   });
 
   // A plan without the order panel has no such list, and its endpoint answers 403: nothing is asked.
-  it('asks nothing for a shop without the order panel', async () => {
+  it('asks nothing for a tenant without the order panel', async () => {
     const { alerts, asked } = setUp({ modules: ['Core'] });
 
     TestBed.tick();
@@ -70,7 +70,7 @@ describe('OrderConflictAlerts', () => {
     expect(alerts.count()).toBe(0);
   });
 
-  // The sync is what tells the panel ikas shipped an order the shop cancelled: an arrival or a change may make one,
+  // The sync is what tells the panel ikas shipped an order the tenant cancelled: an arrival or a change may make one,
   // and the stream coming back may have missed either.
   it('counts again when an order arrives, when one changes and when the stream comes back', async () => {
     vi.useFakeTimers();

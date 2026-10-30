@@ -29,7 +29,7 @@ public sealed record TrackedOrderLineRequest(
 );
 
 /// <summary>One value chosen for a piece in the form.</summary>
-/// <param name="Option">The web-shop option it is picked under; none for a plating from the shop's own list.</param>
+/// <param name="Option">The web-shop option it is picked under; none for a plating from the tenant's own list.</param>
 public sealed record TrackedOrderLineChoiceRequest(LineField Field, string? Option, string? Value);
 
 /// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>
@@ -60,8 +60,8 @@ public interface ITrackedOrderForm : ICustomerNameAndPhone
 /// <remarks>
 /// <b>On an edit, a customer field left as the order holds it passes as it stands</b> (<see cref="HoldCustomer{T}"/>),
 /// and is saved as it stands (<see cref="CustomerOf"/>). A web order's is what ikas sent, which these rules never read: a
-/// foreign city, a district the list spells otherwise, no phone. Only a field the shop changed is checked and respelt,
-/// so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
+/// foreign city, a district the list spells otherwise, no phone. Only a field the tenant changed is checked and
+/// respelt, so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
 /// </remarks>
 internal static class TrackedOrderFormRules
 {

@@ -38,7 +38,7 @@ public interface IValuationService
     );
 
     /// <summary>
-    /// The shop's price for one gram of has altın on the given <paramref name="side"/>: its own has milyem ×
+    /// The tenant's price for one gram of has altın on the given <paramref name="side"/>: its own has milyem ×
     /// the live has rate — the has line of its price boards.
     /// </summary>
     /// <returns><c>null</c> when the feed has no has rate to quote — never a zero.</returns>

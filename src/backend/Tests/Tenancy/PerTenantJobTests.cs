@@ -34,30 +34,30 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
-/// The order sync and the automatic invoicing run each shop's turn in that shop's own data scope: the tenant filter
-/// alone says whose rows a turn reads and changes, and the save stamps what it adds with the shop.
+/// The order sync and the automatic invoicing run each tenant's turn in that tenant's own data scope: the tenant filter
+/// alone says whose rows a turn reads and changes, and the save stamps what it adds with the tenant.
 /// </summary>
 /// <remarks>
-/// Each turn is run through its Hangfire job, as the schedule runs it — the shop's lock taken on the fixture's
+/// Each turn is run through its Hangfire job, as the schedule runs it — the tenant's lock taken on the fixture's
 /// database, the work resolved from a container wired as the app's — and every statement it sends is read back.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
-public class PerShopJobTests(SqlServerFixture fixture)
+public class PerTenantJobTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
 
-    /// <summary>When the invoicing shops switched their run on: the checkpoint until a turn moves it.</summary>
+    /// <summary>When the invoicing tenants switched their run on: the checkpoint until a turn moves it.</summary>
     private static readonly DateTimeOffset SwitchedOn = Now.AddHours(-1);
 
     /// <summary>
-    /// The other shop took ikas order "a" in first; this shop's store answers with an "a" of its own. The turn takes in
-    /// a new order of this shop's, stamped with it, and leaves every row of the other shop's as it was — read through
-    /// the filter alone, with no ignore and no hand-written shop beside it.
+    /// The other tenant took ikas order "a" in first; this tenant's store answers with an "a" of its own. The turn
+    /// takes in a new order of this tenant's, stamped with it, and leaves every row of the other tenant's as it was —
+    /// read through the filter alone, with no ignore and no hand-written tenant beside it.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Order_sync_reads_and_writes_only_the_shop_it_runs_for()
+    public async Task Order_sync_reads_and_writes_only_the_tenant_it_runs_for()
     {
-        var store = new ShopReader();
+        var store = new TenantReader();
         var spy = new StatementSpy();
         await using var services = Services(spy, store);
         var job = new OrderTrackingSyncJob(
@@ -66,21 +66,22 @@ public class PerShopJobTests(SqlServerFixture fixture)
             new BackgroundJobClient(Storage()),
             NullLogger<OrderTrackingSyncJob>.Instance
         );
-        var shop = await ConnectedShopAsync();
-        var other = await ConnectedShopAsync();
+        var tenant = await ConnectedTenantAsync();
+        var other = await ConnectedTenantAsync();
 
         store.Orders = [WebOrder("a", "Deniz Kaya")];
-        await job.RunShopAsync(other, CancellationToken.None);
+        await job.RunTenantAsync(other, CancellationToken.None);
         var before = await OrderRowsOfAsync(other);
 
         spy.Clear();
         store.Orders = [WebOrder("a", "Naz Çalışkan")];
-        await job.RunShopAsync(shop, CancellationToken.None);
+        await job.RunTenantAsync(tenant, CancellationToken.None);
 
         Assert.Equal(before, await OrderRowsOfAsync(other));
 
-        // Each found in the shop's scope: the save stamped every row the turn added — the order's piece too — with it.
-        await using (var read = fixture.CreateContext(DataScope.Shop(shop)))
+        // Each found in the tenant's scope: the save stamped every row the turn added — the order's piece too — with
+        // it.
+        await using (var read = fixture.CreateContext(DataScope.Tenant(tenant)))
         {
             var taken = await read.TrackedOrders.AsNoTracking().Include(o => o.Lines).SingleAsync();
             Assert.Equal(("a", "Naz Çalışkan", 1), (taken.ExternalOrderId, taken.CustomerName, taken.Number));
@@ -92,7 +93,7 @@ public class PerShopJobTests(SqlServerFixture fixture)
 
         TenantReads.AssertEveryReadFilteredTo(
             fixture,
-            shop,
+            tenant,
             spy.Sent,
             [
                 "OrderTrackingSettings",
@@ -102,24 +103,24 @@ public class PerShopJobTests(SqlServerFixture fixture)
                 "TrackedOrders",
             ]
         );
-        TenantReads.AssertNoShopWrittenByHand(spy.Sent);
+        TenantReads.AssertNoTenantWrittenByHand(spy.Sent);
     }
 
     /// <summary>
-    /// Two shops with their run on. One shop's two turns take it down the whole issuing path — a paid order sent to
+    /// Two tenants with their run on. One tenant's two turns take it down the whole issuing path — a paid order sent to
     /// PayFlex, an order in dollars recorded as unissuable and its owner's notice asked for, then the invoice sent
-    /// asked after and found delivered — while the other shop's checkpoint stays where it was. Every statement of the
-    /// two turns is read through the filter set to that shop; the other's turn, after them, through the filter set to
+    /// asked after and found delivered — while the other tenant's checkpoint stays where it was. Every statement of the
+    /// two turns is read through the filter set to that tenant; the other's turn, after them, through the filter set to
     /// the other.
     /// </summary>
     /// <remarks>
-    /// <para>The settings are read with the shop named as well (<c>InvoicingSettingsOf</c>), the door the platform
-    /// admin reads them through too: the name is checked to be the turn's own shop.</para>
-    /// <para>The owner's notice reads the shop's accounts through the filter like the rest. The shop has no owner
+    /// <para>The settings are read with the tenant named as well (<c>InvoicingSettingsOf</c>), the door the platform
+    /// admin reads them through too: the name is checked to be the turn's own tenant.</para>
+    /// <para>The owner's notice reads the tenant's accounts through the filter like the rest. The tenant has no owner
     /// account, so the notice reads and writes nothing more.</para>
     /// </remarks>
     [RequiresDockerFact]
-    public async Task Auto_issue_runs_each_shop_in_its_own_scope()
+    public async Task Auto_issue_runs_each_tenant_in_its_own_scope()
     {
         var spy = new StatementSpy();
         var payFlex = new FakePayFlex();
@@ -128,7 +129,7 @@ public class PerShopJobTests(SqlServerFixture fixture)
             InvoicingTestData.Order("lira", orderedAt: Now.AddMinutes(-40)),
             InvoicingTestData.Order("dollars", currency: "USD", orderedAt: Now.AddMinutes(-30))
         );
-        await using var services = Services(spy, new ShopReader(), ikas, payFlex);
+        await using var services = Services(spy, new TenantReader(), ikas, payFlex);
         var job = new InvoiceAutoIssueJob(
             services.GetRequiredService<IDataScopeRunner>(),
             Storage(),
@@ -136,15 +137,15 @@ public class PerShopJobTests(SqlServerFixture fixture)
             Options.Create(new InvoicingOptions()),
             NullLogger<InvoiceAutoIssueJob>.Instance
         );
-        var shop = await IssuingShopAsync();
-        var other = await InvoicingShopAsync();
+        var tenant = await IssuingTenantAsync();
+        var other = await InvoicingTenantAsync();
 
         // The first turn sends the lira order and records the dollar one; the second asks after the invoice it sent.
         spy.Clear();
-        await job.RunShopAsync(shop, CancellationToken.None);
-        await job.RunShopAsync(shop, CancellationToken.None);
+        await job.RunTenantAsync(tenant, CancellationToken.None);
+        await job.RunTenantAsync(tenant, CancellationToken.None);
 
-        await using (var read = fixture.CreateContext(DataScope.Shop(shop)))
+        await using (var read = fixture.CreateContext(DataScope.Tenant(tenant)))
         {
             var invoices = await read
                 .Invoices.AsNoTracking()
@@ -161,18 +162,18 @@ public class PerShopJobTests(SqlServerFixture fixture)
             );
         }
         Assert.Equal((1, 1), (payFlex.Sent.Count, payFlex.Inquiries));
-        Assert.Equal(Now, await CheckpointOfAsync(shop));
+        Assert.Equal(Now, await CheckpointOfAsync(tenant));
         Assert.Equal(SwitchedOn, await CheckpointOfAsync(other));
         Assert.False(await HasInvoicesAsync(other));
         TenantReads.AssertEveryReadFilteredTo(
             fixture,
-            shop,
+            tenant,
             spy.Sent,
             ["InvoicingSettings", "Invoices", "MarketplaceConnections", "AspNetUsers"]
         );
 
         spy.Clear();
-        await job.RunShopAsync(other, CancellationToken.None);
+        await job.RunTenantAsync(other, CancellationToken.None);
 
         Assert.Equal(Now, await CheckpointOfAsync(other));
         TenantReads.AssertEveryReadFilteredTo(
@@ -183,7 +184,7 @@ public class PerShopJobTests(SqlServerFixture fixture)
         );
     }
 
-    /// <summary>The ikas app of the shop whose turns issue: only its store has paid orders to answer with.</summary>
+    /// <summary>The ikas app of the tenant whose turns issue: only its store has paid orders to answer with.</summary>
     private const string IssuingClient = "issuing";
 
     /// <summary>
@@ -192,11 +193,11 @@ public class PerShopJobTests(SqlServerFixture fixture)
     /// </summary>
     /// <remarks>
     /// The app's audit stamp goes on the context too, with no one signed in, as a job runs: the closure check reads
-    /// ikas from the shop's oldest invoice, and a row saved without it would be dated the year one.
+    /// ikas from the tenant's oldest invoice, and a row saved without it would be dated the year one.
     /// </remarks>
     private ServiceProvider Services(
         StatementSpy spy,
-        ShopReader store,
+        TenantReader store,
         IIkasClient? ikas = null,
         IPayFlexClient? payFlex = null
     ) =>
@@ -231,81 +232,82 @@ public class PerShopJobTests(SqlServerFixture fixture)
         );
 
     /// <summary>
-    /// Hangfire's storage on the fixture's database, for the shop's lock alone: <c>sp_getapplock</c> needs no table, so
-    /// no schema is installed.
+    /// Hangfire's storage on the fixture's database, for the tenant's lock alone: <c>sp_getapplock</c> needs no table,
+    /// so no schema is installed.
     /// </summary>
     private SqlServerStorage Storage() =>
         new(fixture.ConnectionString, new SqlServerStorageOptions { PrepareSchemaIfNecessary = false });
 
-    /// <summary>A shop of its own with its ikas store connected through the app <paramref name="clientId"/>.</summary>
-    private async Task<int> ConnectedShopAsync(string clientId = "client")
+    /// <summary>A tenant of its own with its ikas store connected through the app
+    /// <paramref name="clientId"/>.</summary>
+    private async Task<int> ConnectedTenantAsync(string clientId = "client")
     {
-        var shop = FakeCurrentUser.AShop().TenantId!.Value;
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = FakeCurrentUser.ATenant().TenantId!.Value;
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         db.MarketplaceConnections.Add(
             MarketplaceConnection.Create(
                 MarketplaceChannel.Ikas,
                 clientId,
                 TestSecretProtector.Instance.Protect(
                     "s_secret",
-                    MarketplaceConnection.SecretPurpose(shop, MarketplaceChannel.Ikas)
+                    MarketplaceConnection.SecretPurpose(tenant, MarketplaceChannel.Ikas)
                 ),
                 Now
             )
         );
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
-    /// <summary>A connected shop in the demo, its automatic run switched on at <see cref="SwitchedOn"/>.</summary>
-    private async Task<int> InvoicingShopAsync()
+    /// <summary>A connected tenant in the demo, its automatic run switched on at <see cref="SwitchedOn"/>.</summary>
+    private async Task<int> InvoicingTenantAsync()
     {
-        var shop = await ConnectedShopAsync();
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = await ConnectedTenantAsync();
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         var settings = InvoicingTestData.Settings();
         Assert.True(settings.SetAutoIssue(true, SwitchedOn).IsSuccess);
         db.InvoicingSettings.Add(settings);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     /// <summary>
-    /// A shop connected through <see cref="IssuingClient"/>, invoicing in PayFlex's test with an account whose password
-    /// opens, its automatic run switched on at <see cref="SwitchedOn"/>.
+    /// A tenant connected through <see cref="IssuingClient"/>, invoicing in PayFlex's test with an account whose
+    /// password opens, its automatic run switched on at <see cref="SwitchedOn"/>.
     /// </summary>
-    private async Task<int> IssuingShopAsync()
+    private async Task<int> IssuingTenantAsync()
     {
-        var shop = await ConnectedShopAsync(IssuingClient);
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = await ConnectedTenantAsync(IssuingClient);
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         var settings = InvoicingTestData.Settings();
         settings.SetPayFlexAccount(
             InvoicingTestData.Account(),
-            TestSecretProtector.Instance.Protect("secret", InvoicingSettings.SecretPurpose(shop)),
+            TestSecretProtector.Instance.Protect("secret", InvoicingSettings.SecretPurpose(tenant)),
             Now
         );
         Assert.True(settings.ChangeMode(InvoicingMode.PayFlexTest).IsSuccess);
         Assert.True(settings.SetAutoIssue(true, SwitchedOn).IsSuccess);
         db.InvoicingSettings.Add(settings);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
-    private async Task<DateTimeOffset?> CheckpointOfAsync(int shop)
+    private async Task<DateTimeOffset?> CheckpointOfAsync(int tenant)
     {
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         return (await db.InvoicingSettings.AsNoTracking().SingleAsync()).AutoIssueCheckedUntil;
     }
 
-    private async Task<bool> HasInvoicesAsync(int shop)
+    private async Task<bool> HasInvoicesAsync(int tenant)
     {
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         return await db.Invoices.AnyAsync();
     }
 
-    /// <summary>Everything the sync keeps for the shop, as one text to compare.</summary>
-    private async Task<string> OrderRowsOfAsync(int shop)
+    /// <summary>Everything the sync keeps for the tenant, as one text to compare.</summary>
+    private async Task<string> OrderRowsOfAsync(int tenant)
     {
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         var settings = await db
             .OrderTrackingSettings.AsNoTracking()
             .Select(s => new
@@ -403,8 +405,8 @@ public class PerShopJobTests(SqlServerFixture fixture)
             ]
         );
 
-    /// <summary>The shop's ikas store as the order sync reads it: one product, and the orders it is given.</summary>
-    private sealed class ShopReader : IIkasShopReader
+    /// <summary>The tenant's ikas store as the order sync reads it: one product, and the orders it is given.</summary>
+    private sealed class TenantReader : IIkasShopReader
     {
         public IReadOnlyList<IkasTrackedOrder> Orders { get; set; } = [];
 

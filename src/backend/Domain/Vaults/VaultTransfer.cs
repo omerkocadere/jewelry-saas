@@ -3,12 +3,12 @@ using System.ComponentModel.DataAnnotations;
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
-/// Value moving from one of the shop's drawers to another — the bank-teller handover.
+/// Value moving from one of the tenant's drawers to another — the bank-teller handover.
 /// </summary>
 /// <remarks>
 /// <para><b>Every transfer waits to be accepted</b>, whether the two drawers stand in one store or in
 /// two. There is no setting that lets one land at once: a transfer is a request the receiving side
-/// accepts or refuses, the way a product transfer between stores is. A shop with a single person in it
+/// accepts or refuses, the way a product transfer between stores is. A tenant with a single person in it
 /// has an admin accept their own, which the rule allows.</para>
 ///
 /// <para><b>The value leaves the source when the transfer is created, not when it is accepted.</b> A
@@ -118,8 +118,7 @@ public sealed class VaultTransfer : BaseAuditableEntity<int>, ITenantEntity
         TryReview(VaultTransferStatus.Cancelled, actorUserId, cancelledAt, note);
 
     /// <summary>Whether this transfer's value went back to the source rather than on to the target.</summary>
-    public bool WasReturnedToSource =>
-        Status is VaultTransferStatus.Rejected or VaultTransferStatus.Cancelled;
+    public bool WasReturnedToSource => Status is VaultTransferStatus.Rejected or VaultTransferStatus.Cancelled;
 
     private bool TryReview(VaultTransferStatus outcome, int userId, DateTimeOffset at, string? note)
     {

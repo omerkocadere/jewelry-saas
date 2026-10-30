@@ -4,7 +4,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 namespace KuyumSmart.Application.Common.Interfaces.OrderTracking;
 
 /// <summary>
-/// What the order-tracking panel reads from a shop's ikas store: its products and its orders. Reads only — the panel
+/// What the order-tracking panel reads from a tenant's ikas store: its products and its orders. Reads only — the panel
 /// never writes to ikas. Shares the connection, token, call budget and retry rule of <see cref="Marketplace.IIkasClient"/>.
 /// </summary>
 public interface IIkasShopReader

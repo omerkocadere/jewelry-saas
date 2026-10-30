@@ -47,8 +47,8 @@ export class SessionStore {
   readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());
 
   /**
-   * Any of a shop's own roles — TenantAdmin, StockOfficer or StoreStaff. Mirrors `AnyTenantRolePolicy`, so
-   * a screen asks it before calling an endpoint that policy guards: a SuperAdmin, who has no shop, is
+   * Any of a tenant's own roles — TenantAdmin, StockOfficer or StoreStaff. Mirrors `AnyTenantRolePolicy`, so
+   * a screen asks it before calling an endpoint that policy guards: a SuperAdmin, who has no tenant, is
    * refused there with a 403 the interceptor turns into "Erişim Engellendi".
    */
   readonly hasTenantRole = computed(
@@ -58,7 +58,7 @@ export class SessionStore {
   /** TenantAdmin or StockOfficer — can manage store inventory, create/edit/delete products, and initiate transfers. Use canEditProduct() for store-specific checks. */
   readonly canManageStore = computed(() => this.isTenantAdmin() || this.isStockOfficer());
 
-  // ── What a role may see of the shop's money ────────────────────────────────
+  // ── What a role may see of the tenant's money ────────────────────────────────
   //
   // Mirrors `ICurrentUser.CanSeeProductCost` / `CanSeeEarnings` name for name. The server is the
   // boundary — these only decide whether a control is worth drawing — but a screen that hides a
@@ -71,7 +71,7 @@ export class SessionStore {
   /** What a piece cost: workmanship, margin, fixed cost, and the has figures derived from them. */
   readonly canSeeProductCost = computed(() => this.isAnyAdmin() || this.isStockOfficer());
 
-  /** What the shop made: a fiş's profit and the has value of each of its lines, the profit report. */
+  /** What the tenant made: a fiş's profit and the has value of each of its lines, the profit report. */
   readonly canSeeEarnings = this.isAnyAdmin;
 
   /**
@@ -88,14 +88,14 @@ export class SessionStore {
   readonly enabledModules = computed(() => this.#user()?.enabledModules ?? []);
 
   /**
-   * Whether the software enforces MASAK for this shop. The platform can turn it off for one shop; the "Uyum" row
-   * then goes. False for SuperAdmin, who has no shop.
+   * Whether the software enforces MASAK for this tenant. The platform can turn it off for one tenant; the "Uyum" row
+   * then goes. False for SuperAdmin, who has no tenant.
    */
   readonly complianceEnabled = computed(() => this.#user()?.complianceEnabled ?? false);
 
   /**
    * Where this session starts: the first screen its plan opens. The counter's home when there is one;
-   * a web shop on the order panel starts on its orders; a shop that bought only the online orders on
+   * a web shop on the order panel starts on its orders; a tenant that bought only the online orders on
    * them; a session with none — no plan yet — on its profile, which every account reaches.
    */
   readonly landingPath = computed(() =>

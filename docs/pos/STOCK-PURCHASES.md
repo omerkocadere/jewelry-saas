@@ -20,8 +20,8 @@ as unbarcoded jewellery (`ValuableKind.GoldJewelry`), and the supplier's current
 one ledger entry per unit. There is no stock cost anywhere: see [Not built](#not-built).
 
 **The supplier is a customer card with a role**, not an entity of its own. `CounterpartyRole` says
-whether the shop sells to a card or buys from it; the account behind it is the same multi-unit ledger,
-so a firm the shop both buys from and sells to nets on one balance.
+whether the tenant sells to a card or buys from it; the account behind it is the same multi-unit ledger,
+so a firm the tenant both buys from and sells to nets on one balance.
 
 **Labelling takes the weight back out.** A piece created with `SourceVaultId` removes its net weight
 from that drawer's unbarcoded goods, at its own hallmark, in the transaction that creates it. So "how
@@ -55,7 +55,7 @@ reads the fiş, without the supplier's name on it.
 - **Lines keep the milligram, the account is debited to the centigram** — the ledger's own two
   decimals, rounded once in the fold that adds the debt up (`StockPurchaseDebt.Of`), the only place
   it is added up.
-- **Unbarcoded jewellery counts at its hallmark in full**, with no tenant row to overrule it: the shop
+- **Unbarcoded jewellery counts at its hallmark in full**, with no tenant row to overrule it: the tenant
   sets a çarpan for what it trades over the counter, and these goods are not traded there.
 - **A delivery line is never 24 ayar** (`KaratFineness.AlloyedGoldKarats`): gold that pure is gram
   altın, which is held as `Gold`, not labelled out as a piece.
@@ -69,7 +69,7 @@ reads the fiş, without the supplier's name on it.
   minutes' slack for a phone's clock; the dialog's calendar stops at today). Dated tomorrow, it would
   sit on the statement and the drawer's history after movements that came later, and its
   cancellation — stamped now — would sort before it.
-- **A purchase names a supplier's card only.** That is what keeps what the shop paid off a statement
+- **A purchase names a supplier's card only.** That is what keeps what the tenant paid off a statement
   the counter can open.
 
 ---
@@ -102,7 +102,7 @@ Two consequences that are easy to undo by accident:
 ## What a supplier is called
 
 A wholesaler or a workshop is a `Counterparty` like a customer — one card, one account — and is **not a
-customer**. On every screen and in every message: *Müşteri* is whom the shop sells to, *Tedarikçi* (a
+customer**. On every screen and in every message: *Müşteri* is whom the tenant sells to, *Tedarikçi* (a
 *Toptancı* or an *Atölye*) whom it buys from, and *Cari* the word for either — a card, an account, a
 balance. In code the word for either is *counterparty*, and `CounterpartyRole.Customer` is the role.
 
@@ -133,7 +133,7 @@ balance. In code the word for either is *counterparty*, and `CounterpartyRole.Cu
   the shared container that write one must clear it after themselves; their neighbours delete all three
   without knowing a purchase exists. Soft deletes pass: a settled supplier's card can be removed, and
   its purchases keep its name by reading past the filter.
-- **A supplier's account is the shop's, not a store's.** An officer reaches only their own store's
+- **A supplier's account is the tenant's, not a store's.** An officer reaches only their own store's
   purchases, but the card's statement lists what every branch bought.
 - **A new `ValuableKind` is not finished when it compiles.** The backend's switches fall to runtime
   defaults; what catches a missed one is the tests that walk the enum. Each kind has to be told, in
@@ -160,7 +160,7 @@ test that has to reproduce it: 18 ayar, 16.005,57 g → has 12.004,18; labour 74
 
 Purchase lines already carry the labour, so they are its input. A drawer keeps no cost basis, by
 decision, so it does not belong on the drawer's balance. Undecided: how milyem labour enters an average
-kept in dollars, and whether the average is per store or per shop.
+kept in dollars, and whether the average is per store or per tenant.
 
 **Also not built:** selling unbarcoded goods by weight; weighing them inside a shelf count (the drawer
 count does it); silver; a hallmark at any milyem but its own; counting a purchase in "Eklenen stok".

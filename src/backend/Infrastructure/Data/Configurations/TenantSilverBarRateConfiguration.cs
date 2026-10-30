@@ -13,7 +13,7 @@ public sealed class TenantSilverBarRateConfiguration : IEntityTypeConfiguration<
 
         // precision(6,4): a fineness coefficient, sharing TenantGoldRate's scale because it is the same
         // kind of figure read off the same board. A third scale would be a rounding difference between
-        // what the shop counts a gram of bar as and what it counts a gram of gold as.
+        // what the tenant counts a gram of bar as and what it counts a gram of gold as.
         builder.Property(r => r.BuyFineness).HasPrecision(6, 4);
         builder.Property(r => r.SellFineness).HasPrecision(6, 4);
         builder.Property(r => r.PureFineness).HasPrecision(6, 4);

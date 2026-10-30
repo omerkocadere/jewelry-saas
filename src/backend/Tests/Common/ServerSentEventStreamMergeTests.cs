@@ -5,8 +5,8 @@ using KuyumSmart.Api.Common;
 namespace KuyumSmart.Tests.Common;
 
 /// <summary>
-/// The notification stream carries a shop's new orders on the same connection: two buses drained into one reader, each
-/// event keeping its own type on the wire.
+/// The notification stream carries a tenant's new orders on the same connection: two buses drained into one reader,
+/// each event keeping its own type on the wire.
 /// </summary>
 public class ServerSentEventStreamMergeTests
 {

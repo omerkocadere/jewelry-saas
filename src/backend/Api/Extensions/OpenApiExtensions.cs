@@ -228,7 +228,7 @@ public static class OpenApiExtensions
         {
             Type = JsonSchemaType.Array,
             Description =
-                "Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the shop would lose "
+                "Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the tenant would lose "
                 + "on, so the screen can lay them out itself. `index` points back at the line the client "
                 + "sent, in the order it sent them. Only an owner ever receives this — see "
                 + "`SaleErrors.LineLoss`.",

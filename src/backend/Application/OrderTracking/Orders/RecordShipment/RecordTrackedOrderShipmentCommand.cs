@@ -3,7 +3,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 
 /// <summary>
-/// "Kargo bilgisi": an order's parcel as the shop handed it to the carrier — the carrier, the tracking number, the days it
+/// "Kargo bilgisi": an order's parcel as the tenant handed it to the carrier — the carrier, the tracking number, the days it
 /// left and arrived, or came back. On a web order a change marks it "Güncellendi"; ikas then fills only the parcel fields
 /// left empty.
 /// </summary>
@@ -47,12 +47,12 @@ internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbCon
 
     /// <summary>
     /// The dialog's day as an instant: the one stored when the day is the same — ikas's "14:37", which a day cannot
-    /// carry — so a day left as it was changes nothing; the shop's midnight for a day set anew.
+    /// carry — so a day left as it was changes nothing; the tenant's midnight for a day set anew.
     /// </summary>
     private static DateTimeOffset? At(DateOnly? day, DateTimeOffset? stored)
     {
         if (day is not { } picked)
             return null;
-        return stored is { } at && at.ShopDay() == picked ? at : picked.AtShopMidnight();
+        return stored is { } at && at.TenantDay() == picked ? at : picked.AtTenantMidnight();
     }
 }

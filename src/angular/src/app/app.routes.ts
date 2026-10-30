@@ -18,11 +18,11 @@ import type { CardKind } from './features/counterparties/card-kind';
 //
 // The counter's screens sit in one group behind `moduleGuard('Core')`, mirroring the backend, where every
 // endpoint group belongs to Core unless it says otherwise: a new counter screen is closed to a plan
-// without the counter by being put there, not by someone remembering a guard. A shop whose plan is only
+// without the counter by being put there, not by someone remembering a guard. A tenant whose plan is only
 // the online orders goes to its own start screen instead of into a page of 403s. The screens every plan
 // keeps — profile, payment, the online orders, the platform and the account screens under /admin — come
 // first, because the group's guard redirects rather than declines: placed before them, it would send a
-// Marketplace-only shop away from its own profile.
+// Marketplace-only tenant away from its own profile.
 
 export const routes: Routes = [
   // Root: redirect to home; authGuard on the shell route handles unauthenticated users
@@ -49,7 +49,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
     title: 'landing',
   },
-  // Price screen — a shop's TV. No login and no shell: it pairs by code and carries its own screen
+  // Price screen — a tenant's TV. No login and no shell: it pairs by code and carries its own screen
   // cookie, so it matches before the authenticated shell below.
   {
     path: 'tv',
@@ -104,7 +104,7 @@ export const routes: Routes = [
       },
       {
         // The online orders — every tenant role, when the plan includes them; a platform admin only
-        // while acting as one of the shop, since the endpoints answer a shop's own people. Connecting the
+        // while acting as one of the tenant, since the endpoints answer a tenant's own people. Connecting the
         // store is the owner's alone, and that is the endpoint's policy, not a route's.
         path: 'marketplace',
         canMatch: [tenantRoleGuard, moduleGuard('Marketplace')],
@@ -129,7 +129,7 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/platform/platform.routes').then((m) => m.platformRoutes),
       },
-      // What the shop invoiced — the owner's. On every plan, ahead of the counter's group like the
+      // What the tenant invoiced — the owner's. On every plan, ahead of the counter's group like the
       // online orders: `/api/Invoicing` belongs to no module, and the list holds a fiş's invoices and an
       // order's alike. `adminGuard` only keeps a seller from being bounced; the endpoint's policy is the boundary.
       {
@@ -180,7 +180,7 @@ export const routes: Routes = [
           },
           {
             // Goods bought by weight from a workshop or a wholesaler. The owner's and the stock
-            // officer's, reads included: a purchase says what the shop paid for its goods, so the
+            // officer's, reads included: a purchase says what the tenant paid for its goods, so the
             // endpoints sit behind the same policy and this only keeps a seller from being bounced.
             path: 'stock-purchases',
             canMatch: [canManageStoreGuard],
@@ -192,7 +192,7 @@ export const routes: Routes = [
           {
             // The suppliers' door onto the card list: wholesalers and workshops, which no screen
             // calls customers. Guarded like the purchases above, and for their reason — a supplier's
-            // card is served only to those who may see what the shop paid, so for a seller this would
+            // card is served only to those who may see what the tenant paid, so for a seller this would
             // be a list that is always empty. A card itself, of either kind, opens under `counterparties`.
             path: 'suppliers',
             canMatch: [canManageStoreGuard],
@@ -223,12 +223,12 @@ export const routes: Routes = [
               ),
           },
           {
-            // Everything the shop physically holds — the drawers and the shelves. Its own top-level path
+            // Everything the tenant physically holds — the drawers and the shelves. Its own top-level path
             // rather than a child of `my-vault`, because it is no longer only about the drawers: the
-            // shelf is the larger half of the answer in every real shop.
+            // shelf is the larger half of the answer in every real tenant.
             //
             // `adminGuard`, and the real boundary is the endpoint's own policy — this only keeps a seller
-            // from being bounced by it. "How much does the shop hold, across its branches" is an owner's
+            // from being bounced by it. "How much does the tenant hold, across its branches" is an owner's
             // question: a seller reads the drawers they work under `/my-vault` and their shelves under
             // `/products`, and needs no total over both. It was open once, on the argument that the screen
             // carried no money; the has total times the gram rate a seller already reads is one
@@ -276,8 +276,8 @@ export const routes: Routes = [
             loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
           },
           {
-            // No role guard: every tenant role reads the prices the shop's own TVs show the street. The
-            // endpoint's policy is the boundary; a platform account with no shop gets its 403 on the page.
+            // No role guard: every tenant role reads the prices the tenant's own TVs show the street. The
+            // endpoint's policy is the boundary; a platform account with no tenant gets its 403 on the page.
             path: 'live-prices',
             loadComponent: () =>
               import('./features/price-screens/live/live-prices').then((m) => m.LivePrices),

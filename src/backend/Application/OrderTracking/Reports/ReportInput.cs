@@ -17,7 +17,7 @@ public enum ReportPeriod
     Custom = 7,
 }
 
-/// <summary>The shop days a report reads, both ends included.</summary>
+/// <summary>The tenant days a report reads, both ends included.</summary>
 public sealed record ReportWindow(DateOnly From, DateOnly To)
 {
     /// <summary>The longest window a report reads — a year and a little, so "Bu yıl" on 31 December still fits.</summary>
@@ -88,7 +88,7 @@ public sealed record ReportOrder(
     IReadOnlyList<ReportLine> Lines
 );
 
-/// <summary>A catalogue product with the shop's filing of it: its kind, groups and stock-or-drawing.</summary>
+/// <summary>A catalogue product with the tenant's filing of it: its kind, groups and stock-or-drawing.</summary>
 public sealed record ReportCatalogProduct(
     int Id,
     string Name,
@@ -100,7 +100,7 @@ public sealed record ReportCatalogProduct(
 
 public sealed record ReportStage(int Id, string Name);
 
-/// <summary>Everything a report is built from — the shop's stored orders and what names their pieces.</summary>
+/// <summary>Everything a report is built from — the tenant's stored orders and what names their pieces.</summary>
 /// <param name="MerchantId">The web shop's picture host, for the products' thumbnails; null without a connection.</param>
 public sealed record ReportInput(
     IReadOnlyList<ReportOrder> Orders,

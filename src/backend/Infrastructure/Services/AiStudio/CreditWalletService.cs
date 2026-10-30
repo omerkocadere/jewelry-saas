@@ -21,9 +21,9 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// <c>ExecuteInTransactionAsync</c>) without ever detaching a caller's entities (e.g. the background runner's
 /// job).</para>
 ///
-/// <para><b>Whose rows.</b> That scope is the shop whose wallet it is
-/// (<see cref="IDataScopeRunner.InShopAsync{T}"/>), whoever asks — the shop's own request, its render, or a platform
-/// admin reading its balance — so every read goes through the tenant filter set to it.</para>
+/// <para><b>Whose rows.</b> That scope is the tenant whose wallet it is
+/// (<see cref="IDataScopeRunner.InTenantAsync{T}"/>), whoever asks — the tenant's own request, its render, or a
+/// platform admin reading its balance — so every read goes through the tenant filter set to it.</para>
 /// </remarks>
 public sealed partial class CreditWalletService(
     IDataScopeRunner scopes,
@@ -218,14 +218,14 @@ public sealed partial class CreditWalletService(
         );
 
     /// <summary>Runs <paramref name="work"/> against a fresh, wallet-owned <see cref="ApplicationDbContext"/> from its
-    /// own DI scope, in <paramref name="tenantId"/>'s shop — the single isolation seam every operation
+    /// own DI scope, in <paramref name="tenantId"/>'s tenant — the single isolation seam every operation
     /// shares.</summary>
     private Task<T> WithContextAsync<T>(
         int tenantId,
         Func<ApplicationDbContext, CancellationToken, Task<T>> work,
         CancellationToken cancellationToken
     ) =>
-        scopes.InShopAsync(
+        scopes.InTenantAsync(
             tenantId,
             services => work(services.GetRequiredService<ApplicationDbContext>(), cancellationToken)
         );
@@ -235,7 +235,7 @@ public sealed partial class CreditWalletService(
     // ============================================================
 
     /// <summary>
-    /// The shop's expiry-ordered lots that are <see cref="CreditLotStatus.Active"/> and not yet expired.
+    /// The tenant's expiry-ordered lots that are <see cref="CreditLotStatus.Active"/> and not yet expired.
     /// Refund takes the soonest-expiring lot from this set to top up (restoring the original FIFO expiry), or mints a
     /// fresh refund lot when none is active — it does not resurrect Depleted/Expired lots.
     /// </summary>

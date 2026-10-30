@@ -877,7 +877,7 @@ describe('injectValuableQuote — a lapsed lock is said as lapsed, not as an out
 });
 
 /**
- * The label a line leaves its dialog with — the shop's own price for one unit of it, on the basket's
+ * The label a line leaves its dialog with — the tenant's own price for one unit of it, on the basket's
  * lock. A rate renewal moves a line that still stands at its label and leaves an argued one alone,
  * so a label lost to the timing of a request turns a price nobody argued into one a renewal will
  * never touch.

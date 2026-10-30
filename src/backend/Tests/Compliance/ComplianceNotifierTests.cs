@@ -40,21 +40,21 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AReview_IsToldToTheShopsOwnersOnly()
+    public async Task AReview_IsToldToTheTenantsOwnersOnly()
     {
-        var shopA = await ShopSeed.ShopAsync(fixture);
-        var shopB = await ShopSeed.ShopAsync(fixture);
-        var ownerA = await ShopSeed.UserAsync(fixture, shopA, Roles.TenantAdmin);
-        var staffA = await ShopSeed.UserAsync(fixture, shopA, Roles.StoreStaff);
-        var ownerB = await ShopSeed.UserAsync(fixture, shopB, Roles.TenantAdmin);
+        var tenantA = await TenantSeed.TenantAsync(fixture);
+        var tenantB = await TenantSeed.TenantAsync(fixture);
+        var ownerA = await TenantSeed.UserAsync(fixture, tenantA, Roles.TenantAdmin);
+        var staffA = await TenantSeed.UserAsync(fixture, tenantA, Roles.StoreStaff);
+        var ownerB = await TenantSeed.UserAsync(fixture, tenantB, Roles.TenantAdmin);
 
-        await using (var db = fixture.CreateContext(DataScope.Shop(shopA)))
+        await using (var db = fixture.CreateContext(DataScope.Tenant(tenantA)))
             await Notifier(db).ReviewRequestedAsync(5, CancellationToken.None);
 
         var told = Assert.Single(await RowsOfAsync(ownerA));
         Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
         Assert.Equal(5, told.ReferenceId);
-        Assert.Equal(shopA, told.TenantId);
+        Assert.Equal(tenantA, told.TenantId);
         Assert.Empty(await RowsOfAsync(staffA));
         Assert.Empty(await RowsOfAsync(ownerB));
     }
@@ -62,18 +62,18 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnUnavailableList_IsToldOnce_UntilTheOwnerReadsIt()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var owner = await ShopSeed.UserAsync(fixture, shop, Roles.TenantAdmin);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var owner = await TenantSeed.UserAsync(fixture, tenant, Roles.TenantAdmin);
 
         async Task Tell()
         {
-            await using var db = fixture.CreateContext(DataScope.Shop(shop));
+            await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
             await Notifier(db).ListUnavailableAsync(null, CancellationToken.None);
         }
 
         await Tell();
         await Tell();
-        Assert.Equal(shop, Assert.Single(await RowsOfAsync(owner)).TenantId);
+        Assert.Equal(tenant, Assert.Single(await RowsOfAsync(owner)).TenantId);
 
         await using (var db = fixture.CreateContext())
             await db

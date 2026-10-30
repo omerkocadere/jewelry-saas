@@ -37,7 +37,7 @@ export type TodoTarget = 'stock' | 'sales';
 
 export interface TodoItem {
   kind: TodoKind;
-  /** The category this is about, or null where the item is about the shop as a whole. */
+  /** The category this is about, or null where the item is about the tenant as a whole. */
   label: string | null;
   /** Raw figures for the sentence. Unformatted on purpose — the strip owns the locale. */
   params: Record<string, number>;
@@ -61,9 +61,9 @@ const MIN_RECENT_SALES = 5;
  * Share of active stock in the oldest age band past which it stops being a tail and starts being a
  * problem.
  *
- * **This rule is blind for a shop's first six months, and that is why {@link stalled} exists.** The
+ * **This rule is blind for a tenant's first six months, and that is why {@link stalled} exists.** The
  * band it reads is 181+ days, so a tenant whose oldest piece is 71 days old cannot trip it however
- * bad its stock is — the same class of mistake as dividing a 73-day-old shop's sales by 90 days.
+ * bad its stock is — the same class of mistake as dividing a 73-day-old tenant's sales by 90 days.
  * Kept because it is the only *aggregate* ageing signal there is; it simply cannot be the only one.
  */
 const DEAD_STOCK_SHARE = 0.2;
@@ -71,14 +71,14 @@ const DEAD_STOCK_SHARE = 0.2;
 /**
  * How many sales a stalled category had to *miss* before its silence is evidence of anything.
  *
- * The figure is an expectation, not a count: if this shop's sales landed in proportion to the shelf
+ * The figure is an expectation, not a count: if this tenant's sales landed in proportion to the shelf
  * space each category occupies, a category holding share `p` of the case would have taken about
  * `p × (everything sold in the window)` pieces. Selling none of them is only informative when that
  * expectation was worth something.
  *
  * **This one test replaces two that both failed on the same tenant.** The first pair guarded on the
- * window being several times the shop's mean days-to-sell, and on the category holding at least 2%
- * of the case. Measured against a real 16-product shop with three sales to its name, both passed
+ * window being several times the tenant's mean days-to-sell, and on the category holding at least 2%
+ * of the case. Measured against a real 16-product tenant with three sales to its name, both passed
  * and all seven of its categories were declared dead stock: the mean was 2.7 days (so any window
  * looks long), and one piece out of sixteen is 6% of the case (so any pile looks big). Neither
  * threshold was measuring the thing that matters, which is whether a sale was ever likely.
@@ -189,7 +189,7 @@ function stockItems(inventory: TenantReportDto | null): TodoItem[] {
 /**
  * Categories holding real stock that sold **nothing** across the whole window.
  *
- * This is dead stock by the only definition that works from a shop's first month: it needs no
+ * This is dead stock by the only definition that works from a tenant's first month: it needs no
  * calendar band, no six-month history and no threshold a young tenant cannot reach. It is also the
  * strongest form of the signal — not "slow", but "no demand at all measured here".
  *
@@ -197,8 +197,8 @@ function stockItems(inventory: TenantReportDto | null): TodoItem[] {
  * the bottom; nothing new is computed, the priority list simply stopped ignoring them.
  *
  * The one guard is {@link STALLED_EXPECTED_SALES}, and it self-calibrates on all three things that
- * can make a zero meaningless at once: a short window, a quiet shop, and a category too small to
- * expect anything from. A shop that sold nothing at all has nothing expected of any category, so
+ * can make a zero meaningless at once: a short window, a quiet tenant, and a category too small to
+ * expect anything from. A tenant that sold nothing at all has nothing expected of any category, so
  * the whole rule falls silent rather than declaring every shelf dead.
  */
 function stalled(inventory: TenantReportDto | null): TodoItem[] {

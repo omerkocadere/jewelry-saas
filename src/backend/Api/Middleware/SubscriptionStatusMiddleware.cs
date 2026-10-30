@@ -71,16 +71,16 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users", // View user list and profile
         "/api/subscriptions", // View subscription status, usage, etc.
         "/api/tenantcategorysettings", // View category settings
-        // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
+        // The app's live board: a suspended tenant still sees its prices, as its TV in the window does.
         "/api/pricescreens/live",
-        // The online orders — for a shop that bought only them, all there is to read. Connecting, replacing and
+        // The online orders — for a tenant that bought only them, all there is to read. Connecting, replacing and
         // removing the store are writes, and stay closed.
         "/api/marketplace",
-        // The tracking panel likewise: a suspended shop still reads its orders, and enters or changes none.
+        // The tracking panel likewise: a suspended tenant still reads its orders, and enters or changes none.
         "/api/order-tracking",
-        // Whether the shop's ikas store is connected — read by both screens above. Connecting is a write.
+        // Whether the tenant's ikas store is connected — read by both screens above. Connecting is a write.
         "/api/integrations/ikas",
-        // How the shop invoices: read by the settings screen whatever the plan. Changing them is a write.
+        // How the tenant invoices: read by the settings screen whatever the plan. Changing them is a write.
         "/api/invoicing",
     ];
 

@@ -3,9 +3,9 @@ import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 
 /**
- * A note box's ready-made notes, as one-tap buttons under it — the shop's own list from "Katalog ve ayarlar"
+ * A note box's ready-made notes, as one-tap buttons under it — the tenant's own list from "Katalog ve ayarlar"
  * ("Görselden sonra havale bekleniyor"). A tap adds the note to what the box holds; the box still takes any text,
- * so a picked note can be finished by hand. Draws nothing while the shop has none.
+ * so a picked note can be finished by hand. Draws nothing while the tenant has none.
  */
 @Component({
   selector: 'app-note-choices',
@@ -51,11 +51,11 @@ export const withNote = (current: string, note: string): string => {
   return text ? `${text}\n${note}` : note;
 };
 
-/** Turkish alphabetical order — the shop's lists, sorted as it reads them. */
+/** Turkish alphabetical order — the tenant's lists, sorted as it reads them. */
 export const turkishOrder = new Intl.Collator('tr');
 
 /**
- * A pick-only box's choices — the payment note, a plating the web shop does not sell: the shop's list in Turkish
+ * A pick-only box's choices — the payment note, a plating the web shop does not sell: the tenant's list in Turkish
  * alphabetical order, never typed. The value an order already holds is offered too, though the list has since dropped
  * it, so an edit keeps it.
  */

@@ -42,10 +42,10 @@ const PERIODS: readonly ReportPeriod[] = [
 ];
 
 /**
- * Sipariş Takip's report — the owner's: what is in the shop right now, how a period went beside the one before and
+ * Sipariş Takip's report — the owner's: what is in hand right now, how a period went beside the one before and
  * the same dates a year earlier, and what the orders were made of, when they came and where they went.
  *
- * **One request, one answer.** Every figure comes from the server's `OrderTrackingReportBuilder`, in the shop's
+ * **One request, one answer.** Every figure comes from the server's `OrderTrackingReportBuilder`, in the tenant's
  * days; the page only picks the period and draws. A period change keeps the last report on screen until the next
  * lands (`heldValue`), so the sections stay put under the picker rather than blinking to skeletons.
  */

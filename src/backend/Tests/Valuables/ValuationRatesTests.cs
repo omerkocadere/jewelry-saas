@@ -7,10 +7,10 @@ namespace KuyumSmart.Tests.Valuables;
 /// Pins how a tenant's own buying and selling rates are resolved, and what happens when it has none.
 /// </summary>
 /// <remarks>
-/// A shop that has not configured its rates must still be able to take gold over the counter. The
-/// safe default is the hallmark itself: it prices the metal at exactly what it is, so the shop makes
+/// A tenant that has not configured its rates must still be able to take gold over the counter. The
+/// safe default is the hallmark itself: it prices the metal at exactly what it is, so the tenant makes
 /// no margin but never accidentally buys at a loss. Silently inventing a margin would be worse —
-/// a jeweler would find the shop paying less than agreed, with nothing on screen saying why.
+/// a jeweler would find the tenant paying less than agreed, with nothing on screen saying why.
 /// </remarks>
 public class ValuationRatesTests
 {
@@ -68,7 +68,7 @@ public class ValuationRatesTests
     public void PureFineness_FallsBackToTheHallmark_WhenTheTenantHasNoRate()
     {
         // The has milyem a fiş measures its profit against. At the hallmark, a purchase paid for at the
-        // hallmark earns exactly nothing — which is the honest answer for a shop that configured nothing.
+        // hallmark earns exactly nothing — which is the honest answer for a tenant that configured nothing.
         var defaults = ValuationRates.DefaultGoldRates().ToList();
 
         Assert.All(defaults, r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
@@ -153,7 +153,7 @@ public class ValuationRatesTests
     // ── The whole table ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// <b>Every fallback is spent here</b>, so a board answers for a hallmark the shop has never
+    /// <b>Every fallback is spent here</b>, so a board answers for a hallmark the tenant has never
     /// touched and an absent key means "nothing can speak for this" rather than "not configured yet".
     /// </summary>
     [Fact]
@@ -168,7 +168,7 @@ public class ValuationRatesTests
             Assert.Equal(purity.GetFineness(), table[ValuableRef.SilverBar(purity)]);
 
         // Unbarcoded jewellery, at its hallmark in full: a kilo of new 18 ayar goods is 750 g of has,
-        // not the shop's price for old gold.
+        // not the tenant's price for old gold.
         foreach (var purity in KaratFineness.AlloyedGoldKarats)
             Assert.Equal(purity.GetFineness(), table[ValuableRef.GoldJewelry(purity)]);
     }
@@ -199,7 +199,7 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void FineConversions_TakeTheShopsCoinCarpani_OverTheCatalogs()
+    public void FineConversions_TakeTheTenantsCoinCarpani_OverTheCatalogs()
     {
         var table = Conversions(
             coins: new Dictionary<int, GoldCoin>
@@ -211,7 +211,10 @@ public class ValuationRatesTests
                     PureGoldGrams = 1.605m,
                 },
             },
-            coinRates: new Dictionary<int, TenantCoinRate> { [7] = new() { GoldCoinId = 7, PureGoldGrams = 1.610m } }
+            coinRates: new Dictionary<int, TenantCoinRate>
+            {
+                [7] = new() { GoldCoinId = 7, PureGoldGrams = 1.610m },
+            }
         );
 
         Assert.Equal(1.610m, table[ValuableRef.Coin(7)]);
@@ -238,7 +241,7 @@ public class ValuationRatesTests
         Assert.DoesNotContain(table.Keys, key => key.Kind == ValuableKind.Cash);
     }
 
-    /// <summary>A shop that set nothing quotes has at itself on both sides — no margin nobody chose.</summary>
+    /// <summary>A tenant that set nothing quotes has at itself on both sides — no margin nobody chose.</summary>
     [Fact]
     public void PureGoldPayableFineness_FallsBackToTheHasItself_OnBothSides()
     {
@@ -247,7 +250,7 @@ public class ValuationRatesTests
     }
 
     [Fact]
-    public void PureGoldPayableFineness_ReadsTheShopsMilyemPerSide()
+    public void PureGoldPayableFineness_ReadsTheTenantsMilyemPerSide()
     {
         var rate = new TenantPureGoldRate { BuyFineness = 0.995m, SellFineness = 1.005m };
 
@@ -258,7 +261,7 @@ public class ValuationRatesTests
     [Fact]
     public void BarPayableFineness_FallsBackToTheHallmark_OnBothSides()
     {
-        // A shop that set nothing trades a bar at exactly what it is made of — no margin nobody chose.
+        // A tenant that set nothing trades a bar at exactly what it is made of — no margin nobody chose.
         Assert.Equal(0.995m, ValuationRates.PayableFineness(Karat.Karat24, null, ValuationSide.Buy));
         Assert.Equal(0.995m, ValuationRates.PayableFineness(Karat.Karat24, null, ValuationSide.Sell));
     }

@@ -68,7 +68,7 @@ Which feeds appear in a `PairSnapshot`:
 
 A usable primary reading is taken even when a substitute disagrees with it. Two feeds quoting a
 fast-moving metal seconds apart differ routinely, and letting that block a sale would close the
-counter during exactly the volatility a shop needs a price for. Disagreement surfaces as each feed's
+counter during exactly the volatility a tenant needs a price for. Disagreement surfaces as each feed's
 own deviation instead.
 
 ---
@@ -97,7 +97,7 @@ against a days-old quote, which is fine there and would not be in production.
 
 **Why 20 and not 15.** The window has to outlast the feed's slowest *normal* cadence. The 2026-08-29/30
 measurement behind the original 15-minute weekend gap no longer holds: a 2026-09-22 → 29 read of
-`ExchangeRates` found writes roughly every 30 s even on weekends, and inside shop hours (08:00–22:00)
+`ExchangeRates` found writes roughly every 30 s even on weekends, and inside tenant hours (08:00–22:00)
 no write gap over 2 minutes at all — every longer gap sits between 23:55 and 04:30, the worst ~17 min.
 Twenty minutes stands today on its other reason: it covers a short interruption without dropping the
 counter to a typed price over a gap the feed recovers from on its own.
@@ -262,13 +262,13 @@ symbol.
 that rejected a rate is domain logic and has no business knowing what language anyone reads. Keys live
 in `Api/Resources/Localization/AppTranslations.{tr,en,de}.json` under `ExchangeRate.Rejection.*` and
 `ExchangeRate.Status.*`. This used to be a Turkish literal inside the rate service, which told a German
-shop in Turkish that its gold price was missing.
+tenant in Turkish that its gold price was missing.
 
 ---
 
 ## Database
 
-`ExchangeRate` is **global, not tenant-scoped** — rates are the same for every shop, so the snapshot
+`ExchangeRate` is **global, not tenant-scoped** — rates are the same for every tenant, so the snapshot
 cache uses one key with no tenant prefix.
 
 `CurrencyCode` is stored as its name (`nvarchar(20)`); `Provider` as its numeric value, so the member

@@ -21,17 +21,17 @@ public sealed class LiraValuation(IExchangeRateService exchangeRates)
         return factors.GetValueOrDefault(currency);
     }
 
-    /// <summary>The larger of what the shop gave (every item line) and took (every tender, at what it was charged),
+    /// <summary>The larger of what the tenant gave (every item line) and took (every tender, at what it was charged),
     /// in lira. A residual left on the account is on the larger side already: it is what the smaller side lacks.</summary>
     /// <remarks>
     /// <para><b>The side is where the goods went, not where the money was larger.</b> A scrap purchase paid in cash has
     /// the cash as an item line and the scrap as a tender, and the two are worth the same: by money it ties and reads as
-    /// a sale. By the fine gold it is what it is — gold came in, so the shop bought. Only when no gold moved either way
-    /// (a currency exchange, silver) does the larger money side decide, a tie going to <c>Gave</c>.</para>
+    /// a sale. By the fine gold it is what it is — gold came in, so the tenant bought. Only when no gold moved either
+    /// way (a currency exchange, silver) does the larger money side decide, a tie going to <c>Gave</c>.</para>
     /// <para>"The same kind" is what the linked-transaction question adds up: a settled scrap purchase must meet other
     /// purchases, not sales.</para>
     /// </remarks>
-    /// <param name="fineGoldOut">Fine gold, in grams, on the shop's item lines — what left it.</param>
+    /// <param name="fineGoldOut">Fine gold, in grams, on the tenant's item lines — what left it.</param>
     /// <param name="fineGoldIn">Fine gold, in grams, on its tenders — what came in.</param>
     public static (decimal AmountTry, TransactionSide Side) OfFis(
         decimal itemsTotal,

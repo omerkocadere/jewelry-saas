@@ -84,7 +84,7 @@ public sealed record CompleteSaleDocumentCommand(
     /// </summary>
     /// <remarks>
     /// <para>Only an owner can set this to any effect — staff are refused outright and have nothing to
-    /// confirm. It rides on the command rather than being inferred, because "the shop is knowingly
+    /// confirm. It rides on the command rather than being inferred, because "the tenant is knowingly
     /// selling under cost" is a decision somebody made, and a server that assumed it would be making
     /// that decision on their behalf every time a rate moved.</para>
     ///
@@ -339,8 +339,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var kind = kindResult.Value;
 
         // The board this fiş is measured by, resolved once: the market's has altın and has gümüş rates
-        // and the shop's own multipliers, frozen so that no two legs of one document are priced off
-        // two readings. The document board, never the holdings one: the shop's own has fiyatı counts
+        // and the tenant's own multipliers, frozen so that no two legs of one document are priced off
+        // two readings. The document board, never the holdings one: the tenant's own has fiyatı counts
         // what is in its drawers and seals no fiş, so the label, the floor under it, the has of the
         // money and the profit all work off the one rate. Whatever the counter typed was declared
         // before the transaction opened — see Handle — because building a board closes
@@ -517,7 +517,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         //
         // Every tender, wherever it lands. A card and a havale never reach the çekmece; they land in the
         // bank account they settle into, which is a vault like the till — so the lira at the bank is
-        // on the shop's books as surely as the lira in the drawer, with a balance and a history of its
+        // on the tenant's books as surely as the lira in the drawer, with a balance and a history of its
         // own.
         foreach (var tender in tenders)
         {
@@ -553,7 +553,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // ── The price, judged last ────────────────────────────────────────────
         //
         // After every other refusal this fiş can meet, and before the commit: nothing above depends on
-        // what a piece cost, so by the time the price is judged the fiş is one the shop would complete,
+        // what a piece cost, so by the time the price is judged the fiş is one the tenant would complete,
         // and a request that passes here is a sale. Judged first, as it used to be, the answer to a
         // probe was a choice between two refusals that wrote nothing — a staff price under cost was
         // refused, one at or above cost met "no customer for credit" or an empty drawer instead — and
@@ -609,7 +609,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// </summary>
     /// <remarks>
     /// <para><b>The rate is decided here, never accepted from the client.</b> A client-supplied gram
-    /// rate is a record of what the shop was told it was quoted, and this one decides how much metal
+    /// rate is a record of what the tenant was told it was quoted, and this one decides how much metal
     /// a customer owes for years afterwards. It is read off the fiş's own board — the one every other
     /// leg was valued on, built for has altın through <see cref="FineGramRates"/> and so the only
     /// reader that can see a rate the jeweler typed while the feed was silent.</para>
@@ -685,7 +685,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     {
         var unit = residual.Unit;
 
-        // Positive residual: the customer owes, which is a Sale entry. Negative: the shop owes for
+        // Positive residual: the customer owes, which is a Sale entry. Negative: the tenant owes for
         // metal it took in, which is a Purchase. Both factories take a positive magnitude — the sign
         // is the entry type's, never the caller's.
         var entryType =
@@ -865,11 +865,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     // ── Building ──────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A line, and the two figures the shop judges its price against.
+    /// A line, and the two figures the tenant judges its price against.
     /// </summary>
     /// <remarks>
     /// The lines travel beside the item rather than being read back off it: the price policy is a
-    /// judgement in money against the shop's own label and standard, and the item stores neither —
+    /// judgement in money against the tenant's own label and standard, and the item stores neither —
     /// it stores what the line was worth in has, which is a different question.
     /// </remarks>
     private readonly record struct PricedItem(SaleDocumentItem Item, PriceLines Lines);
@@ -909,7 +909,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                             )
                             // Physics, from the product's own metal, karat and net weight — never from
                             // the client, and never from the karat alone: a silver mark converts just as
-                            // happily and would book the bracelet's 46 g into the shop's gold position.
+                            // happily and would book the bracelet's 46 g into the tenant's gold position.
                             // The has value is the piece's own milyem and işçilik, with no rate in it.
                             : SaleDocumentItem.ForProduct(
                                 product,
@@ -926,7 +926,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             if (input.Asset is not { } asset || !asset.IsValid())
                 return Result.Failure<List<PricedItem>>(ValuableErrors.InvalidReference(input.Asset?.AssetKey ?? "?"));
 
-            // What the shop would ordinarily have asked for this — the seller's yellow line. A price
+            // What the tenant would ordinarily have asked for this — the seller's yellow line. A price
             // judgement only: what the line earns is its has value against what came in for it.
             var standard = await StandardValueAsync(
                 asset,
@@ -947,9 +947,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                         settlement.Of(asset, input.Quantity),
                         input.Description?.Trim()
                     ),
-                    // The standard is the shop's price list, so it is the yellow line and the seller's
+                    // The standard is the tenant's price list, so it is the yellow line and the seller's
                     // latitude widens it — the exact mirror of the tender side below. Passing it as the
-                    // red line instead is what refused a çeyrek sold a lira under the shop's own price.
+                    // red line instead is what refused a çeyrek sold a lira under the tenant's own price.
                     PriceLines.ForValuable(asset.Kind, standard.Amount, InMoney(pureGold, pureGoldRate))
                 )
             );
@@ -1004,7 +1004,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// Holds every line to the shop's own figures before the document is committed.
+    /// Holds every line to the tenant's own figures before the document is committed.
     /// </summary>
     /// <remarks>
     /// <para>Here rather than in the validator: the two lines a price is judged against — a piece's
@@ -1058,7 +1058,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             var tender = tenders[index];
 
             // The same two lines the drawer side of the basket is judged against, read the other way
-            // round: the shop's standard is what it would have paid, and the metal is the ceiling.
+            // round: the tenant's standard is what it would have paid, and the metal is the ceiling.
             var lines = PriceLines.ForValuable(
                 tender.Kind,
                 tender.StandardAmount,
@@ -1176,7 +1176,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// What the shop's own rules say this line is worth, and the market figure behind it.
+    /// What the tenant's own rules say this line is worth, and the market figure behind it.
     /// </summary>
     /// <remarks>
     /// <para><b>One call, two answers.</b> <c>Amount</c> is the figure the counter reads as "bu
@@ -1185,7 +1185,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// measured in has.</para>
     ///
     /// <para>Asked server-side rather than accepted from the client: a client-supplied figure is a
-    /// record of what the shop was told it was quoted, and this one decides what the seller may agree
+    /// record of what the tenant was told it was quoted, and this one decides what the seller may agree
     /// to. A failure is swallowed to <c>null</c> — the price was negotiated and the fiş is valid
     /// without a quote, so a rate feed being down must not stop a sale. The line then simply carries no
     /// standard for the policy to judge it against.</para>

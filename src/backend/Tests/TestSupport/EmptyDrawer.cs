@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
-/// A shop on tenant 1 with one drawer and no history — what the hand-typed entry tests type into.
+/// A tenant on tenant 1 with one drawer and no history — what the hand-typed entry tests type into.
 /// </summary>
 /// <remarks>
 /// One copy for <c>RecordVaultMovementTests</c> and <c>CancelVaultEntryTests</c>: the second copy had
@@ -18,7 +18,7 @@ internal static class EmptyDrawer
 {
     public const int Tenant = 1;
 
-    /// <summary>Clears every drawer and the shop's rows around them, then opens one drawer; its id.</summary>
+    /// <summary>Clears every drawer and the tenant's rows around them, then opens one drawer; its id.</summary>
     public static async Task<int> SeedAsync(SqlServerFixture fixture)
     {
         await ClearAsync(fixture);

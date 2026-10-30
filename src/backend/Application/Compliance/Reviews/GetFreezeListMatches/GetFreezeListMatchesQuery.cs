@@ -2,8 +2,8 @@ using KuyumSmart.Domain.Compliance;
 
 namespace KuyumSmart.Application.Compliance.Reviews.GetFreezeListMatches;
 
-/// <summary>The shop's reviews: waiting ones first, then the confirmed ones, then the closed ones; newest first within
-/// each.</summary>
+/// <summary>The tenant's reviews: waiting ones first, then the confirmed ones, then the closed ones; newest first
+/// within each.</summary>
 public sealed record GetFreezeListMatchesQuery
     : QueryParamsBase,
         IQuery<PaginatedList<FreezeListMatchListItemDto>>,

@@ -3,8 +3,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 
 /// <summary>
-/// The shop sets the day to call the customer again, or moves it, without logging a call. The order has one call-back:
-/// this is it, in place.
+/// The tenant sets the day to call the customer again, or moves it, without logging a call. The order has one
+/// call-back: this is it, in place.
 /// </summary>
 public sealed record SetTrackedOrderCallBackCommand(int Id, DateOnly CallBackOn) : ICommand, ITenantScoped;
 

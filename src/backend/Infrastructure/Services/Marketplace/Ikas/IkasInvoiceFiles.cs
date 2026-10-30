@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// </summary>
 /// <remarks>
 /// A typed <see cref="HttpClient"/> of its own, registered never to follow a redirect by itself: a URL is fetched only on
-/// <see cref="IkasOptions.InvoiceHostSuffixes"/>, over https, without the shop's token, size-capped — and every hop of a
+/// <see cref="IkasOptions.InvoiceHostSuffixes"/>, over https, without the tenant's token, size-capped — and every hop of a
 /// redirect passes the same check as the first, here.
 /// </remarks>
 internal sealed partial class IkasInvoiceFiles(
@@ -29,9 +29,10 @@ internal sealed partial class IkasInvoiceFiles(
     /// <summary>The PDF the answer holds or points at; null for anything else — a stranger's host, too big, not a PDF.</summary>
     public async Task<byte[]?> ReadAsync(string answer, CancellationToken cancellationToken)
     {
-        var content = Uri.TryCreate(answer, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? await FetchAsync(uri, cancellationToken)
-            : DecodeBase64(answer);
+        var content =
+            Uri.TryCreate(answer, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+                ? await FetchAsync(uri, cancellationToken)
+                : DecodeBase64(answer);
 
         return content is not null && IsPdf(content) ? content : null;
     }
@@ -57,7 +58,11 @@ internal sealed partial class IkasInvoiceFiles(
                     return null;
                 }
 
-                using var response = await httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using var response = await httpClient.GetAsync(
+                    uri,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken
+                );
                 if (IsRedirect(response.StatusCode) && response.Headers.Location is { } location)
                 {
                     uri = location.IsAbsoluteUri ? location : new Uri(uri, location);
@@ -116,6 +121,9 @@ internal sealed partial class IkasInvoiceFiles(
     [LoggerMessage(Level = LogLevel.Warning, Message = "ikas {Operation} unavailable (HTTP {Status})")]
     private partial void LogUnavailable(string operation, int? status, Exception? exception);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "ikas invoice URL on host {Host} refused — not an allowed invoice host")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "ikas invoice URL on host {Host} refused — not an allowed invoice host"
+    )]
     private partial void LogHostRefused(string host);
 }

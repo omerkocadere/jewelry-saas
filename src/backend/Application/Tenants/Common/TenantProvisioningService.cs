@@ -55,7 +55,7 @@ public sealed class TenantProvisioningService(
     )
     {
         // Check before entering the transaction — avoids creating a Tenant unnecessarily.
-        // Every shop's accounts count, deleted ones included.
+        // Every tenant's accounts count, deleted ones included.
         if (await directory.IsEmailTakenAsync(request.AdminEmail, null, cancellationToken))
             return Result.Failure<ProvisionedTenant>(UserErrors.EmailAlreadyExists);
 

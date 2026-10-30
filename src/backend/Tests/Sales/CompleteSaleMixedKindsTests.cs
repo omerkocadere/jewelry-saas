@@ -37,7 +37,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
     private const int Tenant = 1;
 
-    private sealed record Shop(int VaultId, int GoldRingId, int SilverBraceletId);
+    private sealed record Seeded(int VaultId, int GoldRingId, int SilverBraceletId);
 
     /// <summary>Counts every quote asked for. A refusal that comes first asks for none.</summary>
     private sealed class CountingValuation : IValuationService
@@ -66,7 +66,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AGoldRingBesideASilverBracelet_IsRefusedBeforeAnythingIsBuiltOrSaved()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var user = new FakeCurrentUser();
         await using var db = fixture.CreateContext(user);
@@ -96,7 +96,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         );
 
         var command = new CompleteSaleDocumentCommand(
-            shop.VaultId,
+            tenant.VaultId,
             CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
@@ -104,8 +104,18 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             Notes: null,
             Items:
             [
-                new SaleItemInput(shop.GoldRingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null),
-                new SaleItemInput(shop.SilverBraceletId, null, null, null, null, 1m, PriceBasis.PerUnit, 3_000m, null),
+                new SaleItemInput(tenant.GoldRingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null),
+                new SaleItemInput(
+                    tenant.SilverBraceletId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    1m,
+                    PriceBasis.PerUnit,
+                    3_000m,
+                    null
+                ),
             ],
             Tenders:
             [
@@ -151,7 +161,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         Assert.False(await check.VaultMovements.AnyAsync());
         Assert.False(await check.SaleDocumentCounters.AnyAsync());
         Assert.All(
-            await check.Products.Where(p => p.Id == shop.GoldRingId || p.Id == shop.SilverBraceletId).ToListAsync(),
+            await check.Products.Where(p => p.Id == tenant.GoldRingId || p.Id == tenant.SilverBraceletId).ToListAsync(),
             product =>
             {
                 Assert.Equal(ProductState.Active, product.State);
@@ -161,7 +171,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
     }
 
     /// <summary>One store, one drawer, and two pieces on its shelf in two different metals.</summary>
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await using var db = fixture.CreateContext();
 
@@ -201,7 +211,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         db.Products.AddRange(ring, bracelet);
         await db.SaveChangesAsync();
 
-        return new Shop(vault.Id, ring.Id, bracelet.Id);
+        return new Seeded(vault.Id, ring.Id, bracelet.Id);
     }
 
     private static Product Piece(

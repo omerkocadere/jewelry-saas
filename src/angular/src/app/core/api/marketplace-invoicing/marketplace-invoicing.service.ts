@@ -134,7 +134,7 @@ function filterParams(
 export class MarketplaceInvoicingService {
   private readonly http = inject(HttpClient);
   /**
-   * Refused by PayFlex, or not invoiceable here, in the shop's current mode — newest first.
+   * Refused by PayFlex, or not invoiceable here, in the tenant's current mode — newest first.
    * @summary List the online orders left without an invoice
    */
   getUnresolvedOrderInvoices<TData = PaginatedListOfUnresolvedOrderInvoiceDto>(
@@ -178,7 +178,7 @@ export class MarketplaceInvoicingService {
     });
   }
   /**
-   * The "İptal / İade" list: invoices still to be answered for, in the shop's current mode — newest closure first, until the owner presses "Hallettim".
+   * The "İptal / İade" list: invoices still to be answered for, in the tenant's current mode — newest closure first, until the owner presses "Hallettim".
    * @summary List the online orders ikas cancelled or refunded after their invoice was sent
    */
   getClosedOrderInvoices<TData = PaginatedListOfClosedOrderInvoiceDto>(

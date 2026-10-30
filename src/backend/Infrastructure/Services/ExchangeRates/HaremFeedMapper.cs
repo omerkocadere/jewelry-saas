@@ -49,7 +49,7 @@ public sealed record FeedQuote(
 /// symbol is the identifier and it does not.</para>
 ///
 /// <para><b>The coin quotes are not read at all.</b> The payload prices every sarrafiye in lira per
-/// piece, plain and again under <c>DS_</c>-prefixed variants, but a coin is valued from the shop's own
+/// piece, plain and again under <c>DS_</c>-prefixed variants, but a coin is valued from the tenant's own
 /// has multipliers at the has altın rate. A symbol missing from the table below is simply skipped, so
 /// the feed may keep sending them.</para>
 ///
@@ -63,14 +63,14 @@ public static class HaremFeedMapper
     /// <para><b><c>AYAR22</c>, <c>AYAR14</c> are their own retail tier, not scrap.</b> They quote
     /// finished 22K and 14K gram gold and go straight to <see cref="CurrencyCode.AYAR_22"/> /
     /// <see cref="CurrencyCode.AYAR_14"/> with no fineness multiplier — a third and fourth
-    /// gram-gold tier alongside 24K <see cref="CurrencyCode.GRAM_ALTIN"/>. What a shop pays for
+    /// gram-gold tier alongside 24K <see cref="CurrencyCode.GRAM_ALTIN"/>. What a tenant pays for
     /// <i>scrap</i> is a separate question and still stays the counter's own milyem, on its valuation
     /// settings; the provider quotes no scrap price at all.</para>
     ///
     /// <para><b>Has and bullion are two symbols, not one.</b> <c>ALTIN</c> is the metal — the reference
     /// scrap is valued against. <c>KULCEALTIN</c> is a stamped bar, a manufactured product the provider
     /// files under <c>SARRAFIYE</c> with the coins, quoted a little under has on the bid and over it on
-    /// the ask. Reading a bar off <c>ALTIN</c> loses the shop about 27 lira a gram on each side.</para>
+    /// the ask. Reading a bar off <c>ALTIN</c> loses the tenant about 27 lira a gram on each side.</para>
     /// </remarks>
     private static readonly Dictionary<string, CurrencyCode> AsQuoted = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -134,7 +134,7 @@ public static class HaremFeedMapper
         // Each side crosses against the OPPOSITE side of EURUSD, which is what makes the derived
         // quote realisable. Taking the euro bid means selling silver at its bid and buying euros at
         // the euro ask; the ask is the mirror. Dividing bid by bid and ask by ask — which this did —
-        // narrows the spread from both ends by roughly the EURUSD spread, so the shop's bid sits
+        // narrows the spread from both ends by roughly the EURUSD spread, so the tenant's bid sits
         // above and its ask below what the market would actually give, and it loses on every gram in
         // both directions. Worked: silver 1,20/1,25 against EURUSD 1,08/1,10 is 1,0909/1,1574, not
         // the 1,1111/1,1364 the paired division produced.
@@ -148,7 +148,9 @@ public static class HaremFeedMapper
                     // The older of the two legs: a cross is only as current as its stalest half, and
                     // stamping it with the fresher one hides a leg that has stopped moving behind a
                     // timestamp that has not.
-                    silverUsd.RateDate < eurUsd.RateDate ? silverUsd.RateDate : eurUsd.RateDate,
+                    silverUsd.RateDate < eurUsd.RateDate
+                        ? silverUsd.RateDate
+                        : eurUsd.RateDate,
                     "GUMUSD/EURUSD"
                 )
             );
@@ -215,12 +217,7 @@ public static class HaremFeedMapper
     private static DateTimeOffset ReadTimestamp(JsonElement row) =>
         row.TryGetProperty("timestamp", out var timestamp)
         && timestamp.GetString() is { } text
-        && DateTimeOffset.TryParse(
-            text,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AdjustToUniversal,
-            out var parsed
-        )
+        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var parsed)
             ? parsed
             : DateTimeOffset.UnixEpoch;
 

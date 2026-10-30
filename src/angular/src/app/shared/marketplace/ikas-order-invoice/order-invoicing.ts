@@ -33,7 +33,7 @@ import { finalize, lastValueFrom } from 'rxjs';
 /** The server's refusal of an order ikas closed in part (`InvoicingErrors.OrderPartlyClosed`). */
 const PARTLY_CLOSED = 'Invoicing.Order.PartlyClosed';
 
-/** The workmanship share the owner gives this order's invoice; null leaves it to the shop's own. */
+/** The workmanship share the owner gives this order's invoice; null leaves it to the tenant's own. */
 export interface OrderInvoiceShare {
   laborSharePercent: number | null;
 }
@@ -42,16 +42,16 @@ export interface OrderInvoiceShare {
 export interface OrderInvoicing {
   /** Only the owner issues, asks after or retries an invoice; everyone reads it. */
   readonly isOwner: Signal<boolean>;
-  /** Our invoice for the order in the shop's current mode, or null. */
+  /** Our invoice for the order in the tenant's current mode, or null. */
   readonly invoice: Signal<InvoiceStateDto | null>;
   /** The invoice the order would get at the share in the box — figured by the server, not issued. */
   readonly preview: Signal<OrderInvoicePreviewDto | undefined>;
   /**
-   * The share the invoice is issued at, seeded with the shop's own. 0 is a share here — the invoice then has no
+   * The share the invoice is issued at, seeded with the tenant's own. 0 is a share here — the invoice then has no
    * workmanship line — and above {@link ORDER_LABOR_SHARE}'s most is refused, as the server refuses it.
    */
   readonly shareForm: FieldTree<OrderInvoiceShare>;
-  /** The order can be invoiced at the shop's share, so the box is offered — and stays while a share typed is refused. */
+  /** The order can be invoiced at the tenant's share, so the box is offered — and stays while a share typed is refused. */
   readonly shareOpen: Signal<boolean>;
   /** The share in the box is 0, and the figures on screen are at it: a plain sale, VAT on all of it, no workmanship line. */
   readonly noLaborLine: Signal<boolean>;
@@ -70,7 +70,7 @@ export interface OrderInvoicing {
   readonly issuable: Signal<boolean>;
   /** The button may be offered: the owner, an order with no invoice anywhere (or ours refused), a preview in hand. */
   readonly canIssue: Signal<boolean>;
-  /** The issue button's words: what it will cut, in the shop's mode — or that it tries again. */
+  /** The issue button's words: what it will cut, in the tenant's mode — or that it tries again. */
   readonly issueLabel: Signal<string>;
   readonly refreshing: Signal<boolean>;
   readonly downloading: Signal<boolean>;
@@ -118,7 +118,7 @@ export function orderIssueLabel(
  *
  * <p><b>Whatever the issue's outcome, the order is read again.</b> A refusal from PayFlex is kept on the
  * invoice — the toast says it once, and the drawer then shows it with the way to try again. So is a
- * refusal because the shop's mode moved since the drawer opened: read again, the preview names the new
+ * refusal because the tenant's mode moved since the drawer opened: read again, the preview names the new
  * one.</p>
  *
  * @param changed Runs the moment the server answered a command, whatever the answer: the caller tells the lists
@@ -155,7 +155,7 @@ export function injectOrderInvoicing(
 
   // Suppressed: a refusal is an answer the section shows in place of the figures, not a fault to toast.
   // Asked again whenever the order is read again, not only for another order: after an issue refused
-  // because the shop's mode moved, the confirm has to name the mode as it now is.
+  // because the tenant's mode moved, the confirm has to name the mode as it now is.
   const previewResource = rxResource({
     params: () => {
       const current = order();
@@ -165,7 +165,7 @@ export function injectOrderInvoicing(
       api.previewIkasOrderInvoice(params.orderId, undefined, suppressErrors()),
   });
 
-  /** At the shop's own share: who it goes to, the mode, and the share the box starts from. */
+  /** At the tenant's own share: who it goes to, the mode, and the share the box starts from. */
   const basis = valueOr(previewResource, undefined);
   const canMarkPartlyClosed = computed(
     () => !invoice() && apiProblem(previewResource.error())?.code === PARTLY_CLOSED,
@@ -178,7 +178,7 @@ export function injectOrderInvoicing(
 
   const own = computed(() => basis()?.figures.laborSharePercent ?? null);
   // Seeded once per order. The order read again — after PayFlex refused the issue, say — asks for its preview again,
-  // and a seed that followed it would put the shop's share back in the box: "try again" would go at that, not at the
+  // and a seed that followed it would put the tenant's share back in the box: "try again" would go at that, not at the
   // share the owner typed.
   const heldBasis = heldValue(previewResource);
   const seed = computed(
@@ -198,7 +198,7 @@ export function injectOrderInvoicing(
   const typed = debounced(typing, RETYPE_DEBOUNCE_MS);
   const settled = computed(() => typed.hasValue() && typed.value() === typing());
 
-  /** The share the typing stopped on, where it moved off the shop's own and is one an invoice can carry. */
+  /** The share the typing stopped on, where it moved off the tenant's own and is one an invoice can carry. */
   const moved = computed(
     () => {
       const current = order();
@@ -244,7 +244,7 @@ export function injectOrderInvoicing(
   const previewingFile = signal(false);
   const handlingClosure = signal(false);
 
-  // The mode the button names before the preview is in: the demo's, the one a shop starts in.
+  // The mode the button names before the preview is in: the demo's, the one a tenant starts in.
   const buttonMode = computed(() => preview()?.mode ?? 'Simulation');
   const shareOpen = computed(() => issuable() && previewResource.hasValue());
 
@@ -276,7 +276,7 @@ export function injectOrderInvoicing(
 
       // The mode the confirm names travels with the request: moved meanwhile — another tab, another admin — the
       // server refuses rather than cut a real invoice the owner was told was a demo. So does the share on screen;
-      // an empty box leaves it to the shop's own.
+      // an empty box leaves it to the tenant's own.
       const { laborSharePercent } = share();
       confirm.confirmAction(
         () =>
@@ -386,7 +386,7 @@ export function injectOrderInvoicing(
       });
     },
 
-    // At the share on screen, as the issue would cut it; an empty box leaves it to the shop's own. A refusal — the
+    // At the share on screen, as the issue would cut it; an empty box leaves it to the tenant's own. A refusal — the
     // order's, or the one PayFlex would refuse the send for — is the global interceptor's toast, in the server's words.
     async previewFile(): Promise<void> {
       const current = order();

@@ -194,7 +194,7 @@ describe('IkasOrderInvoice', () => {
     expect(handled.button('invoicing.closure.handle')).toBeNull();
   });
 
-  it('shows a shop assistant neither the hold, the warning nor its button', () => {
+  it('shows a seller neither the hold, the warning nor its button', () => {
     const failed = render('Failed', false);
     expect(failed.button('invoicing.defer.button')).toBeNull();
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.Common;
 
 /// <summary>
-/// A shop's integration secret at rest. What has to hold: it comes back only under the key and the purpose
+/// A tenant's integration secret at rest. What has to hold: it comes back only under the key and the purpose
 /// it went in with, a flipped byte is caught rather than decrypted into garbage, and the stored value never
 /// carries the plaintext.
 /// </summary>
@@ -14,8 +14,12 @@ public class AesGcmSecretProtectorTests
 {
     private const string Purpose = "marketplace-connection:1:Ikas";
 
-    private static readonly string KeyA = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
-    private static readonly string KeyB = Convert.ToBase64String(Enumerable.Range(2, 32).Select(i => (byte)i).ToArray());
+    private static readonly string KeyA = Convert.ToBase64String(
+        Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()
+    );
+    private static readonly string KeyB = Convert.ToBase64String(
+        Enumerable.Range(2, 32).Select(i => (byte)i).ToArray()
+    );
 
     private static AesGcmSecretProtector Protector(string key) =>
         new(Options.Create(new SecretProtectionOptions { Key = key }));
@@ -66,7 +70,7 @@ public class AesGcmSecretProtectorTests
         var protector = Protector(KeyA);
         var stored = protector.Protect("s_topsecret", Purpose);
 
-        // Another shop's row: the ciphertext copied across tenants must not decrypt there.
+        // Another tenant's row: the ciphertext copied across tenants must not decrypt there.
         Assert.False(protector.TryUnprotect(stored, "marketplace-connection:2:Ikas", out _));
     }
 
@@ -110,7 +114,10 @@ public class SecretProtectionOptionsTests
     [Fact]
     public void AnUnsetKey_FailsStartup()
     {
-        Assert.Contains(Validate(new SecretProtectionOptions()), r => r.MemberNames.Contains(nameof(SecretProtectionOptions.Key)));
+        Assert.Contains(
+            Validate(new SecretProtectionOptions()),
+            r => r.MemberNames.Contains(nameof(SecretProtectionOptions.Key))
+        );
     }
 
     [Theory]
@@ -118,7 +125,10 @@ public class SecretProtectionOptionsTests
     [InlineData("AAAAAAAAAAAAAAAAAAAAAA==")] // 16 bytes: AES-128, not the 256 the format promises
     public void AKeyThatIsNot32Bytes_FailsStartup(string key)
     {
-        Assert.Contains(Validate(new SecretProtectionOptions { Key = key }), r => r.MemberNames.Contains(nameof(SecretProtectionOptions.Key)));
+        Assert.Contains(
+            Validate(new SecretProtectionOptions { Key = key }),
+            r => r.MemberNames.Contains(nameof(SecretProtectionOptions.Key))
+        );
     }
 
     [Fact]

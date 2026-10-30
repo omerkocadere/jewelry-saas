@@ -27,7 +27,7 @@ internal sealed class CreateVaultCommandHandler(IApplicationDbContext context, T
         if (!await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken))
             return Result.Failure<int>(StoreErrors.NotFound(request.StoreId));
 
-        // Checked here as well as by the unique index, so the shop reads "a vault named A already
+        // Checked here as well as by the unique index, so the tenant reads "a vault named A already
         // exists" instead of a constraint violation.
         // Against every vault, not only the drawers: one name has to mean one place, because a
         // drawer and an account are both picked out of the same transfer list.

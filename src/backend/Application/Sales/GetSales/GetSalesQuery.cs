@@ -52,7 +52,7 @@ internal sealed class GetSalesQueryHandler(
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
-        // What the shop makes is the owner's business, and the rule is EarningsConfidentiality's — the same
+        // What the tenant makes is the owner's business, and the rule is EarningsConfidentiality's — the same
         // one the fiş screen reads through, applied over the built row rather than written into the
         // projection. The two used to disagree: the profit column was gated here with a ternary while
         // the rate and its source were emitted unconditionally, so a seller's list published a figure

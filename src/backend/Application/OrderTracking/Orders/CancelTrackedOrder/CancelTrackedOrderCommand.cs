@@ -4,7 +4,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 
 /// <summary>
-/// Cancels an order of either channel, and says why: <paramref name="Reason"/> is one of the shop's own list, and the
+/// Cancels an order of either channel, and says why: <paramref name="Reason"/> is one of the tenant's own list, and the
 /// optional <paramref name="Note"/> is free text beside it. A web order stays cancelled whatever the next sync says; the
 /// web shop is not told — it is cancelled there too, by hand.
 /// </summary>

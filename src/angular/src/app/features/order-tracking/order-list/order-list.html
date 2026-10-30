@@ -82,7 +82,7 @@
 
   <!-- The search stays in reach while the panel is folded, in the header's line on a wide card. Nothing else
        does: a filter set there by default hid orders nobody asked to hide. On a desk Enter — or the icon at the
-       box's end — sends the search to a tab of its own and this list lets go of it: the shop's Alt+Tab between
+       box's end — sends the search to a tab of its own and this list lets go of it: the tenant's Alt+Tab between
        its main list and a lookup. A phone has no second tab to go to; there Enter only puts the keyboard away. -->
   <app-filter-panel barInline [exportFn]="exportFn" [exportFileName]="exportFileName">
     <div filterBar>
@@ -395,7 +395,7 @@
         />
         <label for="ot-updated">{{ t('orderTracking.list.updatedOnly') }}</label>
       </div>
-      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the shop's
+      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the tenant's
            own number of days. -->
       <div class="flex items-center gap-2">
         <p-toggleswitch
@@ -408,7 +408,7 @@
           <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
         }
       </div>
-      <!-- "Çakışmalar": cancelled here while ikas's parcel has left. Its "?" says what the shop does about one. -->
+      <!-- "Çakışmalar": cancelled here while ikas's parcel has left. Its "?" says what the tenant does about one. -->
       <div class="flex items-center gap-2">
         <p-toggleswitch
           [ngModel]="filterForm.conflictsOnly().value() === true"
@@ -422,13 +422,13 @@
   </app-filter-panel>
 
   <!-- The line under the panel — folded or not — one row, wrapping when the width is short. On its left, the orders that
-       may be one purchase taken twice, shown with one tap (counted over the whole shop, so it stays while other
+       may be one purchase taken twice, shown with one tap (counted over the whole tenant, so it stays while other
        filters narrow the list), and one customer's orders, let go of with one tap. On its right, the view's own
        control — "Seç" on a phone, "Sütunlar" on a desk — which would otherwise take a row of its own. A failed list
        has no view to control. -->
   @if (duplicateCount() || conflictCount() || filterForm.customerKey().value() || !listFailure()) {
     <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
-      <!-- Three chips, one behaviour (`OrderCountChip`): each counts over the whole shop, so the number stays while
+      <!-- Three chips, one behaviour (`OrderCountChip`): each counts over the whole tenant, so the number stays while
            other filters narrow the list; pressed, it shows only those orders and stays, filled with a ✕, as the way to
            let go of them; pressed again, it does. The calls to make now — their day has come, the overdue with them. -->
       <app-order-count-chip
@@ -489,7 +489,10 @@
               [attr.aria-pressed]="selecting()"
               (click)="toggleSelecting()"
             >
-              <i [class]="selecting() ? 'pi pi-check' : 'pi pi-check-square'" aria-hidden="true"></i>
+              <i
+                [class]="selecting() ? 'pi pi-check' : 'pi pi-check-square'"
+                aria-hidden="true"
+              ></i>
               <span>{{
                 t(selecting() ? 'orderTracking.batch.finish' : 'orderTracking.batch.pick')
               }}</span>
@@ -526,7 +529,7 @@
     </div>
   }
 
-  <!-- A filter with nothing to choose from: the shop has not set the list up yet. The owner is shown where;
+  <!-- A filter with nothing to choose from: the tenant has not set the list up yet. The owner is shown where;
        a member of staff only that it is not set up, since the settings are the owner's. -->
   <ng-template #notSetUp let-what let-tab="tab">
     <span class="flex flex-col gap-1 text-sm">
@@ -575,10 +578,14 @@
   </ng-template>
 
   <!-- The day to call the customer again, on both layouts: red once overdue, blue today, quiet while still ahead. The
-       distance is the server's, counted on the shop's day. -->
+       distance is the server's, counted on the tenant's day. -->
   <ng-template #callBack let-order let-compact="compact">
     @if (order.callBackOn; as day) {
-      <app-call-back-day [day]="day" [inDays]="order.callBackInDays ?? 0" [compact]="compact === true" />
+      <app-call-back-day
+        [day]="day"
+        [inDays]="order.callBackInDays ?? 0"
+        [compact]="compact === true"
+      />
     }
   </ng-template>
 
@@ -641,7 +648,7 @@
   </ng-template>
 
   <!-- The order's notes, seen without opening it: the gift note, for the card in the parcel, then each line of the
-       shop's order note ("Kargo öncesi görsel atılacak", "Görseldeki gibi aynı olacak"). One line each here, the whole
+       tenant's order note ("Kargo öncesi görsel atılacak", "Görseldeki gibi aynı olacak"). One line each here, the whole
        of it on hover and in the drawer. -->
   <ng-template #orderNotes let-order>
     @if (order.giftNote) {

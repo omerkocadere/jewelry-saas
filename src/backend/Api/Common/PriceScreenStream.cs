@@ -17,10 +17,10 @@ namespace KuyumSmart.Api.Common;
 /// <para><b>A signal, then a fallback.</b> The prices come from a table an outside job writes;
 /// <c>RateFeedWatcher</c> notices a new row within a second and every open stream wakes on it. With no
 /// new row a stream still asks every five seconds, for what a row does not announce. The board is
-/// cached per shop and rate copy, so ten TVs in a shop cost one count.</para>
+/// cached per tenant and rate copy, so ten TVs in a tenant cost one count.</para>
 ///
-/// <para><b>A fresh scope per tick, in the stream's shop.</b> The stream lives for hours; a DbContext must
-/// not. Each tick opens its own scope through <see cref="IDataScopeRunner.InShopAsync{T}"/>, in the shop the
+/// <para><b>A fresh scope per tick, in the stream's tenant.</b> The stream lives for hours; a DbContext must
+/// not. Each tick opens its own scope through <see cref="IDataScopeRunner.InTenantAsync{T}"/>, in the tenant the
 /// <see cref="Source"/> names, so the tenant filter narrows every query to it. A new scope has no data scope
 /// of its own, and a TV's principal reaches the request only at authorization, after the request's was set.
 /// The request's <see cref="HttpContext"/> still flows with the async call chain, so the handlers see the
@@ -34,32 +34,32 @@ namespace KuyumSmart.Api.Common;
 ///
 /// <para><b>One bad tick is not a dead board.</b> A tick that throws is skipped; the next one tries
 /// again. The first failure of a run is a warning, the rest of the run debug — an outage is one line per
-/// board, not one every few seconds. Only the board's own answer — a TV's screen removed, or its shop
+/// board, not one every few seconds. Only the board's own answer — a TV's screen removed, or its tenant
 /// paused — ends the stream, with a <c>screen-closed</c> event that sends the client back to ask again.</para>
 /// </remarks>
 internal static partial class PriceScreenStream
 {
     /// <summary>
     /// How long a stream waits with no rate change before it asks anyway — for everything a new row does not
-    /// announce: the board's settings, the shop's subscription, midnight, a rate ageing out, a watcher that stopped.
+    /// announce: the board's settings, the tenant's subscription, midnight, a rate ageing out, a watcher that stopped.
     /// </summary>
     internal static readonly TimeSpan Fallback = TimeSpan.FromSeconds(5);
 
     /// <summary>What one stream carries: the question it asks every tick, and the TV it keeps present, if it is one.</summary>
     /// <param name="Name">How the stream names itself in the logs.</param>
     /// <param name="Query">Asked again on every tick, in a fresh scope.</param>
-    /// <param name="ShopId">The shop whose rows every question reads: the TV's, or the person's.</param>
+    /// <param name="TenantId">The tenant whose rows every question reads: the TV's, or the person's.</param>
     /// <param name="ScreenId">
     /// The TV whose <c>LastSeenAt</c> the stream stamps once a minute, or <c>null</c> for a person's board in
     /// the app — which is no screen, and must not mark a closed TV online while someone watches from a desk.
     /// </param>
-    internal sealed record Source(string Name, IQuery<PriceScreenDto> Query, int ShopId, int? ScreenId)
+    internal sealed record Source(string Name, IQuery<PriceScreenDto> Query, int TenantId, int? ScreenId)
     {
-        public static Source Screen(int shopId, int screenId) =>
-            new($"price-screen {screenId}", new GetPriceScreenQuery(screenId), shopId, screenId);
+        public static Source Screen(int tenantId, int screenId) =>
+            new($"price-screen {screenId}", new GetPriceScreenQuery(screenId), tenantId, screenId);
 
-        public static Source Shop(int shopId, int userId) =>
-            new($"live-prices user {userId}", new GetLivePricesQuery(), shopId, ScreenId: null);
+        public static Source Tenant(int tenantId, int userId) =>
+            new($"live-prices user {userId}", new GetLivePricesQuery(), tenantId, ScreenId: null);
     }
 
     /// <summary>A stream's first board, and the rate feed's signal taken before it was asked — what <see cref="Run"/> waits on first.</summary>
@@ -87,7 +87,7 @@ internal static partial class PriceScreenStream
     {
         var changed = feed.ChangedAsync(ct);
 
-        return new Opening(await AskInShopAsync(scopes, source, ct), changed);
+        return new Opening(await AskInTenantAsync(scopes, source, ct), changed);
     }
 
     /// <summary>
@@ -96,14 +96,14 @@ internal static partial class PriceScreenStream
     /// </summary>
     public static Task<bool> TouchAsync(
         IDataScopeRunner scopes,
-        int shopId,
+        int tenantId,
         int screenId,
         bool alreadyFailing,
         ILogger logger,
         CancellationToken ct
     ) =>
-        scopes.InShopAsync(
-            shopId,
+        scopes.InTenantAsync(
+            tenantId,
             services =>
                 PriceScreenTouch.BestEffortAsync(
                     services.GetRequiredService<ISender>(),
@@ -114,12 +114,16 @@ internal static partial class PriceScreenStream
                 )
         );
 
-    /// <summary>The source's question, in a scope of its own, in the source's shop.</summary>
-    private static Task<Result<PriceScreenDto>> AskInShopAsync(
+    /// <summary>The source's question, in a scope of its own, in the source's tenant.</summary>
+    private static Task<Result<PriceScreenDto>> AskInTenantAsync(
         IDataScopeRunner scopes,
         Source source,
         CancellationToken ct
-    ) => scopes.InShopAsync(source.ShopId, services => services.GetRequiredService<ISender>().Send(source.Query, ct));
+    ) =>
+        scopes.InTenantAsync(
+            source.TenantId,
+            services => services.GetRequiredService<ISender>().Send(source.Query, ct)
+        );
 
     /// <summary>
     /// The stream itself, from the <see cref="Opening"/> <see cref="AskFirstAsync"/> returned: its first board,
@@ -209,7 +213,7 @@ internal static partial class PriceScreenStream
 
                 try
                 {
-                    touchFailing = !await TouchAsync(scopes, source.ShopId, screenId, touchFailing, logger, ct);
+                    touchFailing = !await TouchAsync(scopes, source.TenantId, screenId, touchFailing, logger, ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -242,7 +246,7 @@ internal static partial class PriceScreenStream
     {
         try
         {
-            return await AskInShopAsync(scopes, source, ct);
+            return await AskInTenantAsync(scopes, source, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

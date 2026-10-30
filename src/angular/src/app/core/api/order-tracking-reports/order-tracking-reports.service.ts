@@ -127,7 +127,7 @@ function filterParams(
 export class OrderTrackingReportsService {
   private readonly http = inject(HttpClient);
   /**
-   * A preset ends today in the shop's days; Custom takes From and To, at most 400 days apart. Today's figures,
+   * A preset ends today in the tenant's days; Custom takes From and To, at most 400 days apart. Today's figures,
    * the records and the weekly days to the carrier read every stored order, whatever the period.
    * @summary The order panel's report for a period.
    */

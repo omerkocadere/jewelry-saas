@@ -58,8 +58,8 @@ public sealed record UserProfileDto
     public IReadOnlyList<TenantModules> EnabledModules { get; init; } = [];
 
     /// <summary>
-    /// Whether the software enforces MASAK for the user's shop (the "Uyum" screens and the identification step). False
-    /// for SuperAdmin, who has no shop.
+    /// Whether the software enforces MASAK for the user's tenant (the "Uyum" screens and the identification step).
+    /// False for SuperAdmin, who has no tenant.
     /// </summary>
     public bool ComplianceEnabled { get; init; }
 }

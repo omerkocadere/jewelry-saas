@@ -14,8 +14,8 @@ namespace KuyumSmart.Tests.Invoicing;
 /// Pins what a workmanship share has to be — and that a share nobody gave is not judged at all.
 /// </summary>
 /// <remarks>
-/// The shop's settings and a fiş's invoice dialog ask one rule (<see cref="LaborShareRules"/>), with no guard around it
-/// for the share left empty: a shop may set none, and a dialog may leave it to the shop's own. That rests on
+/// The tenant's settings and a fiş's invoice dialog ask one rule (<see cref="LaborShareRules"/>), with no guard around
+/// it for the share left empty: a tenant may set none, and a dialog may leave it to the tenant's own. That rests on
 /// FluentValidation letting a null through both validators, which nothing in their signatures says — so it is asked of
 /// the library the build actually runs on, here.
 /// </remarks>
@@ -51,7 +51,7 @@ public class LaborShareRuleTests
     [Theory]
     [InlineData("0")] // no workmanship to charge VAT on
     [InlineData("30.01")] // the ceiling, and a hundredth over it
-    [InlineData("35")] // a typo that is VAT out of the shop's pocket on every sale
+    [InlineData("35")] // a typo that is VAT out of the tenant's pocket on every sale
     [InlineData("99.99")]
     [InlineData("100")]
     [InlineData("-5")]
@@ -70,7 +70,7 @@ public class LaborShareRuleTests
     }
 
     [Fact]
-    public void TheShopsSettings_MayLeaveTheShareUnset_AndRefuseOneOutOfRange()
+    public void TheTenantsSettings_MayLeaveTheShareUnset_AndRefuseOneOutOfRange()
     {
         var validator = new UpdateInvoicingSettingsCommandValidator(new FakeLocalizer());
 
@@ -80,7 +80,7 @@ public class LaborShareRuleTests
     }
 
     [Fact]
-    public void AFisInvoice_MayLeaveTheShareToTheShops_AndRefuseOneOutOfRange()
+    public void AFisInvoice_MayLeaveTheShareToTheTenants_AndRefuseOneOutOfRange()
     {
         var validator = new IssueSaleInvoiceCommandValidator(new FakeLocalizer());
 

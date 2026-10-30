@@ -129,7 +129,7 @@ internal sealed class TrackedOrderReadModel
             stages,
             catalog,
             merchantId,
-            timeProvider.GetShopToday(),
+            timeProvider.GetTenantToday(),
             customers,
             duplicates,
             latestSteps,
@@ -239,7 +239,7 @@ internal sealed class TrackedOrderReadModel
     }
 
     /// <summary>
-    /// Shop days the order has waited to go: from the day it was due to leave — the day it was placed, or the ship-after
+    /// Tenant days the order has waited to go: from the day it was due to leave — the day it was placed, or the ship-after
     /// day the customer asked for when that is later — to the day it left (shipped, cancelled or delivered), and to today
     /// while it is still here. Never below zero, so an order asked to wait reads 0 until its day comes. Null for an order
     /// that left on a day the web shop did not say — cancelled at the door, or shipped with no parcel number: it is not
@@ -268,7 +268,7 @@ internal sealed class TrackedOrderReadModel
         DateOnly today
     )
     {
-        var due = orderedAt.ShopDay();
+        var due = orderedAt.TenantDay();
         if (specialShipDate is { } shipAfter && shipAfter > due)
             due = shipAfter;
 
@@ -276,7 +276,7 @@ internal sealed class TrackedOrderReadModel
         if (left is null && status != TrackedOrderStatus.Open)
             return null;
 
-        var to = left is { } at ? at.ShopDay() : today;
+        var to = left is { } at ? at.TenantDay() : today;
         return Math.Max(0, to.DayNumber - due.DayNumber);
     }
 }

@@ -14,7 +14,7 @@ using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
-/// <summary>The shop's own people, in the app: the board with no TV and no screen behind it.</summary>
+/// <summary>The tenant's own people, in the app: the board with no TV and no screen behind it.</summary>
 [Collection(SqlServerCollection.Name)]
 public class GetLivePricesQueryTests(SqlServerFixture fixture)
 {
@@ -25,7 +25,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
     /// ayar, silver — and not the karats and coins a TV has to tick on purpose.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheShopsPeople_SeeTheLinesANewScreenShows()
+    public async Task TheTenantsPeople_SeeTheLinesANewScreenShows()
     {
         var (us, _) = await SeedAsync(currencies: false);
 
@@ -37,7 +37,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheShop_IsNamedAndBranded_ButNoBranchIsClaimed()
+    public async Task TheTenant_IsNamedAndBranded_ButNoBranchIsClaimed()
     {
         var (us, _) = await SeedAsync(currencies: false);
 
@@ -54,7 +54,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheNotes_WaitForTheCurrencyNotice()
     {
-        var (without, with) = await SeedAsync(currencies: false, otherShopCurrencies: true);
+        var (without, with) = await SeedAsync(currencies: false, otherTenantCurrencies: true);
 
         var hidden = await AskAsync(FakeCurrentUser.OnTenant(without));
         var shown = await AskAsync(FakeCurrentUser.OnTenant(with));
@@ -64,25 +64,25 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         Assert.DoesNotContain(shown.Rows, row => row.AssetKey == "CASH:TRY");
     }
 
-    /// <summary>Two shops, one cache: each reads its own board.</summary>
+    /// <summary>Two tenants, one cache: each reads its own board.</summary>
     [RequiresDockerFact]
-    public async Task EachShop_ReadsItsOwnBoard()
+    public async Task EachTenant_ReadsItsOwnBoard()
     {
-        var (us, theOtherShop) = await SeedAsync(currencies: false);
+        var (us, theOtherTenant) = await SeedAsync(currencies: false);
         var cache = new RecordingCache();
 
         var ours = await AskAsync(FakeCurrentUser.OnTenant(us), cache);
-        var theirs = await AskAsync(FakeCurrentUser.OnTenant(theOtherShop), cache);
+        var theirs = await AskAsync(FakeCurrentUser.OnTenant(theOtherTenant), cache);
 
         Assert.Equal(("Goldman", "Silverman"), (ours.TenantName, theirs.TenantName));
     }
 
     /// <summary>
-    /// A shop that drops to its payment page mid-stream stops getting prices on the next tick, as its TV
+    /// A tenant that drops to its payment page mid-stream stops getting prices on the next tick, as its TV
     /// does — the gate at the door only ever saw the moment the page connected.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopDownToItsPaymentPage_GetsNoPrices()
+    public async Task ATenantDownToItsPaymentPage_GetsNoPrices()
     {
         var (us, _) = await SeedAsync(currencies: false);
 
@@ -92,7 +92,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task ASuspendedShop_StillSeesItsPrices()
+    public async Task ASuspendedTenant_StillSeesItsPrices()
     {
         var (us, _) = await SeedAsync(currencies: false);
 
@@ -133,22 +133,22 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         return await handler.Handle(new GetLivePricesQuery(), CancellationToken.None);
     }
 
-    /// <summary>Two shops, the first with a logo; each with its own notice accepted or not.</summary>
-    private async Task<(int Us, int TheOtherShop)> SeedAsync(bool currencies, bool otherShopCurrencies = false)
+    /// <summary>Two tenants, the first with a logo; each with its own notice accepted or not.</summary>
+    private async Task<(int Us, int TheOtherTenant)> SeedAsync(bool currencies, bool otherTenantCurrencies = false)
     {
         await using var db = fixture.CreateContext();
 
         var us = new Tenant { Name = "Goldman", LogoImageKey = "logos/goldman.webp" };
-        var theOtherShop = new Tenant { Name = "Silverman" };
-        db.Tenants.AddRange(us, theOtherShop);
+        var theOtherTenant = new Tenant { Name = "Silverman" };
+        db.Tenants.AddRange(us, theOtherTenant);
         await db.SaveChangesAsync();
 
         db.TenantSettings.AddRange(
             new TenantSettings { TenantId = us.Id, ShowCurrenciesOnPriceScreens = currencies },
-            new TenantSettings { TenantId = theOtherShop.Id, ShowCurrenciesOnPriceScreens = otherShopCurrencies }
+            new TenantSettings { TenantId = theOtherTenant.Id, ShowCurrenciesOnPriceScreens = otherTenantCurrencies }
         );
         await db.SaveChangesAsync();
 
-        return (us.Id, theOtherShop.Id);
+        return (us.Id, theOtherTenant.Id);
     }
 }

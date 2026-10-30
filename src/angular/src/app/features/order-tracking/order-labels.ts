@@ -38,7 +38,7 @@ export const ORDER_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = ['Awaiting'
 
 export const FULFILMENTS: readonly CatalogFulfilment[] = ['Stock', 'Drawing'];
 
-/** The line's columns a variant type can fill, in the order the shop's sheet has them. */
+/** The line's columns a variant type can fill, in the order the tenant's sheet has them. */
 export const LINE_FIELDS: readonly LineField[] = [
   'Personalization',
   'Figure',
@@ -62,7 +62,7 @@ export const CHOICE_FIELDS = [
 
 export type ChoiceField = (typeof CHOICE_FIELDS)[number];
 
-/** A tag's colour by what the parcel's state asks of the shop: grey still here, blue on its way, green done. */
+/** A tag's colour by what the parcel's state asks of the tenant: grey still here, blue on its way, green done. */
 export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
   (
     ({
@@ -86,7 +86,7 @@ export const isChoiceField = (field: LineField): field is ChoiceField =>
   (CHOICE_FIELDS as readonly LineField[]).includes(field);
 
 /**
- * A product's options the shop files under one column, in the product's order — one for most pieces, a "1. CHARM" and a
+ * A product's options the tenant files under one column, in the product's order — one for most pieces, a "1. CHARM" and a
  * "2. CHARM" under Figür for a necklace sold with two charms. The server's own rule (`TrackedOrderLineDrafts.OptionsOf`).
  */
 export function optionsOf(
@@ -99,7 +99,7 @@ export function optionsOf(
 }
 
 /**
- * The values a product is sold in for one column: every option of it the shop files there — the server's own rule
+ * The values a product is sold in for one column: every option of it the tenant files there — the server's own rule
  * (`TrackedOrderLineDrafts.Offered`), so the form offers exactly what it will accept.
  */
 export function offered(
@@ -112,7 +112,7 @@ export function offered(
 
 /**
  * One of a piece's choices as the form holds it: the column, the web-shop option its list picks under ("1. CHARM") and
- * the pick. No option for a plating from the shop's own list, or for a value no option of the product holds.
+ * the pick. No option for a plating from the tenant's own list, or for a value no option of the product holds.
  */
 export interface ChoiceSlot {
   field: ChoiceField;
@@ -143,13 +143,13 @@ export function choiceOf({ field, option, value, original }: ChoiceSlot): {
 
 /**
  * A piece's choices laid out as the form draws them: one per option the product files under each column, in the
- * columns' order and then the product's — two for a necklace sold with two charms — and one from the shop's own list of
+ * columns' order and then the product's — two for a necklace sold with two charms — and one from the tenant's own list of
  * platings when the web shop sells the product in none. Each holds what the piece holds under that option; one the
  * owner has since filed under another column moves to it, and one filed under no column leaves the form (the server
  * keeps it with the web shop's own options).
  *
  * <p>A piece has one plating: one held under an option with no list here — the web shop's for a product it no longer
- * sells that way, or the shop's own list's for a product the web shop now sells in platings — shows in the plating list,
+ * sells that way, or the tenant's own list's for a product the web shop now sells in platings — shows in the plating list,
  * and a pick there replaces it. Anything else held under an option the product no longer has, or under none, follows at
  * the end as it is held: saved again, the piece keeps what the customer ordered. A blank one there is no choice, and
  * goes.</p>
@@ -230,7 +230,7 @@ export const READ_ORDER = [
 ] as const satisfies readonly ChoiceField[];
 
 /**
- * A piece's attributes — figure, size, chain, plating, stone, design by the shop's column, then the web shop's own
+ * A piece's attributes — figure, size, chain, plating, stone, design by the tenant's column, then the web shop's own
  * options no column takes by their name — the one list the drawer shows and the comparison compares. A column's one
  * value reads under the column; two are named by their options ("1. CHARM", "2. CHARM"), so the two cannot trade
  * places. A value with no option reads under its column.

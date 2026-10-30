@@ -2,14 +2,15 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Common;
 
-/// <summary>A shop's order-tracking settings row — made the first time anything asks for it.</summary>
+/// <summary>A tenant's order-tracking settings row — made the first time anything asks for it.</summary>
 /// <remarks>
-/// Asked in the shop's own scope — its owner's request, or the sync's turn for it: the tenant filter finds the shop's
-/// row, and the save stamps a new one with the shop.
+/// Asked in the tenant's own scope — its owner's request, or the sync's turn for it: the tenant filter finds the
+/// tenant's row, and the save stamps a new one with the tenant.
 /// </remarks>
 public static class OrderTrackingSettingsStore
 {
-    /// <summary>How far back web orders are taken when a shop starts: its last month, not its whole history.</summary>
+    /// <summary>How far back web orders are taken when a tenant starts: its last month, not its whole
+    /// history.</summary>
     public static readonly TimeSpan DefaultImportWindow = TimeSpan.FromDays(30);
 
     public static async Task<OrderTrackingSettings> GetOrCreateAsync(

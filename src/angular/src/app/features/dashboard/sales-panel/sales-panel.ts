@@ -67,7 +67,7 @@ type SalesMetric = RankingMetric;
 /** The grain of the trend chart. Days are the calendar's job — see {@link SalesPanel.calendarConfig}. */
 type TrendGrain = 'week' | 'month';
 
-/** Which axis the rhythm chart lays the shop's trading pattern out along. */
+/** Which axis the rhythm chart lays the tenant's trading pattern out along. */
 type RhythmAxis = 'hour' | 'weekday';
 
 /**
@@ -117,7 +117,7 @@ const RECORD_SET: Record<SalesMetric, keyof SalesRecordsDto> = {
  *
  * **Has gold leads, not unit count.** A jeweler prices, buys and thinks in has — the gram of pure
  * metal a piece contains — and a count treats a 2 g ring and a 40 g bangle as one sale each. The
- * fallback is data-driven rather than a fixed default because a shop with no gold on the books
+ * fallback is data-driven rather than a fixed default because a tenant with no gold on the books
  * (all silver, or all fixed-price stock) would otherwise open on a screen of zeros with no hint
  * that another unit would show something.
  */
@@ -129,7 +129,7 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
 }
 
 /**
- * The sales analysis: how fast the shop is selling, how the year went, and what it was made of.
+ * The sales analysis: how fast the tenant is selling, how the year went, and what it was made of.
  *
  * The long view, on a screen of its own (`SalesAnalysis`). How today, this week and this month are
  * going is the owner's panel — a different question, read at a different moment, and the two shared
@@ -163,7 +163,7 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
 export class SalesPanel {
   readonly sales = input.required<SalesReportDto>();
 
-  /** The inventory half — stock shares, the intake series, and what a shop yet to sell anything holds. */
+  /** The inventory half — stock shares, the intake series, and what a tenant yet to sell anything holds. */
   readonly inventory = input.required<TenantReportDto | null>();
 
   /** True when the parent narrowed to one store, which empties `byStore`. */
@@ -189,7 +189,7 @@ export class SalesPanel {
 
   /**
    * `linkedSignal` for the same reason {@link dimension} is: the selection has to survive a change
-   * in what the shop actually holds, and fall back where it cannot. {@link firstMetricHeld} owns
+   * in what the tenant actually holds, and fall back where it cannot. {@link firstMetricHeld} owns
    * which unit that fallback lands on and why.
    */
   readonly metric = linkedSignal<{ gold: boolean; silver: boolean }, SalesMetric>({
@@ -197,7 +197,7 @@ export class SalesPanel {
     computation: ({ gold, silver }, previous) => {
       const chosen = previous?.value;
 
-      // A metric the shop turns out to hold nothing under falls back the same way a first visit
+      // A metric the tenant turns out to hold nothing under falls back the same way a first visit
       // picks: has gold, then silver, then the piece count.
       if (chosen === 'gold' && !gold) return firstMetricHeld(false, silver);
       if (chosen === 'silver' && !silver) return firstMetricHeld(gold, false);
@@ -212,7 +212,7 @@ export class SalesPanel {
   readonly rhythmAxis = signal<RhythmAxis>('hour');
 
   /**
-   * A metal the shop does not sell gets no tile, no column and no button, rather than a row of
+   * A metal the tenant does not sell gets no tile, no column and no button, rather than a row of
    * noughts — see {@link metalsTraded}, which the owner's panel asks too.
    */
   private readonly metals = computed(() => metalsTraded(this.sales(), this.inventory()));
@@ -224,7 +224,7 @@ export class SalesPanel {
    * How many sales in the displayed year nothing sealed a has for, so they are in none of the figures
    * above — formatted here because Transloco interpolates raw values.
    *
-   * Every sale seals the piece's has when it leaves the shop — on the product row whichever door it
+   * Every sale seals the piece's has when it goes out — on the product row whichever door it
    * leaves by, and on the fiş for sales made before that column existed. What is left here is a sale
    * older than either, or one whose card nobody finished: no ayar, gram or işçilik, and so nothing to
    * compute. Stated rather than summed as nought — the same shape the stock cards use.
@@ -258,7 +258,7 @@ export class SalesPanel {
    *
    * Both of its controls can drop out independently — the metric selector when a jeweler holds one
    * unit and never counts, the dimension selector while the twelve-month section is still gated —
-   * and a fixed-price-only shop in its first fortnight loses both at once. The panel is what carries
+   * and a fixed-price-only tenant in its first fortnight loses both at once. The panel is what carries
    * the border, the shadow and the raised surface, so without this it painted an empty pill fixed
    * over the bottom of the viewport, with the page still reserving the space beneath it.
    */
@@ -335,12 +335,12 @@ export class SalesPanel {
   /**
    * Below this the twelve-month section is replaced by an explanation — see {@link MIN_SALES}.
    *
-   * The rate strip above deliberately renders anyway: a pace is true from a shop's first month, and
+   * The rate strip above deliberately renders anyway: a pace is true from a tenant's first month, and
    * it is the only figure on this screen a brand-new tenant could read at all.
    *
    * Measured over {@link current} and not the whole 24-month response, because that is the window
    * every figure below it covers: the server's scalar totals, the ranking table's shares and the
-   * near trend line are all the displayed twelve. A shop that sold well in the older half and
+   * near trend line are all the displayed twelve. A tenant that sold well in the older half and
    * nothing since would otherwise clear this gate and then render zeros throughout — the exact state
    * the gate exists to catch.
    */
@@ -487,7 +487,7 @@ export class SalesPanel {
       series: [
         { name: this.t('reports.last12Months'), data: this.current().map(value) },
         // Kept even when it is flat on zero. That reads as clutter, but it is the honest picture for
-        // a shop in its first year — and a line that appears only once there is history to show
+        // a tenant in its first year — and a line that appears only once there is history to show
         // would leave the reader unsure whether the comparison is missing or merely empty.
         {
           name: this.t('reports.previous12Months'),
@@ -667,11 +667,11 @@ export class SalesPanel {
   // ============================================================
 
   /**
-   * When the shop actually trades — by hour of the day, or by day of the week.
+   * When the tenant actually trades — by hour of the day, or by day of the week.
    *
    * The hourly series arrives in UTC and is shifted here, because the response is cached per tenant
    * and a tenant carries no timezone; the browser is the only party that knows its own offset. The
-   * daily buckets everywhere else stay UTC, where a shop's trading hours keep the two calendars
+   * daily buckets everywhere else stay UTC, where a tenant's trading hours keep the two calendars
    * aligned — here the hour *is* the information.
    *
    * The offset is the one covering most of the window rather than today's — see

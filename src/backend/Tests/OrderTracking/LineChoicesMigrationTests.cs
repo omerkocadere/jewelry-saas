@@ -14,7 +14,7 @@ public class LineChoicesMigrationTests(SqlServerFixture fixture)
 {
     /// <summary>
     /// The old shape, as the migration finds it: the charm necklace (two figure options, a chain, a length), a bracelet
-    /// sold in one length and no plating, the shop's mappings, and five pieces — the necklace in full, a plating no
+    /// sold in one length and no plating, the tenant's mappings, and five pieces — the necklace in full, a plating no
     /// option holds, a joined text of more parts than options, one of blanks, and one whose extras are a number and a
     /// text longer than the 4000 characters a JSON path reads by default.
     /// </summary>
@@ -105,7 +105,7 @@ public class LineChoicesMigrationTests(SqlServerFixture fixture)
 
     /// <summary>
     /// An extra whose value is a number keeps it as its text, and a long text keeps its first 200 characters: both are
-    /// values the shop can read.
+    /// values the tenant can read.
     /// </summary>
     [RequiresDockerFact]
     public async Task AnExtraOfANumberOrALongText_IsKeptAsText()
@@ -140,9 +140,9 @@ public class LineChoicesMigrationTests(SqlServerFixture fixture)
         Assert.Equal(50000, stopped.Number);
     }
 
-    /// <summary>Each piece takes the shop number of its own order.</summary>
+    /// <summary>Each piece takes the tenant number of its own order.</summary>
     [RequiresDockerFact]
-    public async Task APiece_TakesItsOrdersShop()
+    public async Task APiece_TakesItsOrdersTenant()
     {
         await using var connection = new SqlConnection(fixture.ConnectionString);
         await connection.OpenAsync();
@@ -158,11 +158,11 @@ public class LineChoicesMigrationTests(SqlServerFixture fixture)
 
         await Run(connection, LineChoices.FillLineTenantSql("#pieces", "#o"));
 
-        var shops = new Dictionary<int, int>();
+        var tenants = new Dictionary<int, int>();
         await using var select = new SqlCommand("SELECT Id, TenantId FROM #pieces", connection);
         await using var reader = await select.ExecuteReaderAsync();
         while (await reader.ReadAsync())
-            shops[reader.GetInt32(0)] = reader.GetInt32(1);
+            tenants[reader.GetInt32(0)] = reader.GetInt32(1);
         Assert.Equal(
             new Dictionary<int, int>
             {
@@ -170,7 +170,7 @@ public class LineChoicesMigrationTests(SqlServerFixture fixture)
                 [2] = 6,
                 [3] = 9,
             },
-            shops
+            tenants
         );
     }
 

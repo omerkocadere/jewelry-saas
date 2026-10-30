@@ -119,7 +119,7 @@ describe('sinceFormat', () => {
     ).toBe('EEEE HH:mm');
   });
 
-  /** 23:55 and 00:05 in Istanbul are the same UTC day but two shop days. */
+  /** 23:55 and 00:05 in Istanbul are the same UTC day but two tenant days. */
   it('counts the day in Turkey, not in UTC', () => {
     expect(
       sinceFormat(new Date(Date.UTC(2026, 8, 28, 20, 55)), new Date(Date.UTC(2026, 8, 28, 21, 5))),

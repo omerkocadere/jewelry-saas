@@ -1,10 +1,10 @@
-@let shop = assets();
+@let tenant = assets();
 
 <div class="grid grid-cols-1 gap-4" [class]="columns()">
   <app-split-tile
     [title]="t('assets.gold')"
     helpKey="assets.help.gold"
-    [total]="shop.fineGoldGrams"
+    [total]="tenant.fineGoldGrams"
     unit="PureGoldGram"
     [parts]="goldParts()"
   />
@@ -13,7 +13,7 @@
     <app-split-tile
       [title]="t('assets.silver')"
       helpKey="assets.help.silver"
-      [total]="shop.fineSilverGrams"
+      [total]="tenant.fineSilverGrams"
       unit="PureSilverGram"
       [parts]="silverParts()"
     />
@@ -23,13 +23,13 @@
     <app-split-tile
       [title]="t('assets.money')"
       helpKey="assets.help.inGold"
-      [total]="shop.moneyInGold.fineGoldGrams"
+      [total]="tenant.moneyInGold.fineGoldGrams"
       unit="PureGoldGram"
       approximate
       [parts]="moneyParts()"
     >
       <!-- A line no rate could value is left out of the total, and the total must not read as whole. -->
-      @if (!shop.moneyInGold.isComplete) {
+      @if (!tenant.moneyInGold.isComplete) {
         <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
           {{ t('vault.totalIncomplete', { total: t('assets.money') }) }}
         </p-message>

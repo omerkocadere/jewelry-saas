@@ -18,7 +18,7 @@ namespace KuyumSmart.Application.Vaults.GetVaultOptions;
 /// <para><b>Both kinds, and the store narrowing is what keeps that honest.</b> An account stands in no
 /// branch, so a caller who has one drops every account by the same clause that drops another branch's
 /// drawers. Callers narrow further for their own reasons: a count offers the drawers the caller works;
-/// a collection offers the drawers they do, and takes the shop's accounts from <c>GetBankAccounts</c>,
+/// a collection offers the drawers they do, and takes the tenant's accounts from <c>GetBankAccounts</c>,
 /// which names every account to every role. Those are the pickers' rules, not this list's.</para>
 /// </remarks>
 public sealed record GetVaultOptionsQuery : IQuery<IReadOnlyList<VaultOptionDto>>, ITenantScoped;
@@ -43,7 +43,7 @@ internal sealed class GetVaultOptionsQueryHandler(IApplicationDbContext context,
                 // own rule.
                 .OfAnyKind()
                 // A bank account stands in no store, so this narrowing drops it for anyone who has one —
-                // which is exactly the visibility the shop asked for, and is said here rather than left
+                // which is exactly the visibility the tenant asked for, and is said here rather than left
                 // to fall out of a null comparison nobody would think to look at.
                 .WhereIf(storeId, v => v.StoreId == storeId!.Value),
             workable,

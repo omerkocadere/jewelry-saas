@@ -5,7 +5,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// The owner's Sipariş Takip report: every figure on it is defined by <see cref="OrderTrackingReportBuilder"/>, read off
-/// the stored orders in shop days (UTC+3).
+/// the stored orders in tenant days (UTC+3).
 /// </summary>
 public class OrderTrackingReportBuilderTests
 {
@@ -281,7 +281,7 @@ public class OrderTrackingReportBuilderTests
     // ===== The day series =====
 
     [Fact]
-    public void AnOrderAt2130Utc_IsTheNextShopDay()
+    public void AnOrderAt2130Utc_IsTheNextTenantDay()
     {
         var report = Build(Last30(), Order(orderedAt: new DateTimeOffset(2026, 10, 25, 21, 30, 0, TimeSpan.Zero)));
 
@@ -523,7 +523,7 @@ public class OrderTrackingReportBuilderTests
     // ===== When orders come =====
 
     [Fact]
-    public void Hours_UseTheShopClock()
+    public void Hours_UseTheTenantClock()
     {
         var report = Build(Last30(), Order(orderedAt: new DateTimeOffset(2026, 10, 20, 19, 15, 0, TimeSpan.Zero)));
 
@@ -740,7 +740,7 @@ public class OrderTrackingReportBuilderTests
 
     /// <summary>
     /// The import holds orders from its first day on, so a parcel shipped in the history's first weeks is there only if it
-    /// was quick: counting those weeks would make the shop look fast at the start and slower after.
+    /// was quick: counting those weeks would make the tenant look fast at the start and slower after.
     /// </summary>
     [Fact]
     public void ShipTimes_LeaveOutTheHistorysFirstThreeWeeks()
@@ -800,7 +800,7 @@ public class OrderTrackingReportBuilderTests
         Assert.Equal([2, 0], after.Days.Select(d => d.LastYearOrders));
     }
 
-    // ===== An empty shop =====
+    // ===== An empty tenant =====
 
     [Fact]
     public void Build_WithNoOrders_ReturnsZerosAndNoFirstDay()
@@ -826,7 +826,7 @@ public class OrderTrackingReportBuilderTests
     }
 
     [Fact]
-    public void FirstOrderDay_IsTheEarliestStoredOrdersShopDay()
+    public void FirstOrderDay_IsTheEarliestStoredOrdersTenantDay()
     {
         var report = Build(
             Last30(),

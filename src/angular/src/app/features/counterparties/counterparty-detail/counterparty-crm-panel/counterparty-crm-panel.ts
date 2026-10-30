@@ -88,7 +88,7 @@ const sameValue = <T>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringi
 
 /**
  * The relationship half of a customer card: recurring dates, measurements, tags, the KVKK answer,
- * and the shop's risk limit.
+ * and the tenant's risk limit.
  *
  * Four independent forms rather than one big save, because they are four independent decisions and a
  * jeweler who added a birthday should not have to think about the credit limit to store it. Each

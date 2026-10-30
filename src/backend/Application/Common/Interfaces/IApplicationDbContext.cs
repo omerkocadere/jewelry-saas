@@ -83,10 +83,10 @@ public interface IApplicationDbContext
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
     DbSet<TenantPureGoldRate> TenantPureGoldRates { get; }
 
-    // Price screens — the TVs a shop pairs to show its own buy and sell prices
+    // Price screens — the TVs a tenant pairs to show its own buy and sell prices
     DbSet<PriceScreen> PriceScreens { get; }
 
-    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    // Marketplace — a tenant's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
     // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order; a
@@ -102,7 +102,8 @@ public interface IApplicationDbContext
     DbSet<OrderTrackingSettings> OrderTrackingSettings { get; }
     DbSet<TrackedOrderCounter> TrackedOrderCounters { get; }
 
-    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
+    // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
+    // fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }
     DbSet<Invoice> Invoices { get; }
 

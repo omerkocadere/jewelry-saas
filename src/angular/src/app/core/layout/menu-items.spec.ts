@@ -74,7 +74,7 @@ describe('getMenuItems', () => {
   });
 
   /**
-   * The menu of a one-module plan is that module, so a heading over its rows names what the shop already
+   * The menu of a one-module plan is that module, so a heading over its rows names what the tenant already
    * knows and costs a tap to open. Yönetim is not the module's heading — it holds the account screens — and stays.
    */
   it('draws a one-module plan’s rows with no heading over them', () => {
@@ -177,7 +177,7 @@ describe('getMenuItems', () => {
     expect(row('admin-invoicing')).toBeUndefined();
   });
 
-  it('gives the invoice list to the owner alone, on any plan: it reads the whole shop', () => {
+  it('gives the invoice list to the owner alone, on any plan: it reads the whole tenant', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('invoices')?.unavailable).toBeUndefined();
     expect(row('invoices')?.routerLink).toBe('/invoices');
@@ -197,7 +197,7 @@ describe('getMenuItems', () => {
     expect(ids[ids.indexOf('admin') - 1]).toBe('ai-studio');
   });
 
-  it('shows the owner the Uyum row only while MASAK is on for the shop', () => {
+  it('shows the owner the Uyum row only while MASAK is on for the tenant', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('compliance')?.routerLink).toBe('/admin/compliance');
 
@@ -225,7 +225,7 @@ describe('getMenuItems', () => {
   });
 
   it('shows goods bought by weight to whoever manages the store, and not to the counter', () => {
-    // A purchase says what the shop paid for its goods; its endpoints refuse a seller, reads included.
+    // A purchase says what the tenant paid for its goods; its endpoints refuse a seller, reads included.
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
 
@@ -254,7 +254,7 @@ describe('getMenuItems', () => {
     expect(sectionOf('products')).toEqual(['products', 'kiosk']);
   });
 
-  it('lists the goods bought under the fişler: what the shop sold, then what it bought', () => {
+  it('lists the goods bought under the fişler: what the tenant sold, then what it bought', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 
     const below = sectionOf('sales')!;

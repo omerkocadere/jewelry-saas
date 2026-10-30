@@ -92,7 +92,7 @@ class FakeLocks {
 
 const arrival: OrderArrival = { orderId: 41, enteredBy: null };
 
-const shopUser = {
+const tenantUser = {
   id: 7,
   email: 'user7@example.com',
   roles: ['TenantAdmin'],
@@ -127,10 +127,10 @@ describe('OrderArrivals', () => {
     localStorage.clear();
   });
 
-  /** Signs a shop user in and answers the stream the bell opens — the one this tab holds. */
+  /** Signs a tenant user in and answers the stream the bell opens — the one this tab holds. */
   const signIn = () => {
     const arrivals = TestBed.inject(OrderArrivals);
-    TestBed.inject(SessionStore).setUser(shopUser);
+    TestBed.inject(SessionStore).setUser(tenantUser);
     TestBed.tick();
     return { arrivals, stream: FakeEventSource.opened[0] };
   };
@@ -156,7 +156,7 @@ describe('OrderArrivals', () => {
   });
 
   // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new.
-  it('passes a change to the shop’s orders on to the pages, with no ring', async () => {
+  it('passes a change to the tenant’s orders on to the pages, with no ring', async () => {
     const { arrivals, stream } = signIn();
     let changes = 0;
     arrivals.changed$.subscribe(() => changes++);
@@ -220,7 +220,7 @@ describe('OrderArrivals', () => {
       const seen: number[] = [];
       arrivals.arrived$.subscribe((order) => seen.push(order.orderId));
 
-      stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id });
+      stream.send('order-arrived', { ...arrival, enteredBy: tenantUser.id });
       await settle();
 
       expect(seen).toEqual([41]);
@@ -229,7 +229,7 @@ describe('OrderArrivals', () => {
     });
 
     it('rings for an order a colleague typed', async () => {
-      signIn().stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id + 1 });
+      signIn().stream.send('order-arrived', { ...arrival, enteredBy: tenantUser.id + 1 });
       await settle();
 
       expect(FakeAudioContext.tones).toBe(2);

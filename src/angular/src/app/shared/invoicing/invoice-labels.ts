@@ -20,7 +20,7 @@ export interface InvoiceTag {
   readonly severity: TagSeverity;
 }
 
-/** How far an invoice has come, coloured by what it asks of the shop. */
+/** How far an invoice has come, coloured by what it asks of the tenant. */
 const INVOICE_STATUS: Record<InvoiceStatus, TagSeverity> = {
   Issued: 'success',
   Sent: 'success',

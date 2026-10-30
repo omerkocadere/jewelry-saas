@@ -49,28 +49,28 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
         );
 
     /// <summary>A web order ikas reports delivered — by default with no day behind it, as ikas often does.</summary>
-    private async Task<(FakeCurrentUser Shop, int Id)> SavedAsync(
+    private async Task<(FakeCurrentUser Tenant, int Id)> SavedAsync(
         DateTimeOffset? shippedAt = null,
         DateTimeOffset? deliveredAt = null
     )
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var order = Delivered("ikas-" + Guid.NewGuid().ToString("N")[..8], shippedAt, deliveredAt);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
-        return (shop, order.Id);
+        return (tenant, order.Id);
     }
 
     [RequiresDockerFact]
     public async Task AParcelSavedAsIkasHasIt_KeepsTheLinkAndTheStatus_AndMarksNothing()
     {
-        var (shop, id) = await SavedAsync();
+        var (tenant, id) = await SavedAsync();
         int steps;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
             steps = await db.TrackedOrders.Where(o => o.Id == id).SelectMany(o => o.Events).CountAsync();
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new RecordTrackedOrderShipmentCommand(id, "DHL", "815962074690", null, null),
@@ -79,7 +79,7 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
             Assert.True(recorded.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
         Assert.Equal("https://dhl.example/815962074690", order.TrackingLink);
@@ -91,9 +91,9 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherTrackingNumber_DropsIkasLink_AndMarksTheOrder()
     {
-        var (shop, id) = await SavedAsync();
+        var (tenant, id) = await SavedAsync();
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new RecordTrackedOrderShipmentCommand(id, "Aras", "123", null, null),
@@ -102,7 +102,7 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
             Assert.True(recorded.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Null(order.TrackingLink);
         Assert.Equal(Now, order.MarkedUpdatedAt);
@@ -117,12 +117,12 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
     {
         var shipped = new DateTimeOffset(2026, 10, 20, 9, 12, 0, TimeSpan.FromHours(3));
         var delivered = new DateTimeOffset(2026, 10, 22, 14, 37, 0, TimeSpan.FromHours(3));
-        var (shop, id) = await SavedAsync(shipped, delivered);
+        var (tenant, id) = await SavedAsync(shipped, delivered);
         int steps;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
             steps = await db.TrackedOrders.Where(o => o.Id == id).SelectMany(o => o.Events).CountAsync();
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new RecordTrackedOrderShipmentCommand(
@@ -137,7 +137,7 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
             Assert.True(recorded.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal((shipped, delivered), (order.ShippedAt!.Value, order.DeliveredAt!.Value));
         Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
@@ -152,9 +152,9 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACarrierChangedOnADatelessDelivery_KeepsDelivered_AndMarksTheOrder()
     {
-        var (shop, id) = await SavedAsync();
+        var (tenant, id) = await SavedAsync();
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new RecordTrackedOrderShipmentCommand(id, "DHL eCommerce", "815962074690", null, null),
@@ -163,7 +163,7 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
             Assert.True(recorded.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal(("DHL eCommerce", TrackedOrderStatus.Delivered), (order.Carrier, order.Status));
         Assert.Equal(Now, order.MarkedUpdatedAt);

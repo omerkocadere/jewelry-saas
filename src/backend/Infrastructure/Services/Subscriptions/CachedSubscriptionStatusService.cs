@@ -18,11 +18,11 @@ namespace KuyumSmart.Infrastructure.Services.Subscriptions;
 /// HybridCache provides built-in stampede protection: concurrent requests for the
 /// same key coalesce into a single DB fetch whose result is shared to all callers.</para>
 ///
-/// <para><b>Read in the shop's own scope, whoever asks.</b> The entry is the shop's, and the subscription gate and the
-/// module gate read it for the shop's own users. Callers in other scopes ask too — the platform's screens, a
-/// background job — and a fetch through such a caller's filter would read no subscription and cache the shop as
+/// <para><b>Read in the tenant's own scope, whoever asks.</b> The entry is the tenant's, and the subscription gate and
+/// the module gate read it for the tenant's own users. Callers in other scopes ask too — the platform's screens, a
+/// background job — and a fetch through such a caller's filter would read no subscription and cache the tenant as
 /// inactive, locking its users out until midnight. So the fetch opens a scope
-/// of its own in the shop it is asked about (<see cref="IDataScopeRunner"/>), and the answer is the same for
+/// of its own in the tenant it is asked about (<see cref="IDataScopeRunner"/>), and the answer is the same for
 /// everyone.</para>
 /// </remarks>
 public sealed partial class CachedSubscriptionStatusService(
@@ -48,7 +48,7 @@ public sealed partial class CachedSubscriptionStatusService(
             LocalCacheExpiration = ttl, // L1 TTL — must match to honour midnight-boundary eviction
         };
 
-        // CancellationToken.None to the load: callers asking for the same shop at once share one load, and the first
+        // CancellationToken.None to the load: callers asking for the same tenant at once share one load, and the first
         // one walking away must not cancel the read the others are waiting on. None to HybridCache too, so a caller
         // waits the load out rather than leave it running behind it — two single-row reads, in a scope of its own.
         return await cache.GetOrCreateAsync(
@@ -56,11 +56,11 @@ public sealed partial class CachedSubscriptionStatusService(
             async _ =>
             {
                 LogCacheMiss(tenantId);
-                return await scopes.InShopAsync(
+                return await scopes.InTenantAsync(
                     tenantId,
-                    shop =>
+                    tenant =>
                         FetchFromDatabaseAsync(
-                            shop.GetRequiredService<IApplicationDbContext>(),
+                            tenant.GetRequiredService<IApplicationDbContext>(),
                             tenantId,
                             CancellationToken.None
                         )
@@ -78,9 +78,9 @@ public sealed partial class CachedSubscriptionStatusService(
         LogCacheInvalidated(tenantId);
     }
 
-    /// <param name="shop">A context in <paramref name="tenantId"/>'s own scope.</param>
+    /// <param name="tenant">A context in <paramref name="tenantId"/>'s own scope.</param>
     private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(
-        IApplicationDbContext shop,
+        IApplicationDbContext tenant,
         int tenantId,
         CancellationToken ct
     )
@@ -89,14 +89,14 @@ public sealed partial class CachedSubscriptionStatusService(
         // on the same instance. Parallelism here would cause "second operation started" exceptions.
         // Cache miss is a rare event (only on cold start or explicit invalidation), so the
         // sequential overhead is negligible.
-        var isVip = await shop
+        var isVip = await tenant
             .Tenants.AsNoTracking()
             .Where(t => t.Id == tenantId)
             .Select(t => t.IsVip)
             .SingleOrDefaultAsync(ct);
 
         // The unique constraint on Subscriptions(TenantId) guarantees at most 1 result.
-        var subscription = await shop
+        var subscription = await tenant
             .Subscriptions.AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(ct);

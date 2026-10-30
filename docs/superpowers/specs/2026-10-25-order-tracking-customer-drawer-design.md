@@ -14,10 +14,10 @@ müşterileri". Using it, the user found:
 - The dialog's address is one line; it should be a textarea like the order form's.
 - Typing "Nural" into the order form's name box suggested nothing: the registered-customer search is a separate box,
   and only on a new order. The suggestion should be the name box itself, and show each customer's orders and returns.
-- A customer with returns must be warned of, prominently, whenever the shop is on an order of theirs — new or edit.
+- A customer with returns must be warned of, prominently, whenever the tenant is on an order of theirs — new or edit.
 - Clicking a customer should open a customer drawer listing their orders; jumping to the filtered order list becomes
   an action button there.
-- The shop wants a note on a customer, seen while typing a new order.
+- The tenant wants a note on a customer, seen while typing a new order.
 - Phones should look the same everywhere: a number the form cannot read should not be stored; a foreign number is
   allowed with its country code; the one unreadable number stored today (PROD: Nilgün Kalkan, `53546112181`) is cleared.
 
@@ -61,7 +61,7 @@ the wrong phone.
 - Read in: the customer drawer (under the contact), the order form's customer box (below), the order drawer's customer
   section.
 - On a merge the kept record's note stays; the merged record's note is appended to it on a new line when both have
-  one, clipped at the limit (*my call*: a merge must not lose what the shop wrote; two full notes are rare).
+  one, clipped at the limit (*my call*: a merge must not lose what the tenant wrote; two full notes are rare).
 
 ### Customer drawer (`app-customer-drawer`, `features/order-tracking/customer-drawer/`)
 

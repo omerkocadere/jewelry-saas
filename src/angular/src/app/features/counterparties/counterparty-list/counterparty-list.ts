@@ -140,7 +140,7 @@ export class CounterpartyList {
   /** What this door's screen calls itself and its rows. */
   protected readonly wording = computed(() => CARD_WORDING[this.kind()]);
 
-  /** The chip colour the shop chose for each tag. */
+  /** The chip colour the tenant chose for each tag. */
   protected readonly tagSeverity = tagSeverity;
 
   private readonly filters = signal<CounterpartyFilters>(noFilters());

@@ -24,7 +24,7 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
         // Load all products that are in trash and match the requested IDs.
         // Products in trash have State == Deleted but IsDeleted == false,
         // so they pass the soft-delete filter naturally.
-        // The IDs are the boundary: a shop finds its own through the tenant filter, the platform any shop's.
+        // The IDs are the boundary: a tenant finds its own through the tenant filter, the platform any tenant's.
         var products = await context
             .Products.WithinScope()
             .Include(p => p.Images)

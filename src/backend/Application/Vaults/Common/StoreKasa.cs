@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// that forgot.</para>
 ///
 /// <para><b>Named after the store</b> — "Avcılar Kasası" — because vault names are unique across the
-/// tenant, and a second branch's "Mağaza Kasası" would collide with the first. The shop can rename it
+/// tenant, and a second branch's "Mağaza Kasası" would collide with the first. The tenant can rename it
 /// afterwards like any drawer.</para>
 /// </remarks>
 internal static class StoreKasa
@@ -32,7 +32,7 @@ internal static class StoreKasa
     /// <remarks>
     /// The name is checked against the tenant's vaults one candidate at a time, by the database: its
     /// collation is what the unique index compares with, so asking it is the only check that cannot
-    /// disagree with the index. The first candidate is free in all but a shop that hand-named a drawer
+    /// disagree with the index. The first candidate is free in all but a tenant that hand-named a drawer
     /// after the branch, so this is one query.
     /// </remarks>
     public static async Task<Vault> OpenAsync(

@@ -5,9 +5,9 @@ Date: 2026-10-26 · Branch: `feat/order-tracking` · Asked by Ünal Bey through 
 ## Why
 
 Web orders (from ikas) are read-only in the panel today: every field is the web shop's, the sync rewrites them each
-turn, and the panel can neither edit nor cancel one. In practice the shop has to correct them (a wrong address, a
+turn, and the panel can neither edit nor cancel one. In practice the tenant has to correct them (a wrong address, a
 letter, the amount agreed on the phone) and to cancel them. And customers sometimes order the same thing twice — often
-two cash-on-delivery web orders — and the shop wants to see that before it produces the second piece.
+two cash-on-delivery web orders — and the tenant wants to see that before it produces the second piece.
 
 ## Decisions (the user's)
 
@@ -15,14 +15,14 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
    district, address, the pieces (letters, size, plating…, add/remove), payment method and status, shipping fee, notes,
    order day, urgency, ship-after day.
 2. **The amount of a web order is edited as one figure.** The form shows the order's total (e.g. #1006: 1.376,55 —
-   the web shop's 5 % havale discount already in it) and the shop types the new total. Nothing about the discount.
-3. **"Güncellendi" moves from the piece to the order, for both channels.** The shop marks a whole order "Güncellendi";
+   the web shop's 5 % havale discount already in it) and the tenant types the new total. Nothing about the discount.
+3. **"Güncellendi" moves from the piece to the order, for both channels.** The tenant marks a whole order "Güncellendi";
    there is no per-piece mark any more.
 4. **The mark is the only lock.** A web order marked "Güncellendi" is never overwritten by ikas again. There is no other
    lock.
-5. **On a web order the shop can also change** the payment boxes in the drawer, the carrier information and the
+5. **On a web order the tenant can also change** the payment boxes in the drawer, the carrier information and the
    status (the "Kargo bilgisi" dialog).
-6. **A web order is marked "Güncellendi" by itself when the shop changes it by hand**, and the shop is told so before
+6. **A web order is marked "Güncellendi" by itself when the tenant changes it by hand**, and the tenant is told so before
    it saves. A WhatsApp order is marked only by the switch.
 7. **A web order can be cancelled in the panel at any time.** The confirmation warns that the order must also be
    cancelled on the ikas site.
@@ -30,7 +30,7 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
    - Shipped orders are **not** excluded (a duplicate can be placed after the first one shipped).
    - Only orders placed within N days of each other; **N is configurable** by the owner (default 10).
    - The warning shows on the Orders page, the Customers page and the customer drawer (customer details).
-   - The shop can **dismiss** it ("Bu mükerrer değil") when the orders are not duplicates.
+   - The tenant can **dismiss** it ("Bu mükerrer değil") when the orders are not duplicates.
 
 ## Design calls (mine — the builder may follow them as written)
 
@@ -49,7 +49,7 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 - List: the mark shows once on the order (desk and phone), not under a piece; the "Güncellenenler" filter asks the
   order's mark; the Excel filter follows. The order drawer shows it by the status tags.
 - **Data:** PROD holds piece marks. The migration copies, per order, its earliest piece mark to the order before it
-  drops the column — the marks the shop set are not lost.
+  drops the column — the marks the tenant set are not lost.
 
 ### Editing a web order
 - `TrackedOrder.EditManual`'s `IsManual` guard is lifted; the same command (`UpdateTrackedOrderCommand`) and form serve
@@ -67,7 +67,7 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 - **A hand change marks a web order** (the user): a "Güncelle" save that changes something, a drawer payment change,
   or a "Kargo bilgisi" save that changes something sets `MarkedUpdatedAt` when it is not set — in the domain, in the
   same step as the change, so no path can skip it. The form's switch on a web order is therefore on after any change;
-  the shop may still turn it off on purpose (the order then follows ikas again), after one confirm on a web order:
+  the tenant may still turn it off on purpose (the order then follows ikas again), after one confirm on a web order:
   "İşaret kalkınca ikas bu siparişin bilgilerini yeniden yazar." Terms, calls and stages mark nothing:
   the sync never touches them.
 - **The warning, before the save** (the user), only on a web order not yet marked:
@@ -77,16 +77,16 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
     sentence; after that the order is marked and nothing is asked again.
   - The drawer's "Güncellendi" switch on a marked web order carries an `app-explain` naming what ikas still writes
     (an empty parcel field, ikas's cancel).
-- The drawer's terms (urgency, ship-after day, the shop's notes), calls and stage moves are untouched by the sync
+- The drawer's terms (urgency, ship-after day, the tenant's notes), calls and stage moves are untouched by the sync
   already and need no mark.
 
 ### What ikas still writes on a marked web order
-- **Nothing the shop owns:** customer, address, pieces, amount, payment, notes, order day.
+- **Nothing the tenant owns:** customer, address, pieces, amount, payment, notes, order day.
 - **The parcel, only where the panel's is empty** (my call): a tracking number, link, carrier or a shipped/delivered/
   returned day ikas reports fills the panel's field while it is empty, and never replaces one the panel holds. An
-  order marked for an address fix still gets its tracking number when the shop ships it through ikas; a carrier typed
+  order marked for an address fix still gets its tracking number when the tenant ships it through ikas; a carrier typed
   in the panel stays. The status follows the parcel that results, as `RecordShipment` derives it (`StatusOf`).
-- **ikas's cancel still cancels it** (my call): a cancel on the web shop is the customer's, never a value the shop
+- **ikas's cancel still cancels it** (my call): a cancel on the web shop is the customer's, never a value the tenant
   typed.
 - **ikas's own status** is always kept apart in `TrackedOrder.ChannelStatus` (nullable, web orders only), written by
   every sync turn, marked or not.
@@ -96,7 +96,7 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
 - `TrackedOrder.Cancel` allows a web order. It needs no mark: the rule above keeps it cancelled.
 - The order drawer of a web order cancelled in the panel shows "Bu sipariş ikas'ta da iptal edilmeli" while
   `ChannelStatus` is not Cancelled; it disappears on its own once ikas reports the cancel.
-- The cancel confirmation dialog says the same before the shop confirms.
+- The cancel confirmation dialog says the same before the tenant confirms.
 - Deleting stays WhatsApp-only (a web order is never deleted; its number came from the web shop).
 
 ### Duplicates
@@ -122,7 +122,7 @@ two cash-on-delivery web orders — and the shop wants to see that before it pro
   count: cancelled, returned, resend, repair, dismissed. The rule also goes into `docs/order-tracking/ORDER-TRACKING.md`.
 - Computed at read time (no stored flag): the list asks for the page's orders' duplicates in one query; the filter reads
   the flagged orders' ids first and narrows the page to them, and the customers page reads those orders' owners once and
-  marks its rows after paging — an `EXISTS` inside the paged query took 6–17 s on a thousand orders. One shop's orders,
+  marks its rows after paging — an `EXISTS` inside the paged query took 6–17 s on a thousand orders. One tenant's orders,
   indexed by `CustomerKey`.
 
 ## Not in scope

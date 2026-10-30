@@ -50,7 +50,8 @@ public static class SaleKindExtensions
         };
 
     /// <summary>The kind of fiş that settles in <paramref name="metal"/> — the inverse of <see cref="ToFineMetal"/>.</summary>
-    public static SaleKind ToSaleKind(this FineMetal metal) => metal == FineMetal.Gold ? SaleKind.Gold : SaleKind.Silver;
+    public static SaleKind ToSaleKind(this FineMetal metal) =>
+        metal == FineMetal.Gold ? SaleKind.Gold : SaleKind.Silver;
 }
 
 /// <summary>
@@ -126,7 +127,7 @@ public static class SaleKinds
     /// <remarks>
     /// Cash, card and havale are all money and fit any fiş, including a fixed-cost one. Hurda,
     /// sarrafiye and bullion are metal, and a metal tender is exactly what a watch may not be paid
-    /// with: the shop would be taking gold against a lira cost and the document would owe a profit
+    /// with: the tenant would be taking gold against a lira cost and the document would owe a profit
     /// figure in two units at once.
     /// </remarks>
     public static SaleKind? OfTender(TenderKind kind) => OfValuable(kind.ToValuableKind());

@@ -4,14 +4,17 @@ import { injectT } from '@core/i18n';
 
 /**
  * An order's call-back day as the list and the drawer say it: the phone, the day, and how far it is — red once it is
- * overdue, blue today, quiet while it is still ahead. The distance is the server's (counted on the shop's day), never
+ * overdue, blue today, quiet while it is still ahead. The distance is the server's (counted on the tenant's day), never
  * worked out from the browser's clock.
  */
 @Component({
   selector: 'app-call-back-day',
   imports: [DatePipe],
   template: `
-    <span class="inline-flex shrink-0 items-center gap-1 text-sm whitespace-nowrap tabular-nums" [class]="tone()">
+    <span
+      class="inline-flex shrink-0 items-center gap-1 text-sm whitespace-nowrap tabular-nums"
+      [class]="tone()"
+    >
       <i class="pi pi-phone" aria-hidden="true"></i>
       {{ day() | date: 'dd.MM' }}
       @if (!compact() || inDays() <= 0) {

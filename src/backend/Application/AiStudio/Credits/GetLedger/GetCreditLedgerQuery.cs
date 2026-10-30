@@ -6,8 +6,8 @@ namespace KuyumSmart.Application.AiStudio.Credits.GetLedger;
 /// <summary>
 /// Paged credit ledger (movement history) for a tenant. SuperAdmin may query any tenant via <c>TenantId</c>;
 /// a TenantAdmin always reads their own tenant (the requested id is ignored), matching the resolution used
-/// by <c>GetSubscriptionByTenant</c>. The platform reads the shop it names across shops (<c>AcrossShops()</c>);
-/// a TenantAdmin reads its own shop's ledger as its scope does.
+/// by <c>GetSubscriptionByTenant</c>. The platform reads the tenant it names across tenants (<c>AcrossTenants()</c>);
+/// a TenantAdmin reads its own tenant's ledger as its scope does.
 /// </summary>
 public sealed record GetCreditLedgerQuery
     : QueryParamsBase,

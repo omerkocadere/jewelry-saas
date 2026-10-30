@@ -57,7 +57,7 @@ function ring(isOwner: boolean, state: ProductState = 'Active'): ProductDto {
   } as unknown as ProductDto;
 }
 
-/** Signed in with one role; a shop role stands in store 3, the platform in none. */
+/** Signed in with one role; a tenant role stands in store 3, the platform in none. */
 function signedInAs(role: string): UserProfileDto {
   return {
     id: 1,
@@ -116,11 +116,11 @@ function writeActions(page: HTMLElement): string[] {
 
 /**
  * The fine-metal row and the owner's actions are two different grants. The owner's admins have both; the
- * platform reads every shop's has and owns no shop's piece, so it keeps the row and gets none of the
- * writes; another shop gets neither.
+ * platform reads every tenant's has and owns no tenant's piece, so it keeps the row and gets none of the
+ * writes; another tenant gets neither.
  */
 describe('ProductDetail — who reads the has, and who may change the piece', () => {
-  it('a platform admin reads another shop’s has and is offered no way to change the piece', async () => {
+  it('a platform admin reads another tenant’s has and is offered no way to change the piece', async () => {
     const page = await render(AppRoles.SuperAdmin, ring(false));
 
     expect(page.textContent).toContain('productDetail.fineGoldWeight');
@@ -128,7 +128,7 @@ describe('ProductDetail — who reads the has, and who may change the piece', ()
     expect(writeActions(page)).toEqual([]);
   });
 
-  it('a platform admin opens another shop’s draft read-only', async () => {
+  it('a platform admin opens another tenant’s draft read-only', async () => {
     const page = await render(AppRoles.SuperAdmin, ring(false, 'Draft'));
 
     expect(page.textContent).toContain('productDetail.unpublished');
@@ -136,7 +136,7 @@ describe('ProductDetail — who reads the has, and who may change the piece', ()
     expect(writeActions(page)).toEqual([]);
   });
 
-  it('another shop’s admin reads neither the has nor a way to change the piece', async () => {
+  it('another tenant’s admin reads neither the has nor a way to change the piece', async () => {
     const page = await render(AppRoles.TenantAdmin, ring(false));
 
     expect(page.textContent).not.toContain('productDetail.fineGoldWeight');

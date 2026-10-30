@@ -398,7 +398,7 @@ describe('OrderList — the duplicates line, drawn', () => {
     expect(alerts.refresh).toHaveBeenCalledTimes(1);
   });
 
-  // A conflict is marked on its row, in words — a phone has no hover — so the shop sees it without opening anything.
+  // A conflict is marked on its row, in words — a phone has no hover — so the tenant sees it without opening anything.
   it('marks an order cancelled here that ikas has not cancelled with a chip, and no other', async () => {
     await renderOnPhone(undefined, undefined, [{ ...sold, hasChannelConflict: true }]);
     expect(document.body.textContent).toContain('orderTracking.conflict.chip');
@@ -409,7 +409,7 @@ describe('OrderList — the duplicates line, drawn', () => {
   });
 
   // The chip is red once ikas's parcel has left — a parcel to stop — and amber while it is only the cancel in ikas still to be made.
-  it('colours the chip by what the shop owes: red for a parcel that has left, amber for a cancel to make', async () => {
+  it('colours the chip by what the tenant owes: red for a parcel that has left, amber for a cancel to make', async () => {
     // The whole chip, whichever element PrimeNG puts its colour class on.
     const chip = () =>
       [...document.querySelectorAll('p-tag')].find((tag) =>

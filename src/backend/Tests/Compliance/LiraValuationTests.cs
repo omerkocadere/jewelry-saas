@@ -39,7 +39,7 @@ public class LiraValuationTests
     [Fact]
     public void AFis_IsTheLargerSide_InLira()
     {
-        // The shop gave 300.000 and took 100.000 + 255.000 (the second charged more than its line): it took more.
+        // The tenant gave 300.000 and took 100.000 + 255.000 (the second charged more than its line): it took more.
         var (amount, side) = LiraValuation.OfFis(300_000m, [(100_000m, 100_000m), (250_000m, 255_000m)], 0m, 0m, 1m);
 
         Assert.Equal((355_000m, TransactionSide.Received), (amount, side));
@@ -48,7 +48,7 @@ public class LiraValuationTests
     [Fact]
     public void AScrapPurchaseSettledInCash_IsOnTheReceivedSide()
     {
-        // The shop paid 200.000 in cash (an item line) for 28 g of fine gold it took in (a tender): the goods came in, so
+        // The tenant paid 200.000 in cash (an item line) for 28 g of fine gold it took in (a tender): the goods came in, so
         // it bought — though what went out and what came in are worth the same.
         var (amount, side) = LiraValuation.OfFis(200_000m, [(200_000m, 200_000m)], 0m, 28m, 1m);
 

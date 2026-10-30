@@ -22,7 +22,7 @@ public static class StockPurchaseErrors
     /// The card named is a customer's, not a supplier's.
     /// </summary>
     /// <remarks>
-    /// <b>The rule that keeps what the shop paid off the counter's screens.</b> A purchase debits the
+    /// <b>The rule that keeps what the tenant paid off the counter's screens.</b> A purchase debits the
     /// card it names with the has and the labour of the goods, and a customer's card is read by every
     /// seller — a purchase posted there would print its labour on a statement the counter can open.
     /// Supplier cards are read only by those who may see cost, so that is the only kind a purchase may

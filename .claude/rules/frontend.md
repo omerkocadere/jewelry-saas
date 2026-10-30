@@ -155,7 +155,7 @@ otherwise `m` must be in the profile's `enabledModules`, which the server decide
   heading over them (the menu *is* that module). Two modules without `Core` keep their headings;
   Yönetim is the account screens' heading, not a module's, and stays.
 - **Anything that loads at startup must ask `canUseModule` first** (as `LookupData`, the transfer
-  badge and the credit wallet do), or a Marketplace-only shop opens on a row of 403 toasts.
+  badge and the credit wallet do), or a Marketplace-only tenant opens on a row of 403 toasts.
 
 Hiding a control is honest UI, **never** a security boundary; the endpoint's policy is.
 

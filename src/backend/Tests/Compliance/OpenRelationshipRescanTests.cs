@@ -43,8 +43,8 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         public void Publish(int userId, NotificationSseEvent evt) { }
     }
 
-    /// <summary>A shop's three cards: settled, owed by it (₺ +500, the listed person) and owing it (−2 gram has).</summary>
-    private sealed record Shop(int TenantId, int SettledId, int ListedOwingId, int OwedGoldId);
+    /// <summary>A tenant's three cards: settled, owed by it (₺ +500, the listed person) and owing it (−2 gram has).</summary>
+    private sealed record Seeded(int TenantId, int SettledId, int ListedOwingId, int OwedGoldId);
 
     public Task InitializeAsync()
     {
@@ -126,13 +126,13 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
     }
 
-    private async Task<Shop> ShopAsync()
+    private async Task<Seeded> TenantAsync()
     {
-        var tenantId = await ShopSeed.ShopAsync(fixture);
+        var tenantId = await TenantSeed.TenantAsync(fixture);
         var settled = await CardAsync(tenantId, "Veli Toprak", "99999999999", (SettlementUnit.TRY, 500m, 500m));
         var listed = await CardAsync(tenantId, "Ahmet Örnek", ListedNationalId, (SettlementUnit.TRY, 500m, 0m));
         var owed = await CardAsync(tenantId, "Ali Kaya", "88888888880", (SettlementUnit.PureGoldGram, 0m, 2m));
-        return new Shop(tenantId, settled, listed, owed);
+        return new Seeded(tenantId, settled, listed, owed);
     }
 
     /// <summary>A card with its account and one balance: <paramref name="posted"/> is (unit, debited, collected).</summary>
@@ -196,28 +196,28 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     }
 
     [RequiresDockerFact]
-    public async Task AfterANewVersion_EveryCardWithAnOpenBalance_IsScreened_InEveryShop()
+    public async Task AfterANewVersion_EveryCardWithAnOpenBalance_IsScreened_InEveryTenant()
     {
-        var first = await ShopAsync();
-        var second = await ShopAsync();
+        var first = await TenantAsync();
+        var second = await TenantAsync();
         await RefreshAsync();
 
         var scanned = await CatchUpAsync();
 
-        // At least these four: any other shop's open accounts in the test database are screened too.
+        // At least these four: any other tenant's open accounts in the test database are screened too.
         Assert.True(scanned >= 4, $"scanned {scanned}");
-        foreach (var shop in new[] { first, second })
+        foreach (var tenant in new[] { first, second })
         {
-            var screenings = await ScreeningsAsync(shop.TenantId);
+            var screenings = await ScreeningsAsync(tenant.TenantId);
             Assert.Equal(
-                new[] { shop.ListedOwingId, shop.OwedGoldId }.Order(),
+                new[] { tenant.ListedOwingId, tenant.OwedGoldId }.Order(),
                 screenings.Select(s => s.CounterpartyId).Order()
             );
             Assert.All(screenings, s => Assert.Equal(ScreeningTrigger.ListChanged, s.Trigger));
 
             await using var db = fixture.CreateContext();
-            var match = await db.FreezeListMatches.IgnoreQueryFilters().SingleAsync(m => m.TenantId == shop.TenantId);
-            Assert.Equal((shop.ListedOwingId, FreezeListMatchStatus.Pending), (match.CounterpartyId, match.Status));
+            var match = await db.FreezeListMatches.IgnoreQueryFilters().SingleAsync(m => m.TenantId == tenant.TenantId);
+            Assert.Equal((tenant.ListedOwingId, FreezeListMatchStatus.Pending), (match.CounterpartyId, match.Status));
         }
 
         await using var read = fixture.CreateContext();
@@ -226,31 +226,33 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     }
 
     /// <summary>
-    /// The rescan lists the cards across every shop, and screens each one in its own shop's scope: the screener, its
-    /// notice to the owners and the settings it asks read and write that shop's rows alone.
+    /// The rescan lists the cards across every tenant, and screens each one in its own tenant's scope: the screener,
+    /// its notice to the owners and the settings it asks read and write that tenant's rows alone.
     /// </summary>
     [RequiresDockerFact]
-    public async Task EachCard_IsScreenedInItsOwnShop()
+    public async Task EachCard_IsScreenedInItsOwnTenant()
     {
-        var first = await ShopAsync();
-        var second = await ShopAsync();
+        var first = await TenantAsync();
+        var second = await TenantAsync();
         await RefreshAsync();
         var calls = new List<(int CounterpartyId, DataScope Scope)>();
-        var shopOf = new[] { first, second }
-            .SelectMany(shop => new[] { shop.ListedOwingId, shop.OwedGoldId }.Select(card => (card, shop.TenantId)))
+        var tenantOf = new[] { first, second }
+            .SelectMany(tenant =>
+                new[] { tenant.ListedOwingId, tenant.OwedGoldId }.Select(card => (card, tenant.TenantId))
+            )
             .ToDictionary(pair => pair.card, pair => pair.TenantId);
 
         await CatchUpAsync(db => new ScopeRecording(Screener(db), db, calls));
 
-        var ours = calls.Where(c => shopOf.ContainsKey(c.CounterpartyId)).ToList();
+        var ours = calls.Where(c => tenantOf.ContainsKey(c.CounterpartyId)).ToList();
         Assert.Equal(4, ours.Count);
-        Assert.All(ours, call => Assert.Equal(DataScope.Shop(shopOf[call.CounterpartyId]), call.Scope));
+        Assert.All(ours, call => Assert.Equal(DataScope.Tenant(tenantOf[call.CounterpartyId]), call.Scope));
     }
 
     [RequiresDockerFact]
     public async Task TheSameVersion_IsNotRescannedTwice()
     {
-        await ShopAsync();
+        await TenantAsync();
         await RefreshAsync();
         Assert.True(await CatchUpAsync() >= 2);
 
@@ -260,49 +262,49 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     [RequiresDockerFact]
     public async Task ASettledCard_IsNotRescanned()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         await RefreshAsync();
 
         await CatchUpAsync();
 
-        Assert.DoesNotContain(await ScreeningsAsync(shop.TenantId), s => s.CounterpartyId == shop.SettledId);
+        Assert.DoesNotContain(await ScreeningsAsync(tenant.TenantId), s => s.CounterpartyId == tenant.SettledId);
     }
 
     [RequiresDockerFact]
     public async Task OneCardFailing_StillScreensTheRest_AndTheVersionIsScreenedAgainNextTime()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         await RefreshAsync();
 
-        await CatchUpAsync(db => new FailingFor(shop.OwedGoldId, Screener(db)));
+        await CatchUpAsync(db => new FailingFor(tenant.OwedGoldId, Screener(db)));
 
-        Assert.Equal([shop.ListedOwingId], (await ScreeningsAsync(shop.TenantId)).Select(s => s.CounterpartyId));
+        Assert.Equal([tenant.ListedOwingId], (await ScreeningsAsync(tenant.TenantId)).Select(s => s.CounterpartyId));
         await using (var read = fixture.CreateContext())
             Assert.Null((await read.FreezeListStatuses.AsNoTracking().SingleAsync()).LastRescannedVersionId);
 
         Assert.True(await CatchUpAsync() >= 2);
-        Assert.Contains(await ScreeningsAsync(shop.TenantId), s => s.CounterpartyId == shop.OwedGoldId);
+        Assert.Contains(await ScreeningsAsync(tenant.TenantId), s => s.CounterpartyId == tenant.OwedGoldId);
         Assert.Equal(0, await CatchUpAsync());
     }
 
     [RequiresDockerFact]
-    public async Task AShopMasakWasOffFor_IsScreenedOnTheNextRun_OnceItIsTurnedBackOn()
+    public async Task ATenantMasakWasOffFor_IsScreenedOnTheNextRun_OnceItIsTurnedBackOn()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         await using (var db = fixture.CreateContext())
         {
-            db.TenantSettings.Add(new TenantSettings { TenantId = shop.TenantId, ComplianceEnabled = false });
+            db.TenantSettings.Add(new TenantSettings { TenantId = tenant.TenantId, ComplianceEnabled = false });
             await db.SaveChangesAsync();
         }
         await RefreshAsync();
         await CatchUpAsync();
-        Assert.Empty(await ScreeningsAsync(shop.TenantId));
+        Assert.Empty(await ScreeningsAsync(tenant.TenantId));
 
         await using (var platform = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
             Assert.True(
                 (
                     await new SetTenantComplianceCommandHandler(platform).Handle(
-                        new SetTenantComplianceCommand(shop.TenantId, true),
+                        new SetTenantComplianceCommand(tenant.TenantId, true),
                         CancellationToken.None
                     )
                 ).IsSuccess
@@ -310,20 +312,20 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         Assert.True(await CatchUpAsync() >= 2);
 
         Assert.Equal(
-            new[] { shop.ListedOwingId, shop.OwedGoldId }.Order(),
-            (await ScreeningsAsync(shop.TenantId)).Select(s => s.CounterpartyId).Order()
+            new[] { tenant.ListedOwingId, tenant.OwedGoldId }.Order(),
+            (await ScreeningsAsync(tenant.TenantId)).Select(s => s.CounterpartyId).Order()
         );
     }
 
     [RequiresDockerFact]
     public async Task WithNoListYet_NothingIsScanned()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
         var scanned = await CatchUpAsync();
 
         Assert.Equal(0, scanned);
-        Assert.Empty(await ScreeningsAsync(shop.TenantId));
+        Assert.Empty(await ScreeningsAsync(tenant.TenantId));
         await using var db = fixture.CreateContext();
         Assert.Null((await db.FreezeListStatuses.AsNoTracking().SingleAsync()).LastRescannedVersionId);
     }

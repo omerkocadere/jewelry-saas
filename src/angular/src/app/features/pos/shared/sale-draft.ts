@@ -49,12 +49,12 @@ export interface DraftItem extends SaleItemInput {
   readonly label: string;
 
   /**
-   * What the shop itself asks for one unit of this, on the basket's rate lock: a piece's label, a
+   * What the tenant itself asks for one unit of this, on the basket's rate lock: a piece's label, a
    * çeyrek's price on the board, a gram's.
    *
    * <p>Kept beside `price` rather than read back off it: `price` becomes whatever the counter
    * settled on the moment it is edited. Two things are measured against this figure instead. A
-   * seller's floor is the label less the shop's latitude. And when the rate is renewed, a line still
+   * seller's floor is the label less the tenant's latitude. And when the rate is renewed, a line still
    * standing at its label ({@link isAtLabel}) may move to the new one, while a price somebody argued
    * is never touched.</p>
    *
@@ -81,7 +81,7 @@ export interface DraftTender extends SaleTenderInput {
   readonly label: string;
 
   /**
-   * What the shop itself pays for one unit of this, on the basket's rate lock — its standard buying
+   * What the tenant itself pays for one unit of this, on the basket's rate lock — its standard buying
    * price. {@link DraftItem.labelPrice} from the other side of the counter, on the same terms: null
    * for money in the fiş's own currency, and never on the wire (`toTenderInput`).
    */
@@ -114,7 +114,7 @@ export type ScannedPiece = Omit<DraftItem, 'price' | 'labelPrice'>;
 /**
  * A scanned piece nothing could price, as the line it becomes once the seller has typed its price.
  *
- * <p><b>No label.</b> The figure is the counter's own, not the shop's: there is nothing for a
+ * <p><b>No label.</b> The figure is the counter's own, not the tenant's: there is nothing for a
  * seller's floor to be measured from, and a rate renewal — which moves only a line still at its
  * label — reads the piece again and leaves this price where it was put.</p>
  */
@@ -173,9 +173,9 @@ export class SaleDraft {
   readonly notes = signal('');
 
   /**
-   * The money this fiş is written in — the shop's, supplied by the screen.
+   * The money this fiş is written in — the tenant's, supplied by the screen.
    *
-   * <p>This used to be `signal<DisplayCurrency>('TRY')` with no writer anywhere in the app, so a shop
+   * <p>This used to be `signal<DisplayCurrency>('TRY')` with no writer anywhere in the app, so a tenant
    * whose preferred currency was USD or EUR had every document written to the ledger as lira, while
    * the summary screen printed those same figures with a dollar sign. The value has to come from
    * {@link LookupData.preferredCurrency}, which is the one place that knows it.</p>
@@ -294,7 +294,7 @@ export class SaleDraft {
   // `SaleDocumentTender.LineAmount`, or the screen would argue with the document it produced.
   readonly tendersTotal = computed(() => sum(this.tenders().map(tenderSettles)));
 
-  /** Positive: the customer owes. Negative: the shop owes. Mirrors `SaleTotals`. */
+  /** Positive: the customer owes. Negative: the tenant owes. Mirrors `SaleTotals`. */
   readonly currentAccountAmount = computed(() => round(this.itemsTotal() - this.tendersTotal()));
 
   readonly isSettled = computed(() => this.currentAccountAmount() === 0);
@@ -417,8 +417,8 @@ export class SaleDraft {
    *
    * <p><b>Every tender counts, wherever it settles.</b> Card and transfer rows were left out once, on
    * the grounds that they never reach a drawer — true of the çekmece, and never the reason. What
-   * washes is the <i>shop's</i> holding: money at the shop's bank is the same `CASH:TRY` as money in
-   * the till, so 5.000 counted out against 5.000 arriving on a card leaves the shop holding exactly
+   * washes is the <i>tenant's</i> holding: money at the tenant's bank is the same `CASH:TRY` as money in
+   * the till, so 5.000 counted out against 5.000 arriving on a card leaves the tenant holding exactly
    * what it held.</p>
    *
    * <p><b>Two tenders never collide with each other</b>, because the comparison runs between what the
@@ -450,13 +450,13 @@ export class SaleDraft {
    *
    * <p>False wherever netting would have to invent a figure the seller never typed, which is the bar
    * {@link coalesce} already holds itself to. Four things fail it, each for its own reason. A
-   * <b>payment rail</b> on the takings side: a slip has a counterpart the shop does not own — a line
+   * <b>payment rail</b> on the takings side: a slip has a counterpart the tenant does not own — a line
    * on the bank's own statement — and only the person at the counter knows whether one was run, so a
    * button must never make it disappear. <b>The same valuable on two rows of one side</b>: nothing
    * says which of them the netting comes off. A <b>lot price on the row that would survive</b>: a lot
    * price is the line's total rather than a rate, so it does not shrink when its quantity does.
    * <b>Two different rates</b>: a çeyrek sold at 11.250 against one bought back at 10.900 is the
-   * shop's spread, and folding them onto the survivor's price would hand that ₺350 to the customer
+   * tenant's spread, and folding them onto the survivor's price would hand that ₺350 to the customer
    * with nothing said — see {@link netsAtTheSameMoney}.</p>
    *
    * <p>The refusal stands in all four, and the seller writes the difference themselves.</p>
@@ -778,7 +778,7 @@ export class SaleDraft {
 
   /**
    * The label a line entered from the palette carries: the board's price for one unit, which is the
-   * shop's own — and none for money in the fiş's own currency, whose price is its face and never
+   * tenant's own — and none for money in the fiş's own currency, whose price is its face and never
    * moves with a rate.
    */
   private labelOf(ref: ValuableRef, price: number): number | null {
@@ -1048,8 +1048,8 @@ export class SaleDraft {
   /**
    * Installs a rate renewal's outcome, but only into the basket it was worked out for.
    *
-   * <p>`outcome` is what to install — a renewal's `kept` or `moved`. `readFor` is the basket the shop
-   * prices were read for: the very two arrays that went into `readShopPrices` and `renewalOf`.
+   * <p>`outcome` is what to install — a renewal's `kept` or `moved`. `readFor` is the basket the tenant
+   * prices were read for: the very two arrays that went into `readTenantPrices` and `renewalOf`.
    * `rateLockId` is the lock those prices were read on. Returns whether it was installed; a refusal
    * leaves the basket exactly as it was.</p>
    *
@@ -1336,7 +1336,7 @@ export function kindOfTender(line: Pick<DraftTender, 'tenderKind'>): SaleKind | 
 }
 
 /**
- * Whether a line still stands at the shop's own price, on either side of the counter.
+ * Whether a line still stands at the tenant's own price, on either side of the counter.
  *
  * <p>What a rate renewal asks of every line: one at its label may move to the new label, and one
  * somebody argued is left exactly where the counter put it.</p>
@@ -1415,7 +1415,7 @@ export function pricingOf(line: {
 /**
  * What a tender actually settles — for a card, the money the bank will deposit.
  *
- * <p><b>A fiş is closed by money the shop has, not by money it was promised.</b> Summed at the charge,
+ * <p><b>A fiş is closed by money the tenant has, not by money it was promised.</b> Summed at the charge,
  * ₺500 counted across the counter against a ₺500 card slip read as square while the drawer was nine
  * lira short, and on a fiş that hands over cash rather than a ring there is no margin for the
  * difference to hide inside.</p>
@@ -1566,7 +1566,7 @@ export function roundUnitPrice(value: number): number {
  * own figure from the same money and the same rate. A raw division here rounds differently at the
  * third decimal, so the preview and the fiş disagree about a debt the customer just agreed to.</p>
  *
- * <p>Signed, exactly as `FineGramsOf` is: a residual the shop owes stays negative through the
+ * <p>Signed, exactly as `FineGramsOf` is: a residual the tenant owes stays negative through the
  * conversion. That is the direction {@link round} used to get wrong — see its note.</p>
  *
  * <p>Beside {@link round} because it is the same kind of rule: mirror the backend's arithmetic
@@ -1578,14 +1578,14 @@ export function fineGramsOf(money: number, gramRate: number): number {
 
 /**
  * The two figures a card line has that its amount does not state: what the terminal must be charged,
- * and what the shop is left with once the bank has taken its cut.
+ * and what the tenant is left with once the bank has taken its cut.
  *
  * <p>The line amount is neither of them, and which one it happens to equal depends on who bears the
  * commission — the whole reason both are computed here rather than left to a reader doing percentages
  * in their head at the counter.</p>
  *
  * <table>
- *   <tr><th>Bearer</th><th>Charged</th><th>Shop keeps</th></tr>
+ *   <tr><th>Bearer</th><th>Charged</th><th>Tenant keeps</th></tr>
  *   <tr><td>Store</td><td>the line</td><td>line × (1 − rate)</td></tr>
  *   <tr><td>Customer</td><td>line ÷ (1 − rate)</td><td>the line</td></tr>
  * </table>
@@ -1622,7 +1622,7 @@ export function cardSettlement(
 }
 
 /**
- * The share of a charge the bank leaves the shop at `commissionRate` — 0,975 at 2,5% — or null at
+ * The share of a charge the bank leaves the tenant at `commissionRate` — 0,975 at 2,5% — or null at
  * 100% and over, where it leaves nothing, or less than nothing.
  *
  * <p>The ceiling is exclusive, as `SaleTenderCardTerms.CommissionRateCeiling` is on the server, and
@@ -1641,7 +1641,7 @@ function shareLeftAfter(commissionRate: number): number | null {
  * every charge — see {@link shareLeftAfter}.
  *
  * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
- * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
+ * actually charged, so `amount × (1 + rate)` leaves the tenant short by the commission on the commission
  * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
  * the server's `CardSettlement`, which is the arithmetic the fiş will be written with, and only it
  * makes "müşteri öder" true.</p>
@@ -1659,13 +1659,13 @@ function grossUp(amount: number, shareLeft: number): number {
 export interface CardSettlement {
   /** What to key into the terminal. */
   readonly charged: number;
-  /** What the shop ends up with. Mirrors `SaleDocumentTender.NetAmount` exactly. */
+  /** What the tenant ends up with. Mirrors `SaleDocumentTender.NetAmount` exactly. */
   readonly netToStore: number;
   /**
    * What the bank keeps — `charged − netToStore`.
    *
    * <p><b>Named rather than left to be subtracted.</b> The two figures above are what the counter
-   * reads out; the one the shop argues about is the gap between them, and a seller looking at
+   * reads out; the one the tenant argues about is the gap between them, and a seller looking at
    * ₺12.467 charged against ₺12.242,59 banked asked why they were not the same. That is exactly the
    * question the bearer answers, and answering it took an arithmetic nobody performs with a customer
    * waiting.</p>
@@ -1771,10 +1771,10 @@ export function allowsInstalments(kind: TenderKind): boolean {
 }
 
 /**
- * True for a tender whose money reaches one of the shop's accounts rather than the drawer.
+ * True for a tender whose money reaches one of the tenant's accounts rather than the drawer.
  *
  * <p>Card as well as havale, mirroring `TenderKindExtensions.SettlesAtABank`. A card slip is
- * settled by the acquirer into an account, and without naming it the shop cannot tie a day's POS
+ * settled by the acquirer into an account, and without naming it the tenant cannot tie a day's POS
  * takings to the statement that pays for them — nor can the counter know which terminal's
  * commission sheet to read.</p>
  *

@@ -23,7 +23,7 @@ import { SyncTab } from './sync-tab/sync-tab';
 const TABS = ['catalog', 'kinds', 'mappings', 'stages', 'choices', 'sync'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Where a shop that opens this page has work waiting: the first step it has not done. */
+/** Where a tenant that opens this page has work waiting: the first step it has not done. */
 const landingTab = (setup: OrderTrackingSetupDto): Tab => {
   if (!setup.status.catalogSyncedAt) return 'sync';
   return setup.kinds.length ? 'catalog' : 'kinds';

@@ -82,8 +82,8 @@ internal sealed class GetCounterparty360QueryHandler(
         var documentCount = trade?.Count ?? 0;
         var lastPurchaseAt = trade?.LastAt;
 
-        // What left the shop to them, as goods: the fişler' own item lines, money handed back excluded,
-        // per register. Metal they sold *to* the shop arrives as tenders — the opposite trade — and
+        // What went out to them, as goods: the fişler' own item lines, money handed back excluded,
+        // per register. Metal they sold *to* the tenant arrives as tenders — the opposite trade — and
         // must not add to what they bought. A watch carries no has, so fixed-cost fişler are out. One
         // unvalued line leaves its register unknown rather than partly summed.
         var goods = await context

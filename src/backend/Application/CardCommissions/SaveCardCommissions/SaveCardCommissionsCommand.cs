@@ -10,15 +10,15 @@ namespace KuyumSmart.Application.CardCommissions.SaveCardCommissions;
 /// Replaces the commission sheets for the terminals named in the request.
 /// </summary>
 /// <remarks>
-/// <para><b>Whole sheets, not a patch.</b> A bank's runs are read together — the shop compares 3
+/// <para><b>Whole sheets, not a patch.</b> A bank's runs are read together — the tenant compares 3
 /// taksit against 6 before deciding what to offer — and landing half an edit leaves a counter
 /// quoting a spread nobody chose. The screen sends every row it is showing.</para>
 ///
 /// <para><b>A missing row is a deletion.</b> There is no default rate to fall back to, so unlike the
 /// valuation sheet nothing is "equal to the fallback and therefore dropped": a row absent from the
-/// request means the shop stopped offering that run, and the counter must stop offering it too.</para>
+/// request means the tenant stopped offering that run, and the counter must stop offering it too.</para>
 ///
-/// <para>Only the accounts named are touched. A shop editing one terminal cannot be made to resend
+/// <para>Only the accounts named are touched. A tenant editing one terminal cannot be made to resend
 /// the others, and a concurrent edit to a different bank is not something to lose.</para>
 /// </remarks>
 public sealed record SaveCardCommissionsCommand(IReadOnlyList<CardCommissionSheetInput> Sheets)
@@ -29,7 +29,7 @@ public sealed record SaveCardCommissionsCommand(IReadOnlyList<CardCommissionShee
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.CardCommissions];
 }
 
-/// <summary>One terminal's sheet as the shop submits it.</summary>
+/// <summary>One terminal's sheet as the tenant submits it.</summary>
 /// <remarks>
 /// <para>Its own shape rather than the query's <c>BankCardCommissionsDto</c>, which it used to reuse.
 /// That DTO carries <c>BankAccountName</c> for the screen's benefit; the handler never reads it and
@@ -49,7 +49,7 @@ internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext co
     {
         var accountIds = request.Sheets.Select(s => s.VaultId).Distinct().ToList();
 
-        // The tenant filter is what makes this safe: an id belonging to another shop simply is not
+        // The tenant filter is what makes this safe: an id belonging to another tenant simply is not
         // found, and the request is refused rather than quietly writing a sheet nobody can see.
         var known = await context
             .Vaults.BankAccounts()
@@ -88,7 +88,7 @@ internal sealed class SaveCardCommissionsCommandHandler(IApplicationDbContext co
                 );
             }
 
-            // Whatever the sheet no longer lists, the shop no longer offers.
+            // Whatever the sheet no longer lists, the tenant no longer offers.
             context.CardCommissionRates.RemoveRange(current.Values);
         }
 

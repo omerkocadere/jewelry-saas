@@ -16,7 +16,7 @@ namespace KuyumSmart.Tests.TestSupport;
 /// <remarks>
 /// <para><b>Why a real server.</b> The rate snapshot is read with hand-written SQL —
 /// <c>CROSS APPLY … TOP (n)</c> over <c>STRING_SPLIT</c> — because EF cannot express top-N-per-group.
-/// No in-memory or SQLite provider runs it, so a query bug there is invisible until it reaches a shop,
+/// No in-memory or SQLite provider runs it, so a query bug there is invisible until it reaches a tenant,
 /// where it looks like a dead feed rather than a mistake in a string.</para>
 ///
 /// <para><b>Why it skips instead of failing.</b> Docker is not on every machine that runs
@@ -62,18 +62,18 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// <param name="asUser">
     /// Whose session the context's global filters answer for. Defaults to <see cref="FakeCurrentUser"/>
     /// — a TenantAdmin on tenant 1 — which is what every test that only seeds and reads back wants.
-    /// A tenant-isolation test needs the other shop, and a SuperAdmin one needs no shop at all, and
+    /// A tenant-isolation test needs the other tenant, and a SuperAdmin one needs no tenant at all, and
     /// neither can be expressed by a fixture that decides this for them.
     /// </param>
     /// <remarks>
     /// <para>The session's data scope is the one the request pipeline would give it
-    /// (<see cref="TestDataScope.Of(ICurrentUser)"/>): its shop, the platform for a SuperAdmin with none,
+    /// (<see cref="TestDataScope.Of(ICurrentUser)"/>): its tenant, the platform for a SuperAdmin with none,
     /// and nothing for anyone else.</para>
     ///
     /// <para>Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
-    /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
+    /// drawer movement, a balance opened on first arrival — stamps them with the session's tenant exactly
     /// as it does in production. Rows a test seeds with an explicit tenant keep it. And its
-    /// <see cref="SoftDeleteInterceptor"/>, so a removed store or shop is soft-deleted and cascades as it
+    /// <see cref="SoftDeleteInterceptor"/>, so a removed store or tenant is soft-deleted and cascades as it
     /// does in production, rather than hard-deleted past everything that hangs off it. And a
     /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.</para>
     /// </remarks>
@@ -116,7 +116,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// Not that interceptor itself: it overwrites the stamp, and the report tests seed rows dated weeks back on
     /// purpose. Without any stamp a row's creation reads <see cref="DateTimeOffset.MinValue"/> — a moment
     /// production never writes, and one that cannot be read back from by so much as a minute (the closure check
-    /// reads ikas from a shop's oldest invoice, less an overlap).
+    /// reads ikas from a tenant's oldest invoice, less an overlap).
     /// </remarks>
     private sealed class CreatedStamp : SaveChangesInterceptor
     {

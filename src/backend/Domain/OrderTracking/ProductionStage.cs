@@ -1,7 +1,7 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
-/// A step a piece goes through before it ships, as the shop names it: "Hazırlanıyor", the workshop "P18", "Sevke hazır".
+/// A step a piece goes through before it ships, as the tenant names it: "Hazırlanıyor", the workshop "P18", "Sevke hazır".
 /// </summary>
 /// <remarks>Never deleted while a line stands on it — retired with <see cref="IsActive"/>, so old orders still read.</remarks>
 public sealed class ProductionStage : BaseAuditableEntity<int>, ITenantEntity

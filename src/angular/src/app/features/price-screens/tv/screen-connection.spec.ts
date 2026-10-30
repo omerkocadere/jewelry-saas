@@ -123,7 +123,7 @@ describe('ScreenConnection', () => {
     expect((await started()).state().kind).toBe('pairing');
   });
 
-  it('says the screen is paused when the shop’s subscription is', async () => {
+  it('says the screen is paused when the tenant’s subscription is', async () => {
     getPriceScreen.mockReturnValue(throwError(() => paused));
 
     expect((await started()).state().kind).toBe('inactive');
@@ -197,7 +197,7 @@ describe('ScreenConnection', () => {
     expect(connection.moves().get('GOLD:24')).toEqual({ buy: 1, sell: -1 });
   });
 
-  /** A price that stays up after the line is cut is one the shop may be held to. */
+  /** A price that stays up after the line is cut is one the tenant may be held to. */
   it('stops trusting its figures after a minute of silence, and trusts them again once the line is back', async () => {
     const connection = await started();
     expect(connection.stale()).toBe(false);

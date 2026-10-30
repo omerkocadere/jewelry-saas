@@ -6,13 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.TestSupport;
 
-/// <summary>A shop with a row of its own in Tenants and users in it — what a test of something that tells or scopes by shop needs.</summary>
-internal static class ShopSeed
+/// <summary>A tenant with a row of its own in Tenants and users in it — what a test of something that tells or scopes by tenant needs.</summary>
+internal static class TenantSeed
 {
-    public static async Task<int> ShopAsync(SqlServerFixture fixture)
+    public static async Task<int> TenantAsync(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext();
-        var tenant = new Domain.Tenants.Tenant { Name = $"Shop {Guid.NewGuid():N}"[..20] };
+        var tenant = new Domain.Tenants.Tenant { Name = $"Tenant {Guid.NewGuid():N}"[..20] };
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
         return tenant.Id;
@@ -41,7 +41,7 @@ internal static class ShopSeed
     }
 
     /// <summary>
-    /// Takes away what <see cref="ProductsAsync"/> put on these shops' shelves, the binned pieces too, their photos, and
+    /// Takes away what <see cref="ProductsAsync"/> put on these tenants' shelves, the binned pieces too, their photos, and
     /// their stores with any stock count opened in them.
     /// </summary>
     /// <remarks>

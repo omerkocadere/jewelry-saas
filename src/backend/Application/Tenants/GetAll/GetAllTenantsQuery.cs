@@ -42,10 +42,10 @@ public class GetAllTenantsQueryHandler(
         // avoiding pulling full billing history into memory.
         var suspensionCutoff = today.AddDays(-_subscriptionOptions.SuspensionPeriodDays);
 
-        // The platform's list: every shop and what hangs off each — its subscription and payments, here and in the
-        // status filters below — read across shops.
+        // The platform's list: every tenant and what hangs off each — its subscription and payments, here and in the
+        // status filters below — read across tenants.
         var query = dbContext
-            .Tenants.AcrossShops()
+            .Tenants.AcrossTenants()
             .AsSplitQuery()
             .Include(t => t.Subscription)
                 .ThenInclude(s => s.Plan)
@@ -193,14 +193,14 @@ public class GetAllTenantsQueryHandler(
         var userCounts = await userStatistics.GetUserCountsByTenantsAsync(tenantIds, cancellationToken);
 
         var storeCounts = await dbContext
-            .Stores.AcrossShops()
+            .Stores.AcrossTenants()
             .Where(s => tenantIds.Contains(s.TenantId))
             .GroupBy(s => s.TenantId)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
 
         var complianceOff = await dbContext
-            .TenantSettings.AcrossShops()
+            .TenantSettings.AcrossTenants()
             .Where(s => tenantIds.Contains(s.TenantId) && !s.ComplianceEnabled)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);

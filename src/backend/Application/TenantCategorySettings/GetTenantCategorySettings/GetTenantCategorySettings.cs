@@ -19,8 +19,8 @@ internal sealed class GetTenantCategorySettingsQueryHandler(IApplicationDbContex
         CancellationToken cancellationToken
     )
     {
-        // Open to a shopless SuperAdmin because the session's lookups ask for it at sign-in, and what "no
-        // shop" means here is no shop's margins: the tenant filter reads none for a scope with no shop.
+        // Open to a tenantless SuperAdmin because the session's lookups ask for it at sign-in, and what "no
+        // tenant" means here is no tenant's margins: the tenant filter reads none for a scope with no tenant.
         var settings = await context.TenantCategorySettings.ProjectToListAsync<TenantCategorySettingDto>(
             cancellationToken
         );

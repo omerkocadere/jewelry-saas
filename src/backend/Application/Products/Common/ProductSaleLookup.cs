@@ -34,8 +34,8 @@ internal static class ProductSaleLookup
     ///
     /// <para>Entered from the documents rather than the lines because <c>SaleDocumentItem</c> carries
     /// no navigation back to its document — and because the tenant filter lives on the document,
-    /// which is what keeps this from reaching across tenants. The platform, which reads any shop's
-    /// piece, reads its fiş across shops: the piece's id already names the one shop it belongs to.</para>
+    /// which is what keeps this from reaching across tenants. The platform, which reads any tenant's
+    /// piece, reads its fiş across tenants: the piece's id already names the one tenant it belongs to.</para>
     /// </remarks>
     private static IQueryable<SaleDocument> Holding(IApplicationDbContext context, int productId) =>
         context
@@ -44,7 +44,7 @@ internal static class ProductSaleLookup
 
     /// <summary>Fills a sold piece's custody — the fiş that holds it.</summary>
     /// <remarks>
-    /// <para><b>Not for a stranger.</b> The document is the shop's own fact; the scan endpoint gates
+    /// <para><b>Not for a stranger.</b> The document is the tenant's own fact; the scan endpoint gates
     /// this behind ownership before it ever asks, exactly as it gates the barcode and the seller's
     /// name.</para>
     ///

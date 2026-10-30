@@ -32,8 +32,8 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// separates the last two, which is why a day needs all three stored and why no two of them imply the
 /// third.</para>
 ///
-/// <para><b>What a store-borne fee cost the shop is <c>Amount − Net</c></b>, and no column carries it
-/// separately. A customer-borne card leaves those two equal, so the subtraction names the shop's own
+/// <para><b>What a store-borne fee cost the tenant is <c>Amount − Net</c></b>, and no column carries it
+/// separately. A customer-borne card leaves those two equal, so the subtraction names the tenant's own
 /// cost by itself — per instrument, per account, and rolled up as <c>CommissionBorne</c>, folded from
 /// the same rows the screen draws rather than counted a second way.</para>
 ///
@@ -55,7 +55,7 @@ public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScop
     public int? VaultId { get; init; }
 
     /// <summary>
-    /// Narrows to one store's fişler — the dashboard's filter, wider than a drawer and narrower than the shop.
+    /// Narrows to one store's fişler — the dashboard's filter, wider than a drawer and narrower than the tenant.
     /// </summary>
     /// <remarks>
     /// The summary's own, not <see cref="ISaleFilter"/>'s: the list and the export are asked about a drawer,
@@ -98,7 +98,7 @@ internal sealed class GetSalesSummaryQueryHandler(
         var to = request.To ?? today;
 
         // Defaulted rather than left open: an omitted bound reads as "the day", and an unbounded
-        // aggregate over every fiş the shop ever wrote is not what anyone asking meant.
+        // aggregate over every fiş the tenant ever wrote is not what anyone asking meant.
         var filter = request with
         {
             From = from,

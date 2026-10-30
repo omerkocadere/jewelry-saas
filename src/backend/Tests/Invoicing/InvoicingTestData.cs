@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Tests.Invoicing;
 
-/// <summary>A shop ready to invoice, and an ikas order as it comes to be invoiced — the defaults each test starts from.</summary>
+/// <summary>A tenant ready to invoice, and an ikas order as it comes to be invoiced — the defaults each test starts from.</summary>
 internal static class InvoicingTestData
 {
     public static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);

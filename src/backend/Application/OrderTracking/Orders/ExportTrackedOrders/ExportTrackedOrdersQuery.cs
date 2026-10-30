@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
 
 /// <summary>
-/// The orders the list shows, as a spreadsheet — one row per piece, the columns of the shop's own order sheet.
+/// The orders the list shows, as a spreadsheet — one row per piece, the columns of the tenant's own order sheet.
 /// </summary>
 public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, ITrackedOrderFilter
 {
@@ -51,7 +51,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
     [FromKeyedServices(ExportFormat.Csv)] IExportBuilder csvBuilder
 ) : IQueryHandler<ExportTrackedOrdersQuery, byte[]>
 {
-    /// <summary>Two years of a busy shop's open orders; a sheet past this is not one anyone reads.</summary>
+    /// <summary>Two years of a busy tenant's open orders; a sheet past this is not one anyone reads.</summary>
     private const int ExportLimit = 20_000;
 
     public async Task<Result<byte[]>> Handle(ExportTrackedOrdersQuery request, CancellationToken cancellationToken)
@@ -66,17 +66,13 @@ internal sealed class ExportTrackedOrdersQueryHandler(
                 : null;
         var found = context
             .TrackedOrders.AsNoTracking()
-            .Filter(request, context, timeProvider.GetShopToday(), duplicateIds);
+            .Filter(request, context, timeProvider.GetTenantToday(), duplicateIds);
         // The sheet runs the way the list does by default: newest first, and with "Aranacaklar" on, the soonest
         // call-back first (GetTrackedOrdersQueryHandler).
         var sorted = request.CallBack is not null
             ? found.OrderBy(o => o.CallBackOn).ThenBy(o => o.Id)
             : found.OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id);
-        var orders = await sorted
-            .Take(ExportLimit)
-            .Include(o => o.Lines)
-            .AsSplitQuery()
-            .ToListAsync(cancellationToken);
+        var orders = await sorted.Take(ExportLimit).Include(o => o.Lines).AsSplitQuery().ToListAsync(cancellationToken);
 
         // The sheet has no duplicates column: the filter narrows it, and no order's others are looked up.
         var read = await TrackedOrderReadModel.ForAsync(
@@ -92,7 +88,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             .ToList();
 
         string Label(string key) => localizer[$"Export.OrderTracking.{key}"];
-        string Local(DateTimeOffset at) => at.AtShop().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+        string Local(DateTimeOffset at) => at.AtTenant().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
         (string, Func<(TrackedOrderListItemDto Order, TrackedOrderLineDto Line), object?>)[] columns =
         [

@@ -15,7 +15,7 @@ namespace KuyumSmart.Tests.Identity;
 
 /// <summary>
 /// An impersonation crosses scopes twice: it starts on the platform, where the SuperAdmin stands, and becomes the
-/// target's shop; it ends in that shop and comes back to the platform. Each step reads the account it needs from
+/// target's tenant; it ends in that tenant and comes back to the platform. Each step reads the account it needs from
 /// where that account lives, and the banner names the SuperAdmin throughout.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
@@ -24,9 +24,9 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Impersonation_start_finds_the_target_from_platform()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin, "Ada", "Lovelace");
-        var target = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var target = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(DataScope.Platform, IdentityHost.SessionOf(admin, Roles.SuperAdmin));
 
@@ -35,7 +35,7 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
         Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
         var session = Assert.Single(host.SignIns.SignedIn);
         Assert.Equal(target.Id, session.GetUserId());
-        Assert.Equal(shop, session.GetTenantId());
+        Assert.Equal(tenant, session.GetTenantId());
         Assert.Equal(admin.Id, session.GetImpersonatorId());
         Assert.False(session.IsSuperAdmin());
     }
@@ -43,9 +43,9 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Impersonation_start_refuses_a_deleted_target()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
-        var leaver = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin, deleted: true);
+        var leaver = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin, deleted: true);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(DataScope.Platform, IdentityHost.SessionOf(admin, Roles.SuperAdmin));
 
@@ -56,18 +56,18 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The exit runs in the target's shop, which cannot see the SuperAdmin's account; the session it signs in is the
-    /// SuperAdmin's own, with no shop, and a new session version of its own.
+    /// The exit runs in the target's tenant, which cannot see the SuperAdmin's account; the session it signs in is the
+    /// SuperAdmin's own, with no tenant, and a new session version of its own.
     /// </summary>
     [RequiresDockerFact]
     public async Task Exit_returns_the_SuperAdmin_session()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
-        var target = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var target = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(
-            DataScope.Shop(shop),
+            DataScope.Tenant(tenant),
             IdentityHost.SessionOf(target, Roles.TenantAdmin, impersonatorId: admin.Id)
         );
 
@@ -90,12 +90,12 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task The_banner_names_the_impersonator()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin, "Ada", "Lovelace");
-        var target = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var target = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         await using var host = new IdentityHost(fixture);
         await using var request = host.Request(
-            DataScope.Shop(shop),
+            DataScope.Tenant(tenant),
             IdentityHost.SessionOf(target, Roles.TenantAdmin, impersonatorId: admin.Id)
         );
         var services = request.ServiceProvider;
@@ -117,14 +117,14 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
     /// <summary>
     /// The three-minute re-check of an impersonated cookie: the target has since signed in on their own device, so the
     /// session version no longer matches, and the session is the SuperAdmin's to keep all the same — still in the
-    /// target's shop, still naming the SuperAdmin.
+    /// target's tenant, still naming the SuperAdmin.
     /// </summary>
     [RequiresDockerFact]
     public async Task An_impersonated_session_survives_the_security_stamp_check()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var admin = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
-        var target = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var target = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         var cookie = IdentityHost.SessionOf(target, Roles.TenantAdmin, impersonatorId: admin.Id);
         await IdentityHost.SignedInElsewhereAsync(fixture, target);
         await using var host = new IdentityHost(fixture);
@@ -134,7 +134,7 @@ public class ImpersonationScopeTests(SqlServerFixture fixture)
 
         var kept = Assert.IsType<ClaimsPrincipal>(check.Principal);
         Assert.Equal(target.Id, kept.GetUserId());
-        Assert.Equal(shop, kept.GetTenantId());
+        Assert.Equal(tenant, kept.GetTenantId());
         Assert.Equal(admin.Id, kept.GetImpersonatorId());
     }
 

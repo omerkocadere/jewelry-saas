@@ -65,7 +65,7 @@ internal sealed class GetFreezeListMatchQueryHandler(IApplicationDbContext conte
     private static MatchDutiesDto DutiesOf(FreezeListMatch match, bool hasOpenBalance)
     {
         var immediately = match.EntrySection == FreezeListSection.UnSecurityCouncil;
-        var seen = DateOnly.FromDateTime(match.FirstSeenAt.AtShop().DateTime);
+        var seen = DateOnly.FromDateTime(match.FirstSeenAt.AtTenant().DateTime);
         return new MatchDutiesDto(
             immediately,
             immediately ? null : BusinessDays.After(seen, ReportWithinWorkingDays),

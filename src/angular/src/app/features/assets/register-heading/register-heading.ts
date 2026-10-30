@@ -8,9 +8,9 @@ import { registersHeld } from '../register-figures';
  * holds.
  *
  * <p><b>The figure carries no label</b>, so it is read as "what this card adds up to". That is why it
- * prints the registers held rather than always gold: gold alone told a silver shop it held
+ * prints the registers held rather than always gold: gold alone told a silver tenant it held
  * "0,000 has", and a cash-only drawer the same. And why a withheld figure prints nothing at all — the
- * shelf's has spends each piece's işçilik, which a reader who may not see what the shop paid does not
+ * shelf's has spends each piece's işçilik, which a reader who may not see what the tenant paid does not
  * get, and a heading that turned that into 0,000 would be the dishonest half of an honest gate. The
  * rows under it keep their pieces and grams either way.</p>
  *

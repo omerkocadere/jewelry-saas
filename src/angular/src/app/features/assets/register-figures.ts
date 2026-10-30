@@ -39,12 +39,12 @@ export function registerFigure(value: number, metal: MetalType): RegisterFigure 
  * The registers a total actually holds, gold first.
  *
  * <p><b>A register at nought is absent, not a nought.</b> A card heading prints its figure with no
- * label — it is read as "what this card adds up to" — so a shop trading only silver read "0,000 has"
+ * label — it is read as "what this card adds up to" — so a tenant trading only silver read "0,000 has"
  * over a case full of bracelets, and a drawer holding only cash read the same. Printing the registers
- * held says it right for a gold shop, a silver shop and one carrying both, in one rule.</p>
+ * held says it right for a gold tenant, a silver tenant and one carrying both, in one rule.</p>
  *
  * <p><b>Withheld is empty too</b> — the shelf's has is <code>null</code> for a reader who may not see
- * what the shop paid, and a heading that turned that into 0,000 would be the dishonest half of an
+ * what the tenant paid, and a heading that turned that into 0,000 would be the dishonest half of an
  * honest gate.</p>
  */
 export function registersHeld(gold: number | null, silver: number | null): RegisterFigure[] {

@@ -8,13 +8,13 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 
 /// <summary>
-/// One shop's look at what ikas cancelled or refunded since the last look: each such order of the shop's recorded on its
+/// One tenant's look at what ikas cancelled or refunded since the last look: each such order of the tenant's recorded on its
 /// invoice (<see cref="Invoice.RecordClosure"/>), and the owner told once of every one whose invoice stands at PayFlex.
-/// Run in the shop's turn of the automatic run (<see cref="InvoiceAutoIssueRun"/>), automatic invoicing on or off — in
-/// the shop's own scope, so the tenant filter is what narrows its reads to the shop.
+/// Run in the tenant's turn of the automatic run (<see cref="InvoiceAutoIssueRun"/>), automatic invoicing on or off —
+/// in the tenant's own scope, so the tenant filter is what narrows its reads to the tenant.
 /// </summary>
 /// <remarks>
-/// <para><b>Only orders the shop holds an invoice row for</b> — one standing in its mode
+/// <para><b>Only orders the tenant holds an invoice row for</b> — one standing in its mode
 /// (<see cref="InvoiceQueries.StandingIn"/>), the demo's and test's alongside the live. Every other order ikas reports is
 /// passed over. A row is recorded whatever its status, because the order is ikas's to change at any time: a pending
 /// invoice may yet be delivered, and an order marked invoiced elsewhere may be put back by an undo — which, its closure
@@ -23,15 +23,16 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Closures;
 /// that finds it delivered, and one invoiced elsewhere is never told: nothing was issued from here to answer for.</para>
 /// <para><b>A watermark of its own</b> (<see cref="InvoicingSettings.ClosuresCheckedUntil"/>), moved to the moment the
 /// read began — whatever changes after it is the next look's — and only once everything read was recorded and told. The
-/// first look starts at the shop's oldest such row: no invoice of the shop's is older, so no closure before it matters.
-/// Each look reads <see cref="InvoiceAutoIssueRun.Overlap"/> further back, for ikas's clock and ours to disagree.</para>
+/// first look starts at the tenant's oldest such row: no invoice of the tenant's is older, so no closure before it
+/// matters. Each look reads <see cref="InvoiceAutoIssueRun.Overlap"/> further back, for ikas's clock and ours to
+/// disagree.</para>
 /// <para><b>Nothing it meets stops anything.</b> Credentials missing or revoked, ikas not answering: it says so in the
 /// log and leaves the watermark where it was, so the next turn reads the same stretch again — hours of a server down are
 /// caught up in one look. It never tells the owner (there is nothing for them to do about ikas being slow), and the
 /// issuing after it in the same turn goes on. A connection that does not work it hands back to the run
-/// (<see cref="RunAsync"/>), which stops the shop over it as it does for its own calls; a shop so stopped is not asked
-/// at all: a revoked app asked again only feeds the error rate at which ikas locks it out, and connecting again lifts the
-/// stop. Warnings already due go out all the same — a closure recorded earlier whose invoice
+/// (<see cref="RunAsync"/>), which stops the tenant over it as it does for its own calls; a tenant so stopped is not
+/// asked at all: a revoked app asked again only feeds the error rate at which ikas locks it out, and connecting again
+/// lifts the stop. Warnings already due go out all the same — a closure recorded earlier whose invoice
 /// has since been delivered needs nothing from ikas — so ikas down never holds back what the owner has to hear.</para>
 /// <para><b>Told once for each closure.</b> The mark that the owner was told is saved in the same save as the
 /// notification, so a turn that dies between the two neither loses the warning nor repeats it. A different closure seen
@@ -49,13 +50,13 @@ public sealed class OrderClosureCheck(
 {
     /// <summary>
     /// The order invoices a closure is watched for in <paramref name="mode"/>: an ikas order's, standing in that mode. The
-    /// one definition, for the dispatcher's list of shops and for the look itself.
+    /// one definition, for the dispatcher's list of tenants and for the look itself.
     /// </summary>
     internal static IQueryable<Invoice> Watched(IQueryable<Invoice> invoices, InvoicingMode mode) =>
         invoices.Where(i => i.Channel == MarketplaceChannel.Ikas && i.ExternalOrderId != null).StandingIn(mode);
 
-    /// <summary>The shop's look. <paramref name="settings"/> are as the turn read them, untracked.</summary>
-    /// <returns>What ikas or the shop's credentials answered when the look could not be taken, for the run to weigh.</returns>
+    /// <summary>The tenant's look. <paramref name="settings"/> are as the turn read them, untracked.</summary>
+    /// <returns>What ikas or the tenant's credentials answered when the look could not be taken, for the run to weigh.</returns>
     public async Task<Error?> RunAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
         var look =
@@ -75,10 +76,10 @@ public sealed class OrderClosureCheck(
         return null;
     }
 
-    /// <summary>Reads from ikas what closed since the last look and records it on the shop's watched rows.</summary>
+    /// <summary>Reads from ikas what closed since the last look and records it on the tenant's watched rows.</summary>
     /// <returns>
     /// When the read began — what the watermark moves to — or null when there was nothing to look for; the error when
-    /// ikas or the shop's credentials did not let it read.
+    /// ikas or the tenant's credentials did not let it read.
     /// </returns>
     private async Task<Result<DateTimeOffset?>> LookAsync(
         int tenantId,
@@ -93,7 +94,7 @@ public sealed class OrderClosureCheck(
         var account = await credentials.ReadAsync(tenantId, cancellationToken);
         if (account.IsFailure)
         {
-            logger.LogWarning("Closure check skipped for shop {TenantId}: {Error}", tenantId, account.Error.Code);
+            logger.LogWarning("Closure check skipped for tenant {TenantId}: {Error}", tenantId, account.Error.Code);
             return Result.Failure<DateTimeOffset?>(account.Error);
         }
 
@@ -106,7 +107,7 @@ public sealed class OrderClosureCheck(
         );
         if (changed.IsFailure)
         {
-            logger.LogWarning("Closure check stopped for shop {TenantId}: {Error}", tenantId, changed.Error.Code);
+            logger.LogWarning("Closure check stopped for tenant {TenantId}: {Error}", tenantId, changed.Error.Code);
             return Result.Failure<DateTimeOffset?>(changed.Error);
         }
 
@@ -115,8 +116,8 @@ public sealed class OrderClosureCheck(
     }
 
     /// <summary>
-    /// Where this look reads from: the last look's watermark, or — the first time — the shop's oldest watched row. Null
-    /// when the shop has no watched row: there is nothing a closure could be news to.
+    /// Where this look reads from: the last look's watermark, or — the first time — the tenant's oldest watched row.
+    /// Null when the tenant has no watched row: there is nothing a closure could be news to.
     /// </summary>
     private static async Task<DateTimeOffset?> StartAsync(
         InvoicingSettings settings,
@@ -146,7 +147,7 @@ public sealed class OrderClosureCheck(
         if (closures.Count == 0)
             return;
 
-        // One array parameter however many: a first look reads every order since the shop's oldest invoice, and the
+        // One array parameter however many: a first look reads every order since the tenant's oldest invoice, and the
         // default — a parameter for each id — stops at SQL Server's 2,100.
         var ids = closures.Keys.ToList();
         var rows = await watched
@@ -159,14 +160,14 @@ public sealed class OrderClosureCheck(
     }
 
     /// <summary>
-    /// Tells the owner of every closure of the shop's not told yet whose invoice stands — this look's, and one recorded
-    /// earlier while its invoice was still pending that has since been delivered.
+    /// Tells the owner of every closure of the tenant's not told yet whose invoice stands — this look's, and one
+    /// recorded earlier while its invoice was still pending that has since been delivered.
     /// </summary>
     private async Task WarnAsync(InvoicingMode mode, CancellationToken cancellationToken)
     {
-        // One row for each order, chosen among all the shop's before narrowing: an order invoiced in test and later for
-        // real tells of its real invoice alone, even once that one was told. Then those still in the closure tab and not
-        // told yet — which Invoice.NeedsClosureWarning says of each.
+        // One row for each order, chosen among all the tenant's before narrowing: an order invoiced in test and later
+        // for real tells of its real invoice alone, even once that one was told. Then those still in the closure tab
+        // and not told yet — which Invoice.NeedsClosureWarning says of each.
         var untold = await context
             .Invoices.OnePerSaleIn(mode)
             .InClosureTab()
@@ -177,8 +178,8 @@ public sealed class OrderClosureCheck(
         foreach (var invoice in untold)
         {
             // Marked first: the notifier's save carries the mark with the notification, one transaction for the two.
-            // A shop with no owner account writes no notification and saves nothing; the mark goes with the turn's next
-            // save, or is set again by the next turn — told to no one either way.
+            // A tenant with no owner account writes no notification and saves nothing; the mark goes with the turn's
+            // next save, or is set again by the next turn — told to no one either way.
             invoice.MarkClosureNotified(timeProvider.GetUtcNow());
             await notifier.OrderClosedAsync(invoice, cancellationToken);
         }

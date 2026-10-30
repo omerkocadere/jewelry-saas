@@ -20,7 +20,7 @@ namespace KuyumSmart.Tests.Reports;
 /// grouping that quietly drops the rows it cannot value. This walks the handler end to end and adds the
 /// pieces up by hand on the other side.</para>
 ///
-/// <para>One shop, five pieces, and each one is a case: two valued gold, one valued silver, a watch with
+/// <para>One tenant, five pieces, and each one is a case: two valued gold, one valued silver, a watch with
 /// no metal at all, and a gold card whose işçilik nobody filled in.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
@@ -78,7 +78,7 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext())
         {
             // Each test owns the tables it reads: a product left behind by a neighbour would be stock
-            // this shop never bought. Cleared parent-last, because the container is shared with the
+            // this tenant never bought. Cleared parent-last, because the container is shared with the
             // classes that write fişler and drawers — a sold product is referenced by its fiş line, and a
             // drawer by its branch.
             await db.SaleDocuments.ExecuteDeleteAsync();
@@ -156,7 +156,7 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(ChainHas, report.TotalFineCostSilverGrams);
 
         // The 41,800 g of has gümüş is nowhere in the gold figure — no rate converts one register into
-        // the other, and a dashboard that added them would report silver the shop could not sell as gold.
+        // the other, and a dashboard that added them would report silver the tenant could not sell as gold.
         Assert.Equal(RingHas + BraceletHas, report.TotalFineCostGoldGrams);
     }
 
@@ -171,7 +171,7 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(1, report.TotalIncompleteProducts);
 
         // Its three grams of 14K contribute nothing at all — not 1,755 g at the bare hallmark, and not a
-        // nought dragging an average down. The shop is told there is one card short instead.
+        // nought dragging an average down. The tenant is told there is one card short instead.
         Assert.Equal(RingHas + BraceletHas, report.TotalFineCostGoldGrams);
     }
 
@@ -237,7 +237,7 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
         Assert.NotEqual(5.00m * Karat.Karat14.GetFineness(), today.FineCostGoldGrams);
 
         // The bracelet stood 200 days, so it is on its own day and carries its own has. Every piece the
-        // shop holds is somewhere in this series, and the series adds back to the case.
+        // tenant holds is somewhere in this series, and the series adds back to the case.
         var intake = report.DailyAdded.Sum(d => d.FineCostGoldGrams);
         Assert.Equal(stock.Sum(p => ProductCost.PureGoldOf(p) ?? 0m), intake);
     }

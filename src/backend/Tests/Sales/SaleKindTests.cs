@@ -79,7 +79,7 @@ public class SaleKindTests
     [Fact]
     public void AWatchPaidForInHurda_IsRefused()
     {
-        // The shop would be taking gold against a lira cost, and the document would owe a profit
+        // The tenant would be taking gold against a lira cost, and the document would owe a profit
         // figure in two units at once.
         var kind = Kind(Product(PricingMode.FixedCost), SaleKinds.OfTender(TenderKind.Gold));
 

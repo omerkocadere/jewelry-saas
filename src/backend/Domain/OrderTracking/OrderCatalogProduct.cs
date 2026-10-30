@@ -27,7 +27,7 @@ public sealed record CatalogVariant
 /// <summary>A product of the web shop as the panel knows it — what an order picks from, with its picture.</summary>
 /// <remarks>
 /// <para><b>Two owners.</b> Name, picture, variants and the personalization prompt are the web shop's, refreshed by the
-/// catalogue sync (<see cref="TakeChannel"/>). Kind, groups and stock-or-drawing are the shop's: how its staff
+/// catalogue sync (<see cref="TakeChannel"/>). Kind, groups and stock-or-drawing are the tenant's: how its staff
 /// look a piece up and whether it is made for the order — the sync never touches them.</para>
 /// <para><b>Never deleted.</b> A product gone from the web shop is <see cref="IsActive"/> false: old orders still point at
 /// it, and new ones cannot pick it.</para>
@@ -95,7 +95,7 @@ public sealed class OrderCatalogProduct : BaseAuditableEntity<int>, ITenantEntit
     /// <summary>Gone from the web shop: kept for the orders that point at it, closed to new ones.</summary>
     public void Retire() => IsActive = false;
 
-    /// <summary>The shop's own classification of the product.</summary>
+    /// <summary>The tenant's own classification of the product.</summary>
     public void Classify(int? kindId, IReadOnlyCollection<int> groupIds, CatalogFulfilment? fulfilment)
     {
         KindId = kindId;

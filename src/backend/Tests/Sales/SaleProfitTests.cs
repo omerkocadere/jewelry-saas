@@ -13,7 +13,7 @@ namespace KuyumSmart.Tests.Sales;
 /// İşlem kârı: the has of everything that came in, less the has of everything that went out.
 /// </summary>
 /// <remarks>
-/// <para>Every figure here is one the shop owner supplied, on the shop's own board — has altın
+/// <para>Every figure here is one the owner supplied, on the tenant's own board — has altın
 /// <b>7.000 ₺</b>, 14 ayar counted at <b>570</b> milyem, a çeyrek at <b>1,605</b> has (bought at
 /// 1,585, sold at 1,625), has gümüş <b>60 ₺</b>, and a euro at <b>45 ₺</b>. They are written out rather
 /// than computed in the test because a jeweler checks them by hand, and because a profit is a
@@ -31,7 +31,7 @@ public class SaleProfitTests
 
     private static readonly SaleDocumentContext Counter = new(ReadAt, SellerId: 1, SellerFullName: "Muhammet");
 
-    /// <summary>The shop's board, as the Valuer would hand it over.</summary>
+    /// <summary>The tenant's board, as the Valuer would hand it over.</summary>
     private static ValuationBoard Board(bool goldInTry = true) =>
         new()
         {
@@ -189,7 +189,7 @@ public class SaleProfitTests
     [InlineData(9_000, 7_000)]
     public void Example1_TheAgreedPriceNeverEntersTheProfit(int ringPrice, int scrapAgreed)
     {
-        // Whatever the ring was sold for, the shop received 1,768 has of stuff for a 1,714 ring.
+        // Whatever the ring was sold for, the tenant received 1,768 has of stuff for a 1,714 ring.
         var gold = Gold();
 
         var document = Close(
@@ -223,7 +223,7 @@ public class SaleProfitTests
     [Fact]
     public void AStoreBorneCard_LowersTheProfitByWhatNeverArrived()
     {
-        // ₺2.000 on a card at 2,5% the shop bears: ₺1.950 lands, 0,279 has — not 0,286. The shop
+        // ₺2.000 on a card at 2,5% the tenant bears: ₺1.950 lands, 0,279 has — not 0,286. The tenant
         // absorbs the ₺50 rather than chasing the customer for it, so the fiş closes at what landed.
         var gold = Gold();
         var card = Cash(2_000m, gold, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Store));
@@ -240,7 +240,7 @@ public class SaleProfitTests
     public void AStoreBorneCut_LeftOnTheCustomersAccount_ComesBackAsAReceivable()
     {
         // The same card with the ring left at ₺12.000: the ₺50 the bank kept stays open on the
-        // customer's account, and a receivable is has arriving — so the shop is made whole again.
+        // customer's account, and a receivable is has arriving — so the tenant is made whole again.
         var gold = Gold();
         var card = Cash(2_000m, gold, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Store));
 
@@ -452,7 +452,7 @@ public class SaleProfitTests
     public void AFixedCostFis_GivingChangeBack_EarnsWhatThePieceEarned()
     {
         // ₺10.000 handed over for a ₺9.000 watch, ₺1.000 counted back: the change settles the sale
-        // and is not a line the shop earned on.
+        // and is not a line the tenant earned on.
         var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, TryIntoEuro);
 
         var document = Close(
@@ -673,7 +673,7 @@ public class SaleProfitTests
     [Fact]
     public void APaidUpFis_IsJudgedOnWhatLands_NotOnWhatWasTyped()
     {
-        // ₺1.000 typed on a 2,5% card the shop bears lands ₺975 — exactly the bracelet's agreed price,
+        // ₺1.000 typed on a 2,5% card the tenant bears lands ₺975 — exactly the bracelet's agreed price,
         // so this fiş settles and the stale gram toggle is ignored like any other.
         var card = new SaleTenderInput(
             TenderKind.CreditCard,

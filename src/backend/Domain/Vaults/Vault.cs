@@ -5,11 +5,11 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
-/// A place the shop keeps value — a drawer at a counter, or an account at a bank.
+/// A place the tenant keeps value — a drawer at a counter, or an account at a bank.
 /// </summary>
 /// <remarks>
 /// <para>Barcoded stock is a <c>Product</c> and stays with its <see cref="Store"/>; it never appears
-/// here. That split is what keeps the existing transfer and inventory flows untouched: a shop can run
+/// here. That split is what keeps the existing transfer and inventory flows untouched: a tenant can run
 /// seven drawers inside one store without any of them becoming a location a product can be in.</para>
 ///
 /// <para><b>Who may use a drawer is a row, with one exception the store itself owns.</b> A user
@@ -21,10 +21,10 @@ namespace KuyumSmart.Domain.Vaults;
 /// does not narrow to a store, and narrows to a drawer even less.</para>
 ///
 /// <para><b>A bank account is one of these rather than a lookup beside them.</b> It was a lookup —
-/// a name a card tender pointed at, with no balance and no movements — on the reasoning that the shop
+/// a name a card tender pointed at, with no balance and no movements — on the reasoning that the tenant
 /// already has its balance at the bank and a second copy would drift. What that left out is that half
-/// a jeweler's turnover arrives by card: while it reached no movement, half the shop's lira existed as
-/// fiş rows and nowhere else, and no screen could say what the shop holds. As a vault an account has
+/// a jeweler's turnover arrives by card: while it reached no movement, half the tenant's lira existed as
+/// fiş rows and nowhere else, and no screen could say what the tenant holds. As a vault an account has
 /// a balance, a history and a has value like any drawer. The drift the old note feared is real and is
 /// answered the way a drawer answers it: by counting — <c>VaultCount</c> against a statement.</para>
 ///
@@ -58,18 +58,18 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     /// <remarks>
     /// Set when the account is opened and never afterwards. Changing it under a balance would leave
-    /// lira booked as dollars with nothing to reconcile against; a shop with a second currency opens a
+    /// lira booked as dollars with nothing to reconcile against; a tenant with a second currency opens a
     /// second account, which is what it has at the bank anyway.
     /// </remarks>
     public SettlementUnit? Currency { get; private set; }
 
-    /// <summary>The account number, as the shop would read it out. <c>null</c> for a drawer.</summary>
+    /// <summary>The account number, as the tenant would read it out. <c>null</c> for a drawer.</summary>
     public string? Iban { get; private set; }
 
-    /// <summary>What the shop calls it — "Kasa 2", "Garanti ticari".</summary>
+    /// <summary>What the tenant calls it — "Kasa 2", "Garanti ticari".</summary>
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The shop's own short label — "A", "Vitrin", "Kasa 2". Not unique; a name is.</summary>
+    /// <summary>The tenant's own short label — "A", "Vitrin", "Kasa 2". Not unique; a name is.</summary>
     public string? Code { get; set; }
 
     public string? Description { get; set; }

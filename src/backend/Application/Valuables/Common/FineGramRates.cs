@@ -18,9 +18,9 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// around an outage must not be able to write over a live quote: the document's profit is computed from
 /// that number.</para>
 ///
-/// <para><b>The shop's own has fiyatı is not here, and no fiş is valued at it.</b> It is not a reading
-/// of the market but shop policy — what the owner says their stock is worth today — so it is read by
-/// <see cref="TenantRateSheet"/> with the shop's other figures and laid over this by
+/// <para><b>The tenant's own has fiyatı is not here, and no fiş is valued at it.</b> It is not a reading
+/// of the market but tenant policy — what the owner says their stock is worth today — so it is read by
+/// <see cref="TenantRateSheet"/> with the tenant's other figures and laid over this by
 /// <see cref="Valuer.HoldingsBoardAsync"/>, for the Kasa card and Varlıklarım alone. A fiş reads this
 /// class and nothing over it (<see cref="Valuer.DocumentBoardAsync"/>).</para>
 ///
@@ -49,7 +49,7 @@ internal sealed class FineGramRates(IExchangeRateService exchangeRates)
     ///
     /// <para><b>Gold only, and there is no silver counterpart on purpose.</b> The counter has no field
     /// for a has gümüş rate, so in the feed's silence a silver fiş reports no profit and a debt carried
-    /// in has gümüş is refused — the shop's own has fiyatı counts its stock and rescues neither.</para>
+    /// in has gümüş is refused — the tenant's own has fiyatı counts its stock and rescues neither.</para>
     ///
     /// <para><b>A declaration after the first read of that pair is a bug, not a late edit.</b> The
     /// figure has already valued whatever was worked out with it, and accepting the declaration would

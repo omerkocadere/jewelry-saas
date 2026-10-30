@@ -50,9 +50,9 @@ internal static class UserNameExtensions
     /// first, then resolve names against <c>Users</c> alone.
     /// </para>
     /// <para>
-    /// <b>Among the people the scope reads</b> (<see cref="Among"/>): a shop's own, leavers included —
-    /// soft delete does not clear <c>TenantId</c>, so a shop sees its own leavers and nobody else's —
-    /// and every shop's in the platform scope, whose screens list every shop's rows and name the
+    /// <b>Among the people the scope reads</b> (<see cref="Among"/>): a tenant's own, leavers included —
+    /// soft delete does not clear <c>TenantId</c>, so a tenant sees its own leavers and nobody else's —
+    /// and every tenant's in the platform scope, whose screens list every tenant's rows and name the
     /// people on them.
     /// </para>
     /// </remarks>
@@ -67,8 +67,8 @@ internal static class UserNameExtensions
         if (ids.Count == 0)
             return UserNameLookup.Empty;
 
-        // Among every shop's people in the platform scope, the shop's own otherwise. The ids come off rows the caller
-        // already read, so the lookup never reaches wider than those rows did.
+        // Among every tenant's people in the platform scope, the tenant's own otherwise. The ids come off rows the
+        // caller already read, so the lookup never reaches wider than those rows did.
         var rows = await users
             .WithinScope()
             .WithDeleted()

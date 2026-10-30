@@ -10,11 +10,11 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// <para>Two screens set assignments — creating a drawer and editing its staff — and this table
 /// <b>is</b> the authorization rule for every drawer operation (see <see cref="VaultAccess"/>). A
 /// second copy would be the one that forgot to check the users belong to the tenant, which hands a
-/// drawer to somebody in another shop.</para>
+/// drawer to somebody in another tenant.</para>
 ///
 /// <para><b>Whose staff is the tenant filter's answer.</b> Both callers are <c>ITenantScoped</c>, so the
-/// data scope names the caller's shop, and the accounts read through it are that shop's alone: another
-/// shop's member and a platform account (<c>TenantId IS NULL</c>) are both outside it, and are refused
+/// data scope names the caller's tenant, and the accounts read through it are that tenant's alone: another
+/// tenant's member and a platform account (<c>TenantId IS NULL</c>) are both outside it, and are refused
 /// as not found.</para>
 ///
 /// <para><c>null</c> means "leave the assignments alone"; an empty list means "remove them all". The

@@ -27,7 +27,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// cancellation must move the stored balances back by exactly what the fiş moved them, inside the
 /// fiş's own transaction.</para>
 ///
-/// <para>The fiş: the shop buys two lots of 22-ayar hurda, 2,60 g for ₺10.000 and 1,30 g for ₺5.000,
+/// <para>The fiş: the tenant buys two lots of 22-ayar hurda, 2,60 g for ₺10.000 and 1,30 g for ₺5.000,
 /// and pays ₺15.000 out of Kasa, which opened the day with ₺20.000.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]

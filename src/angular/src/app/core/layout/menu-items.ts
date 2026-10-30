@@ -59,7 +59,7 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
  * What the plan does to each row. A row without a module of its own takes its group's.
  *
  * With `showLocked` — the plan holds the counter, `Core`, which is everything — each leaf the plan
- * lacks the module of is locked and kept, so the shop sees what it could add. Without it, a plan that
+ * lacks the module of is locked and kept, so the tenant sees what it could add. Without it, a plan that
  * is only one of the smaller modules sees its own rows and nothing else: a locked row it can never
  * open is dropped, not drawn.
  *
@@ -69,7 +69,7 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
  * with no row at all is dropped.
  *
  * With `alone` — the plan is one smaller module and nothing else — a module's heading gives way to its
- * rows: the menu is that module, so a heading over them names what the shop already knows and costs a
+ * rows: the menu is that module, so a heading over them names what the tenant already knows and costs a
  * tap to open. Two modules without the counter keep their headings — there the heading is what tells
  * them apart — and Yönetim, the account screens' heading rather than a module's, stays.
  */
@@ -137,7 +137,7 @@ export function getMenuItems(
   // Every row below is the counter's — `Core` — unless it says otherwise: the account screens under
   // Yönetim (users, subscription, invoicing settings), which every plan keeps, the online orders, and the platform.
   // The stores are the counter's: a branch holds stock and a kasa, so the row is locked on the online orders' plan.
-  // A plan with the counter draws the rows of the module it lacks, locked: the shop sees what the other plan
+  // A plan with the counter draws the rows of the module it lacks, locked: the tenant sees what the other plan
   // adds. A plan without the counter draws only its own rows.
   const showLocked = session.canUseModule('Core');
 
@@ -155,7 +155,7 @@ export function getMenuItems(
 
   // The day's prices, in a section of their own under the counter rather than among the products: a
   // screen to look at, not a step of the sale. Every role reaches it — the live board is what the
-  // shop's TVs show the street, so nothing on it is withheld from a seller.
+  // tenant's TVs show the street, so nothing on it is withheld from a seller.
   const livePrices: NavRow = {
     id: 'live-prices',
     label: t('nav.livePrices'),
@@ -164,9 +164,9 @@ export function getMenuItems(
     routerLink: '/live-prices',
   };
 
-  // The online orders, under the prices: a second till the shop works from the same phone. Every
+  // The online orders, under the prices: a second till the tenant works from the same phone. Every
   // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
-  // that is decided on the page. Not a platform admin's: they have no shop to connect.
+  // that is decided on the page. Not a platform admin's: they have no tenant to connect.
   const marketplace: NavRow[] = session.hasTenantRole()
     ? [
         {
@@ -313,8 +313,8 @@ export function getMenuItems(
       description: t('nav.desc.pos'),
       routerLink: '/pos',
     },
-    // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
-    // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
+    // The owner's list of what the tenant invoiced: its endpoint is the owner's alone — a stock officer
+    // issues an invoice from the fiş and reads nothing across the whole tenant — so the row is too.
     ...rowsIf(session.isTenantAdmin(), [
       {
         id: 'invoices',
@@ -348,10 +348,10 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
-    // Goods bought by weight from a workshop or a wholesaler, under the fişler: what the shop sold,
+    // Goods bought by weight from a workshop or a wholesaler, under the fişler: what the tenant sold,
     // then what it bought. Reached far less often than the rows above it, so it no longer heads a
     // block. TenantAdmin and StockOfficer only, and for a reason of its own: a purchase says what the
-    // shop paid, which is withheld from the counter everywhere else.
+    // tenant paid, which is withheld from the counter everywhere else.
     ...rowsIf(session.canManageStore(), [
       {
         id: 'stock-purchases',
@@ -488,7 +488,7 @@ export function getMenuItems(
 
   // The owner's review of customer cards the screening held, a row of its own above Yönetim: it is something to
   // answer while a customer waits at the counter, not a setting. One screen, so a row and not a group — a heading
-  // to open for a single screen is a tap that buys nothing. Owner only, like the route and the endpoints. Not for a shop
+  // to open for a single screen is a tap that buys nothing. Owner only, like the route and the endpoints. Not for a tenant
   // the platform turned MASAK off for: nothing is screened there, and a review left open from before holds no card — it
   // waits, untouched, for MASAK to be turned back on.
   if (session.isTenantAdmin() && session.complianceEnabled()) {
@@ -502,7 +502,7 @@ export function getMenuItems(
   }
 
   // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only. Right
-  // above Yönetim, the last block: a tool the shop opens now and then, not a step of the sale.
+  // above Yönetim, the last block: a tool the tenant opens now and then, not a step of the sale.
   if (session.canManageStore()) {
     items.push({
       id: 'ai-studio',
@@ -554,7 +554,7 @@ export function getMenuItems(
           description: t('nav.desc.priceScreens'),
           routerLink: '/admin/price-screens',
         },
-        // How the shop invoices — a counter's fiş and an online order alike, so on every plan.
+        // How the tenant invoices — a counter's fiş and an online order alike, so on every plan.
         {
           id: 'admin-invoicing',
           label: t('nav.invoicingSettings'),

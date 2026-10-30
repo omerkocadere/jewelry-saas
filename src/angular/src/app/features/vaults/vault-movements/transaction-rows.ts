@@ -92,7 +92,7 @@ export interface TransactionRow {
   /** The "Hareket No" — the fiş number, or a letter and an id. */
   readonly number: string;
   readonly link: TransactionLink | null;
-  /** What kind of transaction it is, in the shop's words — "Altın fişi", "Transfer", "Masraf". */
+  /** What kind of transaction it is, in the tenant's words — "Altın fişi", "Transfer", "Masraf". */
   readonly kindLabel: string;
   readonly occurredAt: string;
   /**

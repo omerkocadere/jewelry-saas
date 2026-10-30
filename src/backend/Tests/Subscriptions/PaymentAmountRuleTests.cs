@@ -6,8 +6,8 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.Subscriptions;
 
 /// <summary>
-/// Every shop is on a price of its own, so what a period costs is said by the platform's admin as the period is
-/// opened — nothing computes it. A shop that pays nothing is a period at 0, which has to be said too: an amount
+/// Every tenant is on a price of its own, so what a period costs is said by the platform's admin as the period is
+/// opened — nothing computes it. A tenant that pays nothing is a period at 0, which has to be said too: an amount
 /// left out is not a free period.
 /// </summary>
 public class PaymentAmountRuleTests

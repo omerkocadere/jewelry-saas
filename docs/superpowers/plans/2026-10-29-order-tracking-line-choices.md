@@ -4,11 +4,11 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A piece's choices (figure, chain, size, plating, stone, design, unmapped ikas options) become rows of a new
-tenant-keyed table, so the order list filters by chain type, size and figure per shop on an index, and no value is
+tenant-keyed table, so the order list filters by chain type, size and figure per tenant on an index, and no value is
 ever stored joined.
 
 **Architecture:** `TrackedOrderLineChoice` (child of `TrackedOrderLine`, cascade) replaces six text columns and two
-JSON lists. `TrackedOrderLines` gains `TenantId`; composite FKs `(TenantId, …)` make a wrong shop number a database
+JSON lists. `TrackedOrderLines` gains `TenantId`; composite FKs `(TenantId, …)` make a wrong tenant number a database
 error. One migration converts the stored values with a count guard before it drops anything.
 
 **Tech Stack:** .NET 10 / C# 14, EF Core 10 (SQL Server 2022, compatibility 160 — no `json` type), MediatR,
@@ -34,16 +34,16 @@ not repeat its reasons.
 - No compatibility shims for the old contract (`figures`, `chainType` … on the DTO/request): nothing outside this
   branch uses them.
 - New backend message keys go into all three `AppTranslations.{tr,en,de}.json`.
-- Comments and doc comments read like the surrounding code: plain sentences about the shop, no "·" separators.
+- Comments and doc comments read like the surrounding code: plain sentences about the tenant, no "·" separators.
 
 ## Review Focus
 
-1. **The sync saves a new web order with no shop session** — every piece and choice row must carry the order's
-   `TenantId`. Pinned in Task 2 (`ASyncMadeOrder_CarriesItsShopToEveryRow`).
+1. **The sync saves a new web order with no tenant session** — every piece and choice row must carry the order's
+   `TenantId`. Pinned in Task 2 (`ASyncMadeOrder_CarriesItsTenantToEveryRow`).
 2. **The sync re-reads an unchanged order** — nothing written, no `order-changed`. Pinned in Task 3
    (`AnUnchangedReRead_WritesNothing`).
 3. **A "Güncellendi" web order edited in the form** keeps its unmapped ikas options and a choice whose value the web
-   shop no longer sells. Pinned in Task 3 (`AnEdit_KeepsTheHeldIgnoredOptions_AndARetiredValue`).
+   tenant no longer sells. Pinned in Task 3 (`AnEdit_KeepsTheHeldIgnoredOptions_AndARetiredValue`).
 4. **A filter value from the address with other spacing or case** (`?size=60%20%20cm`, `?figure=kalp`) finds the same
    pieces. Pinned in Task 4 (`AFilterValue_IsMatchedWhateverItsSpacingAndCase`).
 5. **A joined text with more parts than the product has options** (3 parts, 2 options) is converted without losing a
@@ -168,11 +168,11 @@ Same command as Step 3. Expected: PASS. (The rest of the solution does not compi
 
 - [ ] **Step 2: Write the failing tenancy tests** (`LineChoiceTenancyTests`, `[RequiresDockerFact]`, `SqlServerFixture`)
 
-- `ASyncMadeOrder_CarriesItsShopToEveryRow`: with a SuperAdmin context (`FakeCurrentUser.SuperAdmin()`, as the sync
-  job), `TrackedOrder.Import(...)` of a piece with two choices, `row.TenantId = shop`, `Add`, `SaveChanges`; read back
-  with `IgnoreQueryFilters()` → the order's, the piece's and both choices' `TenantId` equal `shop`.
-- `ATypedOrder_CarriesItsShopToEveryRow`: the same through a shop user's context with `TenantId` left 0.
-- `ARowOfAnotherShop_IsRefusedByTheDatabase`: raw `INSERT INTO TrackedOrderLineChoices` with a `TenantId` other than
+- `ASyncMadeOrder_CarriesItsTenantToEveryRow`: with a SuperAdmin context (`FakeCurrentUser.SuperAdmin()`, as the sync
+  job), `TrackedOrder.Import(...)` of a piece with two choices, `row.TenantId = tenant`, `Add`, `SaveChanges`; read back
+  with `IgnoreQueryFilters()` → the order's, the piece's and both choices' `TenantId` equal `tenant`.
+- `ATypedOrder_CarriesItsTenantToEveryRow`: the same through a tenant user's context with `TenantId` left 0.
+- `ARowOfAnotherTenant_IsRefusedByTheDatabase`: raw `INSERT INTO TrackedOrderLineChoices` with a `TenantId` other than
   its piece's → `SqlException` (FK violation).
 
 - [ ] **Step 3: Write the failing migration data tests** (`LineChoicesMigrationTests`, temp tables of the old shape,
@@ -378,7 +378,7 @@ Same filter → PASS, 0 skipped.
   Plating slot (`defaultPlating`); the existing-products effect re-lays held choices with `choiceSlots`;
   `order()` maps slots to `{ field, option, value }`; `uncataloguedValues` reads slot values.
 - `order-entry.html`: one `p-select` per slot (`[formField]="line.choices[c].value"`), its options the slot option's
-  values, or the shop's plating list for the Plating `null` slot; label = the column's
+  values, or the tenant's plating list for the Plating `null` slot; label = the column's
   `orderTracking.lineField.*` when the column has one slot, else the option's name; an `<app-field-error>` per slot.
 - `web-edit.ts`: compare choices sorted by field, option, value.
 - `order-list.ts` `attributesOf`: values of Figure, Size, ChainType, Plating, StoneStyle in that column order.
@@ -399,23 +399,23 @@ it writes `wwwroot` under the user's running backend).
 
 - [ ] **Step 1: Fill a throwaway database** — a Docker SQL Server 2022 container on a spare port, the migrations
   applied by the alt build started against it (`ConnectionStrings__TestConnection` env var), then a script inserting
-  10 shops × 10,000 orders × ~1.1 pieces × ~3 choices with realistic values (sizes 40–70 cm, ring sizes, two chain
+  10 tenants × 10,000 orders × ~1.1 pieces × ~3 choices with realistic values (sizes 40–70 cm, ring sizes, two chain
   types, 25 figures).
 
 - [ ] **Step 2: Read the plans** — `SET STATISTICS IO ON; SET STATISTICS PROFILE ON;` for: the list's count + first
-  page with `Size = '60 cm'` for one shop, the same with `Figure`, and the duplicate rule's query
+  page with `Size = '60 cm'` for one tenant, the same with `Figure`, and the duplicate rule's query
   (`OrderDuplicates.FlaggedIdsAsync`'s SQL, taken from the EF log). Record the logical reads with the tenant predicate
   as EF writes it (`@p = 1 OR TenantId = @t`) and as #261 would (`TenantId = @t`).
 
 Expected: the choice filter seeks `IX_TrackedOrderLineChoices_Field_Value_TenantId` in both forms (reads proportional
-to all shops' matches before #261, to one shop's after). If the duplicate rule regressed against
+to all tenants' matches before #261, to one tenant's after). If the duplicate rule regressed against
 `IX_TrackedOrderLines_TrackedOrderId`, keep that index; if the composite FK's index serves it equally with
 `ProductName` included, fold them (migration `LineIndexes`).
 
 - [ ] **Step 3: Update `ORDER-TRACKING.md`** — replace the figure-per-type paragraph (under "How the parts fit") with
   the choice-row rule; the piece-filter paragraph's "no index on purpose" sentence with the index and the recorded
   reads; the trap "a field it has none for takes nothing" stays; add: a mapping change moves every stored choice of
-  that option (`SetVariantMappingCommand`); the shop number on pieces and choices is enforced by composite keys.
+  that option (`SetVariantMappingCommand`); the tenant number on pieces and choices is enforced by composite keys.
   Remove the Docker container.
 
 ---

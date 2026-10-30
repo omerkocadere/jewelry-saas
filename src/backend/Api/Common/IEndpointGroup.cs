@@ -18,7 +18,7 @@ public interface IEndpointGroup
     static virtual string? RoutePrefix => null;
 
     /// <summary>
-    /// The plan module this group belongs to — every endpoint in it refuses a shop whose plan lacks it
+    /// The plan module this group belongs to — every endpoint in it refuses a tenant whose plan lacks it
     /// (<see cref="ModuleGateEndpointFilter"/>). Defaults to <see cref="TenantModules.Core"/>, the counter, so a new
     /// group is closed to an online-orders-only plan until someone decides otherwise. Override with
     /// <see cref="TenantModules.None"/> for what every plan needs: the account, the subscription, the platform.

@@ -23,11 +23,11 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder.Ignore(l => l.LineTotal);
 
         // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule matches
-        // them by (OrderDuplicates.Pairs): every join to the pieces names the shop as well as the order, so an index on
-        // the order alone is never the one read, and without the name the rule looked up every piece's row for it.
+        // them by (OrderDuplicates.Pairs): every join to the pieces names the tenant as well as the order, so an index
+        // on the order alone is never the one read, and without the name the rule looked up every piece's row for it.
         builder.HasIndex(l => new { l.TenantId, l.TrackedOrderId }).IncludeProperties(l => l.ProductName);
 
-        // A choice carries its piece's shop, held to it by the pair as the piece is to its order.
+        // A choice carries its piece's tenant, held to it by the pair as the piece is to its order.
         builder.HasAlternateKey(l => new { l.TenantId, l.Id });
         builder
             .HasMany(l => l.Choices)

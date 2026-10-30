@@ -57,14 +57,14 @@ public class ProductDto : ProductBaseDto
     /// The fiş this piece went out on, or <c>null</c> when it was sold loose.
     /// </summary>
     /// <remarks>
-    /// <para><b>Custody, and everyone in the shop may know it</b>, because a document number cannot be
+    /// <para><b>Custody, and everyone in the tenant may know it</b>, because a document number cannot be
     /// turned back into a cost. The seller who may press "Müsait Yap" is precisely the one who has to
     /// be told that this piece is not handed back that way — the fiş is. What the piece earned is not
     /// here at all: a fiş's profit belongs to the whole document, not to one piece on it. Filled by the
     /// detail and scan queries alike, through <c>ProductSaleLookup.FillSaleAsync</c>.</para>
     ///
     /// <para><b>Tenant, not rank.</b> A stranger scanning the piece is told nothing: the document
-    /// belongs to somebody else's shop.</para>
+    /// belongs to somebody else's tenant.</para>
     /// </remarks>
     public SaleDocumentRefDto? SoldOnDocument { get; set; }
 

@@ -60,7 +60,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
 
     private static FineTotalDto SilverHas(decimal? amount) => new(SettlementUnit.PureSilverGram, amount);
 
-    private sealed record Shop(
+    private sealed record Seeded(
         int StoreId,
         int VaultId,
         Product Ring,
@@ -82,7 +82,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         );
 
     private static SaleDocument Close(
-        Shop shop,
+        Seeded tenant,
         string no,
         DateOnly day,
         SaleKind kind,
@@ -92,8 +92,8 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
     {
         var fis = SaleDocument.Complete(
             no,
-            shop.StoreId,
-            shop.VaultId,
+            tenant.StoreId,
+            tenant.VaultId,
             counterpartyId: null,
             DisplayCurrency.TRY,
             kind,
@@ -113,7 +113,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         return fis;
     }
 
-    /// <summary>Seeds the shop and both days, and returns the seller assigned to its drawer.</summary>
+    /// <summary>Seeds the tenant and both days, and returns the seller assigned to its drawer.</summary>
     private async Task<FakeCurrentUser> SeedAsync()
     {
         await using var db = fixture.CreateContext();
@@ -167,33 +167,33 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         db.Products.AddRange(ring, unvalued, bracelet, watch);
         await db.SaveChangesAsync();
 
-        var shop = new Shop(store.Id, vault.Id, ring, unvalued, bracelet, watch);
+        var tenant = new Seeded(store.Id, vault.Id, ring, unvalued, bracelet, watch);
 
         db.SaleDocuments.AddRange(
             Close(
-                shop,
+                tenant,
                 "2026-00001",
                 Monday,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(shop.Ring, 12_000m, 1.170m, 1.714m)],
+                [SaleDocumentItem.ForProduct(tenant.Ring, 12_000m, 1.170m, 1.714m)],
                 [HurdaIn(10_000m), LiraIn(2_000m, GoldFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00002",
                 Monday,
                 SaleKind.Silver,
-                [SaleDocumentItem.ForProduct(shop.Bracelet, 3_000m, 0m, 45.000m)],
+                [SaleDocumentItem.ForProduct(tenant.Bracelet, 3_000m, 0m, 45.000m)],
                 [LiraIn(3_000m, SilverFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00003",
                 Monday,
                 SaleKind.FixedCost,
                 [
                     SaleDocumentItem.ForFixedCostProduct(
-                        shop.Watch,
+                        tenant.Watch,
                         9_000m,
                         DisplayCurrency.TRY,
                         new Dictionary<DisplayCurrency, decimal?>()
@@ -202,15 +202,15 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
                 [LiraIn(9_000m, FixedCostFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00004",
                 Tuesday,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(shop.Unvalued, 5_000m, 0m, null)],
+                [SaleDocumentItem.ForProduct(tenant.Unvalued, 5_000m, 0m, null)],
                 [LiraIn(5_000m, GoldFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00005",
                 Tuesday,
                 SaleKind.Gold,
@@ -266,12 +266,12 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         var store = await SummaryAsync(Monday, new FakeCurrentUser(), storeId);
         var elsewhere = await SummaryAsync(Monday, new FakeCurrentUser(), storeId + 1_000_000);
 
-        // The shop has one store, so its day is the shop's day — every figure, not only the count.
+        // The tenant has one store, so its day is the tenant's day — every figure, not only the count.
         Assert.Equal(3, store.DocumentCount);
         Assert.Equal(whole.Money.Received.Amount, store.Money.Received.Amount);
         Assert.Equal(whole.Goods.Sold.Amount, store.Goods.Sold.Amount);
 
-        // And a store that rang up nothing reads nothing, rather than the shop's total.
+        // And a store that rang up nothing reads nothing, rather than the tenant's total.
         Assert.Equal(0, elsewhere.DocumentCount);
         Assert.Equal(0m, elsewhere.Money.Received.Amount);
         Assert.Empty(elsewhere.Goods.Sold.Rows);

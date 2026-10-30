@@ -28,9 +28,9 @@ const SEARCH_DEBOUNCE_MS = 400;
 
 /**
  * The platform's copy of MASAK's freeze list, for the KuyumSmart team: whether it is being kept current, what each
- * version held, and a search over it — the first thing to reach for when a shop asks "why was this customer held".
+ * version held, and a search over it — the first thing to reach for when a tenant asks "why was this customer held".
  *
- * <p>SuperAdmin only. Search names are the list's own and are read here; they never reach a shop.</p>
+ * <p>SuperAdmin only. Search names are the list's own and are read here; they never reach a tenant.</p>
  */
 @Component({
   selector: 'app-freeze-list-page',

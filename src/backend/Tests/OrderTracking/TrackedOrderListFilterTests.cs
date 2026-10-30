@@ -22,7 +22,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 21, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Shop(
+    private sealed record Seeded(
         FakeCurrentUser User,
         int Kolye,
         int Bileklik,
@@ -70,9 +70,9 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             )
             .Value;
 
-    private async Task<Shop> ShopAsync()
+    private async Task<Seeded> TenantAsync()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         await using var db = fixture.CreateContext(user);
 
         var kolye = OrderProductKind.Create("Kolye", 1);
@@ -105,7 +105,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         );
         await db.SaveChangesAsync();
 
-        return new Shop(
+        return new Seeded(
             user,
             kolye.Id,
             bileklik.Id,
@@ -118,9 +118,9 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         );
     }
 
-    private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(Shop shop, GetTrackedOrdersQuery query)
+    private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(Seeded tenant, GetTrackedOrdersQuery query)
     {
-        await using var read = fixture.CreateContext(shop.User);
+        await using var read = fixture.CreateContext(tenant.User);
         var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
             query,
             CancellationToken.None
@@ -130,26 +130,26 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>The numbers of the orders found, in order: "1,2" — "" for none.</summary>
-    private async Task<string> NumbersAsync(Shop shop, GetTrackedOrdersQuery query) =>
-        string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number).Order());
+    private async Task<string> NumbersAsync(Seeded tenant, GetTrackedOrdersQuery query) =>
+        string.Join(',', (await ListAsync(tenant, query)).Select(o => o.Number).Order());
 
     /// <summary>
-    /// A row is a piece: the order still lists every piece, and the ones the filter chose are marked, so the shop sees
-    /// what brought the order and what else is on it.
+    /// A row is a piece: the order still lists every piece, and the ones the filter chose are marked, so the tenant
+    /// sees what brought the order and what else is on it.
     /// </summary>
     [RequiresDockerFact]
     public async Task AMatchedPiece_IsMarked_AndTheOthersAreStillListed()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        var emel = (await ListAsync(shop, new GetTrackedOrdersQuery { ProductKindId = shop.Bileklik })).Single(o =>
+        var emel = (await ListAsync(tenant, new GetTrackedOrdersQuery { ProductKindId = tenant.Bileklik })).Single(o =>
             o.Number == 1
         );
         Assert.Equal(2, emel.Lines.Count);
         Assert.True(emel.Lines.Single(l => l.ProductName.StartsWith("Harfli Bileklik")).IsMatch);
         Assert.False(emel.Lines.Single(l => l.ProductName.StartsWith("Harfli Tasma")).IsMatch);
 
-        var unfiltered = await ListAsync(shop, new GetTrackedOrdersQuery());
+        var unfiltered = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.All(unfiltered.SelectMany(o => o.Lines), l => Assert.False(l.IsMatch));
     }
 
@@ -160,27 +160,27 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASearchAlone_MarksOnlyThePieceHoldingTheLetters()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        var berfin = (await ListAsync(shop, new GetTrackedOrdersQuery { SearchTerm = "mpabhs" })).Single();
+        var berfin = (await ListAsync(tenant, new GetTrackedOrdersQuery { SearchTerm = "mpabhs" })).Single();
         Assert.True(berfin.Lines.Single(l => l.ProductName.StartsWith("Harfli Bileklik")).IsMatch);
         Assert.False(berfin.Lines.Single(l => l.ProductName.StartsWith("Aile Kolyesi")).IsMatch);
 
-        var byName = (await ListAsync(shop, new GetTrackedOrdersQuery { SearchTerm = "Berfin" })).Single();
+        var byName = (await ListAsync(tenant, new GetTrackedOrdersQuery { SearchTerm = "Berfin" })).Single();
         Assert.All(byName.Lines, l => Assert.False(l.IsMatch));
     }
 
     /// <summary>
-    /// A day is the shop's: an order placed at 00:00 in Istanbul (21:00 UTC the evening before) is that morning's order,
+    /// A day is the tenant's: an order placed at 00:00 in Istanbul (21:00 UTC the evening before) is that morning's order,
     /// and one placed at 23:00 the evening before is not.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheOrderDay_IsTheShopsDay()
+    public async Task TheOrderDay_IsTheTenantsDay()
     {
-        var shop = await ShopAsync();
-        await using (var db = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant.User))
         {
-            var product = await db.OrderCatalogProducts.FirstAsync(p => p.Id == shop.Bracelet);
+            var product = await db.OrderCatalogProducts.FirstAsync(p => p.Id == tenant.Bracelet);
             // Now − 12 h = 2026-10-20 21:00 UTC = 21.10 00:00 in Istanbul; Now − 13 h = 20.10 23:00 there.
             db.TrackedOrders.AddRange(
                 Order(12, "Gece Yarısı", Piece(product, null)),
@@ -190,27 +190,27 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         }
 
         var day = new DateOnly(2026, 10, 21);
-        Assert.Equal("1,2,12", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = day, To = day }));
+        Assert.Equal("1,2,12", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = day, To = day }));
         Assert.Equal(
             "13",
-            await NumbersAsync(shop, new GetTrackedOrdersQuery { From = day.AddDays(-1), To = day.AddDays(-1) })
+            await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = day.AddDays(-1), To = day.AddDays(-1) })
         );
     }
 
     /// <summary>
-    /// The period reads the day the shop chose: the order day, the day the order came into the panel, or the day of its
-    /// latest step. A piece moved to a stage is a step — the order's own row is not what changed — and a recount of the
-    /// customer's orders is none. The row says what the step was, and the list sorts by it.
+    /// The period reads the day the tenant chose: the order day, the day the order came into the panel, or the day of
+    /// its latest step. A piece moved to a stage is a step — the order's own row is not what changed — and a recount of
+    /// the customer's orders is none. The row says what the step was, and the list sorts by it.
     /// </summary>
     [RequiresDockerFact]
     public async Task ThePeriod_ReadsTheChosenDay()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         var staged = Now.AddDays(2);
-        await using (var db = fixture.CreateContext(shop.User))
+        await using (var db = fixture.CreateContext(tenant.User))
         {
             var emel = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
-            Assert.True(emel.SetLinesStage([emel.Lines.First().Id], shop.Workshop, "Atölyede", staged).IsSuccess);
+            Assert.True(emel.SetLinesStage([emel.Lines.First().Id], tenant.Workshop, "Atölyede", staged).IsSuccess);
             var berfin = await db.TrackedOrders.SingleAsync(o => o.Number == 2);
             berfin.CountAs(5);
             // Typed five days after it was placed.
@@ -221,12 +221,12 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         var orderDay = new DateOnly(2026, 10, 21);
         var stageDay = new DateOnly(2026, 10, 23);
         var typedDay = new DateOnly(2026, 10, 26);
-        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = orderDay, To = orderDay }));
-        Assert.Equal("", await NumbersAsync(shop, new GetTrackedOrdersQuery { From = stageDay, To = stageDay }));
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = orderDay, To = orderDay }));
+        Assert.Equal("", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = stageDay, To = stageDay }));
         Assert.Equal(
             "1",
             await NumbersAsync(
-                shop,
+                tenant,
                 new GetTrackedOrdersQuery
                 {
                     From = stageDay,
@@ -238,7 +238,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal(
             "2",
             await NumbersAsync(
-                shop,
+                tenant,
                 new GetTrackedOrdersQuery
                 {
                     From = typedDay,
@@ -248,7 +248,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             )
         );
 
-        var rows = await ListAsync(shop, new GetTrackedOrdersQuery { OrderBy = "lastActivityAt desc" });
+        var rows = await ListAsync(tenant, new GetTrackedOrdersQuery { OrderBy = "lastActivityAt desc" });
         Assert.Equal([1, 2], rows.Select(o => o.Number));
         Assert.Equal(TrackedOrderEventKind.StageChanged, rows[0].LastActivity.Kind);
         Assert.Equal(staged, rows[0].LastActivity.At);
@@ -258,26 +258,26 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// "Güncellenenler" is an order filter: it finds the orders the shop marked, whatever their pieces are, and the row
-    /// says when.
+    /// "Güncellenenler" is an order filter: it finds the orders the tenant marked, whatever their pieces are, and the
+    /// row says when.
     /// </summary>
     [RequiresDockerFact]
     public async Task UpdatedOnly_FindsMarkedOrders()
     {
-        var shop = await ShopAsync();
-        await using (var db = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant.User))
         {
             var emel = await db.TrackedOrders.SingleAsync(o => o.Number == 1);
             Assert.True(emel.SetMarkedUpdated(true, Now).IsSuccess);
             await db.SaveChangesAsync();
         }
 
-        var found = await ListAsync(shop, new GetTrackedOrdersQuery { UpdatedOnly = true });
+        var found = await ListAsync(tenant, new GetTrackedOrdersQuery { UpdatedOnly = true });
 
         Assert.Equal(1, Assert.Single(found).Number);
         Assert.Equal(Now, found[0].MarkedUpdatedAt);
         Assert.All(
-            (await ListAsync(shop, new GetTrackedOrdersQuery())).Where(o => o.Number != 1),
+            (await ListAsync(tenant, new GetTrackedOrdersQuery())).Where(o => o.Number != 1),
             o => Assert.Null(o.MarkedUpdatedAt)
         );
     }
@@ -289,10 +289,10 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task UpdatedOnly_WithAPieceFilter_FindsMarkedOrdersWithSuchAPiece()
     {
-        var shop = await ShopAsync();
-        await using (var db = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant.User))
         {
-            var bracelet = await db.OrderCatalogProducts.SingleAsync(p => p.Id == shop.Bracelet);
+            var bracelet = await db.OrderCatalogProducts.SingleAsync(p => p.Id == tenant.Bracelet);
             // Emel's order (a Kolye and a Bileklik) and one of a Bileklik alone are marked; Berfin's, with the drawn
             // Kolye, is not.
             db.TrackedOrders.Add(Order(3, "Sude Kara", Piece(bracelet, null)));
@@ -302,14 +302,14 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1,3", await NumbersAsync(shop, new() { UpdatedOnly = true }));
-        Assert.Equal("1", await NumbersAsync(shop, new() { UpdatedOnly = true, ProductKindId = shop.Kolye }));
-        Assert.Equal("1,3", await NumbersAsync(shop, new() { UpdatedOnly = true, ProductKindId = shop.Bileklik }));
+        Assert.Equal("1,3", await NumbersAsync(tenant, new() { UpdatedOnly = true }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { UpdatedOnly = true, ProductKindId = tenant.Kolye }));
+        Assert.Equal("1,3", await NumbersAsync(tenant, new() { UpdatedOnly = true, ProductKindId = tenant.Bileklik }));
         // Berfin's order has the drawn piece but is not marked; Emel's is marked and has none.
-        Assert.Equal("2", await NumbersAsync(shop, new() { Fulfilment = CatalogFulfilment.Drawing }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { Fulfilment = CatalogFulfilment.Drawing }));
         Assert.Equal(
             "",
-            await NumbersAsync(shop, new() { UpdatedOnly = true, Fulfilment = CatalogFulfilment.Drawing })
+            await NumbersAsync(tenant, new() { UpdatedOnly = true, Fulfilment = CatalogFulfilment.Drawing })
         );
     }
 
@@ -317,8 +317,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task PaymentFilters_FindAwaitedTransfers()
     {
-        var shop = await ShopAsync();
-        await using (var db = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant.User))
         {
             var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
             orders[0].ChangePayment(OrderPaymentMethod.BankTransfer, OrderPaymentStatus.Awaiting, Now);
@@ -329,7 +329,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal(
             "1",
             await NumbersAsync(
-                shop,
+                tenant,
                 new GetTrackedOrdersQuery
                 {
                     PaymentMethod = OrderPaymentMethod.BankTransfer,
@@ -339,32 +339,32 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         );
         Assert.Equal(
             "1,2",
-            await NumbersAsync(shop, new GetTrackedOrdersQuery { PaymentMethod = OrderPaymentMethod.BankTransfer })
+            await NumbersAsync(tenant, new GetTrackedOrdersQuery { PaymentMethod = OrderPaymentMethod.BankTransfer })
         );
     }
 
     /// <summary>
     /// "Aranacaklar" lists every order holding a call-back day, whichever day — one for the 25th is found on the 21st,
-    /// not first on the 25th — and its "due" form only those whose day has come (today or past, on the shop's day).
+    /// not first on the 25th — and its "due" form only those whose day has come (today or past, on the tenant's day).
     /// The row carries the day and how far it is: 0 today, negative once it is overdue. A call that closes the
     /// call-back takes the order off.
     /// </summary>
     [RequiresDockerFact]
     public async Task ACallBack_IsFound_ByTheListAndByItsDueForm_UntilACallClosesIt()
     {
-        var shop = await ShopAsync();
-        // Now is 21.10 in the shop: Emel's was due on the 19th, Berfin's is on the 25th.
-        await RecordCallsAsync(shop, new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 25));
+        var tenant = await TenantAsync();
+        // Now is 21.10 tenant time: Emel's was due on the 19th, Berfin's is on the 25th.
+        await RecordCallsAsync(tenant, new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 25));
 
-        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
-        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
-        var rows = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        var rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.Equal(new DateOnly(2026, 10, 19), rows.Single(o => o.Number == 1).CallBackOn);
         Assert.Equal(-2, rows.Single(o => o.Number == 1).CallBackInDays);
         Assert.Equal(new DateOnly(2026, 10, 25), rows.Single(o => o.Number == 2).CallBackOn);
         Assert.Equal(4, rows.Single(o => o.Number == 2).CallBackInDays);
 
-        await using (var db = fixture.CreateContext(shop.User))
+        await using (var db = fixture.CreateContext(tenant.User))
         {
             var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
             // Today is due too; and Berfin's call closes hers.
@@ -373,43 +373,49 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
-        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
-        rows = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.Equal(0, rows.Single(o => o.Number == 1).CallBackInDays);
         Assert.Null(rows.Single(o => o.Number == 2).CallBackOn);
         Assert.Null(rows.Single(o => o.Number == 2).CallBackInDays);
     }
 
     /// <summary>
-    /// "Aranacaklar" is a call queue: the soonest call-back first, whenever the order was taken — until the shop picks a
+    /// "Aranacaklar" is a call queue: the soonest call-back first, whenever the order was taken — until the tenant picks a
     /// column. Orders of one day keep the id's order, so a page never repeats or skips one; the list without the filter
     /// is still newest first, and the sheet runs the way the list does.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheCallBackList_RunsFromTheSoonestDay_UntilAColumnIsChosen()
     {
-        var shop = await ShopAsync();
-        await RecordCallsAsync(shop, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 21));
+        var tenant = await TenantAsync();
+        await RecordCallsAsync(tenant, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 21));
 
         // Emel's (#1, the newer order) is to be called on the 25th, Berfin's (#2) on the 21st: Berfin's leads.
         var any = new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any };
-        Assert.Equal("2,1", await NumbersInOrderAsync(shop, any));
-        Assert.Equal("2,1", await SheetOrderAsync(shop, new ExportTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
-        // The due form runs the same way, and a column the shop chose wins; with the filter off the list is newest first.
-        Assert.Equal("2", await NumbersInOrderAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
-        Assert.Equal("1,2", await NumbersInOrderAsync(shop, any with { OrderBy = "number asc" }));
-        Assert.Equal("1,2", await NumbersInOrderAsync(shop, new GetTrackedOrdersQuery()));
+        Assert.Equal("2,1", await NumbersInOrderAsync(tenant, any));
+        Assert.Equal(
+            "2,1",
+            await SheetOrderAsync(tenant, new ExportTrackedOrdersQuery { CallBack = CallBackFilter.Any })
+        );
+        // The due form runs the same way, and a column the tenant chose wins; with the filter off the list is newest first.
+        Assert.Equal(
+            "2",
+            await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due })
+        );
+        Assert.Equal("1,2", await NumbersInOrderAsync(tenant, any with { OrderBy = "number asc" }));
+        Assert.Equal("1,2", await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery()));
 
         // Both on one day: the id settles it.
-        await RecordCallsAsync(shop, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25));
-        Assert.Equal("1,2", await NumbersInOrderAsync(shop, any));
+        await RecordCallsAsync(tenant, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25));
+        Assert.Equal("1,2", await NumbersInOrderAsync(tenant, any));
     }
 
-    /// <summary>One call on each of the shop's two orders, #1 then #2, each setting its call-back to these days.</summary>
-    private async Task RecordCallsAsync(Shop shop, DateOnly first, DateOnly second)
+    /// <summary>One call on each of the tenant's two orders, #1 then #2, each setting its call-back to these days.</summary>
+    private async Task RecordCallsAsync(Seeded tenant, DateOnly first, DateOnly second)
     {
-        await using var db = fixture.CreateContext(shop.User);
+        await using var db = fixture.CreateContext(tenant.User);
         var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
         Assert.True(orders[0].RecordCall("Arayacağız", CallBackChoice.Set, first, Now).IsSuccess);
         Assert.True(orders[1].RecordCall("Arayacağız", CallBackChoice.Set, second, Now).IsSuccess);
@@ -417,14 +423,14 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>The numbers of the orders found, as the list puts them: "2,1".</summary>
-    private async Task<string> NumbersInOrderAsync(Shop shop, GetTrackedOrdersQuery query) =>
-        string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number));
+    private async Task<string> NumbersInOrderAsync(Seeded tenant, GetTrackedOrdersQuery query) =>
+        string.Join(',', (await ListAsync(tenant, query)).Select(o => o.Number));
 
     /// <summary>The numbers of the orders the sheet holds, in the sheet's order — one per order, though it has a row a piece.</summary>
-    private async Task<string> SheetOrderAsync(Shop shop, ExportTrackedOrdersQuery query)
+    private async Task<string> SheetOrderAsync(Seeded tenant, ExportTrackedOrdersQuery query)
     {
         var sheet = new SheetCells();
-        await using var read = fixture.CreateContext(shop.User);
+        await using var read = fixture.CreateContext(tenant.User);
         var exported = await new ExportTrackedOrdersQueryHandler(
             read,
             new FakeLocalizer(),
@@ -441,8 +447,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APage_HoldsWholeOrders()
     {
-        var shop = await ShopAsync();
-        await using var read = fixture.CreateContext(shop.User);
+        var tenant = await TenantAsync();
+        await using var read = fixture.CreateContext(tenant.User);
 
         var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
             new GetTrackedOrdersQuery { PageNumber = 1, PageSize = 1 },
@@ -461,9 +467,9 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheList_TracksNothingItReads()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         int recordId;
-        await using (var seed = fixture.CreateContext(shop.User))
+        await using (var seed = fixture.CreateContext(tenant.User))
         {
             var emel = await seed.TrackedOrders.SingleAsync(o => o.Number == 1);
             var record = WhatsAppCustomer.Create(emel.CustomerName, emel.Phone);
@@ -473,7 +479,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             recordId = record.Id;
         }
 
-        await using var read = fixture.CreateContext(shop.User);
+        await using var read = fixture.CreateContext(tenant.User);
         var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
             new GetTrackedOrdersQuery(),
             CancellationToken.None
@@ -487,45 +493,45 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Letters_AreLookedFor_OnThePieceTheFiltersChose()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        Assert.Equal("1", await NumbersAsync(shop, new() { SearchTerm = "H A H" }));
-        Assert.Equal("1", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductKindId = shop.Kolye }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductKindId = shop.Bileklik }));
-        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "mpabhs", ProductKindId = shop.Bileklik }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "mpabhs", ProductKindId = shop.Kolye }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductGroupId = shop.Aile }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "hah", ProductId = shop.Bracelet }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { SearchTerm = "H A H" }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { SearchTerm = "hah", ProductKindId = tenant.Kolye }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "hah", ProductKindId = tenant.Bileklik }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { SearchTerm = "mpabhs", ProductKindId = tenant.Bileklik }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "mpabhs", ProductKindId = tenant.Kolye }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "hah", ProductGroupId = tenant.Aile }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "hah", ProductId = tenant.Bracelet }));
     }
 
     /// <summary>"Altını aradım, altından bir sürü şey geldi" — the product's name is not searched.</summary>
     [RequiresDockerFact]
     public async Task TheProductsName_IsNotSearched()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "altın" }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "kaplama" }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "tasma" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "altın" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "kaplama" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "tasma" }));
     }
 
     /// <summary>The customer, the phone and the number stay the order's: found whatever piece the filters chose.</summary>
     [RequiresDockerFact]
     public async Task TheCustomer_IsFound_WithAnyPieceFilter()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "berfin", ProductKindId = shop.Bileklik }));
-        Assert.Equal("2", await NumbersAsync(shop, new() { SearchTerm = "berfin", ProductKindId = shop.Kolye }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { SearchTerm = "berfin", ProductKindId = tenant.Bileklik }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { SearchTerm = "berfin", ProductKindId = tenant.Kolye }));
         Assert.Equal(
             "1,2",
             await NumbersAsync(
-                shop,
+                tenant,
                 new()
                 {
                     SearchTerm = "0532 111",
                     SearchIn = OrderSearchScope.Phone,
-                    ProductId = shop.Bracelet,
+                    ProductId = tenant.Bracelet,
                 }
             )
         );
@@ -539,10 +545,10 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSearch_CanBeNarrowedToOnePlace()
     {
-        var shop = await ShopAsync();
-        await using (var write = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
         {
-            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye);
+            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == tenant.TasmaKolye);
             write.TrackedOrders.AddRange(
                 Order(3, "Cüneyt Dinkçi", Piece(necklace, "A B")),
                 Order(4, "Nur Kaya", Piece(necklace, "N K C"))
@@ -550,22 +556,25 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await write.SaveChangesAsync();
         }
 
-        Assert.Equal("3,4", await NumbersAsync(shop, new() { SearchTerm = "nkc" }));
+        Assert.Equal("3,4", await NumbersAsync(tenant, new() { SearchTerm = "nkc" }));
         Assert.Equal(
             "4",
-            await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Personalization })
+            await NumbersAsync(tenant, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Personalization })
         );
-        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Customer }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Number }));
+        Assert.Equal(
+            "3",
+            await NumbersAsync(tenant, new() { SearchTerm = "nkc", SearchIn = OrderSearchScope.Customer })
+        );
+        Assert.Equal("3", await NumbersAsync(tenant, new() { SearchTerm = "3" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Number }));
         Assert.Equal(
             "",
-            await NumbersAsync(shop, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Personalization })
+            await NumbersAsync(tenant, new() { SearchTerm = "3", SearchIn = OrderSearchScope.Personalization })
         );
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "0532 111" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "0532 111" }));
         Assert.Equal(
             "1,2,3,4",
-            await NumbersAsync(shop, new() { SearchTerm = "0532 111", SearchIn = OrderSearchScope.Phone })
+            await NumbersAsync(tenant, new() { SearchTerm = "0532 111", SearchIn = OrderSearchScope.Phone })
         );
     }
 
@@ -573,10 +582,10 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheProvinceAndDistrict_NarrowTheList()
     {
-        var shop = await ShopAsync();
-        await using (var write = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
         {
-            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == shop.TasmaKolye);
+            var necklace = await write.OrderCatalogProducts.SingleAsync(p => p.Id == tenant.TasmaKolye);
             write.TrackedOrders.AddRange(
                 OrderIn(3, "Ayşe Kara", "Ankara", "Keçiören", Piece(necklace, "A")),
                 OrderIn(4, "Fatma Ak", "İstanbul", "Beylikdüzü", Piece(necklace, "F"))
@@ -584,26 +593,26 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await write.SaveChangesAsync();
         }
 
-        Assert.Equal("3", await NumbersAsync(shop, new() { City = "Ankara" }));
-        Assert.Equal("1,2,4", await NumbersAsync(shop, new() { City = "İstanbul" }));
-        Assert.Equal("4", await NumbersAsync(shop, new() { City = "İstanbul", District = "Beylikdüzü" }));
-        Assert.Equal("", await NumbersAsync(shop, new() { City = "Ankara", District = "Beylikdüzü" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { City = "Ankara" }));
+        Assert.Equal("1,2,4", await NumbersAsync(tenant, new() { City = "İstanbul" }));
+        Assert.Equal("4", await NumbersAsync(tenant, new() { City = "İstanbul", District = "Beylikdüzü" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { City = "Ankara", District = "Beylikdüzü" }));
         Assert.Equal(
             "3",
             await NumbersAsync(
-                shop,
+                tenant,
                 new()
                 {
                     City = "Ankara",
                     SearchTerm = "a",
-                    ProductKindId = shop.Kolye,
+                    ProductKindId = tenant.Kolye,
                 }
             )
         );
         // The box never looks at the place — a filter does: "Ordu" or "Adana" would otherwise answer for every name
         // that holds it.
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "keçiören" }));
-        Assert.Equal("", await NumbersAsync(shop, new() { SearchTerm = "ankara" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "keçiören" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { SearchTerm = "ankara" }));
     }
 
     /// <summary>
@@ -613,34 +622,40 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task PieceFilters_DescribeOnePiece()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
         Assert.Equal(
             "1",
-            await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Stock })
+            await NumbersAsync(tenant, new() { ProductKindId = tenant.Kolye, Fulfilment = CatalogFulfilment.Stock })
         );
         Assert.Equal(
             "2",
-            await NumbersAsync(shop, new() { ProductKindId = shop.Kolye, Fulfilment = CatalogFulfilment.Drawing })
+            await NumbersAsync(tenant, new() { ProductKindId = tenant.Kolye, Fulfilment = CatalogFulfilment.Drawing })
         );
         Assert.Equal(
             "",
-            await NumbersAsync(shop, new() { ProductKindId = shop.Bileklik, Fulfilment = CatalogFulfilment.Drawing })
+            await NumbersAsync(
+                tenant,
+                new() { ProductKindId = tenant.Bileklik, Fulfilment = CatalogFulfilment.Drawing }
+            )
         );
-        Assert.Equal("1", await NumbersAsync(shop, new() { ProductGroupId = shop.Tasma }));
-        Assert.Equal("2", await NumbersAsync(shop, new() { ProductGroupId = shop.Aile }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { ProductGroupId = tenant.Tasma }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { ProductGroupId = tenant.Aile }));
     }
 
     /// <summary>"Tasma'da 14 ürün var, birini seçin" — one product, and only its orders.</summary>
     [RequiresDockerFact]
     public async Task OneProduct_KeepsOnlyItsOrders()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        Assert.Equal("1", await NumbersAsync(shop, new() { ProductId = shop.TasmaKolye }));
-        Assert.Equal("2", await NumbersAsync(shop, new() { ProductId = shop.AileKolye }));
-        Assert.Equal("1,2", await NumbersAsync(shop, new() { ProductId = shop.Bracelet }));
-        Assert.Equal("", await NumbersAsync(shop, new() { ProductId = shop.AileKolye, ProductKindId = shop.Bileklik }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { ProductId = tenant.TasmaKolye }));
+        Assert.Equal("2", await NumbersAsync(tenant, new() { ProductId = tenant.AileKolye }));
+        Assert.Equal("1,2", await NumbersAsync(tenant, new() { ProductId = tenant.Bracelet }));
+        Assert.Equal(
+            "",
+            await NumbersAsync(tenant, new() { ProductId = tenant.AileKolye, ProductKindId = tenant.Bileklik })
+        );
     }
 
     /// <summary>
@@ -651,8 +666,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AChainASizeAndAFigure_AreThePiecesOwn()
     {
-        var shop = await ShopAsync();
-        await using (var write = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
         {
             OrderLineDraft Made(int productId, string size, string? chain, params string[] figures) =>
                 new(
@@ -674,48 +689,53 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
                     )
                 );
             write.TrackedOrders.AddRange(
-                Order(3, "Sevgi Can", Made(shop.AileKolye, "60 cm", "Forse", "Nazar", "Kalp")),
-                Order(4, "Deniz Er", Made(shop.AileKolye, "50 cm", null), Made(shop.TasmaKolye, "60 cm", null, "Kalp"))
+                Order(3, "Sevgi Can", Made(tenant.AileKolye, "60 cm", "Forse", "Nazar", "Kalp")),
+                Order(
+                    4,
+                    "Deniz Er",
+                    Made(tenant.AileKolye, "50 cm", null),
+                    Made(tenant.TasmaKolye, "60 cm", null, "Kalp")
+                )
             );
             await write.SaveChangesAsync();
         }
 
-        Assert.Equal("3,4", await NumbersAsync(shop, new() { Size = "60 cm" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { Size = "60 cm", ProductId = shop.AileKolye }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { ChainType = "Forse" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { Figure = "Nazar" }));
-        Assert.Equal("3,4", await NumbersAsync(shop, new() { Figure = "Kalp" }));
-        Assert.Equal("", await NumbersAsync(shop, new() { Figure = "Kalp", Size = "50 cm" }));
-        Assert.Equal("1,2,3,4", await NumbersAsync(shop, new() { Size = " " }));
+        Assert.Equal("3,4", await NumbersAsync(tenant, new() { Size = "60 cm" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Size = "60 cm", ProductId = tenant.AileKolye }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { ChainType = "Forse" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Figure = "Nazar" }));
+        Assert.Equal("3,4", await NumbersAsync(tenant, new() { Figure = "Kalp" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { Figure = "Kalp", Size = "50 cm" }));
+        Assert.Equal("1,2,3,4", await NumbersAsync(tenant, new() { Size = " " }));
 
-        var deniz = (await ListAsync(shop, new() { Size = "60 cm" })).Single(o => o.Number == 4);
-        Assert.True(deniz.Lines.Single(l => l.CatalogProductId == shop.TasmaKolye).IsMatch);
-        Assert.False(deniz.Lines.Single(l => l.CatalogProductId == shop.AileKolye).IsMatch);
+        var deniz = (await ListAsync(tenant, new() { Size = "60 cm" })).Single(o => o.Number == 4);
+        Assert.True(deniz.Lines.Single(l => l.CatalogProductId == tenant.TasmaKolye).IsMatch);
+        Assert.False(deniz.Lines.Single(l => l.CatalogProductId == tenant.AileKolye).IsMatch);
     }
 
     /// <summary>
-    /// The shop types the value as it reads it, not as a piece stores it: "60  cm" with two spaces finds "60 cm", "kalp"
+    /// The tenant types the value as it reads it, not as a piece stores it: "60  cm" with two spaces finds "60 cm", "kalp"
     /// finds "KALP", and a chain typed with a stray tab and extra spaces finds the one ikas names with single spaces.
     /// The piece's choices come back in the order they were picked.
     /// </summary>
     [RequiresDockerFact]
     public async Task AFilterValue_IsMatchedWhateverItsSpacingAndCase()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         LineChoice[] picked =
         [
             new(LineField.Size, "Zincir Uzunluğu", "60 cm"),
             new(LineField.Figure, "1. CHARM", "KALP"),
             new(LineField.ChainType, "Zincir Çeşidi", "Singapur ( KALIN ) Zincir"),
         ];
-        await using (var write = fixture.CreateContext(shop.User))
+        await using (var write = fixture.CreateContext(tenant.User))
         {
             write.TrackedOrders.Add(
                 Order(
                     3,
                     "Sevgi Can",
                     new OrderLineDraft(
-                        shop.AileKolye,
+                        tenant.AileKolye,
                         null,
                         "Kolye",
                         null,
@@ -728,20 +748,20 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await write.SaveChangesAsync();
         }
 
-        Assert.Equal("3", await NumbersAsync(shop, new() { Size = "60  cm" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { Size = " 60 \t cm " }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { Figure = "kalp" }));
-        Assert.Equal("3", await NumbersAsync(shop, new() { ChainType = "Singapur  ( KALIN )\tZincir" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Size = "60  cm" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Size = " 60 \t cm " }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Figure = "kalp" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { ChainType = "Singapur  ( KALIN )\tZincir" }));
         GetTrackedOrdersQuery all = new()
         {
             Size = "60  cm",
             Figure = "kalp",
             ChainType = "Singapur  ( KALIN ) Zincir",
         };
-        Assert.Equal("3", await NumbersAsync(shop, all));
-        Assert.Equal("", await NumbersAsync(shop, new() { Size = "60  mm" }));
+        Assert.Equal("3", await NumbersAsync(tenant, all));
+        Assert.Equal("", await NumbersAsync(tenant, new() { Size = "60  mm" }));
 
-        var found = (await ListAsync(shop, new() { Size = "60  cm" })).Single();
+        var found = (await ListAsync(tenant, new() { Size = "60  cm" })).Single();
         Assert.Equal(picked, found.Lines.Single().Choices);
     }
 
@@ -752,15 +772,15 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheExport_PrintsOneColumnAField_AndFollowsTheFilter()
     {
-        var shop = await ShopAsync();
-        await using (var write = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
         {
             write.TrackedOrders.Add(
                 Order(
                     3,
                     "Sevgi Can",
                     new OrderLineDraft(
-                        shop.AileKolye,
+                        tenant.AileKolye,
                         null,
                         "Kolye",
                         null,
@@ -781,7 +801,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         }
         var sheet = new SheetCells();
 
-        await using var read = fixture.CreateContext(shop.User);
+        await using var read = fixture.CreateContext(tenant.User);
         var exported = await new ExportTrackedOrdersQueryHandler(
             read,
             new FakeLocalizer(),
@@ -814,35 +834,43 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStage_IsThePiecesStage()
     {
-        var shop = await ShopAsync();
-        await using (var write = fixture.CreateContext(shop.User))
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
         {
             var berfin = await write.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 2);
-            var necklace = berfin.Lines.Single(l => l.CatalogProductId == shop.AileKolye);
-            Assert.True(berfin.SetLineStage(necklace.Id, shop.Workshop, "Atölyede", Now).IsSuccess);
+            var necklace = berfin.Lines.Single(l => l.CatalogProductId == tenant.AileKolye);
+            Assert.True(berfin.SetLineStage(necklace.Id, tenant.Workshop, "Atölyede", Now).IsSuccess);
             await write.SaveChangesAsync();
         }
 
-        Assert.Equal("2", await NumbersAsync(shop, new() { StageId = shop.Workshop, ProductKindId = shop.Kolye }));
-        Assert.Equal("", await NumbersAsync(shop, new() { StageId = shop.Workshop, ProductKindId = shop.Bileklik }));
-        Assert.Equal("1", await NumbersAsync(shop, new() { WithoutStage = true, ProductKindId = shop.Kolye }));
-        Assert.Equal("1,2", await NumbersAsync(shop, new() { WithoutStage = true, ProductKindId = shop.Bileklik }));
+        Assert.Equal(
+            "2",
+            await NumbersAsync(tenant, new() { StageId = tenant.Workshop, ProductKindId = tenant.Kolye })
+        );
+        Assert.Equal(
+            "",
+            await NumbersAsync(tenant, new() { StageId = tenant.Workshop, ProductKindId = tenant.Bileklik })
+        );
+        Assert.Equal("1", await NumbersAsync(tenant, new() { WithoutStage = true, ProductKindId = tenant.Kolye }));
+        Assert.Equal("1,2", await NumbersAsync(tenant, new() { WithoutStage = true, ProductKindId = tenant.Bileklik }));
     }
 
     /// <summary>The row leads with the piece it was found by, so the screen shows why it came.</summary>
     [RequiresDockerFact]
     public async Task ARow_LeadsWithThePieceItWasFoundBy()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        var berfin = Assert.Single(await ListAsync(shop, new() { SearchTerm = "mpabhs" }));
-        Assert.Equal(shop.Bracelet, berfin.Lines[0].CatalogProductId);
+        var berfin = Assert.Single(await ListAsync(tenant, new() { SearchTerm = "mpabhs" }));
+        Assert.Equal(tenant.Bracelet, berfin.Lines[0].CatalogProductId);
 
-        var emel = Assert.Single(await ListAsync(shop, new() { ProductKindId = shop.Bileklik, SearchTerm = "emel" }));
-        Assert.Equal(shop.Bracelet, emel.Lines[0].CatalogProductId);
+        var emel = Assert.Single(
+            await ListAsync(tenant, new() { ProductKindId = tenant.Bileklik, SearchTerm = "emel" })
+        );
+        Assert.Equal(tenant.Bracelet, emel.Lines[0].CatalogProductId);
 
         // Nothing chosen: the pieces in the order they were taken.
-        var plain = (await ListAsync(shop, new())).Single(o => o.Number == 2);
-        Assert.Equal(shop.AileKolye, plain.Lines[0].CatalogProductId);
+        var plain = (await ListAsync(tenant, new())).Single(o => o.Number == 2);
+        Assert.Equal(tenant.AileKolye, plain.Lines[0].CatalogProductId);
     }
 }

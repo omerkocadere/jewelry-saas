@@ -83,8 +83,8 @@ internal sealed class GetProductsExportQueryHandler(
     }
 
     /// <remarks>
-    /// The shop's own pieces through the tenant filter; every shop's for the platform, narrowed to one by
-    /// <see cref="GetProductsExportQuery.TenantId"/> when it names one. A shop that names another reads nothing: the
+    /// The tenant's own pieces through the tenant filter; every tenant's for the platform, narrowed to one by
+    /// <see cref="GetProductsExportQuery.TenantId"/> when it names one. A tenant that names another reads nothing: the
     /// filter and the name are ANDed.
     /// </remarks>
     private IQueryable<ProductExportRow> BuildQuery(

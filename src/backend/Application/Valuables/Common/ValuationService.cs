@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// and no rate feed, and keeping it that way is what makes them worth having.</para>
 ///
 /// <para>Application, beside <see cref="Valuer"/>, because it does no I/O of its own either: the feed,
-/// the coin catalog and the shop's rows all arrive through their own seams. The money price and the has
+/// the coin catalog and the tenant's rows all arrive through their own seams. The money price and the has
 /// count of a valuable are the two halves of one question and live in one layer.</para>
 /// </remarks>
 internal sealed class ValuationService(
@@ -59,7 +59,7 @@ internal sealed class ValuationService(
     }
 
     /// <remarks>
-    /// <para><b>One side of the has rate, as every metal line reads it.</b> The shop's spread is its two
+    /// <para><b>One side of the has rate, as every metal line reads it.</b> The tenant's spread is its two
     /// milyem; the market's bid and ask laid on top would charge the same spread twice —
     /// <see cref="ValueMetalAsync"/>'s rule, for its reason.</para>
     ///
@@ -83,7 +83,7 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Cash is worth its face amount converted at the day's rate — against lira on the shop's side of
+    /// Cash is worth its face amount converted at the day's rate — against lira on the tenant's side of
     /// the market with its own spread, otherwise at the ask — or, where no pair exists, whatever the
     /// operator types.
     /// </summary>
@@ -107,7 +107,7 @@ internal sealed class ValuationService(
         if (source.Value == currency)
             return Result.Success(ValuationMath.Cash(amount, rate: 1m));
 
-        // A note against lira is the shop's own trade: one side of the market, with the shop's spread
+        // A note against lira is the tenant's own trade: one side of the market, with the tenant's spread
         // on top (ValuationRates.CashPayableRate). Every other cross is a conversion and stays at the ask.
         if (currency == ValuationRates.SpreadQuoteCurrency)
             return Result.Success(await NoteInLiraAsync(unit, source.Value, amount, side, cancellationToken));
@@ -140,11 +140,11 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Gold or a silver bar, priced per gram against the shop's own milyem and the live has rate of its metal.
+    /// Gold or a silver bar, priced per gram against the tenant's own milyem and the live has rate of its metal.
     /// </summary>
     /// <remarks>
-    /// <para><b>The shop's milyem × one side of the has rate, as every metal line is priced.</b> The spread is
-    /// the shop's: it buys 22-karat at 890 milyem rather than its 916 hallmark and shows it at its own satış, and
+    /// <para><b>The tenant's milyem × one side of the has rate, as every metal line is priced.</b> The spread is
+    /// the tenant's: it buys 22-karat at 890 milyem rather than its 916 hallmark and shows it at its own satış, and
     /// that gap is the margin. Laying the market's bid/ask on top would charge the same spread twice.</para>
     ///
     /// <para><b>A missing gram rate is unquoted, not an error.</b> It used to fail the request
@@ -187,17 +187,17 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Minted coins, priced off the shop's own has multiplier for the piece and the day's has rate.
+    /// Minted coins, priced off the tenant's own has multiplier for the piece and the day's has rate.
     /// </summary>
     /// <remarks>
     /// <para><b>A sarraf prices coins in has.</b> A çeyrek is "1,605 has", bought at 1,585 and sold at
     /// 1,625, and the lira price is whatever that many grams cost today. Reading a provider's lira
-    /// quote for the piece instead — plus a percentage the shop set — meant a coin nobody quotes could
+    /// quote for the piece instead — plus a percentage the tenant set — meant a coin nobody quotes could
     /// not be priced at all, and no coin could be priced during an outage. Now one gram rate prices
-    /// every piece in the catalog, and the shop's own figures decide the spread.</para>
+    /// every piece in the catalog, and the tenant's own figures decide the spread.</para>
     ///
     /// <para><b>The drawer books the catalog's figure, not the tenant's.</b> What a piece is worth to
-    /// this shop is policy; what a çeyrek counts for is the same on every board in the country, and a
+    /// this tenant is policy; what a çeyrek counts for is the same on every board in the country, and a
     /// drawer whose has total moved when the owner edited a sheet would restate metal it never
     /// received. The tenant's has çarpanı is what a fiş measures its profit against — a document
     /// figure, not a stock one.</para>
@@ -244,7 +244,7 @@ internal sealed class ValuationService(
 
     /// <summary>The tenant's own has multipliers for this coin, or <c>null</c> to fall back to the catalog.</summary>
     /// <remarks>
-    /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> The sheet reads the shop's
+    /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> The sheet reads the tenant's
     /// rows once and answers "no tenant, no rows", which puts an unscoped request back on the hallmark and the
     /// catalog instead of on a stranger's milyem.</para>
     ///

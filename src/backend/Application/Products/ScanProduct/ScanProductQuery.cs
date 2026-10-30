@@ -18,9 +18,9 @@ namespace KuyumSmart.Application.Products.ScanProduct;
 /// public label opened on a stranger's phone — and exactly why it is taken only when the caller asked
 /// for that reach with <see cref="ScanCodeType.AnyTenant"/>. See <see cref="ScanCodeType"/>.</para>
 ///
-/// <para><b>The code names its shop, and the piece is read in that shop's scope</b>
-/// (<see cref="IDataScopeRunner.InShopAsync{T}"/>), whoever scans it: an anonymous phone has no scope of its
-/// own, and another shop's is not the piece's. The caller's own scope still serves what only an owner is
+/// <para><b>The code names its tenant, and the piece is read in that tenant's scope</b>
+/// (<see cref="IDataScopeRunner.InTenantAsync{T}"/>), whoever scans it: an anonymous phone has no scope of its
+/// own, and another tenant's is not the piece's. The caller's own scope still serves what only an owner is
 /// shown.</para>
 ///
 /// <para><b>Priced live, or on a basket's rate lock.</b> The counter scans a piece into a basket and
@@ -55,7 +55,7 @@ internal sealed class ScanProductQueryHandler(
         // than a string scan.
         //
         // It leaves the tenant only when the caller asked for that reach. `OwnTenant` still takes
-        // the seek for a code that decodes to its own catalogue — which is what keeps a shop's own QR
+        // the seek for a code that decodes to its own catalogue — which is what keeps a tenant's own QR
         // label resolving however it arrived, typed or swept into a focused box — and otherwise falls
         // through to the string match, where a stranger's ShortCode simply is not found.
         //
@@ -78,7 +78,7 @@ internal sealed class ScanProductQueryHandler(
     }
 
     /// <summary>
-    /// Point lookup on the IDs decoded from the ShortCode, in the scope of the shop it names.
+    /// Point lookup on the IDs decoded from the ShortCode, in the scope of the tenant it names.
     /// One PK seek — no string matching, no ORDER BY.
     /// Applies public-visibility access rules for non-owner callers.
     /// </summary>
@@ -88,7 +88,7 @@ internal sealed class ScanProductQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var dto = await scopes.InShopAsync(
+        var dto = await scopes.InTenantAsync(
             tenantId,
             services =>
                 services

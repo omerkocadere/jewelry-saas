@@ -198,7 +198,7 @@ describe('comparedWhileRunning', () => {
   it('still spares a part of a week set beside the whole of the one before', () => {
     // As of a Thursday that has ended: four days against last week's same four is a fair fight, and
     // so is four days against four days of normal pace. Four days against all seven is not — that
-    // line reads behind until Sunday whatever the shop did.
+    // line reads behind until Sunday whatever the tenant did.
     const [current, toDate, whole, normal] = periodRows([], 'week', STARTS);
 
     expect(comparedWhileRunning(current, toDate, false)).toBe(false);
@@ -246,7 +246,7 @@ describe('paceTrend', () => {
     expect(paceTrend(points, normal, 'count')).toBeCloseTo(-60, 10);
   });
 
-  it('has no trend to show until the shop was trading when the earlier window opened', () => {
+  it('has no trend to show until the tenant was trading when the earlier window opened', () => {
     // Thirty-one days of history: a normal pace exists, and nothing older exists to set it beside.
     const points = stretch('2026-08-13', RATE_DAYS + 1, 4);
     const normal = periodRows(points, 'day', STARTS).at(-1)!;

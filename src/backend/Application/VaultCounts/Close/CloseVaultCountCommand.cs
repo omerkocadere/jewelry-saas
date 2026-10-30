@@ -22,7 +22,7 @@ namespace KuyumSmart.Application.VaultCounts.Close;
 /// the balances are read under an update lock inside the close's own transaction
 /// (<see cref="VaultBalanceRows.HeldFor"/>): a sale on this drawer waits the few milliseconds until the
 /// sheet is saved, then goes through against balances the close never touched. Only this drawer: the
-/// read seeks its own rows, so every other drawer and every other shop carries on. Nothing is refused —
+/// read seeks its own rows, so every other drawer and every other tenant carries on. Nothing is refused —
 /// failing the close whenever a balance moved would put a busy counter's evening close in a retry
 /// loop.</para>
 /// </remarks>

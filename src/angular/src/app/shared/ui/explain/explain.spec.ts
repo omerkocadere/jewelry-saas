@@ -92,7 +92,7 @@ describe('Explain — the Escape key', () => {
 });
 
 describe('Explain — the words', () => {
-  // A rule with a number the shop sets ("en fazla {{days}} gün arayla") says the shop's number.
+  // A rule with a number the tenant sets ("en fazla {{days}} gün arayla") says the tenant's number.
   it("puts the call site's values into the words", async () => {
     await TestBed.configureTestingModule({
       imports: [Explain],

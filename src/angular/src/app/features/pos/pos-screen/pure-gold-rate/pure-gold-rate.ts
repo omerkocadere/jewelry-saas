@@ -59,7 +59,7 @@ export function needsEntry(dto: CounterRateDto | null): boolean {
  *
  * <p><b>`SilverRateUnavailable` is deliberately not here.</b> This control quotes has and only has,
  * so a gold-rate field against a silver residual would be a box that cannot lift the refusal — a
- * screen that looks broken rather than a shop with no silver rate.</p>
+ * screen that looks broken rather than a tenant with no silver rate.</p>
  *
  * <p><b>A set behind a predicate, even with one member.</b> Every screen that lifts a rate refusal
  * asks {@link isRateRefusal} rather than naming the code itself, so a refusal added later joins here
@@ -112,7 +112,7 @@ export function formatCountdown(msLeft: number): string {
  *
  * <p><b>The rate the fiş will be sealed at.</b> It asks the counter-rate endpoint, which answers off
  * the same reading the completing handler seals from: the market's, and under the basket's rate lock
- * the lock's own copy of it. Never the shop's own has fiyatı — that figure counts what the shop
+ * the lock's own copy of it. Never the tenant's own has fiyatı — that figure counts what the tenant
  * holds and seals no fiş, so the read-out a residual in grams is said from has no branch for it.</p>
  *
  * <p><b>The one place a person types a rate.</b> A fiş's profit is the has that came in less the has

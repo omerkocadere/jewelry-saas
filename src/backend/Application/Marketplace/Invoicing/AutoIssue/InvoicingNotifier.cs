@@ -18,7 +18,7 @@ public sealed record InvoiceNotIssuedPayload(
     string? Reason
 ) : NotificationPayload;
 
-/// <summary>What the bell shows when the automatic run stopped for the shop.</summary>
+/// <summary>What the bell shows when the automatic run stopped for the tenant.</summary>
 /// <param name="Reason">Why it stopped — each the owner's to fix.</param>
 public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason) : NotificationPayload;
 
@@ -35,16 +35,16 @@ public sealed record InvoicedOrderClosedPayload(
 ) : NotificationPayload;
 
 /// <summary>
-/// Tells a shop's owners — its TenantAdmins — what the automatic run could not do: a sale it left without an invoice, or
-/// that it stopped; and what became of an order it holds an invoice for: cancelled or refunded in ikas. In the bell, and
-/// live to an open tab.
+/// Tells a tenant's owners — its TenantAdmins — what the automatic run could not do: a sale it left without an invoice,
+/// or that it stopped; and what became of an order it holds an invoice for: cancelled or refunded in ikas. In the bell,
+/// and live to an open tab.
 /// </summary>
 /// <remarks>
-/// <para>The run tells the shop whose turn it is: the turn's scope is that shop's (<see cref="TenantOwnerNotifier"/>).
-/// Each notification is written once, by the run that hit the trouble: an order refused for its own sake is never tried
-/// again by the run, an invoice refused on its way is refused once, a halt is reported only when it is news
-/// (<see cref="InvoicingSettings.HaltAutoIssue"/>), and a closure once for each kind the order goes through
-/// (<see cref="Invoice.NeedsClosureWarning"/>).</para>
+/// <para>The run tells the tenant whose turn it is: the turn's scope is that tenant's
+/// (<see cref="TenantOwnerNotifier"/>). Each notification is written once, by the run that hit the trouble: an order
+/// refused for its own sake is never tried again by the run, an invoice refused on its way is refused once, a halt is
+/// reported only when it is news (<see cref="InvoicingSettings.HaltAutoIssue"/>), and a closure once for each kind the
+/// order goes through (<see cref="Invoice.NeedsClosureWarning"/>).</para>
 /// <para>A fiş is only ever invoiced by a button, so the run has one thing to say of one: PayFlex took its invoice in and
 /// refused it afterwards, when nobody was looking at the fiş.</para>
 /// </remarks>

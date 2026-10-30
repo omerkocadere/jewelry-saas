@@ -13,7 +13,7 @@ namespace KuyumSmart.Tests.Compliance;
 /// Reading an identification back (md. 46: kept, and shown when asked): the records of a card, one record as it was
 /// checked, and the signed form or signature it kept.
 /// </summary>
-/// <remarks>Each test has shops of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
+/// <remarks>Each test has tenants of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
 [Collection(SqlServerCollection.Name)]
 public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 {
@@ -21,7 +21,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
-    private readonly List<int> _shops = [];
+    private readonly List<int> _tenants = [];
     private readonly List<int> _fisler = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -30,23 +30,23 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await FisSeed.RemoveAsync(fixture, _fisler);
         await using var db = fixture.CreateContext();
-        foreach (var shop in _shops)
+        foreach (var tenant in _tenants)
         {
-            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == shop).ExecuteDeleteAsync();
+            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == tenant).ExecuteDeleteAsync();
         }
     }
 
-    private async Task<(int Shop, int Card)> ShopWithACardAsync()
+    private async Task<(int Tenant, int Card)> TenantWithACardAsync()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _shops.Add(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _tenants.Add(tenant);
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var card = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ahmet Örnek",
             Type = CounterpartyType.Individual,
             Role = CounterpartyRole.Customer,
@@ -56,12 +56,12 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         };
         db.Counterparties.Add(card);
         await db.SaveChangesAsync();
-        return (shop, card.Id);
+        return (tenant, card.Id);
     }
 
     /// <summary>An identification of the card as it stands now, taken <paramref name="ago"/> before <see cref="Now"/>.</summary>
     private async Task<int> VerificationAsync(
-        int shop,
+        int tenant,
         int card,
         IdentificationMethod method,
         TimeSpan ago,
@@ -71,12 +71,12 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         (byte[] Content, string ContentType)? documentBack = null
     )
     {
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var counterparty = await db.Counterparties.SingleAsync(c => c.Id == card);
 
         var verification = IdentityVerification.Record(
-            shop,
+            tenant,
             card,
             IdentitySnapshot.Of(counterparty, method),
             method,
@@ -94,20 +94,20 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
         return verification.Id;
     }
 
-    private async Task<Counterparty> ReadCardAsync(int shop, int card)
+    private async Task<Counterparty> ReadCardAsync(int tenant, int card)
     {
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         return await db.Counterparties.AsNoTracking().SingleAsync(c => c.Id == card);
     }
 
     /// <summary>Names the fiş that used the verification, as the gate does when it is spent.</summary>
-    private async Task<string> UsedByAFisAsync(int shop, int verification)
+    private async Task<string> UsedByAFisAsync(int tenant, int verification)
     {
         var documentNo = $"S-{Guid.NewGuid():N}"[..12];
-        var fis = await FisSeed.BareAsync(fixture, shop, documentNo, Now);
+        var fis = await FisSeed.BareAsync(fixture, tenant, documentNo, Now);
         _fisler.Add(fis);
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         await db
             .IdentityVerifications.Where(v => v.Id == verification)
@@ -118,17 +118,17 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheCardsRecords_AreListedNewestFirst_WithTheirFis()
     {
-        var (shop, card) = await ShopWithACardAsync();
+        var (tenant, card) = await TenantWithACardAsync();
         var older = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.PrefilledFormSigned,
             TimeSpan.FromHours(2)
         );
-        var newer = await VerificationAsync(shop, card, IdentificationMethod.HandwrittenForm, TimeSpan.FromHours(1));
-        var documentNo = await UsedByAFisAsync(shop, older);
+        var newer = await VerificationAsync(tenant, card, IdentificationMethod.HandwrittenForm, TimeSpan.FromHours(1));
+        var documentNo = await UsedByAFisAsync(tenant, older);
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var listed = await new GetCounterpartyVerificationsQueryHandler(db).Handle(
             new GetCounterpartyVerificationsQuery(card),
@@ -155,18 +155,23 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ARecord_ShowsTheIdentityAsChecked_NotAsTheCardIsToday()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var id = await VerificationAsync(shop, card, IdentificationMethod.PrefilledFormSigned, TimeSpan.FromMinutes(5));
+        var (tenant, card) = await TenantWithACardAsync();
+        var id = await VerificationAsync(
+            tenant,
+            card,
+            IdentificationMethod.PrefilledFormSigned,
+            TimeSpan.FromMinutes(5)
+        );
 
         // The customer moves after the identification; the record is what was checked that day.
-        await using (var change = fixture.CreateContext(FakeCurrentUser.OnTenant(shop)))
+        await using (var change = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant)))
         {
             await change
                 .Counterparties.Where(c => c.Id == card)
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.Address, "Başka Sokak 9"));
         }
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var read = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(id),
@@ -192,10 +197,10 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AHandwrittenFormsRecord_ShowsOnlyWhatWasTyped()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var id = await VerificationAsync(shop, card, IdentificationMethod.HandwrittenForm, TimeSpan.FromMinutes(5));
+        var (tenant, card) = await TenantWithACardAsync();
+        var id = await VerificationAsync(tenant, card, IdentificationMethod.HandwrittenForm, TimeSpan.FromMinutes(5));
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var read = await new GetVerificationQueryHandler(db).Handle(
             new GetVerificationQuery(id),
@@ -213,11 +218,11 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheDocumentImages_ComeBack_OnlyWhenTaken()
     {
-        var (shop, card) = await ShopWithACardAsync();
+        var (tenant, card) = await TenantWithACardAsync();
         byte[] front = [0xFF, 0xD8, 0xFF, 0xE0, 7, 7];
         byte[] back = [0x25, 0x50, 0x44, 0x46, 8, 8];
         var withImages = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.PrefilledFormSigned,
             TimeSpan.FromMinutes(2),
@@ -225,13 +230,13 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
             documentBack: (back, "application/pdf")
         );
         var without = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.HandwrittenForm,
             TimeSpan.FromMinutes(1)
         );
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var detail = await new GetVerificationQueryHandler(db).Handle(
@@ -283,16 +288,16 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheEvidence_ComesBackWithItsTypeAndAName()
     {
-        var (shop, card) = await ShopWithACardAsync();
+        var (tenant, card) = await TenantWithACardAsync();
         byte[] pdf = [0x25, 0x50, 0x44, 0x46, 9, 9];
         var jpeg = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.PrefilledFormSigned,
             TimeSpan.FromMinutes(3)
         );
         var png = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.SignedOnScreen,
             TimeSpan.FromMinutes(2),
@@ -300,7 +305,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
             "image/png"
         );
         var form = await VerificationAsync(
-            shop,
+            tenant,
             card,
             IdentificationMethod.HandwrittenForm,
             TimeSpan.FromMinutes(1),
@@ -308,7 +313,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
             "application/pdf"
         );
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var handler = new GetVerificationFileQueryHandler(db);
 
@@ -339,17 +344,17 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task EveryRecordOfACard_IsListed_HoweverManyThereAre()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var counterparty = await ReadCardAsync(shop, card);
+        var (tenant, card) = await TenantWithACardAsync();
+        var counterparty = await ReadCardAsync(tenant, card);
 
         // A regular customer over some years: more than any page size would be.
-        await using (var seed = fixture.CreateContext(FakeCurrentUser.OnTenant(shop)))
+        await using (var seed = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant)))
         {
             for (var i = 0; i < 105; i++)
             {
                 seed.IdentityVerifications.Add(
                     IdentityVerification.Record(
-                        shop,
+                        tenant,
                         card,
                         IdentitySnapshot.Of(counterparty, IdentificationMethod.HandwrittenForm),
                         IdentificationMethod.HandwrittenForm,
@@ -365,7 +370,7 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
             await seed.SaveChangesAsync();
         }
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
         var listed = await new GetCounterpartyVerificationsQueryHandler(db).Handle(
             new GetCounterpartyVerificationsQuery(card),
@@ -378,19 +383,19 @@ public class VerificationReadTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsRecord_IsNotFound()
+    public async Task AnotherTenantsRecord_IsNotFound()
     {
-        var (shopA, cardA) = await ShopWithACardAsync();
-        var (shopB, _) = await ShopWithACardAsync();
+        var (tenantA, cardA) = await TenantWithACardAsync();
+        var (tenantB, _) = await TenantWithACardAsync();
         var recordOfA = await VerificationAsync(
-            shopA,
+            tenantA,
             cardA,
             IdentificationMethod.PrefilledFormSigned,
             TimeSpan.FromMinutes(1)
         );
 
-        // The id is the next integer, and the card's is as guessable: shop B asks for both.
-        var user = FakeCurrentUser.OnTenant(shopB);
+        // The id is the next integer, and the card's is as guessable: tenant B asks for both.
+        var user = FakeCurrentUser.OnTenant(tenantB);
         await using var db = fixture.CreateContext(user);
 
         var detail = await new GetVerificationQueryHandler(db).Handle(

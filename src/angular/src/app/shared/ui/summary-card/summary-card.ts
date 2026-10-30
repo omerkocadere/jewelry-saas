@@ -12,7 +12,7 @@ import { StatAccent } from '../stat-card/stat-accent';
  *
  * **`count` and `rate` differ only in precision, and the split is the point.** A tally of things is
  * whole: "1.477", never "1.477,00", which reads as a measurement of something divisible. A rate is a
- * count divided by its window and is almost never whole — at day grain a shop selling twenty pieces
+ * count divided by its window and is almost never whole — at day grain a tenant selling twenty pieces
  * a month sells 0.67 a day, which `1.0-0` printed as a flat "1", a 49% overstatement written as an
  * exact figure. Two decimals rather than one so a fractional figure is spelled the way every gram on
  * the page is (`1.2-2`); one screen, one precision, whatever the unit.

@@ -18,17 +18,20 @@ public class PriceScreenSubscriptionGateTests
     public async Task ATvIsNeverJudgedByTheStaffSessionItsBrowserHolds(string method, string path)
     {
         foreach (var level in new[] { AccessLevel.PaymentOnly, AccessLevel.ReadOnly })
-            Assert.True(await SubscriptionGate.LetsThroughAsync(method, path, level), $"{level} stopped {method} {path}");
+            Assert.True(
+                await SubscriptionGate.LetsThroughAsync(method, path, level),
+                $"{level} stopped {method} {path}"
+            );
     }
 
     /// <summary>
-    /// The app's board follows the TV's rule: a suspended shop still sees its prices — its TV in the window
-    /// does — and a shop down to its payment page does not.
+    /// The app's board follows the TV's rule: a suspended tenant still sees its prices — its TV in the window
+    /// does — and a tenant down to its payment page does not.
     /// </summary>
     [Theory]
     [InlineData("/api/PriceScreens/live")]
     [InlineData("/api/PriceScreens/live/stream")]
-    public async Task TheShopsOwnBoard_ShowsWhileSuspended_ButNotWhenDownToPayment(string path)
+    public async Task TheTenantsOwnBoard_ShowsWhileSuspended_ButNotWhenDownToPayment(string path)
     {
         Assert.True(await SubscriptionGate.LetsThroughAsync("GET", path, AccessLevel.ReadOnly));
         Assert.False(await SubscriptionGate.LetsThroughAsync("GET", path, AccessLevel.PaymentOnly));

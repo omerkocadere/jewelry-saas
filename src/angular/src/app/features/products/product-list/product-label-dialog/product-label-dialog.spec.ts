@@ -30,7 +30,7 @@ class HostComponent {
   readonly open = signal(false);
 }
 
-/** The dialog, opened for two pieces on the label type the shop keeps as its default. */
+/** The dialog, opened for two pieces on the label type the tenant keeps as its default. */
 async function open(defaultLabelType: LabelType = 'Rfid') {
   // The server's answer is the ZPL itself; the count it was asked for is written into it here.
   const post = vi.fn((_url: string, command: GenerateProductLabelsZplCommand) =>

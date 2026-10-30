@@ -18,7 +18,7 @@ describe('rangeOf', () => {
     const week = rangeOf('week', thursday, custom);
 
     // Saturday is the busiest day a jeweler has. A Sunday-start week splits the weekend across two
-    // reports and the shop can never see one of them whole.
+    // reports and the tenant can never see one of them whole.
     expect(week.from.getDate()).toBe(24);
     expect(week.to.getDate()).toBe(30);
   });

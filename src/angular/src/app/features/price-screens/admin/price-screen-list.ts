@@ -26,7 +26,7 @@ interface ScreenStatus {
 }
 
 /**
- * `/admin/price-screens` — the shop's TVs: add one by the code it shows, say what each one shows, see
+ * `/admin/price-screens` — the tenant's TVs: add one by the code it shows, say what each one shows, see
  * which are on; and below them, what every screen shares (the logo, and whether kurlar are shown).
  *
  * <p>Whether a TV is on is the server's call (`isOnline`) — it knows how often an open screen checks
@@ -98,7 +98,7 @@ export class PriceScreenList {
   protected readonly editing = signal<PriceScreenSummaryDto | null>(null);
 
   constructor() {
-    // Only while there is a screen to report on: a shop with none has no badge to keep fresh.
+    // Only while there is a screen to report on: a tenant with none has no badge to keep fresh.
     reloadWhile(
       computed(() => this.screens().length > 0),
       this.resource,

@@ -9,9 +9,9 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// Wraps UserManager and RoleManager for Application layer abstraction.
 /// </summary>
 /// <remarks>
-/// <b>Whose accounts.</b> Every lookup by id reads <see cref="Accounts"/>: a shop's request acts on its own shop's
-/// accounts only, and the platform (a SuperAdmin managing any shop's users) on every shop's. Soft delete stays on in
-/// both, so a deleted account is not found. Whether an e-mail is free is the one question asked across every shop
+/// <b>Whose accounts.</b> Every lookup by id reads <see cref="Accounts"/>: a tenant's request acts on its own tenant's
+/// accounts only, and the platform (a SuperAdmin managing any tenant's users) on every tenant's. Soft delete stays on
+/// in both, so a deleted account is not found. Whether an e-mail is free is the one question asked across every tenant
 /// whatever the scope, through <see cref="IIdentityDirectory"/>.
 /// </remarks>
 internal sealed partial class UserManagerService(
@@ -22,7 +22,8 @@ internal sealed partial class UserManagerService(
     ILogger<UserManagerService> logger
 ) : IUserManager
 {
-    /// <summary>The accounts this unit of work acts on: its shop's, or every shop's in the platform scope.</summary>
+    /// <summary>The accounts this unit of work acts on: its tenant's, or every tenant's in the platform
+    /// scope.</summary>
     /// <remarks>
     /// Tracked, so the instance a handler loads is the one Identity's own lookups resolve to when it saves it.
     /// </remarks>

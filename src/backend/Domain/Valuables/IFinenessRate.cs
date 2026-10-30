@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
-/// The three milyem figures a shop saves for one hallmark — alış, satış and hasa dönüşüm çarpanı — on its
+/// The three milyem figures a tenant saves for one hallmark — alış, satış and hasa dönüşüm çarpanı — on its
 /// gold sheet and on its silver bar alike.
 /// </summary>
 /// <remarks>

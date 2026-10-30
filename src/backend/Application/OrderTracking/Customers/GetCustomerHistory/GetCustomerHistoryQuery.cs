@@ -2,10 +2,10 @@ using KuyumSmart.Application.OrderTracking.Common;
 
 namespace KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 
-/// <summary>A customer as the shop knows them: their WhatsApp purchases and their returns, either channel.</summary>
+/// <summary>A customer as the tenant knows them: their WhatsApp purchases and their returns, either channel.</summary>
 /// <param name="CustomerKey">The key the order list narrows to — these orders, a tap away from the warning.</param>
 /// <param name="CustomerId">Their WhatsApp record, to open; null when only web orders know them.</param>
-/// <param name="Note">The shop's note on them, seen while their order is typed.</param>
+/// <param name="Note">The tenant's note on them, seen while their order is typed.</param>
 public sealed record CustomerHistoryDto(
     int OrderCount,
     int ReturnCount,
@@ -15,7 +15,7 @@ public sealed record CustomerHistoryDto(
 );
 
 /// <summary>
-/// The name and phone typed into the entry form, asked of the shop's orders before the order is saved — so a customer
+/// The name and phone typed into the entry form, asked of the tenant's orders before the order is saved — so a customer
 /// whose cash-on-delivery web order came back is warned of as they write on WhatsApp. <paramref name="ExceptOrderId"/>
 /// is the order being edited: counted among their orders, as their drawer counts them, but its own return is no warning
 /// about the customer.

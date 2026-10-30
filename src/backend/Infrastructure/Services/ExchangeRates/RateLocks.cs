@@ -14,7 +14,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <para><b>An id and a reference, nothing else.</b> A <see cref="RateSnapshot"/> is immutable and the
 /// cache already hands every request the one copy, so a lock copies nothing: baskets priced within the
 /// same few seconds hold the same object. No tenant is on it either — the rates are the same for every
-/// shop — which is why the id is the whole credential and is drawn at random.</para>
+/// tenant — which is why the id is the whole credential and is drawn at random.</para>
 ///
 /// <para><b>Swept on every open, and bounded by who can open.</b> Opening is behind a tenant role and
 /// the global per-user budget, so the table needs no cap of its own — unlike the pairing codes, which a

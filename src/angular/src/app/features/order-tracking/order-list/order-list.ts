@@ -120,7 +120,7 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
 /**
  * A first visit's columns. "Oluşturulma" is offered but off: for an order typed on time it is the order day again, and
- * for the shop's imported history it is the import day.
+ * for the tenant's imported history it is the import day.
  */
 const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['orderedAt', 'stage', 'lastActivity', 'total'];
 
@@ -165,9 +165,9 @@ interface Filters {
   paymentMethod: OrderPaymentMethod | null;
   /** Whether a WhatsApp order's money is in; with "Havale/EFT", "Bekleniyor" is "havale bekleniyor". */
   paymentStatus: OrderPaymentStatus | null;
-  /** One of the shop's ready-made payment notes — picked, never typed, so matched exactly. */
+  /** One of the tenant's ready-made payment notes — picked, never typed, so matched exactly. */
   paymentNote: string | null;
-  /** The reason cancelled orders were cancelled for — one of the shop's list, or ikas's own; picked, so matched exactly. */
+  /** The reason cancelled orders were cancelled for — one of the tenant's list, or ikas's own; picked, so matched exactly. */
   cancelReason: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
@@ -190,14 +190,14 @@ const SEARCH_SCOPES: readonly OrderSearchScope[] = [
   'Number',
 ];
 
-/** Past this many days in the shop an order is late — the sheet's "sevk gecikme" turned red. */
+/** Past this many days in the tenant's hands an order is late — the sheet's "sevk gecikme" turned red. */
 const LATE_AFTER_DAYS = 3;
 
 /** How long the list gathers new orders before asking again, so a burst of them is one request. */
 const ARRIVAL_REFRESH_MS = 1_000;
 
 /**
- * Every order of the shop, both channels, in one list: the panel's front page, kept open at the counter.
+ * Every order of the tenant, both channels, in one list: the panel's front page, kept open at the counter.
  *
  * <p><b>Found by the letters on a piece.</b> The search box takes "N K C", "NKC" or "n,k,c" alike, a name
  * with or without its marks, a phone, an order number — the server folds them one way
@@ -207,13 +207,13 @@ const ARRIVAL_REFRESH_MS = 1_000;
  * written only, so Cüneyt Dinkçi stops answering.</p>
  *
  * <p><b>Every filter is in the address</b>, so Enter in the search box sends the search to a tab of its own
- * and this list lets go of it — the shop's Alt+Tab between its main list and a lookup.</p>
+ * and this list lets go of it — the tenant's Alt+Tab between its main list and a lookup.</p>
  *
  * <p><b>New and changed orders refresh the list.</b> A web order the sync takes in, or one a colleague types, is asked
  * for again here — and so is one ikas or a colleague changed. The till's "cıng" is not this page's: {@link OrderArrivals} plays it wherever the site is open.</p>
  *
  * <p><b>An order opens over the list</b>, in a drawer ({@link OrderDetail}): the filters and the place in
- * the list stay put while the shop goes from one order to the next. A row's number is also a link —
+ * the list stay put while the tenant goes from one order to the next. A row's number is also a link —
  * `?order=` — so a second tab or a link sent to a colleague opens the list on that order.</p>
  *
  * <p>Two lines an order on a phone, the picture first; a table on a desk.</p>
@@ -281,7 +281,7 @@ export class OrderList {
   /** The list shows the calls due now: the line over it is pressed. */
   protected readonly callBackDueOn = computed(() => this.filterForm.callBack().value() === 'Due');
 
-  /** The orders whose call-back day has come, counted over the whole shop — the line over the list. */
+  /** The orders whose call-back day has come, counted over the whole tenant — the line over the list. */
   protected readonly callBackDueCount = this.callBackAlerts.count;
 
   /** The list shows the possible duplicates: their chip is pressed. */
@@ -289,13 +289,13 @@ export class OrderList {
     () => this.filterForm.duplicatesOnly().value() === true,
   );
 
-  /** The orders that may duplicate another, counted over the whole shop — the chip over the list. */
+  /** The orders that may duplicate another, counted over the whole tenant — the chip over the list. */
   protected readonly duplicateCount = this.duplicateAlerts.count;
 
   /** The list shows the conflicts: their chip is pressed. */
   protected readonly conflictsOn = computed(() => this.filterForm.conflictsOnly().value() === true);
 
-  /** The orders cancelled here whose parcel ikas has sent, counted over the whole shop — the chip over the list. */
+  /** The orders cancelled here whose parcel ikas has sent, counted over the whole tenant — the chip over the list. */
   protected readonly conflictCount = this.conflictAlerts.count;
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
@@ -320,7 +320,7 @@ export class OrderList {
       .filter((kind) => kindId === null || kind.id === kindId)
       .flatMap((kind) => kind.groups);
   });
-  /** Whether the shop has set up any group at all — an empty group list then says why it is empty. */
+  /** Whether the tenant has set up any group at all — an empty group list then says why it is empty. */
   protected readonly anyGroup = computed(() =>
     (this.setup()?.kinds ?? []).some((kind) => kind.groups.length > 0),
   );
@@ -329,21 +329,24 @@ export class OrderList {
   );
   /** Every stage, for the drawer's piece-by-piece picker. */
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
-  /** The shop's ready-made notes, for the drawer's note boxes. */
+  /** The tenant's ready-made notes, for the drawer's note boxes. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
-  /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */
+  /** How many days apart "Mükerrerler" looks — the tenant's own number, named in its "?". */
   protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
-  /** The payment-note filter's choices: the shop's list, alphabetical — and the one in the address, kept. */
+  /** The payment-note filter's choices: the tenant's list, alphabetical — and the one in the address, kept. */
   protected readonly paymentNoteOptions = computed(() =>
     listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
   );
   /**
-   * The cancel-reason filter's choices: the shop's list, alphabetical, and the system's own ("ikas'ta iptal edildi") —
+   * The cancel-reason filter's choices: the tenant's list, alphabetical, and the system's own ("ikas'ta iptal edildi") —
    * an order may hold those though nobody can pick them — and the one in the address, kept.
    */
   protected readonly cancelReasonOptions = computed(() =>
     listedOptions(
-      [...(this.noteChoices()?.cancelReasonChoices ?? []), ...(this.setup()?.systemCancelReasons ?? [])],
+      [
+        ...(this.noteChoices()?.cancelReasonChoices ?? []),
+        ...(this.setup()?.systemCancelReasons ?? []),
+      ],
       this.draft().cancelReason,
     ),
   );
@@ -932,7 +935,7 @@ export class OrderList {
     return `${line.productName}${line.quantity > 1 ? ` ×${line.quantity}` : ''}`;
   }
 
-  /** The order note's lines — each ready-made note the shop added sits on a line of its own. */
+  /** The order note's lines — each ready-made note the tenant added sits on a line of its own. */
   protected noteLines(note: string | null): string[] {
     return (note ?? '')
       .split('\n')
@@ -1045,7 +1048,10 @@ export class OrderList {
 }
 
 /** The address's `callback` value for each call-back filter. */
-const CALL_BACK_IN_ADDRESS = { Any: 'any', Due: 'due' } as const satisfies Record<CallBackFilter, string>;
+const CALL_BACK_IN_ADDRESS = { Any: 'any', Due: 'due' } as const satisfies Record<
+  CallBackFilter,
+  string
+>;
 
 const callBackFromAddress = (value: string | null): CallBackFilter | null =>
   value === 'due' ? 'Due' : value === 'any' ? 'Any' : null;

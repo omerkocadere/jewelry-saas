@@ -6,7 +6,7 @@ namespace KuyumSmart.Domain.Counterparties;
 /// Stores a phone number as E.164 — <c>+905321112233</c>.
 /// </summary>
 /// <remarks>
-/// The unique index compares stored text, so the shop needs one canonical form or <c>0532 111 22 33</c>
+/// The unique index compares stored text, so the tenant needs one canonical form or <c>0532 111 22 33</c>
 /// and <c>+90 532 111 22 33</c> are two customers with half the history each. E.164 is the only form
 /// that is canonical across countries, which is also what makes a London number an ordinary row.
 /// Parsing is Google's libphonenumber: every country's rules differ and change, and a local copy goes

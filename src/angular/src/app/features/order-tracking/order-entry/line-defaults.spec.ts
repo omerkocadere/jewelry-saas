@@ -12,11 +12,11 @@ describe('defaultPlating', () => {
     expect(defaultPlating(['925 ayar gümüş kaplama'], ['GOLD'])).toBe('');
   });
 
-  it('picks GOLD from the shop’s own list for a piece the web shop sells in no plating', () => {
+  it('picks GOLD from the tenant’s own list for a piece the web shop sells in no plating', () => {
     expect(defaultPlating([], ['22 K', 'GOLD', 'BEYAZ RODYUM RODAJ'])).toBe('GOLD');
   });
 
-  it('leaves it empty when the shop’s list has no GOLD — the box takes only what the list holds', () => {
+  it('leaves it empty when the tenant’s list has no GOLD — the box takes only what the list holds', () => {
     expect(defaultPlating([], ['22 K'])).toBe('');
   });
 });

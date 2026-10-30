@@ -106,10 +106,10 @@ async function render(
       { provide: NavigationStore, useValue: {} },
     ],
   });
-  // A shop's owner whose plan holds the panel: the panel's setup is read for no one else.
+  // A tenant's owner whose plan holds the panel: the panel's setup is read for no one else.
   TestBed.inject(SessionStore).setUser({
     id: 1,
-    email: 'owner@shop.test',
+    email: 'owner@tenant.test',
     roles: ['TenantAdmin'],
     tenantId: 7,
     enabledModules: ['OrderTracking'],
@@ -126,7 +126,7 @@ const sentMark = (update: ReturnType<typeof vi.fn>) =>
   (update.mock.calls[0]?.[1] as { markUpdated: boolean } | undefined)?.markUpdated;
 
 describe('OrderEntry — taking the mark off', () => {
-  // Off on a marked web order hands it back to ikas, whose next change of it rewrites what the shop set right: asked
+  // Off on a marked web order hands it back to ikas, whose next change of it rewrites what the tenant set right: asked
   // on the save, not on every turn of the switch.
   it('asks before a save takes a web order’s mark off, and saves on a yes', async () => {
     const { form, update, ask } = await render(detail(MARKED), true);
@@ -286,7 +286,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   const api = apiOf();
 
   // Each charm is a list of its own, holding the charm the piece has under it, in the product's order; the chain and
-  // the shop's platings are lists too, blank.
+  // the tenant's platings are lists too, blank.
   it('lays the two charms out under their options, a list for each other column the product has', async () => {
     const { form } = await render(order(), true, api);
 
@@ -301,7 +301,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   });
 
   // Two lists in a column read under their options, a column's one list under the column; the plating of a product
-  // sold in none is picked from the shop's own list. What has no list of its own is shown as it is, under its option.
+  // sold in none is picked from the tenant's own list. What has no list of its own is shown as it is, under its option.
   it('labels each list, and shows a choice with no list as it is held', async () => {
     const { component } = await render(order(), true, api);
 
@@ -316,7 +316,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   });
 
   // The web shop has dropped "Halat" from the chain's option since the order: the list still holds it, so the box shows
-  // what the piece is, and the shop can leave it or pick another.
+  // what the piece is, and the tenant can leave it or pick another.
   it('keeps a value the web shop has dropped in its option’s list', async () => {
     const { component } = await render(
       orderOf([{ field: 'ChainType', option: 'Zincir Çeşidi', value: 'Halat' }]),
@@ -385,7 +385,7 @@ describe('OrderEntry — a necklace with two charms', () => {
     ]);
   });
 
-  // A new piece starts on GOLD (Ünal Bey): from the shop's own list when the web shop sells the product in no plating,
+  // A new piece starts on GOLD (Ünal Bey): from the tenant's own list when the web shop sells the product in no plating,
   // else from the web shop's option, written its way.
   it('starts a picked piece on GOLD, in the list it is picked from', async () => {
     const { form, component, fixture } = await render(order(), true, api);
@@ -399,8 +399,8 @@ describe('OrderEntry — a necklace with two charms', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const [, fromShop, fromWeb] = (form as unknown as Pieces)().value().lines;
-    expect(plain(fromShop.choices).filter((c) => c.field === 'Plating')).toEqual([
+    const [, fromTenant, fromWeb] = (form as unknown as Pieces)().value().lines;
+    expect(plain(fromTenant.choices).filter((c) => c.field === 'Plating')).toEqual([
       { field: 'Plating', option: null, value: 'GOLD' },
     ]);
     expect(plain(fromWeb.choices)).toEqual([
@@ -408,7 +408,7 @@ describe('OrderEntry — a necklace with two charms', () => {
     ]);
   });
 
-  // A new piece holds nothing on the server: its GOLD from the shop's list, moved into the web shop's plating box when
+  // A new piece holds nothing on the server: its GOLD from the tenant's list, moved into the web shop's plating box when
   // the owner files that option in another tab, goes under the box's option — sent under none, the server would refuse
   // a value the box shows picked, and picking it again would send the same.
   it('sends a new piece’s plating under the box it shows in, after the filing changed', async () => {
@@ -438,7 +438,7 @@ describe('OrderEntry — a necklace with two charms', () => {
 
 describe('OrderEntry — a piece’s one plating', () => {
   // Wherever the piece's plating came from, it shows in the one plating box. Left alone it goes back under its own
-  // option, so the server keeps it; a pick replaces it, under the box's list's option — none for the shop's own.
+  // option, so the server keeps it; a pick replaces it, under the box's list's option — none for the tenant's own.
   it.each([
     {
       when: 'a web piece the catalogue never knew',
@@ -457,7 +457,7 @@ describe('OrderEntry — a piece’s one plating', () => {
       picked: { field: 'Plating', option: null, value: '22 K' },
     },
     {
-      when: 'a piece plated from the shop’s list whose product the web shop now sells in platings',
+      when: 'a piece plated from the tenant’s list whose product the web shop now sells in platings',
       order: orderOf([{ field: 'Plating', option: null, value: 'GOLD' }], plated),
       api: apiOf(plated),
       held: { field: 'Plating', option: null, value: 'GOLD' },
@@ -490,22 +490,22 @@ describe('OrderEntry — a piece’s one plating', () => {
 
 describe('OrderEntry — a repair’s lists', () => {
   // A repair is a new piece: the server checks every choice of it as a new pick. A list keeps only a value it offers,
-  // under its own option, so the first save is not refused on a box that looks right; the shop picks the rest anew.
+  // under its own option, so the first save is not refused on a box that looks right; the tenant picks the rest anew.
   it.each([
     {
-      when: 'a plating under an option the product is no longer sold in, the shop’s list lacking it',
+      when: 'a plating under an option the product is no longer sold in, the tenant’s list lacking it',
       order: orderOf([{ field: 'Plating', option: 'Kaplama', value: 'Gold' }]),
       api: apiOf(necklace),
       sent: { field: 'Plating', option: null, value: null },
     },
     {
-      when: 'a plating under an option the product is no longer sold in, the shop’s list holding it',
+      when: 'a plating under an option the product is no longer sold in, the tenant’s list holding it',
       order: orderOf([{ field: 'Plating', option: 'Kaplama', value: 'GOLD' }]),
       api: apiOf(necklace),
       sent: { field: 'Plating', option: null, value: 'GOLD' },
     },
     {
-      when: 'a plating from the shop’s list, the product now sold in platings without it',
+      when: 'a plating from the tenant’s list, the product now sold in platings without it',
       order: orderOf([{ field: 'Plating', option: null, value: 'GOLD' }], plated),
       api: apiOf(plated),
       sent: { field: 'Plating', option: 'Kaplama', value: null },

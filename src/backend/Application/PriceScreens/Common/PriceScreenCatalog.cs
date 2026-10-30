@@ -52,7 +52,7 @@ public sealed record PriceScreenLine(
 /// accepted and then never priced.</para>
 ///
 /// <para><b>A board carries less than the counter trades.</b> Every karat of gold is on the list, because a
-/// shop may want 18 ayar on its wall; <b>Reşat and Hamit are not</b>
+/// tenant may want 18 ayar on its wall; <b>Reşat and Hamit are not</b>
 /// (<see cref="PriceScreenLines.CoinsOffTheBoard"/>). Which lines a screen shows by default is
 /// <see cref="PriceScreenDefaults"/>'s. The counter still takes in whatever the board leaves off.</para>
 /// </remarks>

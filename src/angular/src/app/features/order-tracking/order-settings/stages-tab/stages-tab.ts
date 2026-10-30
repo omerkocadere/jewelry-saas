@@ -19,7 +19,7 @@ import { turkishOrder } from '../../note-choices';
 const NAME_MAX = 100;
 
 /**
- * The steps a piece goes through before it ships, named as the shop names them — "Hazırlanıyor", the
+ * The steps a piece goes through before it ships, named as the tenant names them — "Hazırlanıyor", the
  * workshop "P18", "Sevke hazır". One marked "ready to ship" tells the list the piece waits only for the
  * carrier. A stage added by mistake is deleted; one a piece stands on is retired instead — the server refuses its
  * delete and says so — so the pieces already on it still read.

@@ -103,12 +103,12 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The shop's drawer is handed only to the shop's own people: a member of another shop and a platform account
-    /// are both refused, by the tenant filter alone, and the drawer keeps its staff — while a newcomer of the shop's
+    /// The tenant's drawer is handed only to the tenant's own people: a member of another tenant and a platform account
+    /// are both refused, by the tenant filter alone, and the drawer keeps its staff — while a newcomer of the tenant's
     /// own is taken, so the refusals are the filter's and not a door shut on everyone.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AnotherShopsMember_OrAPlatformAccount_IsNeverAdded()
+    public async Task AnotherTenantsMember_OrAPlatformAccount_IsNeverAdded()
     {
         await using (var seed = fixture.CreateContext())
         {
@@ -119,7 +119,7 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
             }
         }
 
-        var other = await ShopSeed.ShopAsync(fixture);
+        var other = await TenantSeed.TenantAsync(fixture);
         var stranger = await IdentityHost.AccountAsync(fixture, other, Roles.StoreStaff);
         var platform = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
         var member = await IdentityHost.AccountAsync(fixture, Tenant, Roles.StoreStaff);

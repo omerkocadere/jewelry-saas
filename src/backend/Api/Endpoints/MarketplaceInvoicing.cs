@@ -51,7 +51,7 @@ public class MarketplaceInvoicing : IEndpointGroup
     }
 
     /// <summary>List the online orders ikas cancelled or refunded after their invoice was sent</summary>
-    /// <remarks>The "İptal / İade" list: invoices still to be answered for, in the shop's current mode — newest closure first, until the owner presses "Hallettim".</remarks>
+    /// <remarks>The "İptal / İade" list: invoices still to be answered for, in the tenant's current mode — newest closure first, until the owner presses "Hallettim".</remarks>
     internal static async Task<IResult> GetClosedOrderInvoices(
         ISender sender,
         [AsParameters] GetClosedOrderInvoicesQuery query
@@ -62,7 +62,7 @@ public class MarketplaceInvoicing : IEndpointGroup
     }
 
     /// <summary>List the online orders left without an invoice</summary>
-    /// <remarks>Refused by PayFlex, or not invoiceable here, in the shop's current mode — newest first.</remarks>
+    /// <remarks>Refused by PayFlex, or not invoiceable here, in the tenant's current mode — newest first.</remarks>
     internal static async Task<IResult> GetUnresolvedOrderInvoices(
         ISender sender,
         [AsParameters] GetUnresolvedOrderInvoicesQuery query

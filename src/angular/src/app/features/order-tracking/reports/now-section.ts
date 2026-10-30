@@ -6,7 +6,7 @@ import { ChartCard, EmptyState, Explain, MetricTile, type SingleSeriesConfig } f
 import { bucketWaiting } from './report-charts';
 
 /**
- * The shop as it stands today, whatever the period: what came in, what is still here and for how long, and where the
+ * The tenant as it stands today, whatever the period: what came in, what is still here and for how long, and where the
  * workshop's pieces stand.
  */
 @Component({
@@ -32,7 +32,7 @@ export class NowSection {
     })),
   }));
 
-  /** Sideways: stage names are the shop's own words, and would turn on their side under upright columns. */
+  /** Sideways: stage names are the tenant's own words, and would turn on their side under upright columns. */
   protected readonly stagesConfig = computed<SingleSeriesConfig>(() => ({
     title: this.t('orderTracking.reports.chart.stages'),
     type: 'bar',
@@ -44,7 +44,9 @@ export class NowSection {
   }));
 
   /** A chart only when some piece of an open order stands somewhere — the stages alone, all at 0, draw nothing. */
-  protected readonly hasPieces = computed(() => this.now().stages.some((stage) => stage.pieces > 0));
+  protected readonly hasPieces = computed(() =>
+    this.now().stages.some((stage) => stage.pieces > 0),
+  );
 
   /** The stages whose pieces have stood longest, with how long — the line under the workshop chart. */
   protected readonly stageAges = computed(() =>

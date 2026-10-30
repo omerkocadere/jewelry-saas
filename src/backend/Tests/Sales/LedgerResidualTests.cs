@@ -40,8 +40,8 @@ public class LedgerResidualTests
     [Fact]
     public void AConvertedResidualKeepsItsDirection()
     {
-        // Negative means the shop owes — it took metal in and has not paid for it. Dropping the sign
-        // in the conversion turns a debt the shop owes into one it is owed, and the result is a
+        // Negative means the tenant owes — it took metal in and has not paid for it. Dropping the sign
+        // in the conversion turns a debt the tenant owes into one it is owed, and the result is a
         // perfectly valid number that nothing downstream can catch.
         var residual = LedgerResidual.InMetal(SettlementUnit.PureGoldGram, -20_000m, 6_625.67m);
 
@@ -67,7 +67,7 @@ public class LedgerResidualTests
     [Fact]
     public void AZeroRateIsRefused()
     {
-        // Not merely a bad divisor: a shop with no rate in hand must refuse the sale rather than
+        // Not merely a bad divisor: a tenant with no rate in hand must refuse the sale rather than
         // invent a debt in the wrong size.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 20_000m, 0m)

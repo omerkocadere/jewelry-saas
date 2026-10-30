@@ -5,16 +5,16 @@ import { LegPlace } from './leg-place';
 import type { LegRow } from './leg-rows';
 
 /**
- * The lines under a leg's name: a card's own terms, the shop's standard where the counter agreed
+ * The lines under a leg's name: a card's own terms, the tenant's standard where the counter agreed
  * otherwise, a fixed-cost piece's cost, sale and kâr, and where the leg is when it is not in this
  * drawer.
  *
  * <p>A fiş and a drawer's history both draw a leg this way — the history twice, as a phone card and a
  * desk row — and three copies of the same four facts had already drifted apart in their classes.</p>
  *
- * <p><b>The shop's reasoning never reaches paper.</b> The standard and the cost carry
+ * <p><b>The tenant's reasoning never reaches paper.</b> The standard and the cost carry
  * `data-print="hide"`: a receipt that prints "standart alış 10.374" beside a line taken at 10.000 hands
- * the customer a written record of the discount to argue from, and the shop's cost is not the
+ * the customer a written record of the discount to argue from, and the tenant's cost is not the
  * customer's business at all. Not a margin, so both stay on screen for whoever rang the sale.</p>
  *
  * <p>No box of its own (`contents`): each line is one of its parent's own rows, spaced by the

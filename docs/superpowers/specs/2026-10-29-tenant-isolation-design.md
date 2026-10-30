@@ -25,16 +25,16 @@ change. The cause, from Query Store:
    - `IX_TrackedOrders_TenantId_OrderedAt` was read 1,944 times, all scans, no seek.
    - Parameter Sensitive Plan optimization is on (compatibility 160) but produced 0 query variants: it works only
      on equality predicates.
-2. **The duplicate rule is a self-join whose best plan depends on the shop's size.** On a 50-shop, 300,626-order
-   copy (§3), today's SQL ran for one 60,000-order shop:
-   - 0.3 s when the big shop compiled the plan first;
-   - 62 s, or more than 90 s, when a smaller shop compiled it first.
+2. **The duplicate rule is a self-join whose best plan depends on the tenant's size.** On a 50-tenant, 300,626-order
+   copy (§3), today's SQL ran for one 60,000-order tenant:
+   - 0.3 s when the big tenant compiled the plan first;
+   - 62 s, or more than 90 s, when a smaller tenant compiled it first.
 
 **What a naive #261 fix would break.** The recon (`recon-261.md`, verified in the source) found two outages that
 issue #261 does not mention:
-1. **Every shop user would be signed out within 3 minutes.** The cookie re-check (`SessionVersionStampValidator`)
+1. **Every tenant user would be signed out within 3 minutes.** The cookie re-check (`SessionVersionStampValidator`)
    looks the user up before `HttpContext.User` is set. Under a fail-closed filter it would find nothing.
-2. **A shop would be locked out until midnight UTC.** `CachedSubscriptionStatusService` reads the subscription
+2. **A tenant would be locked out until midnight UTC.** `CachedSubscriptionStatusService` reads the subscription
    through the filter. Called by a job without a tenant, it would cache "Inactive" under the key the middleware reads.
 
 In addition:
@@ -74,12 +74,12 @@ In addition:
 ## 3. Evidence
 
 **Spike.** A throwaway Docker SQL Server 2022, compatibility 160, with the Enterprise-only adaptive features off.
-- 50 shops (9, 1,500 and 60,000 orders, the rest mixed); 300,626 orders and 327,932 pieces.
+- 50 tenants (9, 1,500 and 60,000 orders, the rest mixed); 300,626 orders and 327,932 pieces.
 - Shaped after PROD's Eli Star: 96 % one-order customers, 1.09 pieces per order.
 - Scripts in the session scratchpad (`spike/`); not committed.
 
-Every candidate below returned exactly today's flagged set (shop 1,500: 20; shop 60,000: 1,512). Figures are for the
-60,000-order shop, worst compile order:
+Every candidate below returned exactly today's flagged set (tenant 1,500: 20; tenant 60,000: 1,512). Figures are for the
+60,000-order tenant, worst compile order:
 
 | Duplicate-rule candidate | Today's filter | `TenantId = @t` |
 |---|---|---|
@@ -97,7 +97,7 @@ RLS on the spike (filter predicates on orders and pieces, plus the app's `Tenant
 | `TenantId = SESSION_CONTEXT('TenantId')` | 79 | **194,517** / 1,912 (reproducible) | 0 rows |
 | `… OR SESSION_CONTEXT('Platform') = 1` | 78 | 15,197 / 1,912 | 0 rows |
 
-- The leak test: the session says shop 6, the query asks for shop 7, and 0 rows come back.
+- The leak test: the session says tenant 6, the query asks for tenant 7, and 0 rows come back.
 - A session with no tenant and Platform = 0 sees 0 rows; Platform = 1 sees all.
 
 **PROD, read-only.** Both PROD and test connect as `db_owner` (`KuyumSmartAdmin`, `KuyumSmartTestAdmin`), which holds
@@ -106,14 +106,14 @@ cheap, rare query may be missing. `sys.dm_db_index_usage_stats` is denied to the
 
 ## 4. Goals
 
-1. **One enforced boundary now, a second one ready.** A shop's rows are readable and writable only in that shop's
+1. **One enforced boundary now, a second one ready.** A tenant's rows are readable and writable only in that tenant's
    scope, enforced by the EF filter and the data scope. SQL Server RLS, the second, independent layer, is designed
    and measured but deferred (§8.2).
-2. **Fail closed.** No scope means no rows. Reach across shops is explicit and named, and exists only for SuperAdmin
+2. **Fail closed.** No scope means no rows. Reach across tenants is explicit and named, and exists only for SuperAdmin
    requests and system work.
 3. **Plain equality.** Every tenant predicate is a plain equality, so every `TenantId`-leading index can seek.
-4. **Bounded duplicate rule.** It reads the asked shop's repeat customers, whichever shop compiled the plan: at most
-   2× the reads of a plan compiled for the shop itself.
+4. **Bounded duplicate rule.** It reads the asked tenant's repeat customers, whichever tenant compiled the plan: at most
+   2× the reads of a plan compiled for the tenant itself.
 5. **Fewer counts.** The duplicate count runs only on an event that can change it.
 6. **Index set.** The automatic-index convention stops adding redundant indexes. Each dropped index has all the
    evidence of §9.5 behind it. The usage check is a committed tool that can be run again.
@@ -128,7 +128,7 @@ cheap, rare query may be missing. `sys.dm_db_index_usage_stats` is denied to the
 - Changing what counts as a duplicate.
 - Sharing the count across a browser's tabs. Once events are filtered, the measured cost is about 2 ms per count at
   Eli Star's size.
-- Performance isolation between shops (noisy neighbour).
+- Performance isolation between tenants (noisy neighbour).
 - Behaviour changes found by the recon that are not about isolation. Both stay as they are:
   - the AI render reading a soft-deleted source asset;
   - the dead Identity API routes, unless the check in §8.4 shows no caller.
@@ -143,22 +143,22 @@ cheap, rare query may be missing. `sys.dm_db_index_usage_stats` is denied to the
 
 ## 7. The data scope: whose rows a unit of work may touch
 
-One value answers it for the whole stack: **`DataScope` = `None` | `Shop(id)` | `Platform`**. It is held by a scoped
+One value answers it for the whole stack: **`DataScope` = `None` | `Tenant(id)` | `Platform`**. It is held by a scoped
 service that is set once, then fixed: a second, different value throws, and reading it before it is set
 throws. A read that threw acted on nothing, so the scope can still be set after one.
 
 | Unit of work | Scope |
 |---|---|
-| Request of a user with a tenant claim (impersonation included: the claims are the target's) | `Shop(tenant)` |
+| Request of a user with a tenant claim (impersonation included: the claims are the target's) | `Tenant(tenant)` |
 | Request of a SuperAdmin without a tenant | `Platform` (only `IOpenToSuperAdmin` requests get past `TenantValidationBehaviour`, as today) |
-| Anonymous request | `None`. Its single lookup that must cross shops (scan by short code, product image, login) runs through a named platform service (§8.4) |
-| Hangfire job or `BackgroundService` | Starts in `None`. Platform-wide dispatch runs in `Platform`; per-shop work runs in `Shop(id)` |
+| Anonymous request | `None`. Its single lookup that must cross tenants (scan by short code, product image, login) runs through a named platform service (§8.4) |
+| Hangfire job or `BackgroundService` | Starts in `None`. Platform-wide dispatch runs in `Platform`; per-tenant work runs in `Tenant(id)` |
 | Cookie re-check, login | Explicit, §8.4 |
 | Startup seeder, migration data steps | `Platform` |
 
-- **Child scopes.** Background work gets its scope through one runner, `InShopAsync(shopId, work)` /
+- **Child scopes.** Background work gets its scope through one runner, `InTenantAsync(tenantId, work)` /
   `InPlatformAsync(work)`. Each call opens a child DI scope, so its own `DbContext` and connections carry that scope.
-- **Per-shop jobs.** The "ignore the filter, write `TenantId` by hand" pattern disappears from them. The recon counts
+- **Per-tenant jobs.** The "ignore the filter, write `TenantId` by hand" pattern disappears from them. The recon counts
   33 named plus 13 unnamed uses in background code.
 - **`ICurrentUser` stays for authorization (who is asking). `DataScope` is for data (whose rows).**
   `TenantValidationBehaviour` keeps its rules.
@@ -167,12 +167,12 @@ throws. A read that threw acted on nothing, so the scope can still be set after 
 
 ### 8.1 EF filter (`QueryFilterConventions`)
 
-- **`ITenantEntity`:** `e.TenantId == scope.ShopId`. A null `ShopId` matches nothing. The SQL is `TenantId = @t`,
+- **`ITenantEntity`:** `e.TenantId == scope.TenantId`. A null `TenantId` matches nothing. The SQL is `TenantId = @t`,
   with no `OR`.
-- **`ApplicationUser` (`IMayBelongToTenant`):** the same comparison. EF's null semantics turn a null `ShopId` into
+- **`ApplicationUser` (`IMayBelongToTenant`):** the same comparison. EF's null semantics turn a null `TenantId` into
   `TenantId IS NULL`, which selects the platform users. Only the platform code paths of §8.4 run where that applies.
-- **Across shops:** `AcrossShops()`, a named `IgnoreQueryFilters([QueryFilters.Tenant])` that throws unless the scope
-  is `Platform`. It is the only cross-shop read. A platform read for one named shop is `AcrossShops()` plus an
+- **Across tenants:** `AcrossTenants()`, a named `IgnoreQueryFilters([QueryFilters.Tenant])` that throws unless the scope
+  is `Platform`. It is the only cross-tenant read. A platform read for one named tenant is `AcrossTenants()` plus an
   explicit `Where`.
 - **Unnamed ignores:** every one of the 21 unnamed `IgnoreQueryFilters()` becomes named (recon §3.2):
   - `[Tenant]` where it already behaved that way;
@@ -250,28 +250,28 @@ Nothing in this round. When RLS is built: the policy migration and the session-c
 ### 8.4 The paths the recon listed (each gets a test)
 
 - **Identity:**
-  - **Cookie re-check:** looks the user up in the scope of the principal being validated. `Shop(claim)` for a shop
+  - **Cookie re-check:** looks the user up in the scope of the principal being validated. `Tenant(claim)` for a tenant
     user, `Platform` for a SuperAdmin.
   - **Login:** looks the user name up through a platform service, keeping soft-delete.
   - **Impersonation start:** reads the target in `Platform` (soft-delete kept). Exit and the banner go through
     `IIdentityDirectory` (§8.6).
-  - **SuperAdmin user management:** `AcrossShops()`.
+  - **SuperAdmin user management:** `AcrossTenants()`.
   - **The session-version raw `UPDATE`:** runs in the scope of the user it bumps.
-- **Subscription status:** the database fetch runs `InShopAsync(tenantId)`, so a caller's scope can never poison the
+- **Subscription status:** the database fetch runs `InTenantAsync(tenantId)`, so a caller's scope can never poison the
   cache. `ForTenant` keeps its explicit tenant.
 - **The 19 SuperAdmin requests** (recon §2.1): reports, product list, export, search, trash, AI library and download,
-  store pickers, users by shop, subscription and usage.
-  - Their `Platform` branch reads `AcrossShops()`.
+  store pickers, users by tenant, subscription and usage.
+  - Their `Platform` branch reads `AcrossTenants()`.
   - The guards read the whole handler, not only its first query: module-in-use, seats, last admin.
   - `GetAllTenants` no longer dereferences a missing subscription.
 - **Markers that lie** (recon §6.9):
   - `GetProductsQuery`, `GetProductByIdQuery` and `GetDeletedProductsQuery` say what they are open to.
   - `GetProductByIdQuery` does not call a SuperAdmin the owner.
 - **Anonymous:**
-  - **Scan by short code and the product image:** resolve the shop in one named platform lookup, then read in that
-  shop's scope.
+  - **Scan by short code and the product image:** resolve the tenant in one named platform lookup, then read in that
+  tenant's scope.
   - **The `MapIdentityApi` routes:** unmapped if no client calls them. The builder checks the SPA and the docs first.
-- **My calls** (§13): platform views keep resolving other shops' user names; `SearchProductsQuery` stays open to
+- **My calls** (§13): platform views keep resolving other tenants' user names; `SearchProductsQuery` stays open to
   `Platform` only if a platform screen calls it, and loses the marker otherwise.
 
 ### 8.5 Every tenant-owned table carries `TenantId`
@@ -295,23 +295,23 @@ not cover a direct read of it, and an RLS predicate (§8.2), which takes no join
   - **ASP.NET Identity's role, claim, login and token tables:** reached only by user id through `UserManager`; they
     hold no business data.
 
-### 8.6 A fixed list of named platform lookups for shop requests
+### 8.6 A fixed list of named platform lookups for tenant requests
 
-Three shop-scoped paths need one fact that lives outside the shop:
-- the e-mail and user-name uniqueness check, which spans every shop and deleted accounts;
+Three tenant-scoped paths need one fact that lives outside the tenant:
+- the e-mail and user-name uniqueness check, which spans every tenant and deleted accounts;
 - the impersonator's name in the banner;
 - the impersonator's row on exit.
 
 They go through one service, `IIdentityDirectory`:
 - each method runs in a platform child scope and returns the fact alone (a bool, a name);
 - an architecture test pins its methods;
-- no other code opens a platform scope from a shop request.
+- no other code opens a platform scope from a tenant request.
 
 ## 9. The duplicate rule
 
 ### 9.1 One engine, three readers
 
-`OrderDuplicates` keeps the rule. Its data is one query in the shop's scope: the shop's counting orders whose
+`OrderDuplicates` keeps the rule. Its data is one query in the tenant's scope: the tenant's counting orders whose
 `CustomerKey` belongs to two or more counting orders, with each order's `Id`, `Number`, `Status`, `OrderedAt`,
 `CustomerKey` and its pieces' `ProductName`.
 
@@ -329,15 +329,15 @@ These match today's SQL under `Turkish_CI_AS`:
 - `ProductName` is compared case-insensitively under `tr-TR`.
 - A piece list is reduced to one entry per (order, product).
 
-A differential test runs the engine and today's SQL over the same seeded shops and asserts equal sets. It covers
+A differential test runs the engine and today's SQL over the same seeded tenants and asserts equal sets. It covers
 ties on `OrderedAt`, exact window edges, two pieces of one product in one order, cancelled, returned, dismissed,
 resend and repair orders, and mixed-case product names.
 
 ### 9.3 Plan stability, proven
 
-A Testcontainers test seeds a 9-order shop and a several-thousand-order shop. It runs the engine's query for the
-small shop first, then for the big one. It asserts that the big shop's logical reads are within 2× of a run where the
-big shop compiled the plan first.
+A Testcontainers test seeds a 9-order tenant and a several-thousand-order tenant. It runs the engine's query for the
+small tenant first, then for the big one. It asserts that the big tenant's logical reads are within 2× of a run where the
+big tenant compiled the plan first.
 
 It must fail on today's SQL and pass on the new query.
 
@@ -376,18 +376,18 @@ It must fail on today's SQL and pass on the new query.
 
 ## 10. Proof (tests written first, each red before its fix)
 
-1. **Isolation matrix.** For every tenant `DbSet`, child tables of §8.5 included, a shop-A scope reads none of shop
+1. **Isolation matrix.** For every tenant `DbSet`, child tables of §8.5 included, a tenant-A scope reads none of tenant
    B's rows, and a `None` scope reads nothing.
 2. **Fail closed.**
    - `None` reads nothing.
-   - `AcrossShops()` throws outside `Platform`.
+   - `AcrossTenants()` throws outside `Platform`.
    - No unnamed `IgnoreQueryFilters()` in production code (architecture test).
    - The filter's SQL is `[TenantId] = @…` with no `OR` (`ToQueryString()`).
 3. **Auth.**
    - A session survives the 3-minute re-check, impersonated sessions included.
    - Login and impersonation start work.
    - A SuperAdmin profile loads.
-4. **Subscription cache.** A job or a platform caller never caches a wrong status for a shop.
+4. **Subscription cache.** A job or a platform caller never caches a wrong status for a tenant.
 5. **Platform paths.** Each of the 19 requests behaves as before for a SuperAdmin; the guards count correctly.
 6. **Coverage.**
    - Every table that holds tenant-owned rows is an `ITenantEntity` (a model test: every table reachable from a tenant
@@ -403,7 +403,7 @@ It must fail on today's SQL and pass on the new query.
 
 ## 11. Docs
 
-- `.claude/rules/backend.md`: scope, `AcrossShops()`, no unnamed ignores, adding a tenant table. The
+- `.claude/rules/backend.md`: scope, `AcrossTenants()`, no unnamed ignores, adding a tenant table. The
   sweep line that cites `BusinessMetricsService` gets fixed.
 - `CLAUDE.md`: the tenant line (`ICurrentUser.TenantId` vs the data scope).
 - A new `docs/platform/TENANT-ISOLATION.md`, owned in the update-reference table, plus `ORDER-TRACKING.md`'s
@@ -415,7 +415,7 @@ It must fail on today's SQL and pass on the new query.
 1. **Where the work lives.**
    - Commits go on `feat/order-tracking` in the shared tree, through a private index; nothing is pushed unasked.
    - Every commit of this work starts with `🛡️`, followed by the usual `type(scope): subject`, for example
-     `🛡️ fix(tenancy): the filter is one equality, and a shopless scope reads nothing`. `git log --grep '^🛡️'`
+     `🛡️ fix(tenancy): the filter is one equality, and a tenantless scope reads nothing`. `git log --grep '^🛡️'`
      lists the work.
    - PR #263 is already merged. This work reaches `main` in a new PR from the same branch.
 2. **Test:** KuyumSmartTest gets the migrations from a local run as today. The `TenantId` backfill runs there first.
@@ -434,13 +434,13 @@ It must fail on today's SQL and pass on the new query.
 3. The duplicate rule moves to repeat-customer rows plus a C# engine. RECOMPILE was measured and rejected: it burns
    compile CPU on every count and hides the cause.
 4. No cross-tab sharing of the count.
-5. A shopless request of a SuperAdmin runs in `Platform`. Platform views keep resolving other shops' user names.
+5. A tenantless request of a SuperAdmin runs in `Platform`. Platform views keep resolving other tenants' user names.
 6. Index drops need all five pieces of evidence. The remainder waits 30 days of post-release Query Store data under
    the same rules.
 7. Every tenant-owned child table gains `TenantId` (§8.5), now, without RLS. It is Microsoft's first rule for a
    shared database, it puts the child tables under the EF filter, and it is what RLS will need. It is the largest
    addition to the scope.
-8. Shop requests reach outside the shop only through `IIdentityDirectory`'s fixed list (§8.6).
+8. Tenant requests reach outside the tenant only through `IIdentityDirectory`'s fixed list (§8.6).
 9. Every commit of this work is marked `🛡️` (§12).
 
 ## 14. Left to the builder

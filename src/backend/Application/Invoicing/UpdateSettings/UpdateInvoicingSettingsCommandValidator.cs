@@ -5,11 +5,11 @@ namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 /// <summary>The rule and the seller as an invoice can carry them.</summary>
 /// <remarks>
 /// <para>The share, when given, is above 0 and no more than <see cref="LaborShareRules.MaxPercent"/>: at 0 there is no
-/// workmanship to charge VAT on, and a share past the ceiling is a typo that costs the shop VAT on every sale. Every
+/// workmanship to charge VAT on, and a share past the ceiling is a typo that costs the tenant VAT on every sale. Every
 /// seller field but the phone, the e-mail and the web address is printed on every invoice and required by
 /// PayFlex.</para>
 /// <para><b>What only an online order's invoice needs may be left empty</b> — the share, the item name, the web address, the carrier:
-/// a shop that only sells over the counter has no site and ships nothing. Whether the shop's online orders can be
+/// a tenant that only sells over the counter has no site and ships nothing. Whether the tenant's online orders can be
 /// invoiced is <c>InvoicingSettings.CanIssue</c>'s to say, which every issue asks; what is given here has only to be
 /// well-formed.</para>
 /// </remarks>
@@ -19,7 +19,7 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
     {
         RuleFor(x => x.LaborSharePercent).LaborShare(localizer);
 
-        // May be empty — a shop with no online orders names nothing — but never longer than an invoice line holds.
+        // May be empty — a tenant with no online orders names nothing — but never longer than an invoice line holds.
         RuleFor(x => x.OnlineItemName).NotNull().MaximumLength(100).WithName(localizer["PropertyName.OnlineItemName"]);
 
         RuleFor(x => x.Seller).NotNull().SetValidator(new SellerValidator(localizer));
@@ -39,7 +39,7 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
     {
         public CarrierValidator(ILocalizer localizer)
         {
-            // No carrier at all is a shop that ships nothing; half of one is a mistake.
+            // No carrier at all is a tenant that ships nothing; half of one is a mistake.
             When(
                 carrier => !string.IsNullOrWhiteSpace(carrier.Title) || !string.IsNullOrWhiteSpace(carrier.TaxNumber),
                 () =>

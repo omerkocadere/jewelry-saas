@@ -32,7 +32,7 @@ public sealed record GetCurrentAccountBalancesQuery
 
     /// <summary>
     /// Unset means the whole book — every account, whatever it owes. Narrowing to debtors is the
-    /// screen's usual errand but not its only one: a shop reconciling asks who is in credit, and a
+    /// screen's usual errand but not its only one: a tenant reconciling asks who is in credit, and a
     /// default that hid them made an empty table look like missing data.
     /// </summary>
     /// <inheritdoc cref="AgedUnit" path="/remarks"/>
@@ -86,7 +86,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
 
         // Only for the page in hand. Ageing needs every movement behind a balance, and a tenant-wide
         // fetch would drag years of ledger through memory to draw fifty rows. Skipped outright on an
-        // empty page — a search that matched nobody, or a debtor filter on a shop with none, which is
+        // empty page — a search that matched nobody, or a debtor filter on a tenant with none, which is
         // the commonest empty state this screen has: there is nothing to age, and the query would be
         // a round trip for a predicate that can never match.
         var accountIds = page.Items.Select(r => r.AccountId).ToList();

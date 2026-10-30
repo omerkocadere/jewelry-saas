@@ -1,5 +1,5 @@
 // What every price-screen load tool needs before it measures anything: a TenantAdmin session, a TV
-// paired to the shop's first store, and a way to remove that screen again. Shared so the tools pair
+// paired to the tenant's first store, and a way to remove that screen again. Shared so the tools pair
 // exactly the way a real TV does, and so a change to the pairing flow is made once.
 
 /** The TenantAdmin's credentials from the environment (see CLAUDE.md), or exit. Never printed. */
@@ -69,7 +69,7 @@ async function login(base, admin, { email, password }) {
 }
 
 /**
- * Pairs one TV the way a real one pairs: it opens a code, the admin claims it for the shop's first
+ * Pairs one TV the way a real one pairs: it opens a code, the admin claims it for the tenant's first
  * store, the TV collects its cookie.
  * @returns {{ screenId: number, tv: ReturnType<typeof jar> }}
  */

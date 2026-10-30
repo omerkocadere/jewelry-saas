@@ -9,8 +9,8 @@ namespace KuyumSmart.Application.Products.DeleteProduct;
 /// <para>Not a soft delete: <c>IsDeleted</c> stays false so the trash can list and restore the piece, and
 /// the images stay in storage. Only a permanent delete purges it.</para>
 ///
-/// <para><b>The id is the boundary.</b> A shop finds its own pieces through the tenant filter; the platform
-/// finds any shop's piece across shops.</para>
+/// <para><b>The id is the boundary.</b> A tenant finds its own pieces through the tenant filter; the platform
+/// finds any tenant's piece across tenants.</para>
 /// </remarks>
 public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped, IOpenToSuperAdmin;
 
@@ -50,7 +50,7 @@ internal sealed class DeleteProductCommandHandler(
         }
 
         // Invalidated by the product's own tenant, not through ICacheInvalidating: that behaviour takes
-        // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.
+        // the tenant from the caller, which a tenantless SuperAdmin does not have, and skips the work.
         await cacheService.RemoveByTagAsync(
             CacheTags.ForTenant(product.TenantId, CacheTags.TenantReport),
             cancellationToken

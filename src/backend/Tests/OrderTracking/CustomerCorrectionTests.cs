@@ -32,30 +32,30 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         public void Publish(int tenantId, OrderArrival arrival) { }
     }
 
-    private async Task<FakeCurrentUser> ShopAsync()
+    private async Task<FakeCurrentUser> TenantAsync()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     private async Task<int> EnterAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         string name,
         string phone,
         string address,
         DateTimeOffset? orderedAt = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var product = await write.OrderCatalogProducts.FirstAsync();
         var created = await new CreateTrackedOrderCommandHandler(
             write,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
@@ -76,9 +76,9 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         return created.Value;
     }
 
-    /// <summary>The order as it is, with another name and phone — and the shop's answer, if it gave one.</summary>
+    /// <summary>The order as it is, with another name and phone — and the tenant's answer, if it gave one.</summary>
     private async Task<Result> EditAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         int id,
         string name,
         string phone,
@@ -86,7 +86,7 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         DateTimeOffset? orderedAt = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var order = await write.TrackedOrders.AsNoTracking().Include(o => o.Lines).SingleAsync(o => o.Id == id);
         return await new UpdateTrackedOrderCommandHandler(
             write,
@@ -120,15 +120,15 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         );
     }
 
-    private async Task<List<WhatsAppCustomer>> RecordsAsync(FakeCurrentUser shop)
+    private async Task<List<WhatsAppCustomer>> RecordsAsync(FakeCurrentUser tenant)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         return await read.WhatsAppCustomers.AsNoTracking().OrderBy(c => c.Id).ToListAsync();
     }
 
-    private async Task<Dictionary<int, TrackedOrder>> OrdersAsync(FakeCurrentUser shop)
+    private async Task<Dictionary<int, TrackedOrder>> OrdersAsync(FakeCurrentUser tenant)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         return await read.TrackedOrders.AsNoTracking().Include(o => o.Events).ToDictionaryAsync(o => o.Id);
     }
 
@@ -136,13 +136,13 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASpellingFix_IsTheCustomersName_OnEveryOrderOfTheirs_EachKeepingItsAddress()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet ornek", "0532 111 22 33", "Eski kapı");
-        var second = await EnterAsync(shop, "Ahmet ornek", "0532 111 22 33", "Yeni kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet ornek", "0532 111 22 33", "Eski kapı");
+        var second = await EnterAsync(tenant, "Ahmet ornek", "0532 111 22 33", "Yeni kapı");
 
-        Assert.True((await EditAsync(shop, second, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
+        Assert.True((await EditAsync(tenant, second, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal("Ahmet Örnek", orders[first].CustomerName);
         Assert.Equal("Eski kapı", orders[first].AddressLine);
         Assert.Contains(orders[first].Events, e => e.Kind == TrackedOrderEventKind.Edited && e.Detail == "Customer");
@@ -156,28 +156,28 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEditThatKeepsTheSpelling_LeavesTheCustomersOtherOrdersAlone()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet ornek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet ornek", "0532 111 22 33", "Kapı");
 
-        Assert.True((await EditAsync(shop, second, "Ahmet ornek", "0532 111 22 33")).IsSuccess);
+        Assert.True((await EditAsync(tenant, second, "Ahmet ornek", "0532 111 22 33")).IsSuccess);
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal("Ahmet Örnek", orders[first].CustomerName);
         Assert.DoesNotContain(orders[first].Events, e => e.Kind == TrackedOrderEventKind.Edited);
     }
 
     [RequiresDockerFact]
-    public async Task AnotherName_OnACustomerWithOtherOrders_IsRefused_UntilTheShopSaysWhichItIs()
+    public async Task AnotherName_OnACustomerWithOtherOrders_IsRefused_UntilTheTenantSaysWhichItIs()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
-        var result = await EditAsync(shop, second, "Mehmet Yılmaz", "0532 111 22 33");
+        var result = await EditAsync(tenant, second, "Mehmet Yılmaz", "0532 111 22 33");
 
         Assert.Equal(OrderTrackingErrors.CustomerChangeUnstated, result.Error);
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal("Ahmet Örnek", orders[second].CustomerName);
         Assert.Equal("Ahmet Örnek", orders[first].CustomerName);
     }
@@ -186,15 +186,17 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherCustomer_TakesThisOrderAlone()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
+            (
+                await EditAsync(tenant, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)
+            ).IsSuccess
         );
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal("Ahmet Örnek", orders[first].CustomerName);
         Assert.Equal("+905321112233", orders[first].Phone);
         Assert.Equal("Mehmet Yılmaz", orders[second].CustomerName);
@@ -208,16 +210,18 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherCustomer_CountsBothCustomersAgain_InTheOrderTheyCame()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var mehmet = await EnterAsync(shop, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var mehmet = await EnterAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, first, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
+            (
+                await EditAsync(tenant, first, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)
+            ).IsSuccess
         );
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal(1, orders[second].CustomerOrderCount);
         Assert.Equal([1, 2], [orders[first].CustomerOrderCount, orders[mehmet].CustomerOrderCount]);
     }
@@ -226,15 +230,15 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACorrection_MovesEveryWhatsAppOrderOfTheCustomer()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Eski kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Yeni kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Eski kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Yeni kapı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Ahmet Örnekçi", "0532 111 22 34", CustomerChange.Correction)).IsSuccess
+            (await EditAsync(tenant, second, "Ahmet Örnekçi", "0532 111 22 34", CustomerChange.Correction)).IsSuccess
         );
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal("Ahmet Örnekçi", orders[first].CustomerName);
         Assert.Equal("+905321112234", orders[first].Phone);
         Assert.Equal("Eski kapı", orders[first].AddressLine);
@@ -242,20 +246,20 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         Assert.Equal([1, 2], [orders[first].CustomerOrderCount, orders[second].CustomerOrderCount]);
     }
 
-    /// <summary>Set right to a customer the shop already has: one customer, their purchases counted again in order.</summary>
+    /// <summary>Set right to a customer the tenant already has: one customer, their purchases counted again in order.</summary>
     [RequiresDockerFact]
     public async Task ACorrection_ToAnExistingCustomer_MakesOne_CountedAgain()
     {
-        var shop = await ShopAsync();
-        var mehmet = await EnterAsync(shop, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
-        var first = await EnterAsync(shop, "Memet Yilmaz", "0533 444 55 67", "Kapı");
-        var second = await EnterAsync(shop, "Memet Yilmaz", "0533 444 55 67", "Kapı");
+        var tenant = await TenantAsync();
+        var mehmet = await EnterAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
+        var first = await EnterAsync(tenant, "Memet Yilmaz", "0533 444 55 67", "Kapı");
+        var second = await EnterAsync(tenant, "Memet Yilmaz", "0533 444 55 67", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.Correction)).IsSuccess
+            (await EditAsync(tenant, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.Correction)).IsSuccess
         );
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal(
             [1, 2, 3],
             [orders[mehmet].CustomerOrderCount, orders[first].CustomerOrderCount, orders[second].CustomerOrderCount]
@@ -267,29 +271,29 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherName_OnACustomersOnlyOrder_NeedsNoAnswer()
     {
-        var shop = await ShopAsync();
-        var only = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var only = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
-        Assert.True((await EditAsync(shop, only, "Mehmet Yılmaz", "0532 111 22 33")).IsSuccess);
+        Assert.True((await EditAsync(tenant, only, "Mehmet Yılmaz", "0532 111 22 33")).IsSuccess);
 
-        Assert.Equal("Mehmet Yılmaz", (await OrdersAsync(shop))[only].CustomerName);
+        Assert.Equal("Mehmet Yılmaz", (await OrdersAsync(tenant))[only].CustomerName);
     }
 
     /// <summary>The order drawer and the edit form learn how many other WhatsApp orders the customer has.</summary>
     [RequiresDockerFact]
     public async Task TheCustomersOtherOrders_AreCounted_AnyState()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        await using (var db = fixture.CreateContext(tenant))
         {
             (await db.TrackedOrders.SingleAsync(o => o.Id == second)).Cancel(Now, "Müşteri vazgeçti");
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var customerId = (await read.TrackedOrders.SingleAsync(o => o.Id == first)).CustomerId;
         Assert.Equal(2, await CustomerHistory.OtherOrdersAsync(read, customerId, first, CancellationToken.None));
         Assert.Equal(0, await CustomerHistory.OtherOrdersAsync(read, null, first, CancellationToken.None));
@@ -299,12 +303,12 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewOrder_MakesItsCustomer_AndTheNextOneFindsIt()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
-        var record = Assert.Single(await RecordsAsync(shop));
-        var orders = await OrdersAsync(shop);
+        var record = Assert.Single(await RecordsAsync(tenant));
+        var orders = await OrdersAsync(tenant);
         Assert.Equal([record.Id, record.Id], [orders[first].CustomerId, orders[second].CustomerId]);
         Assert.Equal([1, 2], [orders[first].CustomerOrderCount, orders[second].CustomerOrderCount]);
         Assert.Equal(("Ahmet Örnek", "+905321112233"), (record.Name, record.Phone));
@@ -314,33 +318,33 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewOrder_ToAKnownCustomer_KeepsItsOwnSpelling()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "ahmet ornek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "ahmet ornek", "0532 111 22 33", "Kapı");
 
-        var record = Assert.Single(await RecordsAsync(shop));
+        var record = Assert.Single(await RecordsAsync(tenant));
         Assert.Equal("Ahmet Örnek", record.Name);
-        Assert.Equal("ahmet ornek", (await OrdersAsync(shop))[second].CustomerName);
+        Assert.Equal("ahmet ornek", (await OrdersAsync(tenant))[second].CustomerName);
     }
 
     /// <summary>An order typed today from last week's chat holds last week's address — not the customer's latest.</summary>
     [RequiresDockerFact]
     public async Task ABackdatedOrder_DoesNotReplaceANewerAddress()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Yeni kapı");
-        await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Eski kapı", Now.AddDays(-7));
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Yeni kapı");
+        await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Eski kapı", Now.AddDays(-7));
 
-        Assert.Equal("Yeni kapı", Assert.Single(await RecordsAsync(shop)).AddressLine);
+        Assert.Equal("Yeni kapı", Assert.Single(await RecordsAsync(tenant)).AddressLine);
     }
 
     /// <summary>A returned web order sent again on WhatsApp: its customer becomes a WhatsApp customer.</summary>
     [RequiresDockerFact]
     public async Task AResendOfAWebOrder_MakesAWhatsAppCustomer()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         int webId;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var web = TrackedOrder.Import(
                 500,
@@ -379,20 +383,20 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
             webId = web.Id;
         }
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var resent = await new ResendTrackedOrderCommandHandler(
                 write,
-                shop,
+                tenant,
                 new Bus(),
                 new FixedTimeProvider(Now.AddDays(1))
             ).Handle(new ResendTrackedOrderCommand(webId), CancellationToken.None);
             Assert.True(resent.IsSuccess);
         }
 
-        var record = Assert.Single(await RecordsAsync(shop));
+        var record = Assert.Single(await RecordsAsync(tenant));
         Assert.Equal("Ayşe Yılmaz", record.Name);
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Null(orders[webId].CustomerId);
         Assert.Equal(record.Id, Assert.Single(orders.Values, o => o.Id != webId).CustomerId);
     }
@@ -401,54 +405,56 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOldOrderWithoutACustomer_IsLinkedWhenEdited()
     {
-        var shop = await ShopAsync();
-        var old = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var old = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        await using (var db = fixture.CreateContext(tenant))
         {
             await db.TrackedOrders.ExecuteUpdateAsync(o => o.SetProperty(x => x.CustomerId, (int?)null));
             await db.WhatsAppCustomers.ExecuteDeleteAsync();
         }
 
-        Assert.True((await EditAsync(shop, old, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
+        Assert.True((await EditAsync(tenant, old, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
 
-        var record = Assert.Single(await RecordsAsync(shop));
-        Assert.Equal(record.Id, (await OrdersAsync(shop))[old].CustomerId);
+        var record = Assert.Single(await RecordsAsync(tenant));
+        Assert.Equal(record.Id, (await OrdersAsync(tenant))[old].CustomerId);
     }
 
     /// <summary>"Bu sipariş başka bir müşterinin": two records, the order on the other one.</summary>
     [RequiresDockerFact]
     public async Task AnotherCustomer_PutsTheOrderOnAnotherRecord()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
-        var second = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
+            (
+                await EditAsync(tenant, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)
+            ).IsSuccess
         );
 
-        var records = await RecordsAsync(shop);
+        var records = await RecordsAsync(tenant);
         Assert.Equal(2, records.Count);
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal(records.Single(r => r.Name == "Ahmet Örnek").Id, orders[first].CustomerId);
         Assert.Equal(records.Single(r => r.Name == "Mehmet Yılmaz").Id, orders[second].CustomerId);
     }
 
-    /// <summary>"Müşterinin bilgisini düzelt" to a customer the shop has: one record left, holding every order.</summary>
+    /// <summary>"Müşterinin bilgisini düzelt" to a customer the tenant has: one record left, holding every order.</summary>
     [RequiresDockerFact]
     public async Task ACorrection_ToAnExistingCustomer_LeavesOneRecord()
     {
-        var shop = await ShopAsync();
-        var mehmet = await EnterAsync(shop, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
-        var first = await EnterAsync(shop, "Memet Yilmaz", "0533 444 55 67", "Kapı");
-        var second = await EnterAsync(shop, "Memet Yilmaz", "0533 444 55 67", "Kapı");
+        var tenant = await TenantAsync();
+        var mehmet = await EnterAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66", "Kapı");
+        var first = await EnterAsync(tenant, "Memet Yilmaz", "0533 444 55 67", "Kapı");
+        var second = await EnterAsync(tenant, "Memet Yilmaz", "0533 444 55 67", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.Correction)).IsSuccess
+            (await EditAsync(tenant, second, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.Correction)).IsSuccess
         );
 
-        var record = Assert.Single(await RecordsAsync(shop));
-        var orders = await OrdersAsync(shop);
+        var record = Assert.Single(await RecordsAsync(tenant));
+        var orders = await OrdersAsync(tenant);
         Assert.All(new[] { mehmet, first, second }, id => Assert.Equal(record.Id, orders[id].CustomerId));
     }
 
@@ -459,15 +465,17 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherCustomer_GivesTheAddressBack()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Ayşe Yılmaz", "0532 111 22 33", "Ayşe kapısı", Now.AddDays(-1));
-        var second = await EnterAsync(shop, "Ayşe Yılmaz", "0532 111 22 33", "Fatma kapısı");
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Ayşe Yılmaz", "0532 111 22 33", "Ayşe kapısı", Now.AddDays(-1));
+        var second = await EnterAsync(tenant, "Ayşe Yılmaz", "0532 111 22 33", "Fatma kapısı");
 
         Assert.True(
-            (await EditAsync(shop, second, "Fatma Yılmaz", "0532 111 22 33", CustomerChange.AnotherCustomer)).IsSuccess
+            (
+                await EditAsync(tenant, second, "Fatma Yılmaz", "0532 111 22 33", CustomerChange.AnotherCustomer)
+            ).IsSuccess
         );
 
-        var records = await RecordsAsync(shop);
+        var records = await RecordsAsync(tenant);
         Assert.Equal("Ayşe kapısı", records.Single(r => r.Name == "Ayşe Yılmaz").AddressLine);
         Assert.Equal("Fatma kapısı", records.Single(r => r.Name == "Fatma Yılmaz").AddressLine);
     }
@@ -476,34 +484,35 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledOrder_GivesTheAddressBack()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Doğru kapı", Now.AddDays(-1));
-        var mistake = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Yanlış kapı");
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Doğru kapı", Now.AddDays(-1));
+        var mistake = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Yanlış kapı");
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FakeLocalizer(), new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(mistake, "Müşteri vazgeçti"),
-                CancellationToken.None
-            );
+            var cancelled = await new CancelTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(new CancelTrackedOrderCommand(mistake, "Müşteri vazgeçti"), CancellationToken.None);
             Assert.True(cancelled.IsSuccess);
         }
 
-        Assert.Equal("Doğru kapı", Assert.Single(await RecordsAsync(shop)).AddressLine);
+        Assert.Equal("Doğru kapı", Assert.Single(await RecordsAsync(tenant)).AddressLine);
     }
 
     /// <summary>"Bu sipariş başka bir müşterinin" on a customer's only order: nothing else to leave — the record is edited.</summary>
     [RequiresDockerFact]
     public async Task AnotherCustomer_OnACustomersOnlyOrder_EditsTheRecord()
     {
-        var shop = await ShopAsync();
-        var only = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var tenant = await TenantAsync();
+        var only = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
 
         Assert.True(
-            (await EditAsync(shop, only, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
+            (await EditAsync(tenant, only, "Mehmet Yılmaz", "0533 444 55 66", CustomerChange.AnotherCustomer)).IsSuccess
         );
 
-        Assert.Equal("Mehmet Yılmaz", Assert.Single(await RecordsAsync(shop)).Name);
+        Assert.Equal("Mehmet Yılmaz", Assert.Single(await RecordsAsync(tenant)).Name);
     }
 
     /// <summary>
@@ -513,14 +522,14 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEditedOrderDay_IsTaken_AndTheCustomersOrdersAreCountedAgain()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-3));
-        var second = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-1));
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-3));
+        var second = await EnterAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22", "Kapı 1", Now.AddDays(-1));
 
         var earlier = Now.AddDays(-5);
-        Assert.True((await EditAsync(shop, second, "Ayşe Yılmaz", "0532 000 11 22", orderedAt: earlier)).IsSuccess);
+        Assert.True((await EditAsync(tenant, second, "Ayşe Yılmaz", "0532 000 11 22", orderedAt: earlier)).IsSuccess);
 
-        var orders = await OrdersAsync(shop);
+        var orders = await OrdersAsync(tenant);
         Assert.Equal(earlier, orders[second].OrderedAt);
         Assert.Equal((1, 2), (orders[second].CustomerOrderCount, orders[first].CustomerOrderCount));
         Assert.Contains(
@@ -533,7 +542,7 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOrderDayToCome_IsRefused()
     {
-        await using var db = fixture.CreateContext(await ShopAsync());
+        await using var db = fixture.CreateContext(await TenantAsync());
         (
             await new UpdateTrackedOrderCommandValidator(
                 new FakeLocalizer(),

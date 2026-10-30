@@ -10,21 +10,21 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The edit form on a web order: the shop sets right what the web shop sent — the pieces' letters, the total — and the
-/// order is the panel's from then on. The pieces keep the web shop's own line id (an order handed back to ikas matches
-/// them by it, and a piece it does not know again is added anew, its production stage lost), and no WhatsApp customer
-/// record is made for the web customer.
+/// The edit form on a web order: the tenant sets right what the web shop sent — the pieces' letters, the total — and
+/// the order is the panel's from then on. The pieces keep the web shop's own line id (an order handed back to ikas
+/// matches them by it, and a piece it does not know again is added anew, its production stage lost), and no WhatsApp
+/// customer record is made for the web customer.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class WebOrderEditTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 26, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Web(FakeCurrentUser Shop, int OrderId, int LineId, int ProductId);
+    private sealed record Web(FakeCurrentUser Tenant, int OrderId, int LineId, int ProductId);
 
     /// <summary>
     /// A web order of one piece (the web shop's line "L1") — one the catalogue knows, or one it never did — holding the
-    /// choices given, none by default; the shop's own platings, when given.
+    /// choices given, none by default; the tenant's own platings, when given.
     /// </summary>
     private async Task<Web> ImportedAsync(
         bool inCatalogue = true,
@@ -33,8 +33,8 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         IReadOnlyList<string>? platings = null
     )
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
@@ -80,7 +80,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         );
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
-        return new Web(shop, order.Id, order.Lines.Single().Id, product.Id);
+        return new Web(tenant, order.Id, order.Lines.Single().Id, product.Id);
     }
 
     /// <summary>
@@ -98,7 +98,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     )
     {
         var form = await FormAsync(web, letters, total, markUpdated, inCatalogue, name, phone);
-        await using var write = fixture.CreateContext(web.Shop);
+        await using var write = fixture.CreateContext(web.Tenant);
         return await new UpdateTrackedOrderCommandHandler(
             write,
             new FakeLocalizer(),
@@ -117,7 +117,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         string? phone = null
     )
     {
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var order = await read.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == web.OrderId);
         return new UpdateTrackedOrderCommand
         {
@@ -154,7 +154,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     /// <summary>
     /// ikas's customer is taken as it stands — here an address abroad and no phone, which the form's rules refuse. A save
-    /// that leaves them alone passes the rules, keeps them unrespelt and marks nothing; a field the shop changes is
+    /// that leaves them alone passes the rules, keeps them unrespelt and marks nothing; a field the tenant changes is
     /// checked like any other.
     /// </summary>
     [RequiresDockerFact]
@@ -164,7 +164,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             customer: new OrderCustomer("John Smith", "", "London", "Westminster", "1 High St")
         );
         var form = await FormAsync(web, "A") with { IsUrgent = true };
-        await using (var check = fixture.CreateContext(web.Shop))
+        await using (var check = fixture.CreateContext(web.Tenant))
         {
             var validator = new UpdateTrackedOrderCommandValidator(
                 new FakeLocalizer(),
@@ -177,7 +177,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             changed.ShouldNotHaveValidationErrorFor(x => x.Phone);
         }
 
-        await using (var write = fixture.CreateContext(web.Shop))
+        await using (var write = fixture.CreateContext(web.Tenant))
         {
             var edited = await new UpdateTrackedOrderCommandHandler(
                 write,
@@ -187,7 +187,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             Assert.True(edited.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == web.OrderId);
         Assert.Equal(("", "London", "Westminster"), (order.Phone, order.City, order.District));
         Assert.True(order.IsUrgent);
@@ -195,7 +195,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The pieces keep the web shop's line id, and the total is the figure the shop typed — never the pieces summed. The
+    /// The pieces keep the web shop's line id, and the total is the figure the tenant typed — never the pieces summed. The
     /// letters changed what the web shop owns, so the order marks itself; and a web customer gets no WhatsApp record.
     /// </summary>
     [RequiresDockerFact]
@@ -206,7 +206,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         var edited = await EditAsync(web, "B", total: 1376.55m);
         Assert.True(edited.IsSuccess);
 
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var order = await read.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == web.OrderId);
         var line = Assert.Single(order.Lines);
         Assert.Equal(web.LineId, line.Id);
@@ -219,7 +219,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A web customer set right on the order is that order's alone: the WhatsApp customer the shop holds under the old name
+    /// A web customer set right on the order is that order's alone: the WhatsApp customer the tenant holds under the old name
     /// and phone is another person's record as far as this edit goes — neither renamed, nor given this order's address, nor
     /// joined to the order, and no record is made for the new name.
     /// </summary>
@@ -228,7 +228,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     {
         var web = await ImportedAsync();
         int recordId;
-        await using (var seed = fixture.CreateContext(web.Shop))
+        await using (var seed = fixture.CreateContext(web.Tenant))
         {
             var placed = await seed.TrackedOrders.SingleAsync(o => o.Id == web.OrderId);
             var record = WhatsAppCustomer.Create(placed.CustomerName, placed.Phone);
@@ -242,7 +242,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         var edited = await EditAsync(web, "A", name: "Ayşe Yıldız", phone: "+905320009988");
         Assert.True(edited.IsSuccess);
 
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == web.OrderId);
         Assert.Equal(("Ayşe Yıldız", "+905320009988"), (order.CustomerName, order.Phone));
         Assert.Null(order.CustomerId);
@@ -262,7 +262,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         var edited = await EditAsync(web, "B", inCatalogue: false);
         Assert.True(edited.IsSuccess);
 
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var line = await read.TrackedOrders.Where(o => o.Id == web.OrderId).SelectMany(o => o.Lines).SingleAsync();
         Assert.Equal("L1", line.ExternalLineId);
         Assert.Null(line.CatalogProductId);
@@ -271,11 +271,11 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A piece the catalogue never knew is checked as a product sold in no option: the plating the form's box offers —
-    /// the shop's own list — is taken, in place of the one the web shop sent; what else it holds stays, the web shop's
-    /// gift-wrap option (no column's) too.
+    /// the tenant's own list — is taken, in place of the one the web shop sent; what else it holds stays, the
+    /// web shop's gift-wrap option (no column's) too.
     /// </summary>
     [RequiresDockerFact]
-    public async Task APieceTheCatalogueNeverKnew_TakesAPlatingFromTheShopsList()
+    public async Task APieceTheCatalogueNeverKnew_TakesAPlatingFromTheTenantsList()
     {
         LineChoice length = new(LineField.Size, "Zincir Uzunluğu", "50 cm");
         LineChoice wrap = new(LineField.Ignored, "Hediye Paketi", "Kutulu");
@@ -296,7 +296,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A piece the catalogue never knew takes no other new choice, and is not saved without a word: a figure, a second
-    /// length under the option that holds one, a plating off the shop's list — each is named by its place, and the piece
+    /// length under the option that holds one, a plating off the tenant's list — each is named by its place, and the piece
     /// is left as it was.
     /// </summary>
     [RequiresDockerFact]
@@ -333,7 +333,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     private async Task<Result> SendChoicesAsync(Web web, IReadOnlyList<TrackedOrderLineChoiceRequest> choices)
     {
         var form = await FormAsync(web, "A", inCatalogue: false);
-        await using var write = fixture.CreateContext(web.Shop);
+        await using var write = fixture.CreateContext(web.Tenant);
         return await new UpdateTrackedOrderCommandHandler(
             write,
             new FakeLocalizer(),
@@ -343,7 +343,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
 
     private async Task<IReadOnlyList<LineChoice>> ChoicesAsync(Web web)
     {
-        await using var read = fixture.CreateContext(web.Shop);
+        await using var read = fixture.CreateContext(web.Tenant);
         var line = await read.TrackedOrders.Where(o => o.Id == web.OrderId).SelectMany(o => o.Lines).SingleAsync();
         return line.ChoicesInOrder();
     }
@@ -358,11 +358,11 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         var web = await ImportedAsync();
 
         Assert.True((await EditAsync(web, "A", markUpdated: true)).IsSuccess);
-        await using (var marked = fixture.CreateContext(web.Shop))
+        await using (var marked = fixture.CreateContext(web.Tenant))
             Assert.Equal(Now, (await marked.TrackedOrders.SingleAsync(o => o.Id == web.OrderId)).MarkedUpdatedAt);
 
         Assert.True((await EditAsync(web, "A", markUpdated: false)).IsSuccess);
-        await using var cleared = fixture.CreateContext(web.Shop);
+        await using var cleared = fixture.CreateContext(web.Tenant);
         Assert.Null((await cleared.TrackedOrders.SingleAsync(o => o.Id == web.OrderId)).MarkedUpdatedAt);
     }
 
@@ -371,7 +371,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     {
         var web = await ImportedAsync();
 
-        await using (var set = fixture.CreateContext(web.Shop))
+        await using (var set = fixture.CreateContext(web.Tenant))
         {
             var marked = await new MarkTrackedOrderUpdatedCommandHandler(set, new FixedTimeProvider(Now)).Handle(
                 new MarkTrackedOrderUpdatedCommand(web.OrderId, true),
@@ -379,10 +379,10 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             );
             Assert.True(marked.IsSuccess);
         }
-        await using (var read = fixture.CreateContext(web.Shop))
+        await using (var read = fixture.CreateContext(web.Tenant))
             Assert.Equal(Now, (await read.TrackedOrders.SingleAsync(o => o.Id == web.OrderId)).MarkedUpdatedAt);
 
-        await using (var clear = fixture.CreateContext(web.Shop))
+        await using (var clear = fixture.CreateContext(web.Tenant))
         {
             var cleared = await new MarkTrackedOrderUpdatedCommandHandler(clear, new FixedTimeProvider(Now)).Handle(
                 new MarkTrackedOrderUpdatedCommand(web.OrderId, false),
@@ -390,7 +390,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             );
             Assert.True(cleared.IsSuccess);
         }
-        await using (var read = fixture.CreateContext(web.Shop))
+        await using (var read = fixture.CreateContext(web.Tenant))
             Assert.Null((await read.TrackedOrders.SingleAsync(o => o.Id == web.OrderId)).MarkedUpdatedAt);
     }
 
@@ -398,7 +398,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
     public async Task MarkTrackedOrderUpdated_RefusesAnUnknownOrder()
     {
         var web = await ImportedAsync();
-        await using var write = fixture.CreateContext(web.Shop);
+        await using var write = fixture.CreateContext(web.Tenant);
 
         var marked = await new MarkTrackedOrderUpdatedCommandHandler(write, new FixedTimeProvider(Now)).Handle(
             new MarkTrackedOrderUpdatedCommand(web.OrderId + 1_000_000, true),

@@ -56,7 +56,7 @@
         <p class="text-muted-color text-sm">{{ t('tenantSettings.latitudeHint') }}</p>
 
         <!-- Committed on blur, never per keystroke: this is one number and every digit typed on the
-             way to "10" would be a rule the shop briefly had.
+             way to "10" would be a rule the tenant briefly had.
 
              `[min]="0"` keeps the minus sign out and is all the box is told about a bound. Told the
              most as `[max]` it moved a typed 150 to 100 on that same blur, and 100 was what got
@@ -79,8 +79,8 @@
           }
         </div>
 
-        <!-- Says what the number the shop just typed actually means at the counter, because "10" on
-             its own reads as either direction and the two are opposite mistakes. A figure the shop
+        <!-- Says what the number the tenant just typed actually means at the counter, because "10" on
+             its own reads as either direction and the two are opposite mistakes. A figure the tenant
              cannot have means nothing there: it is told its bound instead. -->
         @if (latitudeRefusal(); as refusal) {
           <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>

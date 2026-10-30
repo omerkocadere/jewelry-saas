@@ -5,19 +5,19 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>
-/// An ikas order read as the panel's order: its lines filed into columns by the shop's variant mappings, its parcel's
+/// An ikas order read as the panel's order: its lines filed into columns by the tenant's variant mappings, its parcel's
 /// state from ikas's statuses, its payment named.
 /// </summary>
 /// <remarks>
 /// <para><b>Columns by variant type, not by position.</b> ikas numbers a product's variants 1, 2, 3 in whatever order
 /// the product was set up — chain length is the first on one product and the third on the next. The type's name is
-/// the same everywhere, so it decides the column (<see cref="VariantFieldMapping"/>). A type the shop has not mapped,
+/// the same everywhere, so it decides the column (<see cref="VariantFieldMapping"/>). A type the tenant has not mapped,
 /// or maps to <see cref="LineField.Ignored"/>, is kept as an Ignored choice: nothing ikas sent is lost.</para>
 /// <para><b>The customer's text</b> — what they typed under "Harflerinizi yazınız" — is the personalization, joined to a
 /// variant mapped there too (a "Harf" chosen from a list).</para>
 /// <para><b>A line ikas cancelled or refunded</b> inside an order that goes on is left out, and the order is where its
 /// parcel is — a <c>PARTIALLY_REFUNDED</c> parcel was delivered, and "resend" would copy the pieces the customer kept. An
-/// order closed whole — cancelled, or every line of it closed — keeps its lines, so the shop still sees what it was.</para>
+/// order closed whole — cancelled, or every line of it closed — keeps its lines, so the tenant still sees what it was.</para>
 /// </remarks>
 public static class IkasOrderTranslator
 {
@@ -103,7 +103,7 @@ public static class IkasOrderTranslator
         return TrackedOrderStatus.Open;
     }
 
-    /// <summary>ikas's payment method types, as the shop's.</summary>
+    /// <summary>ikas's payment method types, as the tenant's.</summary>
     public static OrderPaymentMethod? PaymentOf(string? type) =>
         type switch
         {

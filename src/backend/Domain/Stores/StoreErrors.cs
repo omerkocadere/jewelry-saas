@@ -23,7 +23,7 @@ public static class StoreErrors
     /// </summary>
     /// <remarks>
     /// Deleting the store would take its drawers with it, and a drawer is only removed empty: money
-    /// or metal left in one would survive in the totals with nowhere to stand. The shop empties them
+    /// or metal left in one would survive in the totals with nowhere to stand. The tenant empties them
     /// first — a drawer other than the kasa can also be moved to another store, contents and all.
     /// </remarks>
     public static readonly Error VaultsNotEmpty = Error.Conflict(

@@ -7,7 +7,7 @@
 
 ## Overview
 
-A subscription caps a shop's active users at its `SeatCount`. Without this feature, tenants could bypass that cap by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
+A subscription caps a tenant's active users at its `SeatCount`. Without this feature, tenants could bypass that cap by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
 
 > **One account = one active session at any moment.**
 

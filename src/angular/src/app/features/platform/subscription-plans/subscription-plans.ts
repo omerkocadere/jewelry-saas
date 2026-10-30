@@ -26,8 +26,8 @@ import { Tooltip } from 'primeng/tooltip';
 import { moduleBoxes, selectedModules, unknownModules } from './plan-modules';
 
 /**
- * What a plan is: a name, what it opens, and how many products a shop on it may hold. No price — what
- * a shop pays is agreed shop by shop and typed as its period is opened.
+ * What a plan is: a name, what it opens, and how many products a tenant on it may hold. No price — what
+ * a tenant pays is agreed tenant by tenant and typed as its period is opened.
  */
 interface PlanFormModel {
   name: string;
@@ -96,7 +96,7 @@ export class SubscriptionPlans {
       return {
         name: plan?.name ?? '',
         defaultProductLimit: plan?.defaultProductLimit ?? null,
-        // A new plan starts on the counter — the plan most shops buy; the online orders are the add.
+        // A new plan starts on the counter — the plan most tenants buy; the online orders are the add.
         enabledModules: moduleBoxes(plan?.enabledModules ?? ['Core']),
       };
     },

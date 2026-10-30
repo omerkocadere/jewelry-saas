@@ -15,7 +15,8 @@ public enum CallBackFilter
     /// <summary>Every order holding a call-back day, whichever day it is.</summary>
     Any = 1,
 
-    /// <summary>Only the orders whose day has come — today or past, on the shop's day: the calls to make now.</summary>
+    /// <summary>Only the orders whose day has come — today or past, on the tenant's day: the calls to make
+    /// now.</summary>
     Due = 2,
 }
 
@@ -60,7 +61,8 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with a piece no stage has been given yet.</summary>
     bool? WithoutStage { get; }
 
-    /// <summary>"Güncellenenler": orders the shop marked "Güncellendi" — a mark of the order, not of a piece.</summary>
+    /// <summary>"Güncellenenler": orders the tenant marked "Güncellendi" — a mark of the order, not of a
+    /// piece.</summary>
     bool? UpdatedOnly { get; }
 
     bool? UrgentOnly { get; }
@@ -85,11 +87,11 @@ public interface ITrackedOrderFilter
     /// <summary>Whether a WhatsApp order's money is in.</summary>
     OrderPaymentStatus? PaymentStatus { get; }
 
-    /// <summary>Orders with this payment note — one of the shop's own list, so matched exactly.</summary>
+    /// <summary>Orders with this payment note — one of the tenant's own list, so matched exactly.</summary>
     string? PaymentNote { get; }
 
     /// <summary>
-    /// Cancelled orders with this reason — one of the shop's own list, or a system one (<see cref="TrackedOrder.SystemCancelReasons"/>),
+    /// Cancelled orders with this reason — one of the tenant's own list, or a system one (<see cref="TrackedOrder.SystemCancelReasons"/>),
     /// so matched exactly.
     /// </summary>
     string? CancelReason { get; }
@@ -104,7 +106,7 @@ public interface ITrackedOrderFilter
     /// </summary>
     CallBackFilter? CallBack { get; }
 
-    /// <summary>Orders of this day or later (<see cref="DateOf"/>) — the shop's day (Europe/Istanbul), not UTC's.</summary>
+    /// <summary>Orders of this day or later (<see cref="DateOf"/>) — the tenant's day (Europe/Istanbul), not UTC's.</summary>
     DateOnly? From { get; }
 
     /// <summary>Orders of this day or earlier, the whole of it.</summary>
@@ -127,15 +129,15 @@ internal static class TrackedOrderFilterExtensions
 {
     /// <remarks>
     /// <para><b>The search is a substring match, on purpose</b> — with the catalogue's and ikas's own, an exception to "a
-    /// search box matches a prefix". The shop looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
-    /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one shop's
+    /// search box matches a prefix". The tenant looks an order up by letters anywhere on a piece: "NKC" must find "N, K, C 6 numara
+    /// kalp", and "unut" must find "Unutkan". A prefix cannot. What keeps it cheap is how little it scans: one tenant's
     /// orders, narrowed by the other filters first, from pre-folded columns — the order's
-    /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a shop taking 1,500
-    /// orders a week has under 80,000 a year.</para>
+    /// customer, phone and number keys and each line's (<see cref="TrackedOrderLine.SearchKey"/>) — a tenant taking
+    /// 1,500 orders a week has under 80,000 a year.</para>
     /// <para><b>The search can be narrowed to one place</b> (<see cref="ITrackedOrderFilter.SearchIn"/>): "nkc" looked for
     /// in the letters only does not bring Cüneyt Dinkçi.</para>
     /// <para><b>The letters are looked for on the piece the filters chose.</b> With "Bileklik" picked, "NKC" written on
-    /// the order's Kolye does not bring the order: the shop asked for the bracelet with those letters.</para>
+    /// the order's Kolye does not bring the order: the tenant asked for the bracelet with those letters.</para>
     /// </remarks>
     /// <param name="duplicateIds">
     /// With "Mükerrerler" on, the orders that may duplicate another, read first (<see cref="OrderDuplicates.FlaggedIdsAsync"/>);
@@ -164,7 +166,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.NarrowsThePiece(), o => o.Lines.AsQueryable().Any(piece))
             .WhereIf(filter.UrgentOnly == true, o => o.IsUrgent)
             .WhereIf(filter.UpdatedOnly == true, o => o.MarkedUpdatedAt != null)
-            // Not the collection overload: it reads an empty set as no filter, and a shop with no duplicates shows none.
+            // Not the collection overload: it reads an empty set as no filter, and a tenant with no duplicates shows none.
             .WhereIf(duplicateIds is not null, o => duplicateIds!.Contains(o.Id))
             .WhereIf(filter.ConflictsOnly == true, TrackedOrder.InChannelConflict)
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
@@ -199,11 +201,11 @@ internal static class TrackedOrderFilterExtensions
             _ => orders,
         };
 
-    /// <summary>The period, on the day the shop chose (<see cref="ITrackedOrderFilter.DateOf"/>).</summary>
+    /// <summary>The period, on the day the tenant chose (<see cref="ITrackedOrderFilter.DateOf"/>).</summary>
     private static IQueryable<TrackedOrder> Dated(this IQueryable<TrackedOrder> orders, ITrackedOrderFilter filter)
     {
-        var from = filter.From?.AtShopMidnight();
-        var until = filter.To?.AddDays(1).AtShopMidnight();
+        var from = filter.From?.AtTenantMidnight();
+        var until = filter.To?.AddDays(1).AtTenantMidnight();
         return filter.DateOf switch
         {
             OrderDate.Added => orders
@@ -212,9 +214,7 @@ internal static class TrackedOrderFilterExtensions
             OrderDate.LastActivity => orders
                 .WhereIf(from, o => o.LastActivityAt >= from!.Value)
                 .WhereIf(until, o => o.LastActivityAt < until!.Value),
-            _ => orders
-                .WhereIf(from, o => o.OrderedAt >= from!.Value)
-                .WhereIf(until, o => o.OrderedAt < until!.Value),
+            _ => orders.WhereIf(from, o => o.OrderedAt >= from!.Value).WhereIf(until, o => o.OrderedAt < until!.Value),
         };
     }
 
@@ -259,7 +259,7 @@ internal static class TrackedOrderFilterExtensions
         || filter.WithoutStage == true;
 
     /// <summary>
-    /// A value the shop typed for a chain, size or figure in the one spelling a piece stores it in
+    /// A value the tenant typed for a chain, size or figure in the one spelling a piece stores it in
     /// (<see cref="OrderText.Choice"/>): "60  cm" finds the pieces holding "60 cm". Its case is left alone, since the
     /// column's collation ignores it: "kalp" finds "KALP". A blank one is no choice, as a blank box is everywhere else.
     /// </summary>

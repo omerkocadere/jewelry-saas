@@ -42,7 +42,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
 
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
 
-    private sealed record Shop(
+    private sealed record Seeded(
         int AvcilarKasaId,
         int AvcilarVitrinId,
         int KadikoyKasaId,
@@ -52,7 +52,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         FakeCurrentUser KadikoySeller
     );
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await ClearAsync();
 
@@ -105,7 +105,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         db.VaultBalances.Add(till);
         await db.SaveChangesAsync();
 
-        return new Shop(
+        return new Seeded(
             avcilarKasa.Id,
             avcilarVitrin.Id,
             kadikoyKasa.Id,
@@ -267,18 +267,18 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_SendsMoneyToAnotherStore_AndItWaitsInTransit()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
 
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
 
             // Left Avcılar at once; has not reached Kadıköy — it is in neither.
-            Assert.Equal(40_000m, await LiraInAsync(shop.AvcilarKasaId));
-            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(40_000m, await LiraInAsync(tenant.AvcilarKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.KadikoyKasaId));
         }
         finally
         {
@@ -289,16 +289,16 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ATransferInsideOneStore_WaitsToo_ThereIsNoWayToLandItAtOnce()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.AvcilarVitrinId, 10_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.AvcilarVitrinId, 10_000m);
 
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
-            Assert.Equal(90_000m, await LiraInAsync(shop.AvcilarKasaId));
-            Assert.Equal(0m, await LiraInAsync(shop.AvcilarVitrinId));
+            Assert.Equal(90_000m, await LiraInAsync(tenant.AvcilarKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.AvcilarVitrinId));
         }
         finally
         {
@@ -309,15 +309,15 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnAdmin_SendsMoneyToABankAccount_AndItWaitsToo()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(new FakeCurrentUser(), shop.AvcilarKasaId, shop.BankId, 25_000m);
+            var started = await StartAsync(new FakeCurrentUser(), tenant.AvcilarKasaId, tenant.BankId, 25_000m);
 
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
-            Assert.Equal(0m, await LiraInAsync(shop.BankId));
+            Assert.Equal(0m, await LiraInAsync(tenant.BankId));
         }
         finally
         {
@@ -328,18 +328,18 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheOtherStoresSeller_AcceptsIt_AndTheMoneyLands()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
 
-            var accepted = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Approve);
+            var accepted = await ReviewAsync(tenant.KadikoySeller, started.Value, VaultTransferDecision.Approve);
 
             Assert.True(accepted.IsSuccess, accepted.IsFailure ? accepted.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Approved, await StatusOfAsync(started.Value));
-            Assert.Equal(40_000m, await LiraInAsync(shop.AvcilarKasaId));
-            Assert.Equal(60_000m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(40_000m, await LiraInAsync(tenant.AvcilarKasaId));
+            Assert.Equal(60_000m, await LiraInAsync(tenant.KadikoyKasaId));
         }
         finally
         {
@@ -350,18 +350,18 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task RefusingIt_SendsTheMoneyBackToTheSource()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
 
-            var refused = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Reject);
+            var refused = await ReviewAsync(tenant.KadikoySeller, started.Value, VaultTransferDecision.Reject);
 
             Assert.True(refused.IsSuccess, refused.IsFailure ? refused.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Rejected, await StatusOfAsync(started.Value));
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
-            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.KadikoyKasaId));
         }
         finally
         {
@@ -372,19 +372,19 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASellerWhoDoesNotWorkTheTarget_CannotAcceptIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
 
             // Avcılar's seller works Avcılar's kasa, not Kadıköy's.
-            var refused = await ReviewAsync(shop.AvcilarSeller, started.Value, VaultTransferDecision.Approve);
+            var refused = await ReviewAsync(tenant.AvcilarSeller, started.Value, VaultTransferDecision.Approve);
 
             Assert.True(refused.IsFailure);
             Assert.Equal(VaultErrors.NotAssigned.Code, refused.Error.Code);
             Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
-            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.KadikoyKasaId));
         }
         finally
         {
@@ -395,18 +395,18 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_CannotSendFromAnotherStoresKasa_AndNothingIsWritten()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.KadikoySeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.KadikoySeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
 
             Assert.True(started.IsFailure);
             Assert.Equal(VaultErrors.NotAssigned.Code, started.Error.Code);
 
             await using var db = fixture.CreateContext();
             Assert.False(await db.VaultTransfers.AnyAsync());
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -422,20 +422,20 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_CannotNameAnotherStoresDrawerOrAnAccount_AsTheTarget()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            foreach (var hidden in new[] { shop.KadikoyVitrinId, shop.BankId })
+            foreach (var hidden in new[] { tenant.KadikoyVitrinId, tenant.BankId })
             {
-                var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, hidden, 10_000m);
+                var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, hidden, 10_000m);
 
                 Assert.Equal(VaultErrors.NotFound(hidden).Code, started.Error.Code);
             }
 
             await using var db = fixture.CreateContext();
             Assert.False(await db.VaultTransfers.AnyAsync());
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -451,30 +451,30 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ATargetClosedWhileTheTransferWaited_CannotAcceptIt_ButCanSendItBack()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
 
             await using (var db = fixture.CreateContext())
             {
                 await db
-                    .Vaults.Where(v => v.Id == shop.KadikoyKasaId)
+                    .Vaults.Where(v => v.Id == tenant.KadikoyKasaId)
                     .ExecuteUpdateAsync(set => set.SetProperty(v => v.IsActive, false));
             }
 
-            var accepted = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Approve);
+            var accepted = await ReviewAsync(tenant.KadikoySeller, started.Value, VaultTransferDecision.Approve);
 
             Assert.Equal(VaultErrors.Inactive.Code, accepted.Error.Code);
             Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
-            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+            Assert.Equal(0m, await LiraInAsync(tenant.KadikoyKasaId));
 
-            var refused = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Reject);
+            var refused = await ReviewAsync(tenant.KadikoySeller, started.Value, VaultTransferDecision.Reject);
 
             Assert.True(refused.IsSuccess, refused.IsFailure ? refused.Error.Code : null);
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -485,21 +485,21 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheMenuBadge_CountsOnlyWhatTheUserMayAccept()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
 
             // Kadıköy works the target; Avcılar sent it and works only the source; the admin reaches both.
-            Assert.Equal(1, await AwaitingAsync(shop.KadikoySeller));
-            Assert.Equal(0, await AwaitingAsync(shop.AvcilarSeller));
+            Assert.Equal(1, await AwaitingAsync(tenant.KadikoySeller));
+            Assert.Equal(0, await AwaitingAsync(tenant.AvcilarSeller));
             Assert.Equal(1, await AwaitingAsync(new FakeCurrentUser()));
 
-            await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Reject);
+            await ReviewAsync(tenant.KadikoySeller, started.Value, VaultTransferDecision.Reject);
 
-            Assert.Equal(0, await AwaitingAsync(shop.KadikoySeller));
+            Assert.Equal(0, await AwaitingAsync(tenant.KadikoySeller));
         }
         finally
         {
@@ -510,13 +510,13 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheList_NarrowsByEitherEnd_ByWhoStartedItAndByWhoDecidedIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var first = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 10m);
-            var second = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.AvcilarVitrinId, 20m);
-            await ReviewAsync(shop.KadikoySeller, first.Value, VaultTransferDecision.Reject);
+            var first = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 10m);
+            var second = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.AvcilarVitrinId, 20m);
+            await ReviewAsync(tenant.KadikoySeller, first.Value, VaultTransferDecision.Reject);
 
             // The fixture's context stamps no audit columns, so say who started each.
             await using (var db = fixture.CreateContext())
@@ -530,7 +530,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             }
 
             var admin = new FakeCurrentUser();
-            var decider = shop.KadikoySeller.UserId!.Value;
+            var decider = tenant.KadikoySeller.UserId!.Value;
 
             async Task<int[]> Ids(GetVaultTransfersQuery query) =>
                 [.. (await ListAsync(admin, query)).Select(t => t.Id).Order()];
@@ -538,13 +538,13 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             int[] both = [.. new[] { first.Value, second.Value }.Order()];
 
             Assert.Equal(both, await Ids(new GetVaultTransfersQuery()));
-            Assert.Equal(both, await Ids(new GetVaultTransfersQuery { SourceVaultId = shop.AvcilarKasaId }));
-            Assert.Equal([first.Value], await Ids(new GetVaultTransfersQuery { TargetVaultId = shop.KadikoyKasaId }));
+            Assert.Equal(both, await Ids(new GetVaultTransfersQuery { SourceVaultId = tenant.AvcilarKasaId }));
+            Assert.Equal([first.Value], await Ids(new GetVaultTransfersQuery { TargetVaultId = tenant.KadikoyKasaId }));
             Assert.Equal(
                 [second.Value],
-                await Ids(new GetVaultTransfersQuery { TargetVaultId = shop.AvcilarVitrinId })
+                await Ids(new GetVaultTransfersQuery { TargetVaultId = tenant.AvcilarVitrinId })
             );
-            Assert.Empty(await Ids(new GetVaultTransfersQuery { SourceVaultId = shop.KadikoyKasaId }));
+            Assert.Empty(await Ids(new GetVaultTransfersQuery { SourceVaultId = tenant.KadikoyKasaId }));
 
             Assert.Equal([second.Value], await Ids(new GetVaultTransfersQuery { InitiatedByUserIds = [102] }));
             Assert.Equal(both, await Ids(new GetVaultTransfersQuery { InitiatedByUserIds = [101, 102] }));
@@ -568,28 +568,28 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheTransferList_NamesTheOtherStoresKasa_ButNotItsOtherDrawersOrTheAccounts()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            await using var db = fixture.CreateContext(shop.AvcilarSeller);
+            await using var db = fixture.CreateContext(tenant.AvcilarSeller);
             var options = (
-                await new GetTransferVaultsQueryHandler(db, shop.AvcilarSeller).Handle(
+                await new GetTransferVaultsQueryHandler(db, tenant.AvcilarSeller).Handle(
                     new GetTransferVaultsQuery(),
                     CancellationToken.None
                 )
             ).Value;
 
-            Assert.True(Assert.Single(options, o => o.Id == shop.AvcilarKasaId).CanWork);
-            Assert.Contains(options, o => o.Id == shop.AvcilarVitrinId);
+            Assert.True(Assert.Single(options, o => o.Id == tenant.AvcilarKasaId).CanWork);
+            Assert.Contains(options, o => o.Id == tenant.AvcilarVitrinId);
 
             // Named so it can be sent to — and not worked, so it is never offered as a source.
-            var theirs = Assert.Single(options, o => o.Id == shop.KadikoyKasaId);
+            var theirs = Assert.Single(options, o => o.Id == tenant.KadikoyKasaId);
             Assert.False(theirs.CanWork);
             Assert.True(theirs.IsStoreDefault);
 
-            Assert.DoesNotContain(options, o => o.Id == shop.KadikoyVitrinId);
-            Assert.DoesNotContain(options, o => o.Id == shop.BankId);
+            Assert.DoesNotContain(options, o => o.Id == tenant.KadikoyVitrinId);
+            Assert.DoesNotContain(options, o => o.Id == tenant.BankId);
         }
         finally
         {
@@ -600,7 +600,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnAdmin_SeesEveryVault_OnTheTransferList()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
@@ -616,11 +616,11 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             Assert.Equal(
                 new[]
                 {
-                    shop.AvcilarKasaId,
-                    shop.AvcilarVitrinId,
-                    shop.KadikoyKasaId,
-                    shop.KadikoyVitrinId,
-                    shop.BankId,
+                    tenant.AvcilarKasaId,
+                    tenant.AvcilarVitrinId,
+                    tenant.KadikoyKasaId,
+                    tenant.KadikoyVitrinId,
+                    tenant.BankId,
                 }.Order(),
                 options.Select(o => o.Id).Order()
             );
@@ -664,19 +664,19 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APendingTransfer_TellsEachReaderWhatTheyMayDo_AndTheCommandsAnswerTheSame()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
             var id = started.Value;
             await StartedByAsync(id, SenderId);
 
-            var sender = Beside(shop.AvcilarSeller, SenderId);
-            var sendersColleague = shop.AvcilarSeller;
-            var receiver = shop.KadikoySeller;
-            var senderStandingAtTheTarget = Beside(shop.KadikoySeller, SenderId);
+            var sender = Beside(tenant.AvcilarSeller, SenderId);
+            var sendersColleague = tenant.AvcilarSeller;
+            var receiver = tenant.KadikoySeller;
+            var senderStandingAtTheTarget = Beside(tenant.KadikoySeller, SenderId);
             var owner = new FakeCurrentUser();
 
             // Whoever sent it may take it back, and may not be the one who accepts it — not from the
@@ -728,13 +728,13 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSender_TakesBackWhatTheyWereToldTheyMay()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             await StartedByAsync(started.Value, SenderId);
-            var sender = Beside(shop.AvcilarSeller, SenderId);
+            var sender = Beside(tenant.AvcilarSeller, SenderId);
 
             Assert.True((await MayAsync(sender, started.Value)).CanCancel);
 
@@ -742,7 +742,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
 
             Assert.True(takenBack.IsSuccess, takenBack.IsFailure ? takenBack.Error.Code : null);
             Assert.Equal(VaultTransferStatus.Cancelled, await StatusOfAsync(started.Value));
-            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+            Assert.Equal(100_000m, await LiraInAsync(tenant.AvcilarKasaId));
         }
         finally
         {
@@ -753,21 +753,21 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TakingATransferBack_TellsTheReceivingSide_AndNotTheSender()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         await using var db = fixture.CreateContext();
-        var receiver = await db.Users.SingleAsync(u => u.Id == shop.KadikoySeller.UserId);
+        var receiver = await db.Users.SingleAsync(u => u.Id == tenant.KadikoySeller.UserId);
 
         try
         {
             // The receiving side is everyone standing in the store whose kasa the transfer was headed for.
-            receiver.StoreId = shop.KadikoySeller.StoreId;
+            receiver.StoreId = tenant.KadikoySeller.StoreId;
             await db.SaveChangesAsync();
 
-            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             await StartedByAsync(started.Value, SenderId);
             await db.Notifications.IgnoreQueryFilters().ExecuteDeleteAsync();
 
-            var takenBack = await CancelAsync(Beside(shop.AvcilarSeller, SenderId), started.Value);
+            var takenBack = await CancelAsync(Beside(tenant.AvcilarSeller, SenderId), started.Value);
 
             Assert.True(takenBack.IsSuccess, takenBack.IsFailure ? takenBack.Error.Code : null);
             var told = await db
@@ -788,13 +788,13 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOwnerWhoSentItThemselves_MayStillAcceptIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            // A shop with one person in it has to be able to accept its own.
+            // A tenant with one person in it has to be able to accept its own.
             var owner = new FakeCurrentUser();
-            var started = await StartAsync(owner, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            var started = await StartAsync(owner, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 60_000m);
             await StartedByAsync(started.Value, owner.UserId!.Value);
 
             Assert.Equal((true, true), await MayAsync(owner, started.Value));
@@ -809,17 +809,17 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ADecidedTransfer_OffersNobodyAnything_WhicheverWayItWasDecided()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var sender = Beside(shop.AvcilarSeller, SenderId);
-            var receiver = shop.KadikoySeller;
+            var sender = Beside(tenant.AvcilarSeller, SenderId);
+            var receiver = tenant.KadikoySeller;
             var owner = new FakeCurrentUser();
 
             async Task<int> PendingAsync()
             {
-                var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 10m);
+                var started = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 10m);
                 Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
                 await StartedByAsync(started.Value, SenderId);
                 return started.Value;
@@ -859,24 +859,24 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheMenuBadge_CountsExactlyTheTransfersWhoseRowSaysTheReaderMayDecide()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             // One the sender cannot accept, one inside the store that nobody but an owner can, one already decided.
-            var across = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 10m);
-            var inside = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.AvcilarVitrinId, 20m);
-            var decided = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 30m);
+            var across = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 10m);
+            var inside = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.AvcilarVitrinId, 20m);
+            var decided = await StartAsync(tenant.AvcilarSeller, tenant.AvcilarKasaId, tenant.KadikoyKasaId, 30m);
             foreach (var started in new[] { across, inside, decided })
                 await StartedByAsync(started.Value, SenderId);
-            await ReviewAsync(shop.KadikoySeller, decided.Value, VaultTransferDecision.Reject);
+            await ReviewAsync(tenant.KadikoySeller, decided.Value, VaultTransferDecision.Reject);
 
             var readers = new ICurrentUser[]
             {
-                Beside(shop.AvcilarSeller, SenderId),
-                Beside(shop.KadikoySeller, SenderId),
-                shop.AvcilarSeller,
-                shop.KadikoySeller,
+                Beside(tenant.AvcilarSeller, SenderId),
+                Beside(tenant.KadikoySeller, SenderId),
+                tenant.AvcilarSeller,
+                tenant.KadikoySeller,
                 new FakeCurrentUser(),
             };
 
@@ -894,7 +894,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             }
 
             // Not an empty agreement: the receiver is offered the one across, the owner both that are still open.
-            Assert.Equal(1, await AwaitingAsync(shop.KadikoySeller));
+            Assert.Equal(1, await AwaitingAsync(tenant.KadikoySeller));
             Assert.Equal(2, await AwaitingAsync(new FakeCurrentUser()));
         }
         finally

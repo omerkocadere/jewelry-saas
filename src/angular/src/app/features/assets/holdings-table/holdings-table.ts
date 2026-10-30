@@ -7,7 +7,7 @@ import { TableModule } from 'primeng/table';
 import type { MetalType } from '@core/api/models';
 import { REGISTER_METER_COLOR, type RegisterFigure } from '../register-figures';
 
-/** One line of what the shop holds, with every decision already made. */
+/** One line of what the tenant holds, with every decision already made. */
 export interface Holding {
   readonly key: string;
   /** The glyph and its tone, as whole class names — `ki-coin text-tender-gold`. */

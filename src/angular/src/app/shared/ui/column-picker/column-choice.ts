@@ -36,7 +36,7 @@ export interface ColumnChoiceConfig {
  * A table's column choice, restored from this browser. Must be called from an injection context.
  *
  * <p><b>{@link ColumnChoice.shown} is filtered, not trusted:</b> the choice is restored from storage, so a layout saved
- * by someone who was offered more — a shop owner on a shared browser, a demotion — never draws a column this person is
+ * by someone who was offered more — an owner on a shared browser, a demotion — never draws a column this person is
  * not offered.</p>
  */
 export function injectColumnChoice(config: ColumnChoiceConfig): ColumnChoice {

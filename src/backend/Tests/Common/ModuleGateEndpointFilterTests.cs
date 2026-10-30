@@ -15,11 +15,11 @@ namespace KuyumSmart.Tests.Common;
 
 /// <summary>
 /// The endpoint-group gate: every group belongs to a module (the counter, Core, unless it says otherwise) and a
-/// shop whose plan lacks that module is refused on the wire — the menu's lock is only the honest half of it.
+/// tenant whose plan lacks that module is refused on the wire — the menu's lock is only the honest half of it.
 /// </summary>
 public class ModuleGateEndpointFilterTests
 {
-    /// <param name="planModules">The plan's modules; null for a shop with no plan on file.</param>
+    /// <param name="planModules">The plan's modules; null for a tenant with no plan on file.</param>
     private static async Task<object?> Call(
         TenantModules groupModule,
         TenantModules? planModules,
@@ -44,7 +44,7 @@ public class ModuleGateEndpointFilterTests
     }
 
     [Fact]
-    public async Task AnIkasOnlyShop_IsRefusedTheCounter_WithA403()
+    public async Task AnIkasOnlyTenant_IsRefusedTheCounter_WithA403()
     {
         var result = await Call(TenantModules.Core, TenantModules.Marketplace);
 
@@ -52,7 +52,7 @@ public class ModuleGateEndpointFilterTests
     }
 
     [Fact]
-    public async Task AShopWithTheCounter_GoesThrough()
+    public async Task ATenantWithTheCounter_GoesThrough()
     {
         Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.Core | TenantModules.Marketplace));
     }
@@ -75,9 +75,9 @@ public class ModuleGateEndpointFilterTests
             Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ProblemHttpResult>(result).StatusCode);
     }
 
-    /// <summary>A tracking-panel-only shop — a web shop with no counter — is refused the counter.</summary>
+    /// <summary>A tracking-panel-only tenant — a web shop with no counter — is refused the counter.</summary>
     [Fact]
-    public async Task ATrackingOnlyShop_IsRefusedTheCounter()
+    public async Task ATrackingOnlyTenant_IsRefusedTheCounter()
     {
         var result = await Call(TenantModules.Core, TenantModules.OrderTracking);
 
@@ -86,14 +86,14 @@ public class ModuleGateEndpointFilterTests
 
     /// <summary>A platform admin, or an anonymous caller, has no plan to check — the endpoint's own policy decides.</summary>
     [Fact]
-    public async Task ARequestWithNoShop_IsNotTheGatesToRefuse()
+    public async Task ARequestWithNoTenant_IsNotTheGatesToRefuse()
     {
         Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.None, tenantId: null));
     }
 
     /// <summary>
     /// An endpoint open to anyone — a product's public QR page — answers a stranger with no session, so it cannot refuse
-    /// a signed-in one for the plan of a shop that does not own what it shows. The owner of an online-only shop scanning
+    /// a signed-in one for the plan of a tenant that does not own what it shows. The owner of an online-only tenant scanning
     /// another jeweler's label would otherwise be refused what the same phone gets signed out.
     /// </summary>
     [Fact]
@@ -103,11 +103,11 @@ public class ModuleGateEndpointFilterTests
         );
 
     /// <summary>
-    /// A shop with no plan on file has no module, so the counter is shut — the same answer the middleware's
+    /// A tenant with no plan on file has no module, so the counter is shut — the same answer the middleware's
     /// payment-only level gives it, never a way around it.
     /// </summary>
     [Fact]
-    public async Task AShopWithNoPlan_IsRefusedTheCounter()
+    public async Task ATenantWithNoPlan_IsRefusedTheCounter()
     {
         var result = await Call(TenantModules.Core, planModules: null);
 
@@ -116,15 +116,15 @@ public class ModuleGateEndpointFilterTests
 
     /// <summary>
     /// VIP lifts what the subscription restricts — the access level, the payment banner (docs/SUBSCRIPTION-BILLING-SYSTEM.md,
-    /// VIP bypass) — and nothing the plan does not include. A VIP shop on the counter's plan has the counter and is
-    /// refused the online orders, exactly as a shop that pays.
+    /// VIP bypass) — and nothing the plan does not include. A VIP tenant on the counter's plan has the counter and is
+    /// refused the online orders, exactly as a tenant that pays.
     /// </summary>
     [Theory]
     [InlineData(TenantModules.Core, TenantModules.Core, true)]
     [InlineData(TenantModules.Core, TenantModules.Marketplace, false)]
     [InlineData(TenantModules.Marketplace, TenantModules.Marketplace, true)]
     [InlineData(TenantModules.Marketplace, TenantModules.Core, false)]
-    public async Task AVipShop_KeepsItsPlansModules_AndNoOther(
+    public async Task AVipTenant_KeepsItsPlansModules_AndNoOther(
         TenantModules planModules,
         TenantModules groupModule,
         bool opens
@@ -156,17 +156,17 @@ public class ModuleGateEndpointFilterTests
                 "CacheManagement",
                 "Dashboard",
                 "Impersonation",
-                // How the shop invoices — its counter's sales as much as its online orders, so no one module's.
+                // How the tenant invoices — its counter's sales as much as its online orders, so no one module's.
                 "Invoicing",
                 "Notifications",
-                // The platform's copy of MASAK's freeze list: no shop, no plan.
+                // The platform's copy of MASAK's freeze list: no tenant, no plan.
                 "PlatformFreezeList",
                 "ShortCodes",
                 "Stores",
                 "SubscriptionPlans",
                 "Subscriptions",
                 "SystemHealth",
-                // A platform admin sets another shop's PayFlex account and mode: no shop, no plan.
+                // A platform admin sets another tenant's PayFlex account and mode: no tenant, no plan.
                 "TenantInvoicing",
                 "Tenants",
                 "Users",

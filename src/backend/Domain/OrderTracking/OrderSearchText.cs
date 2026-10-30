@@ -8,8 +8,9 @@ namespace KuyumSmart.Domain.OrderTracking;
 /// "n,k,c" and "N+K+C" are one search, and "Başak" finds "basak".
 /// </summary>
 /// <remarks>
-/// <para>The shop searches by the letters engraved on a piece, and customers write them every way: spaced, joined, with
-/// commas or plus signs. Separators carry no meaning there, so they are dropped from both the term and the order.</para>
+/// <para>The tenant searches by the letters engraved on a piece, and customers write them every way: spaced, joined,
+/// with commas or plus signs. Separators carry no meaning there, so they are dropped from both the term and the
+/// order.</para>
 /// <para>An order's fields are kept apart by <see cref="Separator"/>, which no folded term contains: a search never matches
 /// the end of one field and the start of the next.</para>
 /// <para>Lives in the Domain because <see cref="TrackedOrder"/> keeps its key current on every change, and the list

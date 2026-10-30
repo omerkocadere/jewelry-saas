@@ -11,7 +11,7 @@ import {
 describe('markSwitchState', () => {
   it('a changed web order is marked and the switch cannot be turned off', () =>
     expect(markSwitchState(true, true, false)).toEqual({ on: true, locked: true }));
-  it('a WhatsApp order keeps what the shop set', () =>
+  it('a WhatsApp order keeps what the tenant set', () =>
     expect(markSwitchState(false, true, false)).toEqual({ on: false, locked: false }));
   it('a web order with no change may be handed back to ikas', () =>
     expect(markSwitchState(true, false, true)).toEqual({ on: true, locked: false }));
@@ -71,7 +71,7 @@ describe('changesWhatIkasOwns', () => {
   it('is false for the order as it was read', () =>
     expect(changesWhatIkasOwns(saved, structuredClone(saved))).toBe(false));
 
-  it('is false when only the shop’s terms change — urgency, ship-after day, notes, whether the money came', () =>
+  it('is false when only the tenant’s terms change — urgency, ship-after day, notes, whether the money came', () =>
     expect(
       changesWhatIkasOwns(saved, {
         ...saved,
@@ -86,7 +86,7 @@ describe('changesWhatIkasOwns', () => {
   it('is true for the payment method', () =>
     expect(changesWhatIkasOwns(saved, { ...saved, paymentMethod: 'BankTransfer' })).toBe(true));
 
-  it('is false when only "Görsele göre punta" is ticked — the shop’s, kept by the sync', () => {
+  it('is false when only "Görsele göre punta" is ticked — the tenant’s, kept by the sync', () => {
     const [piece] = saved.lines;
     expect(changesWhatIkasOwns(saved, { ...saved, lines: [{ ...piece, fontByImage: true }] })).toBe(
       false,

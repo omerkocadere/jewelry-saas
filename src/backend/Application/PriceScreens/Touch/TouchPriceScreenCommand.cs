@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.PriceScreens.Touch;
 /// <remarks>
 /// A single UPDATE, not a load-and-save: it runs as a TV connects and every few minutes while it stays
 /// connected, and nothing about it needs the audit stamps a tracked save would write. The tenant filter
-/// still narrows it, so a screen id from another shop touches nothing.
+/// still narrows it, so a screen id from another tenant touches nothing.
 /// </remarks>
 public sealed record TouchPriceScreenCommand(int ScreenId) : ICommand, ITenantScoped;
 

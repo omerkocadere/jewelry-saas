@@ -12,9 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The notes the drawer edits in place. The payment note is picked from the shop's own list, never typed — so the order
-/// list filters by it exactly; a note an order already holds stays when the list drops it. The gift note is the shop's on
-/// a WhatsApp order and the web shop's on a web one.
+/// The notes the drawer edits in place. The payment note is picked from the tenant's own list, never typed — so the
+/// order list filters by it exactly; a note an order already holds stays when the list drops it. The gift note is the
+/// tenant's on a WhatsApp order and the web shop's on a web one.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderNotesTests(SqlServerFixture fixture)
@@ -31,12 +31,12 @@ public class OrderNotesTests(SqlServerFixture fixture)
         public void Publish(int tenantId, OrderArrival arrival) { }
     }
 
-    private Task<FakeCurrentUser> ShopAsync(params string[] paymentNotes) => ShopAsync(paymentNotes, []);
+    private Task<FakeCurrentUser> TenantAsync(params string[] paymentNotes) => TenantAsync(paymentNotes, []);
 
-    private async Task<FakeCurrentUser> ShopAsync(string[] paymentNotes, string[] platings)
+    private async Task<FakeCurrentUser> TenantAsync(string[] paymentNotes, string[] platings)
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
@@ -44,22 +44,22 @@ public class OrderNotesTests(SqlServerFixture fixture)
         settings.SetChoices(platings, paymentNotes, [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
         db.OrderTrackingSettings.Add(settings);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     private async Task<Result<int>> EnterAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         string? paymentNote,
         string? giftNote = null,
         string? plating = null,
         string? platingOption = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var product = await write.OrderCatalogProducts.FirstAsync();
         return await new CreateTrackedOrderCommandHandler(
             write,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
@@ -91,13 +91,13 @@ public class OrderNotesTests(SqlServerFixture fixture)
     }
 
     private async Task<Result> SetNoteAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         int orderId,
         string? paymentNote,
         string? giftNote = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         return await new UpdateTrackedOrderTermsCommandHandler(
             write,
             new FakeLocalizer(),
@@ -111,11 +111,11 @@ public class OrderNotesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANoteFromTheList_IsTaken_AndOneNotOnIt_IsRefused()
     {
-        var shop = await ShopAsync(Havale);
+        var tenant = await TenantAsync(Havale);
 
-        Assert.True((await EnterAsync(shop, Havale)).IsSuccess);
-        Assert.True((await EnterAsync(shop, null)).IsSuccess);
-        var typed = await EnterAsync(shop, "Elle yazılmış not");
+        Assert.True((await EnterAsync(tenant, Havale)).IsSuccess);
+        Assert.True((await EnterAsync(tenant, null)).IsSuccess);
+        var typed = await EnterAsync(tenant, "Elle yazılmış not");
 
         Assert.True(typed.IsFailure);
         Assert.Contains("PaymentNote", typed.Error.ValidationErrors!.Keys);
@@ -124,9 +124,9 @@ public class OrderNotesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANoteTheListDropped_StaysOnItsOrder_ButIsPickedNoMore()
     {
-        var shop = await ShopAsync(Havale);
-        var orderId = (await EnterAsync(shop, Havale)).Value;
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync(Havale);
+        var orderId = (await EnterAsync(tenant, Havale)).Value;
+        await using (var db = fixture.CreateContext(tenant))
         {
             (await db.OrderTrackingSettings.SingleAsync()).SetChoices(
                 [],
@@ -138,22 +138,22 @@ public class OrderNotesTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.True((await SetNoteAsync(shop, orderId, Havale)).IsSuccess);
-        var other = await EnterAsync(shop, Havale);
+        Assert.True((await SetNoteAsync(tenant, orderId, Havale)).IsSuccess);
+        var other = await EnterAsync(tenant, Havale);
         Assert.Contains("PaymentNote", other.Error.ValidationErrors!.Keys);
-        var changed = await SetNoteAsync(shop, orderId, "Elle yazılmış not");
+        var changed = await SetNoteAsync(tenant, orderId, "Elle yazılmış not");
         Assert.Contains("PaymentNote", changed.Error.ValidationErrors!.Keys);
     }
 
     [RequiresDockerFact]
     public async Task TheList_FiltersByThePaymentNote_AndShowsTheGiftNote()
     {
-        var shop = await ShopAsync(Havale, "Kapıda nakit alınacak");
-        var waiting = (await EnterAsync(shop, Havale, giftNote: "İyi ki doğdun")).Value;
-        await EnterAsync(shop, "Kapıda nakit alınacak");
-        await EnterAsync(shop, null);
+        var tenant = await TenantAsync(Havale, "Kapıda nakit alınacak");
+        var waiting = (await EnterAsync(tenant, Havale, giftNote: "İyi ki doğdun")).Value;
+        await EnterAsync(tenant, "Kapıda nakit alınacak");
+        await EnterAsync(tenant, null);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = (
             await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
                 new GetTrackedOrdersQuery { PaymentNote = Havale },
@@ -169,12 +169,12 @@ public class OrderNotesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AWhatsAppOrdersGiftNote_IsChangedWithTheOtherNotes()
     {
-        var shop = await ShopAsync(Havale);
-        var orderId = (await EnterAsync(shop, null)).Value;
+        var tenant = await TenantAsync(Havale);
+        var orderId = (await EnterAsync(tenant, null)).Value;
 
-        Assert.True((await SetNoteAsync(shop, orderId, null, "  Mutlu yıllar  ")).IsSuccess);
+        Assert.True((await SetNoteAsync(tenant, orderId, null, "  Mutlu yıllar  ")).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.Include(o => o.Events).SingleAsync(o => o.Id == orderId);
         Assert.Equal("Mutlu yıllar", order.GiftNote);
         Assert.Contains(order.Events, e => e.Kind == TrackedOrderEventKind.Edited && e.Detail == "Notes");
@@ -183,9 +183,9 @@ public class OrderNotesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AWebOrdersGiftNote_IsTheWebShops_AndIgnoredWithTheTerms()
     {
-        var shop = await ShopAsync(Havale);
+        var tenant = await TenantAsync(Havale);
         int orderId;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var web = TrackedOrder.Import(
                 901,
@@ -226,9 +226,9 @@ public class OrderNotesTests(SqlServerFixture fixture)
 
         // The drawer sends the gift note it read; the sync may have changed it since. The terms are saved, the gift note
         // stays the web shop's, and the order is not marked.
-        Assert.True((await SetNoteAsync(shop, orderId, Havale, "Başka bir not")).IsSuccess);
+        Assert.True((await SetNoteAsync(tenant, orderId, Havale, "Başka bir not")).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == orderId);
         Assert.Equal(Havale, order.PaymentNote);
         Assert.Equal("İyi ki doğdun", order.GiftNote);
@@ -236,22 +236,22 @@ public class OrderNotesTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A piece whose product the web shop sells in no plating takes one from the shop's own list — picked, never typed.
-    /// The list is read in the one spelling a piece stores: the shop wrote "22  K" with two spaces, the piece holds
-    /// "22 K", and the two are one plating.
+    /// A piece whose product the web shop sells in no plating takes one from the tenant's own list — picked, never
+    /// typed. The list is read in the one spelling a piece stores: the tenant wrote "22  K" with two spaces, the piece
+    /// holds "22 K", and the two are one plating.
     /// </summary>
     [RequiresDockerFact]
-    public async Task APlating_TheProductDoesNotSell_IsPickedFromTheShopsList()
+    public async Task APlating_TheProductDoesNotSell_IsPickedFromTheTenantsList()
     {
-        var shop = await ShopAsync([], ["GOLD", "22  K"]);
+        var tenant = await TenantAsync([], ["GOLD", "22  K"]);
 
-        Assert.True((await EnterAsync(shop, null, plating: "GOLD")).IsSuccess);
-        Assert.True((await EnterAsync(shop, null)).IsSuccess);
-        var spaced = await EnterAsync(shop, null, plating: "22 K");
-        var typed = await EnterAsync(shop, null, plating: "Elle yazılmış kaplama");
+        Assert.True((await EnterAsync(tenant, null, plating: "GOLD")).IsSuccess);
+        Assert.True((await EnterAsync(tenant, null)).IsSuccess);
+        var spaced = await EnterAsync(tenant, null, plating: "22 K");
+        var typed = await EnterAsync(tenant, null, plating: "Elle yazılmış kaplama");
 
         Assert.True(spaced.IsSuccess);
-        await using (var read = fixture.CreateContext(shop))
+        await using (var read = fixture.CreateContext(tenant))
             Assert.Equal(
                 ["22 K"],
                 (await read.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == spaced.Value))
@@ -266,14 +266,14 @@ public class OrderNotesTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A product the web shop sells in platings takes its plating from that option, not from the shop's list: "GOLD"
+    /// A product the web shop sells in platings takes its plating from that option, not from the tenant's list: "GOLD"
     /// with no option is refused and told the option's values; the option's own value is taken.
     /// </summary>
     [RequiresDockerFact]
     public async Task APlating_TheProductSells_IsPickedFromItsOption()
     {
-        var shop = await ShopAsync([], ["GOLD"]);
-        await using (var owner = fixture.CreateContext(shop))
+        var tenant = await TenantAsync([], ["GOLD"]);
+        await using (var owner = fixture.CreateContext(tenant))
         {
             var product = await owner.OrderCatalogProducts.SingleAsync();
             product.TakeChannel(
@@ -288,8 +288,8 @@ public class OrderNotesTests(SqlServerFixture fixture)
             await owner.SaveChangesAsync();
         }
 
-        var fromTheList = await EnterAsync(shop, null, plating: "GOLD");
-        var fromTheOption = await EnterAsync(shop, null, plating: "Rose", platingOption: "Kaplama Rengi");
+        var fromTheList = await EnterAsync(tenant, null, plating: "GOLD");
+        var fromTheOption = await EnterAsync(tenant, null, plating: "Rose", platingOption: "Kaplama Rengi");
 
         Assert.Equal(["Lines[0].Choices[0].Value"], fromTheList.Error.ValidationErrors!.Keys);
         Assert.Equal(

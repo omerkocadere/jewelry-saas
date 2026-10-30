@@ -38,7 +38,7 @@ public sealed class GetUserProfileQueryHandler(
         var roles = await userManager.GetRolesAsync(userId);
 
         // Resolve impersonator's display name when this is an impersonated session. The request is the
-        // impersonated shop's, and the SuperAdmin is no row of it: the directory reads the platform account.
+        // impersonated tenant's, and the SuperAdmin is no row of it: the directory reads the platform account.
         string? impersonatorName = null;
         if (currentUser.ImpersonatorId is { } impersonatorId)
         {

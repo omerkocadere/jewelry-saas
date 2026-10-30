@@ -740,7 +740,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             Assert.Equal(0.054m, owner.Items.Single(t => t.Id == seeded["A"]).Profits!.Single().Amount);
             Assert.Contains(owner.Items.SelectMany(t => t.Legs), leg => leg.FineValue is not null);
 
-            // The drawer is theirs, so they read every block — and nothing the shop earned on any.
+            // The drawer is theirs, so they read every block — and nothing the tenant earned on any.
             Assert.Equal(Names(seeded, owner.Items), Names(seeded, seller.Items));
             Assert.All(
                 seller.Items.Where(t => t.SourceKind == VaultSourceKind.SaleDocument),

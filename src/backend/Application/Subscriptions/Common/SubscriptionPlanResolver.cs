@@ -32,7 +32,7 @@ public static class SubscriptionPlanResolver
         CancellationToken cancellationToken
     )
     {
-        // A shop that registers itself is a jeweler buying the counter: a trial on an online-orders-only plan
+        // A tenant that registers itself is a jeweler buying the counter: a trial on an online-orders-only plan
         // would open with every counter screen locked. Plans carry no price to rank by, so the first one made is
         // the entry tier.
         var plan = await dbContext
@@ -40,8 +40,6 @@ public static class SubscriptionPlanResolver
             .OrderBy(p => p.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return plan is null
-            ? Result.Failure<SubscriptionPlan>(SubscriptionPlanErrors.NotFound)
-            : Result.Success(plan);
+        return plan is null ? Result.Failure<SubscriptionPlan>(SubscriptionPlanErrors.NotFound) : Result.Success(plan);
     }
 }

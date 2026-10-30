@@ -39,7 +39,6 @@ const detail = (over: Partial<TrackedOrderDetailDto> = {}): TrackedOrderDetailDt
     ...over,
   }) as unknown as TrackedOrderDetailDto;
 
-
 /** The duplicate row, standing in for the real one: what the drawer binds to it and hears from it. */
 @Component({ selector: 'app-order-duplicates-panel', template: '' })
 class DuplicatesRowStub {
@@ -79,13 +78,22 @@ async function render(held = detail(), drawn = false) {
   const dismiss = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
   const reopenApi = vi.fn<(id: number) => Observable<undefined>>(() => of(undefined));
 
-  const deleteCall = vi.fn<(orderId: number, callId: number) => Observable<undefined>>(() => of(undefined));
+  const deleteCall = vi.fn<(orderId: number, callId: number) => Observable<undefined>>(() =>
+    of(undefined),
+  );
   TestBed.overrideComponent(
     OrderDetail,
     drawn
       ? {
           set: {
-            imports: [CurrencyPipe, DatePipe, PhonePipe, DuplicatesRowStub, CancelDialogStub, CompareDialogStub],
+            imports: [
+              CurrencyPipe,
+              DatePipe,
+              PhonePipe,
+              DuplicatesRowStub,
+              CancelDialogStub,
+              CompareDialogStub,
+            ],
             schemas: [NO_ERRORS_SCHEMA],
           },
         }
@@ -105,7 +113,10 @@ async function render(held = detail(), drawn = false) {
           deleteTrackedOrderCall: deleteCall,
         },
       },
-      { provide: ConfirmDialogHelper, useValue: { confirmAction: confirm, confirmDelete: confirm } },
+      {
+        provide: ConfirmDialogHelper,
+        useValue: { confirmAction: confirm, confirmDelete: confirm },
+      },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
@@ -158,9 +169,9 @@ const reopenButtons = (root: HTMLElement) =>
   );
 
 describe('OrderDetail', () => {
-  // The cancel is the dialog's: it asks for one of the shop's reasons, and the drawer hands it the list, the order and the
+  // The cancel is the dialog's: it asks for one of the tenant's reasons, and the drawer hands it the list, the order and the
   // channel — a web order's cancel is still to be made in ikas, which the dialog says.
-  it('opens the cancel dialog from the cancel button, handing it the shop\'s reasons and the order', async () => {
+  it("opens the cancel dialog from the cancel button, handing it the tenant's reasons and the order", async () => {
     const open = cancelledOrder({ isManual: false }, { status: 'Open' });
     const { fixture } = await render(open, true);
     fixture.componentRef.setInput('noteChoices', {
@@ -205,7 +216,7 @@ describe('OrderDetail', () => {
 
     expect(changed).toHaveBeenCalledTimes(1);
   });
-  // The words say where the order stands after, and the server is asked only once the shop has confirmed.
+  // The words say where the order stands after, and the server is asked only once the tenant has confirmed.
   it('asks before reopening an order, and reopens it on the confirmation', async () => {
     const { drawer, confirm, reopenApi } = await render(cancelledOrder());
 
@@ -225,8 +236,11 @@ describe('OrderDetail', () => {
     // A conflict is cancelled here while ikas has not cancelled the order. Red once its parcel has left, amber while it is
     // only the cancel in ikas still to be made; the reopen sits beside it, and the foot offers no second one.
     const severityOf = (root: HTMLElement) =>
-      (root.querySelector('[data-testid="channel-conflict"] p-message') as unknown as { severity: string })
-        .severity;
+      (
+        root.querySelector('[data-testid="channel-conflict"] p-message') as unknown as {
+          severity: string;
+        }
+      ).severity;
 
     it('says a parcel that has left in red, with its reopen button beside it', async () => {
       const held = cancelledOrder({}, { channelStatus: 'Shipped', hasChannelConflict: true });
@@ -260,7 +274,7 @@ describe('OrderDetail', () => {
     });
 
     // A web order whose ikas status is not read yet is flagged all the same: the cancel there is not known to be made.
-    it('says so, without naming a status, when ikas\'s status is not read yet', async () => {
+    it("says so, without naming a status, when ikas's status is not read yet", async () => {
       const held = cancelledOrder({}, { channelStatus: null, hasChannelConflict: true });
       const { fixture } = await render(held, true);
       const root: HTMLElement = fixture.nativeElement;
@@ -269,8 +283,8 @@ describe('OrderDetail', () => {
       expect(text).toContain('orderTracking.conflict.messageUnread');
       expect(severityOf(root)).toBe('warn');
     });
-    // Every cancelled order holds a reason — one of the shop's list, or ikas's — and says it under the tags, with the note
-    // the shop wrote beside it.
+    // Every cancelled order holds a reason — one of the tenant's list, or ikas's — and says it under the tags, with the note
+    // the tenant wrote beside it.
     it('says why the order was cancelled, and says nothing of one on an order nobody cancelled', async () => {
       const cancelledHere = await render(
         cancelledOrder({}, { cancelReason: 'Müşteri vazgeçti', cancelNote: 'Telefonda söyledi' }),
@@ -280,10 +294,15 @@ describe('OrderDetail', () => {
       const reason = root.querySelector('[data-testid="cancel-reason"]');
       expect(reason?.textContent).toContain('orderTracking.detail.cancelReason');
       expect(reason?.textContent).toContain('Müşteri vazgeçti');
-      expect(root.querySelector('[data-testid="cancel-note"]')?.textContent).toContain('Telefonda söyledi');
+      expect(root.querySelector('[data-testid="cancel-note"]')?.textContent).toContain(
+        'Telefonda söyledi',
+      );
 
       TestBed.resetTestingModule();
-      const noNote = await render(cancelledOrder({}, { cancelReason: 'ikas\'ta iptal edildi', cancelNote: null }), true);
+      const noNote = await render(
+        cancelledOrder({}, { cancelReason: "ikas'ta iptal edildi", cancelNote: null }),
+        true,
+      );
       const plain: HTMLElement = noNote.fixture.nativeElement;
       expect(plain.querySelector('[data-testid="cancel-reason"]')).not.toBeNull();
       expect(plain.querySelector('[data-testid="cancel-note"]')).toBeNull();

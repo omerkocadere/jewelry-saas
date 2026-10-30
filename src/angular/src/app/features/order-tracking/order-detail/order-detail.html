@@ -161,8 +161,8 @@
             }
           </div>
 
-          <!-- Why it was cancelled: the shop's reason, or "ikas'ta iptal edildi" — every cancelled order holds one — and
-               the note the shop wrote beside it. -->
+          <!-- Why it was cancelled: the tenant's reason, or "ikas'ta iptal edildi" — every cancelled order holds one — and
+               the note the tenant wrote beside it. -->
           @if (o.cancelReason; as reason) {
             <div class="flex flex-col gap-0.5 text-sm" data-testid="cancel-reason">
               <p>
@@ -179,7 +179,7 @@
           }
 
           <!-- "Mükerrer olabilir", one quiet row under the tags: every other order's number, each opened here, the
-               comparison side by side, and the shop's word that it is not one. A dismissed order says so, with the way
+               comparison side by side, and the tenant's word that it is not one. A dismissed order says so, with the way
                back. -->
           <app-order-duplicates-panel
             [duplicates]="o.duplicates"
@@ -221,7 +221,7 @@
             </div>
           }
 
-          <!-- "Çakışma": cancelled here while ikas has not cancelled the order. Red when its parcel has left — the shop says
+          <!-- "Çakışma": cancelled here while ikas has not cancelled the order. Red when its parcel has left — the tenant says
                which is true, reopen it or stop the parcel — amber while it is only the cancel in ikas still to be made. The
                panel never writes there. The button sits here, not at the foot of a long drawer. -->
           @if (o.hasChannelConflict) {
@@ -246,7 +246,7 @@
             </div>
           }
 
-          <!-- An earlier order of this customer came back: their orders and returns, the shop deciding what to do; their
+          <!-- An earlier order of this customer came back: their orders and returns, the tenant deciding what to do; their
                drawer a button of its own beside it. -->
           @if (d.customerReturnCount > 0) {
             <div class="flex flex-wrap items-start gap-2">
@@ -294,10 +294,10 @@
                     t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
                   }}</span>
                 }
-                @if (d.customerShopNote) {
+                @if (d.customerTenantNote) {
                   <span
                     class="text-muted-color mt-1 block text-sm font-normal whitespace-pre-line"
-                    >{{ d.customerShopNote }}</span
+                    >{{ d.customerTenantNote }}</span
                   >
                 }
               </dd>
@@ -408,7 +408,7 @@
           />
         </section>
 
-        <!-- ── Every note in one place, each named: the shop's two and the customer's two ── -->
+        <!-- ── Every note in one place, each named: the tenant's two and the customer's two ── -->
         <app-order-notes-panel
           [detail]="d"
           [choices]="noteChoices()"

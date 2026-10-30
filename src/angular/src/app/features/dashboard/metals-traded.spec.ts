@@ -14,18 +14,18 @@ function stock(gold: number, silver: number) {
 }
 
 describe('metalsTraded', () => {
-  it('counts a metal the shop sold in the year', () => {
+  it('counts a metal the tenant sold in the year', () => {
     expect(metalsTraded(sales(40, 320, 15), stock(0, 0))).toEqual({ gold: true, silver: true });
   });
 
-  it('drops a metal the shop holds and never sells', () => {
+  it('drops a metal the tenant holds and never sells', () => {
     // Ninety grams of silver in the case and not a gram of it sold all year: a silver column on this
-    // shop's sales reports is a column of noughts, on every period, for ever.
+    // tenant's sales reports is a column of noughts, on every period, for ever.
     expect(metalsTraded(sales(40, 320, 0), stock(2400, 90))).toEqual({ gold: true, silver: false });
   });
 
-  it('goes by what a shop holds until it has sold anything at all', () => {
-    // A shop in its first week has no sales to read its trade off. Its stock is the only evidence,
+  it('goes by what a tenant holds until it has sold anything at all', () => {
+    // A tenant in its first week has no sales to read its trade off. Its stock is the only evidence,
     // and a gold jeweler should not open on a report with no gold in it.
     expect(metalsTraded(sales(0, 0, 0), stock(2400, 0))).toEqual({ gold: true, silver: false });
   });

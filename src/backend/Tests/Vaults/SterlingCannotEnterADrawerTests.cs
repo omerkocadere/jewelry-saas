@@ -74,7 +74,7 @@ public class SterlingCannotEnterADrawerTests
 
     /// <summary>
     /// Paying sterling <i>out</i> of a drawer still works: it can only take out sterling that is already
-    /// there, and refusing it would strand whatever a shop was holding before this rule.
+    /// there, and refusing it would strand whatever a tenant was holding before this rule.
     /// </summary>
     [Theory]
     [InlineData(VaultMovementType.Withdrawal)]
@@ -212,7 +212,7 @@ public class SterlingCannotEnterADrawerTests
     }
 
     /// <summary>
-    /// A card in a money the shop can price is untouched — the rule is the currency, not the instrument.
+    /// A card in a money the tenant can price is untouched — the rule is the currency, not the instrument.
     /// </summary>
     [Theory]
     [InlineData(TenderKind.CreditCard)]

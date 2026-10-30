@@ -121,7 +121,7 @@ interface OrderRow extends IkasOrderTags {
    * which "Ödeme bekleniyor" does not. Null when ikas sent no payment.
    */
   readonly paymentMethod: string | null;
-  /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
+  /** Our invoice's state — the one KuyumSmart issued, in the tenant's current mode. */
   readonly invoiceTag: InvoiceTag | null;
   /**
    * Whether that invoice is an e-Arşiv or an e-Fatura, in words; null while the order has none, and for one
@@ -149,7 +149,7 @@ const COUNTED: readonly Exclude<DatePreset, 'custom'>[] = ['today', 'last3Days',
 const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${formatDay(to)}`;
 
 /**
- * The shop's ikas orders, read live from ikas — nothing about them is stored here.
+ * The tenant's ikas orders, read live from ikas — nothing about them is stored here.
  *
  * <p><b>The period is the list's tab, not one of its filters.</b> Picking one asks at once; the search
  * and the parcel state wait out `TableState`'s debounce, so a typed name is one question and not one per
@@ -252,7 +252,7 @@ export class IkasOrders {
   // ── invoicing ────────────────────────────────────────────────────────────
 
   /**
-   * The shop's invoicing mode, for the owner's banner — the endpoint is the owner's. Suppressed: the banner
+   * The tenant's invoicing mode, for the owner's banner — the endpoint is the owner's. Suppressed: the banner
    * is a reminder, and a list that cannot say it still lists the orders.
    */
   private readonly invoicingResource = rxResource({
@@ -382,12 +382,12 @@ export class IkasOrders {
       .connectSource({
         criteria: this.filters,
         clear: () => this.draft.update((draft) => ({ ...draft, ...IkasOrders.noFilters() })),
-        // An order number is four digits; one is a question about most of the shop's orders.
+        // An order number is four digits; one is a question about most of the tenant's orders.
         minLength: 2,
         params: (f, page): GetIkasOrdersParams | undefined => {
           if (!this.ready()) return undefined;
           const searchTerm = f.search;
-          // A search reads every day the shop has: the days are not sent, nor asked of again as they move.
+          // A search reads every day the tenant has: the days are not sent, nor asked of again as they move.
           const range = searchTerm ? undefined : IkasOrders.rangeOf(this.period(), this.today());
           return {
             ...page,

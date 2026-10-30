@@ -29,10 +29,10 @@ public sealed class OrderTrackingSettingsConfiguration : IEntityTypeConfiguratio
                 $"N'{JsonSerializer.Serialize(OrderTrackingSettings.DefaultCancelReasons, DefaultReasonsJson)}'"
             );
 
-        // A shop whose row is older than the column reads the default — the migration adds it with the same value.
+        // A tenant whose row is older than the column reads the default — the migration adds it with the same value.
         builder.Property(s => s.DuplicateWindowDays).HasDefaultValue(OrderTrackingSettings.DefaultDuplicateWindowDays);
 
-        // One row per shop. Leading with TenantId, it also serves the tenant filter.
+        // One row per tenant. Leading with TenantId, it also serves the tenant filter.
         builder.HasIndex(s => s.TenantId).IsUnique();
 
         // The domain keeps the list it has when handed none and the validator refuses an empty one; the table holds the

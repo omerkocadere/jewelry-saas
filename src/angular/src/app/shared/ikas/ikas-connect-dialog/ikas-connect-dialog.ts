@@ -13,8 +13,8 @@ import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
 
 /**
- * Connects the shop's ikas store, replaces its credentials, or forgets them — the owner's alone. One
- * connection per shop, read by the online orders and the order-tracking panel alike.
+ * Connects the tenant's ikas store, replaces its credentials, or forgets them — the owner's alone. One
+ * connection per tenant, read by the online orders and the order-tracking panel alike.
  *
  * <p>The server asks ikas before it stores anything, so a typo is refused here, on the form, rather
  * than surfacing later as an empty order list. The secret is sent once and never comes back: the
@@ -43,7 +43,7 @@ export class IkasConnectDialog {
   readonly visible = model.required<boolean>();
   /** The stored connection, when there is one — replacing it is the same form. */
   readonly connection = input<IkasConnectionDto | null>(null);
-  /** The shop's connection changed: `connected` for a new or replaced one, `disconnected` when forgotten. */
+  /** The tenant's connection changed: `connected` for a new or replaced one, `disconnected` when forgotten. */
   readonly changed = output<'connected' | 'disconnected'>();
 
   /** Emptied on every open: a secret left typed in a closed dialog is a secret left on the screen. */

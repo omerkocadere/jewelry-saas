@@ -5,20 +5,20 @@ using KuyumSmart.Application.ValuationSettings.SaveSettings;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// What the shop buys, sells and counts metal at — scrap, sarrafiye and bullion on one sheet — and its
+/// What the tenant buys, sells and counts metal at — scrap, sarrafiye and bullion on one sheet — and its
 /// own has fiyatı.
 /// </summary>
 /// <remarks>
-/// <para><b>This is the shop's margin, so every verb is TenantAdmin.</b> Even the reads: a seller who
+/// <para><b>This is the tenant's margin, so every verb is TenantAdmin.</b> Even the reads: a seller who
 /// could see the buying milyem could work out the markup on every trade they ring up, and unlike a
-/// price list it is not something the shop shows anyone.</para>
+/// price list it is not something the tenant shows anyone.</para>
 ///
 /// <para>The counter never calls this. Pricing goes through <c>Valuations</c>, which resolves these
 /// rates server-side and returns a price — so a seller gets the number without ever holding the
 /// spread that produced it.</para>
 ///
 /// <para>Coins live here rather than under <c>GoldCoins</c>, which is the catalog every counter screen
-/// reads: these are the shop's own figures, and they belong beside the scrap sheet they are the twin
+/// reads: these are the tenant's own figures, and they belong beside the scrap sheet they are the twin
 /// of.</para>
 /// </remarks>
 public sealed class ValuationSettings : IEndpointGroup
@@ -35,7 +35,7 @@ public sealed class ValuationSettings : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    /// <summary>The shop's whole valuation sheet, complete with defaults</summary>
+    /// <summary>The tenant's whole valuation sheet, complete with defaults</summary>
     internal static async Task<IResult> GetValuationSettings(ISender sender)
     {
         var result = await sender.Send(new GetValuationSettingsQuery());

@@ -19,9 +19,9 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
         CancellationToken cancellationToken
     )
     {
-        // A scope with no shop — the SuperAdmin's — has no settings row: the defaults, so the UI uses its own
-        // fallback values. A shop's row comes through the tenant filter.
-        if (context.DataScope.ShopId is null)
+        // A scope with no tenant — the SuperAdmin's — has no settings row: the defaults, so the UI uses its own
+        // fallback values. A tenant's row comes through the tenant filter.
+        if (context.DataScope.TenantId is null)
             return Result.Success(new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, 0m, false));
 
         var dto = await context

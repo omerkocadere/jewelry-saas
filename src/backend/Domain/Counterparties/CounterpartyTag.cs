@@ -1,9 +1,9 @@
 namespace KuyumSmart.Domain.Counterparties;
 
-/// <summary>A label a shop puts on its own cards — VIP, düzenli, kampanya.</summary>
+/// <summary>A label a tenant puts on its own cards — VIP, düzenli, kampanya.</summary>
 /// <remarks>
-/// Tenant-defined rather than a fixed enum: what is worth marking differs from shop to shop, and a
-/// shop that cannot add its own word will use the notes field instead, where nothing can filter on it.
+/// Tenant-defined rather than a fixed enum: what is worth marking differs from tenant to tenant, and a
+/// tenant that cannot add its own word will use the notes field instead, where nothing can filter on it.
 /// </remarks>
 public class CounterpartyTag : FullAuditableEntity<int>, ITenantEntity
 {

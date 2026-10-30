@@ -3,7 +3,7 @@ using KuyumSmart.Application.Marketplace.Ikas.Common;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 
-/// <summary>How many of the shop's ikas orders each period holds — the figures beside the period picker.</summary>
+/// <summary>How many of the tenant's ikas orders each period holds — the figures beside the period picker.</summary>
 /// <remarks>
 /// The periods come from the screen: what "this week" means lives in one place, the picker, and is never restated
 /// here. Not cached, for the list's reasons — the owner wants today's answer. Never under a search: a search reads
@@ -22,18 +22,20 @@ internal sealed class GetIkasOrderCountsQueryHandler(
     IkasCredentialsReader credentialsReader,
     IIkasClient ikas,
     ICurrentUser currentUser
-)
-    : IQueryHandler<GetIkasOrderCountsQuery, IkasOrderCountsDto>
+) : IQueryHandler<GetIkasOrderCountsQuery, IkasOrderCountsDto>
 {
-    public async Task<Result<IkasOrderCountsDto>> Handle(GetIkasOrderCountsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<IkasOrderCountsDto>> Handle(
+        GetIkasOrderCountsQuery request,
+        CancellationToken cancellationToken
+    )
     {
         var credentials = await credentialsReader.ReadAsync(currentUser.TenantId!.Value, cancellationToken);
         if (credentials.IsFailure)
             return Result.Failure<IkasOrderCountsDto>(credentials.Error);
 
-        // Each period is the shop's days, as the list asks them.
+        // Each period is the tenant's days, as the list asks them.
         var search = new IkasOrderCountSearch(
-            [.. request.Periods!.Select(p => IkasOrderPeriod.OfShopDays(p.From, p.To))],
+            [.. request.Periods!.Select(p => IkasOrderPeriod.OfTenantDays(p.From, p.To))],
             request.PackageStatus
         );
 

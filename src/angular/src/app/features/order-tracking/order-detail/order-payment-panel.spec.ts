@@ -91,7 +91,7 @@ describe('OrderPaymentPanel', () => {
     await vi.waitFor(() => expect(panel.shown().status).toBe('Awaiting'));
   });
 
-  // A web order not yet marked: the first change of the method marks it, so the shop is told before it is sent.
+  // A web order not yet marked: the first change of the method marks it, so the tenant is told before it is sent.
   // Declined, nothing is sent and the box shows what the order holds again.
   it('asks before the first method change of an unmarked web order, and keeps the value when declined', async () => {
     const confirm = vi.fn<Confirm>((_, options) => options.onDismiss?.());
@@ -106,7 +106,7 @@ describe('OrderPaymentPanel', () => {
     expect(panel.shown().method).toBe('BankTransfer');
   });
 
-  it('sends the change once the shop confirms it', async () => {
+  it('sends the change once the tenant confirms it', async () => {
     const confirm = vi.fn<Confirm>((operation, options) =>
       operation().subscribe(() => options.onSuccess?.()),
     );
@@ -123,7 +123,7 @@ describe('OrderPaymentPanel', () => {
     expect(panel.shown().method).toBe('CreditCard');
   });
 
-  // Whether the money came is the shop's own record, which ikas never writes: it marks nothing, so nothing is asked.
+  // Whether the money came is the tenant's own record, which ikas never writes: it marks nothing, so nothing is asked.
   it('saves the payment state of an unmarked web order without asking', async () => {
     const { panel, update, confirm } = await render(undefined, { confirmFirst: true });
 

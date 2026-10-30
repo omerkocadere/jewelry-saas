@@ -2,14 +2,14 @@ namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
 /// A value chosen for a piece: the column it fills, the web-shop option it was picked under ("1. CHARM", none for a
-/// plating from the shop's own list), and the value. An option no column takes is <see cref="LineField.Ignored"/>,
+/// plating from the tenant's own list), and the value. An option no column takes is <see cref="LineField.Ignored"/>,
 /// kept as it came.
 /// </summary>
 public sealed record LineChoice(LineField Field, string? Option, string Value)
 {
     /// <summary>
     /// The choice as a piece stores it, the value in its one spelling (<see cref="OrderText.Choice"/>); a blank one is
-    /// none. The option is the web shop's name for it, kept exactly: the shop's mappings are matched to it as sent.
+    /// none. The option is the web shop's name for it, kept exactly: the tenant's mappings are matched to it as sent.
     /// </summary>
     public LineChoice? Spelt()
     {
@@ -22,7 +22,7 @@ public sealed record LineChoice(LineField Field, string? Option, string Value)
     }
 }
 
-/// <summary>What a piece is to be made as — the columns of the shop's order sheet.</summary>
+/// <summary>What a piece is to be made as — the columns of the tenant's order sheet.</summary>
 /// <param name="Personalization">The letters or names to write on it, as the customer gave them.</param>
 /// <param name="Choices">
 /// Every value chosen for it, in the order they were picked: two charms are two figures, each under its own option.
@@ -46,10 +46,10 @@ public sealed record OrderLineDraft(
 /// <remarks>
 /// <para><b>The product is a snapshot.</b> Name and picture are copied from the catalogue, so an order from March still
 /// reads as it was taken after the product is renamed in the web shop. The link to the catalogue
-/// (<see cref="CatalogProductId"/>) is kept for what the shop decides about a product — its kind, groups, and whether
+/// (<see cref="CatalogProductId"/>) is kept for what the tenant decides about a product — its kind, groups, and whether
 /// it is picked from stock or drawn — so reclassifying a product reclassifies its open orders too.</para>
 /// <para><b>Production is per line.</b> An order of two pieces can have one ready and one still at the workshop; the
-/// shop marks the ready one so it is not made twice.</para>
+/// tenant marks the ready one so it is not made twice.</para>
 /// <para><b>Its choices are rows</b> (<see cref="Choices"/>), one per value, so a piece holds two charms as two
 /// figures and the list's filters find a value by an index. A save changes only the rows that differ: the sync re-reads
 /// every order ikas lists, and an unchanged piece writes nothing.</para>
@@ -61,7 +61,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
     public const int PersonalizationMaxLength = 500;
     public const int SearchKeyMaxLength = PersonalizationMaxLength;
 
-    /// <summary>The order's shop: taken from the order on the save, and held by the database to it.</summary>
+    /// <summary>The order's tenant: taken from the order on the save, and held by the database to it.</summary>
     public int TenantId { get; set; }
 
     public int TrackedOrderId { get; init; }
@@ -111,7 +111,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
         return line;
     }
 
-    /// <summary>Takes the draft's product and attributes. The production stage is the shop's and stays.</summary>
+    /// <summary>Takes the draft's product and attributes. The production stage is the tenant's and stays.</summary>
     internal void Apply(OrderLineDraft draft)
     {
         CatalogProductId = draft.CatalogProductId;

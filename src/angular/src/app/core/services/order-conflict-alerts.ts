@@ -12,8 +12,8 @@ const RECOUNT_MS = 1_000;
 
 /**
  * The web orders cancelled here that ikas has not cancelled — "Çakışma" — and nobody has settled: the line over the order
- * list that opens them ("N sipariş çakışıyor"), the shop's list of cancels still to be made in ikas. Counted over the
- * whole shop, so it stays while other filters narrow the list. An order leaves the count by being reopened, when the shop
+ * list that opens them ("N sipariş çakışıyor"), the tenant's list of cancels still to be made in ikas. Counted over the
+ * whole tenant, so it stays while other filters narrow the list. An order leaves the count by being reopened, when the tenant
  * cancels it in ikas too, or when its parcel comes back.
  *
  * <p><b>Read off the list's own question</b> ("Çakışmalar", one row asked for its `totalCount`), so the count and the list
@@ -29,7 +29,7 @@ export class OrderConflictAlerts {
   /** Bumped by {@link refresh}: a params change restarts the count in any state, where `reload()` is a no-op while loading. */
   private readonly tick = signal(0);
 
-  /** Whether this session has an order panel: a shop's user whose plan includes it — the endpoint's own gate. */
+  /** Whether this session has an order panel: a tenant's user whose plan includes it — the endpoint's own gate. */
   private readonly counted = () =>
     this.session.hasTenantRole() && this.session.canUseModule('OrderTracking');
 

@@ -139,7 +139,7 @@ function filterParams(
 export class CurrentAccountsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary Who owes the shop, with each debt aged
+   * @summary Who owes the tenant, with each debt aged
    */
   getBalances<TData = PaginatedListOfCounterpartyBalanceRowDto>(
     params?: GetBalancesParams,

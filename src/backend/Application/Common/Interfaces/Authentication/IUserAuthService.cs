@@ -27,7 +27,7 @@ public interface IUserAuthService
     );
 
     /// <summary>
-    /// Signs a platform account (one with no shop) back in by id: the SuperAdmin an impersonation ends with.
+    /// Signs a platform account (one with no tenant) back in by id: the SuperAdmin an impersonation ends with.
     /// Any other id fails as <c>ImpersonationErrors.UserNotFound</c>.
     /// </summary>
     Task<Result> SignInWithIdAsync(int userId, bool isPersistent, CancellationToken cancellationToken = default);

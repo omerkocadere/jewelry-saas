@@ -2,7 +2,7 @@ using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.CounterpartyTags.CreateCounterpartyTag;
 
-/// <summary>Creates a card label the shop defines for itself — VIP, düzenli, kampanya.</summary>
+/// <summary>Creates a card label the tenant defines for itself — VIP, düzenli, kampanya.</summary>
 public sealed record CreateCounterpartyTagCommand(string Name, string? Color) : ICommand<int>, ITenantScoped;
 
 internal sealed class CreateCounterpartyTagCommandHandler(IApplicationDbContext context)

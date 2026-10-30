@@ -5,7 +5,7 @@ namespace KuyumSmart.Domain.Marketplace;
 /// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
 /// </summary>
 /// <remarks>
-/// None of these is a 401. The frontend reads any 401 as "your session ended" and signs the user out — a shop's
+/// None of these is a 401. The frontend reads any 401 as "your session ended" and signs the user out — a tenant's
 /// ikas credentials being refused is not that, so a refusal from ikas is a 409 the screen explains.
 /// </remarks>
 public static class MarketplaceErrors
@@ -45,7 +45,7 @@ public static class MarketplaceErrors
 
     /// <summary>
     /// The stored secret will not open under this server's key — a database restored from another
-    /// environment, or a rotated key. The shop reconnects; nothing is wrong with ikas.
+    /// environment, or a rotated key. The tenant reconnects; nothing is wrong with ikas.
     /// </summary>
     public static readonly Error CredentialsUnreadable = Error.Conflict(
         "Marketplace.Ikas.CredentialsUnreadable",

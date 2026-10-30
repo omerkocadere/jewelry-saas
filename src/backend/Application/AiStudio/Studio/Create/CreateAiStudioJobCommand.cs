@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// Queues an AI Studio render job for the current tenant: checks the credit balance, stores the source image,
 /// and persists the job as <see cref="AiStudioJobStatus.Queued"/>. The background processor performs the
 /// actual render. Returns the new job id. The plan's module is not checked here — the AiStudio endpoint group's
-/// gate (Core) refuses a shop without it before this command is sent.
+/// gate (Core) refuses a tenant without it before this command is sent.
 /// </summary>
 /// <param name="Source">Where the source photo comes from.</param>
 /// <param name="Recipe">What the job renders against — a picked scene, or a recipe it reproduces.</param>

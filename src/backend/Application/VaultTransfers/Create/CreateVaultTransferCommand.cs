@@ -1,5 +1,5 @@
-using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Notifications.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
@@ -25,7 +25,7 @@ namespace KuyumSmart.Application.VaultTransfers.Create;
 /// refusal, because the acceptance is the record of the trip that refusal was standing in for. What
 /// the sender may <i>name</i> as the target is the transfer picker's list
 /// (<c>VaultTransferAccess.NameableBy</c>): another store's kasa, never its other drawers or the
-/// shop's accounts unless they are an admin.</para>
+/// tenant's accounts unless they are an admin.</para>
 /// </remarks>
 public sealed record CreateVaultTransferCommand(
     int SourceVaultId,
@@ -136,9 +136,7 @@ internal sealed class CreateVaultTransferCommandHandler(
     /// drawer balances this touches are mutations, so they are loaded by <c>VaultPosting</c> from
     /// inside.
     /// </remarks>
-    private async Task<
-        Result<(int TransferId, List<Notification> Rows)>
-    > WriteAsync(
+    private async Task<Result<(int TransferId, List<Notification> Rows)>> WriteAsync(
         CreateVaultTransferCommand request,
         DateTimeOffset occurredAt,
         IReadOnlyList<int> recipientIds,

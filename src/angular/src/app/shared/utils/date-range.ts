@@ -45,28 +45,28 @@ export function parseDay(day: string): Date {
   return parseISO(day);
 }
 
-/** The shops' own zone — the server's `TimeProviderExtensions.ShopTimeZone`. */
-const SHOP_TIME_ZONE = 'Europe/Istanbul';
+/** The tenants' own zone — the server's `TimeProviderExtensions.TenantTimeZone`. */
+const TENANT_TIME_ZONE = 'Europe/Istanbul';
 
 /**
- * The shop's calendar day an instant falls on, as `yyyy-MM-dd` — for a day the server stored as an instant, the
- * shop's midnight (`AtShopMidnight`): a parcel's shipped, delivered or returned day.
+ * The tenant's calendar day an instant falls on, as `yyyy-MM-dd` — for a day the server stored as an instant, the
+ * tenant's midnight (`AtTenantMidnight`): a parcel's shipped, delivered or returned day.
  *
- * <p>Never the reader's own clock (`parseISO`): west of Istanbul the shop's midnight is still the day before, and a
+ * <p>Never the reader's own clock (`parseISO`): west of Istanbul the tenant's midnight is still the day before, and a
  * form opened there hands the day before back on save.</p>
  */
-export function shopDayOf(instant: string): string {
+export function tenantDayOf(instant: string): string {
   // en-CA writes a date as yyyy-MM-dd.
-  return new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TIME_ZONE }).format(new Date(instant));
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TENANT_TIME_ZONE }).format(new Date(instant));
 }
 
 /**
- * Milliseconds from `now` to the shop's next midnight — when "today" turns over for everything counted from it: a
+ * Milliseconds from `now` to the tenant's next midnight — when "today" turns over for everything counted from it: a
  * call-back that is due today, a day late. Istanbul keeps no daylight saving, so the day is always 24 hours.
  */
-export function msUntilShopMidnight(now: Date = new Date()): number {
+export function msUntilTenantMidnight(now: Date = new Date()): number {
   const clock = new Intl.DateTimeFormat('en-GB', {
-    timeZone: SHOP_TIME_ZONE,
+    timeZone: TENANT_TIME_ZONE,
     hour: 'numeric',
     minute: 'numeric',
     second: 'numeric',

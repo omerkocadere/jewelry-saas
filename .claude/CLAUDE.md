@@ -1,7 +1,11 @@
 # KuyumSmart
 
-**Multi-tenant B2B SaaS** for jewelry stores — the counter (stock, sales, kasa, cari), AI product
-visuals, marketing content, online orders. Many shops share one instance under **strict tenant isolation**.
+**Multi-tenant B2B SaaS** for jewelers — the counter (stock, sales, kasa, cari), AI product
+visuals, marketing content, online orders. Many tenants share one instance under **strict tenant isolation**.
+
+**Vocabulary.** **Tenant** = the jeweler's business, the SaaS customer (`TenantId`). **Store** = one of its
+branches, a şube (`StoreId`). Code never calls the tenant "shop"; only ikas's web shop keeps that word
+(`IkasShop*`). `TenantVocabularyTests` and an ESLint rule refuse any other name that says it.
 
 **Stack:** .NET 10 / C# 14 (Minimal API, EF Core, MediatR, Mapster) + Angular 22 (standalone, zoneless,
 PrimeNG 22, Tailwind v4, Signal Forms) + Orval.
@@ -57,7 +61,7 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 
 - **Never trust a client-supplied tenant ID** — read `ICurrentUser.TenantId` from the auth claims. It
   is **null for SuperAdmin**. `ITenantScoped` refuses every caller without one, so `TenantId!.Value` is
-  safe behind it and nowhere else; a request that also declares `IOpenToSuperAdmin` admits a shopless
+  safe behind it and nowhere else; a request that also declares `IOpenToSuperAdmin` admits a tenantless
   SuperAdmin, so null-check there and in anything not tenant-scoped. Backend FluentValidation is
   authoritative; frontend validation is UX.
 - **Never hand-edit `src/angular/src/app/core/api/`** — Orval generates it with `clean: true`, so

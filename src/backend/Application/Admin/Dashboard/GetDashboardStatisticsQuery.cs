@@ -9,8 +9,8 @@ namespace KuyumSmart.Application.Admin.Dashboard;
 /// Cached with 5-minute TTL (no explicit invalidation — TTL-based refresh).
 /// </summary>
 /// <remarks>
-/// The platform's own figures, every shop's at once: each read of a shop's rows goes across shops
-/// (<c>AcrossShops()</c>), which refuses any scope but the platform's — the endpoint is SuperAdmin-only.
+/// The platform's own figures, every tenant's at once: each read of a tenant's rows goes across tenants
+/// (<c>AcrossTenants()</c>), which refuses any scope but the platform's — the endpoint is SuperAdmin-only.
 /// </remarks>
 public sealed record GetDashboardStatisticsQuery : IQuery<DashboardStatisticsDto>, ICacheableQuery
 {
@@ -53,9 +53,9 @@ internal sealed class GetDashboardStatisticsQueryHandler(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var totalStores = await dbContext.Stores.AcrossShops().AsNoTracking().CountAsync(cancellationToken);
+        var totalStores = await dbContext.Stores.AcrossTenants().AsNoTracking().CountAsync(cancellationToken);
 
-        var totalProducts = await dbContext.Products.AcrossShops().AsNoTracking().CountAsync(cancellationToken);
+        var totalProducts = await dbContext.Products.AcrossTenants().AsNoTracking().CountAsync(cancellationToken);
 
         // User statistics from UserManager
         var totalUsers = await userStatistics.CountAllUsersAsync(cancellationToken);
@@ -71,9 +71,9 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         // Load subscriptions with their periods AND payments (domain entities).
         // GetStatusSnapshot checks currentPeriod.Payments.Count — Payments must be included
         // or all non-trial paid subscriptions will appear Inactive.
-        // Across shops for the included payments too: the lift is the whole query's.
+        // Across tenants for the included payments too: the lift is the whole query's.
         var subscriptions = await dbContext
-            .Subscriptions.AcrossShops()
+            .Subscriptions.AcrossTenants()
             .AsNoTracking()
             .AsSplitQuery()
             .Include(s => s.Plan)
@@ -131,9 +131,9 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         // Recent Tenants (last 5)
         // ============================================================
 
-        // Tenants is the platform's own table; the lift is for the store count, a subquery over every shop's stores.
+        // Tenants is the platform's own table; the lift is for the store count, a subquery over every tenant's stores.
         var recentTenantIds = await dbContext
-            .Tenants.AcrossShops()
+            .Tenants.AcrossTenants()
             .AsNoTracking()
             .OrderByDescending(t => t.Created)
             .Take(5)

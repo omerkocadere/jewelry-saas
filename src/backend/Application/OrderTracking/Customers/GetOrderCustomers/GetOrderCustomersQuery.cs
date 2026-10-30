@@ -26,10 +26,10 @@ public sealed record OrderCustomerDto(
 );
 
 /// <summary>
-/// The shop's WhatsApp customers, newest activity first — their latest order, else when they were added. The entry form
-/// fills a returning customer from it; the "WhatsApp müşterileri" page lists it. <see cref="QueryParamsBase.SearchTerm"/>
-/// finds a customer by name or phone, however typed; <see cref="Name"/> with <see cref="Phone"/> finds the one record of
-/// that phone and name.
+/// The tenant's WhatsApp customers, newest activity first — their latest order, else when they were added. The entry
+/// form fills a returning customer from it; the "WhatsApp müşterileri" page lists it.
+/// <see cref="QueryParamsBase.SearchTerm"/> finds a customer by name or phone, however typed; <see cref="Name"/> with
+/// <see cref="Phone"/> finds the one record of that phone and name.
 /// </summary>
 public sealed record GetOrderCustomersQuery : QueryParamsBase, IQuery<PaginatedList<OrderCustomerDto>>, ITenantScoped
 {
@@ -70,7 +70,7 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Phone)
                 ? null
                 : TrackedOrderFormRules.CustomerKeyOf(request.Name, request.Phone);
-        // "Mükerrerler" narrows by whose orders may be duplicates, read for the whole shop before the page.
+        // "Mükerrerler" narrows by whose orders may be duplicates, read for the whole tenant before the page.
         var flagged = request.DuplicatesOnly == true ? await DuplicateOwnersAsync(null, cancellationToken) : null;
 
         var customers = context
@@ -107,7 +107,7 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
 
     /// <summary>
     /// Whose orders may be duplicates, as the returns: the record's WhatsApp orders, and web orders of the same phone and
-    /// name — of the shop, or of <paramref name="page"/>'s customers. Read apart from the paged query: asked per customer
+    /// name — of the tenant, or of <paramref name="page"/>'s customers. Read apart from the paged query: asked per customer
     /// inside it, SQL Server ran the rule once per row (OrderDuplicates' remarks).
     /// </summary>
     private async Task<DuplicateOwners> DuplicateOwnersAsync(

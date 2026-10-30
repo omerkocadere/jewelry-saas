@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// A shop's margins are read once and kept until they change — and a change is seen by the very next
+/// A tenant's margins are read once and kept until they change — and a change is seen by the very next
 /// request, the counter's included.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
@@ -58,7 +58,7 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task EachShop_SeesOnlyItsOwn_FromTheSameCache()
+    public async Task EachTenant_SeesOnlyItsOwn_FromTheSameCache()
     {
         await SeedAsync(Us, sellMargin: 0.30m);
         await SeedAsync(Them, sellMargin: 0.90m);
@@ -71,7 +71,7 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
 
     /// <summary>Midnight in Istanbul is 21:00 UTC: today's has fiyatı stops there, not three hours later.</summary>
     [RequiresDockerFact]
-    public async Task TodaysHasFiyati_EndsAtMidnightInTheShop()
+    public async Task TodaysHasFiyati_EndsAtMidnightInTheTenant()
     {
         var beforeMidnight = new ManualTimeProvider(new DateTimeOffset(2026, 9, 29, 20, 59, 0, TimeSpan.Zero));
         await SeedFineRateAsync(Us, day: new DateOnly(2026, 9, 29));
@@ -94,7 +94,7 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
         var versions = new TenantRatesVersion();
         var keyBeforeTheSave = CacheTags.ForTenant(
             Us,
-            $"tenant-rates:{TimeProvider.System.GetShopToday():yyyy-MM-dd}:{versions.For(Us)}"
+            $"tenant-rates:{TimeProvider.System.GetTenantToday():yyyy-MM-dd}:{versions.For(Us)}"
         );
 
         var handler = new SaveValuationSettingsCommandHandler(

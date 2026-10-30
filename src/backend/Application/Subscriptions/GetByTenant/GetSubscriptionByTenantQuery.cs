@@ -39,7 +39,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.AccessDenied);
         }
 
-        // Whose rows: the platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
+        // Whose rows: the platform reads the tenant it names across tenants, narrowed to that one; a tenant reads its
+        // own.
         var subscriptions = dbContext.Subscriptions.WithinScope();
         var payments = dbContext.Payments.WithinScope();
 

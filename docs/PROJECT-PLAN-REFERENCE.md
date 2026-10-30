@@ -140,7 +140,7 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
 | `ITenantScoped`      | Refused for any caller without a `TenantId`, the SuperAdmin included + automatic cache-key prefixing |
-| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no shop; the handler owns what "no shop" means |
+| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no tenant; the handler owns what "no tenant" means |
 | `IRateLocked`        | Pins the request to its rate lock's rate copy before the handler runs; never with `ICacheableQuery` |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
@@ -150,7 +150,7 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 > request with `Tenant.Access.MissingContext` (403) for every caller without a tenant — a SuperAdmin too, unless the
 > request also declares `IOpenToSuperAdmin`. Those requests are pinned by name in `TenantValidationBehaviourTests`;
 > their handlers read the tenant id only on the branch a SuperAdmin does not take, and say for themselves how they
-> stay inside one shop.
+> stay inside one tenant.
 
 ### Multi-step atomic writes
 
@@ -178,7 +178,7 @@ Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
   is null.
 - **`GetSalesReportQuery`** (15 min) — sales: 24-month trend, four month × dimension cross-tabs, daily
   grain, all-time records, the three pulse periods by category/purity/seller/store, hour-of-day. Seven
-  `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the shop's own currency only** —
+  `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the tenant's own currency only** —
   a sale on a fiş written in another is counted per day (`SalesDayDto.OtherCurrencySaleCount`) and never converted. **`AsOf`**
   reads the whole response as of the end of a day that has ended; today or later reads live.
 - **`GetSoldItemsQuery`** (uncached, paged) — the same sales one line at a time, for the list under the
@@ -219,9 +219,9 @@ Rules both hold to:
   sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the shelf part of
   the sold series, so the two bars in a pair have to be the same substance, pinned by
-  `StockFlowPairingTests` (a shop that takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
+  `StockFlowPairingTests` (a tenant that takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
   `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
-  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the shop's rate.
+  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the tenant's rate.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
   `UnvaluedSaleCount` counts the lines of a metal fiş nothing could value — a card nobody finished, a
@@ -290,10 +290,10 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 > enforce store ownership in the handler or they see the whole tenant.
 
 > **A policy is a group-wide widen; check every handler under it first.** An `ITenantScoped` request is safe
-> behind it: `TenantValidationBehaviour` answers a shopless SuperAdmin 403 before the handler runs. The risk is
+> behind it: `TenantValidationBehaviour` answers a tenantless SuperAdmin 403 before the handler runs. The risk is
 > in the two kinds it does not stop — a request that also declares `IOpenToSuperAdmin`, and one that is not
 > `ITenantScoped` at all. There the global tenant filter lets a caller with no `TenantId` read every tenant's
-> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no shop" means; otherwise split
+> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no tenant" means; otherwise split
 > per route — see AI Studio below.
 
 ### Rate limiting
@@ -311,14 +311,14 @@ counts rejections per policy.
 | `Login`              | 10 / min · IP         |
 | `Register`           | 5 / hour · IP         |
 | `PublicScan`         | 30 / min · IP         |
-| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-shop read on the same policy |
+| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-tenant read on the same policy |
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `SensitiveEmail`     | 5 / 15 min · IP       |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |
-| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a shop's PayFlex account |
+| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a tenant's PayFlex account |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per
@@ -408,7 +408,7 @@ unit-tested. **The components hold none of their own.** `sales-calendar.ts` know
 > goods the counter block says left. The invoices block is the exception: it counts invoices issued in the
 > period (`GetInvoicePulseQuery`, by `IssuedAt`) — online-order invoices with them when no store is picked,
 > and a fiş's invoice even after the fiş is cancelled. The counter block is a different question of them —
-> how the money arrived, and what the shop took in as goods — not a different set of sales.
+> how the money arrived, and what the tenant took in as goods — not a different set of sales.
 
 ### API client
 
@@ -505,7 +505,7 @@ Angular builds into `src/backend/Api/wwwroot`.
 ## Subscriptions & AI Studio
 
 One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags — `Core`,
-the counter, and `Marketplace`, the online orders; no price — a shop's is said per period). Use `ISubscriptionLimitService` for
+the counter, and `Marketplace`, the online orders; no price — a tenant's is said per period). Use `ISubscriptionLimitService` for
 numeric limits; modules are gated per endpoint group (`IEndpointGroup.RequiredModule`) — never check
 modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
 `SubscriptionStatusMiddleware`.

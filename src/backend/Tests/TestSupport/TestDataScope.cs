@@ -9,14 +9,14 @@ namespace KuyumSmart.Tests.TestSupport;
 internal static class TestDataScope
 {
     /// <summary>
-    /// The scope the request pipeline would give <paramref name="user"/>: their shop, the platform for a SuperAdmin
+    /// The scope the request pipeline would give <paramref name="user"/>: their tenant, the platform for a SuperAdmin
     /// with none, and nothing for anyone else.
     /// </summary>
     public static IDataScope Of(ICurrentUser user) =>
         Of(
             user switch
             {
-                { TenantId: { } shop } => DataScope.Shop(shop),
+                { TenantId: { } tenant } => DataScope.Tenant(tenant),
                 { IsSuperAdmin: true } => DataScope.Platform,
                 _ => DataScope.None,
             }

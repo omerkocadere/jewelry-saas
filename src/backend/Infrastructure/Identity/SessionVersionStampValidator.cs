@@ -30,7 +30,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// <remarks>
 /// <b>The lookup runs in a scope of its own.</b> The check runs inside the cookie handler, before authentication
 /// has handed the request its principal, so before <c>DataScopeMiddleware</c> has set the request's data scope. It
-/// looks the user up in a child scope of the principal's own instead — the shop its tenant claim names, the
+/// looks the user up in a child scope of the principal's own instead — the tenant its tenant claim names, the
 /// platform when it has none — and leaves the request's for the middleware. The user it returns is the one the
 /// base class rebuilds the principal from, as before.
 /// </remarks>
@@ -47,8 +47,8 @@ internal sealed class SessionVersionStampValidator(
         if (principal is null)
             return Task.FromResult<ApplicationUser?>(null);
 
-        return principal.GetTenantId() is { } shop
-            ? scopes.InShopAsync(shop, services => VerifyAsync(services, principal))
+        return principal.GetTenantId() is { } tenant
+            ? scopes.InTenantAsync(tenant, services => VerifyAsync(services, principal))
             : scopes.InPlatformAsync(services => VerifyAsync(services, principal));
     }
 

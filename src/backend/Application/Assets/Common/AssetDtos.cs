@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Assets.Common;
 /// <param name="Quantity">Grams for metal, pieces for coins — its own unit. Cash is never a row.</param>
 /// <param name="Metal">The register the valuable is made of, and so the one its has is counted in.</param>
 /// <param name="FineGrams">
-/// What the shop counts this row at in <paramref name="Metal"/> — the tenant's has çarpanı for a coin, its
+/// What the tenant counts this row at in <paramref name="Metal"/> — the tenant's has çarpanı for a coin, its
 /// has milyemi for hurda, the hallmark for a bar (<c>FineValuation.Of</c>, on the same board a fiş uses).
 /// Nought for a coin the catalog no longer carries, as the drawer total counts it.
 /// </param>
@@ -24,7 +24,7 @@ public sealed record VaultAssetRowDto(ValuableRefDto Asset, decimal Quantity, Fi
 /// <param name="FineCostGrams">
 /// Has these pieces count for in their own <paramref name="Metal"/> — <c>net gram × (milyem + işçilik)</c>,
 /// summed by <c>StockValuation</c>, which is what a fiş counts them at. <c>null</c> means one thing only:
-/// the caller may not read what the shop paid (see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>). A
+/// the caller may not read what the tenant paid (see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>). A
 /// group nothing could value reads nought and is counted in <see cref="ShelfAssetsDto.IncompleteProductCount"/>.
 /// </param>
 /// <param name="NetWeightGrams">
@@ -56,7 +56,7 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, dec
 /// Pending transfers: metal that left one drawer and has not been accepted into the next.
 ///
 /// <para><b>In the totals but on its own rows, and both halves of that matter.</b> It is in the totals
-/// because the shop owns it — a transfer is an envelope somebody is carrying across the shop, not a
+/// because the tenant owns it — a transfer is an envelope somebody is carrying across the tenant, not a
 /// sale. It is on its own rows because it is in no drawer: folded into the matching drawer row, the
 /// screen would print 25 gr where the çekmece card prints 20 and neither would be wrong.</para>
 ///
@@ -64,7 +64,7 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, dec
 /// keeps a drawer with no rails off the takings block.</para>
 /// </param>
 /// <param name="FineGoldGrams">
-/// Has altın in the drawers, at the shop's own çarpan and milyem — the figure a fiş counts the same
+/// Has altın in the drawers, at the tenant's own çarpan and milyem — the figure a fiş counts the same
 /// valuables at (<see cref="VaultHoldings.Of"/>). <b>Visible to every role</b>, and it stays visible
 /// through the confidentiality gate: hurda, sarrafiye, külçe and cash carry no işçilik, so there is no
 /// cost in here to withhold — which is also why this figure may be added to the shelf's has.
@@ -76,7 +76,7 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, dec
 /// <param name="IsFineSilverComplete"><inheritdoc cref="IsFineGoldComplete"/></param>
 /// <param name="InTransitCash">
 /// Money in a pending transfer — the cash half of <paramref name="InTransit"/>, one line per currency, on
-/// lines of its own for the same reason. The shop owns it as surely as the metal beside it, so it is part
+/// lines of its own for the same reason. The tenant owns it as surely as the metal beside it, so it is part
 /// of <see cref="MoneyInGoldDto.VaultFineGoldGrams"/>; left out, ₺70.000 walked from a çekmece to the
 /// store kasa vanished from the money card until someone accepted it.
 /// </param>
@@ -91,7 +91,7 @@ public sealed record VaultAssetsDto(
     IReadOnlyList<CashBalanceDto> InTransitCash
 );
 
-/// <summary>One of the shop's bank accounts, and what stands in it.</summary>
+/// <summary>One of the tenant's bank accounts, and what stands in it.</summary>
 /// <remarks>
 /// <para><b>The account is the unit, not the currency.</b> Money at the bank is reconciled against a
 /// statement and a statement is per account, so "Türk Lirası ₺13.242,59" over two accounts answers a
@@ -105,7 +105,7 @@ public sealed record VaultAssetsDto(
 /// </remarks>
 /// <param name="Amount">
 /// Nought is a real answer and keeps its row. An account nothing has reached yet is not an account the
-/// shop does not have, and "the money did not land here" is what somebody holding a statement needs to
+/// tenant does not have, and "the money did not land here" is what somebody holding a statement needs to
 /// read.
 /// </param>
 /// <param name="FineGoldGrams"><inheritdoc cref="CashBalanceDto.FineGoldGrams"/></param>
@@ -118,14 +118,14 @@ public sealed record BankBalanceDto(
 );
 
 /// <summary>
-/// What the shop's money — the drawers' cash and the bank's — counts for in has altın at today's rate.
+/// What the tenant's money — the drawers' cash and the bank's — counts for in has altın at today's rate.
 /// </summary>
 /// <remarks>
 /// <para><b>A valuation of the money card, and nothing more.</b> A jeweler reads their money in has as
 /// readily as in lira, and until this existed Varlıklarım was the one screen that would not say it — the
 /// Kasa card always has. It is printed on the money card, over the lines it adds up, and <b>never
 /// joins <see cref="AssetsDto.FineGoldGrams"/></b>: that heading reads "elimdeki altın", and money
-/// counted into it would be grams a jeweler goes looking for and finds as banknotes. The shop's ruling
+/// counted into it would be grams a jeweler goes looking for and finds as banknotes. The tenant's ruling
 /// (2026-09-26) was the has beside the money, and the gold figure left alone.</para>
 ///
 /// <para><b>The sum of the lines as printed</b>, each already rounded, so the figure over the card is
@@ -169,14 +169,14 @@ public sealed record StockCostDto(DisplayCurrency Currency, decimal Amount);
 /// non-null by validation: <c>PricingMode.FixedCost</c> requires a cost and a currency, so this figure
 /// is complete rather than whatever happened to be filled in.
 ///
-/// <para><b>Empty for a caller who may not read what the shop paid.</b> It is literally a cost, so it
+/// <para><b>Empty for a caller who may not read what the tenant paid.</b> It is literally a cost, so it
 /// leaves with the shelf's has — see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>. The piece count
 /// stays: a watch on the shelf is stock whoever is looking.</para>
 /// </param>
 /// <remarks>
 /// <para><b>An asset, not an omission.</b> It used to be half of a count that apologised for itself —
 /// "bu ürün rakamlara dahil değil" — under a screen headed "Varlıklarım". A watch on the shelf is
-/// stock the shop owns; nothing was missing except a place to say so.</para>
+/// stock the tenant owns; nothing was missing except a place to say so.</para>
 ///
 /// <para><b>The one place a cost appears on this screen, and it is safe here for the reason it is
 /// unsafe everywhere else.</b> The labour trap needs a metal figure to subtract a cost from; these
@@ -212,7 +212,7 @@ public sealed record FixedCostStockDto(int ProductCount, IReadOnlyList<StockCost
 /// <para><b>Never an addend, and it overlaps the rows above.</b> A piece whose only gap is its işçilik
 /// still has a hallmark and a weight, so it keeps its place in its row's count and grams and contributes
 /// no has — the same arrangement <c>TenantReportDto.TotalIncompleteProducts</c> has, and it is what lets
-/// the screen show every gram the shop holds while summing only the has it can stand behind.</para>
+/// the screen show every gram the tenant holds while summing only the has it can stand behind.</para>
 /// </param>
 public sealed record ShelfAssetsDto(
     decimal? FineCostGoldGrams,
@@ -223,19 +223,19 @@ public sealed record ShelfAssetsDto(
 );
 
 /// <summary>
-/// Everything the shop holds, in the has a fiş would count it at: the drawers and the shelves.
+/// Everything the tenant holds, in the has a fiş would count it at: the drawers and the shelves.
 /// </summary>
 /// <param name="FineGoldGrams">
 /// The drawers' fine gold plus the shelves' has. <b>The one figure this screen exists to print</b> — a
 /// jeweler asked "mağazada toplam kaç gram altınım var" and no screen in the app could answer it: the
 /// Kasa screens count only the drawers and the dashboard only the shelves.
 ///
-/// <para><b>One has, both halves, one board.</b> A drawer's valuables are counted at the shop's own has
+/// <para><b>One has, both halves, one board.</b> A drawer's valuables are counted at the tenant's own has
 /// çarpanı and has milyemi, exactly as a fiş counts them (<see cref="VaultHoldings.Of"/>); a shelf piece is
 /// counted at its net gram × (milyem + işçilik) (<see cref="ShelfAssetsDto.FineCostGoldGrams"/>). Both
 /// sides answer "what would this count for on a fiş", which is what makes the addition legitimate — and it
 /// replaces a headline that counted the shelves in physical metal and the drawers at the catalog's own
-/// figures, disagreeing with every other screen in the shop in two different directions.</para>
+/// figures, disagreeing with every other screen of the tenant in two different directions.</para>
 ///
 /// <para><b><c>null</c> means withheld.</b> Half of this total is a cost, so the whole of it leaves with
 /// that half for a caller without <c>CanSeeProductCost</c>: printed beside a visible
@@ -243,11 +243,11 @@ public sealed record ShelfAssetsDto(
 /// </param>
 /// <param name="FineSilverGrams"><inheritdoc cref="FineGoldGrams"/></param>
 /// <remarks>
-/// <para><b>The shelf half is what the shop paid; the drawer half is not.</b> A piece's has carries its
+/// <para><b>The shelf half is what the tenant paid; the drawer half is not.</b> A piece's has carries its
 /// işçilik and the metal inside it does not — the ring in the fixture counts 5,131 has and holds 4,626 —
 /// so this is the figure that must never sit beside a bare metal weight for the same pieces and invite
-/// the subtraction, which reads as a permanent loss equal to the shop's own labour. A drawer row carries no
-/// labour at all: the spread between its has milyemi and the metal is the shop's margin, not a cost, and
+/// the subtraction, which reads as a permanent loss equal to the tenant's own labour. A drawer row carries no
+/// labour at all: the spread between its has milyemi and the metal is the tenant's margin, not a cost, and
 /// the Kasa screen has always shown it to every role.</para>
 ///
 /// <para><b>What must never be summed</b>, in the order somebody will be tempted to:</para>
@@ -260,7 +260,7 @@ public sealed record ShelfAssetsDto(
 /// <item>Gold grams and silver grams. Lira and grams. Lira and dollars.</item>
 /// <item>Any total and <see cref="ShelfAssetsDto.IncompleteProductCount"/>. Those pieces hold real
 /// metal and contribute none of it; the count is the honest remainder, not an addend.</item>
-/// <item><see cref="FixedCostStockDto.Cost"/> and anything at all. It is money the shop spent, beside
+/// <item><see cref="FixedCostStockDto.Cost"/> and anything at all. It is money the tenant spent, beside
 /// metal it holds and cash it has — three substances, and the only sum they permit is the wrong one.
 /// Its currencies do not sum with each other either.</item>
 /// <item>A withheld <c>null</c> and anything. It is not nought grams; it is a figure this reader does
@@ -268,17 +268,17 @@ public sealed record ShelfAssetsDto(
 /// </list>
 /// </remarks>
 /// <param name="Bank">
-/// Money at the shop's bank accounts, one line per account and kept apart from the drawers' cash.
+/// Money at the tenant's bank accounts, one line per account and kept apart from the drawers' cash.
 /// </param>
 /// <param name="MoneyInGold">The drawers' cash and the bank's money together, in has at today's rate.</param>
 /// <remarks>
-/// <para><b>Apart on the screen.</b> Money is the shop's wherever it is kept, which is the whole reason
+/// <para><b>Apart on the screen.</b> Money is the tenant's wherever it is kept, which is the whole reason
 /// an account is a vault — but this screen answers what is where. One of these you can open and count;
 /// the other you read off a statement, and folding them would print a "kasadaki para" a morning count
 /// can never agree with.</para>
 ///
 /// <para>Empty for anyone with a store: an account stands in no branch, so the narrowing that gives a
-/// seller their own drawers drops accounts entirely — which is the visibility the shop asked for.</para>
+/// seller their own drawers drops accounts entirely — which is the visibility the tenant asked for.</para>
 /// </remarks>
 public sealed record AssetsDto(
     int? StoreId,

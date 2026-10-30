@@ -1,7 +1,7 @@
 import type { TagSeverity } from 'primeng/tag';
 
 /**
- * The palette a shop may put on its own customer labels.
+ * The palette a tenant may put on its own customer labels.
  *
  * <p>Design-system severity names, not hex — which is what `CounterpartyTagDto.Color` has always
  * documented itself as holding. A stored <c>#ffdd00</c> is legible in one theme and invisible in the

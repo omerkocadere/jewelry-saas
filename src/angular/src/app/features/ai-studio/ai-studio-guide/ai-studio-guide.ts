@@ -84,7 +84,7 @@ export class AiStudioGuide {
   // here, and naming it even to wave it off teaches a jeweler it was an option.
   protected readonly lightTips = [1, 2, 3] as const;
 
-  // What is left of the original list. Every tip has to be something a shop owner can do while holding a phone
+  // What is left of the original list. Every tip has to be something an owner can do while holding a phone
   // — the ones that needed a rig (fold a white card around the piece, add a black card so silver keeps its
   // edge) are correct and stay cut, because a jeweler photographing stock will not build a setup per item. The
   // light box is the one purchase worth naming: it replaces all of them at once. "One piece in the frame" is

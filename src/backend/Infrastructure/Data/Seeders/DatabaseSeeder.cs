@@ -16,7 +16,7 @@ public static partial class DatabaseSeeder
     /// Applies pending migrations (Development only) and runs all seeders in the correct order.
     /// WARNING: Auto-migration is disabled in Production. Use CI/CD pipeline or manual migration instead.
     /// </summary>
-    /// <remarks>Runs in the platform scope: roles, the SuperAdmin and the catalogs belong to no shop.</remarks>
+    /// <remarks>Runs in the platform scope: roles, the SuperAdmin and the catalogs belong to no tenant.</remarks>
     public static Task SeedAsync(IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<IDataScopeRunner>().InPlatformAsync(SeedInScopeAsync);
 

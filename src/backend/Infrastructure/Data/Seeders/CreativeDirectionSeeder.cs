@@ -307,7 +307,7 @@ public static partial class CreativeDirectionSeeder
                 // other. The signage is the tell. EndGuard forbids text outright and still lost, because a
                 // market positively implies a sign and there is no negative vector to cancel it.
                 //
-                // Naming those places in Avoid is unwinnable: ban the loom and the butcher's shop is still
+                // Naming those places in Avoid is unwinnable: ban the loom and the butcher's tenant is still
                 // there, ban that and the patisserie is. Every ban also costs range, which is the one thing
                 // this direction sells. Naming the AXIS instead retires all of them at once without naming
                 // any — none of them is a material — and costs nothing, because materials do not run out

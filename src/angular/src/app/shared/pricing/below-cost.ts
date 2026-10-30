@@ -2,7 +2,7 @@ import type { HttpValidationProblemDetails } from '@core/api/models';
 import { apiProblem } from '@core/interceptors/error/http-utils';
 
 /**
- * The code the server refuses with when the shop would lose on a line and only an owner may
+ * The code the server refuses with when the tenant would lose on a line and only an owner may
  * overrule it — `SaleErrors.PriceBelowCostNeedsConfirmation`.
  *
  * <p>`CompleteSaleDocumentCommand` answers with it, whether the fiş came from the till or from the
@@ -53,7 +53,7 @@ export function belowCostLosses(error: unknown): BelowCostLoss[] | null {
 }
 
 /**
- * What one line costs the shop, always positive, read in the direction its side implies.
+ * What one line costs the tenant, always positive, read in the direction its side implies.
  *
  * A piece sold under its cost loses `cost − agreed`; money paid over the metal taken in loses
  * `agreed − metal`. One subtraction here rather than a signed figure on the wire, because a sign is
@@ -63,7 +63,7 @@ export function lossOf(line: BelowCostLoss): number {
   return line.side === 'Item' ? line.crossed - line.agreed : line.agreed - line.crossed;
 }
 
-/** What the whole fiş costs the shop. */
+/** What the whole fiş costs the tenant. */
 export function totalLoss(lines: readonly BelowCostLoss[]): number {
   return lines.reduce((sum, line) => sum + lossOf(line), 0);
 }

@@ -12,8 +12,8 @@ namespace KuyumSmart.Tests.Valuables;
 /// silence, and when it does it is stamped as such.
 /// </summary>
 /// <remarks>
-/// The shop's own has fiyatı is not tested here because it is not this class's to apply — it is shop
-/// policy, laid over the market by <c>Valuer</c> where the shop's çarpanları are already composed. See
+/// The tenant's own has fiyatı is not tested here because it is not this class's to apply — it is tenant
+/// policy, laid over the market by <c>Valuer</c> where the tenant's çarpanları are already composed. See
 /// <see cref="ValuerTests"/>.
 /// </remarks>
 public class FineGramRatesTests
@@ -90,7 +90,7 @@ public class FineGramRatesTests
     /// <summary>
     /// <b>A typed figure is a has altın figure and rescues nothing else.</b> The counter has no field
     /// for a has gümüş rate, so a silver fiş rung up in a silent feed reports no profit rather than one
-    /// valued at the gold rate — which would report the shop's silver margin as gold it never owned.
+    /// valued at the gold rate — which would report the tenant's silver margin as gold it never owned.
     /// </summary>
     [Fact]
     public async Task ATypedGoldFigure_DoesNotStandInForSilver()

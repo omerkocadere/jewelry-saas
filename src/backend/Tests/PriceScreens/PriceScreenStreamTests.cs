@@ -139,7 +139,7 @@ public class PriceScreenStreamTests
 
             return Result.Success(BoardAt(6_710m));
         });
-        var source = PriceScreenStream.Source.Screen(shopId: 7, screenId: 11);
+        var source = PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11);
 
         var (first, changed) = await PriceScreenStream.AskFirstAsync(
             Scopes(sender),
@@ -168,15 +168,15 @@ public class PriceScreenStreamTests
 
     /// <summary>
     /// A board's stream outlives its request, so every question it asks — the first board, each tick, a TV's
-    /// stamp — runs in a scope of its own: the shop the stream is for, not the request's scope or none.
+    /// stamp — runs in a scope of its own: the tenant the stream is for, not the request's scope or none.
     /// </summary>
     [Fact]
-    public async Task Price_screen_tick_reads_its_own_shop()
+    public async Task Price_screen_tick_reads_its_own_tenant()
     {
         var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var sender = new ScreenSender(_ => Result.Success(Board));
-        var source = PriceScreenStream.Source.Screen(shopId: 7, screenId: 11);
+        var source = PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11);
 
         var (first, _) = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, CancellationToken.None);
         await PriceScreenStream.TouchAsync(Scopes(sender), 7, 11, alreadyFailing: false, NullLogger.Instance, default);
@@ -195,15 +195,15 @@ public class PriceScreenStreamTests
         Assert.True(first.IsSuccess);
         Assert.True(sender.Asked > 1, "No tick asked.");
         Assert.True(sender.TouchAttempts > 1, "No tick stamped the screen.");
-        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Shop(7), scope));
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Tenant(7), scope));
     }
 
     /// <summary>
     /// A TV's own request authenticates under its screen cookie only at authorization, after the request's data
-    /// scope is set from the staff session it does not have — so its board is read in its shop explicitly.
+    /// scope is set from the staff session it does not have — so its board is read in its tenant explicitly.
     /// </summary>
     [Fact]
-    public async Task A_TVs_board_request_reads_in_its_shop()
+    public async Task A_TVs_board_request_reads_in_its_tenant()
     {
         var sender = new ScreenSender(_ => Result.Success(Board));
         await using var services = new ServiceCollection()
@@ -226,7 +226,7 @@ public class PriceScreenStreamTests
 
         Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.Ok<PriceScreenDto>>(answer);
         Assert.Equal(2, sender.AskedIn.Count());
-        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Shop(7), scope));
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Tenant(7), scope));
     }
 
     [Fact]
@@ -281,9 +281,9 @@ public class PriceScreenStreamTests
         await next;
     }
 
-    /// <summary>The shop pauses at midnight and no rate moves: the fallback still closes the screen.</summary>
+    /// <summary>The tenant pauses at midnight and no rate moves: the fallback still closes the screen.</summary>
     [Fact]
-    public async Task APausedShop_IsClosedByTheFallback_WithoutARateChange()
+    public async Task APausedTenant_IsClosedByTheFallback_WithoutARateChange()
     {
         var time = new FakeTimeProvider(Start);
         await using var events = Stream(
@@ -333,11 +333,11 @@ public class PriceScreenStreamTests
     }
 
     /// <summary>
-    /// A person's board in the app is no screen: it asks the shop's question every tick, and never
+    /// A person's board in the app is no screen: it asks the tenant's question every tick, and never
     /// stamps a TV as present — or a closed TV would read "online" while someone watched from a desk.
     /// </summary>
     [Fact]
-    public async Task TheShopsOwnBoard_AsksForTheShop_AndNeverSaysAScreenIsHere()
+    public async Task TheTenantsOwnBoard_AsksForTheTenant_AndNeverSaysAScreenIsHere()
     {
         var time = new FakeTimeProvider(Start);
         var sender = new ScreenSender(_ => Result.Success(Board));
@@ -347,7 +347,7 @@ public class PriceScreenStreamTests
             new RateFeed(),
             sender,
             stop.Token,
-            PriceScreenStream.Source.Shop(shopId: 7, userId: 7)
+            PriceScreenStream.Source.Tenant(tenantId: 7, userId: 7)
         );
         Assert.True(await events.MoveNextAsync());
         var next = NextAsync(events);
@@ -554,7 +554,7 @@ public class PriceScreenStreamTests
             .Run(
                 Board,
                 feed.ChangedAsync(stop),
-                source ?? PriceScreenStream.Source.Screen(shopId: 7, screenId: 11),
+                source ?? PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11),
                 Scopes(sender),
                 feed,
                 time,

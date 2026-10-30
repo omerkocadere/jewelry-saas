@@ -15,23 +15,25 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Now = new(2026, 10, 22, 9, 0, 0, TimeSpan.Zero);
 
     private static TrackedOrder Order(int number) =>
-        TrackedOrder.Enter(
-            number,
-            Now,
-            new OrderCustomer("Ayşe Yılmaz", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("N K C"))],
-            1,
-            Now
-        ).Value;
+        TrackedOrder
+            .Enter(
+                number,
+                Now,
+                new OrderCustomer("Ayşe Yılmaz", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("N K C"))],
+                1,
+                Now
+            )
+            .Value;
 
     [RequiresDockerFact]
     public async Task ABatch_SkipsACancelledOrdersPieces_AndMovesTheRest()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int openLine;
         int cancelledLine;
@@ -71,7 +73,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ARetiredStage_IsRefused()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int line;
         await using (var db = fixture.CreateContext(user))
@@ -100,7 +102,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ABatch_SkipsAnOrderThatHasLeft()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int openLine;
         int deliveredLine;

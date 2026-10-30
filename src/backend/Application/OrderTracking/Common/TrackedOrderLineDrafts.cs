@@ -9,17 +9,17 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <remarks>
 /// <para><b>"Hata yapamasın"</b>: each choice is checked against the one web-shop option it was picked under, so a 45 cm
 /// chain cannot be typed for a piece sold in 40, 50, 60 and 70, and a "2. CHARM" is one of the 2. CHARM's values. A piece
-/// takes one value an option. The plating of a product the web shop sells in none is picked from the shop's own list
+/// takes one value an option. The plating of a product the web shop sells in none is picked from the tenant's own list
 /// ("Hazır seçenekler"), with no option — never typed. Any other column the product has no option in takes nothing: the
 /// form draws no box for it, so a value there could only be one no screen shows.</para>
 /// <para>A product retired from the web shop can stay on a line that already had it, and so can a value the web shop no
 /// longer sells — the customer ordered it; a new line, or a changed value, cannot pick either. A piece the catalogue
 /// never knew — a web order's, copied by a resend — stays on its line too, as the product it is: it has no options, so
-/// it is checked as a product sold in none — the values it holds stay or go, its plating is picked from the shop's own
-/// list, and any other new value is refused.</para>
+/// it is checked as a product sold in none — the values it holds stay or go, its plating is picked from the tenant's
+/// own list, and any other new value is refused.</para>
 /// <para>The options no column takes ("Hediye paketi: Kutulu") are the web shop's, never the form's: none is taken from
 /// the form, and a line keeps the ones it holds.</para>
-/// <para>Checked here rather than in the validator because it reads the shop's catalogue; the answer is the same shape —
+/// <para>Checked here rather than in the validator because it reads the tenant's catalogue; the answer is the same shape —
 /// one message per choice, keyed by its place in the form (<c>Lines[i].Choices[j].Value</c>) — so the form marks the one
 /// list that is wrong: the second charm, not both.</para>
 /// </remarks>
@@ -58,7 +58,7 @@ internal static class TrackedOrderLineDrafts
             var before = line.Id is { } id ? kept.GetValueOrDefault(id) : null;
             var sent = line.Choices ?? [];
 
-            // A piece the catalogue never knew stays the product it is, one with no options: the form draws it the shop's
+            // A piece the catalogue never knew stays the product it is, one with no options: the form draws it the tenant's
             // own plating list and nothing else to pick from.
             if (line.CatalogProductId is null && before is { CatalogProductId: null })
             {
@@ -162,7 +162,7 @@ internal static class TrackedOrderLineDrafts
     /// <summary>
     /// What is wrong with a choice the line does not hold yet, if anything: its option must be one the product files
     /// under the choice's column, and its value one of that option's — or, for a plating the product is sold in none of,
-    /// one of the shop's own list, with no option.
+    /// one of the tenant's own list, with no option.
     /// </summary>
     private static string? ErrorOf(
         LineChoice choice,
@@ -200,8 +200,8 @@ internal static class TrackedOrderLineDrafts
         had is null ? (product.Name, product.ImageId) : (had.ProductName, had.ImageId);
 
     /// <summary>
-    /// The product's options for one column — every variant type of it the shop files there, two for a necklace with a
-    /// first and a second charm — each value in the one spelling a piece stores, as the catalogue keeps them.
+    /// The product's options for one column — every variant type of it the tenant files there, two for a necklace with
+    /// a first and a second charm — each value in the one spelling a piece stores, as the catalogue keeps them.
     /// </summary>
     public static IReadOnlyList<CatalogVariant> OptionsOf(
         IEnumerable<CatalogVariant> variants,

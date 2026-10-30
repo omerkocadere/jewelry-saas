@@ -4,7 +4,7 @@ namespace KuyumSmart.Domain.Vaults;
 /// <remarks>
 /// A document supplies two of these, not one: whatever the customer handed over arrives as a
 /// <see cref="SaleTender"/> and whatever left the drawer as a <see cref="SaleItemOut"/>. That covers a
-/// purchase over the counter too — the shop buying scrap is scrap in and cash out — so a fiş has no
+/// purchase over the counter too — the tenant buying scrap is scrap in and cash out — so a fiş has no
 /// separate purchase type to keep in step with it. Goods taken in from a supplier are not a fiş and do
 /// have one: <see cref="StockPurchase"/>.
 ///
@@ -33,7 +33,7 @@ public enum VaultMovementType
 
     // 6 was the count adjustment. Retired, and the number stays reserved — see the remarks above.
 
-    /// <summary>Cash out for something the shop spent.</summary>
+    /// <summary>Cash out for something the tenant spent.</summary>
     Expense = 7,
 
     /// <summary>Value put into the drawer outside any document.</summary>
@@ -107,7 +107,7 @@ public static class VaultMovementTypeExtensions
     /// </summary>
     /// <remarks>
     /// The four that are left are the ones only a person knows: what the drawer started with, money put
-    /// in, money taken out, and money the shop spent. A tender typed straight onto a drawer would be value
+    /// in, money taken out, and money the tenant spent. A tender typed straight onto a drawer would be value
     /// with no document behind it — nothing to show the customer, and nothing to reverse when the
     /// document is cancelled.
     /// </remarks>

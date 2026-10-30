@@ -13,7 +13,7 @@ Sipariş Takip: **as many useful charts and tables as the data honestly supports
 trimmed six-card version.
 
 Success: Ünal Bey opens it on his phone and learns something he did not know — e.g. that his orders take ~8 days to
-leave, that 21:00–22:00 is his busiest hour, which products and provinces carry the shop.
+leave, that 21:00–22:00 is his busiest hour, which products and provinces carry the tenant.
 
 ## What the data really holds (measured 2026-10-26)
 
@@ -53,12 +53,12 @@ Test DB tenant 6 is a copy of Eli Star's ikas data; PROD tenant 6 counts match.
 
 - A figure that silently lies: last year's comparison is drawn as the counter reports draw it — **zero where there is
   no data** (the user's explicit choice, same as `sales-panel.ts`), no special "no data" gap or note.
-- A "late" threshold picked by us. Lateness is measured against the shop's own history (below).
+- A "late" threshold picked by us. Lateness is measured against the tenant's own history (below).
 - A wall of identical cards: each section has one reading, said in its card title/help.
 
 ## Definitions (server-side, one place)
 
-All days are **shop days** (`AtShop()`, `TimeProvider.GetShopToday()`), like `TrackedOrderReadModel.DelayDays`.
+All days are **tenant days** (`AtTenant()`, `TimeProvider.GetTenantToday()`), like `TrackedOrderReadModel.DelayDays`.
 
 - **Sale order** — `Kind == NewSale`. Resend/repair are counted separately ("Yeniden gönderim", "Tamir"), never as
   sales.
@@ -86,7 +86,7 @@ All days are **shop days** (`AtShop()`, `TimeProvider.GetShopToday()`), like `Tr
 
 Header: title "Raporlar", a period picker (Son 7 gün · Bu hafta · Bu ay · **Son 30 gün (default)** · Son 3 ay ·
 Bu yıl · Aralık), and a one-line note under it: *"Kayıtlar 23 Eylül 2026'dan başlıyor."* — the first stored order's
-shop day, from the response. *(My call: one factual line, not a per-chart gap; it explains why "Bu yıl" looks short
+tenant day, from the response. *(My call: one factual line, not a per-chart gap; it explains why "Bu yıl" looks short
 without bending the charts.)*
 
 Comparison for the period: the previous window of equal length, and the same dates one year earlier.
@@ -159,8 +159,8 @@ En iyi gün / hafta / ay by order count and by ciro over all stored history, eac
   carrying every section, one endpoint `GET /api/order-tracking/reports` in a **new** endpoint file (the peer session
   has staged changes in `Api/Endpoints/OrderTracking.cs`), `TenantAdminPolicy` + module `OrderTracking`. The handler
   loads a narrow projection of **all** the tenant's stored orders and lines (Rekorlar needs all history, the
-  year-ago column needs the window one year back) and aggregates in memory — a shop of Eli Star's size is a few
-  thousand rows a year. *(Revisit only if a shop passes ~50k orders/year.)* Validator: `From <= To`, window ≤ 400 days.
+  year-ago column needs the window one year back) and aggregates in memory — a tenant of Eli Star's size is a few
+  thousand rows a year. *(Revisit only if a tenant passes ~50k orders/year.)* Validator: `From <= To`, window ≤ 400 days.
 - **Lower is better:** İptal, İade and kargoya çıkış süresi rise in red, fall in green — the delta badge needs that
   direction (check `delta-badge` for an existing option before adding one).
 - **Customer links:** only a WhatsApp customer has a record, so only their names open the customer drawer; a web
@@ -170,7 +170,7 @@ En iyi gün / hafta / ay by order count and by ciro over all stored history, eac
 - **Frontend:** `features/order-tracking/reports/` — page component + one component per section where it carries
   logic; pure functions (bucketing, comparisons) in `.ts` files with specs. Extend `ChartCard` only where a section
   needs a shape it lacks (horizontal bar, annotations) — each extension checked against the ApexCharts MCP.
-- **Empty states:** every card renders with zero data (new shop, unused stages) — a sentence, not a blank plot.
+- **Empty states:** every card renders with zero data (new tenant, unused stages) — a sentence, not a blank plot.
 - **Localization:** all 6 files. **Client:** regenerate with Orval (watch the CRLF trap). **Docs:** a "Reports" section
   in `docs/order-tracking/ORDER-TRACKING.md`, thresholds into `docs/DASHBOARD-THRESHOLDS.md`.
 - **Verify:** backend tests for every definition above (SQL tests, Docker on), `ng test`/lint/build, 375×667 browser
@@ -184,4 +184,4 @@ whether a section is its own component, help-text wording (facts, no advice, no 
 ## Open questions for the user
 
 1. The order list reds an order after a fixed 3 days, but Eli Star's orders take ~8. Should the list use the same
-   "longer than the shop's normal (P90)" rule as this page? (Not part of this build unless the user says so.)
+   "longer than the tenant's normal (P90)" rule as this page? (Not part of this build unless the user says so.)

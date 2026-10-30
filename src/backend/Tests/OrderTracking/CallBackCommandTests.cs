@@ -7,13 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The call window's rules and the day set without a call: a day is a day to come on the shop's day, "Aynı kalsın" needs
-/// something said, and the call and its call-back land together — in the shop's own order only.
+/// The call window's rules and the day set without a call: a day is a day to come on the tenant's day, "Aynı kalsın" needs
+/// something said, and the call and its call-back land together — in the tenant's own order only.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class CallBackCommandTests(SqlServerFixture fixture)
 {
-    // 29.10 in the shop: the day a call-back may name starts here.
+    // 29.10 tenant time: the day a call-back may name starts here.
     private static readonly DateTimeOffset Now = new(2026, 10, 29, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = new(2026, 10, 29);
 
@@ -24,7 +24,7 @@ public class CallBackCommandTests(SqlServerFixture fixture)
         new(new FakeLocalizer(), new FixedTimeProvider(Now));
 
     [Fact]
-    public void ACallThatSetsADay_NeedsOne_ToComeOnTheShopsDay()
+    public void ACallThatSetsADay_NeedsOne_ToComeOnTheTenantsDay()
     {
         var validator = CallValidator();
 
@@ -61,10 +61,10 @@ public class CallBackCommandTests(SqlServerFixture fixture)
         Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, Today.AddDays(3))).IsValid);
     }
 
-    private async Task<(FakeCurrentUser Shop, int Id)> OrderAsync()
+    private async Task<(FakeCurrentUser Tenant, int Id)> OrderAsync()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var order = TrackedOrder
             .Enter(
                 902,
@@ -81,27 +81,27 @@ public class CallBackCommandTests(SqlServerFixture fixture)
             .Value;
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
-        return (shop, order.Id);
+        return (tenant, order.Id);
     }
 
     private async Task<KuyumSmart.Domain.Common.Result> CallAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         int id,
         string? note,
         CallBackChoice after,
         DateOnly? day = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         return await new AddTrackedOrderCallCommandHandler(write, new FixedTimeProvider(Now)).Handle(
             new AddTrackedOrderCallCommand(id, note, after, day),
             CancellationToken.None
         );
     }
 
-    private async Task<TrackedOrder> ReadAsync(FakeCurrentUser shop, int id)
+    private async Task<TrackedOrder> ReadAsync(FakeCurrentUser tenant, int id)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         return await read.TrackedOrders.Include(o => o.Calls).Include(o => o.Events).SingleAsync(o => o.Id == id);
     }
 
@@ -109,21 +109,21 @@ public class CallBackCommandTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACall_SetsKeepsAndClosesTheCallBack_AsOneSave()
     {
-        var (shop, id) = await OrderAsync();
+        var (tenant, id) = await OrderAsync();
         var day = Today.AddDays(2);
 
-        Assert.True((await CallAsync(shop, id, "Açmadı", CallBackChoice.Set, day)).IsSuccess);
-        var set = await ReadAsync(shop, id);
+        Assert.True((await CallAsync(tenant, id, "Açmadı", CallBackChoice.Set, day)).IsSuccess);
+        var set = await ReadAsync(tenant, id);
         Assert.Equal(day, set.CallBackOn);
         Assert.Single(set.Calls);
 
-        Assert.True((await CallAsync(shop, id, "Yine açmadı", CallBackChoice.Keep)).IsSuccess);
-        var kept = await ReadAsync(shop, id);
+        Assert.True((await CallAsync(tenant, id, "Yine açmadı", CallBackChoice.Keep)).IsSuccess);
+        var kept = await ReadAsync(tenant, id);
         Assert.Equal(day, kept.CallBackOn);
         Assert.Equal(2, kept.Calls.Count);
 
-        Assert.True((await CallAsync(shop, id, "Ulaştım, hallettik", CallBackChoice.Done)).IsSuccess);
-        var done = await ReadAsync(shop, id);
+        Assert.True((await CallAsync(tenant, id, "Ulaştım, hallettik", CallBackChoice.Done)).IsSuccess);
+        var done = await ReadAsync(tenant, id);
         Assert.Null(done.CallBackOn);
         Assert.Equal(3, done.Calls.Count);
     }
@@ -131,20 +131,20 @@ public class CallBackCommandTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ARefusedCall_LeavesNothingBehind()
     {
-        var (shop, id) = await OrderAsync();
+        var (tenant, id) = await OrderAsync();
 
-        var refused = await CallAsync(shop, id, "Arayacağız", CallBackChoice.Set, day: null);
+        var refused = await CallAsync(tenant, id, "Arayacağız", CallBackChoice.Set, day: null);
 
         Assert.Equal(OrderTrackingErrors.CallBackDayMissing, refused.Error);
-        var order = await ReadAsync(shop, id);
+        var order = await ReadAsync(tenant, id);
         Assert.Empty(order.Calls);
         Assert.Null(order.CallBackOn);
     }
 
     [RequiresDockerFact]
-    public async Task TheDay_IsSetAndMovedInPlace_WithoutACall_InTheShopsOwnOrderOnly()
+    public async Task TheDay_IsSetAndMovedInPlace_WithoutACall_InTheTenantsOwnOrderOnly()
     {
-        var (shop, id) = await OrderAsync();
+        var (tenant, id) = await OrderAsync();
         async Task<KuyumSmart.Domain.Common.Result> SetAsync(FakeCurrentUser by, DateOnly day)
         {
             await using var write = fixture.CreateContext(by);
@@ -154,16 +154,16 @@ public class CallBackCommandTests(SqlServerFixture fixture)
             );
         }
 
-        Assert.True((await SetAsync(shop, Today.AddDays(1))).IsSuccess);
-        Assert.True((await SetAsync(shop, Today.AddDays(4))).IsSuccess);
-        var order = await ReadAsync(shop, id);
+        Assert.True((await SetAsync(tenant, Today.AddDays(1))).IsSuccess);
+        Assert.True((await SetAsync(tenant, Today.AddDays(4))).IsSuccess);
+        var order = await ReadAsync(tenant, id);
         Assert.Equal(Today.AddDays(4), order.CallBackOn);
         Assert.Empty(order.Calls);
         Assert.Equal(2, order.Events.Count(e => e.Kind == TrackedOrderEventKind.CallBackSet));
 
-        // Another shop does not reach it.
-        var other = await SetAsync(FakeCurrentUser.AShop(), Today.AddDays(9));
+        // Another tenant does not reach it.
+        var other = await SetAsync(FakeCurrentUser.ATenant(), Today.AddDays(9));
         Assert.Equal(OrderTrackingErrors.OrderNotFound, other.Error);
-        Assert.Equal(Today.AddDays(4), (await ReadAsync(shop, id)).CallBackOn);
+        Assert.Equal(Today.AddDays(4), (await ReadAsync(tenant, id)).CallBackOn);
     }
 }

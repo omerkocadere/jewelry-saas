@@ -470,7 +470,7 @@ describe('ProductLineDialog', () => {
 
     it('still lets an owner give a labelled piece away', async () => {
       // A piece thrown in for free is a real thing at a counter, and the server's own item
-      // validator says so. The shop priced this one; nothing here is a zero nobody chose.
+      // validator says so. The tenant priced this one; nothing here is a zero nobody chose.
       isAnyAdmin.set(true);
       const { host, save } = await open((h) => h.editing.set(row(21_233.14, 21_233.14)));
 

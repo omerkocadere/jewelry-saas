@@ -6,8 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A piece and each of its choices carry the order's shop — even from a save whose scope stamps nothing, because the
-/// keys carry it: the order's shop number reaches the rows through them, and the database refuses a row under another.
+/// A piece and each of its choices carry the order's tenant — even from a save whose scope stamps nothing, because the
+/// keys carry it: the order's tenant number reaches the rows through them, and the database refuses a row under
+/// another.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class LineChoiceTenancyTests(SqlServerFixture fixture)
@@ -37,11 +38,11 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
             ExternalLineId: "l-1"
         );
 
-    /// <summary>A web order saved from a scope with no shop, its shop and number set on the order alone.</summary>
+    /// <summary>A web order saved from a scope with no tenant, its tenant and number set on the order alone.</summary>
     [RequiresDockerFact]
-    public async Task ASyncMadeOrder_CarriesItsShopToEveryRow()
+    public async Task ASyncMadeOrder_CarriesItsTenantToEveryRow()
     {
-        var shop = FakeCurrentUser.AShop().TenantId!.Value;
+        var tenant = FakeCurrentUser.ATenant().TenantId!.Value;
         int orderId;
         await using (var job = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
         {
@@ -66,20 +67,20 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
                 ),
                 Now
             );
-            row.TenantId = shop;
+            row.TenantId = tenant;
             job.TrackedOrders.Add(row);
             await job.SaveChangesAsync();
             orderId = row.Id;
         }
 
-        await AssertEveryRowIsTheShops(orderId, shop);
+        await AssertEveryRowIsTheTenants(orderId, tenant);
     }
 
-    /// <summary>An order typed in the panel: its number left as 0, stamped by the shop's session.</summary>
+    /// <summary>An order typed in the panel: its number left as 0, stamped by the tenant's session.</summary>
     [RequiresDockerFact]
-    public async Task ATypedOrder_CarriesItsShopToEveryRow()
+    public async Task ATypedOrder_CarriesItsTenantToEveryRow()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int orderId;
         await using (var db = fixture.CreateContext(user))
         {
@@ -103,14 +104,14 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
             orderId = order.Id;
         }
 
-        await AssertEveryRowIsTheShops(orderId, user.TenantId!.Value);
+        await AssertEveryRowIsTheTenants(orderId, user.TenantId!.Value);
     }
 
-    /// <summary>A choice written under another shop's number than its piece's is refused, not hidden by the filter.</summary>
+    /// <summary>A choice written under another tenant's number than its piece's is refused, not hidden by the filter.</summary>
     [RequiresDockerFact]
-    public async Task ARowOfAnotherShop_IsRefusedByTheDatabase()
+    public async Task ARowOfAnotherTenant_IsRefusedByTheDatabase()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int lineId;
         await using (var db = fixture.CreateContext(user))
         {
@@ -150,8 +151,8 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
         Assert.Equal(547, refused.Number);
     }
 
-    /// <summary>The order, its piece and both choices, read back as stored — past the shop filter, as no shop.</summary>
-    private async Task AssertEveryRowIsTheShops(int orderId, int shop)
+    /// <summary>The order, its piece and both choices, read back as stored — past the tenant filter, as no tenant.</summary>
+    private async Task AssertEveryRowIsTheTenants(int orderId, int tenant)
     {
         await using var read = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         var order = await read
@@ -164,9 +165,9 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
             .Where(c => c.TrackedOrderLineId == line.Id)
             .ToListAsync();
 
-        Assert.Equal(shop, order.TenantId);
-        Assert.Equal(shop, line.TenantId);
+        Assert.Equal(tenant, order.TenantId);
+        Assert.Equal(tenant, line.TenantId);
         Assert.Equal(2, choices.Count);
-        Assert.All(choices, c => Assert.Equal(shop, c.TenantId));
+        Assert.All(choices, c => Assert.Equal(tenant, c.TenantId));
     }
 }

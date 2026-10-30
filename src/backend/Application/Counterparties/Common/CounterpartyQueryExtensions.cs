@@ -39,7 +39,7 @@ public static class CounterpartyQueryExtensions
     /// <para><b><see cref="CounterpartyBalanceFilter.Creditor"/> is not the mirror of
     /// <see cref="CounterpartyBalanceFilter.Debtor"/>.</b> It is "owed in something and owing in nothing" —
     /// a customer holding 12 g of credit while owing 5.000 ₺ is a debtor, because that is the one the
-    /// shop has to act on. The extra <c>&amp;&amp; !Any(&gt; 0)</c> is the whole rule, and it is exactly
+    /// tenant has to act on. The extra <c>&amp;&amp; !Any(&gt; 0)</c> is the whole rule, and it is exactly
     /// the clause a second copy drops.</para>
     ///
     /// <para>Two overloads because the two screens enter from different roots — the customer list from

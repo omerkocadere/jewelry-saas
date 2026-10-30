@@ -6,7 +6,7 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
-/// The order-tracking panel's reads of a shop's ikas store, over the same wire as the online orders
+/// The order-tracking panel's reads of a tenant's ikas store, over the same wire as the online orders
 /// (<see cref="IkasAdminApi"/>: the cached token, the call budget, one retry for an expired token and none for anything
 /// else). Shapes ikas's answers into <see cref="IIkasShopReader"/>'s records; deciding what they mean for an order is the
 /// Application's.

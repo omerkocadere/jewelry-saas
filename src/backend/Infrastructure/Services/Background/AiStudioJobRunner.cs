@@ -16,8 +16,8 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </summary>
 /// <remarks>
 /// Resolved by <see cref="AiStudioRenderJob"/> from a DI scope of the render's own, so the injected
-/// <see cref="ApplicationDbContext"/> and providers are scoped to this execution and carry its data scope: the shop
-/// whose job it is. Every read below goes through the tenant filter set to that shop. Never retried: credit charging
+/// <see cref="ApplicationDbContext"/> and providers are scoped to this execution and carry its data scope: the tenant
+/// whose job it is. Every read below goes through the tenant filter set to that tenant. Never retried: credit charging
 /// is forward-only; an interrupted job is detected via the re-entrancy guard and failed cleanly with a refund so the
 /// tenant can re-create it.
 /// </remarks>
@@ -51,11 +51,11 @@ public sealed partial class AiStudioJobRunner(
     /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
     public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
     {
-        // Reload fresh, in the job's own shop.
+        // Reload fresh, in the job's own tenant.
         var job = await dbContext.AiStudioJobs.FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
 
-        // The job found its shop by this row a moment ago (AiStudioRenderJob), so a miss here means the row went in
-        // between; a job id that names no row at all is logged by the job, before any shop's scope opens.
+        // The job found its tenant by this row a moment ago (AiStudioRenderJob), so a miss here means the row went in
+        // between; a job id that names no row at all is logged by the job, before any tenant's scope opens.
         if (job is null)
         {
             LogJobGone(jobId);
@@ -493,7 +493,7 @@ public sealed partial class AiStudioJobRunner(
     /// <summary>
     /// Recipe-reuse ("generate in the style of this image"): when the job reproduces a previous render, load
     /// that asset's recipe so the composer pins its direction, plan and look onto the new product. Read in the job's
-    /// shop, so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe; a source the shop
+    /// tenant, so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe; a source the tenant
     /// deleted after asking still lends its look (<c>WithDeleted</c>) — the job was paid for with it. Missing/garbage
     /// recipe degrades gracefully to a normal, freshly-sampled render.
     /// <para>Also serves the curated gallery ("generate one like this"), which reads the platform-owned
@@ -552,7 +552,7 @@ public sealed partial class AiStudioJobRunner(
     private sealed record ReproduceSource(RenderRecipe Recipe, string? ReferenceAssetKey);
 
     /// <summary>The source asset's audit fields a derived pipeline (edit, upscale) passes through onto its
-    /// result: recipe, creative direction key. Read like <see cref="LoadReproduceSourceAsync"/>'s, a source the shop
+    /// result: recipe, creative direction key. Read like <see cref="LoadReproduceSourceAsync"/>'s, a source the tenant
     /// deleted since included. Throws when the asset is gone altogether — no credits charged yet, so nothing to
     /// refund.</summary>
     private async Task<SourceAssetAudit> LoadSourceAssetAsync(
@@ -741,7 +741,7 @@ public sealed partial class AiStudioJobRunner(
 
     /// <summary>
     /// Marks the job failed and refunds any credits already charged. Uses a fresh scope/DbContext — in the job's
-    /// shop, like the render — so a half-applied tracked state from the failed render attempt can't corrupt the
+    /// tenant, like the render — so a half-applied tracked state from the failed render attempt can't corrupt the
     /// failure write.
     /// </summary>
     /// <remarks>
@@ -755,7 +755,7 @@ public sealed partial class AiStudioJobRunner(
     {
         try
         {
-            await scopes.InShopAsync(job.TenantId, services => FailFreshAsync(services, job.Id, error, reason));
+            await scopes.InTenantAsync(job.TenantId, services => FailFreshAsync(services, job.Id, error, reason));
         }
         catch (Exception ex)
         {
@@ -833,7 +833,7 @@ public sealed partial class AiStudioJobRunner(
 
     [LoggerMessage(
         LogLevel.Warning,
-        "AiStudioJobRunner: job {JobId} was gone by the time its shop's scope reloaded it; nothing to render."
+        "AiStudioJobRunner: job {JobId} was gone by the time its tenant's scope reloaded it; nothing to render."
     )]
     private partial void LogJobGone(int jobId);
 

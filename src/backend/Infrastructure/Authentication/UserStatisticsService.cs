@@ -8,12 +8,12 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// No session, sign-in, or claim dependencies.
 /// </summary>
 /// <remarks>
-/// Every count reads <see cref="Accounts"/>, every shop's accounts with deleted ones left out, so the service answers
-/// in the platform scope and throws in any other (<c>AcrossShops()</c>).
+/// Every count reads <see cref="Accounts"/>, every tenant's accounts with deleted ones left out, so the service answers
+/// in the platform scope and throws in any other (<c>AcrossTenants()</c>).
 /// </remarks>
 internal sealed class UserStatisticsService(ApplicationDbContext dbContext) : IUserStatisticsService
 {
-    private IQueryable<ApplicationUser> Accounts => dbContext.Users.AcrossShops();
+    private IQueryable<ApplicationUser> Accounts => dbContext.Users.AcrossTenants();
 
     public async Task<int> CountUsersByTenantAsync(int tenantId, CancellationToken cancellationToken = default)
     {

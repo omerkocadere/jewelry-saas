@@ -21,7 +21,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// </summary>
 /// <remarks>
 /// <para>Two stores, lira only. <b>Avcılar</b> has its kasa and a showcase drawer, <b>Vitrin</b>, that
-/// nobody is assigned to; <b>Kuyumcukent</b> has its kasa; and the shop has a bank account. In order of
+/// nobody is assigned to; <b>Kuyumcukent</b> has its kasa; and the tenant has a bank account. In order of
 /// writing, which is also the order of the date:</para>
 /// <list type="number">
 /// <item><b>H1</b> Avcılar kasa, opening ₺1.000 (Ayşe).</item>
@@ -33,7 +33,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// </list>
 /// <para>So the kasas hold ₺900, ₺600 and ₺50, and the bank ₺7. The things worth pinning: the lot is the
 /// drawers the reader may work and no bank; a seller is held to their own store's kasa; the store
-/// filter only narrows; each block's balance is its own drawer's; and another shop sees nothing.</para>
+/// filter only narrows; each block's balance is its own drawer's; and another tenant sees nothing.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
@@ -132,30 +132,81 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
             heads[name] = header.Id;
         }
 
-        await WriteAsync("H1", avcilarKasa, VaultSourceKind.Manual, null, VaultMovementType.OpeningBalance, 1_000m, At(1, 10), Ayse, "Ayşe");
-        await WriteAsync("H2", kuyumcukentKasa, VaultSourceKind.Manual, null, VaultMovementType.OpeningBalance, 500m, At(1, 11), Mehmet, "Mehmet");
-        await WriteAsync("H3", avcilarKasa, VaultSourceKind.VaultTransfer, 9, VaultMovementType.TransferOut, 100m, At(2, 9), Ayse, "Ayşe");
-        await WriteAsync("H4", kuyumcukentKasa, VaultSourceKind.VaultTransfer, 9, VaultMovementType.TransferIn, 100m, At(2, 9), Ayse, "Ayşe");
-        await WriteAsync("H5", vitrin, VaultSourceKind.Manual, null, VaultMovementType.OpeningBalance, 50m, At(2, 10), Ayse, "Ayşe");
-        await WriteAsync("H6", bank, VaultSourceKind.Manual, null, VaultMovementType.Deposit, 7m, At(2, 11), Zeynep, "Zeynep");
+        await WriteAsync(
+            "H1",
+            avcilarKasa,
+            VaultSourceKind.Manual,
+            null,
+            VaultMovementType.OpeningBalance,
+            1_000m,
+            At(1, 10),
+            Ayse,
+            "Ayşe"
+        );
+        await WriteAsync(
+            "H2",
+            kuyumcukentKasa,
+            VaultSourceKind.Manual,
+            null,
+            VaultMovementType.OpeningBalance,
+            500m,
+            At(1, 11),
+            Mehmet,
+            "Mehmet"
+        );
+        await WriteAsync(
+            "H3",
+            avcilarKasa,
+            VaultSourceKind.VaultTransfer,
+            9,
+            VaultMovementType.TransferOut,
+            100m,
+            At(2, 9),
+            Ayse,
+            "Ayşe"
+        );
+        await WriteAsync(
+            "H4",
+            kuyumcukentKasa,
+            VaultSourceKind.VaultTransfer,
+            9,
+            VaultMovementType.TransferIn,
+            100m,
+            At(2, 9),
+            Ayse,
+            "Ayşe"
+        );
+        await WriteAsync(
+            "H5",
+            vitrin,
+            VaultSourceKind.Manual,
+            null,
+            VaultMovementType.OpeningBalance,
+            50m,
+            At(2, 10),
+            Ayse,
+            "Ayşe"
+        );
+        await WriteAsync(
+            "H6",
+            bank,
+            VaultSourceKind.Manual,
+            null,
+            VaultMovementType.Deposit,
+            7m,
+            At(2, 11),
+            Zeynep,
+            "Zeynep"
+        );
 
         db.VaultBalances.AddRange(balances.Values);
         await db.SaveChangesAsync();
 
-        return new Seeded(
-            avcilar.Id,
-            kuyumcukent.Id,
-            avcilarKasa.Id,
-            kuyumcukentKasa.Id,
-            vitrin.Id,
-            bank.Id,
-            heads
-        );
+        return new Seeded(avcilar.Id, kuyumcukent.Id, avcilarKasa.Id, kuyumcukentKasa.Id, vitrin.Id, bank.Id, heads);
     }
 
     /// <summary>A seller of Avcılar: store-bound, assigned to nothing, so the store's own kasa is all they work.</summary>
-    private static FakeCurrentUser SellerOf(int storeId) =>
-        new() { Role = AppRoles.StoreStaff, StoreId = storeId };
+    private static FakeCurrentUser SellerOf(int storeId) => new() { Role = AppRoles.StoreStaff, StoreId = storeId };
 
     private async Task<Result<PaginatedList<VaultTransactionDto>>> ReadAsync(
         GetVaultTransactionsQuery query,
@@ -173,10 +224,7 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
         [.. items.Select(t => seeded.Heads.Single(h => h.Value == t.Id).Key)];
 
     private static decimal LiraAfter(VaultTransactionDto transaction) =>
-        Assert.Single(
-            transaction.BalancesAfter,
-            b => b.Asset.AssetKey == ValuableRefDto.From(Lira).AssetKey
-        ).Quantity;
+        Assert.Single(transaction.BalancesAfter, b => b.Asset.AssetKey == ValuableRefDto.From(Lira).AssetKey).Quantity;
 
     // ── With no server ──────────────────────────────────────────────────────────
 
@@ -260,7 +308,7 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
 
         Assert.Equal("T9", byHead["H3"].Number);
         Assert.Equal("T9", byHead["H4"].Number);
-        // Out of Avcılar: 1.000 − 100. Into Kuyumcukent: 500 + 100. Never the shop's figure, never one
+        // Out of Avcılar: 1.000 − 100. Into Kuyumcukent: 500 + 100. Never the tenant's figure, never one
         // drawer's counted in the other's.
         Assert.Equal(900m, LiraAfter(byHead["H3"]));
         Assert.Equal(600m, LiraAfter(byHead["H4"]));
@@ -275,7 +323,9 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
         var seeded = await SeedAsync();
 
         var avcilar = await ReadAsync(new GetVaultTransactionsQuery { StoreId = seeded.AvcilarStore, PageSize = 50 });
-        var kuyumcukent = await ReadAsync(new GetVaultTransactionsQuery { StoreId = seeded.KuyumcukentStore, PageSize = 50 });
+        var kuyumcukent = await ReadAsync(
+            new GetVaultTransactionsQuery { StoreId = seeded.KuyumcukentStore, PageSize = 50 }
+        );
 
         Assert.Equal(["H5", "H3", "H1"], Names(seeded, avcilar.Value.Items));
         Assert.Equal(["H4", "H2"], Names(seeded, kuyumcukent.Value.Items));
@@ -300,10 +350,20 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
         var seeded = await SeedAsync();
 
         var inIt = await ReadAsync(
-            new GetVaultTransactionsQuery { VaultId = seeded.AvcilarKasa, StoreId = seeded.AvcilarStore, PageSize = 50 }
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.AvcilarKasa,
+                StoreId = seeded.AvcilarStore,
+                PageSize = 50,
+            }
         );
         var notInIt = await ReadAsync(
-            new GetVaultTransactionsQuery { VaultId = seeded.AvcilarKasa, StoreId = seeded.KuyumcukentStore, PageSize = 50 }
+            new GetVaultTransactionsQuery
+            {
+                VaultId = seeded.AvcilarKasa,
+                StoreId = seeded.KuyumcukentStore,
+                PageSize = 50,
+            }
         );
 
         Assert.Equal(["H3", "H1"], Names(seeded, inIt.Value.Items));
@@ -317,10 +377,7 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
         var seeded = await SeedAsync();
 
         // Avcılar's seller: the store's kasa, and nothing else — Vitrin is a drawer nobody is assigned to.
-        var result = await ReadAsync(
-            new GetVaultTransactionsQuery { PageSize = 50 },
-            SellerOf(seeded.AvcilarStore)
-        );
+        var result = await ReadAsync(new GetVaultTransactionsQuery { PageSize = 50 }, SellerOf(seeded.AvcilarStore));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["H3", "H1"], Names(seeded, result.Value.Items));
@@ -357,11 +414,14 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShop_SeesNoneOfIt()
+    public async Task AnotherTenant_SeesNoneOfIt()
     {
         await SeedAsync();
 
-        var result = await ReadAsync(new GetVaultTransactionsQuery { PageSize = 50 }, FakeCurrentUser.OnTenant(Tenant + 1));
+        var result = await ReadAsync(
+            new GetVaultTransactionsQuery { PageSize = 50 },
+            FakeCurrentUser.OnTenant(Tenant + 1)
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Items);
@@ -382,10 +442,7 @@ public class VaultHistoryAcrossDrawersTests(SqlServerFixture fixture)
         }
 
         Assert.Equal(Names(seeded, whole.Value.Items), Names(seeded, paged));
-        Assert.Equal(
-            whole.Value.Items.Select(LiraAfter),
-            paged.Select(LiraAfter)
-        );
+        Assert.Equal(whole.Value.Items.Select(LiraAfter), paged.Select(LiraAfter));
     }
 
     [RequiresDockerFact]

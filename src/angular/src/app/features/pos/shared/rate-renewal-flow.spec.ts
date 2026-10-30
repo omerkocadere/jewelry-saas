@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import type { DisplayCurrency, RateLockDto } from '@core/api/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ShopPriceReader } from './rate-renewal';
+import type { TenantPriceReader } from './rate-renewal';
 import { RateRenewalFlow } from './rate-renewal-flow';
 import { isAtLabel, SaleDraft, type DraftItem, type DraftTender } from './sale-draft';
 
@@ -41,7 +41,7 @@ const scrap = (quantity: number, labelPrice: number): DraftTender => ({
   label: '22K Hurda Altın',
 });
 
-/** What the shop asks for each piece on the lock being read — a figure, nothing, or a failure. */
+/** What the tenant asks for each piece on the lock being read — a figure, nothing, or a failure. */
 type Labels = Record<number, number | null | Error>;
 
 /**
@@ -73,7 +73,7 @@ async function counter(items: DraftItem[], labels: Labels, scrapPrice: number | 
       return label;
     }),
     valuable: vi.fn(async () => prices.scrap),
-  } satisfies ShopPriceReader;
+  } satisfies TenantPriceReader;
 
   const reports = { lineNotRepriced: vi.fn(), interrupted: vi.fn() };
 

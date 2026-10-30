@@ -1,18 +1,18 @@
 namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 
-/// <summary>The few facts about accounts that a shop's request needs from outside its shop.</summary>
+/// <summary>The few facts about accounts that a tenant's request needs from outside its tenant.</summary>
 /// <remarks>
-/// <para><b>The only way out of the shop.</b> A shop's request reads its own shop's rows and nothing else, so what an
-/// account outside it knows has to be asked here: whether an e-mail is free across every shop, and the name of the
-/// SuperAdmin behind an impersonation. Each answer is read in a platform scope of its own and comes back as the fact
-/// alone, a yes or a name, never a row the request could go on to read or change.</para>
+/// <para><b>The only way out of the tenant.</b> A tenant's request reads its own tenant's rows and nothing else, so
+/// what an account outside it knows has to be asked here: whether an e-mail is free across every tenant, and the name
+/// of the SuperAdmin behind an impersonation. Each answer is read in a platform scope of its own and comes back as the
+/// fact alone, a yes or a name, never a row the request could go on to read or change.</para>
 ///
-/// <para><b>The list is a decision.</b> A test pins these methods, so a new way out of the shop is added on purpose
+/// <para><b>The list is a decision.</b> A test pins these methods, so a new way out of the tenant is added on purpose
 /// or not at all.</para>
 /// </remarks>
 public interface IIdentityDirectory
 {
-    /// <summary>Whether an account, in any shop or none and deleted or not, already holds this e-mail.</summary>
+    /// <summary>Whether an account, in any tenant or none and deleted or not, already holds this e-mail.</summary>
     /// <param name="exceptUserId">An account whose own e-mail it may be: the one being edited.</param>
     /// <remarks>
     /// A deleted account keeps its e-mail, so whoever took it next would sign in where the leaver did. The e-mail is
@@ -20,11 +20,11 @@ public interface IIdentityDirectory
     /// </remarks>
     Task<bool> IsEmailTakenAsync(string email, int? exceptUserId, CancellationToken ct);
 
-    /// <summary>Whether an account, in any shop or none and deleted or not, already signs in with this user name.</summary>
+    /// <summary>Whether an account, in any tenant or none and deleted or not, already signs in with this user name.</summary>
     /// <param name="exceptUserId">An account whose own user name it may be: the one being edited.</param>
     Task<bool> IsUserNameTakenAsync(string userName, int? exceptUserId, CancellationToken ct);
 
-    /// <summary>The display name of a platform account (one with no shop), or <c>null</c> for any other id.</summary>
-    /// <remarks>The impersonation banner's question: the SuperAdmin acting as a shop's user is no row of that shop.</remarks>
+    /// <summary>The display name of a platform account (one with no tenant), or <c>null</c> for any other id.</summary>
+    /// <remarks>The impersonation banner's question: the SuperAdmin acting as a tenant's user is no row of that tenant.</remarks>
     Task<string?> GetPlatformUserDisplayNameAsync(int userId, CancellationToken ct);
 }

@@ -9,21 +9,22 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Application.OrderTracking.Sync;
 
 /// <summary>
-/// One shop's turn of the web-shop sync: its catalogue when due, then every order changed since the last turn.
+/// One tenant's turn of the web-shop sync: its catalogue when due, then every order changed since the last turn.
 /// </summary>
 /// <remarks>
-/// <para><b>Reads only.</b> Products and orders come from the shop's ikas store; nothing goes back.</para>
+/// <para><b>Reads only.</b> Products and orders come from the tenant's ikas store; nothing goes back.</para>
 /// <para><b>Picks up where it stopped.</b> Orders are read by when ikas last changed them, from a little before the
 /// previous turn's start (<see cref="Overlap"/>) — an order changed while the last turn was reading is read again, never
 /// missed. The checkpoint moves only when the whole turn is saved.</para>
-/// <para><b>Each order once.</b> A web order is matched by ikas's id (unique per shop in the database too): seen before,
-/// it takes ikas's changes (<see cref="TrackedOrder.ApplyChannel"/>), keeping everything the shop decided; new, it gets
-/// the shop's next number. Orders placed before <see cref="OrderTrackingSettings.ImportFrom"/> stay in ikas.</para>
-/// <para><b>Runs in the shop's own scope</b>, opened by the job
-/// (<see cref="IDataScopeRunner.InShopAsync(int, Func{IServiceProvider, Task})"/>): the tenant filter narrows every
-/// read to the shop, and the save stamps every new row with it. Only the list of shops (<see cref="ShopsAsync"/>)
-/// reads across shops, in the platform's scope.</para>
-/// <para><b>A shop's own trouble ends its turn, never the job.</b> ikas not answering: the next turn tries again. A
+/// <para><b>Each order once.</b> A web order is matched by ikas's id (unique per tenant in the database too): seen before,
+/// it takes ikas's changes (<see cref="TrackedOrder.ApplyChannel"/>), keeping everything the tenant decided; new, it
+/// gets the tenant's next number. Orders placed before <see cref="OrderTrackingSettings.ImportFrom"/> stay in
+/// ikas.</para>
+/// <para><b>Runs in the tenant's own scope</b>, opened by the job
+/// (<see cref="IDataScopeRunner.InTenantAsync(int, Func{IServiceProvider, Task})"/>): the tenant filter narrows every
+/// read to the tenant, and the save stamps every new row with it. Only the list of tenants (<see cref="TenantsAsync"/>)
+/// reads across tenants, in the platform's scope.</para>
+/// <para><b>A tenant's own trouble ends its turn, never the job.</b> ikas not answering: the next turn tries again. A
 /// connection ikas refuses — the app removed from the store, a secret no longer valid — no turn can get past, so it is
 /// not asked again until the owner connects the store anew (<see cref="OrderTrackingSettings.ConnectionRefusedAt"/>);
 /// asked every turn, it would only feed the error rate at which ikas locks an app out, and the panel says so instead
@@ -49,33 +50,33 @@ public sealed class OrderTrackingSync(
     public static readonly TimeSpan CatalogEvery = TimeSpan.FromHours(12);
 
     /// <summary>
-    /// The shops with an ikas store connected and not refused — the ones the schedule may have work for. Read across
-    /// shops: the dispatcher asks in the platform's scope.
+    /// The tenants with an ikas store connected and not refused — the ones the schedule may have work for. Read across
+    /// tenants: the dispatcher asks in the platform's scope.
     /// </summary>
-    public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<int>> TenantsAsync(CancellationToken cancellationToken)
     {
         var refused = context
-            .OrderTrackingSettings.AcrossShops()
+            .OrderTrackingSettings.AcrossTenants()
             .Where(s => s.ConnectionRefusedAt != null)
             .Select(s => s.TenantId);
         var connected = await context
-            .MarketplaceConnections.AcrossShops()
+            .MarketplaceConnections.AcrossTenants()
             .Where(c => c.Channel == MarketplaceChannel.Ikas && !refused.Contains(c.TenantId))
             .Select(c => c.TenantId)
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var shops = new List<int>();
+        var tenants = new List<int>();
         foreach (var tenantId in connected)
         {
             if (await MayRunAsync(tenantId, cancellationToken))
-                shops.Add(tenantId);
+                tenants.Add(tenantId);
         }
 
-        return shops;
+        return tenants;
     }
 
-    /// <summary>The shop's turn, in <paramref name="tenantId"/>'s own scope.</summary>
+    /// <summary>The tenant's turn, in <paramref name="tenantId"/>'s own scope.</summary>
     public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
     {
         if (!await MayRunAsync(tenantId, cancellationToken))
@@ -105,7 +106,7 @@ public sealed class OrderTrackingSync(
         await SyncOrdersAsync(tenantId, credentials.Value, settings, catalogRead, cancellationToken);
     }
 
-    /// <summary>A plan with the panel, and a subscription that still lets the shop read.</summary>
+    /// <summary>A plan with the panel, and a subscription that still lets the tenant read.</summary>
     private async Task<bool> MayRunAsync(int tenantId, CancellationToken cancellationToken)
     {
         var status = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
@@ -155,7 +156,8 @@ public sealed class OrderTrackingSync(
         foreach (var gone in products.Values.Where(p => !inStore.Contains(p.ExternalProductId)))
             gone.Retire();
 
-        // A variant type met for the first time fills no column until the owner files it: nobody guesses for the shop.
+        // A variant type met for the first time fills no column until the owner files it: nobody guesses for the
+        // tenant.
         var mapped = await context.VariantFieldMappings.Select(m => m.VariantTypeName).ToListAsync(cancellationToken);
         var known = mapped.ToHashSet(StringComparer.Ordinal);
         foreach (
@@ -258,7 +260,7 @@ public sealed class OrderTrackingSync(
 
         if (added.Count > 0)
             logger.LogInformation(
-                "Order tracking sync: shop {TenantId} took in {Count} web orders",
+                "Order tracking sync: tenant {TenantId} took in {Count} web orders",
                 tenantId,
                 added.Count
             );
@@ -275,7 +277,7 @@ public sealed class OrderTrackingSync(
         MarketplaceErrors.CredentialsUnreadable.Code,
     ];
 
-    /// <summary>Ends the turn — and the sync for the shop, when ikas refused the connection. Always false.</summary>
+    /// <summary>Ends the turn — and the sync for the tenant, when ikas refused the connection. Always false.</summary>
     private async Task<bool> FailedAsync(
         string what,
         int tenantId,
@@ -289,7 +291,7 @@ public sealed class OrderTrackingSync(
             settings.ConnectionRefused(timeProvider.GetUtcNow());
             await context.SaveChangesAsync(cancellationToken);
             logger.LogWarning(
-                "Order tracking sync stopped for shop {TenantId}: its ikas connection was refused ({Error})",
+                "Order tracking sync stopped for tenant {TenantId}: its ikas connection was refused ({Error})",
                 tenantId,
                 error.Code
             );
@@ -297,7 +299,7 @@ public sealed class OrderTrackingSync(
         }
 
         logger.LogWarning(
-            "Order tracking sync could not read the {What} of shop {TenantId}: {Error}",
+            "Order tracking sync could not read the {What} of tenant {TenantId}: {Error}",
             what,
             tenantId,
             error.Code

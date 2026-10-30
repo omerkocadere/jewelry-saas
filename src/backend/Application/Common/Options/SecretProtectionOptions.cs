@@ -3,15 +3,15 @@ using System.ComponentModel.DataAnnotations;
 namespace KuyumSmart.Application.Common.Options;
 
 /// <summary>
-/// The platform key that encrypts secrets a shop hands us — today an ikas client secret — before they are
+/// The platform key that encrypts secrets a tenant hands us — today an ikas client secret — before they are
 /// stored. Lives only in the server environment (<c>SecretProtection__Key</c>), never in committed config
 /// and never in the database next to what it protects.
 /// </summary>
 /// <remarks>
 /// <para>Each environment gets its own key. The test database is restored from production, and with a
 /// different key the copied connections simply fail to open there: the test site cannot act on a real
-/// shop's integration. That is the intended outcome, and the screens report it as "reconnect".</para>
-/// <para>Losing the key loses every stored integration secret — the shops reconnect, nothing else is lost.
+/// tenant's integration. That is the intended outcome, and the screens report it as "reconnect".</para>
+/// <para>Losing the key loses every stored integration secret — the tenants reconnect, nothing else is lost.
 /// Back it up with the other <c>.env</c> secrets.</para>
 /// </remarks>
 public sealed class SecretProtectionOptions : IValidatableObject

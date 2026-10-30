@@ -142,7 +142,7 @@ public class RateLockWiringTests
             .AddTransient<IPipelineBehavior<ScanProductQuery, Result<ProductDto>>, ForScansOnly>()
             .AddLogging()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser())
-            .AddSingleton<IDataScope>(TestDataScope.Of(DataScope.Shop(1)))
+            .AddSingleton<IDataScope>(TestDataScope.Of(DataScope.Tenant(1)))
             .AddSingleton<ILocalizer>(new FakeLocalizer())
             .AddSingleton<IExchangeRateService>(new StubExchangeRateService(gramRate: null))
             .AddSingleton<ICacheService>(new RecordingCache())

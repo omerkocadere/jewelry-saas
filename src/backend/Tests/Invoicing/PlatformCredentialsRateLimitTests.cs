@@ -14,8 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// Saving a shop's PayFlex account logs in at PayFlex with the typed password, so a platform admin's saves are budgeted
-/// per admin: ten in ten minutes, the eleventh refused, and one admin's retries never spend another's.
+/// Saving a tenant's PayFlex account logs in at PayFlex with the typed password, so a platform admin's saves are
+/// budgeted per admin: ten in ten minutes, the eleventh refused, and one admin's retries never spend another's.
 /// </summary>
 public class PlatformCredentialsRateLimitTests
 {
@@ -23,7 +23,10 @@ public class PlatformCredentialsRateLimitTests
         new()
         {
             User = new ClaimsPrincipal(
-                new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture))], "test")
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture))],
+                    "test"
+                )
             ),
             Connection = { RemoteIpAddress = IPAddress.Parse("203.0.113.7") },
         };

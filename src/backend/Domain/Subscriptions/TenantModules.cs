@@ -6,10 +6,10 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 /// <remarks>
 /// <para>Each endpoint group names the area it belongs to (<c>IEndpointGroup.RequiredModule</c>, Core by default),
-/// and one endpoint filter refuses a shop whose plan lacks it; the menu locks the same rows.</para>
+/// and one endpoint filter refuses a tenant whose plan lacks it; the menu locks the same rows.</para>
 /// <para>RFID, AI Studio, e-commerce, e-invoice and accounting were modules of their own once. They were folded
 /// into <see cref="Core"/> (migration <c>CollapseModulesToCoreAndMarketplace</c>): every screen of the counter is
-/// part of "everything". An area is a module only when a shop buys it apart from the counter — the online orders, and
+/// part of "everything". An area is a module only when a tenant buys it apart from the counter — the online orders, and
 /// the tracking panel a web shop with no counter at all runs its orders on.</para>
 /// </remarks>
 [Flags]
@@ -21,7 +21,7 @@ public enum TenantModules
     /// <summary>Everything at the counter: products, POS, sales, customers, vaults, RFID, AI Studio, reports.</summary>
     Core = 1 << 0,
 
-    /// <summary>Pazar Yeri Siparişleri — the shop's online orders (ikas today), read live from the channel.</summary>
+    /// <summary>Pazar Yeri Siparişleri — the tenant's online orders (ikas today), read live from the channel.</summary>
     Marketplace = 1 << 1,
 
     /// <summary>

@@ -2,13 +2,13 @@ using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Invoicing.Common;
 
-/// <summary>The shop's invoicing settings as the owner's settings screen reads them.</summary>
+/// <summary>The tenant's invoicing settings as the owner's settings screen reads them.</summary>
 /// <remarks>
 /// The owner sets the rule, the seller and the carrier, and switches the automatic run. Where the invoices go and the PayFlex
 /// account behind them are the platform's to set (<c>TenantInvoicingDto</c>) — the owner is only told the mode, and whether
 /// an invoice can go out now.
 /// </remarks>
-/// <param name="Mode">Where the shop's invoices go. Set by the platform; read here to say what the automatic run would do.</param>
+/// <param name="Mode">Where the tenant's invoices go. Set by the platform; read here to say what the automatic run would do.</param>
 /// <param name="CanIssueOnline">
 /// An online order's invoice could be issued under these settings now: the share, the seller with its site and the
 /// carrier set, a mode this server allows, and an account whose password opens and that has an internet-sale prefix.
@@ -28,8 +28,8 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// Judged here, when the settings are read, by the server's clock and the run's own schedule
 /// (<see cref="InvoicingSettings.AutoIssueStalled"/>).
 /// </param>
-/// <param name="AutoIssueHalt">Why the automatic run stopped for the shop, while it has.</param>
-/// <param name="OnlineItemName">What an online order's invoice calls what was sold. Empty for a shop with no online orders.</param>
+/// <param name="AutoIssueHalt">Why the automatic run stopped for the tenant, while it has.</param>
+/// <param name="OnlineItemName">What an online order's invoice calls what was sold. Empty for a tenant with no online orders.</param>
 /// <param name="SpecialBaseCode">The special-base code a counter gold invoice carries — the law's, not a setting.</param>
 /// <param name="ExemptionCode">The exemption code an online order's gold carries — the law's, not a setting.</param>
 /// <param name="VatPercent">The VAT rate an invoice starts from — the law's, not a setting.</param>
@@ -84,7 +84,7 @@ public sealed record InvoicingSettingsDto(
 
 /// <summary>The seller block every invoice prints.</summary>
 /// <param name="TaxNumber">VKN (10 digits), or a sole trader's TCKN (11).</param>
-/// <param name="WebAddress">The online store's address — an e-Arşiv internet sale names it. Empty for a shop with no online store.</param>
+/// <param name="WebAddress">The online store's address — an e-Arşiv internet sale names it. Empty for a tenant with no online store.</param>
 public sealed record InvoiceSellerDto(
     string Title,
     string TaxNumber,
@@ -125,8 +125,8 @@ public sealed record InvoiceSellerDto(
         };
 
     /// <summary>
-    /// The address as an internet sale's invoice prints it — <c>www.shop.com</c>, with no scheme and no closing slash —
-    /// whether the owner typed it that way or pasted it from a browser's address bar. Empty for none.
+    /// The address as an internet sale's invoice prints it — <c>www.tenant.com</c>, with no scheme and no closing slash
+    /// — whether the owner typed it that way or pasted it from a browser's address bar. Empty for none.
     /// </summary>
     public static string BareWebAddress(string? address)
     {
@@ -145,8 +145,8 @@ public sealed record InvoiceSellerDto(
 }
 
 /// <summary>
-/// The cargo company that carries the shop's online orders — an e-Arşiv internet sale names it. Both empty for a shop
-/// that ships nothing.
+/// The cargo company that carries the tenant's online orders — an e-Arşiv internet sale names it. Both empty for a
+/// tenant that ships nothing.
 /// </summary>
 /// <param name="TaxNumber">The carrier's VKN (10 digits), or a person's TCKN (11).</param>
 public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
@@ -155,7 +155,7 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
         new() { Title = Title?.Trim() ?? string.Empty, TaxNumber = TaxNumber?.Trim() ?? string.Empty };
 }
 
-/// <summary>A sale's invoice from KuyumSmart, in the shop's current mode.</summary>
+/// <summary>A sale's invoice from KuyumSmart, in the tenant's current mode.</summary>
 /// <param name="ErrorCode">
 /// Why it has no invoice, when it has none, as KuyumSmart files it — the screens decide by it: a refusal under PayFlex's
 /// code or ours for it (<see cref="PayFlexAnswer.Code"/>), an attempt that never arrived, or an order that cannot be
@@ -207,8 +207,8 @@ public sealed record InvoiceStateDto(
         );
 }
 
-/// <summary>One row of the shop's invoice list: what was invoiced, how far it has come, and for how much.</summary>
-/// <param name="SourceNumber">The number the shop sees: the fiş's, or the order's.</param>
+/// <summary>One row of the tenant's invoice list: what was invoiced, how far it has come, and for how much.</summary>
+/// <param name="SourceNumber">The number the tenant sees: the fiş's, or the order's.</param>
 /// <param name="SaleDocumentId">The fiş invoiced; null for an order.</param>
 /// <param name="ExternalOrderId">The online order invoiced — the channel's id of it; null for a fiş.</param>
 /// <param name="InvoiceNumber">The invoice's own number; null until it has one.</param>

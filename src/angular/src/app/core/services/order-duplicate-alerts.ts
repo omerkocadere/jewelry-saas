@@ -28,7 +28,7 @@ export class OrderDuplicateAlerts {
   /** Bumped by {@link refresh}: a params change restarts the count in any state, where `reload()` is a no-op while loading. */
   private readonly tick = signal(0);
 
-  /** Whether this session has an order panel: a shop's user whose plan includes it — the endpoint's own gate. */
+  /** Whether this session has an order panel: a tenant's user whose plan includes it — the endpoint's own gate. */
   private readonly counted = () =>
     this.session.hasTenantRole() && this.session.canUseModule('OrderTracking');
 

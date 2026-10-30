@@ -4,7 +4,7 @@ import { Directive, model, type OnDestroy } from '@angular/core';
  * Reveals something while the element is held, and hides it the moment it is let go.
  *
  * <p><b>No affordance, on purpose.</b> The product screen is the one screen a customer standing at
- * the counter can read, and what this uncovers is the shop's cost. A button labelled "show cost", or
+ * the counter can read, and what this uncovers is the tenant's cost. A button labelled "show cost", or
  * an eye icon, or a pointer cursor, each announces that there is a figure worth asking about. There
  * is nothing to see and nothing to notice: the owner is told the gesture once, and the screen's guide
  * says it.</p>

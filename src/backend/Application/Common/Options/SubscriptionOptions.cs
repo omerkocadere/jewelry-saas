@@ -4,8 +4,8 @@ namespace KuyumSmart.Application.Common.Options;
 
 /// <summary>
 /// Subscription-wide configuration. Plan-specific limits live on the <c>SubscriptionPlan</c> entity in the
-/// database; only cross-plan settings remain here. What a shop pays is in neither: it is said by the platform as
-/// each of the shop's periods is opened.
+/// database; only cross-plan settings remain here. What a tenant pays is in neither: it is said by the platform as
+/// each of the tenant's periods is opened.
 /// </summary>
 public sealed class SubscriptionOptions
 {

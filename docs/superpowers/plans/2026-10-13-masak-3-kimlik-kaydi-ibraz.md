@@ -133,7 +133,7 @@ B0 → B1 → 2 → F0 → F1 → 4.
   - `IdentificationErrors.VerificationNotFound(int id)`:
     `Error.NotFound("Identification.Verification.NotFound", "Identification record {0} was not found.", id)`
 
-- [ ] **Step 1: Failing tests** — `VerificationReadTests` (SQL; `ShopSeed`, `FakeCurrentUser`). Kurulum:
+- [ ] **Step 1: Failing tests** — `VerificationReadTests` (SQL; `TenantSeed`, `FakeCurrentUser`). Kurulum:
   - iki tenant;
   - tenant 1'de bir kart ve iki tespit:
     - biri `PrefilledFormSigned`, JPEG kanıtlı ve bir fişe bağlı. `SaleDocumentId`'yi `ExecuteUpdate` ile ya da 2. fazın
@@ -153,7 +153,7 @@ B0 → B1 → 2 → F0 → F1 → 4.
     [RequiresDockerFact] public async Task TheDocumentImages_ComeBack_OnlyWhenTaken()
     // ön/arka yüzlü kayıtta DocumentFront ve DocumentBack döner; yüzsüz kayıtta Identification.Verification.NotFound.
 
-    [RequiresDockerFact] public async Task AnotherShopsRecord_IsNotFound()
+    [RequiresDockerFact] public async Task AnotherTenantsRecord_IsNotFound()
     // tenant 2 kullanıcısı tenant 1'in tespit id'si → Identification.Verification.NotFound (liste: boş).
 ```
 

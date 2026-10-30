@@ -8,7 +8,7 @@ import type {
   CoinRateDto,
   SaveValuationSettingsCommand,
   FinenessRateDto,
-  ShopFineRateDto,
+  TenantFineRateDto,
 } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
@@ -22,7 +22,7 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ValuationSettings } from './valuation-settings';
 
 /**
- * The rows these cases need — 22K is the one a shop argues about, 14K the one it forgets, and 24K is gram
+ * The rows these cases need — 22K is the one a tenant argues about, 14K the one it forgets, and 24K is gram
  * altın: the one row a counter hands out, so the one whose satış is a real price.
  */
 const SAVED: FinenessRateDto[] = [
@@ -46,18 +46,18 @@ const COINS: CoinRateDto[] = [
 /** A round has altın gram rate, so the price preview stays checkable by eye. */
 const HAS_GRAM_RATE = 7000;
 
-/** The silver bar's one hallmark at its stamp, which is what an unconfigured shop is handed. */
+/** The silver bar's one hallmark at its stamp, which is what an unconfigured tenant is handed. */
 const SILVER_BARS: FinenessRateDto[] = [
   { purity: '999', buyFineness: 0.999, sellFineness: 0.999, pureFineness: 0.999 },
 ];
 
 /**
- * One pair the shop has set and one it has not, so both halves of "who is answering" are on screen.
+ * One pair the tenant has set and one it has not, so both halves of "who is answering" are on screen.
  *
  * <p>The set one sits 25% under the market on purpose: that is what the drift warning is for, and a
  * fixture that stayed inside the band would never draw it.</p>
  */
-const FINE_RATES: ShopFineRateDto[] = [
+const FINE_RATES: TenantFineRateDto[] = [
   {
     metal: 'Gold',
     currency: 'TRY',
@@ -299,10 +299,10 @@ describe('ValuationSettings', () => {
   });
 
   /**
-   * Only a lira fiş trades a note at the shop's spread, so the server sends a dollar or euro shop no
+   * Only a lira fiş trades a note at the tenant's spread, so the server sends a dollar or euro tenant no
    * spread rows — and the sheet offers no card whose figures the counter would never charge.
    */
-  it('shows no spread card to a shop whose books are not in lira', async () => {
+  it('shows no spread card to a tenant whose books are not in lira', async () => {
     const { host, text } = await render(undefined, { currencyRates: [] });
 
     expect(host.querySelectorAll('form')).toHaveLength(SECTIONS.length - 1);
@@ -399,7 +399,7 @@ describe('ValuationSettings', () => {
     ]).toEqual([0, 0]);
   });
 
-  /** A dollar's spread is the shop's own trade against lira: its own card, its own Kaydet. */
+  /** A dollar's spread is the tenant's own trade against lira: its own card, its own Kaydet. */
   it('saves the dollar and euro spread on its own card, and nothing else', async () => {
     const { sheet, save, submit } = await render();
 
@@ -548,7 +548,7 @@ describe('ValuationSettings', () => {
 
   /**
    * Gram altın is the 24K row, and a certified piece sells above its metal — so its satış may pass
-   * 1000. Its alış and çarpan may not: what a shop pays and counts never passes the metal itself.
+   * 1000. Its alış and çarpan may not: what a tenant pays and counts never passes the metal itself.
    */
   it('takes gram altın sold above 1000, and refuses it bought or counted above', async () => {
     const { sheet, fixture, save, submit } = await render();
@@ -680,10 +680,10 @@ describe('ValuationSettings', () => {
   });
 
   /**
-   * The one guard on a figure that outranks the market: a shop price 25% off it says so on screen.
+   * The one guard on a figure that outranks the market: a tenant price 25% off it says so on screen.
    * Clearing the figure takes the warning with it — there is nothing left to have drifted.
    */
-  it('says how far a shop has price has drifted from the market, and stops once it is cleared', async () => {
+  it('says how far a tenant has price has drifted from the market, and stops once it is cleared', async () => {
     const { sheet, fixture, text } = await render();
 
     expect(text()).toContain('valuationSettings.rateDrifted');
@@ -711,8 +711,8 @@ describe('ValuationSettings', () => {
     expect(text()).toContain('valuationSettings.feedStale');
   });
 
-  /** Which of the three sources is answering, per pair, with the date a shop figure carries. */
-  it('says whether a pair follows the feed or the shop', async () => {
+  /** Which of the three sources is answering, per pair, with the date a tenant figure carries. */
+  it('says whether a pair follows the feed or the tenant', async () => {
     const { text } = await render();
 
     expect(text()).toContain('valuationSettings.shopSetAt');

@@ -1,14 +1,14 @@
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// A subscription plan template: which feature modules a shop on it may open, and how many products it may
+/// A subscription plan template: which feature modules a tenant on it may open, and how many products it may
 /// hold. Plans are admin-managed (SuperAdmin) and shared across tenants.
 /// Soft-deactivate by setting <see cref="IsActive"/> to <c>false</c> — existing
 /// subscriptions keep their snapshot semantics and continue to work.
 /// </summary>
 /// <remarks>
-/// A plan carries no price. Every shop is on a price of its own, agreed with it and said by the platform as each
-/// of its periods is opened (<c>RecordPaymentCommand</c>) — so what a shop pays is on its periods, never here.
+/// A plan carries no price. Every tenant is on a price of its own, agreed with it and said by the platform as each
+/// of its periods is opened (<c>RecordPaymentCommand</c>) — so what a tenant pays is on its periods, never here.
 /// </remarks>
 public sealed class SubscriptionPlan : BaseAuditableEntity<int>
 {
@@ -54,7 +54,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
         if (defaultProductLimit is < 1)
             throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
 
-        // A plan that opens no area is a subscription to an empty app. The validators say so in the shop's language;
+        // A plan that opens no area is a subscription to an empty app. The validators say so in the tenant's language;
         // this is what holds for every other path in, the seeder's included.
         if (enabledModules == TenantModules.None)
             throw new ArgumentOutOfRangeException(nameof(enabledModules), "A plan opens at least one module.");

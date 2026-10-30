@@ -12,7 +12,7 @@ import { ReportToolbar } from '../report-toolbar/report-toolbar';
 import { SalesPanel } from '../sales-panel/sales-panel';
 
 /**
- * The sales analysis screen: the shop's pace, its year, and what the year was made of.
+ * The sales analysis screen: the tenant's pace, its year, and what the year was made of.
  *
  * The long view, under Raporlar. It was the middle of the owner's panel, between a day's figures and
  * the stock — and a page that answered "bugün ne oldu" and "son on iki ay nasıl geçti" in one scroll
@@ -20,7 +20,7 @@ import { SalesPanel } from '../sales-panel/sales-panel';
  *
  * **Two requests, like the panel's.** The analysis is the sales report; the inventory report rides
  * beside it for the three things only it knows — the intake series, each row's share of the case, and
- * whether the shop holds a metal it has not sold. Each is cached under its own tag, and the screen
+ * whether the tenant holds a metal it has not sold. Each is cached under its own tag, and the screen
  * draws without the second: the stock columns simply arrive late.
  */
 @Component({

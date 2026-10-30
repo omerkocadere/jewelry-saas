@@ -15,30 +15,30 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.Common;
 
 /// <summary>
-/// A tenant-scoped request is refused for a caller who stands in no shop before its handler runs, the
+/// A tenant-scoped request is refused for a caller who stands in no tenant before its handler runs, the
 /// platform admin included — unless the request opened itself to one.
 /// </summary>
 /// <remarks>
 /// This is the guarantee behind every <c>currentUser.TenantId!.Value</c> in a handler, and behind every
 /// handler whose only isolation is the global tenant filter: with no <c>TenantId</c> the first throws and
-/// the second reads no shop's rows and answers as if the shop had none.
+/// the second reads no tenant's rows and answers as if the tenant had none.
 /// </remarks>
 public class TenantValidationBehaviourTests
 {
-    /// <summary>A request that runs inside one shop.</summary>
-    private sealed record InAShop : IQuery<int>, ITenantScoped;
+    /// <summary>A request that runs inside one tenant.</summary>
+    private sealed record InATenant : IQuery<int>, ITenantScoped;
 
     /// <summary>The same, as a command — whose answer is the plain <see cref="Result"/>.</summary>
-    private sealed record ChangeInAShop : ICommand, ITenantScoped;
+    private sealed record ChangeInATenant : ICommand, ITenantScoped;
 
-    /// <summary>A shop's request that also answers the platform admin: a report, a product list.</summary>
+    /// <summary>A tenant's request that also answers the platform admin: a report, a product list.</summary>
     private sealed record AlsoThePlatforms : IQuery<int>, ITenantScoped, IOpenToSuperAdmin;
 
-    /// <summary>A request that belongs to no shop at all.</summary>
+    /// <summary>A request that belongs to no tenant at all.</summary>
     private sealed record Plain : IQuery<int>;
 
-    /// <summary>A tenant role whose session names no shop — a broken account, not a platform admin.</summary>
-    private static FakeCurrentUser AUserWithNoShop() => new() { TenantId = null };
+    /// <summary>A tenant role whose session names no tenant — a broken account, not a platform admin.</summary>
+    private static FakeCurrentUser AUserWithNoTenant() => new() { TenantId = null };
 
     /// <summary>The handler at the end of the pipeline: answers 7, and says whether it ran.</summary>
     private sealed class Handler
@@ -77,11 +77,11 @@ public class TenantValidationBehaviourTests
     }
 
     [Fact]
-    public async Task AShopsUser_IsAnswered()
+    public async Task ATenantsUser_IsAnswered()
     {
         var handler = new Handler();
 
-        var result = await SendAsync(new InAShop(), FakeCurrentUser.OnTenant(7), handler);
+        var result = await SendAsync(new InATenant(), FakeCurrentUser.OnTenant(7), handler);
 
         Assert.Equal(7, result.Value);
         Assert.True(handler.Ran);
@@ -92,21 +92,21 @@ public class TenantValidationBehaviourTests
     /// request would read <c>TenantId!.Value</c> and throw, or carry on with the tenant filter open.
     /// </summary>
     [Fact]
-    public async Task APlatformAdmin_WhoStandsInNoShop_IsRefused_AndTheHandlerNeverRuns()
+    public async Task APlatformAdmin_WhoStandsInNoTenant_IsRefused_AndTheHandlerNeverRuns()
     {
         var handler = new Handler();
 
-        var result = await SendAsync(new InAShop(), FakeCurrentUser.SuperAdmin(), handler);
+        var result = await SendAsync(new InATenant(), FakeCurrentUser.SuperAdmin(), handler);
 
         AssertRefused(result, handler);
     }
 
     [Fact]
-    public async Task AUserWithNoShop_IsRefused_AndTheHandlerNeverRuns()
+    public async Task AUserWithNoTenant_IsRefused_AndTheHandlerNeverRuns()
     {
         var handler = new Handler();
 
-        var result = await SendAsync(new InAShop(), AUserWithNoShop(), handler);
+        var result = await SendAsync(new InATenant(), AUserWithNoTenant(), handler);
 
         AssertRefused(result, handler);
     }
@@ -117,8 +117,8 @@ public class TenantValidationBehaviourTests
     {
         var handler = new Handler();
 
-        var result = await new TenantValidationBehaviour<ChangeInAShop, Result>(FakeCurrentUser.SuperAdmin()).Handle(
-            new ChangeInAShop(),
+        var result = await new TenantValidationBehaviour<ChangeInATenant, Result>(FakeCurrentUser.SuperAdmin()).Handle(
+            new ChangeInATenant(),
             _ => handler.Handle(Result.Success()),
             CancellationToken.None
         );
@@ -127,23 +127,23 @@ public class TenantValidationBehaviourTests
     }
 
     /// <summary>
-    /// Impersonating, a platform admin's session is the shop user's: it carries that shop and no SuperAdmin
-    /// role. Nothing here is opened for them — they stand in a shop, and that is all the request asks.
+    /// Impersonating, a platform admin's session is the tenant user's: it carries that tenant and no SuperAdmin
+    /// role. Nothing here is opened for them — they stand in a tenant, and that is all the request asks.
     /// </summary>
     [Fact]
-    public async Task AnImpersonatingPlatformAdmin_StandsInTheShop_AndIsAnswered()
+    public async Task AnImpersonatingPlatformAdmin_StandsInTheTenant_AndIsAnswered()
     {
         var handler = new Handler();
         var impersonating = new FakeCurrentUser { TenantId = 7, ImpersonatorId = 99 };
 
-        var result = await SendAsync(new InAShop(), impersonating, handler);
+        var result = await SendAsync(new InATenant(), impersonating, handler);
 
         Assert.Equal(7, result.Value);
         Assert.True(handler.Ran);
     }
 
     [Fact]
-    public async Task ARequestOpenToThePlatformAdmin_AnswersOneWhoStandsInNoShop()
+    public async Task ARequestOpenToThePlatformAdmin_AnswersOneWhoStandsInNoTenant()
     {
         var handler = new Handler();
 
@@ -153,23 +153,24 @@ public class TenantValidationBehaviourTests
         Assert.True(handler.Ran);
     }
 
-    /// <summary>The marker opens a request to the platform admin, not to anyone who turns up without a shop.</summary>
+    /// <summary>The marker opens a request to the platform admin, not to anyone who turns up without a
+    /// tenant.</summary>
     [Fact]
-    public async Task ARequestOpenToThePlatformAdmin_StillRefusesAUserWithNoShop()
+    public async Task ARequestOpenToThePlatformAdmin_StillRefusesAUserWithNoTenant()
     {
         var handler = new Handler();
 
-        var result = await SendAsync(new AlsoThePlatforms(), AUserWithNoShop(), handler);
+        var result = await SendAsync(new AlsoThePlatforms(), AUserWithNoTenant(), handler);
 
         AssertRefused(result, handler);
     }
 
     [Fact]
-    public async Task ARequestThatBelongsToNoShop_GoesStraightThrough()
+    public async Task ARequestThatBelongsToNoTenant_GoesStraightThrough()
     {
         var handler = new Handler();
 
-        var result = await SendAsync(new Plain(), AUserWithNoShop(), handler);
+        var result = await SendAsync(new Plain(), AUserWithNoTenant(), handler);
 
         Assert.Equal(7, result.Value);
         Assert.True(handler.Ran);
@@ -177,7 +178,7 @@ public class TenantValidationBehaviourTests
 
     /// <summary>
     /// The one that was a 500. The endpoint admits a platform admin with the reports beside it, but the pulse
-    /// is read in a shop's invoicing mode, and its handler opens on that shop's id. The handler carries no
+    /// is read in a tenant's invoicing mode, and its handler opens on that tenant's id. The handler carries no
     /// guard of its own any more: this is where it is refused.
     /// </summary>
     [Fact]
@@ -197,8 +198,8 @@ public class TenantValidationBehaviourTests
 
     /// <summary>
     /// Requests an endpoint lets a platform admin reach, and that stay closed to one all the same. The pulse
-    /// has no mode to read without a shop. A stocktake writes a shop's rows: started by a caller with no shop
-    /// its header belonged to no tenant, and joining one put that caller's reads into another shop's count.
+    /// has no mode to read without a tenant. A stocktake writes a tenant's rows: started by a caller with no tenant
+    /// its header belonged to no tenant, and joining one put that caller's reads into another tenant's count.
     /// </summary>
     [Theory]
     [InlineData(typeof(GetInvoicePulseQuery))]
@@ -208,26 +209,26 @@ public class TenantValidationBehaviourTests
     [InlineData(typeof(GetQrScanLiveQuery))]
     [InlineData(typeof(FinalizeQrScanCommand))]
     [InlineData(typeof(CancelQrScanCommand))]
-    public void WhatCannotBeAnsweredWithoutAShop_IsNotOpenToThePlatformAdmin(Type request)
+    public void WhatCannotBeAnsweredWithoutATenant_IsNotOpenToThePlatformAdmin(Type request)
     {
         Assert.True(typeof(ITenantScoped).IsAssignableFrom(request), $"{request.Name} is not tenant-scoped.");
         Assert.False(
             typeof(IOpenToSuperAdmin).IsAssignableFrom(request),
-            $"{request.Name} must not answer a caller who stands in no shop."
+            $"{request.Name} must not answer a caller who stands in no tenant."
         );
     }
 
     /// <summary>
-    /// Every request a platform admin may send without standing in a shop, by name. Each handler behind one
-    /// has to say what "no shop" means, so the list changes only when someone decides it should — a new
+    /// Every request a platform admin may send without standing in a tenant, by name. Each handler behind one
+    /// has to say what "no tenant" means, so the list changes only when someone decides it should — a new
     /// tenant-scoped request is closed without anyone remembering to close it.
     /// </summary>
     [Fact]
-    public void OnlyTheseRequests_AnswerAPlatformAdminWhoStandsInNoShop()
+    public void OnlyTheseRequests_AnswerAPlatformAdminWhoStandsInNoTenant()
     {
         string[] expected =
         [
-            // The platform's own reading of every shop at once: the dashboard's reports, the product list, its
+            // The platform's own reading of every tenant at once: the dashboard's reports, the product list, its
             // trash and its export, the store and seller pickers that filter them, the render library.
             "GetProfitReportQuery",
             "GetSalesReportQuery",
@@ -243,19 +244,19 @@ public class TenantValidationBehaviourTests
             "GetAiStudioLibraryQuery",
             "DownloadAiStudioAssetQuery",
             // A product and its trash, by the ids handed in: the row's own tenant is the boundary, and the
-            // one that takes no id — emptying a trash — has the platform admin name the shop.
+            // one that takes no id — emptying a trash — has the platform admin name the tenant.
             "GetProductByIdQuery",
             "DeleteProductCommand",
             "BulkDeleteProductsCommand",
             "RestoreProductCommand",
             "BulkPermanentDeleteProductsCommand",
             "EmptyTrashCommand",
-            // The shop is named on the request for a platform admin; a shop's own user reads their own.
+            // The tenant is named on the request for a platform admin; a tenant's own user reads their own.
             "GetCreditLedgerQuery",
             "GetSubscriptionByTenantQuery",
             "GetUsageQuery",
             "GetUsersByTenantQuery",
-            // The caller's own session: who they are, and the settings the shell falls back to without a shop.
+            // The caller's own session: who they are, and the settings the shell falls back to without a tenant.
             "GetUserProfileQuery",
             "GetTenantSettingsQuery",
         ];

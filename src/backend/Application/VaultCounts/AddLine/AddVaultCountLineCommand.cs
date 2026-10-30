@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.VaultCounts.AddLine;
 /// <remarks>
 /// The surplus case, and the reason a count sheet is not simply the balance list. Two çeyrek somebody
 /// put in the drawer and never booked are the whole point of counting; without this the only way to
-/// record them is a manual deposit, which says the shop received them today rather than that a count
+/// record them is a manual deposit, which says the tenant received them today rather than that a count
 /// found them.
 /// </remarks>
 public sealed record AddVaultCountLineCommand(
@@ -30,12 +30,16 @@ internal sealed class AddVaultCountLineCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog
-)
-    : ICommandHandler<AddVaultCountLineCommand, int>
+) : ICommandHandler<AddVaultCountLineCommand, int>
 {
     public async Task<Result<int>> Handle(AddVaultCountLineCommand request, CancellationToken cancellationToken)
     {
-        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, request.CountId, cancellationToken);
+        var countResult = await VaultCountAccess.FindOpenAsync(
+            context,
+            currentUser,
+            request.CountId,
+            cancellationToken
+        );
         if (countResult.IsFailure)
             return Result.Failure<int>(countResult.Error);
 

@@ -20,11 +20,11 @@ using static KuyumSmart.Tests.Subscriptions.SubscriptionTestFactory;
 namespace KuyumSmart.Tests.Subscriptions;
 
 /// <summary>
-/// What a shop's period costs, through the handler the platform's "Ödeme Kaydet" calls. Every shop is on a price
+/// What a tenant's period costs, through the handler the platform's "Ödeme Kaydet" calls. Every tenant is on a price
 /// of its own, so the period is opened at the amount the admin says and that amount is what is recorded — a plan
-/// carries no price, and nothing computes one. A shop that pays nothing is a period at 0, recorded as
-/// a payment of 0: that one row is what the shop's standing, where its next months start, the platform's list of
-/// active shops and the guard against a button pressed twice all read, so such a shop is special nowhere.
+/// carries no price, and nothing computes one. A tenant that pays nothing is a period at 0, recorded as
+/// a payment of 0: that one row is what the tenant's standing, where its next months start, the platform's list of
+/// active tenants and the guard against a button pressed twice all read, so such a tenant is special nowhere.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class PeriodAmountTests(SqlServerFixture fixture)
@@ -40,20 +40,20 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         new(new DateTimeOffset(2026, 10, 9, 9, 0, 0, TimeSpan.Zero));
 
     [RequiresDockerFact]
-    public async Task AShopIsChargedWhatWasAgreedWithIt()
+    public async Task ATenantIsChargedWhatWasAgreedWithIt()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
 
         var opened = await Handler(db, NineInTheMorning())
-            .Handle(TwelveMonths(shop, amount: 3_000m), CancellationToken.None);
+            .Handle(TwelveMonths(tenant, amount: 3_000m), CancellationToken.None);
 
         Assert.True(opened.IsSuccess);
         var period = await db
-            .SubscriptionPeriods.AcrossShops()
+            .SubscriptionPeriods.AcrossTenants()
             .Include(p => p.Payments)
-            .SingleAsync(p => p.Subscription!.TenantId == shop.Id);
+            .SingleAsync(p => p.Subscription!.TenantId == tenant.Id);
         Assert.Equal(3_000m, period.Amount);
         Assert.Equal(new DateOnly(2027, 10, 8), period.PeriodEnd);
         var payment = Assert.Single(period.Payments);
@@ -62,20 +62,20 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AShopThatPaysNothing_IsGivenItsMonthsAtZero_AndIsActiveForThem()
+    public async Task ATenantThatPaysNothing_IsGivenItsMonthsAtZero_AndIsActiveForThem()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
 
         var opened = await Handler(db, NineInTheMorning())
-            .Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+            .Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
 
         Assert.True(opened.IsSuccess);
         db.ChangeTracker.Clear();
         var subscription = await db
-            .Subscriptions.AcrossShops()
-            .ForTenant(shop.Id, PeriodIncludeStrategy.All)
+            .Subscriptions.AcrossTenants()
+            .ForTenant(tenant.Id, PeriodIncludeStrategy.All)
             .SingleAsync();
         var period = Assert.Single(subscription.Periods);
         Assert.Equal(0m, period.Amount);
@@ -99,13 +99,13 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
 
         var refused = await Handler(db, NineInTheMorning())
-            .Handle(TwelveMonths(shop, amount: null), CancellationToken.None);
+            .Handle(TwelveMonths(tenant, amount: null), CancellationToken.None);
 
         Assert.Equal("Subscription.Payment.AmountRequired", refused.Error.Code);
-        Assert.False(await db.SubscriptionPeriods.AcrossShops().AnyAsync(p => p.Subscription!.TenantId == shop.Id));
+        Assert.False(await db.SubscriptionPeriods.AcrossTenants().AnyAsync(p => p.Subscription!.TenantId == tenant.Id));
     }
 
     /// <summary>
@@ -113,28 +113,30 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     /// a yearly plan the handler is what stops 36 periods from opening 36 years.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AYearlyShop_PaysForThreeYearsAtMost()
+    public async Task AYearlyTenant_PaysForThreeYearsAtMost()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db, BillingCycle.Yearly);
+        var tenant = await ATenant(db, BillingCycle.Yearly);
         var handler = Handler(db, NineInTheMorning());
 
         var refused = await handler.Handle(
-            new RecordPaymentCommand(shop.Id, PeriodCount: 4, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
+            new RecordPaymentCommand(tenant.Id, PeriodCount: 4, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
             CancellationToken.None
         );
 
         Assert.Equal("Subscription.Payment.PeriodCountTooLarge", refused.Error.Code);
-        Assert.False(await db.SubscriptionPeriods.AcrossShops().AnyAsync(p => p.Subscription!.TenantId == shop.Id));
+        Assert.False(await db.SubscriptionPeriods.AcrossTenants().AnyAsync(p => p.Subscription!.TenantId == tenant.Id));
 
         var opened = await handler.Handle(
-            new RecordPaymentCommand(shop.Id, PeriodCount: 3, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
+            new RecordPaymentCommand(tenant.Id, PeriodCount: 3, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
             CancellationToken.None
         );
 
         Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
-        var period = await db.SubscriptionPeriods.AcrossShops().SingleAsync(p => p.Subscription!.TenantId == shop.Id);
+        var period = await db
+            .SubscriptionPeriods.AcrossTenants()
+            .SingleAsync(p => p.Subscription!.TenantId == tenant.Id);
         Assert.Equal(new DateOnly(2029, 10, 8), period.PeriodEnd);
     }
 
@@ -147,19 +149,19 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
         var clock = NineInTheMorning();
         var handler = Handler(db, clock);
 
-        var first = await handler.Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        var first = await handler.Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(5));
-        var second = await handler.Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        var second = await handler.Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
 
         Assert.True(first.IsSuccess);
         Assert.Equal("Subscription.Payment.Duplicate", second.Error.Code);
         Assert.Equal(
             1,
-            await db.SubscriptionPeriods.AcrossShops().CountAsync(p => p.Subscription!.TenantId == shop.Id)
+            await db.SubscriptionPeriods.AcrossTenants().CountAsync(p => p.Subscription!.TenantId == tenant.Id)
         );
     }
 
@@ -169,18 +171,18 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
         var clock = NineInTheMorning();
         var handler = Handler(db, clock);
 
-        await handler.Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        await handler.Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
         clock.Advance(TimeSpan.FromMinutes(10));
-        var second = await handler.Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        var second = await handler.Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
 
         Assert.True(second.IsSuccess);
         var starts = await db
-            .SubscriptionPeriods.AcrossShops()
-            .Where(p => p.Subscription!.TenantId == shop.Id)
+            .SubscriptionPeriods.AcrossTenants()
+            .Where(p => p.Subscription!.TenantId == tenant.Id)
             .OrderBy(p => p.PeriodStart)
             .Select(p => p.PeriodStart)
             .ToListAsync();
@@ -188,20 +190,20 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The platform's shop list filters by standing in SQL, on its own copy of the rule. A shop that pays nothing
-    /// is found there by its payment of 0, and takes the road every shop takes once its months are over.
+    /// The platform's tenant list filters by standing in SQL, on its own copy of the rule. A tenant that pays nothing
+    /// is found there by its payment of 0, and takes the road every tenant takes once its months are over.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopInsideItsFreeMonths_IsListedAmongTheActive_AndLapsesLikeAnyOther()
+    public async Task ATenantInsideItsFreeMonths_IsListedAmongTheActive_AndLapsesLikeAnyOther()
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var shop = await AShop(db);
+        var tenant = await ATenant(db);
         var clock = NineInTheMorning();
-        await Handler(db, clock).Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        await Handler(db, clock).Handle(TwelveMonths(tenant, amount: 0m), CancellationToken.None);
         db.ChangeTracker.Clear();
 
-        Task<bool> IsListedAs(SubscriptionStatus status) => IsListed(db, clock, shop, status);
+        Task<bool> IsListedAs(SubscriptionStatus status) => IsListed(db, clock, tenant, status);
 
         Assert.True(await IsListedAs(SubscriptionStatus.Active));
         Assert.False(await IsListedAs(SubscriptionStatus.Inactive));
@@ -214,37 +216,37 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         Assert.True(await IsListedAs(SubscriptionStatus.Inactive));
     }
 
-    /// <summary>Whether the platform's list, filtered to a standing and searched by the shop's own name, holds the shop.</summary>
+    /// <summary>Whether the platform's list, filtered to a standing and searched by the tenant's own name, holds the tenant.</summary>
     private static async Task<bool> IsListed(
         ApplicationDbContext db,
         TimeProvider clock,
-        Tenant shop,
+        Tenant tenant,
         SubscriptionStatus status
     )
     {
         var handler = new GetAllTenantsQueryHandler(db, new NobodyCounted(), clock, Options.Create(Terms));
         var page = await handler.Handle(
-            new GetAllTenantsQuery { SubscriptionStatus = status, SearchTerm = shop.Name },
+            new GetAllTenantsQuery { SubscriptionStatus = status, SearchTerm = tenant.Name },
             CancellationToken.None
         );
 
-        return page.Value.Items.Any(t => t.Id == shop.Id);
+        return page.Value.Items.Any(t => t.Id == tenant.Id);
     }
 
-    private static RecordPaymentCommand TwelveMonths(Tenant shop, decimal? amount) =>
-        new(shop.Id, PeriodCount: 12, IsSupplementary: false, PaymentMethod.Manual, amount);
+    private static RecordPaymentCommand TwelveMonths(Tenant tenant, decimal? amount) =>
+        new(tenant.Id, PeriodCount: 12, IsSupplementary: false, PaymentMethod.Manual, amount);
 
-    /// <summary>A shop of two people, on a plan of its own.</summary>
-    private static async Task<Tenant> AShop(ApplicationDbContext db, BillingCycle cycle = BillingCycle.Monthly)
+    /// <summary>A tenant of two people, on a plan of its own.</summary>
+    private static async Task<Tenant> ATenant(ApplicationDbContext db, BillingCycle cycle = BillingCycle.Monthly)
     {
         var plan = SubscriptionPlan.Create($"Plan {Guid.NewGuid():N}", TenantModules.Marketplace, null);
-        // A name of its own: the container is shared, and the shop list is searched by it.
-        var shop = new Tenant { Name = $"Online Kuyum {Guid.NewGuid():N}" };
-        db.AddRange(plan, shop);
+        // A name of its own: the container is shared, and the tenant list is searched by it.
+        var tenant = new Tenant { Name = $"Online Kuyum {Guid.NewGuid():N}" };
+        db.AddRange(plan, tenant);
         await db.SaveChangesAsync();
-        db.Subscriptions.Add(Subscription.Create(shop.Id, plan, cycle, new DateOnly(2026, 10, 9), seatCount: 2));
+        db.Subscriptions.Add(Subscription.Create(tenant.Id, plan, cycle, new DateOnly(2026, 10, 9), seatCount: 2));
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     private sealed class NoPublisher : IPublisher
@@ -255,7 +257,7 @@ public class PeriodAmountTests(SqlServerFixture fixture)
             where TNotification : INotification => Task.CompletedTask;
     }
 
-    /// <summary>The shop list also counts each shop's people; nothing here turns on the count.</summary>
+    /// <summary>The tenant list also counts each tenant's people; nothing here turns on the count.</summary>
     private sealed class NobodyCounted : IUserStatisticsService
     {
         public Task<int> CountUsersByTenantAsync(int tenantId, CancellationToken cancellationToken = default) =>

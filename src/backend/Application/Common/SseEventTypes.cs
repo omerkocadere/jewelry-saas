@@ -22,10 +22,10 @@ public static class SseEventTypes
     /// <summary>Emitted for each real-time per-user notification push.</summary>
     public const string Notification = "notification";
 
-    /// <summary>A new order on the shop's tracking panel — typed, or read in from the web shop.</summary>
+    /// <summary>A new order on the tenant's tracking panel — typed, or read in from the web shop.</summary>
     public const string OrderArrived = "order-arrived";
 
-    /// <summary>Orders already on the shop's tracking panel changed — the list is read again, with no ring.</summary>
+    /// <summary>Orders already on the tenant's tracking panel changed — the list is read again, with no ring.</summary>
     public const string OrderChanged = "order-changed";
 
     /// <summary>Keepalive heartbeat — sent every 30 s when no real event is pending. Clients should ignore it.</summary>
@@ -34,6 +34,6 @@ public static class SseEventTypes
     /// <summary>A price screen's board — everything the TV draws. Sent on connect and whenever it changes.</summary>
     public const string Board = "board";
 
-    /// <summary>The screen was removed or its shop paused; the TV goes back to its pairing code.</summary>
+    /// <summary>The screen was removed or its tenant paused; the TV goes back to its pairing code.</summary>
     public const string ScreenClosed = "screen-closed";
 }

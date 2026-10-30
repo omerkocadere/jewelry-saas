@@ -5,10 +5,10 @@ namespace KuyumSmart.Tests.Compliance;
 public class PrivacyNoticeTests
 {
     [Fact]
-    public void TheNotice_NamesTheShopAndTheLegalGround()
+    public void TheNotice_NamesTheTenantAndTheLegalGround()
     {
         var text = PrivacyNotice.Compose(
-            new ShopIdentity("Örnek Kuyumculuk", "Kapalıçarşı 1, Fatih/İstanbul", "0212 000 00 00", "a@b.c")
+            new TenantIdentity("Örnek Kuyumculuk", "Kapalıçarşı 1, Fatih/İstanbul", "0212 000 00 00", "a@b.c")
         );
 
         Assert.Contains("Örnek Kuyumculuk", text);
@@ -24,7 +24,7 @@ public class PrivacyNoticeTests
     [Fact]
     public void TheNotice_SaysTheDocumentsImagesMayBeTaken_WithoutAskingForAWish()
     {
-        var text = PrivacyNotice.Compose(new ShopIdentity("Örnek Kuyumculuk", null, null, null));
+        var text = PrivacyNotice.Compose(new TenantIdentity("Örnek Kuyumculuk", null, null, null));
 
         // Listed among the data processed, and said where the way of collecting is told. It says "may be taken": the seller
         // decides, the customer is told — nothing in it reads as a consent being asked, which a notice must not.
@@ -37,9 +37,9 @@ public class PrivacyNoticeTests
     public void TheVersion_MovedWithTheText() => Assert.Equal("2026-10-13", PrivacyNotice.Version);
 
     [Fact]
-    public void AShopWithoutAnAddress_SaysSoPlainly()
+    public void ATenantWithoutAnAddress_SaysSoPlainly()
     {
-        var text = PrivacyNotice.Compose(new ShopIdentity("Örnek Kuyumculuk", null, null, null));
+        var text = PrivacyNotice.Compose(new TenantIdentity("Örnek Kuyumculuk", null, null, null));
 
         Assert.Contains("adres: mağazadan öğrenilebilir", text);
         Assert.DoesNotContain("Adres: ", text);

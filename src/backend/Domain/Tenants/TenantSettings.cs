@@ -44,16 +44,16 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     public string? LabelZplTemplate { get; set; }
 
     /// <summary>
-    /// How far outside the shop's own figure a seller may close a deal, as a percentage.
+    /// How far outside the tenant's own figure a seller may close a deal, as a percentage.
     /// </summary>
     /// <remarks>
     /// <para>One number, both directions: selling, the floor is the label less this; buying, the
-    /// ceiling is the shop's standard plus it. Symmetric because a seller has to hold it in their head
-    /// — the shop tells them once, and there is deliberately nothing on the product screen that states
+    /// ceiling is the tenant's standard plus it. Symmetric because a seller has to hold it in their head
+    /// — the tenant tells them once, and there is deliberately nothing on the product screen that states
     /// it, because that is the one screen a customer standing at the counter can read.</para>
     ///
-    /// <para><b>Zero by default, and zero is a real answer</b>, not an unset one: the shop's price is
-    /// the price and a seller who wants to go under it asks. A shop that haggles raises it. There is
+    /// <para><b>Zero by default, and zero is a real answer</b>, not an unset one: the tenant's price is
+    /// the price and a seller who wants to go under it asks. A tenant that haggles raises it. There is
     /// no "unlimited" — an owner is not bound by this at all, so the value only ever describes what
     /// staff may do.</para>
     ///
@@ -63,7 +63,7 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     public decimal SellerLatitudePercent { get; set; }
 
     /// <summary>
-    /// Whether the shop's price screens show foreign notes. Off until an admin turns it on over the legal
+    /// Whether the tenant's price screens show foreign notes. Off until an admin turns it on over the legal
     /// notice: the ministry counts a screen quoting exchange rates as evidence of unlicensed currency
     /// trade (issue #242).
     /// </summary>
@@ -76,11 +76,11 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     public int? PriceScreenCurrencyConsentBy { get; set; }
 
     /// <summary>
-    /// Whether the software enforces MASAK for this shop: identification at the threshold and the freeze-list screening.
-    /// On by default. Only the platform turns it off, at the shop's written request (owner's decision, 20.10.2026).
+    /// Whether the software enforces MASAK for this tenant: identification at the threshold and the freeze-list screening.
+    /// On by default. Only the platform turns it off, at the tenant's written request (owner's decision, 20.10.2026).
     /// </summary>
-    /// <remarks>Off moves nothing of the law: the obligations stay the shop's, the software only stops enforcing them.
-    /// Nothing recorded while it was on is touched.</remarks>
+    /// <remarks>Off moves nothing of the law: the obligations stay the tenant's, the software only stops enforcing
+    /// them. Nothing recorded while it was on is touched.</remarks>
     public bool ComplianceEnabled { get; set; } = true;
 
     // ============================================================

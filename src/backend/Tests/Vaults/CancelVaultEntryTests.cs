@@ -64,7 +64,10 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
             var row = Assert.Single((await HistoryAsync(db, user, vaultId)).Items);
             Assert.Equal(entry, row.Id);
             Assert.True(row.IsCancelled);
-            Assert.Contains(row.Legs, leg => leg.MovementType == VaultMovementType.Reversal && leg.Description == "Yanlış kasa");
+            Assert.Contains(
+                row.Legs,
+                leg => leg.MovementType == VaultMovementType.Reversal && leg.Description == "Yanlış kasa"
+            );
         }
         finally
         {
@@ -76,7 +79,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
     public async Task TheUndo_IsDatedAtTheEntry_NotAtTheDayItWasNoticed()
     {
         // ₺5.000 typed yesterday that was never there. Dated today, the undo would leave yesterday's
-        // drawer holding it and hand ₺5.000 back to today — the shop's ruling was that the mistake reads
+        // drawer holding it and hand ₺5.000 back to today — the tenant's ruling was that the mistake reads
         // as never having happened.
         var vaultId = await SeedAsync(fixture);
 
@@ -151,7 +154,13 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
                 replaces: null,
                 Cash(SettlementUnit.TRY, 1_000m)
             );
-            await RecordAsync(user, vaultId, VaultMovementType.Withdrawal, replaces: null, Cash(SettlementUnit.TRY, 800m));
+            await RecordAsync(
+                user,
+                vaultId,
+                VaultMovementType.Withdrawal,
+                replaces: null,
+                Cash(SettlementUnit.TRY, 800m)
+            );
 
             var cancelled = await CancelAsync(user, vaultId, deposit, reason: null);
             Assert.Equal(VaultErrors.InsufficientQuantity, cancelled.Error);
@@ -210,7 +219,13 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         try
         {
             var user = new FakeCurrentUser();
-            await RecordAsync(user, vaultId, VaultMovementType.OpeningBalance, replaces: null, Cash(SettlementUnit.TRY, 4_600m));
+            await RecordAsync(
+                user,
+                vaultId,
+                VaultMovementType.OpeningBalance,
+                replaces: null,
+                Cash(SettlementUnit.TRY, 4_600m)
+            );
             var wrong = await RecordAsync(
                 user,
                 vaultId,

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** WhatsApp customers become records the shop can add, edit, merge and delete, every WhatsApp order points at one,
+**Goal:** WhatsApp customers become records the tenant can add, edit, merge and delete, every WhatsApp order points at one,
 and a cancelled WhatsApp order opened by mistake can be deleted by the owner.
 
 **Architecture:** A new `WhatsAppCustomer` entity (unique per tenant by the existing phone + folded-name key) and a
@@ -100,7 +100,7 @@ a `WhatsAppCustomer? Customer` navigation (private set) configured with the FK, 
 ```csharp
 public static class WhatsAppCustomers
 {
-    // The record of this phone + name, made if the shop has none; not saved (the caller's SaveChanges does).
+    // The record of this phone + name, made if the tenant has none; not saved (the caller's SaveChanges does).
     Task<WhatsAppCustomer> FindOrMakeAsync(IApplicationDbContext c, string name, string phone, CancellationToken ct);
     // The customer's WhatsApp orders, any state.
     IQueryable<TrackedOrder> OrdersOf(IApplicationDbContext c, int customerId);
@@ -118,7 +118,7 @@ public static class WhatsAppCustomers
 `SaveAsync`'s race path follows `ResendTrackedOrderCommand`: catch `DbUpdateException`, detach the losing new record,
 find the winner by `Key`, re-point the tracked orders, save again; anything else rethrows.
 
-- [ ] **Step 1: Failing tests** (`[RequiresDockerFact]`, shop per test like `CustomerHistoryTests`)
+- [ ] **Step 1: Failing tests** (`[RequiresDockerFact]`, tenant per test like `CustomerHistoryTests`)
   - `FindOrMake_FindsByTheFoldedKey`: a record "Ahmet Örnek"/+905321112233 exists → `FindOrMakeAsync("ahmet ornek", "0532 111 22 33")` returns it (same id), name unchanged.
   - `FindOrMake_MakesAnUnsavedRecord_WhenNoneMatches`.
   - `Rename_MovesEveryWhatsAppOrder_AndLeavesWebOrders`: two WhatsApp orders + a web order (Import) with the same key → after rename both WhatsApp orders carry the new name/phone/key, the web order its own.

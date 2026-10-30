@@ -1,7 +1,7 @@
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>
-/// The shop's order numbers: 1, 2, 3 … across both channels, never the same twice.
+/// The tenant's order numbers: 1, 2, 3 … across both channels, never the same twice.
 /// </summary>
 /// <remarks>
 /// Its own counter table rather than <c>MAX(Number) + 1</c> — two people saving an order in the same second, or a save
@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// </remarks>
 public static class TrackedOrderNumbering
 {
-    /// <summary>The first of <paramref name="count"/> consecutive numbers, reserved for this shop.</summary>
+    /// <summary>The first of <paramref name="count"/> consecutive numbers, reserved for this tenant.</summary>
     public static async Task<int> ReserveAsync(
         IApplicationDbContext context,
         int tenantId,

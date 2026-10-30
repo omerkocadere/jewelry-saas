@@ -21,7 +21,7 @@ namespace KuyumSmart.Application.Products.GetProductImage;
 /// ShortCode is the authorization ("secret link" semantics). Gating on public visibility would blank
 /// the photo for Draft and non-public stock, which is precisely the inventory the operator is holding.
 /// The response carries a single image URL — no pricing, cost, or any confidential field.</para>
-/// <para><b>Read in the shop the code names</b> (<see cref="IDataScopeRunner.InShopAsync{T}"/>): the caller
+/// <para><b>Read in the tenant the code names</b> (<see cref="IDataScopeRunner.InTenantAsync{T}"/>): the caller
 /// is anonymous and has no scope of its own to read in.</para>
 /// <para>Not cached: the lookup is one PK seek, and caching would serve a stale photo for the TTL
 /// after a merchant replaces a product image.</para>
@@ -49,9 +49,9 @@ internal sealed class GetProductImageQueryHandler(
         if (!shortCodeService.TryDecode(request.ShortCode.Trim(), out int tenantId, out int productId))
             return Result.Failure<string>(ProductErrors.ImageNotFound);
 
-        // Point lookup on the decoded IDs, in the shop the code names — same shape as ScanProductQuery's
+        // Point lookup on the decoded IDs, in the tenant the code names — same shape as ScanProductQuery's
         // ShortCode path.
-        var imageKey = await scopes.InShopAsync(
+        var imageKey = await scopes.InTenantAsync(
             tenantId,
             services =>
                 services

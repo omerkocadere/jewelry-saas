@@ -20,7 +20,7 @@ namespace KuyumSmart.Api.Endpoints;
 /// Counter documents — what the customer took away, what they handed over, and what is left between.
 /// </summary>
 /// <remarks>
-/// <para><b>Every seller may write one.</b> Ringing up a sale is the job, and the shop's own
+/// <para><b>Every seller may write one.</b> Ringing up a sale is the job, and the tenant's own
 /// authorisation is which drawer the document may move: <c>VaultAccess</c>, in the handler, off the
 /// <c>VaultUser</c> table. The policy here only says a tenant role is required.</para>
 ///
@@ -186,7 +186,7 @@ public sealed class Sales : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>The invoice a fiş has, in the shop's invoicing mode</summary>
+    /// <summary>The invoice a fiş has, in the tenant's invoicing mode</summary>
     /// <remarks>With the badge the fiş's lists now read for it. Not found when the fiş has no invoice in that mode.</remarks>
     internal static async Task<IResult> GetSaleInvoice(int id, ISender sender)
     {
@@ -196,7 +196,7 @@ public sealed class Sales : IEndpointGroup
 
     /// <summary>Preview the invoice a sale fiş would get</summary>
     /// <remarks>
-    /// Figured from the fiş at the workmanship share and the VAT rate given, or at the shop's own when they are left out.
+    /// Figured from the fiş at the workmanship share and the VAT rate given, or at the tenant's own when they are left out.
     /// Names the buyer and carries nothing that identifies them. Refused with the reason when the fiş gets no invoice.
     /// </remarks>
     internal static async Task<IResult> PreviewSaleInvoice(
@@ -212,7 +212,7 @@ public sealed class Sales : IEndpointGroup
 
     /// <summary>Issue the invoice of a sale fiş</summary>
     /// <remarks>
-    /// To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
+    /// To the customer on the fiş, in the tenant's invoicing mode — refused unless it is still the mode the request names.
     /// A fiş gets one invoice per mode; a second request is refused. Answers with the invoice and the badge the fiş's
     /// lists now read for it.
     /// </remarks>

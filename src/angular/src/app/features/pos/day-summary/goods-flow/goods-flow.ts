@@ -65,7 +65,7 @@ function toSide(key: string, label: string, side: GoodsSideDto, t: TranslateFn) 
  * to sit here under the same word, a few lines above an "Altın kârı" computed from different
  * numbers.</p>
  *
- * <p><b>Has for the shop, money for everyone.</b> A piece's has gives away its işçilik, so the server
+ * <p><b>Has for the tenant, money for everyone.</b> A piece's has gives away its işçilik, so the server
  * sends it to admins only; a seller reads the counts and the lira, and no line on their card says a
  * figure was withheld.</p>
  *

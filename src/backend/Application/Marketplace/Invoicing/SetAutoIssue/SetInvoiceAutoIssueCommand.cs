@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
 /// <summary>Switches automatic invoicing on or off.</summary>
 /// <param name="Enabled">On or off.</param>
 /// <param name="FromDay">
-/// Switching on, the shop's day from whose start orders are invoiced — up to
+/// Switching on, the tenant's day from whose start orders are invoiced — up to
 /// <see cref="SetInvoiceAutoIssueCommandValidator.MaxDaysBack"/> days back. Null for from this moment.
 /// </param>
 /// <remarks>
@@ -32,7 +32,10 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
         var tenantId = currentUser.TenantId!.Value;
         var changed = await settings.ChangeAsync(
             tenantId,
-            s => request.Enabled ? SwitchOn(tenantId, s, request.FromDay) : s.SetAutoIssue(false, timeProvider.GetUtcNow()),
+            s =>
+                request.Enabled
+                    ? SwitchOn(tenantId, s, request.FromDay)
+                    : s.SetAutoIssue(false, timeProvider.GetUtcNow()),
             cancellationToken
         );
 
@@ -63,6 +66,6 @@ internal sealed class SetInvoiceAutoIssueCommandHandler(
                 return Result.Failure(unnumbered.Error);
         }
 
-        return s.SetAutoIssue(true, timeProvider.GetUtcNow(), from?.AtShopMidnight());
+        return s.SetAutoIssue(true, timeProvider.GetUtcNow(), from?.AtTenantMidnight());
     }
 }

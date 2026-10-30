@@ -12,7 +12,7 @@ cd src/backend/Api; dotnet run
 $env:KUYUMSMART_TENANTADMIN_EMAIL = '…'; $env:KUYUMSMART_SHARED_PASSWORD = '…'
 ```
 
-## `price-screen-streams.mjs` — many TVs, one shop
+## `price-screen-streams.mjs` — many TVs, one tenant
 
 Holds N price-screen SSE streams open against a running backend. It pairs one screen, opens every
 stream under that screen's cookie, prints a line a minute, and removes the screen at the end.
@@ -27,9 +27,9 @@ Exit code 0 means every stream opened and none errored.
 
 A stream does not poll the prices. `RateFeedWatcher` reads `MAX(Id)` on `ExchangeRates` once a second
 for the whole process, and every open stream wakes when it grows — or after a 5 s fallback, for what a
-new row does not announce. What a woken stream asks for is cached per shop: the board
-(`PriceScreenQuotes`) is keyed on the rate copy's stamp and the shop's margin version, so all of a
-shop's TVs share one computation per rate copy, and the screen's settings (`PriceScreenSheet`) are read once
+new row does not announce. What a woken stream asks for is cached per tenant: the board
+(`PriceScreenQuotes`) is keyed on the rate copy's stamp and the tenant's margin version, so all of a
+tenant's TVs share one computation per rate copy, and the screen's settings (`PriceScreenSheet`) are read once
 until a save clears them. See [PRICE-SCREENS.md](../../docs/price-screens/PRICE-SCREENS.md).
 
 So **the database load must not grow with the number of screens** — with one deliberate exception:
@@ -48,7 +48,7 @@ the admin list can say which TVs are on.
   | Watcher | `SELECT MAX(CAST([e].[Id] AS bigint)) FROM [ExchangeRates]` | 60/min, whatever the load |
   | Rate copy | `… CROSS JOIN STRING_SPLIT(@codes, ',') …` | one per feed write the watcher sees, while any screen asks (~15/min on a weekday) |
   | Presence | `UPDATE [p] SET [p].[LastSeenAt] …` | one per open stream per minute |
-  | Margins | `FROM [Tenant{Gold,SilverBar,Coin,Fine,Currency,PureGold}Rates]` | six per shop when its cache turns over (every 10 min in process), ~0 |
+  | Margins | `FROM [Tenant{Gold,SilverBar,Coin,Fine,Currency,PureGold}Rates]` | six per tenant when its cache turns over (every 10 min in process), ~0 |
 
   Everything but the presence line should read the same at `--count 1` and `--count 300`. Every
   stream here shares one screen, so every presence stamp lands on one row and a burst of them queues

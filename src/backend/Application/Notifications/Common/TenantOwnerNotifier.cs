@@ -2,10 +2,10 @@ using KuyumSmart.Domain.Notifications;
 
 namespace KuyumSmart.Application.Notifications.Common;
 
-/// <summary>Tells a shop's owners — its TenantAdmins — something, in the bell and live to an open tab.</summary>
+/// <summary>Tells a tenant's owners — its TenantAdmins — something, in the bell and live to an open tab.</summary>
 /// <remarks>
-/// <para><b>Which shop:</b> the one the caller's scope is — its own request, or the scope a background run opens for
-/// the shop it serves. Its accounts are read through the tenant filter, and the rows are stamped with it on
+/// <para><b>Which tenant:</b> the one the caller's scope is — its own request, or the scope a background run opens for
+/// the tenant it serves. Its accounts are read through the tenant filter, and the rows are stamped with it on
 /// save.</para>
 /// <para>The rows are saved here; the push goes out only after they are.</para>
 /// </remarks>
@@ -15,7 +15,7 @@ public sealed class TenantOwnerNotifier(
     INotificationEventBus bus
 )
 {
-    /// <remarks>A shop with no owner account has nobody to tell, and nothing is written.</remarks>
+    /// <remarks>A tenant with no owner account has nobody to tell, and nothing is written.</remarks>
     public async Task NotifyAsync(
         NotificationType type,
         int referenceId,

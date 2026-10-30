@@ -12,15 +12,15 @@ export type ScreenState =
   | { readonly kind: 'inactive' }
   | { readonly kind: 'live'; readonly board: PriceScreenDto };
 
-/** A paused shop is not going to un-pause in seconds; asking every five minutes is plenty. */
+/** A paused tenant is not going to un-pause in seconds; asking every five minutes is plenty. */
 const PAUSED_RETRY_MS = 5 * 60_000;
 
 /**
  * A TV's line to its board: a {@link BoardLine} under the screen's own cookie, and what each refusal
- * means on a shop window.
+ * means on a store window.
  *
  * <p><b>The answer decides the screen.</b> 401 (no screen cookie) and 404 (screen removed, cookie
- * cleared) both mean "show the pairing code"; 403 is a paused shop; anything else — the network, a
+ * cleared) both mean "show the pairing code"; 403 is a paused tenant; anything else — the network, a
  * restarting server — keeps whatever is on screen and tries again, never back to pairing.</p>
  */
 @Service({ autoProvided: false })

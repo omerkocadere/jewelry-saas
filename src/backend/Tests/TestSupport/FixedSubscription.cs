@@ -5,9 +5,9 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
-/// Every shop at one access level — for a test about what a level lets through, not how it is computed — and, given
+/// Every tenant at one access level — for a test about what a level lets through, not how it is computed — and, given
 /// <paramref name="modules"/>, on a plan with exactly those modules, for a test about what a module lets through.
-/// <paramref name="isVip"/> flags the shop VIP, which lifts what the level and the plan would restrict.
+/// <paramref name="isVip"/> flags the tenant VIP, which lifts what the level and the plan would restrict.
 /// </summary>
 internal sealed class FixedSubscription(
     AccessLevel access,

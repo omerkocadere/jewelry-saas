@@ -60,7 +60,7 @@ export class ApiErrorHandler {
         // Redirect only — the /payment banner carries the wording, for every role. `void` because a
         // cancelled navigation is nothing this handler can act on, and an unhandled rejection out of
         // an interceptor is worse than none. A TV never gets here: the server's subscription gate
-        // leaves a screen's own routes alone, and a paused shop's TV hears a 403 it shows itself.
+        // leaves a screen's own routes alone, and a paused tenant's TV hears a 403 it shows itself.
         void this.#router.navigate(['/payment']);
         break;
 

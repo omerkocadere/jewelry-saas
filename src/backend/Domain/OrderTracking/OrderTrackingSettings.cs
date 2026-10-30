@@ -1,7 +1,7 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
-/// The shop's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
+/// The tenant's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
 /// choices the order forms and the cancel offer.
 /// </summary>
 public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEntity
@@ -14,7 +14,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// <summary>One choice's length: a plating's name or a short note, never a paragraph.</summary>
     public const int ChoiceMaxLength = 200;
 
-    /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate — what a new shop starts with.</summary>
+    /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate — what a new tenant starts with.</summary>
     public const int DefaultDuplicateWindowDays = 10;
 
     /// <summary>The shortest duplicate window the owner can set: a day.</summary>
@@ -25,7 +25,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
 
     public int TenantId { get; set; }
 
-    /// <summary>Web orders placed before this are not brought into the panel — the shop's history stays in the web shop.</summary>
+    /// <summary>Web orders placed before this are not brought into the panel — the tenant's history stays in the web shop.</summary>
     public DateTimeOffset ImportFrom { get; private set; }
 
     /// <summary>The web shop's store id — part of every product picture's address.</summary>
@@ -50,7 +50,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     public int RereadRequests { get; private set; }
 
     /// <summary>
-    /// When ikas refused the shop's connection — an app removed from the store, a secret no longer valid. The sync
+    /// When ikas refused the tenant's connection — an app removed from the store, a secret no longer valid. The sync
     /// does not ask again until the owner connects the store again; null while it reads.
     /// </summary>
     public DateTimeOffset? ConnectionRefusedAt { get; private set; }
@@ -61,14 +61,14 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public List<string> PlatingChoices { get; private set; } = [];
 
-    /// <summary>Payment notes the shop writes again and again — "Görselden sonra havale bekleniyor".</summary>
+    /// <summary>Payment notes the tenant writes again and again — "Görselden sonra havale bekleniyor".</summary>
     public List<string> PaymentNoteChoices { get; private set; } = [];
 
-    /// <summary>Order notes the shop writes again and again — "Kargo öncesi görsel atılacak".</summary>
+    /// <summary>Order notes the tenant writes again and again — "Kargo öncesi görsel atılacak".</summary>
     public List<string> OrderNoteChoices { get; private set; } = [];
 
     /// <summary>
-    /// What a shop that has set none starts with: a cancel needs a reason from the list, so the list is never empty.
+    /// What a tenant that has set none starts with: a cancel needs a reason from the list, so the list is never empty.
     /// </summary>
     public static readonly IReadOnlyList<string> DefaultCancelReasons =
     [
@@ -94,7 +94,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     private OrderTrackingSettings() { }
 
     /// <summary>
-    /// The shop's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the
+    /// The tenant's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the
     /// duplicate window, kept as given (the command's validator holds it to its range).
     /// </summary>
     public void SetChoices(
@@ -108,7 +108,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
         PlatingChoices = Tidy(plating);
         PaymentNoteChoices = Tidy(paymentNotes);
         OrderNoteChoices = Tidy(orderNotes);
-        // A shop always has a reason to cancel with: an emptied list leaves the one it has (the validator refuses it
+        // A tenant always has a reason to cancel with: an emptied list leaves the one it has (the validator refuses it
         // first, with a message).
         if (Tidy(cancelReasons) is { Count: > 0 } reasons)
             CancelReasonChoices = reasons;

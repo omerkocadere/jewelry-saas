@@ -1,4 +1,5 @@
 using KuyumSmart.Infrastructure.Authentication;
+
 namespace KuyumSmart.Api.Extensions;
 
 public static class SecurityExtensions
@@ -26,12 +27,12 @@ public static class SecurityExtensions
     public const string PriceScreenPolicy = "PriceScreen";
 
     /// <summary>The roles <see cref="TenantAdminPolicy"/> admits.</summary>
-    /// <remarks>Also read by the rate budgets a shop shares (<c>RateLimitingExtensions</c>), so only a caller the
+    /// <remarks>Also read by the rate budgets a tenant shares (<c>RateLimitingExtensions</c>), so only a caller the
     /// policy lets through spends one.</remarks>
     public static readonly IReadOnlyList<string> TenantAdminRoles = [Roles.TenantAdmin];
 
     /// <summary>The roles <see cref="CanManageStorePolicy"/> admits.</summary>
-    /// <remarks>Read by the shop-shared rate budgets too, as <see cref="TenantAdminRoles"/>.</remarks>
+    /// <remarks>Read by the tenant-shared rate budgets too, as <see cref="TenantAdminRoles"/>.</remarks>
     public static readonly IReadOnlyList<string> CanManageStoreRoles = [Roles.TenantAdmin, Roles.StockOfficer];
 
     public static IServiceCollection AddSecurity(this IServiceCollection services)

@@ -25,11 +25,11 @@ namespace KuyumSmart.Tests.Common;
 /// </summary>
 public class ScanRateBudgetTests
 {
-    private const string Shop = "203.0.113.7";
+    private const string Tenant = "203.0.113.7";
 
     private static readonly RateLimitingOptions Limits = new();
 
-    private static HttpContext Caller(int? userId, string? codeType = null, string address = Shop)
+    private static HttpContext Caller(int? userId, string? codeType = null, string address = Tenant)
     {
         var identity = userId is { } id
             ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())], "test")
@@ -58,7 +58,7 @@ public class ScanRateBudgetTests
     {
         var partition = RateLimitingExtensions.ScanBucket(Caller(null), Limits);
 
-        Assert.Equal(Shop, partition.PartitionKey);
+        Assert.Equal(Tenant, partition.PartitionKey);
         Assert.Equal(30, Burst(partition));
     }
 
@@ -86,7 +86,7 @@ public class ScanRateBudgetTests
         );
 
     /// <summary>
-    /// The staff budget is for a seller reading the shop's own pieces. A request that could resolve another tenant's
+    /// The staff budget is for a seller reading the tenant's own pieces. A request that could resolve another tenant's
     /// code is the public page's reach and spends the public budget, signed in or not.
     /// </summary>
     [Theory]
@@ -104,7 +104,7 @@ public class ScanRateBudgetTests
     {
         var partition = RateLimitingExtensions.ScanBucket(Caller(42, codeType), Limits);
 
-        Assert.Equal(Shop, partition.PartitionKey);
+        Assert.Equal(Tenant, partition.PartitionKey);
         Assert.Equal(30, Burst(partition));
     }
 
@@ -114,7 +114,7 @@ public class ScanRateBudgetTests
     [InlineData("0")]
     [InlineData("%20OwnTenant")]
     [InlineData("OwnTenant%20")]
-    public void ASignedInCaller_ReadingTheShopsOwnPieces_SpendsTheStaffBudget(string? codeType)
+    public void ASignedInCaller_ReadingTheTenantsOwnPieces_SpendsTheStaffBudget(string? codeType)
     {
         var partition = RateLimitingExtensions.ScanBucket(Caller(42, codeType), Limits);
 
@@ -130,7 +130,7 @@ public class ScanRateBudgetTests
     {
         var partition = RateLimitingExtensions.ScanBucket(Caller(null, codeType), Limits);
 
-        Assert.Equal(Shop, partition.PartitionKey);
+        Assert.Equal(Tenant, partition.PartitionKey);
         Assert.Equal(30, Burst(partition));
     }
 

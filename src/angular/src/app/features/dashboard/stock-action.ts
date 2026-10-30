@@ -2,7 +2,7 @@
  * What to do about a ranking row, read off its two shares and its shelf life together.
  *
  * **The two columns measure the same quantity twice.** Write `s` and `k` for the row's share of
- * sales and of stock, `d` for its mean days to sell and `B` for the shop's. Relative turnover is
+ * sales and of stock, `d` for its mean days to sell and `B` for the tenant's. Relative turnover is
  * `(sales/stock) ÷ (Σsales/Σstock)`, which cancels to **`s/k`**. Little's Law puts mean time in
  * stock at `stock ÷ throughput`, so `d/B ≈ k/s` — that is, **`B/d ≈ s/k`**. Same number, two
  * routes.
@@ -23,7 +23,7 @@
  *    settles a piece at — so the metal bases agree. What does not agree is *when*. `k` comes off the
  *    inventory report, which reads every shelf card as it stands today (`StockValuation`); `s` comes
  *    off the sales report, which reads the has each piece's own sale **sealed** on its fiş line and
- *    never restates — `SaleDocumentItem.FineValue`. A shop that has moved its labour rate since has
+ *    never restates — `SaleDocumentItem.FineValue`. A tenant that has moved its labour rate since has
  *    `k` on today's işçilik and `s` on up to twelve months of the old one. Both are shares, so a
  *    change applied evenly sees no difference at all: the factor divides out of the normalisation.
  *    What survives is a change applied to some lines and not others, and there `k` moves a little
@@ -40,9 +40,9 @@
  * What the row *is*, not what to do about it. Only two of the three are worth a colour.
  *
  * **`balanced` means the share is balanced — never that the row is fine.** A share is scale-free:
- * every category can hold exactly the slice its sales justify while the whole shop empties in six
+ * every category can hold exactly the slice its sales justify while the whole tenant empties in six
  * weeks. Bilezik is the worked example — 20.9% of the case against 19.9% of the sales, and 1.4
- * months of cover on `supply-table`, which is the shop's third-most critical line. Both readings
+ * months of cover on `supply-table`, which is the tenant's third-most critical line. Both readings
  * are right; nothing here can see the second one, so the advice must not claim "nothing to do".
  *
  * Named for the state rather than the remedy — this was `restock | overstocked | healthy`, which
@@ -65,10 +65,10 @@ export type StockReason = 'undersupplied' | 'oversupplied' | 'deep' | 'ample' | 
 export type StockShareBand = 'outpacing' | 'lagging' | 'level';
 
 /**
- * Where the row's shelf life falls against the shop's mean.
+ * Where the row's shelf life falls against the tenant's mean.
  *
  * Three bands, not two, because the copy has to be *literally* true. The verdict only ever asks
- * "is it slow?", and it once described everything else as "faster than the shop average" — false
+ * "is it slow?", and it once described everything else as "faster than the tenant average" — false
  * for every row between `B` and `1.25B`, which is most of the ones that land there.
  */
 export type StockSpeed = 'fast' | 'typical' | 'slow';
@@ -104,11 +104,11 @@ export interface StockFacts {
 const SHARE_BAND = 0.1;
 
 /**
- * How far from the shop's own mean a row's shelf life must fall to be called slow — or, taken the
+ * How far from the tenant's own mean a row's shelf life must fall to be called slow — or, taken the
  * other way, fast.
  *
- * Against the shop's mean rather than a fixed number of days, because "slow" is not a property of
- * jewelry — it is a property of this shop's trade. And with a margin, because the mean is
+ * Against the tenant's mean rather than a fixed number of days, because "slow" is not a property of
+ * jewelry — it is a property of this tenant's trade. And with a margin, because the mean is
  * unit-weighted: about half the rows sit just above it by construction, and a row two days over
  * would otherwise be labelled a problem. Applied as a ratio in both directions (`d > 1.25B` and
  * `1.25d < B`) so the two bands are symmetric rather than one being a quarter wider than the other.
@@ -137,7 +137,7 @@ export const MIN_SALES = 10;
  * being visibly full. The two are indistinguishable from here, and the same argument runs for a
  * zero sales share, so both refuse. A ratio against zero has no value to print either way.
  *
- * @param baselineDays The shop's own mean days to sell over the same window, or null when it has
+ * @param baselineDays The tenant's own mean days to sell over the same window, or null when it has
  *   none yet. Zero or negative is treated as no baseline: every row would otherwise be "slow".
  */
 export function stockAction(facts: StockFacts, baselineDays: number | null): StockVerdict | null {
@@ -172,7 +172,7 @@ export function stockAction(facts: StockFacts, baselineDays: number | null): Sto
   let reason: StockReason = 'even';
 
   if (outpacing && !slow) {
-    // Both estimates point the same way: it turns faster than the shop, and the shelf life does not
+    // Both estimates point the same way: it turns faster than the tenant, and the shelf life does not
     // argue. The shelf is behind the demand.
     action = 'undersupplied';
     reason = 'undersupplied';

@@ -38,7 +38,7 @@ The user delegated the design ("en best practice, en kullanışlı tasarımı ya
 - A delete that silently takes orders, or their history, with it.
 - An edit that changes the address on an order already shipped.
 - Two records for the same phone + name.
-- A form that guesses a customer and links the order wrongly without the shop seeing it.
+- A form that guesses a customer and links the order wrongly without the tenant seeing it.
 
 ## The model
 
@@ -104,7 +104,7 @@ Fields: name, phone, city, district, address. Saving:
 - With orders: the menu item is disabled with the reason "N siparişi var — yanlış kayıtsa doğru müşteriyle birleştirin"
   (the merge above is how a mistaken duplicate with orders goes away).
 - A confirm (`ConfirmDialogHelper`) before deleting. Hard delete — nothing points at it.
-- Who: any shop role *(my call: the staff who type orders are the ones who make the mistake; nothing is lost)*.
+- Who: any tenant role *(my call: the staff who type orders are the ones who make the mistake; nothing is lost)*.
 
 ### Deleting a WhatsApp order
 
@@ -126,7 +126,7 @@ Fields: name, phone, city, district, address. Saving:
   - same key, other spelling → the customer record and all their WhatsApp orders take it (no question);
   - another key, the customer has other orders → the form asks, as today:
     - **"Müşterinin bilgisini düzelt"** = edit the customer record (all their orders follow; if the new key is another
-      existing customer, the two are merged — the form's choice is the shop's answer, as today);
+      existing customer, the two are merged — the form's choice is the tenant's answer, as today);
     - **"Bu sipariş başka bir müşterinin"** = the order moves to the customer of the new key (found or created); both
       customers are counted again.
   - another key, no other order → the order's customer record is simply edited; if the new key is another existing
@@ -141,14 +141,14 @@ Today the customers page offers the address of the customer's **latest order by 
 - An order's address becomes the customer's when the order is saved (created, edited, or moved to them) **and its
   `OrderedAt` is not earlier than `AddressAt`**; `AddressAt` becomes that `OrderedAt`. A backdated order, or an edit of
   last month's order, leaves a newer address alone.
-- Editing the address in the customer dialog sets it with `AddressAt` = now: the shop's own word is the newest.
+- Editing the address in the customer dialog sets it with `AddressAt` = now: the tenant's own word is the newest.
 - A customer added without an order and without an address has none; the first order gives it one.
 
 ### Resends and repairs *(my call)*
 
 A resend or repair is a WhatsApp order, so it points at a customer like any other: the handler finds or creates the
 customer from the source order's name and phone (a returned **web** order's customer becomes a WhatsApp customer here —
-that is exactly when the shop starts talking to them on WhatsApp). The phone rule above means the web shop's phone always
+that is exactly when the tenant starts talking to them on WhatsApp). The phone rule above means the web shop's phone always
 makes a valid record.
 
 ### A new order with an existing customer's details
@@ -167,13 +167,13 @@ pattern).
 
 | Method | Route | Policy | What |
 |---|---|---|---|
-| GET | `customers` | any shop role | the register, paged, `SearchTerm` (exists — now reads the table) |
-| GET | `customers/{id}` | any shop role | one customer, for the dialog and `new?customer=` |
-| POST | `customers` | any shop role | add → 201 with id; 409 `CustomerExists` (the dialog finds the existing record itself) |
-| PUT | `customers/{id}` | any shop role | edit; 409 `CustomerExists` when the key is another's unless `Merge = true` |
-| DELETE | `customers/{id}` | any shop role | 409 `CustomerHasOrders` when it has any |
+| GET | `customers` | any tenant role | the register, paged, `SearchTerm` (exists — now reads the table) |
+| GET | `customers/{id}` | any tenant role | one customer, for the dialog and `new?customer=` |
+| POST | `customers` | any tenant role | add → 201 with id; 409 `CustomerExists` (the dialog finds the existing record itself) |
+| PUT | `customers/{id}` | any tenant role | edit; 409 `CustomerExists` when the key is another's unless `Merge = true` |
+| DELETE | `customers/{id}` | any tenant role | 409 `CustomerHasOrders` when it has any |
 | DELETE | `orders/{id}` | owner | 409 `NotCancelled` / `ChannelOwned` / `HasCopies` |
-| GET | `customers/history` | any shop role | unchanged contract; reads the register |
+| GET | `customers/history` | any tenant role | unchanged contract; reads the register |
 
 Errors are `OrderTrackingErrors` entries with translations in all six files.
 

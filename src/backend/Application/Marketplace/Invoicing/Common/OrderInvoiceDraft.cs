@@ -7,10 +7,10 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>
-/// The invoice an ikas order would get under the shop's settings — or why it gets none. Figured, not issued: the preview
+/// The invoice an ikas order would get under the tenant's settings — or why it gets none. Figured, not issued: the preview
 /// shows it, and the issuer claims it.
 /// </summary>
-/// <param name="Plan">Gold exempt under 230 at the shop's own share, or the one the owner typed, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from. At a share of 0, a plain sale (<see cref="PlanOf"/>).</param>
+/// <param name="Plan">Gold exempt under 230 at the tenant's own share, or the one the owner typed, both lines named for the tenant's word for what it sold: an order carries nothing a share could be read from. At a share of 0, a plain sale (<see cref="PlanOf"/>).</param>
 /// <param name="Buyer">The buyer as the order names them. A test invoice replaces a person with a stand-in later.</param>
 /// <param name="IsPaid">ikas reports the payment taken.</param>
 /// <param name="OrderedAt">When the order was placed.</param>
@@ -28,7 +28,7 @@ public sealed record OrderInvoiceDraft(
 
     /// <param name="laborSharePercent">
     /// The share to invoice it at — the owner's, typed for this order; at 0 the order is a plain sale, taxed on all of it.
-    /// Left empty, the shop's own.
+    /// Left empty, the tenant's own.
     /// </param>
     public static Result<OrderInvoiceDraft> Prepare(
         InvoicingSettings settings,

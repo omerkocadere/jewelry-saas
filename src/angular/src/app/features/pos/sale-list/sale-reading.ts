@@ -25,7 +25,7 @@ export function counterpartyLabelOf(
  *
  * <p><b>The money totals cannot answer this and the list used to ask them.</b> A fiş that closed has
  * <c>itemsTotal === tendersTotal</c> — ₺42.000 either side for a ring sold, ₺60.000 either side for a
- * hurda bought — because the cash the shop hands over is an item like any other. Printing the pair
+ * hurda bought — because the cash the tenant hands over is an item like any other. Printing the pair
  * therefore said the same thing about both deals, twice. The metal is what differs.</p>
  */
 export type SaleDirection =
@@ -42,7 +42,7 @@ export type SaleDirection =
  * Which way the has went, read off <c>in − out</c> with anything that prints as "0,00" — float residue
  * and the milligrams under the printed precision — read as nothing (`NEGLIGIBLE_FINE_GRAMS`).
  *
- * <p><b>Direction is not a verdict.</b> Metal leaving is what a selling day looks like, and the shop
+ * <p><b>Direction is not a verdict.</b> Metal leaving is what a selling day looks like, and the tenant
  * that ran `out` every day is the one that made money. The caller draws an icon from this and never
  * a colour that says good or bad — the same rule `GoodsFlowDto.Net` carries on the backend, for the
  * same reason.</p>

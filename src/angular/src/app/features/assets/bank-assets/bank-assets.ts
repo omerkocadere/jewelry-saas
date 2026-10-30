@@ -7,7 +7,7 @@ import { Card } from 'primeng/card';
 import { MoneyTable, type MoneyLine } from '../money-table/money-table';
 
 /**
- * Bankada — the shop's money at its accounts, one line per account.
+ * Bankada — the tenant's money at its accounts, one line per account.
  *
  * <p><b>The account is the unit, not the currency.</b> A statement is per account, so the jeweler wants
  * to know <i>which</i> bank. Each line is a link to that account's ledger — this admin screen is where an

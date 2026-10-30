@@ -41,20 +41,20 @@ async function landing(
 }
 
 /**
- * The online orders' endpoints answer a shop's own people (`AnyTenantRolePolicy`). A platform admin
- * passes the module gate — no plan to check — but has no shop, so the screen could only fail.
+ * The online orders' endpoints answer a tenant's own people (`AnyTenantRolePolicy`). A platform admin
+ * passes the module gate — no plan to check — but has no tenant, so the screen could only fail.
  */
 describe('tenantRoleGuard', () => {
-  it("lets a shop's own people in", async () => {
+  it("lets a tenant's own people in", async () => {
     expect(await landing([AppRoles.StoreStaff], ['Marketplace'])).toBe('/marketplace/ikas');
   });
 
-  it('sends a platform admin, who has no shop, to their start screen', async () => {
+  it('sends a platform admin, who has no tenant, to their start screen', async () => {
     expect(await landing([AppRoles.SuperAdmin], [])).toBe('/home');
   });
 
-  /** Impersonating, the session is the shop user's — its role and its plan. */
-  it('lets a platform admin in while they act as one of the shop', async () => {
+  /** Impersonating, the session is the tenant user's — its role and its plan. */
+  it('lets a platform admin in while they act as one of the tenant', async () => {
     expect(await landing([AppRoles.TenantAdmin], ['Marketplace'], true)).toBe('/marketplace/ikas');
   });
 });

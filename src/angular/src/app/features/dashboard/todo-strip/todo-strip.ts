@@ -85,7 +85,7 @@ export class TodoStrip {
    * needs doing.
    *
    * "Şu an acil bir şey yok" is a real answer and the most valuable one on a good day, but only from
-   * a shop with figures behind it. On a tenant whose first report has not arrived, it would be a
+   * a tenant with figures behind it. On a tenant whose first report has not arrived, it would be a
    * claim about data nobody has read.
    */
   protected readonly known = computed(
@@ -119,7 +119,7 @@ export class TodoStrip {
 
   /**
    * The header count's tone, by the same rule the rows follow: amber only where something has a
-   * deadline. A shop whose whole list is stock that has merely been sitting is not having an
+   * deadline. A tenant whose whole list is stock that has merely been sitting is not having an
    * emergency, and a badge that says otherwise is the amber-everywhere habit this dashboard has
    * already been corrected for twice.
    */

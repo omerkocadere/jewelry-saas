@@ -102,7 +102,7 @@ public class StockPurchaseDebtTests
     }
 
     /// <summary>
-    /// A line is gold by hallmark, with labour in milyem or in a money the shop prices in. Fine silver
+    /// A line is gold by hallmark, with labour in milyem or in a money the tenant prices in. Fine silver
     /// and sterling are refused: the first is the wrong metal, and nothing here quotes the second.
     /// </summary>
     [Fact]
@@ -122,9 +122,6 @@ public class StockPurchaseDebtTests
     [Fact]
     public void ALine_LandsInTheDrawer_AsUnbarcodedJewelleryAtItsHallmark()
     {
-        Assert.Equal(
-            ValuableRef.GoldJewelry(Karat.Karat18),
-            Line(Karat.Karat18, 250m, 3m, SettlementUnit.USD).Asset
-        );
+        Assert.Equal(ValuableRef.GoldJewelry(Karat.Karat18), Line(Karat.Karat18, 250m, 3m, SettlementUnit.USD).Asset);
     }
 }

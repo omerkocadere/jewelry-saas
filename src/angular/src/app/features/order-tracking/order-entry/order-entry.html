@@ -325,8 +325,8 @@
                     [label]="t('orderTracking.field.address')"
                   />
                 </div>
-                <!-- The customer as the shop knows them, right under their details: which order of theirs this is — or
-                     their orders and returns, when one came back — and the note the shop wrote. Their drawer is a button
+                <!-- The customer as the tenant knows them, right under their details: which order of theirs this is — or
+                     their orders and returns, when one came back — and the note the tenant wrote. Their drawer is a button
                      of its own beside it. A repair is no new purchase: the customer's count stays where it is. -->
                 @if (knownCustomer(); as known) {
                   @if (
@@ -541,7 +541,7 @@
                   </div>
                   <!-- The product's own values, one list an option it files under a column: a necklace sold with
                        two charms has two Figür lists. A column it has no option for draws no list, the plating aside:
-                       that one is picked from the shop's own list ("Hazır seçenekler"), never typed. A choice held
+                       that one is picked from the tenant's own list ("Hazır seçenekler"), never typed. A choice held
                        under an option the product no longer has is shown as it is, with no list to change it. -->
                   @let lists = choiceLists()[i];
                   @for (choice of line.choices; track choice; let c = $index) {
@@ -724,7 +724,7 @@
               }
             </div>
             <div class="flex flex-col gap-1">
-              <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
+              <!-- Picked from the tenant's list, never typed: the order list filters by it exactly. -->
               <p-floatlabel variant="on">
                 <p-select
                   inputId="ot-payment-note"

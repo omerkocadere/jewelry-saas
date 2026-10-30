@@ -18,9 +18,9 @@ public static class ApplicationDbContextExtensions
     /// </para>
     /// </summary>
     /// <remarks>
-    /// <b>On a context in the bumped account's own scope</b>: its shop's, or the platform's for an account
+    /// <b>On a context in the bumped account's own scope</b>: its tenant's, or the platform's for an account
     /// without one. The write is the account's, and neither caller stands there: a login is anonymous, and an
-    /// impersonation's exit runs in the shop. <c>IdentityDirectory.IncrementSessionVersionAsync</c> opens that scope
+    /// impersonation's exit runs in the tenant. <c>IdentityDirectory.IncrementSessionVersionAsync</c> opens that scope
     /// and calls this on its context.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No row matched (user deleted concurrently).</exception>

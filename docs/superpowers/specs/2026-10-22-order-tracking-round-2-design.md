@@ -26,14 +26,14 @@ sent the last one back. Success: he stops opening his Excel.
   lists stored on `OrderTrackingSettings` (JSON columns, migration `OrderChoices`): **Kaplama**,
   **Hazır ödeme notları**, **Hazır sipariş notları**, each a PrimeNG InputTags. The entry form's plating box
   (a product with no plating variant in ikas) is a `p-autocomplete` offering the list and still taking any
-  text; under each of the shop's two note boxes — in the entry form and in the drawer — the notes are
-  one-tap buttons that add the note on a line of its own (never twice). Goldman's test shop holds Ünal's
+  text; under each of the tenant's two note boxes — in the entry form and in the drawer — the notes are
+  one-tap buttons that add the note on a line of its own (never twice). Goldman's test tenant holds Ünal's
   values: *14K altın 0,10 mikron · 14K altın 0,20 mikron · Rodyum beyaz rodaj · 22K kaplama*,
   "Görselden sonra havale bekleniyor", "Kargo öncesi görsel atılacak".
 
 ## Goals
 
-Numbered so the plan can refer to them. Each says what the shop sees; the "how" notes are the parts
+Numbered so the plan can refer to them. Each says what the tenant sees; the "how" notes are the parts
 already decided. Everything else is the builder's.
 
 ### G1. A WhatsApp-copied phone is read
@@ -62,7 +62,7 @@ and shows its first (or matching) piece with "+1".
   **stage**. Paging stays by order (the server pages orders; the screen flattens each order's pieces), so a
   page never cuts an order in two.
 - **With a piece filter or letters in the search,** the order still shows all its pieces; the ones that
-  brought it are marked (today's `MatchingLinesAsync`), so the shop sees why it came and what else is on it.
+  brought it are marked (today's `MatchingLinesAsync`), so the tenant sees why it came and what else is on it.
 - **Phone:** the same idea in the list — an order block with one line per piece.
 - **Excel** already prints one row per piece; unchanged.
 
@@ -79,22 +79,22 @@ the screen still mixes them.
   (`TrackedOrderLine.StageSetAt`); the history keeps recording the step as today.
 - **Filters:** "Kargo durumu" (done) and "Üretim aşaması" (exists) stay separate dropdowns.
 - **A WhatsApp order can be marked returned.** Today `RecordShipment` derives Open/Shipped/Delivered
-  only, so "İade" can only come from ikas. Add a "returned on" day to the shipment a shop records
+  only, so "İade" can only come from ikas. Add a "returned on" day to the shipment a tenant records
   (`OrderShipment.ReturnedAt` → `TrackedOrderStatus.Returned`). DHL will set it later (phase 2); until then
-  the shop does, in the drawer's parcel section. A return is never a production stage.
+  the tenant does, in the drawer's parcel section. A return is never a production stage.
 - **Kept:** "Sevk gecikme" stays an Open-order figure.
 
 ### G5. Date filter on the list
 
 "Sipariş tarihi": Tümü · Bugün · Bu hafta · Bu ay · Aralık — the Faturalar list's preset picker
-(`presetForm` / `datePreset.*` in `invoice-list`), on `OrderedAt`, in the shop's days
-(`DateOnly.AtShopMidnight()`, `[From, To + 1)`) with the shared date-range validator. Inside the folded
+(`presetForm` / `datePreset.*` in `invoice-list`), on `OrderedAt`, in the tenant's days
+(`DateOnly.AtTenantMidnight()`, `[From, To + 1)`) with the shared date-range validator. Inside the folded
 panel, and **a filter like the others** (counted on the badge, cleared by "Temizle", in the address) — not
 a tab. This is also Ünal's "search only the last month": he picks "Bu ay" and searches.
 
 ### G6. Tick pieces, set one stage
 
-With G3 every piece is a row, so **the shop ticks pieces, not orders** — what moves is exactly what was
+With G3 every piece is a row, so **the tenant ticks pieces, not orders** — what moves is exactly what was
 ticked (the bileklik on the same order as a ticked kolye stays where it is).
 
 - A checkbox per piece row (PrimeNG Table `selectionMode="multiple"` + `p-tableCheckbox`, `dataKey` the
@@ -113,7 +113,7 @@ call-back for 31 Ekim and asked how he would find it again:
 
 - A list filter **"Aranacaklar"**: orders whose **latest** call carries a call-back day, whichever day.
   Logging a new call without a call-back day takes the order off. *(First built as "due only" — today or
-  past — on the guess that a call-back for next week is not work for today. Wrong: the shop set the 31st
+  past — on the guess that a call-back for next week is not work for today. Wrong: the tenant set the 31st
   and the order was not on the list until the 31st, so nobody could find it again. Corrected 2026-10-29.)*
 - A phone icon on the row while a call-back is due, today or past (both widths) — that is what tells today's
   calls from the later ones inside the filter.
@@ -145,7 +145,7 @@ returned parcel and the new one are two DHL shipments, and the matching must fin
   no parcel. The source stays `Returned`, untouched.
 - **From a delivered order:** "Tamir / bakım gönder" → same confirm → a copy, kind `Repair`, **editable
   before it is saved** (it opens in the entry form prefilled), with a description in the order note
-  ("kilidi kırıktı"). Price 0 by default (it is sent free); the shop may type one. No separate
+  ("kilidi kırıktı"). Price 0 by default (it is sent free); the tenant may type one. No separate
   "Hediye / promosyon" kind (the user: "olmasın") — a free gift goes out as an ordinary typed order at 0.
 - **The kind is no longer chosen by hand.** It is set by how the order was made: typed = Yeni satış, the
   resend action = İadeden yeniden sevk, the repair action = Tamir / bakım. The kind control leaves the
@@ -155,7 +155,7 @@ returned parcel and the new one are two DHL shipments, and the matching must fin
 - **What the copy carries** (my calls): the pieces **exactly as the source holds them** — a retired product,
   an option ikas no longer offers or an extra option is copied as it is, without the catalogue check a
   typed line goes through (it is the same piece going out again; in the repair form a copied line is
-  checked only if the shop changes it — **amended in the plan: a repair is saved through the entry form, so its
+  checked only if the tenant changes it — **amended in the plan: a repair is saved through the entry form, so its
   pieces go through the normal typed-line check**; only the resend copies verbatim). The resend keeps the source's prices and shipping fee, takes
   payment method **Havale/EFT** with state **Bekleniyor** (Ünal: "arasında havale yaptı") — all editable
   afterwards like any typed order. The repair takes price 0 (see above), no payment method.
@@ -189,7 +189,7 @@ returned parcel and the new one are two DHL shipments, and the matching must fin
   phone, city, order count, return count, last order day; tap → the list filtered to that customer. Search
   by name or phone.
 - **My call: no customer table.** Everything asked for is read from the orders themselves; a table earns its
-  place only when the shop records something about a person that is on no order (a note, a block).
+  place only when the tenant records something about a person that is on no order (a note, a block).
 
 ### G11. "Güncellendi" — a WhatsApp order changed after it was taken
 
@@ -235,7 +235,7 @@ new: a **"Güncellendi"** switch **on each piece** in that form (the user: "ür�
 ## Left to the builder
 
 The command/endpoint shapes, the stage-batch cap if 200 proves wrong, the "WhatsApp müşterileri" query
-(group by the folded phone + name over the shop's WhatsApp orders), where the drawer puts the links and the
+(group by the folded phone + name over the tenant's WhatsApp orders), where the drawer puts the links and the
 warning, the order of the work.
 
 ## Answered by the user (22.10.2026)

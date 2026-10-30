@@ -20,7 +20,7 @@ public class WorkedExampleTests
     private const decimal GoldGramRate = 4000m;
     private const decimal ScrapBuyFineness = 0.890m;
 
-    /// <summary>What this shop pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
+    /// <summary>What this tenant pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
     private const decimal CeyrekBuyHas = 1.585m;
 
     private static decimal CeyrekHas =>
@@ -36,10 +36,10 @@ public class WorkedExampleTests
         ValuationMath.Coin(CeyrekHas, payableHas, count, GoldGramRate);
 
     [Fact]
-    public void TwoCeyrek_PriceOnTheShopsBuyingMultiplier_AndBookWhatItCountsThemAs()
+    public void TwoCeyrek_PriceOnTheTenantsBuyingMultiplier_AndBookWhatItCountsThemAs()
     {
         // A sarraf prices sarrafiye in has: 1,585 has a piece at 4,000/g is 6,340.00. The drawer books
-        // 1,605 a piece — the board's figure, not the 1.606664 g the metal assays to — so the shop keeps
+        // 1,605 a piece — the board's figure, not the 1.606664 g the metal assays to — so the tenant keeps
         // 20 milyem a coin the moment they cross the counter.
         var tender = Coins(2m, CeyrekBuyHas);
 
@@ -59,7 +59,7 @@ public class WorkedExampleTests
     }
 
     [Fact]
-    public void TheMilyemSpread_IsTheShopsMarginOnTheChain()
+    public void TheMilyemSpread_IsTheTenantsMarginOnTheChain()
     {
         var paid = Scrap(Karat.Karat22, 28.25m, ScrapBuyFineness, GoldGramRate);
         var atHallmark = Scrap(Karat.Karat22, 28.25m, KaratFineness.Karat22Fineness, GoldGramRate);
@@ -70,7 +70,7 @@ public class WorkedExampleTests
     }
 
     [Fact]
-    public void TheCoinSpread_IsTheShopsMarginOnThePieces()
+    public void TheCoinSpread_IsTheTenantsMarginOnThePieces()
     {
         // The coin's counterpart of the milyem spread, and the reason both sides are stored: the two
         // çeyrek book 3.210 g whichever multiplier priced them, and cost 80 TL less at the buying one.

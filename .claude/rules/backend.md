@@ -42,7 +42,7 @@ the boundary.
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
 SortValidation → RateLock → Performance → Caching → CacheInvalidation.
 
-- Caching skips a shopless SuperAdmin, since there is no TenantId to prefix the key.
+- Caching skips a tenantless SuperAdmin, since there is no TenantId to prefix the key.
 - RateLock pins an `IRateLocked` request to its lock's rate copy before any handler reads a rate, so
   such a request is never `ICacheableQuery`.
 - Module gating is not a behaviour. It happens per endpoint group (see **API**).
@@ -54,7 +54,7 @@ and may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request
 > type, so a marked handler compiles, runs, and silently skips tenant scoping.
 
-> **`ITenantScoped` is closed to anyone without a shop, the SuperAdmin included.**
+> **`ITenantScoped` is closed to anyone without a tenant, the SuperAdmin included.**
 > `TenantValidationBehaviour` answers `Tenant.Access.MissingContext` (403) before the handler runs.
 > A request a platform admin must reach without impersonating also declares `IOpenToSuperAdmin`. Its
 > handler then decides which tenant it acts on: the one named on the request, the row's, or the whole
@@ -88,8 +88,8 @@ index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix 
 columns or a full-text index, and read the query plan. Fold the term the way the column is collated:
 a Turkish name typed with or without its marks finds the same row. Four lists are exempt: the ikas list,
 since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking list, a
-substring match on pre-folded columns of one shop's orders; the order-tracking catalogue, one shop's
-web-shop products, tens to a few hundred; and the WhatsApp customers, one shop's customer records, searched the
+substring match on pre-folded columns of one tenant's orders; the order-tracking catalogue, one tenant's
+web-shop products, tens to a few hundred; and the WhatsApp customers, one tenant's customer records, searched the
 order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`).
 
 ---
@@ -103,7 +103,7 @@ Interceptors already handle audit stamps, soft-delete cascades and `TenantId` as
 > `WHERE TenantId = X`.
 
 **Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
-`AcrossShops()` for a read across shops and `InShopAsync` for one shop's work, never `.IgnoreQueryFilters()`.
+`AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
 Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an

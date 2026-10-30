@@ -24,13 +24,13 @@ public static class ValuableErrors
     /// </summary>
     /// <remarks>
     /// Gold is taken in at any karat, but the counter hands out only gram altın
-    /// (<see cref="Products.KaratFineness.GramGoldKarat"/>): 22 ayar and 14 ayar leave the shop as finished
+    /// (<see cref="Products.KaratFineness.GramGoldKarat"/>): 22 ayar and 14 ayar go out as finished
     /// pieces, priced on the piece's own card. The till's giving side offers no other tile, so this is the
     /// answer to a request that never saw the till.
     /// </remarks>
     public static readonly Error OnlyGramGoldIsHandedOut = Error.Validation(
         "Valuable.OnlyGramGoldIsHandedOut",
-        "Only 24 ayar gram altın is handed out over the counter. Other gold leaves the shop as a finished piece."
+        "Only 24 ayar gram altın is handed out over the counter. Other gold goes out as a finished piece."
     );
 
     /// <summary>The tender names a coin that is not in the catalog, or one that has been retired.</summary>

@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Tenancy;
 /// child scope's before its work runs. Nothing else sets one.</para>
 ///
 /// <para><b>Why it is fixed.</b> A query filtered by one scope and the next by another would be a unit of work that
-/// read two shops' rows. So a second, different value throws. Setting the same value again changes nothing and is
+/// read two tenants' rows. So a second, different value throws. Setting the same value again changes nothing and is
 /// allowed.</para>
 ///
 /// <para><b>Read while unset, it throws.</b> Work that reaches the database before anything said whose rows it may touch

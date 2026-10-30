@@ -584,7 +584,7 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         Assert.Equal(4850m, lastKnown?.Price);
     }
 
-    /// <summary>A switch left on where a shop sells would be a shop that can price nothing: there it does nothing.</summary>
+    /// <summary>A switch left on where a tenant sells would be a tenant that can price nothing: there it does nothing.</summary>
     [RequiresDockerFact]
     public async Task ASimulatedOutage_OutsideDevelopment_DoesNothing()
     {

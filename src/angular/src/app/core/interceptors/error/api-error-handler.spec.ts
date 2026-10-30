@@ -27,7 +27,7 @@ describe('ApiErrorHandler', () => {
 
   const paymentRequired = (url: string) => new HttpErrorResponse({ status: 402, url });
 
-  it('sends a lapsed shop’s staff to the payment page', () => {
+  it('sends a lapsed tenant’s staff to the payment page', () => {
     handler.handle(paymentRequired('https://api.kuyumsmart.com/api/Products'), {}, 'all');
 
     expect(navigate).toHaveBeenCalledWith(['/payment']);

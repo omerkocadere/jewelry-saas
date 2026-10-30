@@ -17,7 +17,7 @@
     } @else {
       <!-- ── Both directions, one row shape ──────────────────────────────────
            The breakdown lives here and nowhere else: card and havale money never reaches a
-           VaultMovement — it is at the bank, not in the çekmece — so this is the only place a shop
+           VaultMovement — it is at the bank, not in the çekmece — so this is the only place a tenant
            can see it at all. The paid side is a one-row list of the same shape; see MoneyFlow.sides. -->
       @for (side of sides(); track side.key) {
         <div class="flex flex-col gap-2">
@@ -122,7 +122,7 @@
         <span class="text-sm tabular-nums">{{ money().onAccount | settlement: currency() }}</span>
       </div>
 
-      <!-- The one figure on this panel a shop can act on, by moving the rate or the bearer. Shown only
+      <!-- The one figure on this panel a tenant can act on, by moving the rate or the bearer. Shown only
            when there is something to act on. -->
       @if (money().received.commissionBorne > 0) {
         <div class="flex items-baseline justify-between gap-3">

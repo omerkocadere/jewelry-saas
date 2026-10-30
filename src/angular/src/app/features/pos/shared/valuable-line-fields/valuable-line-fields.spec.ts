@@ -13,7 +13,7 @@ import {
   type StandardAgainstInput,
 } from './valuable-line-fields';
 
-/** A 2,60 gr hurda line the shop values at 3.990 ₺ the gram — 10.374 ₺ for the lot. */
+/** A 2,60 gr hurda line the tenant values at 3.990 ₺ the gram — 10.374 ₺ for the lot. */
 const HURDA: StandardAgainstInput = {
   unitPrice: 3990,
   quantity: 2.6,
@@ -25,7 +25,7 @@ const HURDA: StandardAgainstInput = {
 const against = (over: Partial<StandardAgainstInput>) => standardAgainst({ ...HURDA, ...over });
 
 describe('standardAgainst — is there anything to say, and anything to tap', () => {
-  it('says nothing while the box already holds the shop own figure', () => {
+  it('says nothing while the box already holds the tenant own figure', () => {
     expect(against({})).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe('standardAgainst — is there anything to say, and anything to tap', ()
 
   it('offers the way back over an empty box, with no gain to state', () => {
     // The corner this exists for: clearing the price marks the field dirty, a dirty field is never
-    // refilled from the feed, and without an offer here the shop's own number is unreachable.
+    // refilled from the feed, and without an offer here the tenant's own number is unreachable.
     expect(against({ agreed: null })).toEqual({ standard: 10374, gain: null, offer: 3990 });
   });
 });

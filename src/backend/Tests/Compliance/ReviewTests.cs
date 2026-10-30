@@ -44,7 +44,7 @@ public class ReviewTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Monday = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
 
-    private static FakeCurrentUser OwnerOf(int shop) => new() { TenantId = shop, UserId = 11 };
+    private static FakeCurrentUser OwnerOf(int tenant) => new() { TenantId = tenant, UserId = 11 };
 
     private static FreezeListEntry Entry(int number, FreezeListSection section = FreezeListSection.Domestic) =>
         new()
@@ -55,12 +55,12 @@ public class ReviewTests(SqlServerFixture fixture)
             IdentityText = "12345678901",
         };
 
-    private async Task<int> CardAsync(int shop, string name = "Ahmet Örnek", decimal? openBalance = null)
+    private async Task<int> CardAsync(int tenant, string name = "Ahmet Örnek", decimal? openBalance = null)
     {
-        await using var db = fixture.CreateContext(OwnerOf(shop));
+        await using var db = fixture.CreateContext(OwnerOf(tenant));
         var card = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = name,
             Type = CounterpartyType.Individual,
             NationalId = "12345678901",
@@ -69,14 +69,14 @@ public class ReviewTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         var account = CurrentAccount.Open(card.Id);
-        account.TenantId = shop;
+        account.TenantId = tenant;
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
 
         if (openBalance is { } amount)
         {
             var balance = CurrentAccountBalance.Open(account.Id, SettlementUnit.TRY);
-            balance.TenantId = shop;
+            balance.TenantId = tenant;
             var entry = CurrentAccountEntry.Create(
                 account.Id,
                 SettlementUnit.TRY,
@@ -84,7 +84,7 @@ public class ReviewTests(SqlServerFixture fixture)
                 CurrentAccountEntryType.Sale,
                 new CurrentAccountEntryContext(Monday, ActorId: null, "Ayşe")
             );
-            entry.TenantId = shop;
+            entry.TenantId = tenant;
             db.CurrentAccountEntries.Add(entry);
             balance.Post(entry);
             db.CurrentAccountBalances.Add(balance);
@@ -94,9 +94,9 @@ public class ReviewTests(SqlServerFixture fixture)
         return card.Id;
     }
 
-    /// <summary>A review written straight into the shop, created at <paramref name="created"/> — the fixture has no audit stamping.</summary>
+    /// <summary>A review written straight into the tenant, created at <paramref name="created"/> — the fixture has no audit stamping.</summary>
     private async Task<int> MatchAsync(
-        int shop,
+        int tenant,
         int cardId,
         int entryNumber,
         DateTimeOffset created,
@@ -105,7 +105,7 @@ public class ReviewTests(SqlServerFixture fixture)
     )
     {
         var match = FreezeListMatch.Open(
-            shop,
+            tenant,
             cardId,
             Entry(entryNumber, section),
             FreezeListMatchKind.Number,
@@ -117,7 +117,7 @@ public class ReviewTests(SqlServerFixture fixture)
         if (decided is { } decision)
             Assert.True(match.Decide(decision, "gerekçe", 11, "Ayşe Sahip", created).IsSuccess);
 
-        await using var db = fixture.CreateContext(OwnerOf(shop));
+        await using var db = fixture.CreateContext(OwnerOf(tenant));
         db.FreezeListMatches.Add(match);
         await db.SaveChangesAsync();
         return match.Id;
@@ -162,18 +162,24 @@ public class ReviewTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheList_ShowsOnlyThisShopsReviews_PendingFirst_ThenConfirmed_NewestFirst()
+    public async Task TheList_ShowsOnlyThisTenantsReviews_PendingFirst_ThenConfirmed_NewestFirst()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var other = await ShopSeed.ShopAsync(fixture);
-        var card = await CardAsync(shop);
-        var confirmed = await MatchAsync(shop, card, 1, Monday, FreezeListMatchDecision.Confirmed);
-        var olderPending = await MatchAsync(shop, card, 2, Monday.AddHours(1));
-        var newerPending = await MatchAsync(shop, card, 3, Monday.AddHours(2));
-        var falsePositive = await MatchAsync(shop, card, 4, Monday.AddHours(3), FreezeListMatchDecision.FalsePositive);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var other = await TenantSeed.TenantAsync(fixture);
+        var card = await CardAsync(tenant);
+        var confirmed = await MatchAsync(tenant, card, 1, Monday, FreezeListMatchDecision.Confirmed);
+        var olderPending = await MatchAsync(tenant, card, 2, Monday.AddHours(1));
+        var newerPending = await MatchAsync(tenant, card, 3, Monday.AddHours(2));
+        var falsePositive = await MatchAsync(
+            tenant,
+            card,
+            4,
+            Monday.AddHours(3),
+            FreezeListMatchDecision.FalsePositive
+        );
         await MatchAsync(other, await CardAsync(other), 5, Monday.AddHours(4));
 
-        var listed = await ListAsync(OwnerOf(shop));
+        var listed = await ListAsync(OwnerOf(tenant));
 
         Assert.Equal([newerPending, olderPending, confirmed, falsePositive], listed.Items.Select(m => m.Id).ToArray());
         Assert.All(listed.Items, m => Assert.Equal("Ahmet Örnek", m.CounterpartyName));
@@ -182,12 +188,12 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheList_FiltersByStatus()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var card = await CardAsync(shop);
-        await MatchAsync(shop, card, 1, Monday, FreezeListMatchDecision.Confirmed);
-        var pending = await MatchAsync(shop, card, 2, Monday.AddHours(1));
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var card = await CardAsync(tenant);
+        await MatchAsync(tenant, card, 1, Monday, FreezeListMatchDecision.Confirmed);
+        var pending = await MatchAsync(tenant, card, 2, Monday.AddHours(1));
 
-        var listed = await ListAsync(OwnerOf(shop), FreezeListMatchStatus.Pending);
+        var listed = await ListAsync(OwnerOf(tenant), FreezeListMatchStatus.Pending);
 
         Assert.Equal([pending], listed.Items.Select(m => m.Id).ToArray());
     }
@@ -195,11 +201,11 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task OneReview_ShowsTheCardAndTheEntrySideBySide()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var card = await CardAsync(shop);
-        var id = await MatchAsync(shop, card, 7, Monday, section: FreezeListSection.ForeignRequest);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var card = await CardAsync(tenant);
+        var id = await MatchAsync(tenant, card, 7, Monday, section: FreezeListSection.ForeignRequest);
 
-        var opened = await OpenAsync(OwnerOf(shop), id);
+        var opened = await OpenAsync(OwnerOf(tenant), id);
 
         Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
         Assert.Equal("Ahmet Örnek", opened.Value.Card.FullName);
@@ -212,11 +218,11 @@ public class ReviewTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsReview_IsNotFound()
+    public async Task AnotherTenantsReview_IsNotFound()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var other = await ShopSeed.ShopAsync(fixture);
-        var id = await MatchAsync(shop, await CardAsync(shop), 1, Monday);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var other = await TenantSeed.TenantAsync(fixture);
+        var id = await MatchAsync(tenant, await CardAsync(tenant), 1, Monday);
 
         var opened = await OpenAsync(OwnerOf(other), id);
         var decided = await DecideAsync(OwnerOf(other), id, FreezeListMatchDecision.Confirmed);
@@ -228,9 +234,9 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ADecision_IsRecordedWithTheOwnersName_AndCannotBeChanged()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var owner = OwnerOf(shop);
-        var id = await MatchAsync(shop, await CardAsync(shop), 1, Monday);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var owner = OwnerOf(tenant);
+        var id = await MatchAsync(tenant, await CardAsync(tenant), 1, Monday);
 
         var decided = await DecideAsync(owner, id, FreezeListMatchDecision.FalsePositive, "Doğum yılı farklı");
         var again = await DecideAsync(owner, id, FreezeListMatchDecision.Confirmed);
@@ -248,9 +254,9 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TwoOwnersDecidingAtOnce_TheLaterIsRefused_AndTheFirstDecisionStands()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var owner = OwnerOf(shop);
-        var id = await MatchAsync(shop, await CardAsync(shop), 1, Monday);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var owner = OwnerOf(tenant);
+        var id = await MatchAsync(tenant, await CardAsync(tenant), 1, Monday);
 
         // The second owner's session read the review while it was still waiting.
         await using var late = fixture.CreateContext(owner);
@@ -274,11 +280,11 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AConfirmedMatch_ListsTheDuties()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var card = await CardAsync(shop, openBalance: 500m);
-        var id = await MatchAsync(shop, card, 1, Monday, FreezeListMatchDecision.Confirmed);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var card = await CardAsync(tenant, openBalance: 500m);
+        var id = await MatchAsync(tenant, card, 1, Monday, FreezeListMatchDecision.Confirmed);
 
-        var duties = (await OpenAsync(OwnerOf(shop), id)).Value.Duties;
+        var duties = (await OpenAsync(OwnerOf(tenant), id)).Value.Duties;
 
         Assert.NotNull(duties);
         Assert.False(duties.ReportImmediately);
@@ -289,10 +295,10 @@ public class ReviewTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AConfirmedUnSecurityCouncilMatch_IsReportedImmediately()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var card = await CardAsync(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var card = await CardAsync(tenant);
         var id = await MatchAsync(
-            shop,
+            tenant,
             card,
             1,
             Monday,
@@ -300,7 +306,7 @@ public class ReviewTests(SqlServerFixture fixture)
             FreezeListSection.UnSecurityCouncil
         );
 
-        var duties = (await OpenAsync(OwnerOf(shop), id)).Value.Duties;
+        var duties = (await OpenAsync(OwnerOf(tenant), id)).Value.Duties;
 
         Assert.NotNull(duties);
         Assert.True(duties.ReportImmediately);

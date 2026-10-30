@@ -10,7 +10,7 @@ import {
 const t = (key: string) => `«${key}»`;
 
 describe('ikas labels', () => {
-  it('names a known parcel state in the reader’s language, coloured by what it asks of the shop', () => {
+  it('names a known parcel state in the reader’s language, coloured by what it asks of the tenant', () => {
     expect(packageStatusTag('UNFULFILLED', t)).toEqual({
       label: '«marketplace.ikas.packageStatus.UNFULFILLED»',
       severity: 'warn',

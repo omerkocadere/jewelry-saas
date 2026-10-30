@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.OrderTracking.Orders.DeleteCall;
 
 /// <summary>
 /// "Aramayı sil": a call logged by mistake is taken out, with the step of the timeline that repeated its note. Only by the
-/// one who logged it or the shop's owner; there is no edit — delete it and log it again. The order's call-back day stays
+/// one who logged it or the tenant's owner; there is no edit — delete it and log it again. The order's call-back day stays
 /// as it is.
 /// </summary>
 public sealed record DeleteTrackedOrderCallCommand(int OrderId, int CallId) : ICommand, ITenantScoped;

@@ -3,11 +3,11 @@ using System.Diagnostics.CodeAnalysis;
 namespace KuyumSmart.Application.Common.Interfaces.Security;
 
 /// <summary>
-/// Encrypts a secret a shop hands us before it is stored, and opens it again when it is needed.
+/// Encrypts a secret a tenant hands us before it is stored, and opens it again when it is needed.
 /// </summary>
 /// <remarks>
 /// <paramref name="purpose"/> binds a value to where it lives (<c>marketplace-connection:{tenantId}:{channel}</c>):
-/// the same ciphertext copied into another row, another shop's, will not open there.
+/// the same ciphertext copied into another row, another tenant's, will not open there.
 /// </remarks>
 public interface ISecretProtector
 {

@@ -66,7 +66,7 @@ describe('ProductSaleOutcome', () => {
 
   it('prints a silver piece in has gümüş and never as gold', async () => {
     // The register is the card's metal, exactly as the server reads it — no rate crosses between the
-    // two, so a silver seal printed as has altın would be a figure the shop never held.
+    // two, so a silver seal printed as has altın would be a figure the tenant never held.
     const text = await render({ metalType: 'Silver', purity: '925', soldFineValue: 41.8 });
 
     // "has gümüş", where the gold case above prints "has" and carries no "gümüş" at all — the two

@@ -9,8 +9,8 @@ public sealed record ComplianceReviewPayload(int MatchId) : NotificationPayload;
 /// <summary>What the bell shows when MASAK could not be reached: since when the list is not confirmed.</summary>
 public sealed record ComplianceListUnavailablePayload(DateTimeOffset? LastConfirmedAt) : NotificationPayload;
 
-/// <summary>Tells the owners of the shop the screening runs for what MASAK needs of them.</summary>
-/// <remarks>That shop is the caller's scope: see <see cref="TenantOwnerNotifier"/>.</remarks>
+/// <summary>Tells the owners of the tenant the screening runs for what MASAK needs of them.</summary>
+/// <remarks>That tenant is the caller's scope: see <see cref="TenantOwnerNotifier"/>.</remarks>
 public sealed class ComplianceNotifier(IApplicationDbContext context, TenantOwnerNotifier owners)
 {
     public Task ReviewRequestedAsync(int matchId, CancellationToken cancellationToken) =>

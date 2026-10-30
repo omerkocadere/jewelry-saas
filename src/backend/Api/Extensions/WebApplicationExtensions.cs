@@ -25,7 +25,7 @@ public static class WebApplicationExtensions
             var group = app.MapGroup(routePrefix).WithTags(groupName);
 
             // Every group belongs to a plan module — the counter (Core) unless it says otherwise — and refuses a
-            // shop whose plan lacks it. Added to the group, so it reaches every endpoint and sub-group Map builds.
+            // tenant whose plan lacks it. Added to the group, so it reaches every endpoint and sub-group Map builds.
             var module = EndpointGroupModules.Of(type);
             if (module != TenantModules.None)
                 group.AddEndpointFilter(new ModuleGateEndpointFilter(module));

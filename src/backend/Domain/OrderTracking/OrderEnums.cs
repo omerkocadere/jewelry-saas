@@ -56,7 +56,7 @@ public enum OrderPaymentStatus
 }
 
 /// <summary>
-/// Another name or phone typed on a WhatsApp order whose customer has other orders: the shop says which it is.
+/// Another name or phone typed on a WhatsApp order whose customer has other orders: the tenant says which it is.
 /// </summary>
 public enum CustomerChange
 {
@@ -85,7 +85,7 @@ public enum OrderSearchScope
     /// </summary>
     Phone = 3,
 
-    /// <summary>The shop's order number, the web shop's, and the parcel's tracking number.</summary>
+    /// <summary>The tenant's order number, the web shop's, and the parcel's tracking number.</summary>
     Number = 4,
 }
 
@@ -97,7 +97,7 @@ public enum OrderDate
 
     /// <summary>
     /// The day the order came into the panel: typed, or brought in by the sync. Apart from <see cref="Ordered"/> for an
-    /// order typed late, and for one imported from the shop's old sheet.
+    /// order typed late, and for one imported from the tenant's old sheet.
     /// </summary>
     Added = 1,
 
@@ -146,31 +146,32 @@ public enum TrackedOrderEventKind
     ChannelUpdated = 7,
 
     /// <summary>
-    /// The shop marked a piece "Güncellendi" — the detail names the piece. No longer written (the mark is the order's,
-    /// <see cref="OrderMarkedUpdated"/>); kept because the history rows already written read it.
+    /// The tenant marked a piece "Güncellendi" — the detail names the piece. No longer written (the mark is the
+    /// order's, <see cref="OrderMarkedUpdated"/>); kept because the history rows already written read it.
     /// </summary>
     PieceMarkedUpdated = 8,
 
-    /// <summary>"Güncellendi" switched on for the order — by the shop, or by its first edit of a web order.</summary>
+    /// <summary>"Güncellendi" switched on for the order — by the tenant, or by its first edit of a web order.</summary>
     OrderMarkedUpdated = 9,
 
     /// <summary>"Güncellendi" switched off: the order is no longer marked.</summary>
     OrderUnmarkedUpdated = 10,
 
-    /// <summary>"Bu mükerrer değil": the shop said the order is no duplicate, and it is no longer offered as one.</summary>
+    /// <summary>"Bu mükerrer değil": the tenant said the order is no duplicate, and it is no longer offered as one.</summary>
     DuplicateDismissed = 11,
 
     /// <summary>"Mükerrer uyarısını geri getir": the dismissal taken back, the order offered as a duplicate again.</summary>
     DuplicateRestored = 12,
 
-    /// <summary>"Tekrar aramayı kaldır": the shop gave up the call-back; the calls already logged stay.</summary>
+    /// <summary>"Tekrar aramayı kaldır": the tenant gave up the call-back; the calls already logged stay.</summary>
     CallBackCancelled = 13,
 
-    /// <summary>The shop set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>.</summary>
+    /// <summary>The tenant set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>.</summary>
     CallBackSet = 14,
 
     /// <summary>"Siparişi geri aç": a cancel taken back — the order stands where its parcel, or the web shop, says.</summary>
     Reopened = 15,
+
     /// <summary>
     /// "Aramayı sil": a call logged by mistake was taken out — who and when, never what it said: the call's own step, which
     /// repeated its note, goes with it.
@@ -178,7 +179,7 @@ public enum TrackedOrderEventKind
     CallDeleted = 16,
 }
 
-/// <summary>What becomes of the order's call-back once the shop has called the customer.</summary>
+/// <summary>What becomes of the order's call-back once the tenant has called the customer.</summary>
 public enum CallBackChoice
 {
     /// <summary>"Aradım, iş bitti": the call-back is closed.</summary>

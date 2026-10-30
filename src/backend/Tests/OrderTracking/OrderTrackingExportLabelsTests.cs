@@ -5,7 +5,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// Every value the order sheet prints by name has a word in every language. The localizer answers a missing key with
-/// the key itself, so a value added without one prints "Export.OrderTracking.Kind.Repair" into the shop's Excel — as
+/// the key itself, so a value added without one prints "Export.OrderTracking.Kind.Repair" into the tenant's Excel — as
 /// the repair kind did.
 /// </summary>
 public class OrderTrackingExportLabelsTests

@@ -22,7 +22,7 @@ namespace KuyumSmart.Tests.Invoicing;
 public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     /// <summary>
-    /// A shop that exists: the fişler's stores hang off a real tenant row, and which id the first one got depends on what ran
+    /// A tenant that exists: the fişler's stores hang off a real tenant row, and which id the first one got depends on what ran
     /// before — a tenant added and rolled back by another class still moved the counter.
     /// </summary>
     private int _tenant;
@@ -136,7 +136,9 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
         var fis = _fis;
         var refused = await Assert.ThrowsAsync<SqlException>(() =>
-            db.Database.ExecuteSqlAsync($"UPDATE Invoices SET SaleDocumentId = {fis} WHERE ExternalOrderId = 'table-o-1'")
+            db.Database.ExecuteSqlAsync(
+                $"UPDATE Invoices SET SaleDocumentId = {fis} WHERE ExternalOrderId = 'table-o-1'"
+            )
         );
 
         Assert.Contains(InvoiceConfiguration.OneSourceConstraint, refused.Message);
@@ -163,7 +165,9 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
         var fis = _fis;
-        var refused = await Assert.ThrowsAsync<SqlException>(() => db.SaleDocuments.Where(d => d.Id == fis).ExecuteDeleteAsync());
+        var refused = await Assert.ThrowsAsync<SqlException>(() =>
+            db.SaleDocuments.Where(d => d.Id == fis).ExecuteDeleteAsync()
+        );
 
         Assert.Contains(InvoiceConfiguration.SaleDocumentForeignKey, refused.Message);
     }

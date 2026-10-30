@@ -278,7 +278,7 @@ internal sealed partial class CreateProductCommandHandler(
     /// </summary>
     /// <remarks>
     /// <para><b>One transaction for both.</b> A piece removed with its weight still out of the drawer
-    /// is grams the shop holds and nothing accounts for; a weight put back under a piece that stays
+    /// is grams the tenant holds and nothing accounts for; a weight put back under a piece that stays
     /// is the same grams counted twice. Either half alone is worse than neither.</para>
     ///
     /// <para><b>Retried on a concurrency conflict</b>, because the other writer is whoever happened to

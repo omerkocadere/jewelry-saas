@@ -46,8 +46,9 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         // A WhatsApp order's customer: a record with orders is never deleted from under them.
         builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
 
-        // A piece carries its order's shop, and the key to the order is the pair: the database refuses a piece under
-        // another shop's number, or under none — the sync saves with no shop session, so nothing else would stop it.
+        // A piece carries its order's tenant, and the key to the order is the pair: the database refuses a piece under
+        // another tenant's number, or under none — the sync saves with no tenant session, so nothing else would stop
+        // it.
         builder.HasAlternateKey(o => new { o.TenantId, o.Id });
         builder
             .HasMany(o => o.Lines)
@@ -58,7 +59,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.HasMany(o => o.Calls).WithOne().HasForeignKey(c => c.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
 
-        // The shop's own number, once.
+        // The tenant's own number, once.
         builder.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
 
         // A web order is brought in once: the sync of two servers, or a turn overlapping the last, cannot add it twice.
@@ -67,7 +68,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .IsUnique()
             .HasFilter("[ExternalOrderId] IS NOT NULL");
 
-        // The list: a shop's orders newest first — the default view, every status — and a status's own, newest first.
+        // The list: a tenant's orders newest first — the default view, every status — and a status's own, newest first.
         builder.HasIndex(o => new { o.TenantId, o.OrderedAt });
         builder.HasIndex(o => new
         {

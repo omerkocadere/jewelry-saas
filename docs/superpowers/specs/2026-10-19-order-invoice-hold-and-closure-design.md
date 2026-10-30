@@ -19,8 +19,8 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 
 - **A.** A button **"Şimdilik kesme"** that takes an order from "Kesilemeyenler" without an invoice, truthfully, and lets
   it be invoiced later with the ordinary "Faturayı kes".
-- **B.** Notice, within one automatic-run turn (5 min), every order of the shop that ikas has cancelled or refunded —
-  also for shops whose automatic invoicing is off, and also after the server was down for hours.
+- **B.** Notice, within one automatic-run turn (5 min), every order of the tenant that ikas has cancelled or refunded —
+  also for tenants whose automatic invoicing is off, and also after the server was down for hours.
 - **C.** Warn the owner, once, when an order whose invoice exists at PayFlex is cancelled or refunded: a notification and
   a new tab **"İptal / İade"** on the ikas orders screen, each row cleared by **"Hallettim"**.
 - **D.** An order in "Kesilemeyenler" (or held by "Şimdilik kesme") that ikas cancels or refunds in full leaves the list
@@ -59,7 +59,7 @@ An online order's invoice is a legal document, and today two gaps leave the owne
   in the order drawer, the invoice tag on the ikas order list, the Faturalar list and its status filter). English
   "Not invoicing for now", German "Vorerst nicht abrechnen" (builder may polish wording).
 - **Offered only** on an order invoice whose status is `Failed` or `Unissuable` (i.e. in "Kesilemeyenler"), to the
-  shop owner (`TenantAdmin`) — the same audience and place as "Başka yerde kestim" (`ikas-order-invoice.html`, the
+  owner (`TenantAdmin`) — the same audience and place as "Başka yerde kestim" (`ikas-order-invoice.html`, the
   `extraActions` slot of `app-invoice-state`).
 - **Pressing it** asks a short confirm (title like "#4346 şimdilik faturalanmasın mı?", message: it leaves Kesilemeyenler,
   automatic invoicing will not try it, and it can be invoiced any time with "Faturayı kes"). On accept: status →
@@ -95,28 +95,28 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 
 ### B — Noticing cancellations and refunds
 
-- **Where:** inside the existing per-shop turn (`InvoiceAutoIssueRun.RunAsync`, run by `InvoiceAutoIssueJob.RunShopAsync`
-  under the shop lock, every 5 minutes). No new Hangfire job.
-- **Which shops:** the dispatcher (`ShopsAsync`) adds a third group: shops that have invoicing settings, an ikas
+- **Where:** inside the existing per-tenant turn (`InvoiceAutoIssueRun.RunAsync`, run by `InvoiceAutoIssueJob.RunTenantAsync`
+  under the tenant lock, every 5 minutes). No new Hangfire job.
+- **Which tenants:** the dispatcher (`TenantsAsync`) adds a third group: tenants that have invoicing settings, an ikas
   connection, and at least one **order** invoice row in their current mode whose status is not `InvoicedElsewhere`.
-  So a shop with automatic invoicing **off** is still checked.
+  So a tenant with automatic invoicing **off** is still checked.
 - **Order inside the turn:** settle unsettled invoices (as today) → **closure check** → automatic issuing (as today,
   only if switched on). The closure check runs whether or not automatic invoicing is on; it needs only the Marketplace
   module (`EffectiveModules()` contains `Marketplace`), the ikas credentials, and settings.
 - **What it asks ikas:** a new read "orders changed since T" **without** the payment filter (`listOrder` with only
   `updatedAt >= T`, paged like `ListPaidOrdersChangedSinceAsync`), returning the fields listed below (line items
   included). Kept apart from the paid-orders read (that one must stay paid-only for issuing).
-- **Watermark:** new column **`InvoicingSettings.ClosuresCheckedUntil`** (`DateTimeOffset?`), per shop, independent of
+- **Watermark:** new column **`InvoicingSettings.ClosuresCheckedUntil`** (`DateTimeOffset?`), per tenant, independent of
   `AutoIssueCheckedUntil` (which is reset when automatic invoicing is switched off). The read starts at
   `ClosuresCheckedUntil − Overlap` (the same overlap constant as the issuing read). The watermark advances to the
   moment the read **started**, and only after the whole check succeeded; any failure (ikas down, credentials revoked)
   leaves it where it was, logs, and does **not** halt automatic invoicing or notify. Thus hours of downtime are caught
   up on the next turn.
-- **First run** (watermark null): start from the `Created` of the shop's oldest order invoice row in the current mode
+- **First run** (watermark null): start from the `Created` of the tenant's oldest order invoice row in the current mode
   (minus overlap). One large paged read once; nothing older can matter because we hold no invoice older than that.
-- **Which orders matter:** only orders we hold an order-invoice row for that **stand in the shop's current mode** —
+- **Which orders matter:** only orders we hold an order-invoice row for that **stand in the tenant's current mode** —
   the codebase's own rule, `StandingIn` (`InvoiceQueries.cs`): the current mode's rows plus a live
-  `Pending`/`Sent`/`Issued` row from any mode, because that is the order's real legal invoice. A shop that went live
+  `Pending`/`Sent`/`Issued` row from any mode, because that is the order's real legal invoice. A tenant that went live
   and later moved back to test is still warned about its live invoices. The same rule picks the dispatcher's third group
   and the first run's starting row. Everything else in the read is ignored.
 - **Verified in the ikas development store `dev-kuyumsmart` on 2026-10-20** (API `cancelOrderLine` / `refundOrderLine` on
@@ -166,7 +166,7 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 - **A warned invoice PayFlex refuses afterwards** (`Sent` → `Failed`): no invoice exists any more, so the row leaves the
   tab without "Hallettim" — that is correct, not a lost warning. A fully closed order then reads as in part D; a partly
   closed one returns to "Kesilemeyenler" like any refusal.
-- **Notification:** a new `NotificationType` (e.g. `InvoicedOrderClosed`) to the shop's TenantAdmins through
+- **Notification:** a new `NotificationType` (e.g. `InvoicedOrderClosed`) to the tenant's TenantAdmins through
   `TenantOwnerNotifier`, written **once per (invoice, closure kind)**, opening the order's drawer. Text in the spirit
   of: "#4346'nın faturası kesilmişti; sipariş ikas'ta iade edildi. İptal ya da iade belgesi gerekebilir — muhasebecinle
   kontrol et." Partial kinds say "kısmen iade/iptal edildi".
@@ -198,14 +198,14 @@ An online order's invoice is a legal document, and today two gaps leave the owne
 ## Constraints
 
 - Tenant isolation: background code reads past the tenant filter (`IgnoreQueryFilters([QueryFilters.Tenant])`) and
-  names the shop in every query, as the run does today.
+  names the tenant in every query, as the run does today.
 - No legacy compatibility (fresh system): no shims for old rows or queued jobs; one migration for the new status
   usage, the three closure columns, `ClosuresCheckedUntil`, and the updated check constraint.
 - All six translation files (backend `AppTranslations.{tr,en,de}.json`, frontend `{tr-TR,en-US,de-DE}.json`); the API
   client regenerated with Orval.
 - Mobile-first: the tab, its rows and the drawer messages checked at 375×667.
-- ikas: one extra paged read per checked shop per turn; ikas limits are per shop app, so this does not compete across
-  shops. The automatic run's worker count (`AutoIssueWorkers = 4`) is unchanged by this work.
+- ikas: one extra paged read per checked tenant per turn; ikas limits are per tenant app, so this does not compete across
+  tenants. The automatic run's worker count (`AutoIssueWorkers = 4`) is unchanged by this work.
 
 ## Left to the builder
 

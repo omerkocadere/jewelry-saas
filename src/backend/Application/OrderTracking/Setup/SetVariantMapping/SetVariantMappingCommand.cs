@@ -5,14 +5,14 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 
 /// <summary>
-/// Files a web-shop variant type under another column. Every value the shop's orders hold under it moves there at once,
-/// and the web orders are read again — the sync rereads everything since the import date.
+/// Files a web-shop variant type under another column. Every value the tenant's orders hold under it moves there at
+/// once, and the web orders are read again — the sync rereads everything since the import date.
 /// </summary>
 public sealed record SetVariantMappingCommand(int Id, LineField Field) : ICommand, ITenantScoped;
 
 /// <remarks>
 /// <para><b>The stored values move with the mapping.</b> A piece's choice holds its column, so the size filter can find
-/// it by an index. The re-read refiles only the web orders ikas still owns: a web order the shop marked "Güncellendi"
+/// it by an index. The re-read refiles only the web orders ikas still owns: a web order the tenant marked "Güncellendi"
 /// keeps its pieces, and a typed order is never read again. Without the move, a type first met in no column and filed
 /// under Boy / ölçü later would leave those orders out of the size filter for good.</para>
 /// <para><b>Filed under the letters, a stored value goes to no column.</b> The letters are a piece's free text, not a
@@ -41,7 +41,7 @@ internal sealed class SetVariantMappingCommandHandler(
     {
         var tenantId = currentUser.TenantId!.Value;
         // The mapping and its values change together or not at all: a move without the mapping would file them under a
-        // column the shop never chose.
+        // column the tenant never chose.
         var filed = await context.ExecuteInTransactionAsync(ct => FileAsync(request, ct), cancellationToken);
         if (filed.IsFailure)
             return Result.Failure(filed.Error);

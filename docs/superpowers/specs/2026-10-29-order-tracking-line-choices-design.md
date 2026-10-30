@@ -1,6 +1,6 @@
 # Sipariş Takip — a piece's choices as rows, and the piece filters
 
-Date: 2026-10-29 · Branch: `feat/order-tracking` · Asked by the user (Ünal Bey's shop, Eli Star, tenant 6).
+Date: 2026-10-29 · Branch: `feat/order-tracking` · Asked by the user (Ünal Bey's tenant, Eli Star, tenant 6).
 
 ## Why
 
@@ -11,9 +11,9 @@ Today a piece holds its choices in six text columns (`Figure`, `ChainType`, `Siz
 - **A product with two options filed under one column joins them into one text.** "Çok Charmlı Eş Kolyesi" is sold
   with a "1. CHARM" and a "2. CHARM", both filed under Figür, so 13 web pieces hold `NAZAR, KALP` — a value no list
   offers, no filter finds, and the form cannot show.
-- **Nothing a filter starts from can be indexed per shop.** SQL Server here is 2022 (16.0, compatibility 160,
+- **Nothing a filter starts from can be indexed per tenant.** SQL Server here is 2022 (16.0, compatibility 160,
   Standard): a value inside a JSON array cannot be indexed (JSON indexes are SQL Server 2025), and
-  `TrackedOrderLines` has no `TenantId`, so any index on it holds every shop's pieces.
+  `TrackedOrderLines` has no `TenantId`, so any index on it holds every tenant's pieces.
 
 An earlier, uncommitted attempt on this branch moved the figures into a JSON column (`TrackedOrderLine.Figures`,
 migration `20261028201032_SplitLineFigures`, applied to KuyumSmartTest only, never to PROD). This design replaces it.
@@ -23,7 +23,7 @@ migration `20261028201032_SplitLineFigures`, applied to KuyumSmartTest only, nev
 1. Filter the order list by chain type, size and figure, each on the same piece as the list's other piece filters
    (kind, group, stock-or-drawing, product, stage).
 2. A piece holds any number of values for a column — two charms are two figures — and never a joined text.
-3. The filters stay fast as shops and pieces grow: the filter reads only the asked shop's matching rows once issue
+3. The filters stay fast as tenants and pieces grow: the filter reads only the asked tenant's matching rows once issue
    #261 (the tenant filter's `(@p = 1 OR TenantId = @t)` blocks index seeks) is fixed, and an index still serves it
    before that.
 4. No data is lost or silently hidden, and no value is stored that the screen and the server would not accept.
@@ -39,7 +39,7 @@ migration `20261028201032_SplitLineFigures`, applied to KuyumSmartTest only, nev
 
 ## Anti-goals — a failure even if it works
 
-- A piece's choices vanish from the screen because a row got the wrong shop number.
+- A piece's choices vanish from the screen because a row got the wrong tenant number.
 - The sync's re-read of an unchanged order writes rows, or publishes `order-changed`, as if it had changed.
 - The filter list shows two entries that look identical on screen (`BÜYÜK  KALP` and `BÜYÜK KALP`).
 - A migration that drops a column before every value in it has a row.
@@ -56,10 +56,10 @@ New entity, table `TrackedOrderLineChoices`, a child of `TrackedOrderLine` (casc
 | Column | Type | Meaning |
 |---|---|---|
 | `Id` | int, identity | |
-| `TenantId` | int | the shop — see 2 |
+| `TenantId` | int | the tenant — see 2 |
 | `TrackedOrderLineId` | int | the piece |
 | `Field` | `LineField` (int) | the panel column: Figure, ChainType, Size, Plating, StoneStyle, DesignTemplate, or Ignored for an ikas option no column takes |
-| `Option` | nvarchar(200), null | the ikas option it was picked under ("1. CHARM", "Zincir Uzunluğu"); null for a plating from the shop's own list and for a value no option of the product holds (an import) |
+| `Option` | nvarchar(200), null | the ikas option it was picked under ("1. CHARM", "Zincir Uzunluğu"); null for a plating from the tenant's own list and for a value no option of the product holds (an import) |
 | `Value` | nvarchar(200) | the value, whitespace-normalised (see 4) |
 | `Position` | int | the order on the piece: ikas's order for a web piece, the form's for a typed one |
 
@@ -76,13 +76,13 @@ Example, web order #47's necklace:
 
 **Why a table:** SQL Server 2022 indexes no value inside a JSON array; rows match a relational query's speed (Microsoft
 Learn, *Store JSON documents*). **Why one table for every column, not only figures:** the joined-text defect is a
-property of every single-text column the shop's mappings can feed twice; one shape removes it everywhere, and one
+property of every single-text column the tenant's mappings can feed twice; one shape removes it everywhere, and one
 index serves every present and future piece filter. `Field` is stored, not looked up through `VariantFieldMappings`,
-because a shop-list plating has no option and because the filter must seek on it. A stored `Field` must follow the
+because a tenant-list plating has no option and because the filter must seek on it. A stored `Field` must follow the
 owner's mapping, which the re-read alone does not do (a marked web order goes through `TakeOverMark`, which never
 touches its pieces, and a typed order is never re-read) — see 12.
 
-### 2. The shop number on the piece and the choice, enforced by the database
+### 2. The tenant number on the piece and the choice, enforced by the database
 
 - `TrackedOrderLines` gets `TenantId` (implements `ITenantEntity`).
 - Alternate keys: `TrackedOrders (TenantId, Id)` and `TrackedOrderLines (TenantId, Id)`.
@@ -92,8 +92,8 @@ touches its pieces, and a typed order is never re-read) — see 12.
 
 **Why:** Microsoft's multitenant guidance stores the tenant id in every table holding tenant-owned data; the choice
 table is the one the filter starts from, so it needs the id for its index. A denormalised id is only safe when it
-cannot drift: with the composite keys a row carrying another shop's number — or 0, which the sync would write if it
-forgot, since it runs with no shop session and `TenantEntityInterceptor` stamps nothing then — is refused by the
+cannot drift: with the composite keys a row carrying another tenant's number — or 0, which the sync would write if it
+forgot, since it runs with no tenant session and `TenantEntityInterceptor` stamps nothing then — is refused by the
 database instead of being hidden by the tenant filter. The piece needs the id because it is the middle link of that
 chain.
 
@@ -105,14 +105,14 @@ typed order each saved, their rows read back with `IgnoreQueryFilters`, every id
 ### 3. Indexes
 
 - `TrackedOrderLineChoices (Field, Value, TenantId) INCLUDE (TrackedOrderLineId)` — the filter's. With #261 open the
-  seek runs on `Field` and `Value` and the shop is checked inside the index; once #261 is fixed it seeks on all three.
+  seek runs on `Field` and `Value` and the tenant is checked inside the index; once #261 is fixed it seeks on all three.
 - `TrackedOrderLineChoices (TenantId, TrackedOrderLineId)` — the composite FK's, and loading a piece's choices.
 - `TrackedOrderLines`: the composite FK needs `(TenantId, TrackedOrderId)`. `IX_TrackedOrderLines_TrackedOrderId`
   (with `ProductName` included) serves the duplicate rule (`OrderDuplicates`); the builder either keeps it or folds it
   into the FK's index with the same include, choosing by the duplicate query's plan read before and after.
 
 The builder reads the actual plans (`SET STATISTICS IO, PROFILE`) for the chain/size/figure filter and the duplicate
-rule, on a throwaway Docker database filled to several shops and ~100k pieces, and records the logical reads.
+rule, on a throwaway Docker database filled to several tenants and ~100k pieces, and records the logical reads.
 
 ### 4. One spelling of a value
 
@@ -148,7 +148,7 @@ order therefore writes nothing and publishes no `order-changed` (`OrderChangeInt
 For each choice of a typed piece, unless the line already holds that exact choice:
 
 - `Option` must be one of the product's variant types filed under `Field`, and `Value` one of that type's values.
-- A plating on a product with no plating option has `Option` null and a `Value` from the shop's list.
+- A plating on a product with no plating option has `Option` null and a `Value` from the tenant's list.
 - A column the product has no option for takes no choice (`Validation.OrderTracking.Value.NotSold`) — the form draws
   no box there.
 - One value per option (`Validation.OrderTracking.Figure.OnePerOption`, reworded for any column).
@@ -176,7 +176,7 @@ deduplicated per 4.
 
 One list per option the product files under a column — two charms are two lists labelled by their option, any other
 column with two options likewise; a column with one option is one list labelled by the column. The plating keeps its
-shop-list fallback. The form holds and sends choices; `figuresFor` generalises to every column.
+tenant-list fallback. The form holds and sends choices; `figuresFor` generalises to every column.
 
 ### 11. The migration
 

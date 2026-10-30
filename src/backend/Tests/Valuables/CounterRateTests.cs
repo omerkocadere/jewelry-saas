@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// </summary>
 /// <remarks>
 /// No database, and that is the point: the handler is handed the market's reading and nothing that
-/// could reach the shop's own has fiyatı. That figure counts what the shop holds —
+/// could reach the tenant's own has fiyatı. That figure counts what the tenant holds —
 /// <see cref="ValuerTests"/> pins where it stops.
 /// </remarks>
 public class CounterRateTests

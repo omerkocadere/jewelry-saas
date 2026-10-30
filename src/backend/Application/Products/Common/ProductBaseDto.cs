@@ -155,7 +155,7 @@ public abstract class ProductBaseDto : ISellerUserName
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// What the piece cost the shop and what its label is set to fetch, in the has of its own metal.
+    /// What the piece cost the tenant and what its label is set to fetch, in the has of its own metal.
     /// </summary>
     /// <remarks>
     /// <para>Not persisted — computed at query time, like <see cref="Price"/>, and rate-free: the same
@@ -164,7 +164,7 @@ public abstract class ProductBaseDto : ISellerUserName
     ///
     /// <para><b><c>null</c> for a fixed-cost piece.</b> A watch has no has: its cost is money, in its own
     /// currency (<see cref="FixedCost"/>), and so is its profit. It used to be divided by the gold rate
-    /// into a has figure, and a silver piece's money cost the same way — gold the shop never owned, and
+    /// into a has figure, and a silver piece's money cost the same way — gold the tenant never owned, and
     /// the one conversion between registers the profit model rules out.</para>
     ///
     /// <para><b>Confidential:</b> derived from <c>Workmanship</c> and the margin, so it is nulled wherever
@@ -208,7 +208,7 @@ public abstract class ProductBaseDto : ISellerUserName
     public decimal? SoldPrice { get; set; }
 
     /// <summary>
-    /// The has this piece counted for when it left the shop, in the has of its own metal — sealed at
+    /// The has this piece counted for when it was sold, in the has of its own metal — sealed at
     /// that moment and never recomputed. <c>null</c> until it is sold, and for a sale nothing could
     /// value.
     /// </summary>

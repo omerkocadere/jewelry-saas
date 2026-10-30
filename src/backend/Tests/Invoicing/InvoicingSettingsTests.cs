@@ -6,13 +6,13 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// The shop's invoicing settings. The rule that matters most: changing where invoices go switches the automatic run
+/// The tenant's invoicing settings. The rule that matters most: changing where invoices go switches the automatic run
 /// off — or a move from the demo to live invoicing would invoice every order since the run was switched on, again.
 /// </summary>
 public class InvoicingSettingsTests
 {
     [Fact]
-    public void ANewShop_InvoicesInTheDemo_AndCannotIssueUntilTheRuleAndSellerAreSet()
+    public void ANewTenant_InvoicesInTheDemo_AndCannotIssueUntilTheRuleAndSellerAreSet()
     {
         var settings = new InvoicingSettings();
 
@@ -30,7 +30,7 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void ANewShop_NamesItsOnlineOrdersAfterTheDefault_AndAnOrderCannotBeInvoicedWithoutAName()
+    public void ANewTenant_NamesItsOnlineOrdersAfterTheDefault_AndAnOrderCannotBeInvoicedWithoutAName()
     {
         var settings = Settings();
         Assert.Equal("Kişiselleştirilebilir takı", new InvoicingSettings().OnlineItemName);
@@ -159,7 +159,7 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void AnAccountForAnotherEnvironment_SendsTheShopBackToTheDemo()
+    public void AnAccountForAnotherEnvironment_SendsTheTenantBackToTheDemo()
     {
         var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
@@ -173,7 +173,7 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void ForgettingTheAccount_SendsTheShopBackToTheDemo()
+    public void ForgettingTheAccount_SendsTheTenantBackToTheDemo()
     {
         var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
@@ -272,9 +272,9 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void ALiveShop_CannotIssue_OnAServerThatDoesNotIssueLiveInvoices()
+    public void ALiveTenant_CannotIssue_OnAServerThatDoesNotIssueLiveInvoices()
     {
-        // The test database is restored from production: a shop's live mode arrives with it, and the screen must not
+        // The test database is restored from production: a tenant's live mode arrives with it, and the screen must not
         // offer what the server will refuse.
         var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Live), "protected", Now);
@@ -290,9 +290,9 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void TheScreenIsTold_WhichSalesTheShopCanInvoice()
+    public void TheScreenIsTold_WhichSalesTheTenantCanInvoice()
     {
-        // A counter-only shop in the demo: its seller is all it has set, and all a fiş's invoice needs.
+        // A counter-only tenant in the demo: its seller is all it has set, and all a fiş's invoice needs.
         var counterOnly = new InvoicingSettings();
         counterOnly.UpdateRule(
             null,
@@ -450,13 +450,13 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void AShopThatNeverSavedAnySettings_HasNoRunToBeStopped() =>
+    public void ATenantThatNeverSavedAnySettings_HasNoRunToBeStopped() =>
         Assert.False(
             InvoicingSettingsDto.From(null, liveAllowed: false, passwordOpens: true, Now.AddYears(1)).AutoIssueStalled
         );
 
     [Fact]
-    public void ThePasswordsPurpose_NamesTheShop() =>
+    public void ThePasswordsPurpose_NamesTheTenant() =>
         Assert.NotEqual(InvoicingSettings.SecretPurpose(1), InvoicingSettings.SecretPurpose(2));
 
     [Fact]
@@ -465,7 +465,7 @@ public class InvoicingSettingsTests
         var settings = new InvoicingSettings();
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.SaleDocument).Error);
 
-        // A shop that only sells over the counter ships nothing and has no site.
+        // A tenant that only sells over the counter ships nothing and has no site.
         settings.UpdateRule(
             null,
             TaxSchemes.DefaultOnlineItemName,
@@ -510,7 +510,7 @@ public class InvoicingSettingsTests
     }
 
     [Fact]
-    public void AShopWithoutACounterPrefix_HasNoneToNumberACounterInvoiceFrom()
+    public void ATenantWithoutACounterPrefix_HasNoneToNumberACounterInvoiceFrom()
     {
         var account = Account() with { CounterEArchivePrefix = null };
 

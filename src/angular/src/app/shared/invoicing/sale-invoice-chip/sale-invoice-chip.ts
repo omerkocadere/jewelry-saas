@@ -75,7 +75,7 @@ export class SaleInvoiceChip {
     const tag = invoiceTag(badge, this.t);
     if (tag) return { ...tag, icon: 'pi-file', opens: issues };
 
-    // No invoice yet. Named by the shop's mode, so a demo invoice is known for one before it is cut.
+    // No invoice yet. Named by the tenant's mode, so a demo invoice is known for one before it is cut.
     return {
       label: this.t(`invoicing.issue.action.${badge.mode}`),
       severity: 'secondary',

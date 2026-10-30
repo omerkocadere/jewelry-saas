@@ -36,18 +36,18 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
                 return Result.Failure(SubscriptionPlanErrors.NameAlreadyExists(trimmed));
         }
 
-        // Taking a module away closes its screens for every shop on the plan at once; adding one is harmless.
-        // Counted across shops, as the fan-out below reads them: the platform stands in no shop, and through the
-        // filter both would find none, letting the module go and leaving every shop's cached status stale.
+        // Taking a module away closes its screens for every tenant on the plan at once; adding one is harmless.
+        // Counted across tenants, as the fan-out below reads them: the platform stands in no tenant, and through the
+        // filter both would find none, letting the module go and leaving every tenant's cached status stale.
         var modules = request.EnabledModules.Combine();
         var removed = plan.EnabledModules & ~modules;
         if (removed != TenantModules.None)
         {
-            var shopsOnPlan = await dbContext
-                .Subscriptions.AcrossShops()
+            var tenantsOnPlan = await dbContext
+                .Subscriptions.AcrossTenants()
                 .CountAsync(s => s.PlanId == plan.Id, cancellationToken);
-            if (shopsOnPlan > 0)
-                return Result.Failure(SubscriptionPlanErrors.ModuleInUse(shopsOnPlan));
+            if (tenantsOnPlan > 0)
+                return Result.Failure(SubscriptionPlanErrors.ModuleInUse(tenantsOnPlan));
         }
 
         plan.Update(trimmed, modules, request.DefaultProductLimit);
@@ -59,7 +59,7 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
         // own record already re-notifies its one tenant (see UpdateSubscriptionCommand); a plan edit fans out to
         // ALL tenants on it, or module changes wouldn't take effect until the cache's midnight TTL fallback.
         var affectedTenantIds = await dbContext
-            .Subscriptions.AcrossShops()
+            .Subscriptions.AcrossTenants()
             .Where(s => s.PlanId == plan.Id)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);

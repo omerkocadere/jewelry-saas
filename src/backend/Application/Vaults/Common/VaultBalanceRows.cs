@@ -24,14 +24,14 @@ internal static class VaultBalanceRows
     /// so a valuable the drawer has never held cannot arrive in the gap either.</para>
     ///
     /// <para><b><c>FORCESEEK</c>, on the unique valuable index, is what keeps that to one drawer.</b>
-    /// While the table is small — a young shop, or every shop on a young server — the optimizer
+    /// While the table is small — a young tenant, or every tenant on a young server — the optimizer
     /// prefers to scan it, and a scan under <c>HOLDLOCK</c> range-locks every row it passes: every other
-    /// drawer, in every shop, would wait for this close. Forced to seek
+    /// drawer, in every tenant, would wait for this close. Forced to seek
     /// <c>IX_VaultBalances_VaultId_Kind_Currency_Purity_GoldCoinId</c> on <c>VaultId</c> — the index
     /// <c>VaultBalanceConfiguration</c> declares through <c>HasUniqueValuablePerParent</c>, and the only
     /// one that leads with the drawer — it locks this drawer's keys and the range around them. Named
     /// rather than left to the optimizer, because the tenant filter composed on top offers the
-    /// <c>TenantId</c> index too, and a seek there would hold the whole shop. Renaming or dropping that
+    /// <c>TenantId</c> index too, and a seek there would hold the whole tenant. Renaming or dropping that
     /// index fails this query outright (error 8622 or an unknown-index error) rather than letting it
     /// quietly lock more.</para>
     ///

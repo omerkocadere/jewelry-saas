@@ -9,7 +9,7 @@ public sealed class TrackedOrderLineChoiceConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("TrackedOrderLineChoices");
 
-        // The web shop's option name, matched exactly as the shop's mappings hold it (VariantFieldMapping).
+        // The web shop's option name, matched exactly as the tenant's mappings hold it (VariantFieldMapping).
         builder
             .Property(c => c.Option)
             .HasMaxLength(TrackedOrderLine.AttributeMaxLength)
@@ -17,7 +17,7 @@ public sealed class TrackedOrderLineChoiceConfiguration : IEntityTypeConfigurati
         // The database's own collation: a filter for "KALP" finds "Kalp".
         builder.Property(c => c.Value).HasMaxLength(TrackedOrderLine.AttributeMaxLength).IsRequired();
 
-        // The list's chain, size and figure filters start here: a seek on the column and the value, the shop checked
+        // The list's chain, size and figure filters start here: a seek on the column and the value, the tenant checked
         // inside the index, and the piece read from it with no key lookup.
         builder
             .HasIndex(c => new

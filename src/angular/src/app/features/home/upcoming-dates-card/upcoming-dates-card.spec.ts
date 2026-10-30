@@ -37,12 +37,12 @@ async function render(role: string) {
 }
 
 describe('UpcomingDatesCard', () => {
-  it("asks for the shop's upcoming dates for a shop's own people", async () => {
+  it("asks for the tenant's upcoming dates for a tenant's own people", async () => {
     expect(await render(AppRoles.StoreStaff)).toHaveBeenCalledOnce();
   });
 
   /** The endpoint is AnyTenantRolePolicy: asked by a SuperAdmin, it was a 403 toast on every home visit. */
-  it('asks nothing for a SuperAdmin, who has no shop', async () => {
+  it('asks nothing for a SuperAdmin, who has no tenant', async () => {
     expect(await render(AppRoles.SuperAdmin)).not.toHaveBeenCalled();
   });
 });

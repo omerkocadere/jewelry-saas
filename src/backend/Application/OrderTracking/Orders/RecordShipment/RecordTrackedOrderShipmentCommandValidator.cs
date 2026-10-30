@@ -25,14 +25,14 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .MaximumLength(TrackedOrder.TrackingNumberMaxLength)
             .WithName(localizer["PropertyName.TrackingNumber"]);
 
-        // Each day becomes the shop's midnight, which the calendar's edges cannot hold. Whatever happened to the parcel
-        // happened between the day the order was placed and today; a day may stay empty — a parcel delivered on a day
-        // nobody wrote down it left — but never out of that order.
+        // Each day becomes the tenant's midnight, which the calendar's edges cannot hold. Whatever happened to the
+        // parcel happened between the day the order was placed and today; a day may stay empty — a parcel delivered on
+        // a day nobody wrote down it left — but never out of that order.
         void ADayOfTheParcel(Expression<Func<RecordTrackedOrderShipmentCommand, DateOnly?>> day, string name) =>
             RuleFor(day)
                 .Cascade(CascadeMode.Stop)
                 .InsideTheCalendar(localizer)
-                .Must(on => !(on > timeProvider.GetShopToday()))
+                .Must(on => !(on > timeProvider.GetTenantToday()))
                 .WithMessage(localizer["Validation.OrderTracking.Day.InFuture"])
                 .Must((_, on, validation) => !(OrderDayOf(validation) is { } placed && on < placed))
                 .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
@@ -59,7 +59,7 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .When(x => x.ReturnedOn is not null);
     }
 
-    /// <summary>The shop's day the order was placed on, read before the rules; none for an order not found — the handler answers it.</summary>
+    /// <summary>The tenant's day the order was placed on, read before the rules; none for an order not found — the handler answers it.</summary>
     private static DateOnly? OrderDayOf(ValidationContext<RecordTrackedOrderShipmentCommand> context) =>
         context.RootContextData.TryGetValue(OrderDayKey, out var day) ? (DateOnly)day : null;
 
@@ -75,7 +75,7 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .Select(o => (DateTimeOffset?)o.OrderedAt)
             .FirstOrDefaultAsync(cancellation);
         if (orderedAt is { } placed)
-            context.RootContextData[OrderDayKey] = placed.ShopDay();
+            context.RootContextData[OrderDayKey] = placed.TenantDay();
         return await base.ValidateAsync(context, cancellation);
     }
 }

@@ -7,8 +7,8 @@
 refunds, warn once about issued invoices of such orders (tab "İptal / İade" + bell + "Hallettim"), and drop fully closed
 orders from "Kesilemeyenler".
 
-**Architecture:** A new invoice status `Deferred` and four closure columns on `Invoice`; a per-shop watermark
-`ClosuresCheckedUntil` on `InvoicingSettings`. The existing per-shop automatic-invoicing turn
+**Architecture:** A new invoice status `Deferred` and four closure columns on `Invoice`; a per-tenant watermark
+`ClosuresCheckedUntil` on `InvoicingSettings`. The existing per-tenant automatic-invoicing turn
 (`InvoiceAutoIssueRun.RunAsync`) gains a closure step (`OrderClosureCheck`) that reads "orders changed since" from ikas
 with line items, classifies them with pure rules, records closures and sends warnings. The UI adds a button, a tab, a
 bell case and filter changes.
@@ -28,11 +28,11 @@ from it.
   `REFUND_REQUEST_ACCEPTED`, `RETURN_*`) close nothing. Payment status is never used for closure (ikas shows `OVER_PAID`
   after a refund).
 - Watermark read starts at `ClosuresCheckedUntil − InvoiceAutoIssueRun.Overlap` (5 min); advances to the read's start
-  time only after the whole closure step succeeded; first run starts at the shop's oldest standing order invoice's
+  time only after the whole closure step succeeded; first run starts at the tenant's oldest standing order invoice's
   `Created − Overlap`.
 - Closure step failures (ikas down, credentials) log only: never halt automatic invoicing, never notify, never advance.
 - Warn only — never issue, cancel or reverse anything. Warn once per (invoice, closure kind).
-- "Stands in the shop's mode" always means `InvoiceQueries.StandingIn(mode)` (current mode + live Pending/Sent/Issued).
+- "Stands in the tenant's mode" always means `InvoiceQueries.StandingIn(mode)` (current mode + live Pending/Sent/Issued).
 - Every new endpoint: `TenantAdminPolicy`; ikas order routes stay in `MarketplaceIkas`, lists in `MarketplaceInvoicing`
   (module `Marketplace`).
 - Six translation files for every new key; Orval regenerated (never hand-edit `core/api/`); 375×667 check.
@@ -237,11 +237,11 @@ from it.
   and no `orderPaymentStatus`; a two-page answer is concatenated; line statuses are mapped.
 - [ ] **Step 5: Implement the client method, document, variables and mapper**; **Run** both filters — Expected: PASS.
 
-### Task 6: The closure step in the shop turn, and the warning
+### Task 6: The closure step in the tenant's turn, and the warning
 
 **Files:**
 - Create: `src/backend/Application/Marketplace/Invoicing/Closures/OrderClosureCheck.cs`
-- Modify: `src/backend/Application/Marketplace/Invoicing/AutoIssue/InvoiceAutoIssueRun.cs` (`ShopsAsync`, `RunAsync`)
+- Modify: `src/backend/Application/Marketplace/Invoicing/AutoIssue/InvoiceAutoIssueRun.cs` (`TenantsAsync`, `RunAsync`)
 - Modify: `src/backend/Application/Marketplace/Invoicing/AutoIssue/InvoicingNotifier.cs`
 - Modify: `src/backend/Domain/Notifications/NotificationType.cs` (append), `src/backend/Application/Notifications/Common/NotificationPayload.cs`
 - Modify: DI registration next to `InvoiceAutoIssueRun`
@@ -258,13 +258,13 @@ from it.
   - `sealed class OrderClosureCheck(IApplicationDbContext context, IIkasClient ikas, IkasCredentialsReader credentials,
     InvoicingNotifier notifier, TimeProvider time, ILogger<OrderClosureCheck> logger)` with
     `Task RunAsync(int tenantId, InvoicingSettings settings, CancellationToken ct)`:
-    1. rows = order invoices of the shop standing in `settings.Mode`, status ≠ `InvoicedElsewhere`; none → return.
+    1. rows = order invoices of the tenant standing in `settings.Mode`, status ≠ `InvoicedElsewhere`; none → return.
     2. `since = (settings.ClosuresCheckedUntil ?? oldest rows.Created) − Overlap`; `startedAt = now`.
     3. read changed orders; failure → `LogWarning`, return (no advance, no halt).
     4. for each changed order with a row: `OrderClosureRules.Of` → non-null → `row.RecordClosure(kind, now)`.
-    5. save; then for every row of the shop with `NeedsClosureWarning`: `notifier.OrderClosedAsync`, `MarkClosureNotified`.
+    5. save; then for every row of the tenant with `NeedsClosureWarning`: `notifier.OrderClosedAsync`, `MarkClosureNotified`.
     6. `settings.AdvanceClosureCheck(startedAt)`; save.
-  - `ShopsAsync` adds shops with settings + a `MarketplaceConnections` row + a standing order invoice not
+  - `TenantsAsync` adds tenants with settings + a `MarketplaceConnections` row + a standing order invoice not
     `InvoicedElsewhere`.
   - `RunAsync` order: settings → `SettleAsync` (as today; its early return still ends the turn) → if Marketplace module
     (`subscriptions.GetStatusAsync(...).EffectiveModules()`) → `closures.RunAsync` → the existing automatic part.
@@ -279,7 +279,7 @@ from it.
     `ClosuresCheckedUntil` unchanged, `AutoIssueHalt == null`; next turn's `since` equals the first one's.
   - `AfterHoursDown_TheNextTurnAsksFromWhereItStopped` — set `ClosuresCheckedUntil = Now − 5h`; turn → FakeIkas saw
     `since == Now − 5h − 5min`; afterwards `ClosuresCheckedUntil == turn start`.
-  - `InvoicedElsewhere_IsNeverWarned` and `AShopWithAutomaticInvoicingOff_IsStillChecked` (dispatcher lists it).
+  - `InvoicedElsewhere_IsNeverWarned` and `ATenantWithAutomaticInvoicingOff_IsStillChecked` (dispatcher lists it).
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement** `OrderClosureCheck`, the run changes, notifier, enum, payload mapping; extend
   `NotificationPayloadTests` with the new type (it fails until mapped).
@@ -301,7 +301,7 @@ from it.
   - `record ClosedOrderInvoiceDto(int Id, string OrderId, string OrderNumber, InvoiceStatus Status, string?
     InvoiceNumber, OrderClosure Closure, DateTimeOffset NoticedAt, decimal Total)`
   - `record GetClosedOrderInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<ClosedOrderInvoiceDto>>,
-    ITenantScoped` with `OrderClosure? Closure`, `DateOnly? From`, `DateOnly? To` (shop day, like `GetInvoicesQuery`),
+    ITenantScoped` with `OrderClosure? Closure`, `DateOnly? From`, `DateOnly? To` (tenant day, like `GetInvoicesQuery`),
     `string? Search` (order-number prefix) — rows standing in the mode with `InClosureTab` semantics, newest
     `ChannelClosedAt` first, then `Id`; filters via `.WhereIf`.
     Endpoint `GET /api/marketplace/invoicing/closed` → `GetClosedOrderInvoices`.

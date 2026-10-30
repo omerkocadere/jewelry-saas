@@ -87,7 +87,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
                 LineCount = g.Count(),
                 Amount = g.Sum(x => x.Tender.LineAmount),
                 Charged = g.Sum(x => x.Tender.ChargedAmount),
-                // What the bank actually deposited. Short of Amount by exactly what the shop absorbed
+                // What the bank actually deposited. Short of Amount by exactly what the tenant absorbed
                 // on a store-borne card, which is the only place that cost is visible on a total.
                 Net = g.Sum(x => x.Tender.NetAmount),
             })

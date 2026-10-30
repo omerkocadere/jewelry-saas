@@ -45,7 +45,7 @@ import { CustomerDialog } from './customer-dialog';
 import { injectDeleteCustomer } from './delete-customer';
 
 /**
- * The shop's WhatsApp customers — Ünal Bey's "WhatsApp müşterileri": one row per customer record (the phone and the
+ * The tenant's WhatsApp customers — Ünal Bey's "WhatsApp müşterileri": one row per customer record (the phone and the
  * name), how many times they bought, how many orders came back, and when they last ordered. A tap opens the order list
  * on their orders; each row's actions edit the customer, start an order for them, or delete a record opened by mistake.
  */
@@ -176,7 +176,7 @@ export class CustomerList {
   private readonly setup = inject(OrderTrackingLookups).setup;
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   protected readonly noteChoices = computed(() => this.setup()?.choices);
-  /** How many days apart "Mükerrerler" looks — the shop's own number, named in its "?". */
+  /** How many days apart "Mükerrerler" looks — the tenant's own number, named in its "?". */
   protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
 
   protected readonly openCustomerId = signal<number | null>(null);

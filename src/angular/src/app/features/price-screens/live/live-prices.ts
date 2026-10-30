@@ -24,14 +24,14 @@ import { TV_DATE_OPTIONS } from '../turkey-time';
 import { TvBoard } from '../tv-board';
 
 /**
- * `/live-prices` — the shop's buy and sell prices for its own people, live, with no TV and no pairing.
+ * `/live-prices` — the tenant's buy and sell prices for its own people, live, with no TV and no pairing.
  *
- * <p><b>The TV's board, in the app.</b> The same prices as every TV of the shop, over the same kind of
+ * <p><b>The TV's board, in the app.</b> The same prices as every TV of the tenant, over the same kind of
  * line ({@link BoardLine}), and by the same rule: when the line goes quiet the figures come down, since a
- * price read off a stale page is one the shop may be held to. Every line the counter prices, because no
+ * price read off a stale page is one the tenant may be held to. Every line the counter prices, because no
  * screen chose for it.</p>
  *
- * <p><b>Full screen is the TV board.</b> For the computer behind a shop's TV, or a monitor turned to the
+ * <p><b>Full screen is the TV board.</b> For the computer behind a tenant's TV, or a monitor turned to the
  * window: the page's own element goes full screen and draws the very board a paired TV draws, keeping the
  * screen awake while it does. Offered only where the browser can — an iPhone cannot put a page element
  * full screen.</p>
@@ -54,7 +54,7 @@ export class LivePrices {
     // The page shows its own states — loading, silent, refused — so no toast repeats them on each retry.
     read: () => this.api.getLivePrices(suppressErrors()),
     streamPath: '/api/PriceScreens/live/stream',
-    // 403 is an account with no shop, which no retry changes. A 401 never gets here: the app's
+    // 403 is an account with no tenant, which no retry changes. A 401 never gets here: the app's
     // interceptor signs the person out, and leaving the page ends the line.
     afterRefusal: (status) => (status === HttpStatusCode.Forbidden ? 'stop' : 'backoff'),
   });

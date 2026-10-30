@@ -142,7 +142,7 @@
   </div>
 </ng-template>
 
-<!-- Shared: scrollable product content. The shop's name is not a banner across the top — it reads
+<!-- Shared: scrollable product content. The tenant's name is not a banner across the top — it reads
      as an eyebrow above the product name (see #productInfo), where a brand belongs. -->
 <ng-template #mainContent>
   <!-- min-h-0 prevents flex children from overflowing their parent.
@@ -434,14 +434,14 @@
 <!-- The right-hand column's content. A template rather than inline, so the two-column shell above
      stays readable and the loading branch sits beside it instead of a screen away. -->
 <ng-template #productInfo let-p>
-  <!-- Shop name + product name header.
+  <!-- Tenant name + product name header.
        Name and description are the only unbounded things in this column — everything else is a
        fixed set of rows — so they are what push the price off a short screen. Clamped from lg up,
        where the column has a fixed frame; below lg the page scrolls and the full text is worth
        showing. -->
   @if (p.tenantName || p.productName || p.description) {
     <div>
-      <!-- The shop's own name, as the eyebrow over the piece it is selling — the same place a brand
+      <!-- The tenant's own name, as the eyebrow over the piece it is selling — the same place a brand
            sits above a product title everywhere else. `truncate` because a tenant name is free text
            and this column is half a phone wide. -->
       @if (p.tenantName) {

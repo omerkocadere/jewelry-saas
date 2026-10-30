@@ -5,7 +5,7 @@ import { ButtonDirective } from 'primeng/button';
 
 /**
  * The switch for the order panel's "cıng", beside the bell. The ring is the site's — it sounds on whatever page is
- * open, for a user of a shop with the order panel — so its switch is in the topbar, where every page has one, and
+ * open, for a user of a tenant with the order panel — so its switch is in the topbar, where every page has one, and
  * not only on the order list. Drawn for such a session alone; for any other it is nothing.
  *
  * <p>Injecting {@link OrderArrivals} here is also what starts the service: the shell is the one thing that is always

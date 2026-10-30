@@ -33,7 +33,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     /// <summary>Long enough that the next screening asks MASAK again.</summary>
     private static readonly TimeSpan PastTheFreshWindow = new FreezeListOptions().FreshFor + TimeSpan.FromMinutes(1);
     private readonly FreezeListIndexCache _cache = new();
-    private int _shop;
+    private int _tenant;
     private int _owner;
 
     private sealed class SilentBus : INotificationEventBus
@@ -60,8 +60,8 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await using (var db = fixture.CreateContext())
             await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
 
-        _shop = await ShopSeed.ShopAsync(fixture);
-        _owner = await ShopSeed.UserAsync(fixture, _shop, Roles.TenantAdmin);
+        _tenant = await TenantSeed.TenantAsync(fixture);
+        _owner = await TenantSeed.UserAsync(fixture, _tenant, Roles.TenantAdmin);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -79,15 +79,15 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             Options.Create(new FreezeListOptions())
         );
 
-    /// <summary>A screening as every caller makes it: in the scope of the shop whose card it is.</summary>
+    /// <summary>A screening as every caller makes it: in the scope of the tenant whose card it is.</summary>
     private async Task<bool> ScreenAsync(
         int counterpartyId,
         ScreeningTrigger trigger = ScreeningTrigger.SaleCompletion,
         int? tenantId = null
     )
     {
-        var shop = tenantId ?? _shop;
-        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        var tenant = tenantId ?? _tenant;
+        await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
         return await Screener(db).ScreenAsync(counterpartyId, trigger, CancellationToken.None);
     }
 
@@ -96,7 +96,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext();
         var card = new Counterparty
         {
-            TenantId = tenantId ?? _shop,
+            TenantId = tenantId ?? _tenant,
             FullName = name,
             Type = CounterpartyType.Individual,
             NationalId = nationalId,
@@ -109,7 +109,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     private async Task<List<FreezeListMatch>> MatchesAsync(int? tenantId = null)
     {
         await using var db = fixture.CreateContext();
-        var tenant = tenantId ?? _shop;
+        var tenant = tenantId ?? _tenant;
         return await db
             .FreezeListMatches.IgnoreQueryFilters()
             .Where(m => m.TenantId == tenant)
@@ -120,7 +120,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     private async Task<List<FreezeListScreening>> ScreeningsAsync(int? tenantId = null)
     {
         await using var db = fixture.CreateContext();
-        var tenant = tenantId ?? _shop;
+        var tenant = tenantId ?? _tenant;
         return await db
             .FreezeListScreenings.IgnoreQueryFilters()
             .Where(s => s.TenantId == tenant)
@@ -128,7 +128,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             .ToListAsync();
     }
 
-    /// <summary>The owner's notifications, each checked to carry the shop: one stamped otherwise never reaches the bell.</summary>
+    /// <summary>The owner's notifications, each checked to carry the tenant: one stamped otherwise never reaches the bell.</summary>
     private async Task<List<Notification>> OwnersNotificationsAsync()
     {
         await using var db = fixture.CreateContext();
@@ -137,7 +137,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             .Where(n => n.RecipientUserId == _owner)
             .OrderBy(n => n.Id)
             .ToListAsync();
-        Assert.All(rows, row => Assert.Equal(_shop, row.TenantId));
+        Assert.All(rows, row => Assert.Equal(_tenant, row.TenantId));
         return rows;
     }
 
@@ -157,14 +157,14 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AShopWithMasakOff_IsNeitherScreenedNorHeld_EvenForAnOpenReview()
+    public async Task ATenantWithMasakOff_IsNeitherScreenedNorHeld_EvenForAnOpenReview()
     {
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
         Assert.True(await ScreenAsync(ahmet));
 
         await using (var db = fixture.CreateContext())
         {
-            db.TenantSettings.Add(new TenantSettings { TenantId = _shop, ComplianceEnabled = false });
+            db.TenantSettings.Add(new TenantSettings { TenantId = _tenant, ComplianceEnabled = false });
             await db.SaveChangesAsync();
         }
 
@@ -182,7 +182,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.False(held);
         var screening = Assert.Single(await ScreeningsAsync());
-        Assert.Equal(_shop, screening.TenantId);
+        Assert.Equal(_tenant, screening.TenantId);
         Assert.Equal(ScreeningTrigger.SaleCompletion, screening.Trigger);
         Assert.False(screening.Held);
         await using var db = fixture.CreateContext();
@@ -206,7 +206,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         var told = Assert.Single(await OwnersNotificationsAsync());
         Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
         Assert.Equal(match.Id, told.ReferenceId);
-        Assert.Equal(_shop, told.TenantId);
+        Assert.Equal(_tenant, told.TenantId);
     }
 
     [RequiresDockerFact]
@@ -468,18 +468,18 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsCardWithTheSameNumber_IsItsOwnReview()
+    public async Task AnotherTenantsCardWithTheSameNumber_IsItsOwnReview()
     {
-        var otherShop = await ShopSeed.ShopAsync(fixture);
+        var otherTenant = await TenantSeed.TenantAsync(fixture);
         var mine = await CardAsync("Ahmet Örnek", ListedNationalId);
-        var theirs = await CardAsync("Ahmet Örnek", ListedNationalId, otherShop);
+        var theirs = await CardAsync("Ahmet Örnek", ListedNationalId, otherTenant);
         await ScreenAsync(mine);
         await DecideAsync((await MatchesAsync()).Single().Id, FreezeListMatchDecision.FalsePositive, "başka kişi");
 
-        var held = await ScreenAsync(theirs, tenantId: otherShop);
+        var held = await ScreenAsync(theirs, tenantId: otherTenant);
 
         Assert.True(held);
-        var theirMatch = Assert.Single(await MatchesAsync(otherShop));
+        var theirMatch = Assert.Single(await MatchesAsync(otherTenant));
         Assert.Equal(FreezeListMatchStatus.Pending, theirMatch.Status);
         Assert.Equal(FreezeListMatchStatus.FalsePositive, Assert.Single(await MatchesAsync()).Status);
     }
@@ -502,7 +502,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.All(screenings, s => Assert.True(s.ListWasStale));
         var told = Assert.Single(await OwnersNotificationsAsync());
         Assert.Equal(NotificationType.ComplianceListUnavailable, told.Type);
-        Assert.Equal(_shop, told.TenantId);
+        Assert.Equal(_tenant, told.TenantId);
     }
 
     [RequiresDockerFact]
@@ -528,9 +528,10 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Empty(await MatchesAsync());
     }
 
-    /// <summary>A card is screened in its shop's scope; asked outside one, there is no shop to screen it for.</summary>
+    /// <summary>A card is screened in its tenant's scope; asked outside one, there is no tenant to screen it
+    /// for.</summary>
     [RequiresDockerFact]
-    public async Task AScreeningOutsideAShopsScope_IsRefused()
+    public async Task AScreeningOutsideATenantsScope_IsRefused()
     {
         var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
         await using var platform = fixture.CreateContext(DataScope.Platform);

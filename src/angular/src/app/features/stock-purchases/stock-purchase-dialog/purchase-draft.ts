@@ -42,7 +42,7 @@ export interface PurchaseDraft {
  * usually one of each, and the weight and the rate are what change from line to line.
  *
  * <p>The very first line has no hallmark at all. A default would be right most days and wrong
- * invisibly — 14 ayar booked as 22 is 331 milyem of has a gram the shop does not owe — so the first
+ * invisibly — 14 ayar booked as 22 is 331 milyem of has a gram the tenant does not owe — so the first
  * one is picked, and only then carried down.</p>
  *
  * <p><b>Built field by field, never spread from `previous`.</b> Signal Forms writes a tracking

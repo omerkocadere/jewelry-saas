@@ -4,7 +4,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// Two owners, never crossing: the web shop rewrites what it owns and keeps the shop's own decisions; the shop edits only
+/// Two owners, never crossing: the web shop rewrites what it owns and keeps the tenant's own decisions; the tenant edits only
 /// what it owns on a web order.
 /// </summary>
 public class TrackedOrderTests
@@ -76,7 +76,7 @@ public class TrackedOrderTests
         return order;
     }
 
-    /// <summary>A web order the shop has marked "Güncellendi" — the panel's from then on.</summary>
+    /// <summary>A web order the tenant has marked "Güncellendi" — the panel's from then on.</summary>
     private static TrackedOrder Marked()
     {
         var order = Imported();
@@ -110,7 +110,7 @@ public class TrackedOrderTests
         );
 
     /// <summary>
-    /// The web shop's same version, filed anew by the shop (a variant type moved to another column): the piece takes the
+    /// The web shop's same version, filed anew by the tenant (a variant type moved to another column): the piece takes the
     /// new filing, and the history says nothing the web shop did not do.
     /// </summary>
     [Fact]
@@ -242,7 +242,7 @@ public class TrackedOrderTests
         Assert.DoesNotContain("Gül sk. 3", step.Detail);
     }
 
-    /// <summary>A typed order, as the shop entered it from a chat.</summary>
+    /// <summary>A typed order, as the tenant entered it from a chat.</summary>
     private static TrackedOrder Typed()
     {
         var order = TrackedOrder
@@ -264,9 +264,9 @@ public class TrackedOrderTests
         return order;
     }
 
-    /// <summary>What the shop edits is recorded the way the web shop's changes are: by what it touched.</summary>
+    /// <summary>What the tenant edits is recorded the way the web shop's changes are: by what it touched.</summary>
     [Fact]
-    public void TheShopsEditOfTheTerms_NamesWhatItTouched()
+    public void TheTenantsEditOfTheTerms_NamesWhatItTouched()
     {
         var order = Imported();
 
@@ -491,7 +491,9 @@ public class TrackedOrderTests
         order.RecordCall("Açmadı", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
         var steps = order.Events.Count;
 
-        Assert.True(order.RecordCall("Tekrar denedim, yine açmadı", CallBackChoice.Keep, null, Now.AddHours(1)).IsSuccess);
+        Assert.True(
+            order.RecordCall("Tekrar denedim, yine açmadı", CallBackChoice.Keep, null, Now.AddHours(1)).IsSuccess
+        );
 
         Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
         Assert.Equal(steps + 1, order.Events.Count);
@@ -536,13 +538,13 @@ public class TrackedOrderTests
 
         Assert.Empty(order.Calls);
         Assert.Equal(steps, order.Events.Count);
-        // "Aradım, iş bitti" needs nothing said: that the shop called is the row.
+        // "Aradım, iş bitti" needs nothing said: that the tenant called is the row.
         Assert.True(order.RecordCall(null, CallBackChoice.Done, null, Now).IsSuccess);
         Assert.Single(order.Calls);
     }
 
     /// <summary>
-    /// The shop can give up a call-back without logging a call: the day goes, the step says so, and the calls already
+    /// The tenant can give up a call-back without logging a call: the day goes, the step says so, and the calls already
     /// logged stay — they are what was said.
     /// </summary>
     [Fact]
@@ -669,9 +671,9 @@ public class TrackedOrderTests
         Assert.Equal("Count", order.Events.Last().Detail);
     }
 
-    /// <summary>The web shop's change never takes away what the shop decided: the stage, the punta mark, urgency, its note.</summary>
+    /// <summary>The web shop's change never takes away what the tenant decided: the stage, the punta mark, urgency, its note.</summary>
     [Fact]
-    public void TheWebShopsChange_KeepsTheShopsDecisions()
+    public void TheWebShopsChange_KeepsTheTenantsDecisions()
     {
         var order = Imported();
         var line = Assert.Single(order.Lines);
@@ -708,8 +710,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// A web order edited in the form: what the shop typed is kept, the total as the shop gave it — a web order's is
-    /// the web shop's figure, never its pieces summed — and the change marks it, the switch notwithstanding.
+    /// A web order edited in the form: what the tenant typed is kept, the total as the tenant gave it — a web order's
+    /// is the web shop's figure, never its pieces summed — and the change marks it, the switch notwithstanding.
     /// </summary>
     [Fact]
     public void AWebOrderEditedInTheForm_IsMarked_AndTakesTheTotalAsGiven()
@@ -831,7 +833,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// ikas no longer rewrites a marked web order — the address the shop typed stays — but a parcel field the panel left
+    /// ikas no longer rewrites a marked web order — the address the tenant typed stays — but a parcel field the panel left
     /// empty is filled; one the panel holds is never replaced.
     /// </summary>
     [Fact]
@@ -872,7 +874,7 @@ public class TrackedOrderTests
 
         Assert.Equal("Aras", typedParcel.Carrier);
         Assert.Equal("123", typedParcel.TrackingNumber);
-        Assert.Null(typedParcel.TrackingLink); // ikas's link follows ikas's parcel, not the one the shop typed
+        Assert.Null(typedParcel.TrackingLink); // ikas's link follows ikas's parcel, not the one the tenant typed
         Assert.Equal(Now, typedParcel.ShippedAt);
     }
 
@@ -894,8 +896,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// Whether the money came is the shop's own record, which the sync never writes: setting it marks no web order. The
-    /// payment method is the web shop's, and changing it does.
+    /// Whether the money came is the tenant's own record, which the sync never writes: setting it marks no web order.
+    /// The payment method is the web shop's, and changing it does.
     /// </summary>
     [Fact]
     public void APaymentStatus_MarksNoWebOrder_AndAPaymentMethodDoes()
@@ -912,7 +914,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// ikas's facts about the order the shop never edits — its number in the web shop, the customer's order count — stay
+    /// ikas's facts about the order the tenant never edits — its number in the web shop, the customer's order count — stay
     /// current on a marked order.
     /// </summary>
     [Fact]
@@ -959,8 +961,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// A status ikas reports with no day behind it is a floor for the shop's parcel edits: a carrier set right keeps a
-    /// dateless "Delivered", and a later day still moves the order on.
+    /// A status ikas reports with no day behind it is a floor for the tenant's parcel edits: a carrier set right keeps
+    /// a dateless "Delivered", and a later day still moves the order on.
     /// </summary>
     [Fact]
     public void AParcelChangedOnADatelessIkasStatus_KeepsThatStatus()
@@ -996,7 +998,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// The shop's terms — urgency, ship-after day, its notes — saved in the form mark nothing, as in the drawer: the sync
+    /// The tenant's terms — urgency, ship-after day, its notes — saved in the form mark nothing, as in the drawer: the sync
     /// never touches them. The edit is still a step, and the save reads the switch as on any save that changes nothing the
     /// web shop owns: the form opens on the order's own mark, so the mark held stays, and one turned off is cleared.
     /// </summary>
@@ -1145,7 +1147,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// ikas catching up with the panel's cancel — the shop cancelled it there too — is what ends a conflict that was only
+    /// ikas catching up with the panel's cancel — the tenant cancelled it there too — is what ends a conflict that was only
     /// a cancel still to be made: the sync turn writes ikas's status, and the flag goes with no step of its own.
     /// </summary>
     [Fact]
@@ -1405,7 +1407,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// "Güncellendi" is the order's, a switch the shop turns on and off: set once — the first moment stays — and cleared
+    /// "Güncellendi" is the order's, a switch the tenant turns on and off: set once — the first moment stays — and cleared
     /// when the switch goes off, each change a step of its own.
     /// </summary>
     [Fact]
@@ -1447,7 +1449,7 @@ public class TrackedOrderTests
         Assert.Equal(steps + 1, order.Events.Count);
     }
 
-    /// <summary>The mark is on a web order too — "Güncellendi" is how the shop takes one over.</summary>
+    /// <summary>The mark is on a web order too — "Güncellendi" is how the tenant takes one over.</summary>
     [Fact]
     public void AWebOrder_CanBeMarked()
     {

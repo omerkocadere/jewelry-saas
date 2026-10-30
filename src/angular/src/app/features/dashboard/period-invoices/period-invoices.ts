@@ -11,7 +11,7 @@ import { Tag } from 'primeng/tag';
 import { PulsePeriod } from '../sales-calendar';
 
 /**
- * What the shop invoiced in the selected period: how many, and what they came to.
+ * What the tenant invoiced in the selected period: how many, and what they came to.
  *
  * **Two figures and nothing else.** "Bugün kaç fatura kesildi, kaç liralık" is a question with a
  * two-number answer, and the fiş list is where a single invoice is opened.
@@ -19,7 +19,7 @@ import { PulsePeriod } from '../sales-calendar';
  * **Nought is printed, not hidden.** A day with no invoice reads "0 adet · 0,00 ₺" — the answer —
  * rather than a card that is missing on some days and there on others.
  *
- * **A demo's invoices say that they are a demo's.** The count includes whatever the shop's mode
+ * **A demo's invoices say that they are a demo's.** The count includes whatever the tenant's mode
  * issues, and three demo invoices are not three invoices at the tax office; the tag is what stops the
  * figure being read as one.
  *
@@ -92,7 +92,7 @@ export class PeriodInvoices {
     return issued
       ? {
           count: formatNumber(issued.issuedCount, this.locale, '1.0-0'),
-          // Lira, whatever currency the shop prices in: nothing else is invoiced.
+          // Lira, whatever currency the tenant prices in: nothing else is invoiced.
           total: formatMoney(issued.issuedTotal, this.locale, 'TRY'),
         }
       : null;
@@ -101,7 +101,7 @@ export class PeriodInvoices {
   /**
    * Named only outside live invoicing, where the figure would otherwise be read as real invoices —
    * in the words and the colour every invoice screen marks a demo or a test with
-   * ({@link invoicingModeTag}), so the same shop is not "Demo" in amber on a fiş and in grey here.
+   * ({@link invoicingModeTag}), so the same tenant is not "Demo" in amber on a fiş and in grey here.
    */
   protected readonly modeTag = computed(() => invoicingModeTag(this.pulse()?.mode, this.t));
 }

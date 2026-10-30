@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A `/order-tracking/reports` page for the shop owner — "now" tiles, a period summary with comparisons, and ~20 charts and tables built from the stored orders.
+**Goal:** A `/order-tracking/reports` page for the owner — "now" tiles, a period summary with comparisons, and ~20 charts and tables built from the stored orders.
 
-**Architecture:** One read endpoint returns one DTO. The handler loads a narrow projection of the tenant's orders and hands it to a pure, static builder (`OrderTrackingReportBuilder.Build`) that owns every definition in the spec, so each definition is unit-tested without a database. The window is resolved on the server from a period choice in shop days; the Angular page only picks the period and maps DTO parts to `ChartCard` configs through pure functions.
+**Architecture:** One read endpoint returns one DTO. The handler loads a narrow projection of the tenant's orders and hands it to a pure, static builder (`OrderTrackingReportBuilder.Build`) that owns every definition in the spec, so each definition is unit-tested without a database. The window is resolved on the server from a period choice in tenant days; the Angular page only picks the period and maps DTO parts to `ChartCard` configs through pure functions.
 
 **Tech Stack:** .NET 10, EF Core, MediatR, FluentValidation, xUnit (SQL tests need Docker) · Angular 22 (standalone, zoneless, signals, `rxResource`), PrimeNG 22, Tailwind v4, ApexCharts 8.4 through `shared/ui/chart-card`, Orval.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- All days are **shop days**: `DateTimeOffset.AtShop()` and `TimeProvider.GetShopToday()`; weeks start Monday.
+- All days are **tenant days**: `DateTimeOffset.AtTenant()` and `TimeProvider.GetTenantToday()`; weeks start Monday.
 - **Sale order** = `Kind == NewSale`. **Sipariş** counts sale orders placed in the window, excluding Cancelled.
 - **Ciro** = sum of `Total` of every order (any kind) placed in the window that is neither Cancelled nor Returned.
 - **Kargoya çıkış süresi** = `TrackedOrderReadModel.DelayDays` of an order with `ShippedAt`; window membership by `ShippedAt`.
@@ -26,8 +26,8 @@
 
 ## Review Focus
 
-1. **An order placed between 21:00 and 24:00 UTC** belongs to the next shop day and the next shop hour (UTC+3). Pinned in Task 1 (days) and Task 3 (hours).
-2. **A shop with no orders at all.** `Build([])` returns zeros, empty lists and null records/P90 without throwing, and every card shows an empty sentence instead of a blank plot. Pinned in Task 1 and Task 7.
+1. **An order placed between 21:00 and 24:00 UTC** belongs to the next tenant day and the next tenant hour (UTC+3). Pinned in Task 1 (days) and Task 3 (hours).
+2. **A tenant with no orders at all.** `Build([])` returns zeros, empty lists and null records/P90 without throwing, and every card shows an empty sentence instead of a blank plot. Pinned in Task 1 and Task 7.
 3. **A window whose year-ago dates include 29 February.** `AddYears(-1)` maps 2028-02-29 to 2027-02-28, and the day series stays aligned. Pinned in Task 1.
 4. **Division by zero.** Ortalama sepet with no revenue orders, WhatsApp payı with zero orders, a delta against 0, and a rate on a payment method with no orders all read as "—" or no badge, never NaN or ∞. Pinned in Task 6.
 5. **A custom range From > To, or longer than 400 days**, is refused with a field-keyed 400. Pinned in Task 4.
@@ -46,7 +46,7 @@
 - Produces:
   ```csharp
   public enum ReportPeriod { Last7Days = 1, ThisWeek = 2, ThisMonth = 3, Last30Days = 4, Last3Months = 5, ThisYear = 6, Custom = 7 }
-  public sealed record ReportWindow(DateOnly From, DateOnly To)          // inclusive shop days
+  public sealed record ReportWindow(DateOnly From, DateOnly To)          // inclusive tenant days
   {
       public static ReportWindow Resolve(ReportPeriod period, DateOnly today, DateOnly? from, DateOnly? to);
       public ReportWindow Previous();   // same length, ending the day before From
@@ -90,14 +90,14 @@
   - `Previous_IsTheSameLength_EndingTheDayBefore` → 09-27..10-26 gives 08-28..09-26.
   - `YearAgo_MapsLeapDay_ToFebruary28` → 2028-02-29..2028-03-01 gives 2027-02-28..2027-03-01.
   - `Revenue_SkipsCancelledAndReturned_AndCountsAResendOnItsOwnDay` → a sale ₺1.000 returned, a resend ₺1.000 open, a sale ₺500 cancelled: `Revenue == 1000`, `RevenueOrders == 1`, `Orders == 1` (the returned sale), `Placed == 2`, `Cancelled == 1`, `Returned == 1`, `Resends == 1`.
-  - `AnOrderAt2130Utc_IsTheNextShopDay` → `OrderedAt` 2026-10-25T21:30Z lands in the `Days` row for 2026-10-26.
+  - `AnOrderAt2130Utc_IsTheNextTenantDay` → `OrderedAt` 2026-10-25T21:30Z lands in the `Days` row for 2026-10-26.
   - `Days_CoverEveryDayOfTheWindow_WithLastYearAligned` → a 3-day window gives 3 rows; an order exactly one year earlier fills `LastYearOrders` on the matching row.
   - `Payments_GroupByMethod_NullIncluded` → two CashOnDelivery orders (one cancelled) and one null: rows `(CashOnDelivery, Orders 1, Cancelled 1)` and `(null, Orders 1)`.
   - `Build_WithNoOrders_ReturnsZerosAndNoFirstDay` → `Current.Orders == 0`, `FirstOrderDay == null`, `Days.Count == window length`.
 - [ ] **Step 2: Run the tests and see them fail**
   Run: `dotnet test src/backend/Tests --artifacts-path src/backend/Tests/bin/alt --filter FullyQualifiedName~OrderTrackingReportBuilderTests`
   Expected: build errors (types not defined).
-- [ ] **Step 3: Implement** `ReportWindow`, `ReportPeriod`, the input records, these DTOs, and `OrderTrackingReportBuilder.Build` covering the figures for the three windows, `Days`, `Payments` and `FirstOrderDay`. Shop day of an instant = `DateOnly.FromDateTime(x.AtShop().DateTime)`.
+- [ ] **Step 3: Implement** `ReportWindow`, `ReportPeriod`, the input records, these DTOs, and `OrderTrackingReportBuilder.Build` covering the figures for the three windows, `Days`, `Payments` and `FirstOrderDay`. Tenant day of an instant = `DateOnly.FromDateTime(x.AtTenant().DateTime)`.
 - [ ] **Step 4: Run the tests and see them pass** (same command). Expected: all green.
 - [ ] **Step 5: Checkpoint** — no commit (the user commits).
 
@@ -126,7 +126,7 @@
   // OrderTrackingReportDto gains: ReportNowDto Now, ReportShippingDto Shipping
   ```
 
-Definitions: `Waiting` = orders with `Status == Open`, any kind. `OldestWaitingDays` = max `DelayDays` among them. `LongWaiting` = open orders with `DelayDays > NormalDays` (0 when NormalDays is null). `CallsDue` = open orders with `CallBackOn <= today`. `AwaitingPayments` / `AwaitingAmount` = WhatsApp orders, not Cancelled, `PaymentStatus == Awaiting`, with their count and the sum of their `Total`. `WaitingByDays` = open orders grouped by `DelayDays`, ascending. `Stages` = lines of open orders grouped by `StageId` (null = no stage), `Pieces` = sum of `Quantity`; `OldestDays` = `today − min(StageSetAt shop day)`, null for the no-stage row; ordered by `Name` under `StringComparer.Create(new CultureInfo("tr-TR"), false)` with the null row last; every stage in `input.Stages` appears, even with 0 pieces. `Distribution` and its median/P90 cover orders shipped in the window. `Weeks` covers every Monday-week of the whole history holding at least one shipped order.
+Definitions: `Waiting` = orders with `Status == Open`, any kind. `OldestWaitingDays` = max `DelayDays` among them. `LongWaiting` = open orders with `DelayDays > NormalDays` (0 when NormalDays is null). `CallsDue` = open orders with `CallBackOn <= today`. `AwaitingPayments` / `AwaitingAmount` = WhatsApp orders, not Cancelled, `PaymentStatus == Awaiting`, with their count and the sum of their `Total`. `WaitingByDays` = open orders grouped by `DelayDays`, ascending. `Stages` = lines of open orders grouped by `StageId` (null = no stage), `Pieces` = sum of `Quantity`; `OldestDays` = `today − min(StageSetAt tenant day)`, null for the no-stage row; ordered by `Name` under `StringComparer.Create(new CultureInfo("tr-TR"), false)` with the null row last; every stage in `input.Stages` appears, even with 0 pieces. `Distribution` and its median/P90 cover orders shipped in the window. `Weeks` covers every Monday-week of the whole history holding at least one shipped order.
 
 - [ ] **Step 1: Write the failing tests:**
   - `NormalDays_IsTheP90OfTheLast90Days` → 20 shipped orders with ship days 1..20 gives `NormalDays == 18` (ceil(0.9·20) − 1 = index 17).
@@ -167,10 +167,10 @@ Definitions: `Waiting` = orders with `Status == Open`, any kind. `OldestWaitingD
   //   IReadOnlyList<ReportCityDto> Cities, ReportCustomersDto Customers, ReportRecordsDto Records
   ```
 
-Definitions: `Hours` covers every order placed in the window, any kind or status, by shop clock; only non-zero cells are sent. `Calendar` covers the 364 days ending today, counting sale orders that are not cancelled; only days with orders are sent. Products, the shares and cities count the *Sipariş* orders of the window (sale, not cancelled); their revenue counts only the orders that make up Ciro. A product's `Kind`, `Fulfilment` and `Groups` come from `input.Catalog` by `CatalogProductId`. An uncatalogued line is keyed by `ProductName`, and its kind, groups and fulfilment are null. A product in two groups counts in both. `Fulfilment.Name` is `"Stock"`, `"Drawing"` or null, and the client translates it. `CancelledOrReturned` counts lines of sale orders placed in the window that are now Cancelled or Returned. Lists are ordered by pieces/orders descending, then name. `Customers.Top` holds the 10 keys with the most Sipariş orders; `Name` and `CustomerId` come from that key's latest order. New vs returning is `CustomerOrderCount == 1` vs `> 1`. Records cover all history: sale orders not cancelled for counts, the Ciro rule for revenue; null when there are no orders.
+Definitions: `Hours` covers every order placed in the window, any kind or status, by tenant clock; only non-zero cells are sent. `Calendar` covers the 364 days ending today, counting sale orders that are not cancelled; only days with orders are sent. Products, the shares and cities count the *Sipariş* orders of the window (sale, not cancelled); their revenue counts only the orders that make up Ciro. A product's `Kind`, `Fulfilment` and `Groups` come from `input.Catalog` by `CatalogProductId`. An uncatalogued line is keyed by `ProductName`, and its kind, groups and fulfilment are null. A product in two groups counts in both. `Fulfilment.Name` is `"Stock"`, `"Drawing"` or null, and the client translates it. `CancelledOrReturned` counts lines of sale orders placed in the window that are now Cancelled or Returned. Lists are ordered by pieces/orders descending, then name. `Customers.Top` holds the 10 keys with the most Sipariş orders; `Name` and `CustomerId` come from that key's latest order. New vs returning is `CustomerOrderCount == 1` vs `> 1`. Records cover all history: sale orders not cancelled for counts, the Ciro rule for revenue; null when there are no orders.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `Hours_UseTheShopClock` → an order at 2026-10-20T19:15Z (Tuesday) gives `(Web, 2, 22, 1)`.
+  - `Hours_UseTheTenantClock` → an order at 2026-10-20T19:15Z (Tuesday) gives `(Web, 2, 22, 1)`.
   - `AProductInTwoGroups_CountsInBoth`.
   - `AnUncataloguedLine_IsItsOwnProduct`.
   - `TopCustomers_AreTenAtMost_ByOrders`.
@@ -194,12 +194,12 @@ Definitions: `Hours` covers every order placed in the window, any kind or status
 - Consumes: Tasks 1–3.
 - Produces: `public sealed record GetOrderTrackingReportQuery(ReportPeriod Period, DateOnly? From = null, DateOnly? To = null) : IQuery<OrderTrackingReportDto>, ITenantScoped;` and `GET /api/order-tracking/reports?Period=&From=&To=` → `OrderTrackingReportDto`. The OpenAPI tag is `OrderTrackingReports`, so Orval writes `@core/api/order-tracking-reports/order-tracking-reports.service` with `getOrderTrackingReport`.
 
-The handler projects `context.TrackedOrders` (tenant query filter), its lines (`UnitPrice * Quantity` as `LineTotal`), the catalogue (kind name, fulfilment, group names), the stages and `OrderTrackingSettings.MerchantId` (as `TrackedOrderReadModel` reads it), with `AsNoTracking`. It calls `ReportWindow.Resolve(request.Period, timeProvider.GetShopToday(), request.From, request.To)` and then `OrderTrackingReportBuilder.Build`. The endpoint class mirrors `OrderTracking`: `RequiredModule => TenantModules.OrderTracking`, `RoutePrefix => "/api/order-tracking/reports"`, `AddEndpointFilter<NoStoreEndpointFilter>()`, `RequireAuthorization(SecurityExtensions.TenantAdminPolicy)`, `MapGet(GetOrderTrackingReport, string.Empty).Produces<OrderTrackingReportDto>(200).ProducesValidationProblem()`.
+The handler projects `context.TrackedOrders` (tenant query filter), its lines (`UnitPrice * Quantity` as `LineTotal`), the catalogue (kind name, fulfilment, group names), the stages and `OrderTrackingSettings.MerchantId` (as `TrackedOrderReadModel` reads it), with `AsNoTracking`. It calls `ReportWindow.Resolve(request.Period, timeProvider.GetTenantToday(), request.From, request.To)` and then `OrderTrackingReportBuilder.Build`. The endpoint class mirrors `OrderTracking`: `RequiredModule => TenantModules.OrderTracking`, `RoutePrefix => "/api/order-tracking/reports"`, `AddEndpointFilter<NoStoreEndpointFilter>()`, `RequireAuthorization(SecurityExtensions.TenantAdminPolicy)`, `MapGet(GetOrderTrackingReport, string.Empty).Produces<OrderTrackingReportDto>(200).ProducesValidationProblem()`.
 
 Validator: `Period` in enum. When `Period == Custom`: `From` and `To` required, `From <= To`, `To.DayNumber − From.DayNumber < 400`. When not Custom, both must be null.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `TheReport_ReadsOnlyTheCallersShop` → two shops with one order each; shop A's report has `Current.Orders == 1` and no trace of shop B's city.
+  - `TheReport_ReadsOnlyTheCallersTenant` → two tenants with one order each; tenant A's report has `Current.Orders == 1` and no trace of tenant B's city.
   - `TheReport_ProjectsLinesAndCatalogue` → a catalogued line with a kind and group gives a `Kinds` row with that name.
   - Validator facts, without Docker: `Custom_WithoutDates_IsRefused`, `Custom_FromAfterTo_IsRefused`, `Custom_400Days_IsRefused`, `Preset_WithDates_IsRefused`.
 - [ ] **Step 2: Run them and see them fail.**

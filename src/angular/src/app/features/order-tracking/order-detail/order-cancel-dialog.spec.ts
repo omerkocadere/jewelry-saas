@@ -35,11 +35,18 @@ function open() {
   const saved = vi.fn();
   fixture.componentInstance.saved.subscribe(saved);
   const seams = fixture.componentInstance as unknown as CancelSeams;
-  return { fixture, cancelTrackedOrder, success, saved, draft: seams.draft, form: seams.cancelForm };
+  return {
+    fixture,
+    cancelTrackedOrder,
+    success,
+    saved,
+    draft: seams.draft,
+    form: seams.cancelForm,
+  };
 }
 
 describe('OrderCancelDialog', () => {
-  // The reason is one of the shop's list, the note is free text beside it.
+  // The reason is one of the tenant's list, the note is free text beside it.
   it('sends the picked reason and the trimmed note, then closes and tells the drawer', async () => {
     const { fixture, cancelTrackedOrder, success, saved, draft, form } = open();
     draft.set({ reason: 'Ödeme gelmedi', note: '  Telefonda söyledi ' });
@@ -82,7 +89,7 @@ describe('OrderCancelDialog', () => {
     expect(fixture.componentInstance.visible()).toBe(true);
   });
 
-  it('holds the note to the server\'s column', () => {
+  it("holds the note to the server's column", () => {
     const { draft, form } = open();
 
     draft.set({ reason: 'Müşteri vazgeçti', note: 'a'.repeat(1000) });

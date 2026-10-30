@@ -9,7 +9,7 @@ namespace KuyumSmart.Domain.Vaults;
 /// <see cref="VaultMovement"/>, so a line finds its balance row by <see cref="ValuableRef"/> equality
 /// rather than by a string anyone has to keep parsing.</para>
 ///
-/// <para><b>No price.</b> Nothing was sold — the shop moved its own metal from one of its own drawers
+/// <para><b>No price.</b> Nothing was sold — the tenant moved its own metal from one of its own drawers
 /// to another, and no price was agreed to snapshot. What the line is worth today is the catalog applied
 /// to it, the same as every drawer balance, and a stored copy would be a second answer free to drift
 /// from the first.</para>

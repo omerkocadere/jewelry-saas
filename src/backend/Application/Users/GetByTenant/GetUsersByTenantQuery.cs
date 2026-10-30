@@ -47,7 +47,7 @@ public sealed class GetUsersByTenantQueryHandler(
             return Result.Failure<List<UserProfileDto>>(UserErrors.Forbidden);
         }
 
-        // The platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
+        // The platform reads the tenant it names across tenants, narrowed to that one; a tenant reads its own.
         var accounts = dbContext.Users.WithinScope();
         if (request.IncludeDeleted)
             accounts = accounts.WithDeleted();

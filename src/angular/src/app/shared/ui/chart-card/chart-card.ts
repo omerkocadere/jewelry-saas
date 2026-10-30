@@ -333,7 +333,7 @@ const HEATMAP_DARK = ['#27272a', '#1e3a8a', '#2563eb', '#3b82f6', '#93c5fd'];
  * removing a colour above and nothing else.
  *
  * Linear on the maximum rather than on quantiles: quantiles would guarantee every band is populated,
- * which is exactly the lie a calendar must not tell — a shop with one extraordinary day should see
+ * which is exactly the lie a calendar must not tell — a tenant with one extraordinary day should see
  * one dark cell and a field of pale ones, not a redistributed picture where its quietest quarter
  * looks busy. What the bands do fix is the *floor*: the palest band is a visible blue, so a day with
  * one sale is never mistaken for a day with none.
@@ -343,7 +343,7 @@ function heatmapRanges(series: HeatmapConfig['series'], stops: string[]) {
   const bands = stops.length - 1;
   const step = max / bands;
 
-  // Nothing sold in this metric all year — a real state, not an empty chart: a shop that stocks
+  // Nothing sold in this metric all year — a real state, not an empty chart: a tenant that stocks
   // silver but has only ever sold gold keeps 'silver' in the metric selector, and every cell is
   // then zero. Dividing by that max makes every band `0 – 0`, which ApexCharts draws as one
   // inverted range (`from: 0.0001, to: 0`) and the legend prints four times over — four bands
@@ -944,7 +944,10 @@ export class ChartCard {
         ? {
             ...base,
             series: [{ name: cfg.title, data: cfg.data.map((d) => d.value) }],
-            plotOptions: { ...base.plotOptions, bar: { ...base.plotOptions?.bar, horizontal: true } },
+            plotOptions: {
+              ...base.plotOptions,
+              bar: { ...base.plotOptions?.bar, horizontal: true },
+            },
             // Sideways, the categories run down the y axis and the values along the x axis: the formatter
             // goes with the values, and the names keep their own text.
             xaxis: {
@@ -959,18 +962,18 @@ export class ChartCard {
             dataLabels: { formatter: (val) => (typeof val === 'number' ? this.format(val) : '') },
           }
         : {
-          ...base,
-          series: [{ name: cfg.title, data: cfg.data.map((d) => d.value) }],
-          xaxis: {
-            categories: cfg.data.map((d) => d.label),
-            axisBorder: axisLine,
-            axisTicks: axisLine,
-            ...thinTicks(cfg.data.length),
-          },
-          yaxis: { labels: { formatter: this.format } },
-          // `bar` prints the raw value on every column — it inherits the global `enabled: true`,
-          // unlike `line`, whose own defaults switch data labels off and ignore this.
-          dataLabels: { formatter: (val) => (typeof val === 'number' ? this.format(val) : '') },
-        };
+            ...base,
+            series: [{ name: cfg.title, data: cfg.data.map((d) => d.value) }],
+            xaxis: {
+              categories: cfg.data.map((d) => d.label),
+              axisBorder: axisLine,
+              axisTicks: axisLine,
+              ...thinTicks(cfg.data.length),
+            },
+            yaxis: { labels: { formatter: this.format } },
+            // `bar` prints the raw value on every column — it inherits the global `enabled: true`,
+            // unlike `line`, whose own defaults switch data labels off and ignore this.
+            dataLabels: { formatter: (val) => (typeof val === 'number' ? this.format(val) : '') },
+          };
   });
 }

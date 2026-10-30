@@ -35,7 +35,7 @@ public static class VaultKinds
     public static IQueryable<Vault> Drawers(this IQueryable<Vault> vaults) =>
         vaults.Where(v => v.Kind == VaultKind.Drawer);
 
-    /// <summary>The shop's bank accounts: what a statement is read against.</summary>
+    /// <summary>The tenant's bank accounts: what a statement is read against.</summary>
     public static IQueryable<Vault> BankAccounts(this IQueryable<Vault> vaults) =>
         vaults.Where(v => v.Kind == VaultKind.Bank);
 

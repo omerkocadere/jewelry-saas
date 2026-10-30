@@ -18,7 +18,7 @@ const WORDING: Record<BalanceDirection, string> = {
  * Where an account stands, in words: who owes whom, in which unit — or "Bakiye yok" when it is square.
  *
  * <p><b>Words and colour, never colour alone.</b> The balance rule colours what the other side owes us
- * (red, the one the shop acts on) apart from what we owe them (green) — the same tones the cari list
+ * (red, the one the tenant acts on) apart from what we owe them (green) — the same tones the cari list
  * draws — and the words say which is which, so a screen read in a bad light or by someone who cannot
  * tell the two apart still says it. The figure is unsigned: the word is the direction, and a "−" beside
  * "Biz borçluyuz" would say it twice.</p>
@@ -38,7 +38,7 @@ const WORDING: Record<BalanceDirection, string> = {
 export class CounterpartyStanding {
   protected readonly t = injectT();
 
-  /** The account's open balances, negative where the shop owes. */
+  /** The account's open balances, negative where the tenant owes. */
   readonly balances = input.required<readonly CurrentAccountBalanceDto[]>();
 
   protected readonly tone = balanceToneClass;

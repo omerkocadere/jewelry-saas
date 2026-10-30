@@ -8,7 +8,7 @@ import { TableModule } from 'primeng/table';
 import { share } from './report-charts';
 
 /**
- * Why the period's sales were cancelled: each reason with its orders and its share of the cancels — the shop's own
+ * Why the period's sales were cancelled: each reason with its orders and its share of the cancels — the tenant's own
  * reasons, and ikas's. Each reason is a link to its orders in the list, the same filter the list's box makes. The
  * orders add up to the period's cancelled figure, so this and the summary above never disagree.
  */

@@ -176,7 +176,7 @@ public partial class SortTieBreakerTests
     }
 
     /// <summary>
-    /// The call list is sorted by a balance and then a name, and a shop's book is full of cards that owe
+    /// The call list is sorted by a balance and then a name, and a tenant's book is full of cards that owe
     /// nothing; two of them called Ahmet Yılmaz tie on both.
     /// </summary>
     [Fact]

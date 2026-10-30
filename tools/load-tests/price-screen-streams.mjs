@@ -5,7 +5,7 @@
 //
 // Pairs one screen as the TenantAdmin (KUYUMSMART_TENANTADMIN_EMAIL / KUYUMSMART_SHARED_PASSWORD),
 // opens `count` streams under that screen's cookie over `ramp` seconds, prints a line a minute, and
-// removes the screen at the end. One screen is the point, not a shortcut: every stream of one shop
+// removes the screen at the end. One screen is the point, not a shortcut: every stream of one tenant
 // shares one cached board per rate copy, so the database load must not grow with the stream count.
 // See README.md beside this file for what to watch on the server while it runs.
 

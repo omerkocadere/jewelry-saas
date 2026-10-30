@@ -49,19 +49,19 @@ public static class DependencyInjection
         // vaults it has already looked up on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
-        // Each shop's margin version — the key of the margin cache. Singleton: it outlives every request.
+        // Each tenant's margin version — the key of the margin cache. Singleton: it outlives every request.
         services.AddSingleton<Valuables.Common.TenantRatesVersion>();
 
-        // The data scope's shop's milyem and çarpan rows. Shared by the board builder and the POS quote
-        // path so the two read one copy, and cached until the shop saves.
+        // The data scope's tenant's milyem and çarpan rows. Shared by the board builder and the POS quote
+        // path so the two read one copy, and cached until the tenant saves.
         services.AddScoped<Valuables.Common.TenantRateSheet>();
 
-        // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for
+        // The tenant's multipliers and the day's rates, read once and frozen into a board. Scoped for
         // the same reason FineGramRates is: every leg of one document has to be measured against one
         // reading, or the difference between its two sides is a profit nobody made.
         services.AddScoped<Valuables.Common.Valuer>();
 
-        // Counter valuation: the live rate and the shop's own milyem spread and coin premiums, through
+        // Counter valuation: the live rate and the tenant's own milyem spread and coin premiums, through
         // the rate sheet above. Scoped with it.
         services.AddScoped<IValuationService, Valuables.Common.ValuationService>();
         services.AddScoped<Valuables.Common.PriceBoardCatalog>();
@@ -82,7 +82,7 @@ public static class DependencyInjection
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
 
-        // Opens a shop's ikas secret for one call — scoped, over the request's (or the run's) DbContext.
+        // Opens a tenant's ikas secret for one call — scoped, over the request's (or the run's) DbContext.
         services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
 
         // Invoicing: one issuer for every sale — an online order's or a fiş's, by a button or by the automatic run.
@@ -90,7 +90,7 @@ public static class DependencyInjection
         services.AddScoped<Invoicing.Common.InvoiceFiles>();
         services.AddScoped<Invoicing.Common.InvoicingSettingsService>();
 
-        // The platform's side of a shop's invoicing: the mode and the PayFlex account, set by an admin for another shop.
+        // The platform's side of a tenant's invoicing: the mode and the PayFlex account, set by an admin for another tenant.
         services.AddScoped<TenantInvoicing.Common.TenantInvoicingService>();
 
         // The online orders' side of it: an order read from ikas and figured, and its invoice written back there.

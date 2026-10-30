@@ -14,24 +14,25 @@ public static class DateOnlyExtensions
     /// Explicit <see cref="TimeSpan.Zero"/> — an anchor taken from the server's or the browser's clock
     /// moves with it, and a range that means something different on two machines is not a range.</para>
     ///
-    /// <para>UTC rather than the shop's midnight because the app has no timezone concept, which the
-    /// report calendar documents and measures: a shop trading 09:00-20:00 Istanbul trades 06:00-17:00
+    /// <para>UTC rather than the tenant's midnight because the app has no timezone concept, which the
+    /// report calendar documents and measures: a tenant trading 09:00-20:00 Istanbul trades 06:00-17:00
     /// UTC, so its UTC and local days hold the same fişler.</para>
     /// </remarks>
-    public static DateTimeOffset AtMidnightUtc(this DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+    public static DateTimeOffset AtMidnightUtc(this DateOnly date) =>
+        new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
     /// <summary>
-    /// The instant a calendar day opens at the shop — midnight in Istanbul, the zone
-    /// <see cref="TimeProviderExtensions.GetShopToday"/> trades in.
+    /// The instant a calendar day opens for the tenant — midnight in Istanbul, the zone
+    /// <see cref="TimeProviderExtensions.GetTenantToday"/> trades in.
     /// </summary>
     /// <remarks>
-    /// For what happens around the clock, where <see cref="AtMidnightUtc"/>'s "a shop's UTC and local days
+    /// For what happens around the clock, where <see cref="AtMidnightUtc"/>'s "a tenant's UTC and local days
     /// hold the same fişler" stops being true: an online order placed at 01:30 Istanbul is 22:30 UTC the day
     /// before, and a UTC-anchored day would file it there.
     /// </remarks>
-    public static DateTimeOffset AtShopMidnight(this DateOnly date)
+    public static DateTimeOffset AtTenantMidnight(this DateOnly date)
     {
         var local = date.ToDateTime(TimeOnly.MinValue);
-        return new DateTimeOffset(local, TimeProviderExtensions.ShopTimeZone.GetUtcOffset(local));
+        return new DateTimeOffset(local, TimeProviderExtensions.TenantTimeZone.GetUtcOffset(local));
     }
 }

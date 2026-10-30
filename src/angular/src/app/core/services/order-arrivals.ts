@@ -26,11 +26,11 @@ const AUDIO_START_MS = 300;
 const RING_GAP_MS = 2_000;
 
 /**
- * New orders on the shop's panel, as they arrive — typed by a colleague or read in from the web shop — and the
+ * New orders on the tenant's panel, as they arrive — typed by a colleague or read in from the web shop — and the
  * "cıng" that tells the counter about them.
  *
  * <p><b>Wherever the site is open, not on one page.</b> The orders ride the bell's stream ({@link NotificationManager}),
- * which is open on every page while someone is signed in: the server adds them for a user of a shop, and only the
+ * which is open on every page while someone is signed in: the server adds them for a user of a tenant, and only the
  * order panel publishes them. One stream per tab, not a second one beside the bell's — a browser allows six HTTP/1.1
  * connections per host across all its tabs, and two per tab left a fourth tab's requests waiting. A browser plays
  * nothing from a tab that is not open, and nothing at all with the phone locked: a ring in the pocket needs an app,
@@ -72,7 +72,7 @@ export class OrderArrivals {
   readonly soundOn = signal(this.storage.get(SOUND_KEY) === '1');
 
   /**
-   * Whether this session has an order panel to hear: a user of a shop whose plan includes it. The switch is drawn
+   * Whether this session has an order panel to hear: a user of a tenant whose plan includes it. The switch is drawn
    * only for such a session.
    */
   readonly available = computed(

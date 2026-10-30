@@ -16,7 +16,7 @@ public sealed class TenantGoldRateConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(r => r.SellFineness).HasPrecision(6, 4);
 
         // The has milyem shares their precision: it is the same kind of figure read off the same
-        // board, and a third scale here would be a rounding difference between what the shop pays for
+        // board, and a third scale here would be a rounding difference between what the tenant pays for
         // metal and what it counts the metal as.
         builder.Property(r => r.PureFineness).HasPrecision(6, 4);
 

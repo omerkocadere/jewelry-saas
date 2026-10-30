@@ -9,7 +9,7 @@ import { boardView } from './board-view';
 import type { RowMove } from './price-screen-rows';
 
 /**
- * The board a customer reads from the door: the shop, the time, and its buy and sell prices.
+ * The board a customer reads from the door: the tenant, the time, and its buy and sell prices.
  *
  * <p><b>Sized to fit, not to scroll.</b> A TV cannot be scrolled, so the type scales with the lines the
  * fullest column holds and the room the prices really have — measured by the stylesheet off the price

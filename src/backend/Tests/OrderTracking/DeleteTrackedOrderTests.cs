@@ -31,22 +31,22 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             )
             .Value;
 
-    private async Task<(FakeCurrentUser Shop, int Id, int CustomerId)> SavedAsync(Action<TrackedOrder> state)
+    private async Task<(FakeCurrentUser Tenant, int Id, int CustomerId)> SavedAsync(Action<TrackedOrder> state)
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var customer = WhatsAppCustomer.Create("omer", "+905321234567");
         var order = Order(900);
         order.BelongTo(customer);
         state(order);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
-        return (shop, order.Id, customer.Id);
+        return (tenant, order.Id, customer.Id);
     }
 
-    private async Task<KuyumSmart.Domain.Common.Result> DeleteAsync(FakeCurrentUser shop, int id)
+    private async Task<KuyumSmart.Domain.Common.Result> DeleteAsync(FakeCurrentUser tenant, int id)
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         return await new DeleteTrackedOrderCommandHandler(write).Handle(
             new DeleteTrackedOrderCommand(id),
             CancellationToken.None
@@ -56,11 +56,11 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledWhatsAppOrder_IsDeleted_WithItsPieces_AndTheCustomerStays()
     {
-        var (shop, id, customerId) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
+        var (tenant, id, customerId) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
 
-        Assert.True((await DeleteAsync(shop, id)).IsSuccess);
+        Assert.True((await DeleteAsync(tenant, id)).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.False(await read.TrackedOrders.AnyAsync(o => o.Id == id));
         Assert.Equal(0, await read.Set<TrackedOrderLine>().CountAsync(l => l.TrackedOrderId == id));
         Assert.True(await read.WhatsAppCustomers.AnyAsync(c => c.Id == customerId));
@@ -69,18 +69,18 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOpenOrder_IsRefused()
     {
-        var (shop, id, _) = await SavedAsync(_ => { });
+        var (tenant, id, _) = await SavedAsync(_ => { });
 
-        Assert.Equal(OrderTrackingErrors.NotCancelled, (await DeleteAsync(shop, id)).Error);
+        Assert.Equal(OrderTrackingErrors.NotCancelled, (await DeleteAsync(tenant, id)).Error);
     }
 
     [RequiresDockerFact]
     public async Task AnOrderAResendWasMadeFrom_IsRefused()
     {
-        var (shop, id, _) = await SavedAsync(o =>
+        var (tenant, id, _) = await SavedAsync(o =>
             o.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now)
         );
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             db.TrackedOrders.Add(TrackedOrder.ResendOf(source, 901, 1, Now).Value);
@@ -88,22 +88,22 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal(OrderTrackingErrors.HasCopies, (await DeleteAsync(shop, id)).Error);
+        Assert.Equal(OrderTrackingErrors.HasCopies, (await DeleteAsync(tenant, id)).Error);
     }
 
     [RequiresDockerFact]
     public async Task AnUnknownOrder_IsNotFound()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
 
-        Assert.Equal(OrderTrackingErrors.OrderNotFound, (await DeleteAsync(shop, 123456789)).Error);
+        Assert.Equal(OrderTrackingErrors.OrderNotFound, (await DeleteAsync(tenant, 123456789)).Error);
     }
 
     /// <summary>The drawer offers "Siparişi sil" as the server answers it — cancelled, typed, nothing made from it.</summary>
     [RequiresDockerFact]
     public async Task TheDrawer_OffersDelete_OnlyForACancelledOrder()
     {
-        var (shop, open, _) = await SavedAsync(_ => { });
+        var (tenant, open, _) = await SavedAsync(_ => { });
         var (other, cancelled, _) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
 
         async Task<bool> OfferedAsync(FakeCurrentUser user, int id)
@@ -116,7 +116,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             return detail.Value.CanDelete;
         }
 
-        Assert.False(await OfferedAsync(shop, open));
+        Assert.False(await OfferedAsync(tenant, open));
         Assert.True(await OfferedAsync(other, cancelled));
     }
 }

@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// The figures the shop's board holds beyond a coin's: what it pays, charges and counts a gram of gold as, the
+/// The figures the tenant's board holds beyond a coin's: what it pays, charges and counts a gram of gold as, the
 /// silver bar's three, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
@@ -27,7 +27,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// wrong reason.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
-public class ShopBoardSettingsTests(SqlServerFixture fixture)
+public class TenantBoardSettingsTests(SqlServerFixture fixture)
 {
     private const int Us = 1;
 
@@ -40,7 +40,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
     /// <summary>
     /// <b>The premium case.</b> A stamped bar trades above its metal content, so a satış milyemi and a
-    /// çarpan over 1 are the shop saying so — the only figures on this sheet, besides a gold satış, allowed
+    /// çarpan over 1 are the tenant saying so — the only figures on this sheet, besides a gold satış, allowed
     /// past 1. All three come back as they were sent.
     /// </summary>
     [RequiresDockerFact]
@@ -76,7 +76,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         Assert.Equal(Bar.GetFineness(), (await SheetAsync()).SilverBarRates.Single(r => r.Purity == Bar).PureFineness);
     }
 
-    /// <summary>Every hallmark a bar is quoted at comes back whether or not the shop has set one.</summary>
+    /// <summary>Every hallmark a bar is quoted at comes back whether or not the tenant has set one.</summary>
     [RequiresDockerFact]
     public async Task TheSheetCarriesTheSilverBarsHallmark()
     {
@@ -86,7 +86,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         );
     }
 
-    /// <summary>The gold sheet carries every karat, whether or not the shop has set one — gram altın among them.</summary>
+    /// <summary>The gold sheet carries every karat, whether or not the tenant has set one — gram altın among them.</summary>
     [RequiresDockerFact]
     public async Task TheSheetCarriesEveryGoldKarat_GramAltinIncluded()
     {
@@ -211,7 +211,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
     /// <summary>
     /// <b>Gram altın is the 24K row of the gold sheet</b>, so it may be sold above its metal — a satış over 1 is the
-    /// premium a certified piece carries — while what the shop pays and counts stays at or under the mark.
+    /// premium a certified piece carries — while what the tenant pays and counts stays at or under the mark.
     /// </summary>
     [Fact]
     public async Task AGramAltinSoldAboveItsMark_Saves()
@@ -245,10 +245,10 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         Assert.NotEmpty(result.Errors);
     }
 
-    // ── The shop's own has fiyatı ─────────────────────────────────────────────
+    // ── The tenant's own has fiyatı ─────────────────────────────────────────────
 
     [RequiresDockerFact]
-    public async Task TheShopsHasFiyati_SavesAndComesBackWithTheMomentItWasSet()
+    public async Task TheTenantsHasFiyati_SavesAndComesBackWithTheMomentItWasSet()
     {
         await ClearAsync();
 
@@ -272,7 +272,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task YesterdaysHasFiyati_NoLongerCounts()
     {
         await ClearAsync();
-        await SetDollarFigureAsync(195m, TimeProvider.System.GetShopToday().AddDays(-1));
+        await SetDollarFigureAsync(195m, TimeProvider.System.GetTenantToday().AddDays(-1));
 
         var row = (await SheetAsync()).FineRates.Single(r =>
             r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
@@ -290,7 +290,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ReEnteringYesterdaysFigure_MakesItTodays()
     {
         await ClearAsync();
-        await SetDollarFigureAsync(195m, TimeProvider.System.GetShopToday().AddDays(-1));
+        await SetDollarFigureAsync(195m, TimeProvider.System.GetTenantToday().AddDays(-1));
 
         await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)]);
 
@@ -345,12 +345,12 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The feed's own figure rides along beside the shop's. It prices nothing — it is what lets the screen
-    /// show how far a shop figure has drifted, which is this model's answer to a shop price going stale
+    /// The feed's own figure rides along beside the tenant's. It prices nothing — it is what lets the screen
+    /// show how far a tenant figure has drifted, which is this model's answer to a tenant price going stale
     /// without a chore every morning.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheSheetCarriesTheFeedsFigureBesideTheShops()
+    public async Task TheSheetCarriesTheFeedsFigureBesideTheTenants()
     {
         await ClearAsync();
         await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)]);
@@ -380,7 +380,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Zero is refused rather than read as "clear this". Clearing is <c>null</c>; a shop that typed a zero
+    /// Zero is refused rather than read as "clear this". Clearing is <c>null</c>; a tenant that typed a zero
     /// meant something else, and a board carrying it would divide every money leg by nothing.
     /// </summary>
     [Fact]
@@ -393,7 +393,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// <b>A slipped digit matters more here than on a fiş.</b> A shop figure outranks the feed and stays in
+    /// <b>A slipped digit matters more here than on a fiş.</b> A tenant figure outranks the feed and stays in
     /// force, so one typed wrong misprices every document until somebody notices.
     /// </summary>
     [Fact]
@@ -467,7 +467,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         return settings.Value;
     }
 
-    /// <summary>This class's own rows, gone — so each test starts from "the shop has set nothing".</summary>
+    /// <summary>This class's own rows, gone — so each test starts from "the tenant has set nothing".</summary>
     private async Task ClearAsync()
     {
         await using var db = fixture.CreateContext();

@@ -47,7 +47,7 @@ namespace KuyumSmart.Infrastructure.Data;
 /// <para>
 /// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="IDataScope"/> of the unit of
 /// work it belongs to says whose rows those are: set by the request pipeline from the principal, or by <see cref="IDataScopeRunner"/>
-/// for work of its own. A scope that names no shop reads no shop's rows; a cross-shop read says so with <c>AcrossShops()</c>.
+/// for work of its own. A scope that names no tenant reads no tenant's rows; a cross-tenant read says so with <c>AcrossTenants()</c>.
 /// </para>
 /// <para>
 /// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
@@ -107,7 +107,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
     public DbSet<PriceScreen> PriceScreens => Set<PriceScreen>();
 
-    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    // Marketplace — a tenant's credentials for its online channels (ikas); the orders themselves are read live
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
     public DbSet<TrackedOrder> TrackedOrders => Set<TrackedOrder>();
@@ -121,7 +121,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrderTrackingSettings> OrderTrackingSettings => Set<OrderTrackingSettings>();
     public DbSet<TrackedOrderCounter> TrackedOrderCounters => Set<TrackedOrderCounter>();
 
-    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
+    // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
+    // fiş's
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
 
@@ -175,10 +176,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DataScope DataScope => dataScope.Current;
 
     /// <summary>
-    /// The shop the data scope names. Consumed by the global query filters registered in
-    /// <see cref="OnModelCreating"/>. <c>null</c> names no shop: no shop's row matches it.
+    /// The tenant the data scope names. Consumed by the global query filters registered in
+    /// <see cref="OnModelCreating"/>. <c>null</c> names no tenant: no tenant's row matches it.
     /// </summary>
-    private int? CurrentTenantId => DataScope.ShopId;
+    private int? CurrentTenantId => DataScope.TenantId;
 
     /// <summary>
     /// The house default for money: <c>decimal(18,2)</c>, lira to the kuruş.

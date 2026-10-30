@@ -4,18 +4,18 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
 
 /// <summary>
-/// Opens a shop's ikas credentials for one call. The only place the secret leaves its encryption.
+/// Opens a tenant's ikas credentials for one call. The only place the secret leaves its encryption.
 /// </summary>
 /// <remarks>
-/// Read in the shop's own scope — its session's request, or a background turn run for it — so the tenant filter finds
-/// the shop's connection. The shop is still named by the caller: the secret is sealed for it, and the token is keyed by
-/// it.
+/// Read in the tenant's own scope — its session's request, or a background turn run for it — so the tenant filter finds
+/// the tenant's connection. The tenant is still named by the caller: the secret is sealed for it, and the token is
+/// keyed by it.
 /// </remarks>
 public sealed class IkasCredentialsReader(IApplicationDbContext context, ISecretProtector protector)
 {
     /// <summary>
-    /// The shop's ikas connection with its secret opened — the secret null when this server cannot open it (written
-    /// under another environment's key, or the key rotated). Null when the shop has no connection.
+    /// The tenant's ikas connection with its secret opened — the secret null when this server cannot open it (written
+    /// under another environment's key, or the key rotated). Null when the tenant has no connection.
     /// </summary>
     public async Task<(MarketplaceConnection Connection, string? Secret)?> OpenAsync(
         int tenantId,

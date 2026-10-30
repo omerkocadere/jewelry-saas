@@ -126,7 +126,7 @@ export class TenantInvoicingDialog {
    * environment, live only where this server issues real invoices. Which of those hold is not worked
    * out here again from the account and the server's switch.
    *
-   * <p>The mode the tenant is in may itself be closed — a live shop on a server that issues no live
+   * <p>The mode the tenant is in may itself be closed — a live tenant on a server that issues no live
    * invoices. It stays the one shown as picked; it only cannot be picked afresh.</p>
    */
   protected readonly modeOptions = computed(() => {

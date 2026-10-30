@@ -2,7 +2,8 @@ using KuyumSmart.Application.Stores.Common;
 
 namespace KuyumSmart.Application.Stores.GetStores;
 
-/// <summary>The store picker: a shop's own stores, or every shop's for the platform, each carrying its shop.</summary>
+/// <summary>The store picker: a tenant's own stores, or every tenant's for the platform, each carrying its
+/// tenant.</summary>
 public sealed record GetStoresQuery : IQuery<List<StoreDto>>, ICacheableQuery, ITenantScoped, IOpenToSuperAdmin
 {
     IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.Stores];

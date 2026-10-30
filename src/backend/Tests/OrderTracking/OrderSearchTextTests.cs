@@ -3,7 +3,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The shop finds an order by the letters on a piece, however the customer wrote them: "N K C", "NKC", "N,K,C". And by a
+/// The tenant finds an order by the letters on a piece, however the customer wrote them: "N K C", "NKC", "N,K,C". And by a
 /// name typed with or without its Turkish marks.
 /// </summary>
 public class OrderSearchTextTests
@@ -27,7 +27,7 @@ public class OrderSearchTextTests
         Assert.Equal(folded, OrderSearchText.Compact(typed));
 
     [Fact]
-    public void PartOfAWord_IsFound_TheWayTheShopSearches()
+    public void PartOfAWord_IsFound_TheWayTheTenantSearches()
     {
         var key = OrderSearchText.KeyOf(["1042", "Ozan Unutkan", "N K C 6 numara kalp"]);
 

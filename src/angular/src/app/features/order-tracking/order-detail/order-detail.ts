@@ -49,7 +49,7 @@ import { OrderTermsPanel } from './order-terms-panel';
  * write on it, the production stage of each, the calls to the customer, and the order's timeline — who did
  * what, when.
  *
- * <p><b>Over the list, not a page of its own.</b> The shop goes through its orders one after another —
+ * <p><b>Over the list, not a page of its own.</b> The tenant goes through its orders one after another —
  * open, move a piece on, close, the next — and the list keeps its filters and its place behind. A link
  * may still open one: `?order=` on the list (see `OrderList.order`), which is also what a row's number
  * opens in a second tab.</p>
@@ -66,7 +66,7 @@ import { OrderTermsPanel } from './order-terms-panel';
  * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
  * cancelled in ikas: until ikas reports the cancel (`order.channelStatus`) the drawer says "Çakışma"
  * (`order.hasChannelConflict`), amber while ikas has the order open and red once its parcel has left (`parcelHasLeft`),
- * and offers "Siparişi geri aç", as every cancelled order does but one ikas cancelled too (`canReopen`). The shop's own decisions — the
+ * and offers "Siparişi geri aç", as every cancelled order does but one ikas cancelled too (`canReopen`). The tenant's own decisions — the
  * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
@@ -123,10 +123,10 @@ export class OrderDetail {
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<number | null>(null);
 
-  /** The shop's stages — the list has them already, for its own filter. */
+  /** The tenant's stages — the list has them already, for its own filter. */
   readonly stages = input<ProductionStageDto[]>([]);
 
-  /** The shop's ready-made notes and cancel reasons — the list has them already, from the same read. */
+  /** The tenant's ready-made notes and cancel reasons — the list has them already, from the same read. */
   readonly noteChoices = input<OrderChoicesDto>();
 
   /** Its actions that leave the page (Düzenle, Tamir) open in a new tab: the entry form hosts it, and keeps what is typed. */
@@ -183,7 +183,7 @@ export class OrderDetail {
   protected readonly cancellingCallBack = signal(false);
 
   /**
-   * "Siparişi iptal et" is open: either channel, and the dialog asks for a reason from the shop's list — a cancelled
+   * "Siparişi iptal et" is open: either channel, and the dialog asks for a reason from the tenant's list — a cancelled
    * order always holds one (`TrackedOrder.CancelReason`).
    */
   protected readonly cancelOpen = signal(false);
@@ -218,7 +218,7 @@ export class OrderDetail {
   }
 
   /**
-   * "Tekrar aramayı kaldır": the shop gives up the call-back. The order leaves "Aranacaklar"; the calls already logged
+   * "Tekrar aramayı kaldır": the tenant gives up the call-back. The order leaves "Aranacaklar"; the calls already logged
    * stay, and the timeline gets a step.
    */
   protected async cancelCallBack(): Promise<void> {
@@ -332,7 +332,9 @@ export class OrderDetail {
     if (!event.detail) return what;
     // The day the call-back was set for travels as yyyy-MM-dd; the label words it with the day.
     if (event.kind === 'CallBackSet')
-      return this.t('orderTracking.event.CallBackSet', { date: event.detail.split('-').reverse().join('.') });
+      return this.t('orderTracking.event.CallBackSet', {
+        date: event.detail.split('-').reverse().join('.'),
+      });
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
     if (event.kind === 'ShipmentUpdated')

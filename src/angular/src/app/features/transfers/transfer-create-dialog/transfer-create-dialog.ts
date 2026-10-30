@@ -211,7 +211,7 @@ export class TransferCreateDialog {
    * forgotten. Nor is there a way to await one; the scanner queues on the returned promise.
    *
    * No code type: the default keeps the lookup inside this tenant, which is the only thing a
-   * transfer can act on — another shop's piece cannot be moved between our stores. Every kind of
+   * transfer can act on — another tenant's piece cannot be moved between our stores. Every kind of
    * code a label carries still resolves, typed or swept, as long as the piece is ours.
    */
   private async addProduct(code: string): Promise<void> {

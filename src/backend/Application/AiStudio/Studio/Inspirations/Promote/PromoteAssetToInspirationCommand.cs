@@ -36,10 +36,10 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
 {
     public async Task<Result<int>> Handle(PromoteAssetToInspirationCommand request, CancellationToken cancellationToken)
     {
-        // Any shop's variation, read in the platform scope the curator's request runs in. The SOFT-DELETE filter
+        // Any tenant's variation, read in the platform scope the curator's request runs in. The SOFT-DELETE filter
         // stays ON, which matters: a deleted variation must not be promotable into a gallery everyone sees.
         var source = await dbContext
-            .AiStudioAssets.AcrossShops()
+            .AiStudioAssets.AcrossTenants()
             .AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new

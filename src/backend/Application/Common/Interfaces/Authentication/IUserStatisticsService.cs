@@ -6,8 +6,8 @@ namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 /// concerns independent (SRP / ISP).
 /// </summary>
 /// <remarks>
-/// <b>Platform statistics.</b> Every count reads across shops (<c>AcrossShops()</c>), deleted accounts left out, so
-/// it answers only in the platform scope (the SuperAdmin's dashboard and shop list) and throws in any other.
+/// <b>Platform statistics.</b> Every count reads across tenants (<c>AcrossTenants()</c>), deleted accounts left out, so
+/// it answers only in the platform scope (the SuperAdmin's dashboard and tenant list) and throws in any other.
 /// </remarks>
 public interface IUserStatisticsService
 {
@@ -26,7 +26,7 @@ public interface IUserStatisticsService
     );
 
     /// <summary>
-    /// Count every account on the platform, every shop's and the platform's own.
+    /// Count every account on the platform, every tenant's and the platform's own.
     /// Used for SuperAdmin dashboard summary statistics.
     /// </summary>
     Task<int> CountAllUsersAsync(CancellationToken cancellationToken = default);

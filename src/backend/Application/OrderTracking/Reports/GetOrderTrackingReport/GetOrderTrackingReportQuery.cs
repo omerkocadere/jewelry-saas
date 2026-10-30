@@ -4,16 +4,16 @@ namespace KuyumSmart.Application.OrderTracking.Reports.GetOrderTrackingReport;
 
 /// <summary>
 /// The owner's report on the order panel for a period — a preset ending today, or two days the reader picked
-/// (<see cref="ReportPeriod.Custom"/>), in the shop's days.
+/// (<see cref="ReportPeriod.Custom"/>), in the tenant's days.
 /// </summary>
 public sealed record GetOrderTrackingReportQuery(ReportPeriod Period, DateOnly? From = null, DateOnly? To = null)
     : IQuery<OrderTrackingReportDto>,
         ITenantScoped;
 
 /// <remarks>
-/// Every stored order of the shop is read, narrowly, and the figures are made in memory by
+/// Every stored order of the tenant is read, narrowly, and the figures are made in memory by
 /// <see cref="OrderTrackingReportBuilder"/>: the records span all history and last year's column a year back, and a
-/// shop of Eli Star's size holds a few thousand orders a year. Revisit if a shop passes some fifty thousand.
+/// tenant of Eli Star's size holds a few thousand orders a year. Revisit if a tenant passes some fifty thousand.
 /// </remarks>
 internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
     : IQueryHandler<GetOrderTrackingReportQuery, OrderTrackingReportDto>
@@ -23,7 +23,7 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
         CancellationToken cancellationToken
     )
     {
-        var today = timeProvider.GetShopToday();
+        var today = timeProvider.GetTenantToday();
 
         var orders = await context
             .TrackedOrders.AsNoTracking()

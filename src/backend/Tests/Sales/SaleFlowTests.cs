@@ -31,7 +31,8 @@ public class SaleFlowTests
     private static ItemLineGroup TheRing => new(Kind: null, Gold, LineCount: 1, Amount: 42_000m, Fine: 5.200m);
 
     /// <summary>The ₺60.000 counted out of the drawer to pay for the hurda. Money, and no has at all.</summary>
-    private static ItemLineGroup TheCashPaidOut => new(ValuableKind.Cash, Gold, LineCount: 1, Amount: 60_000m, Fine: 8.571m);
+    private static ItemLineGroup TheCashPaidOut =>
+        new(ValuableKind.Cash, Gold, LineCount: 1, Amount: 60_000m, Fine: 8.571m);
 
     /// <summary>The ₺42.000 the ring's buyer handed over.</summary>
     private static TenderLineGroup TheCashTakenIn =>
@@ -41,8 +42,13 @@ public class SaleFlowTests
     private static TenderLineGroup TheHurda =>
         new(TenderKind.Gold, SettlementVaultId: null, Gold, 1, 60_000m, 60_000m, 60_000m, Fine: 9.690m);
 
-    private static TenderLineGroup Tender(TenderKind kind, FineMetal? metal, decimal amount, decimal? fine, int lines = 1) =>
-        new(kind, SettlementVaultId: null, metal, lines, amount, amount, amount, fine);
+    private static TenderLineGroup Tender(
+        TenderKind kind,
+        FineMetal? metal,
+        decimal amount,
+        decimal? fine,
+        int lines = 1
+    ) => new(kind, SettlementVaultId: null, metal, lines, amount, amount, amount, fine);
 
     private static FineTotalDto GoldHas(decimal? amount) => new(SettlementUnit.PureGoldGram, amount);
 
@@ -86,7 +92,7 @@ public class SaleFlowTests
     {
         var (received, bought) = SaleFlow.SplitTenders([TheCashTakenIn, TheHurda], NoBanks);
 
-        // The shop was paid ₺42.000. The hurda settled the rest of the fiş and is not money.
+        // The tenant was paid ₺42.000. The hurda settled the rest of the fiş and is not money.
         Assert.Equal(42_000m, received.Amount);
         Assert.Equal(TenderKind.Cash, Assert.Single(received.ByInstrument).TenderKind);
 
@@ -105,7 +111,7 @@ public class SaleFlowTests
         Assert.Equal(42_000m, received.Amount);
         Assert.Equal(60_000m, paid.Amount);
 
-        // Goods: 5,200 has out, 9,690 in, so the shop is 4,490 heavier in goods. Neither figure is in
+        // Goods: 5,200 has out, 9,690 in, so the tenant is 4,490 heavier in goods. Neither figure is in
         // the pair above it, and no figure on this day is ₺102.000.
         Assert.Equal([GoldHas(4.490m)], SaleFlow.Net(sold, bought));
     }
@@ -132,7 +138,7 @@ public class SaleFlowTests
         // And the account split survives the sort — it is the reason the money side keeps its rows.
         Assert.All(received.ByInstrument, total => Assert.NotEmpty(total.ByBank));
 
-        // What the shop swallowed on the card, folded from those same rows: 10.000 rung up, 9.750
+        // What the tenant swallowed on the card, folded from those same rows: 10.000 rung up, 9.750
         // banked. The havale contributes nothing, so the subtraction names the card by itself.
         Assert.Equal(250m, received.CommissionBorne);
     }
@@ -197,7 +203,7 @@ public class SaleFlowTests
     public void ACoinGivenAsChange_IsGoodsSoldRatherThanMoneyPaid()
     {
         // A takas: the customer's hurda is settled with a çeyrek and the rest in cash. The coin left
-        // the shop and is a sale; only the cash beside it is money.
+        // the tenant and is a sale; only the cash beside it is money.
         var (paid, sold) = SaleFlow.SplitItems([
             new ItemLineGroup(ValuableKind.GoldCoin, Gold, 1, 10_800m, 1.605m),
             new ItemLineGroup(ValuableKind.Cash, Gold, 1, 4_200m, 0.600m),
@@ -287,7 +293,7 @@ public class SaleFlowTests
     [Fact]
     public void ARegisterOneSideNeverTouched_NetsAgainstANought()
     {
-        // Silver bought and none sold is silver the shop gained, not an unknown.
+        // Silver bought and none sold is silver the tenant gained, not an unknown.
         var (_, sold) = SaleFlow.SplitItems([new ItemLineGroup(null, Gold, 1, 12_000m, 1.714m)]);
         var (_, bought) = SaleFlow.SplitTenders([Tender(TenderKind.SilverBar, Silver, 2_697m, 49.950m)], NoBanks);
 
@@ -367,7 +373,7 @@ public class SaleFlowTests
     [Fact]
     public void EveryTenderKind_IsEitherMoneyOrGoodsAndNeverThrows()
     {
-        // A tender added to the enum without a substance would throw here rather than in a shop's
+        // A tender added to the enum without a substance would throw here rather than in a tenant's
         // day summary — the total map next door exists for the same reason.
         foreach (var kind in Enum.GetValues<TenderKind>())
         {

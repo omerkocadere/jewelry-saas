@@ -51,7 +51,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     /// well, so the same account can ring the fiş as a seller.
     /// </param>
     /// <param name="WorkshopId">A supplier's card, with its account — a card a seller may not see.</param>
-    private sealed record Shop(int KasaId, int DepoId, int BankId, int RingId, int OwnerId, int WorkshopId);
+    private sealed record Seeded(int KasaId, int DepoId, int BankId, int RingId, int OwnerId, int WorkshopId);
 
     /// <summary>Prices nothing: the question here is where the fiş is written, not what it earned.</summary>
     private sealed class NoQuotes : IValuationService
@@ -74,11 +74,11 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisPaidWhollyByCard_IsATransactionOnItsDrawer_AndAtTheBank_AndNowhereElse()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var documentId = await CompleteAsync(shop);
+            var documentId = await CompleteAsync(tenant);
 
             await using var db = fixture.CreateContext();
 
@@ -89,7 +89,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 .ToListAsync();
 
             // Exactly two: none on Depo, and nothing hand-typed or left over.
-            Assert.Equal([shop.KasaId, shop.BankId], transactions.Select(t => t.VaultId).Order());
+            Assert.Equal([tenant.KasaId, tenant.BankId], transactions.Select(t => t.VaultId).Order());
             Assert.All(
                 transactions,
                 t =>
@@ -100,8 +100,8 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             );
 
             // Kasa's has no line — the fiş moved nothing there; the bank's has the card.
-            Assert.Empty(transactions.Single(t => t.VaultId == shop.KasaId).Movements);
-            var card = Assert.Single(transactions.Single(t => t.VaultId == shop.BankId).Movements);
+            Assert.Empty(transactions.Single(t => t.VaultId == tenant.KasaId).Movements);
+            var card = Assert.Single(transactions.Single(t => t.VaultId == tenant.BankId).Movements);
             Assert.Equal((VaultMovementType.SaleTender, 12_000m), (card.MovementType, card.Quantity));
         }
         finally
@@ -151,14 +151,14 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisWhoseTransactionAnotherWriterOpenedFirst_GetsTheRetryableConflict()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var connectionString = fixture.ConnectionString;
             var racer = new OpensTheFisTransactionFirst(connectionString);
 
-            var result = await TryCompleteAsync(shop, racer);
+            var result = await TryCompleteAsync(tenant, racer);
 
             Assert.True(racer.Raced);
             Assert.True(result.IsFailure);
@@ -184,14 +184,14 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSameBasketSentTwice_IsOneFis_AndBothAnswersNameIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var basket = Guid.NewGuid();
 
-            var first = await TryCompleteAsync(shop, rateLockId: basket);
-            var again = await TryCompleteAsync(shop, rateLockId: basket);
+            var first = await TryCompleteAsync(tenant, rateLockId: basket);
+            var again = await TryCompleteAsync(tenant, rateLockId: basket);
 
             Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
             Assert.True(again.IsSuccess, again.IsFailure ? again.Error.Code : null);
@@ -266,13 +266,13 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TwoCopiesOfABasketOverlapping_WriteOneFis_AndBothAnswerWithIt()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var racer = new WritesTheSameBasketFirst(fixture.ConnectionString);
 
-            var result = await TryCompleteAsync(shop, racer);
+            var result = await TryCompleteAsync(tenant, racer);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
             Assert.Equal(racer.TheirFisId, result.Value);
@@ -281,7 +281,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             await using var db = fixture.CreateContext();
             Assert.Equal(racer.TheirFisId, (await db.SaleDocuments.SingleAsync()).Id);
             Assert.False(await db.VaultMovements.AnyAsync());
-            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == shop.RingId)).State);
+            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == tenant.RingId)).State);
         }
         finally
         {
@@ -296,14 +296,14 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEditSavedAfterThePieceWasSold_IsRefused()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             await using var till = fixture.CreateContext();
             await using var editor = fixture.CreateContext();
-            var sold = await till.Products.SingleAsync(p => p.Id == shop.RingId);
-            var edited = await editor.Products.SingleAsync(p => p.Id == shop.RingId);
+            var sold = await till.Products.SingleAsync(p => p.Id == tenant.RingId);
+            var edited = await editor.Products.SingleAsync(p => p.Id == tenant.RingId);
 
             sold.State = ProductState.Sold;
             await till.SaveChangesAsync();
@@ -320,16 +320,16 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisWithACustomer_IsScreened_BeforeAnythingIsWritten()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var screening = FakeScreening.Passing();
 
-            var result = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId, screening: screening);
+            var result = await TryCompleteAsync(tenant, counterpartyId: tenant.WorkshopId, screening: screening);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-            Assert.Equal([(shop.WorkshopId, ScreeningTrigger.SaleCompletion)], screening.Calls);
+            Assert.Equal([(tenant.WorkshopId, ScreeningTrigger.SaleCompletion)], screening.Calls);
         }
         finally
         {
@@ -340,13 +340,13 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AHeldCustomer_GetsApprovalRequired_AndNoFisIsWritten()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var result = await TryCompleteAsync(
-                shop,
-                counterpartyId: shop.WorkshopId,
+                tenant,
+                counterpartyId: tenant.WorkshopId,
                 screening: FakeScreening.Holding()
             );
 
@@ -354,7 +354,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             await using var db = fixture.CreateContext();
             Assert.False(await db.SaleDocuments.AnyAsync());
             Assert.False(await db.VaultTransactions.AnyAsync());
-            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == shop.RingId)).State);
+            Assert.Equal(ProductState.Active, (await db.Products.SingleAsync(p => p.Id == tenant.RingId)).State);
         }
         finally
         {
@@ -365,13 +365,13 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisWithoutACustomer_IsNotScreened()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var screening = FakeScreening.Holding();
 
-            var result = await TryCompleteAsync(shop, screening: screening);
+            var result = await TryCompleteAsync(tenant, screening: screening);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
             Assert.Empty(screening.Calls);
@@ -385,14 +385,14 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisAlreadyWrittenUnderItsLock_IsAnsweredWithoutScreening()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
             var basket = Guid.NewGuid();
             var first = await TryCompleteAsync(
-                shop,
-                counterpartyId: shop.WorkshopId,
+                tenant,
+                counterpartyId: tenant.WorkshopId,
                 rateLockId: basket,
                 screening: FakeScreening.Passing()
             );
@@ -401,8 +401,8 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             // The same request sent again — the card matching the list in between must not turn it into a refusal.
             var holding = FakeScreening.Holding();
             var again = await TryCompleteAsync(
-                shop,
-                counterpartyId: shop.WorkshopId,
+                tenant,
+                counterpartyId: tenant.WorkshopId,
                 rateLockId: basket,
                 screening: holding
             );
@@ -417,9 +417,9 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         }
     }
 
-    private async Task<int> CompleteAsync(Shop shop)
+    private async Task<int> CompleteAsync(Seeded tenant)
     {
-        var result = await TryCompleteAsync(shop);
+        var result = await TryCompleteAsync(tenant);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         return result.Value;
@@ -433,30 +433,30 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_CannotRingAFisToASuppliersCard_AndTheOwnerCan()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = tenant.OwnerId };
 
             // Asked before the card is screened or judged for identification: a holding screening is never reached, so
             // a supplier's id answers exactly as an id that does not exist.
             var screening = FakeScreening.Holding();
             var refused = await TryCompleteAsync(
-                shop,
+                tenant,
                 asUser: seller,
-                counterpartyId: shop.WorkshopId,
+                counterpartyId: tenant.WorkshopId,
                 screening: screening
             );
 
-            Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+            Assert.Equal(CounterpartyErrors.NotFound(tenant.WorkshopId).Code, refused.Error.Code);
             Assert.Empty(screening.Calls);
 
             await using (var db = fixture.CreateContext())
                 Assert.False(await db.SaleDocuments.AnyAsync());
 
             // The same seller, the same basket, and nobody's name on it: an ordinary sale.
-            var anonymous = await TryCompleteAsync(shop, asUser: seller);
+            var anonymous = await TryCompleteAsync(tenant, asUser: seller);
             Assert.True(anonymous.IsSuccess, anonymous.IsFailure ? anonymous.Error.Code : null);
         }
         finally
@@ -464,11 +464,11 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             await ClearAsync();
         }
 
-        shop = await SeedAsync();
+        tenant = await SeedAsync();
 
         try
         {
-            var owners = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId);
+            var owners = await TryCompleteAsync(tenant, counterpartyId: tenant.WorkshopId);
 
             Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : null);
         }
@@ -487,15 +487,21 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APriceProbe_MeetsTheFissOwnRefusalFirst_WhateverTheRingCost()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = tenant.OwnerId };
 
             foreach (var price in new[] { 5_000m, 12_000m })
             {
-                var probed = await TryCompleteAsync(shop, asUser: seller, price: price, paid: false, acceptLoss: false);
+                var probed = await TryCompleteAsync(
+                    tenant,
+                    asUser: seller,
+                    price: price,
+                    paid: false,
+                    acceptLoss: false
+                );
 
                 Assert.Equal(SaleErrors.CounterpartyRequiredForCredit.Code, probed.Error.Code);
             }
@@ -517,11 +523,11 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnUnlabelledPiece_IsNotRungAtNothing()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         try
         {
-            var refused = await TryCompleteAsync(shop, price: 0m, paid: false, gramRate: null);
+            var refused = await TryCompleteAsync(tenant, price: 0m, paid: false, gramRate: null);
 
             Assert.Equal("Sale.Price.UnlabelledPieceAtZero", refused.Error.Code);
 
@@ -538,7 +544,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     /// <param name="paid">Whether a card pays the price in full; unpaid, the fiş leaves it all on account.</param>
     /// <param name="gramRate">The feed's has gram rate; <c>null</c> is a silent feed, so the ring has no label.</param>
     private async Task<Result<int>> TryCompleteAsync(
-        Shop shop,
+        Seeded tenant,
         IInterceptor? racer = null,
         FakeCurrentUser? asUser = null,
         int? counterpartyId = null,
@@ -550,7 +556,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         FakeScreening? screening = null
     )
     {
-        var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = asUser ?? new FakeCurrentUser { UserId = tenant.OwnerId };
         List<IInterceptor> interceptors = [new TenantEntityInterceptor(TestDataScope.Of(user))];
         if (racer is not null)
             interceptors.Add(racer);
@@ -583,13 +589,13 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         return await handler.Handle(
             new CompleteSaleDocumentCommand(
-                shop.KasaId,
+                tenant.KasaId,
                 CounterpartyId: counterpartyId,
                 DisplayCurrency.TRY,
                 CurrentAccountUnit: null,
                 OccurredAt: RungAt,
                 Notes: null,
-                Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
+                Items: [new SaleItemInput(tenant.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
                 Tenders: paid
                     ?
                     [
@@ -602,7 +608,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                             PriceBasis.PerUnit,
                             Price: 1m,
                             new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
-                            SettlementVaultId: shop.BankId,
+                            SettlementVaultId: tenant.BankId,
                             Description: null
                         ),
                     ]
@@ -615,7 +621,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     }
 
     /// <summary>One store, two drawers, a bank account, a ring on the shelf, and an account to sell it.</summary>
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await ClearAsync();
 
@@ -682,7 +688,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId.Value, workshop.Id);
+        return new Seeded(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId.Value, workshop.Id);
     }
 
     /// <summary>

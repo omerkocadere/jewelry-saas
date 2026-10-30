@@ -35,7 +35,7 @@ const COLUMNS: Readonly<Record<number, string>> = {
  * today's rate, which is why its tile says "≈" — and it never joins the gold figure headed "Elimdeki
  * altın", whose grams a drawer can actually be opened to find.</p>
  *
- * <p>Silver takes a tile only in a shop that holds some, and money only where there is money: a tile
+ * <p>Silver takes a tile only in a tenant that holds some, and money only where there is money: a tile
  * of noughts is a question nobody asked. The row always has as many equal columns as tiles.</p>
  */
 @Component({
@@ -65,10 +65,10 @@ export class AssetSummary {
   });
 
   /**
-   * Whether the shop holds any silver at all: in a drawer, in flight, or a hallmark on the shelf.
+   * Whether the tenant holds any silver at all: in a drawer, in flight, or a hallmark on the shelf.
    *
    * <p>Asked of what is held rather than of the silver total, which is withheld — null — from a
-   * reader who may not see cost. Read off that total, a gold-only shop would show such a reader a silver
+   * reader who may not see cost. Read off that total, a gold-only tenant would show such a reader a silver
    * tile of nothing but a lock; the shelf's hallmark rows are never withheld, so they answer the
    * question for everyone.</p>
    */
@@ -92,7 +92,7 @@ export class AssetSummary {
     );
   });
 
-  /** The drawers' and the bank's part of the money — the bank only where the shop has an account. */
+  /** The drawers' and the bank's part of the money — the bank only where the tenant has an account. */
   protected readonly moneyParts = computed<SplitPart[]>(() => {
     const { moneyInGold, bank } = this.assets();
 

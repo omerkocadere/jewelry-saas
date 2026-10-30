@@ -44,7 +44,7 @@ public sealed record ParsedAddress(
 
 /// <summary>
 /// Splits a customer's WhatsApp message into name, phone, province, district and address — on this server, from a
-/// fixed list (<see cref="TurkeyPlaces"/>), with no outside service: the message never leaves the shop's own system.
+/// fixed list (<see cref="TurkeyPlaces"/>), with no outside service: the message never leaves the tenant's own system.
 /// </summary>
 /// <remarks>
 /// <para>Customers write addresses every way: on lines or on one line cut by commas or dashes, with labels ("Ad Soyad :",
@@ -62,7 +62,7 @@ public sealed record ParsedAddress(
 /// <item>Greetings and payment lines ("Merhaba", "Kapıda ödeme", "Teşekkürler") are nobody's address.</item>
 /// </list>
 /// <para>Every field it fills is a suggestion: the form shows them and the person entering the order checks them.
-/// Measured against the test shop's web orders written out in sixteen message shapes before any change here.</para>
+/// Measured against the test tenant's web orders written out in sixteen message shapes before any change here.</para>
 /// </remarks>
 public static partial class AddressParser
 {
@@ -428,7 +428,7 @@ public static partial class AddressParser
     /// <summary>
     /// The customer's number, and every number taken out of the text with it — and the line it stood on, where the name
     /// is looked for next. The same number written twice is one. Two different ones are not chosen between, unless a
-    /// label marks one ("Tel: …"): a number written into the address may be a shop's, or the sender's.
+    /// label marks one ("Tel: …"): a number written into the address may be a tenant's, or the sender's.
     /// </summary>
     private static (string? Phone, int? Line, IReadOnlyList<string> Candidates) TakePhones(ref string text)
     {

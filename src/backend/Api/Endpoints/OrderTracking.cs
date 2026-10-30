@@ -11,7 +11,6 @@ using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
-using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.DeleteCall;
@@ -24,6 +23,7 @@ using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 using KuyumSmart.Application.OrderTracking.Orders.ReopenTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
 using KuyumSmart.Application.OrderTracking.Orders.UpdatePayment;
@@ -64,7 +64,7 @@ public class OrderTracking : IEndpointGroup
         // address, and the counter's phone is shared.
         groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
 
-        // ===== Every shop role: the staff enter and move orders =====
+        // ===== Every tenant role: the staff enter and move orders =====
         var staff = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
         staff
@@ -303,7 +303,7 @@ public class OrderTracking : IEndpointGroup
         owner.MapPut(SetOrderChoices, "choices").Produces(StatusCodes.Status204NoContent).ProducesValidationProblem();
     }
 
-    /// <summary>List the shop's orders</summary>
+    /// <summary>List the tenant's orders</summary>
     /// <remarks>Both channels, newest first unless asked otherwise. The search matches letters however they are spaced.</remarks>
     internal static async Task<IResult> GetTrackedOrders(ISender sender, [AsParameters] GetTrackedOrdersQuery query)
     {
@@ -311,7 +311,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Export the shop's orders</summary>
+    /// <summary>Export the tenant's orders</summary>
     /// <remarks>The orders the list's filter shows, one row per piece, as Excel or CSV.</remarks>
     internal static async Task<IResult> ExportTrackedOrders(
         ISender sender,
@@ -343,8 +343,8 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Change an order</summary>
     /// <remarks>
-    /// Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
-    /// "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+    /// Any order, a web one included: the tenant sets right what the web shop sent, and a web order so changed is
+    /// marked "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
     /// </remarks>
     internal static async Task<IResult> UpdateTrackedOrder(ISender sender, int id, UpdateTrackedOrderCommand command)
     {
@@ -352,7 +352,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Change what the shop decides about an order</summary>
+    /// <summary>Change what the tenant decides about an order</summary>
     /// <remarks>The kind, the ship-after date, urgency and the notes — any order, a web one included.</remarks>
     internal static async Task<IResult> UpdateTrackedOrderTerms(
         ISender sender,
@@ -430,7 +430,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>List the shop's WhatsApp customers</summary>
+    /// <summary>List the tenant's WhatsApp customers</summary>
     /// <remarks>One row per customer — the phone and the name — with their latest order's address, newest first.</remarks>
     internal static async Task<IResult> GetOrderCustomers(ISender sender, [AsParameters] GetOrderCustomersQuery query)
     {
@@ -530,7 +530,7 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Cancel the call-back day of an order</summary>
     /// <remarks>
-    /// The shop gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+    /// The tenant gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
     /// order with no call-back changes nothing.
     /// </remarks>
     internal static async Task<IResult> CancelTrackedOrderCallBack(ISender sender, int id)
@@ -542,8 +542,8 @@ public class OrderTracking : IEndpointGroup
     /// <summary>Delete a logged call of an order</summary>
     /// <remarks>
     /// A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
-    /// and when stays. Only by the one who logged it or the shop's owner. There is no edit: delete it and log it again.
-    /// The order's call-back day is not touched.
+    /// and when stays. Only by the one who logged it or the tenant's owner. There is no edit: delete it and log it
+    /// again. The order's call-back day is not touched.
     /// </remarks>
     internal static async Task<IResult> DeleteTrackedOrderCall(ISender sender, int id, int callId)
     {
@@ -564,8 +564,8 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Cancel an order</summary>
     /// <remarks>
-    /// Says why: the reason is one of the shop's own list, and a cancelled order always holds it. The note is free text
-    /// beside it. A web order is still to be cancelled in ikas by hand.
+    /// Says why: the reason is one of the tenant's own list, and a cancelled order always holds it. The note is free
+    /// text beside it. A web order is still to be cancelled in ikas by hand.
     /// </remarks>
     internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id, CancelTrackedOrderRequest request)
     {
@@ -597,7 +597,7 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>List the catalogue</summary>
-    /// <remarks>The web shop's products, with the shop's kind, groups and stock-or-drawing for each.</remarks>
+    /// <remarks>The web shop's products, with the tenant's kind, groups and stock-or-drawing for each.</remarks>
     internal static async Task<IResult> GetOrderCatalog(ISender sender, [AsParameters] GetOrderCatalogQuery query)
     {
         var result = await sender.Send(query);
@@ -706,7 +706,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Set the shop's ready-made choices</summary>
+    /// <summary>Set the tenant's ready-made choices</summary>
     /// <remarks>The platings and the notes the order forms offer, each list whole. The forms still take any text.</remarks>
     internal static async Task<IResult> SetOrderChoices(ISender sender, SetOrderChoicesCommand command)
     {
@@ -718,7 +718,8 @@ public class OrderTracking : IEndpointGroup
 /// <summary>The stage to move a piece to; none clears it.</summary>
 public sealed record SetTrackedOrderLineStageRequest(int? StageId);
 
-/// <summary>Why the order is cancelled: one of the shop's ready-made reasons, and an optional note beside it.</summary>
+/// <summary>Why the order is cancelled: one of the tenant's ready-made reasons, and an optional note beside
+/// it.</summary>
 public sealed record CancelTrackedOrderRequest(string Reason, string? Note);
 
 /// <summary>The line column a variant type fills.</summary>

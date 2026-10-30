@@ -98,7 +98,7 @@ export class ProductLineDialog {
    * a piece that carries no label, a kuruş.
    *
    * <p><b>A labelled piece may be given away.</b> A piece thrown in for free is a real thing at a
-   * counter, and the backend's own item validator says so in as many words. The shop priced it; an
+   * counter, and the backend's own item validator says so in as many words. The tenant priced it; an
    * owner typing zero chose zero.</p>
    *
    * <p><b>A piece with no label may not.</b> Nothing priced it — it is being priced by hand for the
@@ -116,7 +116,7 @@ export class ProductLineDialog {
    * The price the piece was scanned at, offered back — and only while the box disagrees with it.
    *
    * <p><b>The buying side has had this since it shipped and selling never did.</b> Under a hurda box
-   * the shop's own figure prints and tapping it writes it in; over here a seller who typed a number
+   * the tenant's own figure prints and tapping it writes it in; over here a seller who typed a number
    * to see how it looked had no way home, and the piece had to be taken off the fiş and scanned
    * again. The figure was never missing — every scanned line carries `labelPrice`, which is what
    * {@link floor} is already measured against — it just had nowhere to be tapped.</p>

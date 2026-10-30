@@ -7,11 +7,11 @@ using KuyumSmart.Application.BankAccounts.SaveBankAccount;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// The shop's bank accounts — where a havale lands.
+/// The tenant's bank accounts — where a havale lands.
 /// </summary>
 /// <remarks>
 /// Read by anyone at the counter, because the transfer tender needs the picker. Written by an admin:
-/// it is the shop's banking, not a seller's.
+/// it is the tenant's banking, not a seller's.
 /// </remarks>
 public sealed class BankAccounts : IEndpointGroup
 {
@@ -46,7 +46,7 @@ public sealed class BankAccounts : IEndpointGroup
             .MapDelete(DeleteBankAccount, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            // Named by an existing fiş. The shop closes it instead.
+            // Named by an existing fiş. The tenant closes it instead.
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 

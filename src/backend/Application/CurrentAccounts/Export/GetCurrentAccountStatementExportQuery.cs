@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Application.CurrentAccounts.Export;
 
 /// <summary>
-/// The cari ekstre as a spreadsheet — the file a customer takes to their accountant, or the shop
+/// The cari ekstre as a spreadsheet — the file a customer takes to their accountant, or the tenant
 /// mails when someone disputes a balance.
 /// </summary>
 /// <param name="Unit">

@@ -13,9 +13,9 @@ namespace KuyumSmart.Application.Common.Interfaces.Tenancy;
 /// </remarks>
 public interface IDataScopeRunner
 {
-    Task InShopAsync(int shopId, Func<IServiceProvider, Task> work);
+    Task InTenantAsync(int tenantId, Func<IServiceProvider, Task> work);
 
-    Task<T> InShopAsync<T>(int shopId, Func<IServiceProvider, Task<T>> work);
+    Task<T> InTenantAsync<T>(int tenantId, Func<IServiceProvider, Task<T>> work);
 
     Task InPlatformAsync(Func<IServiceProvider, Task> work);
 

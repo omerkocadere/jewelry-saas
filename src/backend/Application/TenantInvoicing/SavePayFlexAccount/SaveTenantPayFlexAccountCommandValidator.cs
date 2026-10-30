@@ -40,13 +40,13 @@ public sealed class SaveTenantPayFlexAccountCommandValidator : AbstractValidator
             .WithMessage(localizer["Validation.Invoicing.Prefix.Invalid"])
             .WithName(localizer["PropertyName.CounterEArchivePrefix"]);
 
-        // Which e-Arşiv prefix a shop cannot do without is its plan's to say. One that sells only over the counter numbers
+        // Which e-Arşiv prefix a tenant cannot do without is its plan's to say. One that sells only over the counter numbers
         // its invoices from the counter's, one that sells only online from the internet-sale one: an account saved
-        // without it would number nothing the shop sells. A shop that sells both ways may invoice only one of them
+        // without it would number nothing the tenant sells. A tenant that sells both ways may invoice only one of them
         // through PayFlex, and one whose plan names neither has nothing to narrow by — there either may be left out, but
-        // not both: said on the counter's, the one a shop is likelier to have.
+        // not both: said on the counter's, the one a tenant is likelier to have.
         //
-        // The form asks the same — a box for each way, and the one-way shop's marked required — off the same reading
+        // The form asks the same — a box for each way, and the one-way tenant's marked required — off the same reading
         // (TenantInvoicingDto.SellsAtCounter / SellsOnline). It is asked again here because the form is not the door.
         RuleFor(x => x)
             .CustomAsync(

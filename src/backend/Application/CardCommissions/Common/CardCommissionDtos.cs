@@ -9,7 +9,7 @@ public sealed record CardCommissionRowDto(int Instalments, decimal Rate);
 
 /// <summary>One terminal's whole sheet.</summary>
 /// <param name="Rows">
-/// Ascending by instalment count. Empty for an account the shop has not configured yet — the block
+/// Ascending by instalment count. Empty for an account the tenant has not configured yet — the block
 /// is still returned, so the screen shows every terminal rather than only the ones already filled
 /// in, and the counter can tell "no sheet" from "no such account".
 /// </param>

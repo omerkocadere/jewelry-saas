@@ -28,7 +28,7 @@ public sealed record ProviderReading(Provider Provider, ExchangeRate? Rate, Rate
 /// <para><b>A substitute never vetoes the primary.</b> A usable primary reading is taken even when a
 /// second feed disagrees with it: two sources quoting a fast-moving metal seconds apart differ
 /// routinely, and letting that disagreement block a sale would close the counter during exactly the
-/// volatility a shop most needs a price for. Disagreement surfaces as each feed's own deviation, where
+/// volatility a tenant most needs a price for. Disagreement surfaces as each feed's own deviation, where
 /// a person can weigh it.</para>
 /// </remarks>
 public sealed record PairSnapshot(CurrencyCode Code, IReadOnlyList<ProviderReading> Readings, Provider? Chosen)

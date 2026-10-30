@@ -94,9 +94,10 @@ public sealed class Notifications : IEndpointGroup
     /// <remarks>
     /// Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
     /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes, each with
-    /// the payload typed as the list's are. For a user of a shop, 'order-arrived' events carry the shop's new orders
-    /// (an OrderArrival each), and 'order-changed' events the ids of its orders that changed in one save (by the web-shop
-    /// sync or in the panel). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+    /// the payload typed as the list's are. For a user of a tenant, 'order-arrived' events carry the tenant's new
+    /// orders (an OrderArrival each), and 'order-changed' events the ids of its orders that changed in one save (by the
+    /// web-shop sync or in the panel). A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout
+    /// disconnects.
     /// </remarks>
     internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,
@@ -115,21 +116,21 @@ public sealed class Notifications : IEndpointGroup
         // Subscribe before querying so no notification published between the two calls is missed.
         var reader = notificationEventBus.Subscribe(userId);
 
-        // A shop user's stream also carries the shop's new orders — the order panel's ring — and its changed ones on this
-        // one connection, not a second one per tab. Only the order panel's rows publish to these buses, so a shop without
-        // the panel listens to channels nothing writes to. A platform admin has no shop: already-finished readers.
+        // A tenant user's stream also carries the tenant's new orders — the order panel's ring — and its changed ones on this
+        // one connection, not a second one per tab. Only the order panel's rows publish to these buses, so a tenant without
+        // the panel listens to channels nothing writes to. A platform admin has no tenant: already-finished readers.
         var tenantId = currentUser.TenantId;
-        var (arrivalReader, changeReader) = tenantId is { } shop
-            ? (arrivals.Subscribe(shop), changes.Subscribe(shop))
+        var (arrivalReader, changeReader) = tenantId is { } tenant
+            ? (arrivals.Subscribe(tenant), changes.Subscribe(tenant))
             : (NoArrivals, NoChanges);
 
         void Unsubscribe()
         {
             notificationEventBus.Unsubscribe(userId, reader);
-            if (tenantId is { } shopId)
+            if (tenantId is { } id)
             {
-                arrivals.Unsubscribe(shopId, arrivalReader);
-                changes.Unsubscribe(shopId, changeReader);
+                arrivals.Unsubscribe(id, arrivalReader);
+                changes.Unsubscribe(id, changeReader);
             }
         }
 
@@ -157,7 +158,7 @@ public sealed class Notifications : IEndpointGroup
         SseItem<string> OrderChanged(OrdersChanged change) =>
             new(JsonSerializer.Serialize(change, serializerOptions), eventType: SseEventTypes.OrderChanged);
 
-        // The shop's orders, new and changed, as one source beside the bell's.
+        // The tenant's orders, new and changed, as one source beside the bell's.
         var orders = ServerSentEventStream.Merge(arrivalReader, OrderArrived, changeReader, OrderChanged, ct);
 
         return TypedResults.ServerSentEvents(
@@ -173,10 +174,10 @@ public sealed class Notifications : IEndpointGroup
         );
     }
 
-    /// <summary>The order stream of a session with no shop: finished before it starts, so only the bell is left.</summary>
+    /// <summary>The order stream of a session with no tenant: finished before it starts, so only the bell is left.</summary>
     private static readonly ChannelReader<OrderArrival> NoArrivals = CompletedReader<OrderArrival>();
 
-    /// <summary>The changed orders of a session with no shop: finished before they start, as <see cref="NoArrivals"/>.</summary>
+    /// <summary>The changed orders of a session with no tenant: finished before they start, as <see cref="NoArrivals"/>.</summary>
     private static readonly ChannelReader<OrdersChanged> NoChanges = CompletedReader<OrdersChanged>();
 
     private static ChannelReader<T> CompletedReader<T>()

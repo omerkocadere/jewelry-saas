@@ -5,9 +5,9 @@ import { HIGH_LABOR_SHARE, isHighLaborShare, type LaborShareRange } from '../lab
 
 /**
  * The line under a workmanship share's box when the share looks like a typo: allowed, but high enough
- * that the VAT on the invoice is the shop's to pay out of its own pocket if it is wrong.
+ * that the VAT on the invoice is the tenant's to pay out of its own pocket if it is wrong.
  *
- * <p>One component for the shop's own share and for a fiş's, so the two boxes cannot disagree about
+ * <p>One component for the tenant's own share and for a fiş's, so the two boxes cannot disagree about
  * where "high" starts. Only a warning — a share over the bound is the form's error and is told by it,
  * so this draws nothing there.</p>
  */
@@ -28,7 +28,7 @@ export class LaborShareWarning {
   /** The share as typed in the box right now; null while it is empty. */
   readonly share = input.required<number | null>();
 
-  /** The box's range, where it is not a fiş's or the shop's — so a share its form takes is warned about. */
+  /** The box's range, where it is not a fiş's or the tenant's — so a share its form takes is warned about. */
   readonly range = input<LaborShareRange>();
 
   protected readonly limit = HIGH_LABOR_SHARE;

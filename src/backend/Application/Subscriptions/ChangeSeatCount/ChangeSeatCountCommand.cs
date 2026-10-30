@@ -17,9 +17,9 @@ public sealed class ChangeSeatCountCommandHandler(
 {
     public async Task<Result> Handle(ChangeSeatCountCommand request, CancellationToken cancellationToken)
     {
-        // The platform's request: the shop it names, read across shops.
+        // The platform's request: the tenant it names, read across tenants.
         var subscription = await dbContext
-            .Subscriptions.AcrossShops()
+            .Subscriptions.AcrossTenants()
             .ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 

@@ -30,10 +30,8 @@ public sealed record GetVaultAssetsQuery(int? VaultId = null, int? StoreId = nul
         ITenantScoped,
         IVaultScope;
 
-internal sealed class GetVaultAssetsQueryHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser
-) : IQueryHandler<GetVaultAssetsQuery, IReadOnlyList<VaultAssetOptionDto>>
+internal sealed class GetVaultAssetsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+    : IQueryHandler<GetVaultAssetsQuery, IReadOnlyList<VaultAssetOptionDto>>
 {
     public async Task<Result<IReadOnlyList<VaultAssetOptionDto>>> Handle(
         GetVaultAssetsQuery request,
@@ -53,7 +51,7 @@ internal sealed class GetVaultAssetsQueryHandler(
             .ToListAsync(cancellationToken);
 
         // Ordered the way VaultSummaryMapper orders a drawer card, so the picker and the card list a
-        // shop's valuables in the same sequence.
+        // tenant's valuables in the same sequence.
         IReadOnlyList<VaultAssetOptionDto> options =
         [
             .. balances

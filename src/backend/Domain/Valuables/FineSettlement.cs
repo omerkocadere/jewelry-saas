@@ -9,7 +9,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// The fiş's own metal, or <c>null</c> for a document that measures nothing in has — a watch, an
 /// accessory, anything priced at a fixed cost, whose profit is money in its own currency.
 /// </param>
-/// <param name="Board">The day's rates and the shop's own multipliers, read once for this request.</param>
+/// <param name="Board">The day's rates and the tenant's own multipliers, read once for this request.</param>
 /// <remarks>
 /// <para><b>Two facts that must never travel apart.</b> Every leg of a fiş is valued by the same pair:
 /// change either one between two legs and the difference between the document's two sides is a profit

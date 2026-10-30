@@ -35,7 +35,7 @@ export interface TrackedOrderDetailDto {
   customerSales: number;
   customerOtherOrders: number;
   /** @nullable */
-  customerShopNote: string | null;
+  customerTenantNote: string | null;
   source: null | OrderLinkDto;
   copies: OrderLinkDto[];
   canResend: boolean;

@@ -34,9 +34,9 @@ public class OrderCopiesTests(SqlServerFixture fixture)
 
     private static ResendTrackedOrderCommandHandler Resend(
         KuyumSmart.Application.Common.Interfaces.IApplicationDbContext context,
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         Bus? bus = null
-    ) => new(context, shop, bus ?? new Bus(), new FixedTimeProvider(Now));
+    ) => new(context, tenant, bus ?? new Bus(), new FixedTimeProvider(Now));
 
     private static TrackedOrder Order(int number, int? productId) =>
         TrackedOrder
@@ -54,11 +54,13 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             )
             .Value;
 
-    /// <summary>A shop with one product and one order, the order brought to the given parcel state.</summary>
-    private async Task<(FakeCurrentUser Shop, int OrderId, int ProductId)> ShopAsync(Func<TrackedOrder, Result>? state)
+    /// <summary>A tenant with one product and one order, the order brought to the given parcel state.</summary>
+    private async Task<(FakeCurrentUser Tenant, int OrderId, int ProductId)> TenantAsync(
+        Func<TrackedOrder, Result>? state
+    )
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
@@ -69,7 +71,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             Assert.True(state(order).IsSuccess);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
-        return (shop, order.Id, product.Id);
+        return (tenant, order.Id, product.Id);
     }
 
     private static Result Returned(TrackedOrder o) =>
@@ -81,24 +83,24 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASecondResend_IsRefused_AndTheDatabaseHoldsTheLine()
     {
-        var (shop, orderId, _) = await ShopAsync(Returned);
+        var (tenant, orderId, _) = await TenantAsync(Returned);
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var first = await Resend(write, shop)
+            var first = await Resend(write, tenant)
                 .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.True(first.IsSuccess);
         }
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var second = await Resend(write, shop)
+            var second = await Resend(write, tenant)
                 .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.Equal(OrderTrackingErrors.AlreadyResent, second.Error);
         }
 
         // Two tabs past the check at once: the filtered unique index refuses the second row.
-        await using var race = fixture.CreateContext(shop);
+        await using var race = fixture.CreateContext(tenant);
         var source = await race.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == orderId);
         race.TrackedOrders.Add(TrackedOrder.ResendOf(source, 77, 1, Now).Value);
         await Assert.ThrowsAsync<DbUpdateException>(() => race.SaveChangesAsync());
@@ -107,7 +109,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ARepair_NeedsADeliveredSource()
     {
-        var (shop, orderId, productId) = await ShopAsync(state: null);
+        var (tenant, orderId, productId) = await TenantAsync(state: null);
         CreateTrackedOrderCommand Repair() =>
             new()
             {
@@ -121,11 +123,11 @@ public class OrderCopiesTests(SqlServerFixture fixture)
                 Lines = [new TrackedOrderLineRequest(null, productId, 1, 0m, "Ü A", null, false)],
             };
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var refused = await new CreateTrackedOrderCommandHandler(
                 write,
-                shop,
+                tenant,
                 new Bus(),
                 new FakeLocalizer(),
                 new FixedTimeProvider(Now)
@@ -133,17 +135,17 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             Assert.Equal(OrderTrackingErrors.NotDelivered, refused.Error);
         }
 
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var order = await db.TrackedOrders.SingleAsync(o => o.Id == orderId);
             Assert.True(Delivered(order).IsSuccess);
             await db.SaveChangesAsync();
         }
 
-        await using var again = fixture.CreateContext(shop);
+        await using var again = fixture.CreateContext(tenant);
         var made = await new CreateTrackedOrderCommandHandler(
             again,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
@@ -154,28 +156,28 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         Assert.Equal(orderId, repair.SourceOrderId);
     }
 
-    /// <summary>An order not returned is refused before a number is taken: the shop's numbers keep no gap.</summary>
+    /// <summary>An order not returned is refused before a number is taken: the tenant's numbers keep no gap.</summary>
     [RequiresDockerFact]
     public async Task AResendOfAnOrderNotReturned_TakesNoNumber()
     {
-        var (shop, orderId, _) = await ShopAsync(Delivered);
+        var (tenant, orderId, _) = await TenantAsync(Delivered);
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var result = await Resend(write, shop)
+            var result = await Resend(write, tenant)
                 .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
             Assert.Equal(OrderTrackingErrors.NotReturned, result.Error);
         }
 
-        await using var read = fixture.CreateContext(shop);
-        Assert.False(await read.TrackedOrderCounters.AnyAsync(c => c.TenantId == shop.TenantId));
+        await using var read = fixture.CreateContext(tenant);
+        Assert.False(await read.TrackedOrderCounters.AnyAsync(c => c.TenantId == tenant.TenantId));
     }
 
     /// <summary>Whether the drawer offers "İadeden yeniden sevk et" on the order.</summary>
-    private async Task<bool> OffersResendAsync(FakeCurrentUser shop, int orderId)
+    private async Task<bool> OffersResendAsync(FakeCurrentUser tenant, int orderId)
     {
-        await using var read = fixture.CreateContext(shop);
-        var detail = await new GetTrackedOrderQueryHandler(read, shop, new FixedTimeProvider(Now)).Handle(
+        await using var read = fixture.CreateContext(tenant);
+        var detail = await new GetTrackedOrderQueryHandler(read, tenant, new FixedTimeProvider(Now)).Handle(
             new GetTrackedOrderQuery(orderId),
             CancellationToken.None
         );
@@ -186,26 +188,26 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledResend_FreesItsSource()
     {
-        var (shop, orderId, _) = await ShopAsync(Returned);
-        Assert.True(await OffersResendAsync(shop, orderId));
+        var (tenant, orderId, _) = await TenantAsync(Returned);
+        Assert.True(await OffersResendAsync(tenant, orderId));
         int first;
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             first = (
-                await Resend(write, shop).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None)
+                await Resend(write, tenant).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None)
             ).Value;
         }
-        Assert.False(await OffersResendAsync(shop, orderId));
-        await using (var db = fixture.CreateContext(shop))
+        Assert.False(await OffersResendAsync(tenant, orderId));
+        await using (var db = fixture.CreateContext(tenant))
         {
             var resend = await db.TrackedOrders.SingleAsync(o => o.Id == first);
             Assert.True(resend.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
             await db.SaveChangesAsync();
         }
-        Assert.True(await OffersResendAsync(shop, orderId));
+        Assert.True(await OffersResendAsync(tenant, orderId));
 
-        await using var again = fixture.CreateContext(shop);
-        var second = await Resend(again, shop).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
+        await using var again = fixture.CreateContext(tenant);
+        var second = await Resend(again, tenant).Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
 
         Assert.True(second.IsSuccess);
     }
@@ -214,16 +216,16 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AResend_IsAnnouncedAsANewOrder()
     {
-        var (shop, orderId, _) = await ShopAsync(Returned);
+        var (tenant, orderId, _) = await TenantAsync(Returned);
         var bus = new Bus();
 
-        await using var write = fixture.CreateContext(shop);
-        var copy = await Resend(write, shop, bus)
+        await using var write = fixture.CreateContext(tenant);
+        var copy = await Resend(write, tenant, bus)
             .Handle(new ResendTrackedOrderCommand(orderId), CancellationToken.None);
 
         var arrival = Assert.Single(bus.Published);
         Assert.Equal(copy.Value, arrival.OrderId);
-        Assert.Equal(shop.UserId, arrival.EnteredBy);
+        Assert.Equal(tenant.UserId, arrival.EnteredBy);
     }
 
     /// <summary>
@@ -237,9 +239,9 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AResendOfAWebOrderWithoutAPhone_IsRefused_AndMakesNoCustomer()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
         int sourceId;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var source = TrackedOrder.Import(
                 902,
@@ -278,23 +280,23 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             sourceId = source.Id;
         }
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var result = await Resend(write, shop)
+            var result = await Resend(write, tenant)
                 .Handle(new ResendTrackedOrderCommand(sourceId), CancellationToken.None);
             Assert.Equal(OrderTrackingErrors.PhoneMissing, result.Error);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.False(await read.WhatsAppCustomers.AnyAsync());
     }
 
     [RequiresDockerFact]
     public async Task AnEditedResendOfAWebOrder_KeepsEveryPieceAndItsOptions()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
         int sourceId;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var product = OrderCatalogProduct.FromChannel("p-1");
             product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
@@ -350,14 +352,14 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         }
 
         int resendId;
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             resendId = (
-                await Resend(write, shop).Handle(new ResendTrackedOrderCommand(sourceId), CancellationToken.None)
+                await Resend(write, tenant).Handle(new ResendTrackedOrderCommand(sourceId), CancellationToken.None)
             ).Value;
         }
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var lines = await write
                 .TrackedOrders.Where(o => o.Id == resendId)
@@ -396,7 +398,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             Assert.True(edited.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var pieces = await read
             .TrackedOrders.Where(o => o.Id == resendId)
             .SelectMany(o => o.Lines)
@@ -415,11 +417,11 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewOrder_RefusesAPieceWithoutAProduct()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var write = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var write = fixture.CreateContext(tenant);
         var created = await new CreateTrackedOrderCommandHandler(
             write,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)

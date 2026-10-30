@@ -11,24 +11,24 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// Which e-Arşiv prefix a shop's PayFlex account cannot be saved without — its plan's to say, and the server's to
+/// Which e-Arşiv prefix a tenant's PayFlex account cannot be saved without — its plan's to say, and the server's to
 /// hold it to — and that each kind of invoice has its own sender unit, never blank.
 /// </summary>
 /// <remarks>
-/// <para>The rule this pins lived in the platform's form alone: a box for each way the shop sells, and a one-way shop's
-/// box marked required. The endpoint took any account with one e-Arşiv prefix, so the same request sent past the form
-/// saved a counter-only shop an account that could number none of its fişler.</para>
-/// <para>No database: the validator asks one thing, which ways the shop sells, and that is the subscription's answer.</para>
+/// <para>The rule this pins lived in the platform's form alone: a box for each way the tenant sells, and a one-way
+/// tenant's box marked required. The endpoint took any account with one e-Arşiv prefix, so the same request sent past
+/// the form saved a counter-only tenant an account that could number none of its fişler.</para>
+/// <para>No database: the validator asks one thing, which ways the tenant sells, and that is the subscription's answer.</para>
 /// </remarks>
 public class PayFlexAccountPrefixRuleTests
 {
     private const string Counter = nameof(SaveTenantPayFlexAccountCommand.CounterEArchivePrefix);
     private const string Online = nameof(SaveTenantPayFlexAccountCommand.OnlineEArchivePrefix);
 
-    /// <summary>The validator for a shop on a plan with <paramref name="modules"/> — or, with none, on a plan that names no way of selling.</summary>
+    /// <summary>The validator for a tenant on a plan with <paramref name="modules"/> — or, with none, on a plan that names no way of selling.</summary>
     private static SaveTenantPayFlexAccountCommandValidator ValidatorFor(TenantModules? modules)
     {
-        // Never opened: which ways a shop sells is read from its subscription, not from a table.
+        // Never opened: which ways a tenant sells is read from its subscription, not from a table.
         var db = ModelOnlyContext.Create();
         var settings = new InvoicingSettingsService(
             db,
@@ -59,11 +59,11 @@ public class PayFlexAccountPrefixRuleTests
         );
 
     [Fact]
-    public async Task AShopThatSellsOnlyOverTheCounter_MustGiveTheCountersPrefix()
+    public async Task ATenantThatSellsOnlyOverTheCounter_MustGiveTheCountersPrefix()
     {
         var validator = ValidatorFor(TenantModules.Core);
 
-        // An internet-sale prefix alone numbers nothing this shop sells.
+        // An internet-sale prefix alone numbers nothing this tenant sells.
         var withoutIt = await validator.TestValidateAsync(Saved(counter: null, online: "ARI"));
         withoutIt.ShouldHaveValidationErrorFor(Counter).WithErrorMessage("Validation.Invoicing.Prefix.CounterRequired");
 
@@ -80,7 +80,7 @@ public class PayFlexAccountPrefixRuleTests
     }
 
     [Fact]
-    public async Task AShopThatSellsOnlyOnline_MustGiveTheInternetSalePrefix()
+    public async Task ATenantThatSellsOnlyOnline_MustGiveTheInternetSalePrefix()
     {
         var validator = ValidatorFor(TenantModules.Marketplace);
 
@@ -94,7 +94,7 @@ public class PayFlexAccountPrefixRuleTests
     [Theory]
     [InlineData(TenantModules.Core | TenantModules.Marketplace)]
     [InlineData(null)]
-    public async Task AShopThatSellsBothWays_OrOnAPlanThatNamesNeither_MayLeaveEitherOut_ButNotBoth(
+    public async Task ATenantThatSellsBothWays_OrOnAPlanThatNamesNeither_MayLeaveEitherOut_ButNotBoth(
         TenantModules? modules
     )
     {

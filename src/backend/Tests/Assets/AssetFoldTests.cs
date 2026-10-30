@@ -15,7 +15,7 @@ namespace KuyumSmart.Tests.Assets;
 /// </summary>
 /// <remarks>
 /// <para>The position screen counted only the drawers; the dashboard counted only the shelves; nothing
-/// added them. The shop in the fixture holds about thirty grams in its çekmece and two kilos on its
+/// added them. The tenant in the fixture holds about thirty grams in its çekmece and two kilos on its
 /// shelves, so the missing half was not a rounding difference — it was almost all of it.</para>
 ///
 /// <para>The tests that matter most here are the ones asserting what this fold <b>refuses</b> to add.
@@ -24,7 +24,7 @@ namespace KuyumSmart.Tests.Assets;
 public class AssetFoldTests
 {
     /// <summary>
-    /// The shop's own figures: a 22 ayar has milyemi of 900 and a çeyrek at 1,610 has.
+    /// The tenant's own figures: a 22 ayar has milyemi of 900 and a çeyrek at 1,610 has.
     /// </summary>
     /// <remarks>
     /// <b>Deliberately not the catalog's defaults.</b> 22 ayar assays at 916 and the market settles a
@@ -109,9 +109,9 @@ public class AssetFoldTests
     [Fact]
     public void TheGoldTotal_IsTheDrawersPlusTheShelves()
     {
-        // 20 gr of 22 ayar hurda in the çekmece at the shop's own 900 milyem, 100 gr of 14 ayar on the
+        // 20 gr of 22 ayar hurda in the çekmece at the tenant's own 900 milyem, 100 gr of 14 ayar on the
         // shelf. Neither screen that existed before this one could state the pair, and the shelf is the
-        // larger half in every real shop — the fixture the design was checked against runs 30 grams
+        // larger half in every real tenant — the fixture the design was checked against runs 30 grams
         // against two kilos.
         var assets = AssetFold.Of(
             null,
@@ -134,13 +134,13 @@ public class AssetFoldTests
     public void MetalWalkingBetweenTwoCounters_IsCountedButNotPutInADrawer()
     {
         // A pending transfer left the source the moment it was created and reaches the target only on
-        // acceptance, so it sits in neither drawer's balances. The shop still owns it — leaving it out
+        // acceptance, so it sits in neither drawer's balances. The tenant still owns it — leaving it out
         // would make a screen answering "kaç gram altınım var" short by the whole envelope.
         var carried = new[] { (ValuableRef.Gold(Karat.Karat22), 5m) };
 
         var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], carried, Board, [], [], 0);
 
-        // 20 gr in the çekmece and 5 gr in the envelope, both at the shop's own 900 milyem.
+        // 20 gr in the çekmece and 5 gr in the envelope, both at the tenant's own 900 milyem.
         Assert.Equal(22.500m, assets.FineGoldGrams);
         Assert.Equal(22.500m, assets.Vault.FineGoldGrams);
 
@@ -153,7 +153,7 @@ public class AssetFoldTests
     [Fact]
     public void OneValuableInTwoDrawers_IsOneRow()
     {
-        // The screen answers "what does the shop hold", not "what does each drawer hold" — that is the
+        // The screen answers "what does the tenant hold", not "what does each drawer hold" — that is the
         // Kasa screen. A row per balance printed "Çeyrek · 14 adet" and "Çeyrek · 5 adet" one above the
         // other, which reads as two different coins and leaves the owner adding them in their head.
         var ceyrek = ValuableRef.Coin(CeyrekId);
@@ -212,7 +212,7 @@ public class AssetFoldTests
     /// Money at the bank is reported, and is never folded into the drawers' cash.
     /// </summary>
     /// <remarks>
-    /// <para>Both are the shop's money — that is the whole reason an account is a vault — but here the
+    /// <para>Both are the tenant's money — that is the whole reason an account is a vault — but here the
     /// question is what is <i>where</i>: one of these a person opens and counts, the other they read off
     /// a statement. Added together under
     /// "kasadaki para" the figure is one no morning count can ever agree with, and the seller would be
@@ -291,7 +291,7 @@ public class AssetFoldTests
     [Fact]
     public void EveryLineOfMoney_IsStatedInHas_AndTheCardAddsThemUp()
     {
-        // "Nakitlerin has karşılığı" — the shop's question, 2026-09-26. The Kasa card always answered it
+        // "Nakitlerin has karşılığı" — the tenant's question, 2026-09-26. The Kasa card always answered it
         // per drawer; this screen stated money in lira only.
         var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 3_500m);
 
@@ -400,7 +400,7 @@ public class AssetFoldTests
     [Fact]
     public void SilverIsNeverAddedToGold()
     {
-        // Two hallmarks, two metals, two totals. A shop's gümüş counter weighs more than its altın one
+        // Two hallmarks, two metals, two totals. A tenant's gümüş counter weighs more than its altın one
         // and is worth a fraction of it; one figure over both would be a number in no unit.
         var assets = AssetFold.Of(
             null,
@@ -427,7 +427,7 @@ public class AssetFoldTests
     {
         // ⭐ Money beside grams, and never inside them. A watch holds no metal at all, so its cost
         // cannot join either metal figure and cannot be mistaken for part of one. It leaves the
-        // response with the shelf's has for a reader who may not see what the shop paid — both are
+        // response with the shelf's has for a reader who may not see what the tenant paid — both are
         // costs — but that is a visibility rule; this is the arithmetic, and the arithmetic keeps them
         // apart whoever is looking.
         var withWatches = AssetFold.Of(
@@ -503,7 +503,7 @@ public class AssetFoldTests
     public void TotalsRoundOnce_NotOncePerHallmark()
     {
         // Nine hallmarks whose per-row thousandths all round the same way. Rounding each and adding
-        // the results drifts, and a shop reading the headline against its own rows would find them
+        // the results drifts, and a tenant reading the headline against its own rows would find them
         // disagreeing with no way to tell which was wrong.
         var groups = Enumerable.Range(0, 9).Select(_ => Shelf(Karat.Karat14, 1, 1.111m, fine: 0.649935m)).ToList();
 
@@ -531,7 +531,7 @@ public class AssetFoldTests
     public void AnEmptiedDrawerRow_IsNotListedButKeepsItsHistoryAddressable()
     {
         // The balance table keeps a row that reached zero — that is what lets the movements screen
-        // still answer "nereye gitti". It is not worth a line on a screen listing what the shop holds.
+        // still answer "nereye gitti". It is not worth a line on a screen listing what the tenant holds.
         var asset = ValuableRef.Gold(Karat.Karat14);
         var emptied = VaultBalance.Open(vaultId: 1, asset);
         emptied.TryApply(VaultMovement.Create(HandTyped(1), asset, 5m, VaultMovementType.OpeningBalance, Context));
@@ -546,9 +546,9 @@ public class AssetFoldTests
     }
 
     [Fact]
-    public void AShopSellingOnlyWatches_ReportsThemRatherThanReadingAsEmpty()
+    public void ATenantSellingOnlyWatches_ReportsThemRatherThanReadingAsEmpty()
     {
-        // Zero metal is the honest answer for a shop that stocks no gold, and it must not read as "no
+        // Zero metal is the honest answer for a tenant that stocks no gold, and it must not read as "no
         // stock": the watches are its whole inventory. They are stated, not counted as missing.
         var assets = AssetFold.Of(null, [], [], [], [], Board, [], [Watches(12, 180_000m)], 0);
 
@@ -559,10 +559,10 @@ public class AssetFoldTests
     }
 
     [Fact]
-    public void AShopWithNoFixedCostStock_ReportsNoCostLinesAtAll()
+    public void ATenantWithNoFixedCostStock_ReportsNoCostLinesAtAll()
     {
         // Nothing to say rather than a zero under a heading — the same rule that keeps a silver line
-        // off a shop that carries no silver.
+        // off a tenant that carries no silver.
         var assets = AssetFold.Of(null, [], [], [], [], Board, [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)], [], 0);
 
         Assert.Equal(0, assets.Shelf.Fixed.ProductCount);
@@ -625,7 +625,7 @@ public class AssetFoldTests
     /// </summary>
     /// <remarks>
     /// <para>"Nothing landed here" is an answer somebody reconciling a statement needs, and an account
-    /// missing from a list of the shop's accounts reads as an account that does not exist. It is also
+    /// missing from a list of the tenant's accounts reads as an account that does not exist. It is also
     /// the one case where the currency cannot come from a balance row — there is none — which is why
     /// the account carries its own.</para>
     /// </remarks>

@@ -74,12 +74,12 @@ Notes:
   build that has it, or the app will not start. Generate one with
   `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` (PowerShell).
   A credential stored under one key cannot be read under another; the ikas screen then asks the owner
-  to connect again, which is also why a test database restored from prod can never reach a real shop.
-  Losing or rotating the key has the same effect — every shop reconnects once. See
+  to connect again, which is also why a test database restored from prod can never reach a real tenant.
+  Losing or rotating the key has the same effect — every tenant reconnects once. See
   `docs/marketplace/IKAS-INTEGRATION.md`.
 
 - **`Invoicing:AllowLive` is the one switch between a demo and real invoices.** At `false` (the
-  `appsettings.json` default), no shop can issue a live e-invoice or write one to ikas, whatever it chooses
+  `appsettings.json` default), no tenant can issue a live e-invoice or write one to ikas, whatever it chooses
   on its own screen. It is `true` in `appsettings.Production.json` only — never in `.env`, which is the
   developer's own file copied to the server by `Publish.ps1`, and anywhere but Production the app refuses
   to start with it. The Azure test site runs as `Staging` (so it refuses `AllowLive` too) and never reads that file;

@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.PriceScreens.Common;
 
 /// <summary>
-/// A shop's prices for its boards — its TVs and the app's own: the has line and every catalog valuable,
+/// A tenant's prices for its boards — its TVs and the app's own: the has line and every catalog valuable,
 /// both sides, one unit — from the counter's own engine.
 /// </summary>
 /// <remarks>
@@ -14,12 +14,12 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 /// while the counter charges another. The has line comes from the same engine
 /// (<see cref="IValuationService.QuotePureGoldAsync"/>), off the same rate and the same rate sheet.</para>
 ///
-/// <para><b>Once per shop per rate copy.</b> The key carries the copy's stamp and the shop's margin
-/// version, so every board of a shop shares one count of each copy, and nothing needs invalidating: a new
+/// <para><b>Once per tenant per rate copy.</b> The key carries the copy's stamp and the tenant's margin
+/// version, so every board of a tenant shares one count of each copy, and nothing needs invalidating: a new
 /// copy, or a saved margin, is a new key.</para>
 ///
-/// <para><b>The shop is the data scope's</b> — the one whose margins the quotes are counted on, and the one a
-/// saved margin advances the version of. A TV's board runs in the TV's shop, a person's in theirs.</para>
+/// <para><b>The tenant is the data scope's</b> — the one whose margins the quotes are counted on, and the one a
+/// saved margin advances the version of. A TV's board runs in the TV's tenant, a person's in theirs.</para>
 /// </remarks>
 internal sealed class PriceScreenQuotes(
     IValuationService valuation,
@@ -40,10 +40,10 @@ internal sealed class PriceScreenQuotes(
     public async Task<ScreenQuotes> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {
         var tenantId =
-            dataScope.Current.ShopId
-            ?? throw new InvalidOperationException("A shop's prices are only ever read inside the shop.");
+            dataScope.Current.TenantId
+            ?? throw new InvalidOperationException("A tenant's prices are only ever read inside the tenant.");
 
-        // The board is a function of the rate copy and the shop's margins, and its key says so: a new copy
+        // The board is a function of the rate copy and the tenant's margins, and its key says so: a new copy
         // or a saved margin is a new key, and the old board simply stops being asked for.
         var stamp = await exchangeRates.GetSnapshotStampAsync(cancellationToken);
 

@@ -64,8 +64,8 @@ internal sealed class SoldLine
 /// from the plan — measured: the sales report's unbounded daily grouping does not touch
 /// <c>Products</c>.</para>
 ///
-/// <para><b>Whose sales.</b> The shop's own, through the tenant filter; every shop's in the platform
-/// scope, which reads across shops by name (<c>AcrossShops()</c>).</para>
+/// <para><b>Whose sales.</b> The tenant's own, through the tenant filter; every tenant's in the platform
+/// scope, which reads across tenants by name (<c>AcrossTenants()</c>).</para>
 /// </remarks>
 internal static class SoldLines
 {

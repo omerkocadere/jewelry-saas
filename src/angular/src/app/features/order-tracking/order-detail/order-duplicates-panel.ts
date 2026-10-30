@@ -88,7 +88,7 @@ export class OrderDuplicatesPanel {
 
   /** The other orders this one may duplicate, newest first. */
   readonly duplicates = input.required<DuplicateOrderDto[]>();
-  /** When the shop said "Bu mükerrer değil"; null while it has not. */
+  /** When the tenant said "Bu mükerrer değil"; null while it has not. */
   readonly dismissedAt = input.required<string | null>();
   /** An answer, or anything else of the drawer's, is on its way. */
   readonly busy = input(false);

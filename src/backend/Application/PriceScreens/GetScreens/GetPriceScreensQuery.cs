@@ -6,7 +6,7 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.PriceScreens.GetScreens;
 
-/// <summary>One of the shop's screens, as the admin list shows it.</summary>
+/// <summary>One of the tenant's screens, as the admin list shows it.</summary>
 /// <param name="LastSeenAt">When the TV last connected or checked in. <c>null</c>: never connected.</param>
 /// <param name="IsOnline">Whether the TV is connected now — judged here, by the server's clock and the
 /// interval its stream checks in at (<see cref="PriceScreenPresence"/>), not by the phone reading the list.</param>
@@ -32,7 +32,7 @@ public sealed record PriceScreenAssetDto(
     string? CoinCode
 );
 
-/// <summary>The admin screen: the shop's screens, what any of them can show, and the shop's logo.</summary>
+/// <summary>The admin screen: the tenant's screens, what any of them can show, and the tenant's logo.</summary>
 public sealed record PriceScreenListDto(
     IReadOnlyList<PriceScreenSummaryDto> Screens,
     IReadOnlyList<PriceScreenAssetDto> Assets,
@@ -49,7 +49,10 @@ internal sealed class GetPriceScreensQueryHandler(
     TimeProvider time
 ) : IQueryHandler<GetPriceScreensQuery, PriceScreenListDto>
 {
-    public async Task<Result<PriceScreenListDto>> Handle(GetPriceScreensQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PriceScreenListDto>> Handle(
+        GetPriceScreensQuery request,
+        CancellationToken cancellationToken
+    )
     {
         var onlineSince = time.GetUtcNow() - PriceScreenPresence.OnlineWithin;
         var catalogLines = await catalog.AllAsync(cancellationToken);
@@ -79,16 +82,22 @@ internal sealed class GetPriceScreensQueryHandler(
             .Select(screen => screen with { VisibleAssets = [.. screen.VisibleAssets.Where(known.Contains)] })
             .ToList();
 
-        if (await sheet.ShopAsync(cancellationToken) is not { } shop)
+        if (await sheet.TenantAsync(cancellationToken) is not { } tenant)
             return Result.Failure<PriceScreenListDto>(TenantErrors.NotFound);
 
-        // Offered only what a board of this shop can draw — the board's own rule, so the checklist cannot
+        // Offered only what a board of this tenant can draw — the board's own rule, so the checklist cannot
         // offer a line no screen would ever show.
         var assets = catalogLines
-            .Where(line => shop.CanDraw(line.Kind, line.Currency))
-            .Select(line => new PriceScreenAssetDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode))
+            .Where(line => tenant.CanDraw(line.Kind, line.Currency))
+            .Select(line => new PriceScreenAssetDto(
+                line.AssetKey,
+                line.Kind,
+                line.Purity,
+                line.Currency,
+                line.CoinCode
+            ))
             .ToList();
 
-        return new PriceScreenListDto(screens, assets, sheet.LogoUrl(shop));
+        return new PriceScreenListDto(screens, assets, sheet.LogoUrl(tenant));
     }
 }

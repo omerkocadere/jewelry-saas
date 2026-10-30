@@ -16,7 +16,7 @@ namespace KuyumSmart.Tests.Assets;
 
 /// <summary>
 /// Varlıklarım counts its shelves in the has a fiş counts them at, and withholds it from whoever may
-/// not read what the shop paid.
+/// not read what the tenant paid.
 /// </summary>
 /// <remarks>
 /// <para><b>Against a real server, because the shelf half is grouped SQL now.</b> The has spends each
@@ -31,7 +31,7 @@ namespace KuyumSmart.Tests.Assets;
 ///
 /// <para>One branch, five pieces: two valued gold, one valued silver, a card whose işçilik nobody typed,
 /// and a watch. In the çekmece beside them, twenty grams of 22 ayar hurda and two çeyrek — both at figures
-/// <b>this shop set and the catalog did not</b>, so a drawer valued past the board comes back with a
+/// <b>this tenant set and the catalog did not</b>, so a drawer valued past the board comes back with a
 /// different number and the fixture says which.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
@@ -48,14 +48,14 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     /// <summary>Forty grams of 925 at 120 milyem: <c>(0,120 + 0,925) × 40,00 = 41,800</c> has gümüş.</summary>
     private const decimal ChainHas = 41.800m;
 
-    /// <summary>This shop's has milyemi for 22 ayar — the catalog assays it at 916.</summary>
+    /// <summary>This tenant's has milyemi for 22 ayar — the catalog assays it at 916.</summary>
     private const decimal OurScrapFineness = 0.900m;
 
-    /// <summary>This shop's has çarpanı for a çeyrek — the market settles one at 1,605.</summary>
+    /// <summary>This tenant's has çarpanı for a çeyrek — the market settles one at 1,605.</summary>
     private const decimal OurCeyrekHas = 1.610m;
 
     /// <summary>
-    /// Twenty grams of 22 ayar hurda and two çeyrek, at the shop's own figures:
+    /// Twenty grams of 22 ayar hurda and two çeyrek, at the tenant's own figures:
     /// <c>0,900 × 20 + 1,610 × 2 = 21,220</c>. No labour in any of it.
     /// </summary>
     private const decimal DrawerHas = 21.220m;
@@ -65,7 +65,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
 
     private static readonly VaultMovementContext Context = new(DateTimeOffset.UnixEpoch, null, "seed");
 
-    private sealed record Shop(int StoreId, int CounterUserId, GoldCoin Ceyrek, IReadOnlyList<Product> Stock);
+    private sealed record Seeded(int StoreId, int CounterUserId, GoldCoin Ceyrek, IReadOnlyList<Product> Stock);
 
     private static Product Card(
         int storeId,
@@ -94,7 +94,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
             FixedCostInfo = fixedCost,
         };
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await using var db = fixture.CreateContext();
 
@@ -163,7 +163,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         db.Products.AddRange(stock);
         await db.SaveChangesAsync();
 
-        return new Shop(store.Id, counter.UserId.Value, ceyrek, stock);
+        return new Seeded(store.Id, counter.UserId.Value, ceyrek, stock);
     }
 
     /// <summary>One drawer row, opened and credited through the domain's own writer.</summary>
@@ -185,7 +185,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// This shop's own 22 ayar has milyemi and its çeyrek çarpanı, replaced rather than added to.
+    /// This tenant's own 22 ayar has milyemi and its çeyrek çarpanı, replaced rather than added to.
     /// </summary>
     /// <remarks>
     /// Both deliberately differ from the defaults the catalog and the hallmark supply, which is the only
@@ -240,7 +240,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     {
         await using var context = fixture.CreateContext(session);
 
-        // The real Valuer over the real rate rows: the whole question here is whether the shop's own
+        // The real Valuer over the real rate rows: the whole question here is whether the tenant's own
         // figures reach the screen, so a stubbed board would test nothing. The feed is silent on gold,
         // which no figure on this screen needs — cash contributes to no metal total here by construction.
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: 60m);
@@ -259,12 +259,12 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheShelfCountsEachPieceAtWhatAFisWouldCountIt()
     {
-        var shop = await SeedAsync();
-        var assets = await ReadAsync(new FakeCurrentUser(), shop.Ceyrek);
+        var tenant = await SeedAsync();
+        var assets = await ReadAsync(new FakeCurrentUser(), tenant.Ceyrek);
 
         // Summed from ProductCost itself rather than from a literal: this is the assertion that fails if
         // the screen and the fiş ever stop agreeing. 1,714 + 10,660 = 12,374.
-        var byThePiece = shop.Stock.Sum(p => ProductCost.PureGoldOf(p) ?? 0m);
+        var byThePiece = tenant.Stock.Sum(p => ProductCost.PureGoldOf(p) ?? 0m);
 
         Assert.Equal(RingHas + BraceletHas, byThePiece);
         Assert.Equal(byThePiece, assets.Shelf.FineCostGoldGrams);
@@ -274,23 +274,23 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheHeadlineIsTheDrawerPlusTheShelf()
     {
-        var shop = await SeedAsync();
-        var assets = await ReadAsync(new FakeCurrentUser(), shop.Ceyrek);
+        var tenant = await SeedAsync();
+        var assets = await ReadAsync(new FakeCurrentUser(), tenant.Ceyrek);
 
         // Two halves added once, and both answer "what would a fiş count this at": the drawer at this
-        // shop's own has milyemi and has çarpanı, the shelf at each piece's (milyem + işçilik).
+        // tenant's own has milyemi and has çarpanı, the shelf at each piece's (milyem + işçilik).
         Assert.Equal(DrawerHas, assets.Vault.FineGoldGrams);
         Assert.Equal(DrawerHas + RingHas + BraceletHas, assets.FineGoldGrams);
         Assert.Equal(ChainHas, assets.FineSilverGrams);
     }
 
     [RequiresDockerFact]
-    public async Task TheDrawerCountsAtTheShopsOwnFigures_NotTheCatalogs()
+    public async Task TheDrawerCountsAtTheTenantsOwnFigures_NotTheCatalogs()
     {
-        var shop = await SeedAsync();
-        var assets = await ReadAsync(new FakeCurrentUser(), shop.Ceyrek);
+        var tenant = await SeedAsync();
+        var assets = await ReadAsync(new FakeCurrentUser(), tenant.Ceyrek);
 
-        // ⭐ The ruling: a shop whose çeyrek çarpanı is 1,610 reads 1,610 here, as it does on the Kasa
+        // ⭐ The ruling: a tenant whose çeyrek çarpanı is 1,610 reads 1,610 here, as it does on the Kasa
         // card, on a transfer and on a fiş. Standing on the catalog's 1,605 and the hallmark's 916 was
         // the same "two numbers, one label" defect the shelf half was just moved off.
         var coin = Assert.Single(assets.Vault.Rows, r => r.Asset.Kind == ValuableKind.GoldCoin);
@@ -309,10 +309,10 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheCardNobodyFinished_KeepsItsGramsAndIsCountedRatherThanValued()
     {
-        var shop = await SeedAsync();
-        var assets = await ReadAsync(new FakeCurrentUser(), shop.Ceyrek);
+        var tenant = await SeedAsync();
+        var assets = await ReadAsync(new FakeCurrentUser(), tenant.Ceyrek);
 
-        // Its hallmark row still holds it — the shop owns three grams of 14K whatever is missing from the
+        // Its hallmark row still holds it — the tenant owns three grams of 14K whatever is missing from the
         // record — and it contributes not one milligram of has.
         var karat14 = Assert.Single(assets.Shelf.Rows, r => r.Purity == Karat.Karat14);
         Assert.Equal(2, karat14.ProductCount);
@@ -331,15 +331,15 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASeller_ReadsTheDrawerWholeAndTheShelfWithoutAHas()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var seller = new FakeCurrentUser
         {
             Role = AppRoles.StoreStaff,
-            StoreId = shop.StoreId,
-            UserId = shop.CounterUserId,
+            StoreId = tenant.StoreId,
+            UserId = tenant.CounterUserId,
         };
-        var assets = await ReadAsync(seller, shop.Ceyrek);
+        var assets = await ReadAsync(seller, tenant.Ceyrek);
 
         // The gate is in the handler, not only in the pure function beside it.
         Assert.Null(assets.Shelf.FineCostGoldGrams);
@@ -352,7 +352,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         Assert.Null(assets.FineSilverGrams);
         Assert.Empty(assets.Shelf.Fixed.Cost);
 
-        // What they do read: the drawer at the shop's own has, and the shelves as counts and grams.
+        // What they do read: the drawer at the tenant's own has, and the shelves as counts and grams.
         Assert.Equal(DrawerHas, assets.Vault.FineGoldGrams);
 
         var karat14 = Assert.Single(assets.Shelf.Rows, r => r.Purity == Karat.Karat14);
@@ -368,7 +368,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     /// <remarks>
     /// <para><b>Varlıklarım is TenantAdmin-only, at the endpoint and at the route guard</b>
     /// (<c>Api/Endpoints/Assets.cs</c> → <c>TenantAdminPolicy</c>), and that is the owner's decision
-    /// about the screen: "how much does the shop hold, across its branches" is an owner's question. So a
+    /// about the screen: "how much does the tenant hold, across its branches" is an owner's question. So a
     /// stock officer does not read the shelf's has here; they never reach the request at all.</para>
     ///
     /// <para><b>What this pins is the second lock, not the first.</b> The response is redacted by
@@ -381,15 +381,15 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheCostGateAdmitsAStockOfficer_ThoughTheEndpointNeverLetsOneIn()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var officer = new FakeCurrentUser
         {
             Role = AppRoles.StockOfficer,
-            StoreId = shop.StoreId,
-            UserId = shop.CounterUserId,
+            StoreId = tenant.StoreId,
+            UserId = tenant.CounterUserId,
         };
-        var assets = await ReadAsync(officer, shop.Ceyrek);
+        var assets = await ReadAsync(officer, tenant.Ceyrek);
 
         Assert.Equal(RingHas + BraceletHas, assets.Shelf.FineCostGoldGrams);
         Assert.Equal(DrawerHas + RingHas + BraceletHas, assets.FineGoldGrams);

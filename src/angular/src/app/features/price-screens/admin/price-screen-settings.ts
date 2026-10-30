@@ -18,7 +18,7 @@ import { lastValueFrom, tap } from 'rxjs';
 import { logoShape, READ_IMAGE_SIZE } from './logo-shape';
 
 /**
- * What every screen of the shop shares: the logo at the top of the board, and whether kurlar are on it.
+ * What every screen of the tenant shares: the logo at the top of the board, and whether kurlar are on it.
  *
  * <p><b>The currency switch is a button that asks, not a toggle.</b> Showing a kur is what the
  * ministry treats as evidence of unlicensed exchange, so turning it on goes through a notice the owner
@@ -37,7 +37,7 @@ import { logoShape, READ_IMAGE_SIZE } from './logo-shape';
   templateUrl: './price-screen-settings.html',
 })
 export class PriceScreenSettings {
-  /** The shop's logo as the screen list read it; `null` when the boards show the shop's name. */
+  /** The tenant's logo as the screen list read it; `null` when the boards show the tenant's name. */
   readonly logoUrl = input<string | null>(null);
 
   private readonly settingsApi = inject(SettingsService);

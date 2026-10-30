@@ -7,10 +7,10 @@ namespace KuyumSmart.Tests.Valuables;
 /// Pins how a valuable is turned into money and into fine gold.
 /// </summary>
 /// <remarks>
-/// <para><b>The load-bearing distinction:</b> what a shop <i>pays</i> for metal and what the metal
+/// <para><b>The load-bearing distinction:</b> what a tenant <i>pays</i> for metal and what the metal
 /// <i>is</i> are two different numbers, and both have to come out of one valuation. A jeweler buys
 /// 22K scrap at around 890‰ rather than its 916‰ hallmark — that gap is the margin. Price the scrap
-/// at 916 and the shop buys at a loss; book the stock at 890 and the vault's has total drifts below
+/// at 916 and the tenant buys at a loss; book the stock at 890 and the vault's has total drifts below
 /// the metal actually in the drawer. Every test here exists to keep those two apart.</para>
 ///
 /// <para>Pure arithmetic, no rates fetched and no tenant read — the service layer supplies both.</para>
@@ -55,7 +55,7 @@ public class ValuationMathTests
     public void Scrap_AtNominalFineness_PaysForEveryGramItBooks()
     {
         // Bought at exactly the hallmark: payable and nominal coincide, so the money and the metal
-        // describe the same five grams and the shop's margin on the line is nothing. Off the constant
+        // describe the same five grams and the tenant's margin on the line is nothing. Off the constant
         // rather than a literal — the figure moved once already, when 24K settled at 995.
         var result = Scrap(Karat.Karat24, grams: 5m, KaratFineness.Karat24Fineness, GramRate);
 
@@ -64,7 +64,7 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void Scrap_PayingUnderTheHallmark_IsTheShopsMargin()
+    public void Scrap_PayingUnderTheHallmark_IsTheTenantsMargin()
     {
         var nominal = Scrap(Karat.Karat22, 100m, KaratFineness.Karat22Fineness, GramRate);
         var discounted = Scrap(Karat.Karat22, 100m, 0.890m, GramRate);
@@ -93,7 +93,7 @@ public class ValuationMathTests
     /// <summary>Has grams a çeyrek counts for — what the board settles it at, not what its metal assays to.</summary>
     private const decimal CeyrekHas = 1.605m;
 
-    /// <summary>What this shop pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
+    /// <summary>What this tenant pays for one çeyrek, in has grams. Twenty milyem under what it counts it as.</summary>
     private const decimal CeyrekBuyHas = 1.585m;
 
     /// <summary>And what it charges for one. Twenty milyem over.</summary>
@@ -102,7 +102,7 @@ public class ValuationMathTests
     [Fact]
     public void Coin_WithNoSpread_PricesAtWhatItCountsThePieceAs()
     {
-        // A shop that has set nothing trades a çeyrek at exactly the board's figure: 1.605 × 4000. It
+        // A tenant that has set nothing trades a çeyrek at exactly the board's figure: 1.605 × 4000. It
         // makes no margin and can never accidentally trade at a loss — the same reasoning as the
         // hallmark fallback on scrap.
         var result = ValuationMath.Coin(CeyrekHas, CeyrekHas, count: 1m, GramRate);
@@ -113,7 +113,7 @@ public class ValuationMathTests
     [Fact]
     public void Coin_Buying_PricesOnTheBuyingMultiplier()
     {
-        // 1.585 × 4000 = 6,340.00. The shop pays for less has than it books, and that gap is the profit.
+        // 1.585 × 4000 = 6,340.00. The tenant pays for less has than it books, and that gap is the profit.
         var result = ValuationMath.Coin(CeyrekHas, CeyrekBuyHas, count: 1m, GramRate);
 
         Assert.Equal(6340.00m, result.UnitPrice);
@@ -228,9 +228,9 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void Bullion_IsTheShopsMilyemTimesTheLiveHasRate()
+    public void Bullion_IsTheTenantsMilyemTimesTheLiveHasRate()
     {
-        // A bar is priced the way scrap is: the shop's own milyem × the live has kur. 1,002 × 7.000.
+        // A bar is priced the way scrap is: the tenant's own milyem × the live has kur. 1,002 × 7.000.
         var result = ValuationMath.Metal(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
 
         Assert.Equal(7014.00m, result.UnitPrice);
@@ -253,7 +253,7 @@ public class ValuationMathTests
     public void Bullion_BooksTheMetalItIsHanded_NotTheMilyemItWasPaidAt()
     {
         // Price follows the milyem, metal follows physics: 10 g of 24K bar is 9,950 has whatever the
-        // shop paid for it.
+        // tenant paid for it.
         var result = ValuationMath.Metal(grams: 10m, payableFineness: 0.990m, gramRate: 7000m, pureGoldGrams: 9.950m);
 
         Assert.Equal(9.950m, result.PureGoldGrams);
@@ -263,8 +263,8 @@ public class ValuationMathTests
     [Fact]
     public void Bullion_Silver_CarriesNoGold()
     {
-        // What a silver bar counts for in has gümüş is FineValuation.Of, on the shop's own board. A
-        // silver line that reported gold has grams would overstate the shop's gold position by the
+        // What a silver bar counts for in has gümüş is FineValuation.Of, on the tenant's own board. A
+        // silver line that reported gold has grams would overstate the tenant's gold position by the
         // whole silver drawer.
         var result = ValuationMath.Metal(grams: 1000m, payableFineness: 0.999m, gramRate: 74.20m, pureGoldGrams: 0m);
 

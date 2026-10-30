@@ -225,7 +225,7 @@ export class ValuationsService {
     });
   }
   /**
-   * The market's has rate, which is what the completing handler seals from. The shop's own has fiyatı counts its
+   * The market's has rate, which is what the completing handler seals from. The tenant's own has fiyatı counts its
    * stock and never a fiş, so it is not this rate. A null rate means the feed is silent and the counter types one;
    * the feed's last-known reading comes with it as a suggestion. With RateLockId the rate is the one the lock
    * holds, which is the rate the basket's fiş will be sealed at; 409 RateLock.Expired when the lock is unknown or

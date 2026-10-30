@@ -33,7 +33,7 @@ describe('a subscription payment', () => {
       expect(projection!.perMonth).toBe(100);
     });
 
-    it('is drawn for a shop that pays nothing: twelve months, at nothing a month', () => {
+    it('is drawn for a tenant that pays nothing: twelve months, at nothing a month', () => {
       const projection = periodProjection({ periodCount: 12, amount: 0 }, terms('Monthly'));
 
       expect(projection).toMatchObject({ periodCount: 12, perMonth: 0 });

@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
-/// The shop's ikas store, read live — what <see cref="IIkasClient"/> promises, put together from the wire
+/// The tenant's ikas store, read live — what <see cref="IIkasClient"/> promises, put together from the wire
 /// (<see cref="IkasAdminApi"/>: the token, GraphQL, the call budget), a search's reading (<see cref="IkasSearchReader"/>)
 /// and an invoice's file (<see cref="IkasInvoiceFiles"/>).
 /// </summary>
@@ -60,7 +60,7 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         var text = IkasSearchText.Parse(search.Search);
 
         // Typed, but nothing in it to look for ("#", "##"): a search that finds nothing — not, with no days asked, every
-        // order the shop has.
+        // order the tenant has.
         if (text is null && !string.IsNullOrWhiteSpace(search.Search))
             return new IkasOrderList([], 0, search.Page, search.PageSize, searchScanLimit: null);
 
@@ -336,7 +336,7 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
     {
         // ikas keeps the file itself, not a link to it; where PayFlex shows the invoice rides along in invoiceData. The
         // customer is not notified from ikas: PayFlex already delivered the invoice. The invoice is recorded as issued by
-        // the shop's private app, whose id is its client id — getAuthorizedApp answers null for a private app.
+        // the tenant's private app, whose id is its client id — getAuthorizedApp answers null for a private app.
         var added = await api.QueryAsync<AddOrderInvoiceData>(
             credentials,
             IkasGraphQlDocuments.AddOrderInvoice,

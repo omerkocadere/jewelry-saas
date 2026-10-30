@@ -8,10 +8,10 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>
-/// An ikas order on its way to an invoice — for the owner's button and the automatic run alike: read from the shop's
-/// store, figured under the shop's settings, and handed to the issuer.
+/// An ikas order on its way to an invoice — for the owner's button and the automatic run alike: read from the tenant's
+/// store, figured under the tenant's settings, and handed to the issuer.
 /// </summary>
-/// <remarks>The shop is always named, never read from a session: the automatic run has none.</remarks>
+/// <remarks>The tenant is always named, never read from a session: the automatic run has none.</remarks>
 public sealed class OrderInvoiceIssuer(
     InvoiceIssuer issuer,
     IIkasClient ikas,
@@ -19,7 +19,7 @@ public sealed class OrderInvoiceIssuer(
     IApplicationDbContext context
 )
 {
-    /// <summary>The order as its invoice reads it, from the shop's ikas store as it is now.</summary>
+    /// <summary>The order as its invoice reads it, from the tenant's ikas store as it is now.</summary>
     public async Task<Result<IkasInvoiceSource>> ReadOrderAsync(
         int tenantId,
         string orderId,
@@ -36,8 +36,8 @@ public sealed class OrderInvoiceIssuer(
     public Task<Invoice?> FindAsync(string orderId, InvoicingMode mode, CancellationToken cancellationToken) =>
         issuer.FindForOrderAsync(MarketplaceChannel.Ikas, orderId, mode, cancellationToken);
 
-    /// <summary>The order's invoice in the shop's current mode, tracked — or null. For the owner's commands on it.</summary>
-    public async Task<Invoice?> FindInShopModeAsync(int tenantId, string orderId, CancellationToken cancellationToken)
+    /// <summary>The order's invoice in the tenant's current mode, tracked — or null. For the owner's commands on it.</summary>
+    public async Task<Invoice?> FindInTenantModeAsync(int tenantId, string orderId, CancellationToken cancellationToken)
     {
         var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
         return await FindAsync(orderId, mode, cancellationToken);
@@ -67,8 +67,8 @@ public sealed class OrderInvoiceIssuer(
         return InvoiceStateDto.From(invoice);
     }
 
-    /// <summary>Invoices <paramref name="order"/> in the shop's mode (<see cref="InvoiceIssuer.IssueAsync"/>).</summary>
-    /// <param name="laborSharePercent">The share to invoice it at (<see cref="OrderInvoiceDraft.Prepare"/>); left empty, the shop's own.</param>
+    /// <summary>Invoices <paramref name="order"/> in the tenant's mode (<see cref="InvoiceIssuer.IssueAsync"/>).</summary>
+    /// <param name="laborSharePercent">The share to invoice it at (<see cref="OrderInvoiceDraft.Prepare"/>); left empty, the tenant's own.</param>
     public Task<Result<Invoice>> IssueAsync(
         int tenantId,
         InvoicingSettings settings,
@@ -113,10 +113,10 @@ public sealed class OrderInvoiceIssuer(
     /// <summary>
     /// An order ikas closed in part that nothing here tried yet, recorded as the automatic run records one
     /// (<see cref="InvoicingErrors.OrderPartlyClosed"/>) — so the owner's "invoiced elsewhere", which its refusal tells
-    /// them to press, has a row to mark. A shop invoicing by hand never has the run make one.
+    /// them to press, has a row to mark. A tenant invoicing by hand never has the run make one.
     /// </summary>
     /// <returns>
-    /// The order's row in the shop's mode — this one, or one claimed meanwhile; <see cref="InvoicingErrors.NotInvoiced"/>
+    /// The order's row in the tenant's mode — this one, or one claimed meanwhile; <see cref="InvoicingErrors.NotInvoiced"/>
     /// for an order nothing of which was closed, <see cref="InvoicingErrors.NotUnresolved"/> for one closed whole, which
     /// needs no invoice from anywhere.
     /// </returns>

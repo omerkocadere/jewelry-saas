@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.Compliance;
 
-/// <summary>A shop's card that matched an entry of the freeze list, and the owner's decision about it.</summary>
+/// <summary>A tenant's card that matched an entry of the freeze list, and the owner's decision about it.</summary>
 /// <remarks>
 /// <para><b>Keyed by what was compared.</b> A match is the card as it read (<see cref="CardFingerprint"/>) against the
 /// entry as it read (<see cref="EntrySourceNumber"/>, <see cref="EntryFingerprint"/>). The owner's "somebody else" is

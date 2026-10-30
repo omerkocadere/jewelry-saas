@@ -1,17 +1,17 @@
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
 
 /// <summary>
-/// What the balance list adds up to: per register, how much the shop is owed and how much it owes.
+/// What the balance list adds up to: per register, how much the tenant is owed and how much it owes.
 /// </summary>
 /// <remarks>
 /// <para>The answer to "atölyelere toplam borcum ne kadar" without opening a card at a time: narrow
 /// the list to workshops and read the top line.</para>
 ///
-/// <para><b>Owed and owing are never netted, and neither are the registers.</b> A shop owed 40 g of
+/// <para><b>Owed and owing are never netted, and neither are the registers.</b> A tenant owed 40 g of
 /// has by its customers and owing 900 g to its workshops is not "860 g down" in any sense it can act
 /// on — one is a call list and the other a payment run — and grams and lira share no scale at all.</para>
 ///
@@ -35,8 +35,10 @@ public sealed record GetCurrentAccountBalanceTotalsQuery
     public CounterpartyRole? Role { get; init; }
 }
 
-internal sealed class GetCurrentAccountBalanceTotalsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetCurrentAccountBalanceTotalsQuery, IReadOnlyList<CurrentAccountBalanceTotalDto>>
+internal sealed class GetCurrentAccountBalanceTotalsQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser
+) : IQueryHandler<GetCurrentAccountBalanceTotalsQuery, IReadOnlyList<CurrentAccountBalanceTotalDto>>
 {
     public async Task<Result<IReadOnlyList<CurrentAccountBalanceTotalDto>>> Handle(
         GetCurrentAccountBalanceTotalsQuery request,
@@ -53,7 +55,7 @@ internal sealed class GetCurrentAccountBalanceTotalsQueryHandler(IApplicationDbC
             .GroupBy(b => b.Unit)
             .Select(g => new CurrentAccountBalanceTotalDto(
                 g.Key,
-                // Positive means the card owes the shop — the ledger's one sign convention.
+                // Positive means the card owes the tenant — the ledger's one sign convention.
                 g.Sum(b => b.Balance > 0 ? b.Balance : 0m),
                 g.Sum(b => b.Balance < 0 ? -b.Balance : 0m)
             ))

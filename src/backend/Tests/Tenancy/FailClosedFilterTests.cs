@@ -13,18 +13,18 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
-/// The tenant filter is one equality, <c>TenantId = @shop</c>: a shop reads its own rows, and a scope that names no
-/// shop — <c>None</c>, or the platform without <c>AcrossShops()</c> — reads no shop's. The accounts take the same
-/// comparison on their nullable column, so a scope with no shop reads the platform's own accounts and no shop's.
+/// The tenant filter is one equality, <c>TenantId = @tenant</c>: a tenant reads its own rows, and a scope that names no
+/// tenant — <c>None</c>, or the platform without <c>AcrossTenants()</c> — reads no tenant's. The accounts take the same
+/// comparison on their nullable column, so a scope with no tenant reads the platform's own accounts and no tenant's.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class FailClosedFilterTests(SqlServerFixture fixture)
 {
-    /// <summary>The SQL a shop's read sends: the shop compared by equality, with nothing beside it that lifts it.</summary>
+    /// <summary>The SQL a tenant's read sends: the tenant compared by equality, with nothing beside it that lifts it.</summary>
     [Fact]
     public void Tenant_filter_is_one_equality()
     {
-        using var db = ModelOnlyContext.Create(DataScope.Shop(1));
+        using var db = ModelOnlyContext.Create(DataScope.Tenant(1));
 
         foreach (
             var sql in new[]
@@ -41,15 +41,15 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Two shops have rows; a scope that names neither — no one's, or the platform's without <c>AcrossShops()</c> —
-    /// reads none of either, in any shop's table.
+    /// Two tenants have rows; a scope that names neither — no one's, or the platform's without <c>AcrossTenants()</c> —
+    /// reads none of either, in any tenant's table.
     /// </summary>
     [RequiresDockerTheory]
     [InlineData(DataScopeKind.None)]
     [InlineData(DataScopeKind.Platform)]
-    public async Task A_scope_without_a_shop_reads_no_shops_rows(DataScopeKind kind)
+    public async Task A_scope_without_a_tenant_reads_no_tenants_rows(DataScopeKind kind)
     {
-        var (shop, other) = await TwoStockedShopsAsync();
+        var (tenant, other) = await TwoStockedTenantsAsync();
         try
         {
             await using var db = fixture.CreateContext(
@@ -61,37 +61,37 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ShopSeed.ClearShelvesAsync(fixture, shop, other);
+            await TenantSeed.ClearShelvesAsync(fixture, tenant, other);
         }
     }
 
     /// <summary>
-    /// Every row a shop reads, in every shop's table and the accounts, is its own: another shop's member and a
+    /// Every row a tenant reads, in every tenant's table and the accounts, is its own: another tenant's member and a
     /// platform account are both outside it.
     /// </summary>
     [RequiresDockerFact]
-    public async Task Shop_A_reads_none_of_shop_B()
+    public async Task Tenant_A_reads_none_of_tenant_B()
     {
-        var (shop, other) = await TwoStockedShopsAsync();
-        await ShopSeed.UserAsync(fixture, shop, Roles.StoreStaff);
-        await ShopSeed.UserAsync(fixture, other, Roles.StoreStaff);
+        var (tenant, other) = await TwoStockedTenantsAsync();
+        await TenantSeed.UserAsync(fixture, tenant, Roles.StoreStaff);
+        await TenantSeed.UserAsync(fixture, other, Roles.StoreStaff);
         await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
         try
         {
-            await using var db = fixture.CreateContext(DataScope.Shop(shop));
+            await using var db = fixture.CreateContext(DataScope.Tenant(tenant));
 
             foreach (var type in TenantEntityTypes(db))
             {
-                var shops = await TenantIdsAsync(db, type);
-                Assert.True(shops.All(id => id == shop), $"{type.Name} read shops {string.Join(", ", shops)}");
+                var tenants = await TenantIdsAsync(db, type);
+                Assert.True(tenants.All(id => id == tenant), $"{type.Name} read tenants {string.Join(", ", tenants)}");
             }
 
-            Assert.Equal([shop], await db.Users.Select(u => u.TenantId).Distinct().ToListAsync());
+            Assert.Equal([tenant], await db.Users.Select(u => u.TenantId).Distinct().ToListAsync());
             Assert.Equal(2, await db.Products.CountAsync());
         }
         finally
         {
-            await ShopSeed.ClearShelvesAsync(fixture, shop, other);
+            await TenantSeed.ClearShelvesAsync(fixture, tenant, other);
         }
     }
 
@@ -124,8 +124,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The accounts' filter compares a nullable column with the scope's shop: the platform's null reads the platform's
-    /// accounts, by <c>IS NULL</c>, and no shop's.
+    /// The accounts' filter compares a nullable column with the scope's tenant: the platform's null reads the
+    /// platform's accounts, by <c>IS NULL</c>, and no tenant's.
     /// </summary>
     [RequiresDockerFact]
     public async Task Users_query_in_platform_sees_platform_users() =>
@@ -133,7 +133,7 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A scope that names no one reads the accounts as the platform does: the platform's own (<c>TenantId IS NULL</c>)
-    /// and no shop's — spec §8.1, by EF's null semantics. Anonymous requests read accounts through the identity
+    /// and no tenant's — spec §8.1, by EF's null semantics. Anonymous requests read accounts through the identity
     /// directory, never off this set.
     /// </summary>
     [RequiresDockerFact]
@@ -142,9 +142,9 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
 
     private async Task AssertReadsPlatformAccountsOnlyAsync(DataScope scope)
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         var platform = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
-        var member = await IdentityHost.AccountAsync(fixture, shop, Roles.TenantAdmin);
+        var member = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         await using var db = fixture.CreateContext(scope);
         var users = ((IApplicationDbContext)db).Users;
 
@@ -156,17 +156,17 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         Assert.Contains("[TenantId] IS NULL", users.ToQueryString());
     }
 
-    /// <summary>Two shops, each with pieces on a shelf of its own: rows of both in the products and stores.</summary>
-    private async Task<(int Shop, int Other)> TwoStockedShopsAsync()
+    /// <summary>Two tenants, each with pieces on a shelf of its own: rows of both in the products and stores.</summary>
+    private async Task<(int Tenant, int Other)> TwoStockedTenantsAsync()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var other = await ShopSeed.ShopAsync(fixture);
-        await ShopSeed.ProductsAsync(fixture, shop, 2);
-        await ShopSeed.ProductsAsync(fixture, other, 1);
-        return (shop, other);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var other = await TenantSeed.TenantAsync(fixture);
+        await TenantSeed.ProductsAsync(fixture, tenant, 2);
+        await TenantSeed.ProductsAsync(fixture, other, 1);
+        return (tenant, other);
     }
 
-    /// <summary>Every shop's entity of the model: each <c>DbSet</c> of <see cref="IApplicationDbContext"/> and any other.</summary>
+    /// <summary>Every tenant's entity of the model: each <c>DbSet</c> of <see cref="IApplicationDbContext"/> and any other.</summary>
     private static IEnumerable<Type> TenantEntityTypes(ApplicationDbContext db) =>
         db
             .Model.GetEntityTypes()

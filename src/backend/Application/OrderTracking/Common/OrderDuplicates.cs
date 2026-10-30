@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// </summary>
 /// <remarks>
 /// <para><b>Computed when read, never stored.</b> A flag would go stale with every cancel, return, edit and dismissal of
-/// either side; the rule is one shop's orders, matched by an indexed <see cref="TrackedOrder.CustomerKey"/>.</para>
+/// either side; the rule is one tenant's orders, matched by an indexed <see cref="TrackedOrder.CustomerKey"/>.</para>
 /// <para><b>One rule, read three ways</b> (<see cref="Pairs"/>): the list's page asks for its orders' others in one
 /// query (<see cref="OfAsync"/>); the "Mükerrerler" filter reads the orders it flags first (<see cref="FlaggedIdsAsync"/>)
 /// and the customers page those orders' customers, each in one query of its own, and narrow or mark by what came
@@ -24,7 +24,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// </remarks>
 internal static class OrderDuplicates
 {
-    /// <summary>The owner's window, the default when the shop has no settings row yet.</summary>
+    /// <summary>The owner's window, the default when the tenant has no settings row yet.</summary>
     public static async Task<int> WindowAsync(IApplicationDbContext context, CancellationToken cancellationToken) =>
         await context
             .OrderTrackingSettings.Select(s => (int?)s.DuplicateWindowDays)
@@ -33,7 +33,7 @@ internal static class OrderDuplicates
 
     /// <summary>
     /// An order that takes part: a new sale — a resend or a repair is a deliberate copy of its source — neither cancelled
-    /// nor returned (a re-order after a return is no mistake), and not dismissed by the shop.
+    /// nor returned (a re-order after a return is no mistake), and not dismissed by the tenant.
     /// </summary>
     public static Expression<Func<TrackedOrder, bool>> Counts { get; } =
         o =>
@@ -43,8 +43,8 @@ internal static class OrderDuplicates
             && o.DuplicateDismissedAt == null;
 
     /// <summary>
-    /// Every order of the shop that may duplicate another — each once, however many others it has. A handful even in a
-    /// busy shop: a duplicate is a mistake, not a habit.
+    /// Every order of the tenant that may duplicate another — each once, however many others it has. A handful even in
+    /// a busy tenant: a duplicate is a mistake, not a habit.
     /// </summary>
     public static async Task<List<int>> FlaggedIdsAsync(
         IApplicationDbContext context,

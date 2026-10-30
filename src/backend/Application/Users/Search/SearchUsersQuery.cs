@@ -9,13 +9,14 @@ namespace KuyumSmart.Application.Users.Search;
 public record UserSearchDto(int Id, string FullName, bool IsDeleted);
 
 /// <summary>
-/// Returns up to 20 users matching the search term: every shop's for the platform, the shop's own for a shop.
+/// Returns up to 20 users matching the search term: every tenant's for the platform, the tenant's own for a tenant.
 /// Used by the SuperAdmin's "filter by seller" autocomplete, the only caller (the endpoint is SuperAdmin-only).
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Whose users.</b> A shop's request reads its own shop's accounts through the tenant filter. The platform's reads
-/// every shop's, and says so with <c>AcrossShops()</c>: its own filter would show it the platform accounts alone.
+/// <b>Whose users.</b> A tenant's request reads its own tenant's accounts through the tenant filter. The platform's
+/// reads every tenant's, and says so with <c>AcrossTenants()</c>: its own filter would show it the platform accounts
+/// alone.
 /// </para>
 /// <para>
 /// <b>Why no caching (unlike <see cref="SearchTenantsQuery"/>):</b>

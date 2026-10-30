@@ -45,7 +45,7 @@ internal sealed class CreateTrackedOrderCommandHandler(
             repairOf = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == sourceId, cancellationToken);
             if (repairOf is null)
                 return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
-            // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+            // Refused before the number is reserved: a refusal leaves no gap in the tenant's numbers.
             if (repairOf.CanRepair() is { IsFailure: true } refused)
                 return Result.Failure<int>(refused.Error);
         }

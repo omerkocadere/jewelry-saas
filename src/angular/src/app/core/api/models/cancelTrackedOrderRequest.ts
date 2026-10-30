@@ -7,7 +7,8 @@
  */
 
 /**
- * Why the order is cancelled: one of the shop's ready-made reasons, and an optional note beside it.
+ * Why the order is cancelled: one of the tenant's ready-made reasons, and an optional note beside
+ *     it.
  */
 export interface CancelTrackedOrderRequest {
   reason: string;

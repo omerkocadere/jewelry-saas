@@ -160,7 +160,7 @@ describe('ChoicesTab', () => {
     );
   });
 
-  // The "?" names the rule the shop has: a number the form refuses is not one, so it says the stored one.
+  // The "?" names the rule the tenant has: a number the form refuses is not one, so it says the stored one.
   it('names the typed window in its explanation only while the window is one the form takes', async () => {
     const { tab } = await render();
 

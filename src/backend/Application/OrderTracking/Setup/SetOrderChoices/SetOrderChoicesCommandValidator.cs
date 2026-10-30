@@ -15,7 +15,7 @@ public sealed class SetOrderChoicesCommandValidator : AbstractValidator<SetOrder
         Expression<Func<SetOrderChoicesCommand, IEnumerable<string>>> cancelReasons = x => x.CancelReasonChoices;
         List(cancelReasons, localizer["PropertyName.CancelReasonChoices"], localizer);
 
-        // A cancel is picked from this list, so a shop with none could not cancel anything.
+        // A cancel is picked from this list, so a tenant with none could not cancel anything.
         RuleFor(cancelReasons)
             .Must(reasons => reasons?.Any(reason => !string.IsNullOrWhiteSpace(reason)) == true)
             .WithMessage(localizer["Validation.OrderTracking.CancelReasons.Empty"])

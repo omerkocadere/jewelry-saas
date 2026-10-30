@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.Products;
 
 /// <summary>
-/// What a piece cost the shop, and what it is meant to sell for — the two figures a realised profit
+/// What a piece cost the tenant, and what it is meant to sell for — the two figures a realised profit
 /// is measured against.
 /// </summary>
 /// <remarks>
@@ -148,7 +148,7 @@ public static class ProductCost
         ValuationMath.RoundFineGrams(fineCost * (1 + profitMargin / 100m));
 
     /// <summary>
-    /// The coefficient a gram of this piece is priced by — its hallmark plus the labour the shop put in.
+    /// The coefficient a gram of this piece is priced by — its hallmark plus the labour the tenant put in.
     /// </summary>
     /// <remarks>
     /// <c>Workmanship</c> is a milyem coefficient, not money and not a percentage: 100 milyem of labour

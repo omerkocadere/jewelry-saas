@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// <para>Failed results (<see cref="IOperationResult.IsSuccess"/> == false) are never cached —
 /// the factory throws a sentinel exception to bypass cache storage entirely.</para>
 /// <para><b>Tenant isolation</b>: When the query also implements <see cref="ITenantScoped"/>,
-/// CacheKey and Tags are auto-prefixed with <c>"t:{tenantId}:"</c>, the data scope's shop — the shop
+/// CacheKey and Tags are auto-prefixed with <c>"t:{tenantId}:"</c>, the data scope's tenant — the tenant
 /// whose rows the handler reads, which is not always the session's (a TV's board, a runner scope).
 /// The symmetric <see cref="CacheInvalidationBehaviour{TRequest, TResponse}"/> applies the same
 /// prefix when invalidating tenant-scoped caches.</para>
@@ -38,11 +38,11 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
         }
 
         var isTenantScoped = request is ITenantScoped;
-        var tenantId = isTenantScoped ? dataScope.Current.ShopId : null;
+        var tenantId = isTenantScoped ? dataScope.Current.TenantId : null;
 
-        // A scope with no shop — a SuperAdmin's request in the platform scope — skips caching for
+        // A scope with no tenant — a SuperAdmin's request in the platform scope — skips caching for
         // tenant-scoped queries rather than store a result under an unprefixed key that could bleed
-        // across tenants. A shop's user never gets here without one: TenantValidationBehaviour
+        // across tenants. A tenant's user never gets here without one: TenantValidationBehaviour
         // (earlier in the pipeline) refuses the request first.
         if (isTenantScoped && !tenantId.HasValue)
         {
@@ -93,7 +93,10 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
     /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
     /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
     /// </remarks>
-    [LoggerMessage(LogLevel.Debug, "Skipping cache for tenant-scoped query {QueryType}: the data scope names no shop.")]
+    [LoggerMessage(
+        LogLevel.Debug,
+        "Skipping cache for tenant-scoped query {QueryType}: the data scope names no tenant."
+    )]
     private partial void LogSkippingCacheDueToMissingTenant(string queryType);
 
 #pragma warning disable S3871 // Intentionally private sentinel — never escapes this class

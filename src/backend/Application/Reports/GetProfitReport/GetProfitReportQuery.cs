@@ -7,7 +7,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Reports.GetProfitReport;
 
 /// <summary>
-/// What the shop earned over a period — by day, by seller and by store, each summed per unit.
+/// What the tenant earned over a period — by day, by seller and by store, each summed per unit.
 /// </summary>
 /// <remarks>
 /// <para><b>Reads <c>SaleDocuments</c>, not <c>Products.Sold*</c>.</b> Profit is a figure of the whole
@@ -51,7 +51,7 @@ public sealed record GetProfitReportQuery(
     string ICacheableQuery.CacheKey => $"{nameof(GetProfitReportQuery)}:{From}:{To}:{VaultId}:{StoreId}";
 
     /// <summary>
-    /// Shorter than the 30-minute default: this is a shop owner watching the day, and a sale rung up
+    /// Shorter than the 30-minute default: this is an owner watching the day, and a sale rung up
     /// five minutes ago should show on the next reload.
     /// </summary>
     TimeSpan? ICacheableQuery.Expiration => TimeSpan.FromMinutes(15);
@@ -64,7 +64,7 @@ public sealed record GetProfitReportQuery(
     /// </summary>
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
-    /// <summary>Never narrowed to one customer: the question is what the shop made, from anyone.</summary>
+    /// <summary>Never narrowed to one customer: the question is what the tenant made, from anyone.</summary>
     int? ISaleFilter.CounterpartyId => null;
 
     /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
@@ -79,7 +79,7 @@ public sealed record GetProfitReportQuery(
     ///
     /// <para>Idempotent, and the one place the rule is spelled: the endpoint applies it so the key is
     /// right, the handler applies it again so a second sender cannot get an unbounded aggregate over
-    /// every fiş the shop ever wrote.</para>
+    /// every fiş the tenant ever wrote.</para>
     /// </remarks>
     public GetProfitReportQuery ForDay(DateOnly today) => this with { From = From ?? today, To = To ?? today };
 }
@@ -110,14 +110,14 @@ internal sealed class GetProfitReportQueryHandler(
     public async Task<Result<ProfitReportDto>> Handle(GetProfitReportQuery request, CancellationToken cancellationToken)
     {
         // Defaulted rather than left open: an omitted bound reads as "today", and an unbounded
-        // aggregate over every fiş the shop ever wrote is not what anyone asking meant. Ordinarily a
+        // aggregate over every fiş the tenant ever wrote is not what anyone asking meant. Ordinarily a
         // no-op — the endpoint has already resolved it, so that the cache key says which day this is
         // — and kept here because the rule belongs to the query rather than to one sender.
         var filter = request.ForDay(timeProvider.GetUtcToday());
         var from = filter.From!.Value;
         var to = filter.To!.Value;
 
-        // Whose fişler: the shop's own through the tenant filter, or every shop's for the platform, whose report is
+        // Whose fişler: the tenant's own through the tenant filter, or every tenant's for the platform, whose report is
         // the whole platform's on purpose. All three sets compose into one query, and each says it.
         var saleDocuments = context.SaleDocuments.WithinScope();
         var counterparties = context.Counterparties.WithinScope();

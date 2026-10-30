@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 ///
 /// <para><b>Refused while any of its drawers holds something.</b> Every store has at least one drawer —
 /// its kasa is opened with it — so a store cannot go without its drawers going too, and a drawer is
-/// only removed empty: a balance left behind would stay in the shop's totals with no store to stand
+/// only removed empty: a balance left behind would stay in the tenant's totals with no store to stand
 /// in. <c>VaultConfiguration</c>'s restrict rule does not answer this — it guards a hard delete, and
 /// this one is soft.</para>
 ///

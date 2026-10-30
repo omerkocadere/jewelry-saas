@@ -22,7 +22,7 @@ namespace KuyumSmart.Tests.Compliance;
 /// linked-transaction question that earlier transactions of the same customer raise.
 /// </summary>
 /// <remarks>
-/// Every test has a shop of its own, and removes what it seeded: the neighbours on this container delete cards,
+/// Every test has a tenant of its own, and removes what it seeded: the neighbours on this container delete cards,
 /// drawers and stores, and none of them can go while an identification or a fiş still points at it.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
@@ -30,34 +30,34 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly List<int> _shops = [];
+    private readonly List<int> _tenants = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
         await using var db = fixture.CreateContext();
-        foreach (var shop in _shops)
+        foreach (var tenant in _tenants)
         {
-            await db.CurrentAccountEntries.IgnoreQueryFilters().Where(e => e.TenantId == shop).ExecuteDeleteAsync();
-            await db.SaleDocuments.IgnoreQueryFilters().Where(d => d.TenantId == shop).ExecuteDeleteAsync();
-            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.CurrentAccounts.IgnoreQueryFilters().Where(a => a.TenantId == shop).ExecuteDeleteAsync();
-            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == shop).ExecuteDeleteAsync();
-            await db.Vaults.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.Stores.IgnoreQueryFilters().Where(s => s.TenantId == shop).ExecuteDeleteAsync();
+            await db.CurrentAccountEntries.IgnoreQueryFilters().Where(e => e.TenantId == tenant).ExecuteDeleteAsync();
+            await db.SaleDocuments.IgnoreQueryFilters().Where(d => d.TenantId == tenant).ExecuteDeleteAsync();
+            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.CurrentAccounts.IgnoreQueryFilters().Where(a => a.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Vaults.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Stores.IgnoreQueryFilters().Where(s => s.TenantId == tenant).ExecuteDeleteAsync();
         }
     }
 
-    private async Task<(int Shop, int Card)> ShopWithACardAsync(CounterpartyRole role = CounterpartyRole.Customer)
+    private async Task<(int Tenant, int Card)> TenantWithACardAsync(CounterpartyRole role = CounterpartyRole.Customer)
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _shops.Add(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _tenants.Add(tenant);
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         var card = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ahmet Örnek",
             Type = CounterpartyType.Individual,
             Role = role,
@@ -66,16 +66,16 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         await db.SaveChangesAsync();
 
         var account = CurrentAccount.Open(card.Id);
-        account.TenantId = shop;
+        account.TenantId = tenant;
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
-        return (shop, card.Id);
+        return (tenant, card.Id);
     }
 
     private static IdentificationGate Gate(ApplicationDbContext db) =>
         new(db, new FixedTimeProvider(Now), Options.Create(new IdentificationOptions()));
 
-    private ApplicationDbContext Db(int shop) => fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+    private ApplicationDbContext Db(int tenant) => fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
 
     private static IdentificationRequest Fis(
         int? card,
@@ -85,11 +85,11 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         LinkedAnswer? answer = null
     ) => new(card, IdentifiedSource.Fis, side, amount, Now, verificationId, answer);
 
-    private async Task<int> VerificationAsync(int shop, int card, TimeSpan age)
+    private async Task<int> VerificationAsync(int tenant, int card, TimeSpan age)
     {
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
         var verification = IdentityVerification.Record(
-            shop,
+            tenant,
             card,
             "{}",
             IdentificationMethod.HandwrittenForm,
@@ -109,7 +109,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
 
     /// <summary>An earlier fiş of the card: its value in lira, its side, how long ago, and whether it was identified.</summary>
     private async Task SeedFisAsync(
-        int shop,
+        int tenant,
         int card,
         decimal amount,
         TransactionSide side,
@@ -118,15 +118,15 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         bool cancelled = false
     )
     {
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
         var vault = await db.Vaults.FirstOrDefaultAsync();
         if (vault is null)
         {
-            var store = new Store { TenantId = shop, Name = "Şube" };
+            var store = new Store { TenantId = tenant, Name = "Şube" };
             db.Stores.Add(store);
             await db.SaveChangesAsync();
             vault = Vault.OpenDrawer("Kasa", store.Id);
-            vault.TenantId = shop;
+            vault.TenantId = tenant;
             db.Vaults.Add(vault);
             await db.SaveChangesAsync();
         }
@@ -145,16 +145,22 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
             new SaleDocumentContext(Now - ago, null, "Ayşe"),
             new IdentificationStamp(amount, side, 370_000m, null, verificationId)
         );
-        fis.TenantId = shop;
+        fis.TenantId = tenant;
         if (cancelled)
             fis.Cancel(Now, null, "Ayşe");
         db.SaleDocuments.Add(fis);
         await db.SaveChangesAsync();
     }
 
-    private async Task SeedEntryAsync(int shop, int card, CurrentAccountEntryType type, decimal amountTry, TimeSpan ago)
+    private async Task SeedEntryAsync(
+        int tenant,
+        int card,
+        CurrentAccountEntryType type,
+        decimal amountTry,
+        TimeSpan ago
+    )
     {
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
         var account = await db.CurrentAccounts.SingleAsync(a => a.CounterpartyId == card);
         var entry = CurrentAccountEntry.Create(
             account.Id,
@@ -164,7 +170,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
             new CurrentAccountEntryContext(Now - ago, null, "Ayşe", CurrentAccountSourceKind.Manual, null, null, null),
             null
         );
-        entry.TenantId = shop;
+        entry.TenantId = tenant;
         entry.StampIdentification(new IdentificationStamp(amountTry, TransactionSide.Received, 370_000m, null, null));
         db.CurrentAccountEntries.Add(entry);
         await db.SaveChangesAsync();
@@ -176,8 +182,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task UnderTheThreshold_WithNoHistory_Passes()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await using var db = Db(tenant);
 
         var passed = await Gate(db).CheckAsync(Fis(card, 100_000m), CancellationToken.None);
 
@@ -188,8 +194,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AtTheThreshold_WithoutAVerification_DemandsOne()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await using var db = Db(tenant);
 
         var refused = await Gate(db).CheckAsync(Fis(card, 370_000m), CancellationToken.None);
 
@@ -205,27 +211,27 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AtTheThreshold_WithoutACustomer_IsRefused()
     {
-        var (shop, _) = await ShopWithACardAsync();
-        await using var db = Db(shop);
+        var (tenant, _) = await TenantWithACardAsync();
+        await using var db = Db(tenant);
 
         var refused = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
 
         Assert.Equal("Identification.CustomerRequired", refused.Error.Code);
     }
 
-    private async Task SwitchMasakOffAsync(int shop)
+    private async Task SwitchMasakOffAsync(int tenant)
     {
-        await using var db = Db(shop);
-        db.TenantSettings.Add(new TenantSettings { TenantId = shop, ComplianceEnabled = false });
+        await using var db = Db(tenant);
+        db.TenantSettings.Add(new TenantSettings { TenantId = tenant, ComplianceEnabled = false });
         await db.SaveChangesAsync();
     }
 
     [RequiresDockerFact]
     public async Task MasakOff_AtTheThreshold_WithoutACustomer_Passes()
     {
-        var (shop, _) = await ShopWithACardAsync();
-        await SwitchMasakOffAsync(shop);
-        await using var db = Db(shop);
+        var (tenant, _) = await TenantWithACardAsync();
+        await SwitchMasakOffAsync(tenant);
+        await using var db = Db(tenant);
 
         var passed = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
 
@@ -236,9 +242,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task MasakOff_AtTheThreshold_WithACustomer_AsksForNothing()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SwitchMasakOffAsync(shop);
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SwitchMasakOffAsync(tenant);
+        await using var db = Db(tenant);
 
         Assert.False(await Gate(db).AppliesToAsync(card, CancellationToken.None));
         var passed = await Gate(db).CheckAsync(Fis(card, 400_000m), CancellationToken.None);
@@ -247,12 +253,12 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsMasakOff_LeavesThisShopAsked()
+    public async Task AnotherTenantsMasakOff_LeavesThisTenantAsked()
     {
-        var (shop, _) = await ShopWithACardAsync();
-        var (other, _) = await ShopWithACardAsync();
+        var (tenant, _) = await TenantWithACardAsync();
+        var (other, _) = await TenantWithACardAsync();
         await SwitchMasakOffAsync(other);
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
 
         var refused = await Gate(db).CheckAsync(Fis(null, 400_000m), CancellationToken.None);
 
@@ -262,9 +268,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AtTheThreshold_WithAFreshVerification_PassesAndHandsItBack()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(5));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(5));
+        await using var db = Db(tenant);
 
         var passed = await Gate(db)
             .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
@@ -277,9 +283,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AnOldVerification_IsUnusable()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(31));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(31));
+        await using var db = Db(tenant);
 
         var refused = await Gate(db)
             .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
@@ -291,13 +297,13 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AVerificationForAnotherCard_IsUnusable()
     {
-        var (shop, card) = await ShopWithACardAsync();
+        var (tenant, card) = await TenantWithACardAsync();
         int otherCard;
-        await using (var seed = Db(shop))
+        await using (var seed = Db(tenant))
         {
             var other = new Counterparty
             {
-                TenantId = shop,
+                TenantId = tenant,
                 FullName = "Başka Müşteri",
                 Type = CounterpartyType.Individual,
             };
@@ -306,8 +312,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
             otherCard = other.Id;
         }
 
-        var verificationId = await VerificationAsync(shop, otherCard, TimeSpan.FromMinutes(1));
-        await using var db = Db(shop);
+        var verificationId = await VerificationAsync(tenant, otherCard, TimeSpan.FromMinutes(1));
+        await using var db = Db(tenant);
 
         var refused = await Gate(db)
             .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
@@ -318,9 +324,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AUsedVerification_IsUnusable()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(1));
-        await using (var use = Db(shop))
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(1));
+        await using (var use = Db(tenant))
         {
             var first = await Gate(use)
                 .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
@@ -328,13 +334,13 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
             Assert.True(spent.IsSuccess);
         }
 
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
 
         var refused = await Gate(db)
             .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
 
         Assert.Equal("Identification.VerificationUnusable", refused.Error.Code);
-        await using var read = Db(shop);
+        await using var read = Db(tenant);
         Assert.Equal(42, (await read.IdentityVerifications.SingleAsync(v => v.Id == verificationId)).SaleDocumentId);
     }
 
@@ -343,10 +349,10 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         // The race: both read the verification as usable before either spent it. Which of them gets it is the database's
         // to say — the second UPDATE waits for the first one's row lock, then finds the row spent.
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(1));
-        await using var a = Db(shop);
-        await using var b = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(1));
+        await using var a = Db(tenant);
+        await using var b = Db(tenant);
         await using var transactionA = await a.Database.BeginTransactionAsync();
         await using var transactionB = await b.Database.BeginTransactionAsync();
         var request = Fis(card, 400_000m, verificationId: verificationId);
@@ -367,7 +373,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.True(spentByA.IsSuccess);
         Assert.Equal("Identification.VerificationUnusable", spentByB.Error.Code);
         Assert.Equal(400_000m, DemandOf(spentByB.Error).AmountTry);
-        await using var read = Db(shop);
+        await using var read = Db(tenant);
         var row = await read.IdentityVerifications.SingleAsync(v => v.Id == verificationId);
         Assert.Equal((1, (int?)null), (row.SaleDocumentId, row.CurrentAccountEntryId));
     }
@@ -375,9 +381,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ASpend_ByAnotherCard_OrAfterTheWindow_IsRefused()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(29));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(29));
+        await using var db = Db(tenant);
         var pass = await Gate(db)
             .CheckAsync(Fis(card, 400_000m, verificationId: verificationId), CancellationToken.None);
         Assert.True(pass.IsSuccess);
@@ -399,12 +405,12 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ALinkedIdentification_CoversTheTransactionsItNamed_SoTheNextOneIsNotAskedAgain()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SeedFisAsync(shop, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
-        await SeedFisAsync(shop, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
-        await SeedFisAsync(shop, card, 110_000m, TransactionSide.Gave, TimeSpan.FromHours(1));
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(2));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SeedFisAsync(tenant, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
+        await SeedFisAsync(tenant, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
+        await SeedFisAsync(tenant, card, 110_000m, TransactionSide.Gave, TimeSpan.FromHours(1));
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(2));
+        await using var db = Db(tenant);
         var ids = await db.SaleDocuments.OrderBy(d => d.OccurredAt).Select(d => d.Id).ToListAsync();
 
         // The seller says the first two are linked to this one; the third row stands for this transaction, written.
@@ -422,7 +428,7 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
         var spent = await Gate(db).SpendAsync(pass.Value, card, IdentifiedSource.Fis, ids[2], CancellationToken.None);
         Assert.True(spent.IsSuccess);
 
-        await using var next = Db(shop);
+        await using var next = Db(tenant);
         Assert.Equal(
             [verificationId, verificationId, verificationId],
             await next
@@ -440,8 +446,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task NotLinked_IsRecordedOnlyWhenTheQuestionArose()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await using var db = Db(tenant);
 
         // Nothing earlier: no question could have been asked, so there is no answer to write down.
         var passed = await Gate(db)
@@ -454,8 +460,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AnAnswer_SentWithNoCard_IsNotRecorded()
     {
-        var (shop, _) = await ShopWithACardAsync();
-        await using var db = Db(shop);
+        var (tenant, _) = await TenantWithACardAsync();
+        await using var db = Db(tenant);
 
         // No card, no earlier transactions: nothing was asked, so the fiş must not say the seller answered.
         var passed = await Gate(db)
@@ -468,9 +474,9 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AnAnswer_SentWithAThresholdAmount_IsNotRecorded()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(1));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(1));
+        await using var db = Db(tenant);
 
         var passed = await Gate(db)
             .CheckAsync(
@@ -485,10 +491,10 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task EarlierSameSideTransactions_ReachingTheThreshold_AskTheLinkedQuestion()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SeedFisAsync(shop, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
-        await SeedFisAsync(shop, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SeedFisAsync(tenant, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
+        await SeedFisAsync(tenant, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
+        await using var db = Db(tenant);
 
         var asked = await Gate(db).CheckAsync(Fis(card, 110_000m), CancellationToken.None);
 
@@ -505,10 +511,10 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task NotLinked_Passes_AndIsRecorded()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SeedFisAsync(shop, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
-        await SeedFisAsync(shop, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SeedFisAsync(tenant, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
+        await SeedFisAsync(tenant, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
+        await using var db = Db(tenant);
 
         var passed = await Gate(db)
             .CheckAsync(Fis(card, 110_000m, answer: LinkedAnswer.NotLinked), CancellationToken.None);
@@ -521,17 +527,17 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task Linked_DemandsAVerification_ThenPassesWithIt()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SeedFisAsync(shop, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
-        await SeedFisAsync(shop, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SeedFisAsync(tenant, card, 150_000m, TransactionSide.Gave, TimeSpan.FromDays(10));
+        await SeedFisAsync(tenant, card, 120_000m, TransactionSide.Gave, TimeSpan.FromDays(9));
+        await using var db = Db(tenant);
 
         var demanded = await Gate(db)
             .CheckAsync(Fis(card, 110_000m, answer: LinkedAnswer.Linked), CancellationToken.None);
         Assert.Equal("Identification.Required", demanded.Error.Code);
         Assert.Equal(IdentificationReason.Linked, DemandOf(demanded.Error).Reason);
 
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromMinutes(2));
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromMinutes(2));
         var passed = await Gate(db)
             .CheckAsync(
                 Fis(card, 110_000m, verificationId: verificationId, answer: LinkedAnswer.Linked),
@@ -548,20 +554,20 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheOtherSide_AndOldOnes_AndIdentifiedOnes_DoNotCount()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var verificationId = await VerificationAsync(shop, card, TimeSpan.FromHours(3));
-        await SeedFisAsync(shop, card, 300_000m, TransactionSide.Received, TimeSpan.FromDays(2));
-        await SeedFisAsync(shop, card, 300_000m, TransactionSide.Gave, TimeSpan.FromDays(40));
+        var (tenant, card) = await TenantWithACardAsync();
+        var verificationId = await VerificationAsync(tenant, card, TimeSpan.FromHours(3));
+        await SeedFisAsync(tenant, card, 300_000m, TransactionSide.Received, TimeSpan.FromDays(2));
+        await SeedFisAsync(tenant, card, 300_000m, TransactionSide.Gave, TimeSpan.FromDays(40));
         await SeedFisAsync(
-            shop,
+            tenant,
             card,
             300_000m,
             TransactionSide.Gave,
             TimeSpan.FromDays(2),
             verificationId: verificationId
         );
-        await SeedFisAsync(shop, card, 300_000m, TransactionSide.Gave, TimeSpan.FromDays(2), cancelled: true);
-        await using var db = Db(shop);
+        await SeedFisAsync(tenant, card, 300_000m, TransactionSide.Gave, TimeSpan.FromDays(2), cancelled: true);
+        await using var db = Db(tenant);
 
         var passed = await Gate(db).CheckAsync(Fis(card, 100_000m), CancellationToken.None);
 
@@ -572,10 +578,10 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task AnAccountEntry_LooksAtEarlierEntriesOfItsOwnType()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        await SeedEntryAsync(shop, card, CurrentAccountEntryType.Collection, 300_000m, TimeSpan.FromDays(3));
-        await SeedEntryAsync(shop, card, CurrentAccountEntryType.Payment, 300_000m, TimeSpan.FromDays(3));
-        await using var db = Db(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        await SeedEntryAsync(tenant, card, CurrentAccountEntryType.Collection, 300_000m, TimeSpan.FromDays(3));
+        await SeedEntryAsync(tenant, card, CurrentAccountEntryType.Payment, 300_000m, TimeSpan.FromDays(3));
+        await using var db = Db(tenant);
 
         var collection = new IdentificationRequest(
             card,
@@ -602,14 +608,14 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task IdentificationApplies_ToACustomerAndToNoCard_ButNotToASupplier()
     {
-        var (shop, customer) = await ShopWithACardAsync();
-        var (supplierShop, supplier) = await ShopWithACardAsync(CounterpartyRole.Workshop);
+        var (tenant, customer) = await TenantWithACardAsync();
+        var (supplierTenant, supplier) = await TenantWithACardAsync(CounterpartyRole.Workshop);
 
-        await using var db = Db(shop);
+        await using var db = Db(tenant);
         Assert.True(await Gate(db).AppliesToAsync(customer, CancellationToken.None));
         Assert.True(await Gate(db).AppliesToAsync(null, CancellationToken.None));
 
-        await using var supplierDb = Db(supplierShop);
+        await using var supplierDb = Db(supplierTenant);
         Assert.False(await Gate(supplierDb).AppliesToAsync(supplier, CancellationToken.None));
     }
 
@@ -618,8 +624,8 @@ public class IdentificationGateTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         foreach (var role in new[] { CounterpartyRole.Wholesaler, CounterpartyRole.Workshop })
         {
-            var (shop, card) = await ShopWithACardAsync(role);
-            await using var db = Db(shop);
+            var (tenant, card) = await TenantWithACardAsync(role);
+            await using var db = Db(tenant);
 
             var passed = await Gate(db).CheckAsync(Fis(card, 900_000m), CancellationToken.None);
 

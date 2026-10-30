@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.ExchangeRates;
 /// tick is in the baseline of the ticks after it.</b> That is the case these tests exist for. Under
 /// the average this used to be, one row at twice the real price lifted a ten-row baseline about a
 /// tenth — past <c>MaxDeviationPercentage</c> — and the correct rates behind it were rejected until
-/// the bad row aged out. The shop lost live pricing for ten ticks because of one.</para>
+/// the bad row aged out. The tenant lost live pricing for ten ticks because of one.</para>
 ///
 /// <para>Nothing about the numbers gives that away afterwards: the rejected rates were right, and
 /// the log says "anomaly detected" about each of them.</para>

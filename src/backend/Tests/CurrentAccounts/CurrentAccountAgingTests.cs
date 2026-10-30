@@ -23,8 +23,7 @@ public class CurrentAccountAgingTests
 
     private static LedgerMovement Collection(int daysAgo, decimal amount) => new(Today.AddDays(-daysAgo), -amount);
 
-    private static AgingBuckets Age(params LedgerMovement[] movements) =>
-        CurrentAccountAging.Age(movements, Today);
+    private static AgingBuckets Age(params LedgerMovement[] movements) => CurrentAccountAging.Age(movements, Today);
 
     [Fact]
     public void AnEmptyLedger_AgesToNothing()
@@ -88,7 +87,7 @@ public class CurrentAccountAgingTests
     [Fact]
     public void APaymentBiggerThanTheDebt_LeavesNothingToAge()
     {
-        // The shop now owes the customer. There is no debt to chase, so every bucket is empty — the
+        // The tenant now owes the customer. There is no debt to chase, so every bucket is empty — the
         // credit balance is shown as a balance, not as ageing.
         var aged = Age(Sale(120, 5_000m), Collection(1, 8_000m));
 

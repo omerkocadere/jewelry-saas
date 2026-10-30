@@ -26,7 +26,7 @@ internal sealed class ResendTrackedOrderCommandHandler(
             .FirstOrDefaultAsync(o => o.Id == request.SourceId, cancellationToken);
         if (source is null)
             return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
-        // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+        // Refused before the number is reserved: a refusal leaves no gap in the tenant's numbers.
         if (source.CanResend() is { IsFailure: true } refused)
             return Result.Failure<int>(refused.Error);
         if (await ResentAsync(source.Id, cancellationToken))
@@ -35,8 +35,8 @@ internal sealed class ResendTrackedOrderCommandHandler(
         if (TrackedOrderFormRules.PhoneOf(source.Phone) is null)
             return Result.Failure<int>(OrderTrackingErrors.PhoneMissing);
 
-        // The customer's record — a returned web order's customer becomes a WhatsApp customer here, as the shop starts
-        // talking to them on WhatsApp. Sent again is no new purchase: the customer's count is what it was.
+        // The customer's record — a returned web order's customer becomes a WhatsApp customer here, as the tenant
+        // starts talking to them on WhatsApp. Sent again is no new purchase: the customer's count is what it was.
         var record = await WhatsAppCustomers.FindOrMakeAsync(
             context,
             source.CustomerName,

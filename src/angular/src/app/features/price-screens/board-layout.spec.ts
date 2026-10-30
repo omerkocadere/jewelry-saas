@@ -10,8 +10,8 @@ function section(group: ScreenGroup, count: number): RowGroup<{ kind: 'Gold' }> 
 const names = (columns: readonly (readonly RowGroup<{ kind: 'Gold' }>[])[]) =>
   columns.map((column) => column.map((s) => s.group));
 
-/** A shop's board as it stood on the TV that prompted this: has and four karats, twelve coins, silver, two notes. */
-const shopBoard = [
+/** A tenant's board as it stood on the TV that prompted this: has and four karats, twelve coins, silver, two notes. */
+const tenantBoard = [
   section('gold', 5),
   section('coins', 12),
   section('silver', 1),
@@ -24,7 +24,7 @@ describe('boardLayout', () => {
    * The short sections together against the long one is eleven beside thirteen.
    */
   it('puts the short sections together against the long one', () => {
-    const layout = boardLayout(shopBoard, false);
+    const layout = boardLayout(tenantBoard, false);
 
     expect(names(layout.columns)).toEqual([['gold', 'silver', 'currency'], ['coins']]);
   });
@@ -36,7 +36,7 @@ describe('boardLayout', () => {
   });
 
   it('sizes the type by the taller column: its height, its rules, and two columns across', () => {
-    const layout = boardLayout(shopBoard, false);
+    const layout = boardLayout(tenantBoard, false);
 
     // Twelve coins and their heading at 1.5em each, and the half-em gap under the section.
     expect(layout.ems).toBe(13 * 1.5 + 0.5);
@@ -45,7 +45,7 @@ describe('boardLayout', () => {
   });
 
   it('runs one column down a portrait screen, in the board’s order', () => {
-    const layout = boardLayout(shopBoard, true);
+    const layout = boardLayout(tenantBoard, true);
 
     expect(names(layout.columns)).toEqual([['gold', 'coins', 'silver', 'currency']]);
     expect(layout.span).toBe(20.5);

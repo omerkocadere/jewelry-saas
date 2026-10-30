@@ -11,7 +11,7 @@ using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
-/// <summary>The shop's ready-made choices are kept as the owner typed them — only the blanks and the repeats go.</summary>
+/// <summary>The tenant's ready-made choices are kept as the owner typed them — only the blanks and the repeats go.</summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 {
@@ -54,7 +54,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
     }
 
     [Fact]
-    public void ANewShop_StartsWithTheDefaultDuplicateWindow()
+    public void ANewTenant_StartsWithTheDefaultDuplicateWindow()
     {
         var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
 
@@ -111,13 +111,13 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
         Assert.Equal(10, command.DuplicateWindowDays);
     }
 
-    /// <summary>A shop that never opened the settings has no row: the setup reads the default, as a row would.</summary>
+    /// <summary>A tenant that never opened the settings has no row: the setup reads the default, as a row would.</summary>
     [RequiresDockerFact]
-    public async Task TheSetup_ReadsTheDefaultWindow_ForAShopWithNoRow()
+    public async Task TheSetup_ReadsTheDefaultWindow_ForATenantWithNoRow()
     {
-        var shop = FakeCurrentUser.AShop();
+        var tenant = FakeCurrentUser.ATenant();
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var setup = (
             await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
                 new GetOrderTrackingSetupQuery(),
@@ -132,8 +132,8 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheDuplicateWindow_IsSaved_AndReadBackBySetup()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using (var write = fixture.CreateContext(shop))
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var write = fixture.CreateContext(tenant))
         {
             var saved = await new SetOrderChoicesCommandHandler(write, new FixedTimeProvider(Now)).Handle(
                 new SetOrderChoicesCommand { PlatingChoices = ["Rodyum"], DuplicateWindowDays = 21 },
@@ -142,7 +142,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
             Assert.True(saved.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var setup = (
             await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
                 new GetOrderTrackingSetupQuery(),

@@ -12,7 +12,7 @@ public sealed class PlatformFreezeList : IEndpointGroup
 {
     public static string? RoutePrefix => "/api/platform/freeze-list";
 
-    /// <summary>The platform's own screens: a platform admin has no shop and no plan.</summary>
+    /// <summary>The platform's own screens: a platform admin has no tenant and no plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)

@@ -147,7 +147,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     /// Editing a sold piece is fine — as long as the edit leaves it sold.
     /// </summary>
     /// <remarks>
-    /// A seller renaming a ring that already left the shop is refused nothing, and pays no custody
+    /// A seller renaming a ring that is already sold is refused nothing, and pays no custody
     /// query for it.
     /// </remarks>
     [RequiresDockerFact]
@@ -464,7 +464,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         return await db.Products.Where(p => p.Id == productId).Select(p => p.StoreId).SingleAsync();
     }
 
-    /// <summary>A second store of the shop, for a sold piece to be asked to move to.</summary>
+    /// <summary>A second store of the tenant, for a sold piece to be asked to move to.</summary>
     private async Task<int> AnotherStoreAsync()
     {
         await using var db = fixture.CreateContext();
@@ -642,14 +642,14 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// One shop, one sold ring, and — unless <paramref name="onNoFis"/> — one fiş carrying it.
+    /// One tenant, one sold ring, and — unless <paramref name="onNoFis"/> — one fiş carrying it.
     /// </summary>
     private async Task<int> SeedAsync(SaleDocumentStatus status = default, bool onNoFis = false)
     {
         await using var db = fixture.CreateContext();
 
         // Each test owns the tables it reads: a document left behind by a neighbour would be a fiş
-        // this shop never wrote, and which document holds the piece is the entire question here.
+        // this tenant never wrote, and which document holds the piece is the entire question here.
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();

@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.Create;
 using KuyumSmart.Application.Users.CreateSuperAdmin;
@@ -13,6 +12,7 @@ using KuyumSmart.Application.Users.Search;
 using KuyumSmart.Application.Users.Update;
 using KuyumSmart.Application.Users.UpdateLanguage;
 using KuyumSmart.Application.Users.UpdateProfile;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -21,7 +21,7 @@ namespace KuyumSmart.Api.Endpoints;
 
 public class Users : IEndpointGroup
 {
-    /// <summary>The account itself — sign-in, profile, password, the shop's user list — on every plan.</summary>
+    /// <summary>The account itself — sign-in, profile, password, the tenant's user list — on every plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
@@ -34,9 +34,7 @@ public class Users : IEndpointGroup
         // The rate-limit policy is path-aware (see RateLimitingExtensions):
         // it only throttles the two email-sending endpoints (forgotPassword, resendConfirmationEmail)
         // against inbox-bombing; all other Identity endpoints pass through unthrottled.
-        var identityGroup = groupBuilder
-            .MapGroup("identity")
-            .RequireRateLimiting(RateLimitPolicies.SensitiveEmail);
+        var identityGroup = groupBuilder.MapGroup("identity").RequireRateLimiting(RateLimitPolicies.SensitiveEmail);
         identityGroup
             .MapIdentityApi<ApplicationUser>()
             .AddEndpointFilter(

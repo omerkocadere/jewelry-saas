@@ -127,7 +127,7 @@ interface SaleRow {
  * their own, each figure carrying its unit.</p>
  *
  * <p><b>The card leads with metal, because the money cannot tell the two deals apart.</b> It used to
- * lead with the residual, which is zero on every fiş that closed — on a shop's ordinary day the
+ * lead with the residual, which is zero on every fiş that closed — on a tenant's ordinary day the
  * biggest number on every card was ₺0,00. Underneath it sat `itemsTotal / tendersTotal`, a pair that
  * is equal whenever the residual is zero, and equal on a ring sold for ₺42.000 and on a hurda bought
  * for ₺60.000 alike. Three figures, and not one of them said what had happened. `pureGoldIn −
@@ -139,7 +139,7 @@ interface SaleRow {
  *
  * <p><b>A document has no sale-or-purchase type.</b> Satış, alım and karma were a label derived from
  * the lines, and it drove nothing: no drawer movement, no ledger entry, no total. What it did do was
- * call the counter's commonest deal — hurda in, nakit out — "karma", because the cash the shop hands
+ * call the counter's commonest deal — hurda in, nakit out — "karma", because the cash the tenant hands
  * over is an item like any other. The direction icon says which way the gold went from the
  * document's own arithmetic. A fiş's <i>kind</i> — gold, silver, fixed cost — is a different fact,
  * the unit its profit is in, and the chip names it wherever a gold direction would mean nothing.</p>
@@ -340,7 +340,7 @@ export class SaleList {
    * The icon, tint and words each badge wears.
    *
    * <p><b>`category-*`, never `accent-*`.</b> Those are the palette for "one of many, no severity
-   * meaning", which is what a direction is: a shop that sells gold runs "çıktı" every good day, so
+   * meaning", which is what a direction is: a tenant that sells gold runs "çıktı" every good day, so
    * green-in/red-out would paint its best week in warnings — the rule <c>GoodsFlowDto.Net</c>
    * already states on the backend. The green and red on this card belong to the stripe, which carries
    * the one thing that <i>is</i> a verdict.</p>
@@ -413,7 +413,7 @@ export class SaleList {
   protected readonly exportFileName = timestampedFileName(this.t('export.filePrefix.sales'));
 
   /**
-   * Red when the customer owes, green when the shop does.
+   * Red when the customer owes, green when the tenant does.
    *
    * The ledger's own rule, shared with the customer screens rather than restated here — a fiş and
    * the balance it produces cannot be drawn in two different colours.

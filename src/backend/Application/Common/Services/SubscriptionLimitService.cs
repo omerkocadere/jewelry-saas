@@ -5,10 +5,10 @@ namespace KuyumSmart.Application.Common.Services;
 
 /// <inheritdoc />
 /// <remarks>
-/// <para><b>Asked about the shop the caller names.</b> A shop's own request reads it through the tenant filter. The
-/// platform, which manages every shop and stands in none, reads across shops narrowed to the one it names — every
-/// read, so a seat guard never counts the subscription in and the people out. Asked by a shop about another shop, it
-/// reads nothing.</para>
+/// <para><b>Asked about the tenant the caller names.</b> A tenant's own request reads it through the tenant filter. The
+/// platform, which manages every tenant and stands in none, reads across tenants narrowed to the one it names — every
+/// read, so a seat guard never counts the subscription in and the people out. Asked by a tenant about another tenant,
+/// it reads nothing.</para>
 /// </remarks>
 public sealed class SubscriptionLimitService(IApplicationDbContext dbContext) : ISubscriptionLimitService
 {

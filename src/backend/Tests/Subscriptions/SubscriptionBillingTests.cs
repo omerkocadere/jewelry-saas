@@ -68,7 +68,7 @@ public class SubscriptionBillingTests
     }
 
     /// <summary>
-    /// A trial carries a GracePeriodEnd but no grace: it is Inactive the day after it ends. A shop that
+    /// A trial carries a GracePeriodEnd but no grace: it is Inactive the day after it ends. A tenant that
     /// converts five days later starts paying that day, not from the end of the trial — it would otherwise
     /// pay for the five days it was locked out.
     /// </summary>

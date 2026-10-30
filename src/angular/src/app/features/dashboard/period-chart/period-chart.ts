@@ -33,7 +33,7 @@ const SUMMARY_MONTHS = 6;
  * it) and "against the same day last week" (the bar behind it).
  *
  * **Its own measure selector, on the card it drives.** The table prints every measure at once, so
- * nothing page-wide needs choosing; a chart can draw only one. Has leads where the shop holds a
+ * nothing page-wide needs choosing; a chart can draw only one. Has leads where the tenant holds a
  * metal, because a column of liras across months is a column of different liras — the reason the
  * whole analysis section counts in has — and revenue is one tap away for the reader comparing days.
  *
@@ -59,7 +59,7 @@ export class PeriodChart {
 
   readonly period = input.required<PulsePeriod>();
 
-  /** Whether the shop deals in each metal — a measure it holds nothing under is not offered. */
+  /** Whether the tenant deals in each metal — a measure it holds nothing under is not offered. */
   readonly metals = input.required<MetalsTraded>();
 
   /** The report is read as it stands now — which is when its last bucket is "Bugün" rather than a date. */
@@ -69,8 +69,8 @@ export class PeriodChart {
   protected readonly t = injectT();
 
   /**
-   * `linkedSignal`, so a choice survives a change in what the shop holds and falls back where it
-   * cannot — the store filter can narrow a gold-and-silver shop to a branch that sells one of them.
+   * `linkedSignal`, so a choice survives a change in what the tenant holds and falls back where it
+   * cannot — the store filter can narrow a gold-and-silver tenant to a branch that sells one of them.
    */
   protected readonly metric = linkedSignal<MetalsTraded, PeriodMetric>({
     source: this.metals,
@@ -179,7 +179,7 @@ export class PeriodChart {
   /**
    * The subject with its benchmark behind it — or alone, where the benchmark is all zeros.
    *
-   * A shop in its first week has no last week, and a grouped bar chart reserves half of every
+   * A tenant in its first week has no last week, and a grouped bar chart reserves half of every
    * column for a series that draws nothing: seven thin bars each hugging one side of its slot, under
    * a legend naming something that is not there.
    */

@@ -32,8 +32,8 @@ namespace KuyumSmart.Tests.Compliance;
 /// against a real server: nothing is written until the customer's identity is in, the verification is spent by the
 /// transaction that used it, and a refused attempt does not spend it.
 /// </summary>
-/// <remarks>The same shop as <c>CompleteSaleTransactionTests</c>'s, trimmed to what these questions need; every row is
-/// removed again, since a card cannot be deleted from under an identification that points at it.</remarks>
+/// <remarks>The same tenant as <c>CompleteSaleTransactionTests</c>'s, trimmed to what these questions need; every row
+/// is removed again, since a card cannot be deleted from under an identification that points at it.</remarks>
 [Collection(SqlServerCollection.Name)]
 public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetime
 {
@@ -42,7 +42,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     private static readonly DateTimeOffset RungAt = new(2026, 9, 16, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = RungAt.AddHours(1);
 
-    private sealed record Shop(int KasaId, int BankId, int RingId, int OwnerId, int CustomerId, int WholesalerId);
+    private sealed record Seeded(int KasaId, int BankId, int RingId, int OwnerId, int CustomerId, int WholesalerId);
 
     public Task InitializeAsync() => ClearAsync();
 
@@ -66,7 +66,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         ) => throw new NotSupportedException("A fiş never quotes the has line.");
     }
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await ClearAsync();
 
@@ -143,7 +143,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
 
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, bank.Id, ring.Id, owner.UserId.Value, customer.Id, wholesaler.Id);
+        return new Seeded(kasa.Id, bank.Id, ring.Id, owner.UserId.Value, customer.Id, wholesaler.Id);
     }
 
     /// <summary>What this class writes that holds a drawer, a piece or a card in place — before a test and after it.</summary>
@@ -160,7 +160,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         await db.CurrentAccounts.ExecuteDeleteAsync();
     }
 
-    private async Task<int> VerificationAsync(Shop shop, int card)
+    private async Task<int> VerificationAsync(Seeded tenant, int card)
     {
         await using var db = fixture.CreateContext();
         var verification = IdentityVerification.Record(
@@ -171,7 +171,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
             [0xFF, 0xD8, 0xFF],
             "image/jpeg",
             PrivacyNotice.Version,
-            shop.OwnerId,
+            tenant.OwnerId,
             "Ayşe",
             RungAt.AddMinutes(50)
         );
@@ -208,9 +208,9 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     }
 
     /// <summary>Cash into the drawer, by hand, the way the counter does it.</summary>
-    private async Task DepositCashAsync(Shop shop, decimal amount)
+    private async Task DepositCashAsync(Seeded tenant, decimal amount)
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         await using var db = fixture.CreateContext(user);
 
         var deposited = await new RecordVaultMovementCommandHandler(
@@ -221,7 +221,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
             new FixedTimeProvider(Now)
         ).Handle(
             new RecordVaultMovementCommand(
-                shop.KasaId,
+                tenant.KasaId,
                 VaultMovementType.Deposit,
                 [new ValuableLineInput(ValuableKind.Cash, SettlementUnit.TRY, null, null, amount)],
                 OccurredAt: RungAt,
@@ -234,7 +234,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
 
     /// <summary>The ring at <paramref name="price"/>, paid by card — or, with <paramref name="giveCash"/>, a cash payout the empty drawer cannot cover.</summary>
     private async Task<Result<int>> CompleteAsync(
-        Shop shop,
+        Seeded tenant,
         int? counterpartyId,
         decimal price,
         int? verificationId = null,
@@ -245,15 +245,15 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         bool asSeller = false
     )
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         if (asSeller)
         {
             // A StoreStaff of the drawer's store: the supplier's card is not theirs to see.
             await using var lookup = fixture.CreateContext();
-            var storeId = await lookup.Vaults.Where(v => v.Id == shop.KasaId).Select(v => v.StoreId).SingleAsync();
+            var storeId = await lookup.Vaults.Where(v => v.Id == tenant.KasaId).Select(v => v.StoreId).SingleAsync();
             user = new FakeCurrentUser
             {
-                UserId = shop.OwnerId,
+                UserId = tenant.OwnerId,
                 Role = AppRoles.StoreStaff,
                 StoreId = storeId,
             };
@@ -269,11 +269,11 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
 
         SaleItemInput item = giveCash
             ? new(null, ValuableKind.Cash, SettlementUnit.TRY, null, null, price, PriceBasis.PerUnit, 1m, null)
-            : new(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null);
+            : new(tenant.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null);
 
         return await handler.Handle(
             new CompleteSaleDocumentCommand(
-                shop.KasaId,
+                tenant.KasaId,
                 CounterpartyId: counterpartyId,
                 currency,
                 CurrentAccountUnit: null,
@@ -291,7 +291,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
                         PriceBasis.PerUnit,
                         Price: 1m,
                         new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
-                        SettlementVaultId: shop.BankId,
+                        SettlementVaultId: tenant.BankId,
                         Description: null
                     ),
                 ],
@@ -305,7 +305,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     }
 
     private async Task<Result<int>> PostAsync(
-        Shop shop,
+        Seeded tenant,
         int card,
         CurrentAccountEntryType type,
         decimal amount,
@@ -316,7 +316,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         decimal? gramRate = 7_000m
     )
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         await using var db = fixture.CreateContext(user);
         var clock = new FixedTimeProvider(Now);
 
@@ -348,9 +348,9 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeFis_WithoutAVerification_IsRefused_AndNothingIsWritten()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var refused = await CompleteAsync(shop, shop.CustomerId, 400_000m);
+        var refused = await CompleteAsync(tenant, tenant.CustomerId, 400_000m);
 
         Assert.Equal("Identification.Required", refused.Error.Code);
         await using var db = fixture.CreateContext();
@@ -361,10 +361,10 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeFis_WithAVerification_IsWritten_AndUsesItUp()
     {
-        var shop = await SeedAsync();
-        var verificationId = await VerificationAsync(shop, shop.CustomerId);
+        var tenant = await SeedAsync();
+        var verificationId = await VerificationAsync(tenant, tenant.CustomerId);
 
-        var written = await CompleteAsync(shop, shop.CustomerId, 400_000m, verificationId);
+        var written = await CompleteAsync(tenant, tenant.CustomerId, 400_000m, verificationId);
 
         Assert.True(written.IsSuccess, written.IsFailure ? written.Error.Code : null);
         await using var db = fixture.CreateContext();
@@ -381,18 +381,18 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
 
         // The ring is sold, so the second fiş names cash instead — what matters is that it is turned away at the gate, before
         // the drawer is asked for anything.
-        var again = await CompleteAsync(shop, shop.CustomerId, 400_000m, verificationId, giveCash: true);
+        var again = await CompleteAsync(tenant, tenant.CustomerId, 400_000m, verificationId, giveCash: true);
         Assert.Equal("Identification.VerificationUnusable", again.Error.Code);
     }
 
     [RequiresDockerFact]
     public async Task ARefusedAttempt_DoesNotUseUpTheVerification()
     {
-        var shop = await SeedAsync();
-        var verificationId = await VerificationAsync(shop, shop.CustomerId);
+        var tenant = await SeedAsync();
+        var verificationId = await VerificationAsync(tenant, tenant.CustomerId);
 
         // The fiş is judged and written, then the drawer cannot pay out the cash it names: the whole attempt is taken back.
-        var refused = await CompleteAsync(shop, shop.CustomerId, 400_000m, verificationId, giveCash: true);
+        var refused = await CompleteAsync(tenant, tenant.CustomerId, 400_000m, verificationId, giveCash: true);
 
         Assert.True(refused.IsFailure);
         Assert.NotEqual("Identification.VerificationUnusable", refused.Error.Code);
@@ -402,18 +402,18 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
             Assert.Null((await db.IdentityVerifications.SingleAsync(v => v.Id == verificationId)).SaleDocumentId);
         }
 
-        var corrected = await CompleteAsync(shop, shop.CustomerId, 400_000m, verificationId);
+        var corrected = await CompleteAsync(tenant, tenant.CustomerId, 400_000m, verificationId);
         Assert.True(corrected.IsSuccess, corrected.IsFailure ? corrected.Error.Code : null);
     }
 
     [RequiresDockerFact]
     public async Task TheFisDetail_SaysWhetherTheCustomerWasIdentified()
     {
-        var shop = await SeedAsync();
-        var verificationId = await VerificationAsync(shop, shop.CustomerId);
-        var identified = (await CompleteAsync(shop, shop.CustomerId, 400_000m, verificationId)).Value;
+        var tenant = await SeedAsync();
+        var verificationId = await VerificationAsync(tenant, tenant.CustomerId);
+        var identified = (await CompleteAsync(tenant, tenant.CustomerId, 400_000m, verificationId)).Value;
 
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         await using var db = fixture.CreateContext(user);
 
         var detail = await new GetSaleByIdQueryHandler(db, user, new SaleInvoiceBadges(db, user)).Handle(
@@ -429,9 +429,9 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ASmallFis_RecordsItsLiraValue()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var written = await CompleteAsync(shop, shop.CustomerId, 50_000m);
+        var written = await CompleteAsync(tenant, tenant.CustomerId, 50_000m);
 
         Assert.True(written.IsSuccess, written.IsFailure ? written.Error.Code : null);
         await using var db = fixture.CreateContext();
@@ -443,18 +443,18 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task AScrapPurchaseSettledInCash_IsRecordedOnTheReceivedSide()
     {
-        // 28 g of 22K scrap in (a tender, ~200.000 at the shop's price) and 200.100 in cash out (an item line): by money the
-        // shop gave a little more, by the goods it bought. The side is the goods'.
-        var shop = await SeedAsync();
-        await DepositCashAsync(shop, 300_000m);
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        // 28 g of 22K scrap in (a tender, ~200.000 at the tenant's price) and 200.100 in cash out (an item line): by money the
+        // tenant gave a little more, by the goods it bought. The side is the goods'.
+        var tenant = await SeedAsync();
+        await DepositCashAsync(tenant, 300_000m);
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         await using (var db = fixture.CreateContext(user))
         {
             var handler = HandlerFor(db, user, new StubExchangeRateService(gramRate: 7_000m));
             var written = await handler.Handle(
                 new CompleteSaleDocumentCommand(
-                    shop.KasaId,
-                    CounterpartyId: shop.CustomerId,
+                    tenant.KasaId,
+                    CounterpartyId: tenant.CustomerId,
                     DisplayCurrency.TRY,
                     CurrentAccountUnit: null,
                     OccurredAt: RungAt,
@@ -504,9 +504,9 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeFisWithoutACustomer_IsRefused()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var refused = await CompleteAsync(shop, counterpartyId: null, 400_000m);
+        var refused = await CompleteAsync(tenant, counterpartyId: null, 400_000m);
 
         Assert.Equal("Identification.CustomerRequired", refused.Error.Code);
     }
@@ -514,7 +514,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeFisWithoutACustomer_GoesThrough_WhereMasakIsOff()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         // Tenant 1 is every class's on this container: the switch goes back as it was, whatever the outcome.
         await using var db = fixture.CreateContext();
@@ -526,7 +526,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         await db.SaveChangesAsync();
         try
         {
-            var written = await CompleteAsync(shop, counterpartyId: null, 400_000m);
+            var written = await CompleteAsync(tenant, counterpartyId: null, 400_000m);
 
             Assert.True(written.IsSuccess, written.IsFailure ? written.Error.Code : null);
         }
@@ -543,12 +543,12 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ADollarFis_WithoutAConversionRate_IsRefused()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         // A feed that quotes no dollar: the lira value cannot be worked out, and dollars are not guessed to be lira.
         var refused = await CompleteAsync(
-            shop,
-            shop.CustomerId,
+            tenant,
+            tenant.CustomerId,
             10_000m,
             currency: DisplayCurrency.USD,
             pairs: new Dictionary<CurrencyCode, (decimal Bid, decimal Ask)>()
@@ -562,11 +562,11 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ADollarFisToAWholesaler_DoesNotWaitOnADollarRate()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var result = await CompleteAsync(
-            shop,
-            shop.WholesalerId,
+            tenant,
+            tenant.WholesalerId,
             10_000m,
             currency: DisplayCurrency.USD,
             pairs: new Dictionary<CurrencyCode, (decimal Bid, decimal Ask)>()
@@ -579,9 +579,9 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeCollection_WithoutAVerification_IsRefused()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var refused = await PostAsync(shop, shop.CustomerId, CurrentAccountEntryType.Collection, 400_000m);
+        var refused = await PostAsync(tenant, tenant.CustomerId, CurrentAccountEntryType.Collection, 400_000m);
 
         Assert.Equal("Identification.Required", refused.Error.Code);
         await using var db = fixture.CreateContext();
@@ -591,12 +591,12 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALargeCollection_WithAVerification_IsPosted_AndStamped()
     {
-        var shop = await SeedAsync();
-        var verificationId = await VerificationAsync(shop, shop.CustomerId);
+        var tenant = await SeedAsync();
+        var verificationId = await VerificationAsync(tenant, tenant.CustomerId);
 
         var posted = await PostAsync(
-            shop,
-            shop.CustomerId,
+            tenant,
+            tenant.CustomerId,
             CurrentAccountEntryType.Collection,
             400_000m,
             verificationId
@@ -615,18 +615,22 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ALinkedCollection_CoversTheEarlierOnes_SoTheNextOneIsNotAskedAgain()
     {
-        var shop = await SeedAsync();
-        Assert.True((await PostAsync(shop, shop.CustomerId, CurrentAccountEntryType.Collection, 150_000m)).IsSuccess);
-        Assert.True((await PostAsync(shop, shop.CustomerId, CurrentAccountEntryType.Collection, 150_000m)).IsSuccess);
+        var tenant = await SeedAsync();
+        Assert.True(
+            (await PostAsync(tenant, tenant.CustomerId, CurrentAccountEntryType.Collection, 150_000m)).IsSuccess
+        );
+        Assert.True(
+            (await PostAsync(tenant, tenant.CustomerId, CurrentAccountEntryType.Collection, 150_000m)).IsSuccess
+        );
 
-        var asked = await PostAsync(shop, shop.CustomerId, CurrentAccountEntryType.Collection, 100_000m);
+        var asked = await PostAsync(tenant, tenant.CustomerId, CurrentAccountEntryType.Collection, 100_000m);
         Assert.Equal("Identification.LinkedQuestion", asked.Error.Code);
 
         // "Linked", and the customer identified: the three belong together, and one identification covers all of them.
-        var verificationId = await VerificationAsync(shop, shop.CustomerId);
+        var verificationId = await VerificationAsync(tenant, tenant.CustomerId);
         var linked = await PostAsync(
-            shop,
-            shop.CustomerId,
+            tenant,
+            tenant.CustomerId,
             CurrentAccountEntryType.Collection,
             100_000m,
             verificationId,
@@ -643,18 +647,18 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         }
 
         // Another 100.000 a moment later: the earlier three are covered, so nothing adds up and nobody is asked again.
-        var next = await PostAsync(shop, shop.CustomerId, CurrentAccountEntryType.Collection, 100_000m);
+        var next = await PostAsync(tenant, tenant.CustomerId, CurrentAccountEntryType.Collection, 100_000m);
         Assert.True(next.IsSuccess, next.IsFailure ? next.Error.Code : null);
     }
 
     [RequiresDockerFact]
     public async Task ACorrection_IsNeverAskedForIdentity()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var posted = await PostAsync(
-            shop,
-            shop.CustomerId,
+            tenant,
+            tenant.CustomerId,
             CurrentAccountEntryType.Adjustment,
             900_000m,
             direction: LedgerDirection.Debit
@@ -668,13 +672,13 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task APaymentToAWholesaler_IsNeverAskedForIdentity_AndRecordsItsValueWhenItIsKnown()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         // In grams, at a feed with a rate: the wholesaler is never asked, but a payment of 6,3 million lira is not recorded
         // as a payment of nothing.
         var posted = await PostAsync(
-            shop,
-            shop.WholesalerId,
+            tenant,
+            tenant.WholesalerId,
             CurrentAccountEntryType.Payment,
             900m,
             unit: SettlementUnit.PureGoldGram
@@ -690,18 +694,18 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task APaymentToAWholesaler_InGrams_IsPosted_EvenWhenNoGramRateIsKnown()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var posted = await PostAsync(
-            shop,
-            shop.WholesalerId,
+            tenant,
+            tenant.WholesalerId,
             CurrentAccountEntryType.Payment,
             900m,
             unit: SettlementUnit.PureGoldGram,
             gramRate: null
         );
 
-        // Valued when the shop can, never refused for it: a supplier is not asked, so no rate is owed.
+        // Valued when the tenant can, never refused for it: a supplier is not asked, so no rate is owed.
         Assert.True(posted.IsSuccess, posted.IsFailure ? posted.Error.Code : null);
         await using var db = fixture.CreateContext();
         Assert.Null((await db.CurrentAccountEntries.SingleAsync(e => e.Id == posted.Value)).IdentificationAmountTry);
@@ -710,15 +714,15 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
     [RequiresDockerFact]
     public async Task ASeller_CannotTellASuppliersCard_FromACardThatIsNotThere_AtTheThreshold()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         // Both are "not found" for a seller. The gate used to run first, so a card that is not there was asked for its
         // identity (409) while a supplier's was not found (404): the ids of supplier cards could be told apart.
-        var forTheSupplier = await CompleteAsync(shop, shop.WholesalerId, 400_000m, asSeller: true);
-        var forNobody = await CompleteAsync(shop, 999_999, 400_000m, asSeller: true);
+        var forTheSupplier = await CompleteAsync(tenant, tenant.WholesalerId, 400_000m, asSeller: true);
+        var forNobody = await CompleteAsync(tenant, 999_999, 400_000m, asSeller: true);
 
         Assert.True(forTheSupplier.IsFailure && forNobody.IsFailure);
-        Assert.Equal(CounterpartyErrors.NotFound(shop.WholesalerId).Code, forTheSupplier.Error.Code);
+        Assert.Equal(CounterpartyErrors.NotFound(tenant.WholesalerId).Code, forTheSupplier.Error.Code);
         Assert.Equal(forNobody.Error.Code, forTheSupplier.Error.Code);
     }
 }

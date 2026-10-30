@@ -8,9 +8,16 @@ public sealed class TenantFineRateConfiguration : IEntityTypeConfiguration<Tenan
     public void Configure(EntityTypeBuilder<TenantFineRate> builder)
     {
         // One price per metal per currency per tenant — the row IS the override, so its key is what it
-        // overrides. A shop that sets has altın in lira and nothing else leaves every other pair on the
+        // overrides. A tenant that sets has altın in lira and nothing else leaves every other pair on the
         // feed, which is the point of keying it this finely.
-        builder.HasIndex(r => new { r.TenantId, r.Metal, r.Currency }).IsUnique();
+        builder
+            .HasIndex(r => new
+            {
+                r.TenantId,
+                r.Metal,
+                r.Currency,
+            })
+            .IsUnique();
 
         // precision(18,4): a gram rate, matching SaleDocument.PureGoldRate — the column this figure ends
         // up sealed into when a fiş is valued against it. Four decimals because a gram of fine metal in

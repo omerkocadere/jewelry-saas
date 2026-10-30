@@ -3,7 +3,7 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.AddCall;
 
 /// <summary>
-/// The shop called the customer about the order: what was said, and what becomes of the order's call-back — closed,
+/// The tenant called the customer about the order: what was said, and what becomes of the order's call-back — closed,
 /// left as it is, or set to <see cref="CallBackOn"/> (only then read). One request, so the call and its call-back
 /// land together or not at all.
 /// </summary>

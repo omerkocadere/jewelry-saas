@@ -1,12 +1,12 @@
 # Order tracking: the call-back is one plan, the calls are a log
 
-**Status:** built 2026-10-30, on the shop owner's word to decide by best practice and implement ("brainstorming yap, ona göre
+**Status:** built 2026-10-30, on the owner's word to decide by best practice and implement ("brainstorming yap, ona göre
 implemente et"); no separate reviewer round. **Panel:** Sipariş Takip (`docs/order-tracking/ORDER-TRACKING.md`, which holds the
 rules that outlive this design).
 
 ## Intent
 
-The shop's staff call customers about their orders and often say "I'll call you again on the 30th". Two things
+The tenant's staff call customers about their orders and often say "I'll call you again on the 30th". Two things
 must then be true, and today neither is:
 
 1. On the 30th they can **see** which orders are to be called — in the list, filtered ("Aranacaklar"), soonest first —
@@ -17,7 +17,7 @@ Today every call record carries its own call-back day and the latest call decide
 every old day in blue as if it were still to come, so staff cannot tell which one counts, what was cancelled and what
 was done; and a day can only be changed by logging another call. This design replaces that shape; it does not patch it.
 
-## What the shop owner decided (their words, in substance)
+## What the owner decided (their words, in substance)
 
 - Write it properly, from the base, wherever the old shape is in the way. No patches.
 - An order has **one** call-back day, or none. It is updated in place; only that one is updated.
@@ -29,11 +29,11 @@ was done; and a day can only be changed by logging another call. This design rep
 ## Vocabulary
 
 - **Tekrar arama** — the plan: one optional day on the order (`TrackedOrder.CallBackOn`).
-- **Arama kaydı** — one call the shop made: when, who, what was said (`TrackedOrderCall`). History only.
+- **Arama kaydı** — one call the tenant made: when, who, what was said (`TrackedOrderCall`). History only.
 
 ## Behaviour
 
-**The plan's life.** None → *set* (a day, today or later, in the shop's day — Europe/Istanbul) → *changed* (another day,
+**The plan's life.** None → *set* (a day, today or later, in the tenant's day — Europe/Istanbul) → *changed* (another day,
 in place) → *closed* (called, done) or *cancelled* ("Kaldır"). Exactly one day at a time.
 
 **"+ Arama kaydı" window.** A note, then "Sonrası":
@@ -55,11 +55,11 @@ day) and "Tekrar arama kaldırıldı". A call is the existing "Müşteri arandı
 writes no extra step.
 
 **List, filter, sort, Excel.** One filter, `CallBack`: `Any` ("Aranacaklar" — every order holding a day) or `Due` (the day
-has come, today or gone, on the shop's day). The row carries the day and `CallBackInDays` (0 today, negative overdue —
-counted by the server on the shop's day, replacing the old `CallBackDue` flag): red once overdue ("2 gün gecikti"), blue
+has come, today or gone, on the tenant's day). The row carries the day and `CallBackInDays` (0 today, negative overdue —
+counted by the server on the tenant's day, replacing the old `CallBackDue` flag): red once overdue ("2 gün gecikti"), blue
 today, quiet while ahead ("yarın", "3 gün sonra"). Over the list sits a line like the possible duplicates': "N arama günü
-geldi", the due ones over the whole shop; pressed it shows only them and stays pressed (with a ✕) until pressed again. It
-is counted again on arrivals and changes, when the tab is looked at again, and at the shop's midnight. With either form
+geldi", the due ones over the whole tenant; pressed it shows only them and stays pressed (with a ✕) until pressed again. It
+is counted again on arrivals and changes, when the tab is looked at again, and at the tenant's midnight. With either form
 on and no column clicked the list and its Excel run soonest first (`callBackOn asc`). The desk table cannot cancel a
 header's sort (PrimeNG 22 has no `removableSort`); the phone has no sort.
 

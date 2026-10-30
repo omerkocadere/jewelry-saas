@@ -8,7 +8,7 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.GetProducts;
 
 /// <summary>
-/// Returns a paginated, filtered list of products: a shop's own through the tenant filter, or every shop's for the
+/// Returns a paginated, filtered list of products: a tenant's own through the tenant filter, or every tenant's for the
 /// platform, narrowable to one by <see cref="TenantId"/>.
 /// </summary>
 /// <remarks>
@@ -149,8 +149,8 @@ internal sealed class GetProductsQueryHandler(
         var usdRateVal = usdRate.GetValueOrDefault();
         var eurRateVal = eurRate.GetValueOrDefault();
 
-        // A shop's own pieces through the tenant filter; every shop's for the platform, narrowed by the filter's
-        // TenantId when it names one. A shop that names another reads nothing: the filter and the name are ANDed.
+        // A tenant's own pieces through the tenant filter; every tenant's for the platform, narrowed by the filter's
+        // TenantId when it names one. A tenant that names another reads nothing: the filter and the name are ANDed.
         var filteredQuery = context
             .Products.WithinScope()
             .ExcludeTrashed()
@@ -200,8 +200,8 @@ internal sealed class GetProductsQueryHandler(
         // ProfitMargin used to stay visible to store staff, on the reasoning that they negotiate with
         // it. That was a considered decision and it is deliberately reversed: the margin, the
         // workmanship and the cost are one fact wearing three faces, and leaving any of them redacts
-        // none of them. What a seller negotiates with now is the shop's own latitude, which says how
-        // far they may go without saying what the shop makes.
+        // none of them. What a seller negotiates with now is the tenant's own latitude, which says how
+        // far they may go without saying what the tenant makes.
         var showsCost = currentUser.CanSeeProductCost;
 
         foreach (var dto in paginatedProducts.Items)

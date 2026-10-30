@@ -321,7 +321,7 @@ public async Task PieceMarks_CarryToTheOrder_AsTheEarliest()
 ```csharp
 internal static class OrderDuplicates
 {
-    /// The owner's window, the default when the shop has no settings row yet.
+    /// The owner's window, the default when the tenant has no settings row yet.
     public static Task<int> WindowAsync(IApplicationDbContext context, CancellationToken cancellationToken);
 
     /// An order that takes part: a new sale, neither cancelled nor returned, not dismissed.
@@ -427,7 +427,7 @@ internal static class OrderDuplicates
 ```ts
 it('a changed web order is marked and the switch cannot be turned off', () =>
   expect(markSwitchState(true, true, false)).toEqual({ on: true, locked: true }));
-it('a WhatsApp order keeps what the shop set', () =>
+it('a WhatsApp order keeps what the tenant set', () =>
   expect(markSwitchState(false, true, false)).toEqual({ on: false, locked: false }));
 it('a web order with no change may be handed back to ikas', () =>
   expect(markSwitchState(true, false, true)).toEqual({ on: true, locked: false }));

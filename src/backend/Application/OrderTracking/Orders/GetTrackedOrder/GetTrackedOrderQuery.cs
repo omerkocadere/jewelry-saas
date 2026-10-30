@@ -37,7 +37,7 @@ internal sealed class GetTrackedOrderQueryHandler(
         );
         // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
         var customerId = read.CustomerIdOf(order);
-        var shopNote = customerId is { } id
+        var tenantNote = customerId is { } id
             ? await context
                 .WhatsAppCustomers.Where(c => c.Id == id)
                 .Select(c => c.Note)
@@ -88,7 +88,7 @@ internal sealed class GetTrackedOrderQueryHandler(
             await CustomerHistory.ReturnsAsync(context, customerId, order.CustomerKey, order.Id, cancellationToken),
             await CustomerHistory.NewSalesAsync(context, customerId, cancellationToken),
             await CustomerHistory.OtherOrdersAsync(context, order.CustomerId, order.Id, cancellationToken),
-            shopNote,
+            tenantNote,
             order.SourceOrderId is not { } sourceId
                 ? null
                 : await context

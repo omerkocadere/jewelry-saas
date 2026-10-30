@@ -36,7 +36,7 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // A supplier's ledger is what the shop paid for its goods; to a seller the account is not
+        // A supplier's ledger is what the tenant paid for its goods; to a seller the account is not
         // there — see CounterpartyAccess.
         var accountId = await context
             .CurrentAccounts.VisibleTo(currentUser)

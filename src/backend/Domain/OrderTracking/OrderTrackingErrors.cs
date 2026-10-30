@@ -25,8 +25,8 @@ public static class OrderTrackingErrors
 
     /// <summary>
     /// What only a WhatsApp order has, asked of a web order: being deleted (it stays in ikas, and the sync takes a row
-    /// that is gone again as soon as ikas changes the order — say, when the shop cancels it there), its
-    /// customer record set right, or its gift note changed with the shop's terms rather than in the "Güncelle" form,
+    /// that is gone again as soon as ikas changes the order — say, when the tenant cancels it there), its
+    /// customer record set right, or its gift note changed with the tenant's terms rather than in the "Güncelle" form,
     /// which marks the order.
     /// </summary>
     public static readonly Error ChannelOwned = Error.Conflict(
@@ -36,7 +36,7 @@ public static class OrderTrackingErrors
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
 
-    /// <summary>A cancel says why: the order holds its reason, and the table refuses a cancelled order without one. That the reason is on the shop's list is the form's check (<c>Validation.OrderTracking.CancelReason.NotListed</c>).</summary>
+    /// <summary>A cancel says why: the order holds its reason, and the table refuses a cancelled order without one. That the reason is on the tenant's list is the form's check (<c>Validation.OrderTracking.CancelReason.NotListed</c>).</summary>
     public static readonly Error CancelReasonRequired = Error.Validation(
         "OrderTracking.Order.CancelReasonRequired",
         "A cancelled order needs a reason."
@@ -59,10 +59,10 @@ public static class OrderTrackingErrors
         "The call was not found on this order."
     );
 
-    /// <summary>A call is taken out by the one who logged it, or by the shop's owner — not by another member of the staff.</summary>
+    /// <summary>A call is taken out by the one who logged it, or by the tenant's owner — not by another member of the staff.</summary>
     public static readonly Error CallNotYours = Error.Forbidden(
         "OrderTracking.Call.NotYours",
-        "Only the one who logged a call, or the shop's owner, may delete it."
+        "Only the one who logged a call, or the tenant's owner, may delete it."
     );
 
     public static readonly Error CustomerChangeUnstated = Error.Conflict(
@@ -86,7 +86,7 @@ public static class OrderTrackingErrors
         "This order has no phone number the customer can be recorded by."
     );
 
-    /// <summary>Two records merged keep both notes; together past the limit, the shop shortens one first.</summary>
+    /// <summary>Two records merged keep both notes; together past the limit, the tenant shortens one first.</summary>
     public static readonly Error NotesTooLongToMerge = Error.Conflict(
         "OrderTracking.Customer.NotesTooLongToMerge",
         "The two customers' notes do not fit together; shorten one before merging."
@@ -120,7 +120,7 @@ public static class OrderTrackingErrors
 
     public static readonly Error NotOpen = Error.Conflict(
         "OrderTracking.Order.NotOpen",
-        "The order has left the shop; its pieces are past production."
+        "The order has gone out; its pieces are past production."
     );
 
     public static readonly Error NotReturned = Error.Conflict(

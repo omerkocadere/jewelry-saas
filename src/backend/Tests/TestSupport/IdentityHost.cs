@@ -72,11 +72,11 @@ internal sealed class IdentityHost : IAsyncDisposable
 
     /// <summary>
     /// An account as the app writes one: its e-mail is its user name, it has <see cref="Password"/>, a security stamp,
-    /// a session version and one role. <paramref name="shop"/> null is a platform account.
+    /// a session version and one role. <paramref name="tenant"/> null is a platform account.
     /// </summary>
     public static async Task<ApplicationUser> AccountAsync(
         SqlServerFixture fixture,
-        int? shop,
+        int? tenant,
         string role,
         string firstName = "Test",
         string lastName = "User",
@@ -93,7 +93,7 @@ internal sealed class IdentityHost : IAsyncDisposable
             NormalizedEmail = email.ToUpperInvariant(),
             FirstName = firstName,
             LastName = lastName,
-            TenantId = shop,
+            TenantId = tenant,
             SecurityStamp = Guid.NewGuid().ToString("N"),
             SessionVersion = 1,
             IsDeleted = deleted,
@@ -116,7 +116,7 @@ internal sealed class IdentityHost : IAsyncDisposable
         return user;
     }
 
-    /// <summary>The account as it is stored now, whichever shop it is in and whether or not it was deleted.</summary>
+    /// <summary>The account as it is stored now, whichever tenant it is in and whether or not it was deleted.</summary>
     public static async Task<ApplicationUser> StoredAsync(SqlServerFixture fixture, int userId)
     {
         await using var db = fixture.CreateContext();
@@ -160,14 +160,14 @@ internal sealed class IdentityHost : IAsyncDisposable
 
     /// <summary>
     /// The principal a session of <paramref name="user"/> carries, as the claims factory writes it: their id, name,
-    /// stamp, session version, shop and role — and, for an impersonation, the SuperAdmin acting as them.
+    /// stamp, session version, tenant and role — and, for an impersonation, the SuperAdmin acting as them.
     /// </summary>
-    /// <param name="claimedShop">The shop the tenant claim names when it is not the account's own.</param>
+    /// <param name="claimedTenant">The tenant the tenant claim names when it is not the account's own.</param>
     public static ClaimsPrincipal SessionOf(
         ApplicationUser user,
         string role,
         int? impersonatorId = null,
-        int? claimedShop = null
+        int? claimedTenant = null
     )
     {
         List<Claim> claims =
@@ -181,8 +181,8 @@ internal sealed class IdentityHost : IAsyncDisposable
             ),
             new(ClaimTypes.Role, role),
         ];
-        if ((claimedShop ?? user.TenantId) is { } shop)
-            claims.Add(new(ClaimsPrincipalExtensions.TenantIdClaimType, shop.ToString(CultureInfo.InvariantCulture)));
+        if ((claimedTenant ?? user.TenantId) is { } tenant)
+            claims.Add(new(ClaimsPrincipalExtensions.TenantIdClaimType, tenant.ToString(CultureInfo.InvariantCulture)));
         if (impersonatorId is { } impersonator)
             claims.Add(
                 new(

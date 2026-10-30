@@ -35,10 +35,10 @@ public class ExchangeRateOptions
     /// <remarks>
     /// <para>
     /// Read the name literally before changing it: raising this does not loosen a diagnostic, it
-    /// lengthens how long a shop may sell against a price nobody has refreshed. Providers drop out —
+    /// lengthens how long a tenant may sell against a price nobody has refreshed. Providers drop out —
     /// an unanswered call, a zeroed row — and the window covers the short outages without anyone
     /// noticing. Twenty minutes is a deliberate trade: gold rarely moves enough in that time to
-    /// matter, and shortening it makes the counter fall back to typed prices during outages a shop
+    /// matter, and shortening it makes the counter fall back to typed prices during outages a tenant
     /// sees several times a day.
     /// </para>
     /// <para>
@@ -46,7 +46,7 @@ public class ExchangeRateOptions
     /// It was first set against weekend writes fifteen minutes apart (measured 2026-08-29/30), which a
     /// fifteen-minute window lapsed on for seconds before every write. That cadence is gone: a
     /// 2026-09-22 → 29 read found writes about every 30 s even at weekends and no gap over two minutes
-    /// inside shop hours — the longer ones all fall between 23:55 and 04:30, the worst about seventeen
+    /// inside tenant hours — the longer ones all fall between 23:55 and 04:30, the worst about seventeen
     /// minutes. Twenty stands on its other reason: it rides out an interruption the feed recovers from
     /// on its own, and a real outage still surfaces after twenty.
     /// </para>
@@ -107,7 +107,7 @@ public class ExchangeRateOptions
     /// Default: false.
     /// </summary>
     /// <remarks>
-    /// Off by default on purpose: the failure mode is a shop reading captured prices as live ones,
+    /// Off by default on purpose: the failure mode is a tenant reading captured prices as live ones,
     /// which nothing in the number itself gives away.
     /// </remarks>
     public bool UseDevFeed { get; set; }
@@ -135,7 +135,7 @@ public class ExchangeRateOptions
     /// keeps its rates — both as in a real outage. The last-known figure is still read, as it is then.</para>
     ///
     /// <para>Switched on per process, with <c>ExchangeRate__SimulateOutage=true</c> in the environment, and
-    /// kept out of every appsettings file on purpose: the failure mode is a shop that can price nothing,
+    /// kept out of every appsettings file on purpose: the failure mode is a tenant that can price nothing,
     /// and a line forgotten in a settings file is how that would reach one. Outside Development it does
     /// nothing, whatever it says.</para>
     /// </remarks>

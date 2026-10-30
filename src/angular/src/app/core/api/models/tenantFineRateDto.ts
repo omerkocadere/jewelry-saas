@@ -9,7 +9,7 @@ import type { DisplayCurrency } from './displayCurrency';
 import type { FineMetal } from './fineMetal';
 import type { Provider } from './provider';
 
-export interface ShopFineRateDto {
+export interface TenantFineRateDto {
   metal: FineMetal;
   currency: DisplayCurrency;
   /** @nullable */

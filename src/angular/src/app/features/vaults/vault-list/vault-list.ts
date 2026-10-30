@@ -26,7 +26,7 @@ interface VaultFilters {
 const defaults = (): VaultFilters => ({ storeId: null, isActive: null, searchTerm: '' });
 
 /**
- * Every drawer in the shop — where they are opened, closed and staffed.
+ * Every drawer in the tenant — where they are opened, closed and staffed.
  *
  * Deliberately not narrowed to the admin's own assignments: this is the screen where assignments are
  * made, and one that hid unassigned drawers would hide exactly the ones needing attention. The
@@ -105,7 +105,7 @@ export class VaultList {
   /**
    * Whether the emptiness is the filter's doing.
    *
-   * It decides which way out the empty state offers: a shop with no drawers needs to make one, a
+   * It decides which way out the empty state offers: a tenant with no drawers needs to make one, a
    * search that matched nothing needs clearing. Offering "Yeni Kasa" to someone who has simply typed
    * a name that does not exist creates a second drawer to fix a typo.
    */

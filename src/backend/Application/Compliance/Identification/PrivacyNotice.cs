@@ -1,12 +1,13 @@
 namespace KuyumSmart.Application.Compliance.Identification;
 
-/// <summary>Who the shop is, as the notice names it — from the invoicing seller block when it is filled in.</summary>
-public sealed record ShopIdentity(string Name, string? Address, string? Phone, string? Email);
+/// <summary>Who the tenant is, as the notice names it — from the invoicing seller block when it is filled in.</summary>
+public sealed record TenantIdentity(string Name, string? Address, string? Phone, string? Email);
 
 /// <summary>The privacy notice (aydınlatma metni, KVKK md. 10) shown when a customer is identified for MASAK.</summary>
 /// <remarks>
-/// <para>One standard text for every shop in this first version; the shop's own name and address are written into it.
-/// Its <see cref="Version"/> is recorded on every verification, so the shop can show which text a customer was given.</para>
+/// <para>One standard text for every tenant in this first version; the tenant's own name and address are written into
+/// it. Its <see cref="Version"/> is recorded on every verification, so the tenant can show which text a customer was
+/// given.</para>
 /// <para>No consent box: the processing rests on a legal obligation (KVKK md. 5/2-a and ç), and the Board's 2026/347
 /// decision says a notice must then not be dressed up as a consent.</para>
 /// <para>Turkish only — the text is a legal one and the customer is in Turkey. Change the text, change the version.</para>
@@ -15,11 +16,11 @@ public static class PrivacyNotice
 {
     public const string Version = "2026-10-13";
 
-    public static string Compose(ShopIdentity shop)
+    public static string Compose(TenantIdentity tenant)
     {
         var contact = string.Join(
             ", ",
-            new[] { shop.Address ?? "adres: mağazadan öğrenilebilir", shop.Phone, shop.Email }.Where(s =>
+            new[] { tenant.Address ?? "adres: mağazadan öğrenilebilir", tenant.Phone, tenant.Email }.Where(s =>
                 !string.IsNullOrWhiteSpace(s)
             )
         );
@@ -27,7 +28,7 @@ public static class PrivacyNotice
         return $"""
             KİŞİSEL VERİLERİN İŞLENMESİNE İLİŞKİN AYDINLATMA METNİ
 
-            Veri sorumlusu: {shop.Name} ({contact}).
+            Veri sorumlusu: {tenant.Name} ({contact}).
 
             İşlenen veriler: Ad, soyad veya unvan; T.C. kimlik numarası; doğum tarihi; uyruk; yabancılar için doğum yeri; kimlik belgesinin türü ve numarası; adres; iş ve meslek; varsa telefon ve e-posta; imza örneği; alınmışsa kimlik belgesinin ön ve arka yüz görüntüsü. Tüzel kişilerde ticaret sicil numarası, vergi kimlik numarası, faaliyet konusu ve temsile yetkili kişinin aynı bilgileri.
 

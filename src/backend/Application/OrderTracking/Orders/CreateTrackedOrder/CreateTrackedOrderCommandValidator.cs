@@ -14,7 +14,7 @@ public sealed class CreateTrackedOrderCommandValidator : AbstractValidator<Creat
 
         // The day not to ship before is no earlier than the order.
         RuleFor(x => x.SpecialShipDate)
-            .Must((form, day) => !(day < (form.OrderedAt ?? timeProvider.GetUtcNow()).ShopDay()))
+            .Must((form, day) => !(day < (form.OrderedAt ?? timeProvider.GetUtcNow()).TenantDay()))
             .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
             .WithName(localizer["PropertyName.SpecialShipDate"]);
 

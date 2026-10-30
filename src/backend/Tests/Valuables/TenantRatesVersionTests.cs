@@ -6,7 +6,7 @@ namespace KuyumSmart.Tests.Valuables;
 public class TenantRatesVersionTests
 {
     [Fact]
-    public void ASave_MovesOnlyItsOwnShopsVersion()
+    public void ASave_MovesOnlyItsOwnTenantsVersion()
     {
         var versions = new TenantRatesVersion();
         var (ours, theirs) = (versions.For(1), versions.For(2));
@@ -19,7 +19,7 @@ public class TenantRatesVersionTests
 
     /// <summary>
     /// A restarted process counting from zero again would build the keys the last one wrote — and a
-    /// distributed cache would hand back the margins from before the shop's last save as current.
+    /// distributed cache would hand back the margins from before the tenant's last save as current.
     /// </summary>
     [Fact]
     public void ARestartedProcess_DoesNotStartWhereTheLastOneDid()

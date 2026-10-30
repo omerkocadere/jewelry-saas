@@ -53,7 +53,7 @@ internal sealed class RecurringJobsKeeper(
             Cron.Daily
         );
 
-        // Automatic invoicing of the shops' online orders, on its own queue.
+        // Automatic invoicing of the tenants' online orders, on its own queue.
         recurringJobs.AddOrUpdate<InvoiceAutoIssueJob>(
             InvoiceAutoIssueJob.RecurringJobId,
             InvoiceAutoIssueJob.Queue,

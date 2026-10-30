@@ -13,39 +13,39 @@ using AppRoles = KuyumSmart.Domain.Common.Roles;
 namespace KuyumSmart.Tests.Compliance;
 
 /// <summary>
-/// Whose identification is whose: another shop's verification cannot be used, spent or read, and a supplier's card — which a
+/// Whose identification is whose: another tenant's verification cannot be used, spent or read, and a supplier's card — which a
 /// seller may not see — has no identity a seller can read either.
 /// </summary>
-/// <remarks>Every test has shops of its own and removes what it seeded, as the gate tests do.</remarks>
+/// <remarks>Every test has tenants of its own and removes what it seeded, as the gate tests do.</remarks>
 [Collection(SqlServerCollection.Name)]
 public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly List<int> _shops = [];
+    private readonly List<int> _tenants = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
         await using var db = fixture.CreateContext();
-        foreach (var shop in _shops)
+        foreach (var tenant in _tenants)
         {
-            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.CurrentAccounts.IgnoreQueryFilters().Where(a => a.TenantId == shop).ExecuteDeleteAsync();
-            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == shop).ExecuteDeleteAsync();
+            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.CurrentAccounts.IgnoreQueryFilters().Where(a => a.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == tenant).ExecuteDeleteAsync();
         }
     }
 
-    private async Task<(int Shop, int Card)> ShopWithACardAsync(CounterpartyRole role = CounterpartyRole.Customer)
+    private async Task<(int Tenant, int Card)> TenantWithACardAsync(CounterpartyRole role = CounterpartyRole.Customer)
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _shops.Add(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _tenants.Add(tenant);
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         var card = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ahmet Örnek",
             Type = CounterpartyType.Individual,
             Role = role,
@@ -56,17 +56,17 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
         await db.SaveChangesAsync();
 
         var account = CurrentAccount.Open(card.Id);
-        account.TenantId = shop;
+        account.TenantId = tenant;
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
-        return (shop, card.Id);
+        return (tenant, card.Id);
     }
 
-    private async Task<int> VerificationAsync(int shop, int card)
+    private async Task<int> VerificationAsync(int tenant, int card)
     {
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         var verification = IdentityVerification.Record(
-            shop,
+            tenant,
             card,
             "{}",
             IdentificationMethod.HandwrittenForm,
@@ -83,16 +83,16 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsVerification_IsUnusable_AndCannotBeSpent()
+    public async Task AnotherTenantsVerification_IsUnusable_AndCannotBeSpent()
     {
-        var (shopA, cardA) = await ShopWithACardAsync();
-        var (shopB, cardB) = await ShopWithACardAsync();
-        var verificationOfA = await VerificationAsync(shopA, cardA);
+        var (tenantA, cardA) = await TenantWithACardAsync();
+        var (tenantB, cardB) = await TenantWithACardAsync();
+        var verificationOfA = await VerificationAsync(tenantA, cardA);
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shopB));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenantB));
         var gate = new IdentificationGate(db, new FixedTimeProvider(Now), Options.Create(new IdentificationOptions()));
 
-        // The id is guessable: it is the next integer. Shop B names it on a threshold fiş of its own card.
+        // The id is guessable: it is the next integer. Tenant B names it on a threshold fiş of its own card.
         var refused = await gate.CheckAsync(
             new IdentificationRequest(
                 cardB,
@@ -107,7 +107,7 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
         );
         Assert.Equal("Identification.VerificationUnusable", refused.Error.Code);
 
-        // And were a pass for it forged, spending it finds no row of shop B's to spend.
+        // And were a pass for it forged, spending it finds no row of tenant B's to spend.
         var forged = new IdentificationPass(
             new IdentificationStamp(400_000m, TransactionSide.Gave, 370_000m, null, verificationOfA),
             new IdentificationDemand(370_000m, 400_000m, IdentificationReason.Amount, []),
@@ -116,16 +116,16 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
         var spent = await gate.SpendAsync(forged, cardB, IdentifiedSource.Fis, 1, CancellationToken.None);
         Assert.Equal("Identification.VerificationUnusable", spent.Error.Code);
 
-        await using var read = fixture.CreateContext(FakeCurrentUser.OnTenant(shopA));
+        await using var read = fixture.CreateContext(FakeCurrentUser.OnTenant(tenantA));
         Assert.Null((await read.IdentityVerifications.SingleAsync(v => v.Id == verificationOfA)).SaleDocumentId);
     }
 
     [RequiresDockerFact]
-    public async Task TheIdentityOfAnotherShopsCard_IsNotFound()
+    public async Task TheIdentityOfAnotherTenantsCard_IsNotFound()
     {
-        var (_, cardA) = await ShopWithACardAsync();
-        var (shopB, _) = await ShopWithACardAsync();
-        var asB = FakeCurrentUser.OnTenant(shopB);
+        var (_, cardA) = await TenantWithACardAsync();
+        var (tenantB, _) = await TenantWithACardAsync();
+        var asB = FakeCurrentUser.OnTenant(tenantB);
         await using var db = fixture.CreateContext(asB);
 
         var read = await new GetCounterpartyIdentityQueryHandler(db, asB).Handle(
@@ -140,14 +140,14 @@ public class IdentityIsolationTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ASuppliersIdentity_IsNotASellersToRead_ButTheOwnersIs()
     {
-        var (shop, supplier) = await ShopWithACardAsync(CounterpartyRole.Wholesaler);
+        var (tenant, supplier) = await TenantWithACardAsync(CounterpartyRole.Wholesaler);
         var seller = new FakeCurrentUser
         {
-            TenantId = shop,
+            TenantId = tenant,
             Role = AppRoles.StoreStaff,
             UserId = 7,
         };
-        var owner = FakeCurrentUser.OnTenant(shop);
+        var owner = FakeCurrentUser.OnTenant(tenant);
 
         await using (var asSeller = fixture.CreateContext(seller))
         {

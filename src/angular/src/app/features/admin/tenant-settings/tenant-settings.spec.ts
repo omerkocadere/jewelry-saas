@@ -14,7 +14,7 @@ import { firstValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { TenantSettings } from './tenant-settings';
 
-/** The settings page of a shop whose sellers may go 10 % outside its price. */
+/** The settings page of a tenant whose sellers may go 10 % outside its price. */
 async function render() {
   const settings = signal({
     preferredCurrency: 'TRY',
@@ -97,7 +97,7 @@ describe('TenantSettings — the seller’s latitude', () => {
     await settle();
 
     expect(host.textContent).toContain('tenantSettings.help.latitude.title <= 100');
-    // "A seller may go 150 % under the label" is a sentence about a rule the shop cannot have.
+    // "A seller may go 150 % under the label" is a sentence about a rule the tenant cannot have.
     expect(host.textContent).not.toContain('tenantSettings.latitudeMeaning');
   });
 
@@ -115,7 +115,7 @@ describe('TenantSettings — the seller’s latitude', () => {
   });
 
   it('reads an emptied box as no latitude at all, and saves that', async () => {
-    // Not a figure moved: an empty box is the shop saying its sellers get none, and the page says
+    // Not a figure moved: an empty box is the tenant saying its sellers get none, and the page says
     // so under it before the box is left.
     const { host, updateSellerLatitude, settle } = await render();
     const typed = numberBox(box(host));

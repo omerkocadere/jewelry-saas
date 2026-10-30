@@ -57,7 +57,7 @@ const noFilters = (): PurchaseFilters => ({
 /**
  * Goods bought by weight (mal alışları), newest first.
  *
- * <p>Each row answers the two questions the screen is opened with — whom the shop bought from, and
+ * <p>Each row answers the two questions the screen is opened with — whom the tenant bought from, and
  * what it owes them for it — and then where the goods went. What a purchase owes is one figure per
  * register and never a sum: 1.200 g of 14 ayar at three dollars a gram leaves a has debt and a
  * dollar debt, and adding them would need a rate nobody agreed.</p>

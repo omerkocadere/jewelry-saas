@@ -5,12 +5,12 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>Our invoices for orders read from ikas — what the order list and the drawer show beside ikas's own.</summary>
-/// <remarks>Read in the shop's own scope: its ikas list and order drawer are its own requests.</remarks>
+/// <remarks>Read in the tenant's own scope: its ikas list and order drawer are its own requests.</remarks>
 public sealed class OrderInvoiceStates(IApplicationDbContext context)
 {
     /// <summary>
-    /// The invoice of each of these orders for the shop in the mode it is in, by order id (<see cref="InvoiceQueries"/>):
-    /// a demo's is not shown once the shop invoices through PayFlex, a real one is shown from every mode.
+    /// The invoice of each of these orders for the tenant in the mode it is in, by order id (<see cref="InvoiceQueries"/>):
+    /// a demo's is not shown once the tenant invoices through PayFlex, a real one is shown from every mode.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, InvoiceStateDto>> ForOrdersAsync(
         int tenantId,

@@ -34,7 +34,7 @@ import {
 import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
-import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
+import { formatDay, parseDay, tenantDayOf } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { endOfDay, endOfToday, min, startOfMinute, startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
@@ -127,7 +127,7 @@ interface Draft {
   isUrgent: boolean;
   paymentMethod: OrderPaymentMethod | null;
   paymentStatus: OrderPaymentStatus | null;
-  /** One of the shop's ready-made payment notes, picked — never typed. */
+  /** One of the tenant's ready-made payment notes, picked — never typed. */
   paymentNote: string | null;
   shippingFee: number | null;
   giftNote: string;
@@ -135,7 +135,7 @@ interface Draft {
   lines: LineDraft[];
   /** On an edit to another name or phone of a customer with other orders: which it is — sent only then. */
   customerChange: CustomerChange | null;
-  /** The order's "Güncellendi" switch as the shop holds it — an edit opens on the order's own mark, sent on every save. */
+  /** The order's "Güncellendi" switch as the tenant holds it — an edit opens on the order's own mark, sent on every save. */
   markUpdated: boolean;
   /** A web order's amount, the web shop's figure set right by hand; a WhatsApp order's is its pieces summed. */
   total: number | null;
@@ -210,7 +210,7 @@ const ORDER_CARD: CardPassThrough = {
  * kept under the thumb at the foot of the screen.</p>
  *
  * <p><b>A web order is edited here too</b>, set right by hand: its amount is the web shop's figure, typed, not its
- * pieces summed (their prices stay as the web shop gave them); its customer is no record of the shop's, so nothing is
+ * pieces summed (their prices stay as the web shop gave them); its customer is no record of the tenant's, so nothing is
  * asked about their other orders; the customer's own note is shown, never edited. A change to what the web shop owns
  * marks it "Güncellendi" — the next sync then leaves it be — and the form says so before the save. A save that takes
  * the mark off asks first ({@link unmarksOnSave}).</p>
@@ -277,7 +277,7 @@ export class OrderEntry {
   protected readonly setup = this.lookups.setup;
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
-  /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
+  /** The name box's suggestions: the tenant's customers whose name or phone holds what is typed. */
   protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
   /**
    * The box's label and value: a picked customer's name, or the text typed. Not `optionValue="name"`, which PrimeNG
@@ -296,7 +296,7 @@ export class OrderEntry {
 
   /**
    * A customer picked: their name, phone and latest address fill the form — each still editable. A customer with no
-   * address yet leaves the one the shop typed or pasted.
+   * address yet leaves the one the tenant typed or pasted.
    */
   protected pickCustomer(customer: OrderCustomerDto): void {
     this.draft.update((draft) => ({
@@ -364,7 +364,7 @@ export class OrderEntry {
   });
   private readonly knownCustomers = valueOr(this.knownCustomerResource, null);
 
-  /** This customer as the shop knows them: their earlier WhatsApp orders and their returns, either channel. */
+  /** This customer as the tenant knows them: their earlier WhatsApp orders and their returns, either channel. */
   protected readonly knownCustomer = computed(() => {
     const typed = this.typedCustomer();
     const known = this.knownCustomers();
@@ -402,7 +402,7 @@ export class OrderEntry {
 
   /**
    * Another name or phone on an edit: the same customer spelt otherwise is set right on their other orders (said under
-   * the boxes); another customer, when they have other orders, is the shop's to say.
+   * the boxes); another customer, when they have other orders, is the tenant's to say.
    */
   protected readonly customerChanges: readonly CustomerChange[] = ['Correction', 'AnotherCustomer'];
 
@@ -410,7 +410,7 @@ export class OrderEntry {
     customerEditOf(this.savedCustomer(), this.typedCustomer(), this.knownCustomers() ?? undefined),
   );
 
-  /** The shop's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
+  /** The tenant's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
   protected readonly readyChoices = computed(() => this.setup()?.choices);
 
   /** Each piece's lists, one a choice it holds ({@link choiceListsOf}). */
@@ -425,7 +425,7 @@ export class OrderEntry {
     this.draft.update((draft) => ({ ...draft, note: withNote(draft.note, note) }));
   }
 
-  /** The payment note's choices: the shop's list, alphabetical — and the note an edited order holds, kept. */
+  /** The payment note's choices: the tenant's list, alphabetical — and the note an edited order holds, kept. */
   protected readonly paymentNoteOptions = computed(() =>
     listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
   );
@@ -472,7 +472,7 @@ export class OrderEntry {
     const order = this.edited();
     const parcelDays = [order?.shippedAt, order?.deliveredAt, order?.returnedAt]
       .filter((at): at is string => !!at)
-      .map(shopDayOf)
+      .map(tenantDayOf)
       .sort();
     return parcelDays.length > 0
       ? min([this.endOfToday, endOfDay(parseDay(parcelDays[0]))])
@@ -575,7 +575,7 @@ export class OrderEntry {
             return undefined;
           }
 
-          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the shop set
+          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the tenant set
           // right: asked on the save, not on every turn of the switch. A no sends nothing and turns the switch on again.
           if (
             unmarksOnSave(this.isWeb(), this.markedUpdatedAt() !== null, this.markSwitch().on) &&
@@ -595,7 +595,7 @@ export class OrderEntry {
               {
                 ...this.save(),
                 id,
-                // The switch as it shows: the order's own mark unless the shop turned it — a save that sent nothing
+                // The switch as it shows: the order's own mark unless the tenant turned it — a save that sent nothing
                 // here would clear it.
                 markUpdated: this.markSwitch().on,
                 customerChange:
@@ -633,7 +633,7 @@ export class OrderEntry {
   private readonly loaded = signal<OrderSave | null>(null);
 
   /**
-   * Whether the save changes what the web shop owns — not the shop's terms (urgency, the ship-after day, the notes): the
+   * Whether the save changes what the web shop owns — not the tenant's terms (urgency, the ship-after day, the notes): the
    * server marks a web order on exactly that.
    */
   private readonly changesIkasOwned = computed(() => {
@@ -694,7 +694,7 @@ export class OrderEntry {
       });
     });
 
-    // The pieces laid out as their products are sold, once the shop's filing of the web shop's options is in: a list
+    // The pieces laid out as their products are sold, once the tenant's filing of the web shop's options is in: a list
     // for each option, holding what the piece holds under it. Again when the order's products are read (their values to
     // pick from, and the web shop's prompt), and when the filing comes back changed. A repair is laid out anew once its
     // product is read (`anew`).
@@ -925,7 +925,7 @@ export class OrderEntry {
     mappings: readonly VariantMappingDto[],
     platings: readonly string[],
   ): LineDraft {
-    // GOLD to start with: under the web shop's option that sells it, or from the shop's own list, with no option.
+    // GOLD to start with: under the web shop's option that sells it, or from the tenant's own list, with no option.
     const gold = defaultPlating(offered(product.variants, mappings, 'Plating'), platings);
     const option =
       optionsOf(product.variants, mappings, 'Plating').find((v) => v.values.includes(gold))?.name ??
@@ -954,7 +954,7 @@ export class OrderEntry {
   );
 
   /**
-   * A repair, filled from the delivered order it follows: the customer and the pieces as new pieces, free; the shop says
+   * A repair, filled from the delivered order it follows: the customer and the pieces as new pieces, free; the tenant says
    * what is to be done in the note, and decides the rest anew.
    */
   private static repairOfDetail(detail: TrackedOrderDetailDto): Draft {
@@ -1022,7 +1022,7 @@ export class OrderEntry {
 
 /**
  * The values a slot's list offers: those of the option it picks under, or — for a plating of a product the web shop
- * sells in none — the shop's own list ("Hazır seçenekler"), picked, never typed. None for a choice held under an option
+ * sells in none — the tenant's own list ("Hazır seçenekler"), picked, never typed. None for a choice held under an option
  * the product no longer has, or under none: it has no list of its own.
  */
 function listValues(
@@ -1042,7 +1042,7 @@ function listValues(
  * A repair's choices: a repair is a new piece, and the server checks each of its choices as a new pick. What has no list
  * to change it goes, and a list keeps only a value it offers, under its own option — the plating the piece came with
  * under another option, or one the web shop has since dropped, would be refused with nothing on the form to say why.
- * The shop decides the rest anew.
+ * The tenant decides the rest anew.
  */
 function anew(
   slots: readonly ChoiceSlot[],

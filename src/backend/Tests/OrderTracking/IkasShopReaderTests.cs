@@ -17,7 +17,7 @@ public class IkasShopReaderTests
     private const string TokenUrl = "https://api.myikas.com/api/admin/oauth/token";
     private const string GraphQlUrl = "https://api.myikas.com/api/v2/admin/graphql";
 
-    private static readonly IkasCredentials Shop = new("client-1", "s_secret", "1:1:100");
+    private static readonly IkasCredentials Tenant = new("client-1", "s_secret", "1:1:100");
 
     private sealed class Wire(Func<string?, string> graphQl) : HttpMessageHandler
     {
@@ -83,7 +83,7 @@ public class IkasShopReaderTests
     {
         var reader = Build(new Wire(_ => OneOrder));
 
-        var read = await reader.ListOrdersChangedSinceAsync(Shop, DateTimeOffset.UnixEpoch, CancellationToken.None);
+        var read = await reader.ListOrdersChangedSinceAsync(Tenant, DateTimeOffset.UnixEpoch, CancellationToken.None);
 
         var order = Assert.Single(read.Value);
         Assert.Equal("Pınar Deniz", order.RecipientName);
@@ -106,7 +106,7 @@ public class IkasShopReaderTests
         var wire = new Wire(_ => """{"data":{"listOrder":{"count":0,"data":[]}}}""");
         var since = new DateTimeOffset(2026, 10, 15, 6, 0, 0, TimeSpan.Zero);
 
-        await Build(wire).ListOrdersChangedSinceAsync(Shop, since, CancellationToken.None);
+        await Build(wire).ListOrdersChangedSinceAsync(Tenant, since, CancellationToken.None);
 
         var body = Assert.Single(wire.Bodies)!;
         Assert.Contains($"\"gte\":{since.ToUnixTimeMilliseconds()}", body);
@@ -135,7 +135,7 @@ public class IkasShopReaderTests
             )
         );
 
-        var product = Assert.Single((await reader.ListProductsAsync(Shop, CancellationToken.None)).Value);
+        var product = Assert.Single((await reader.ListProductsAsync(Tenant, CancellationToken.None)).Value);
 
         Assert.Equal("img-1", product.MainImageId);
         Assert.Equal(1859m, product.Price);

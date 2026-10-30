@@ -65,7 +65,7 @@ public record RateItem
     /// <para>The primary feed is always present, reported <see cref="ProviderStatus.Missing"/> when it
     /// has gone quiet, because that is an incident. Any other feed appears only when it has data.</para>
     ///
-    /// <para>Empty for non-SuperAdmin callers — a shop sees its price, not the plumbing behind it.</para>
+    /// <para>Empty for non-SuperAdmin callers — a tenant sees its price, not the plumbing behind it.</para>
     /// </remarks>
     public IReadOnlyList<ProviderReadingDto> Providers { get; init; } = [];
 

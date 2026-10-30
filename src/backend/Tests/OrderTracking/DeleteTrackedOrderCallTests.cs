@@ -8,22 +8,32 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A call logged by mistake is taken out by the one who logged it or by the shop's owner — not by another member of the
-/// staff, and never across shops — and what was written goes with it, the timeline's step included.
+/// A call logged by mistake is taken out by the one who logged it or by the tenant's owner — not by another member of
+/// the staff, and never across tenants — and what was written goes with it, the timeline's step included.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class DeleteTrackedOrderCallTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 29, 9, 0, 0, TimeSpan.Zero);
 
-    /// <summary>One shop: its owner and two members of the staff.</summary>
+    /// <summary>One tenant: its owner and two members of the staff.</summary>
     private static (FakeCurrentUser Owner, FakeCurrentUser Anna, FakeCurrentUser Berk) Team()
     {
         var tenant = Random.Shared.Next(100_000, int.MaxValue);
         return (
             new FakeCurrentUser { TenantId = tenant, UserId = 1 },
-            new FakeCurrentUser { TenantId = tenant, UserId = 2, Role = KuyumSmart.Domain.Common.Roles.StoreStaff },
-            new FakeCurrentUser { TenantId = tenant, UserId = 3, Role = KuyumSmart.Domain.Common.Roles.StoreStaff }
+            new FakeCurrentUser
+            {
+                TenantId = tenant,
+                UserId = 2,
+                Role = KuyumSmart.Domain.Common.Roles.StoreStaff,
+            },
+            new FakeCurrentUser
+            {
+                TenantId = tenant,
+                UserId = 3,
+                Role = KuyumSmart.Domain.Common.Roles.StoreStaff,
+            }
         );
     }
 
@@ -118,13 +128,13 @@ public class DeleteTrackedOrderCallTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShop_FindsNeitherTheOrderNorItsCall()
+    public async Task AnotherTenant_FindsNeitherTheOrderNorItsCall()
     {
         var (owner, anna, _) = Team();
         var order = await OrderAsync(owner);
         var call = await LogCallAsync(anna, order, "Havale yapacak", minute: 1);
 
-        var stranger = await DeleteAsync(FakeCurrentUser.AShop(), order, call);
+        var stranger = await DeleteAsync(FakeCurrentUser.ATenant(), order, call);
 
         Assert.Equal(OrderTrackingErrors.OrderNotFound, stranger.Error);
         Assert.Single((await ReadAsync(owner, order)).Calls);

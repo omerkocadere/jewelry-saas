@@ -3,11 +3,11 @@ import { ButtonDirective } from 'primeng/button';
 
 /**
  * One of the chips over the order list — "N arama günü geldi", "N sipariş mükerrer olabilir", "N sipariş çakışıyor": a
- * count over the whole shop that opens those orders alone with one press.
+ * count over the whole tenant that opens those orders alone with one press.
  *
  * <p><b>Alike by construction.</b> The three behave the same on purpose, and one component is how they stay that way.
  * Outlined while the list does not show those orders; filled, with a ✕, while it does — the chip stays, as the way to
- * let go of them, and pressed again it does. The number is always the whole shop's, never what a filter narrowed, and the
+ * let go of them, and pressed again it does. The number is always the whole tenant's, never what a filter narrowed, and the
  * chip is drawn while there is something to count <em>or</em> it is pressed.</p>
  *
  * <p>The parent owns what a press does ({@link pressed}) and the words ({@link label}, already counted): the chip knows
@@ -40,7 +40,7 @@ import { ButtonDirective } from 'primeng/button';
   `,
 })
 export class OrderCountChip {
-  /** The whole shop's count; with none and the chip not pressed, nothing is drawn. */
+  /** The whole tenant's count; with none and the chip not pressed, nothing is drawn. */
   readonly count = input.required<number>();
 
   /** The list shows these orders: the chip is pressed. */

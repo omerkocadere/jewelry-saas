@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Valuables.GetGoldCoins;
 /// metal assays to. Sent so a screen never derives it from weight and fineness itself.
 /// </param>
 /// <param name="IsActive">
-/// False for a coin the shop retired. Sent rather than filtered away: a picker hides these, but a
+/// False for a coin the tenant retired. Sent rather than filtered away: a picker hides these, but a
 /// drawer that already holds one still has to name it.
 /// </param>
 public sealed record GoldCoinDto(
@@ -32,7 +32,7 @@ public sealed record GoldCoinDto(
 ///
 /// <para><b>Retired coins are returned, flagged, not filtered out.</b> Filtering here looks right and
 /// breaks the screens: the drawer resolves a coin's name from this list, so a balance holding a
-/// retired coin would render as "unknown" — the shop's own metal, unnamed. Hiding them from the
+/// retired coin would render as "unknown" — the tenant's own metal, unnamed. Hiding them from the
 /// picker is the caller's job, and only the picker's.</para>
 /// </remarks>
 public sealed record GetGoldCoinsQuery : IQuery<IReadOnlyList<GoldCoinDto>>, ICacheableQuery

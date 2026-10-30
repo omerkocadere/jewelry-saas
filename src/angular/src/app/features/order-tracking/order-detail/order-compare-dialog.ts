@@ -35,7 +35,7 @@ const ROW_LABELS: Record<CompareRow, string> = {
 
 /**
  * "Mükerrer siparişleri karşılaştır": the order on screen and every order it may duplicate, side by side — a column
- * each, the order on screen first, the same facts on every row — so the shop sees whether it is one purchase taken
+ * each, the order on screen first, the same facts on every row — so the tenant sees whether it is one purchase taken
  * twice without opening them one after another.
  *
  * <p><b>What differs is marked</b> ({@link differences}): a cell that is not what the order on screen says is in the

@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
-/// <summary>The shop called the customer about the order: when, and what was said.</summary>
+/// <summary>The tenant called the customer about the order: when, and what was said.</summary>
 /// <remarks>
 /// Who called is the row's <see cref="BaseAuditableEntity{T}.CreatedBy"/>. A log, never a plan: the day to call again is
 /// the order's own (<see cref="TrackedOrder.CallBackOn"/>), and its changes are steps of the order's timeline.

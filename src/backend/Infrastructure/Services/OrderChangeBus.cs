@@ -5,7 +5,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 namespace KuyumSmart.Infrastructure.Services;
 
 /// <summary>
-/// In-process fan-out of changed orders to the pages a shop has open on its panel, keyed by the shop. Singleton.
+/// In-process fan-out of changed orders to the pages a tenant has open on its panel, keyed by the tenant. Singleton.
 /// Bounded (100, drop-oldest): every change asks the page for its whole list again, so a dropped one costs nothing the
 /// next does not bring back.
 /// </summary>

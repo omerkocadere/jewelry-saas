@@ -8,7 +8,7 @@ public sealed record SubscriptionPeriodDto
     public required DateOnly PeriodStart { get; init; }
     public required DateOnly PeriodEnd { get; init; }
 
-    /// <summary>What the period cost the shop — the amount said as it was opened; 0 for a trial or a period given free.</summary>
+    /// <summary>What the period cost the tenant — the amount said as it was opened; 0 for a trial or a period given free.</summary>
     public required decimal Amount { get; init; }
     public required int PlanIdSnapshot { get; init; }
 

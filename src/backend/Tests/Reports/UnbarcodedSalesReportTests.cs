@@ -20,7 +20,7 @@ namespace KuyumSmart.Tests.Reports;
 /// the day's revenue, has and piece count, and in every list the day is cut into.
 /// </summary>
 /// <remarks>
-/// <para><b>The day this pins.</b> A shop sold one necklace and two çeyrek, and its landing page said
+/// <para><b>The day this pins.</b> A tenant sold one necklace and two çeyrek, and its landing page said
 /// "1 adet, ₺6.076" over a drawer holding ₺28.462: the report counted barcoded pieces, and a coin has no
 /// barcode. A sale is a goods line on a completed fiş — whatever the goods are.</para>
 ///
@@ -210,7 +210,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
                 ),
                 cancelled,
                 // A hurda alımı: the drawer hands over lira and takes scrap. The lira is an item line and
-                // is money — the shop sold nothing.
+                // is money — the tenant sold nothing.
                 Fis(
                     store.Id,
                     vault.Id,
@@ -219,7 +219,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
                     [FisLines.Given(60_000m)],
                     tenders: [FisLines.Taken(60_000m, pureGoldGrams: 9.160m)]
                 ),
-                // Rung up while the shop priced in dollars.
+                // Rung up while the tenant priced in dollars.
                 Fis(
                     store.Id,
                     vault.Id,

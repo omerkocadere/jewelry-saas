@@ -31,7 +31,7 @@ const toOption = (supplier: CounterpartyListItemDto): CounterpartyOptionDto => (
  * <p><b>Never the whole book.</b> The list is the first {@link LIMIT} suppliers by name, and the
  * search box asks the server for the rest by what is typed — so ten suppliers or ten thousand cost
  * the same one small read, and a supplier past the first page is found by typing, not by scrolling.
- * A shop does not have hundreds of wholesalers, so the first page is the list.</p>
+ * A tenant does not have hundreds of wholesalers, so the first page is the list.</p>
  *
  * <p><b>The value is the card, not its id</b>, like the picker's: a purchase needs the name as much as
  * the id, and the open balance printed under the box is on it. The box names it from the card itself,

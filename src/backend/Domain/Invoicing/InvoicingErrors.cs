@@ -1,12 +1,12 @@
 namespace KuyumSmart.Domain.Invoicing;
 
 /// <summary>
-/// Domain errors for invoicing the shop's sales — online orders and counter fişler (e-Arşiv / e-Fatura through PayFlex).
+/// Domain errors for invoicing the tenant's sales — online orders and counter fişler (e-Arşiv / e-Fatura through PayFlex).
 /// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
 /// </summary>
 /// <remarks>
 /// None of these is a 401: the frontend reads any 401 as "your session ended" and signs the user out. PayFlex refusing
-/// the shop's account is a 409 the screen explains.
+/// the tenant's account is a 409 the screen explains.
 /// </remarks>
 public static class InvoicingErrors
 {
@@ -16,16 +16,16 @@ public static class InvoicingErrors
         "Complete the invoicing settings before issuing invoices."
     );
 
-    /// <summary>Live invoicing is switched off on this server — the one switch no shop can turn.</summary>
+    /// <summary>Live invoicing is switched off on this server — the one switch no tenant can turn.</summary>
     public static readonly Error LiveLocked = Error.Conflict(
         "Invoicing.Settings.LiveLocked",
         "Live invoicing is not enabled on this server."
     );
 
-    /// <summary>The shop's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
+    /// <summary>The tenant's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
     public static readonly Error ModeChanged = Error.Conflict(
         "Invoicing.Settings.ModeChanged",
-        "The shop's invoicing mode has changed since this was opened. Look at it again before issuing."
+        "The tenant's invoicing mode has changed since this was opened. Look at it again before issuing."
     );
 
     // ─── PayFlex account ──────────────────────────────────────────────────────
@@ -237,7 +237,7 @@ public static class InvoicingErrors
         "The customer's card has no valid tax number: a 10-digit VKN, or the 11-digit TCKN it is taxed under."
     );
 
-    /// <summary>A gold or silver sale is figured by a workmanship share, and neither the shop nor the request gave one.</summary>
+    /// <summary>A gold or silver sale is figured by a workmanship share, and neither the tenant nor the request gave one.</summary>
     public static readonly Error SaleLaborShareRequired = Error.Conflict(
         "Invoicing.Sale.LaborShareRequired",
         "Enter the workmanship share for this invoice."

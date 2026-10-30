@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// <param name="BuyerIdentified">False for a person with no TCKN on their card: the invoice names GİB's unidentified person.</param>
 /// <param name="LaborSharePercent">The share the figures were worked out at. Null where none is known yet, and on a standard invoice.</param>
 /// <param name="VatPercent">The rate the figures were worked out at.</param>
-/// <param name="DefaultLaborSharePercent">The shop's own share — what the field starts from. Null when it has set none, and on a standard invoice.</param>
+/// <param name="DefaultLaborSharePercent">The tenant's own share — what the field starts from. Null when it has set none, and on a standard invoice.</param>
 /// <param name="DefaultVatPercent">The rate the field starts from.</param>
 /// <param name="AllowedVatPercents">The rates the issuer may pick between.</param>
 /// <param name="Figures">The invoice's money. Null while a gold or silver fiş has no share to be figured at.</param>
@@ -48,7 +48,7 @@ public sealed record SaleInvoiceDto(InvoiceStateDto Invoice, SaleInvoiceBadgeDto
 /// </summary>
 /// <param name="Status">Where the fiş's invoice stands. Null when it has none yet.</param>
 /// <param name="Mode">
-/// The mode the invoice was issued in — the shop's own, or live for a real invoice read from any other — and, where
+/// The mode the invoice was issued in — the tenant's own, or live for a real invoice read from any other — and, where
 /// there is none yet, the mode one would be issued in.
 /// </param>
 /// <param name="InvoiceNumber">The invoice's number, once it has one.</param>

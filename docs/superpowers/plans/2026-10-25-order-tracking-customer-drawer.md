@@ -69,7 +69,7 @@ migration `WhatsAppCustomerNote`; `Customers/AddCustomer`, `UpdateCustomer` (+ v
 
 ### Task 3: Who the order's customer is, on every read
 
-**Files:** `Common/OrderTrackingDtos.cs` (`TrackedOrderListItemDto.CustomerId`, `TrackedOrderDetailDto.CustomerShopNote`),
+**Files:** `Common/OrderTrackingDtos.cs` (`TrackedOrderListItemDto.CustomerId`, `TrackedOrderDetailDto.CustomerTenantNote`),
 `Common/TrackedOrderReadModel.cs` (batch lookup: own `CustomerId`, else the record of `CustomerKey`),
 `Orders/GetTrackedOrder/GetTrackedOrderQuery.cs`, `Customers/GetCustomerHistory/GetCustomerHistoryQuery.cs`
 (`+ int? ExceptOrderId` param; DTO `+ CustomerId`, `Note`); tests in `CustomerHistoryTests`, `WhatsAppCustomerCommandsTests`.

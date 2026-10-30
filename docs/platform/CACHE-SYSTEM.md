@@ -96,7 +96,7 @@ page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the s
 **Which commands carry it** follows from `GetSalesReportQuery` reading the lines of completed fişler:
 
 - Completes or cancels a fiş → **tag**: the only two ways a sale comes to be or stops being one.
-- Changes the shop's currency → **tag**: the report's revenue is summed in it.
+- Changes the tenant's currency → **tag**: the report's revenue is summed in it.
 - Edits a product card → **tag**: a sold piece's category is read off its card.
 - Renames or deletes a store → **tag**: its name labels a row.
 - Trash, restore, purge, a move between stores → the report no longer reads anything they change. The
@@ -139,10 +139,10 @@ tenant-mutating command must add the tag** or changes stay invisible in autocomp
 
 **Manual — price boards.** A board's stream — a TV's or the app's — ticks in a scope of its own, so
 its reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds two halves for 10 min each:
-the shop's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
-`TenantSettings`), shared by every board of the shop, and each screen's own (`price-screen:{id}` — tagged
+the tenant's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
+`TenantSettings`), shared by every board of the tenant, and each screen's own (`price-screen:{id}` — tagged
 `PriceScreens` and `Stores`), so an owner's edit, the logo, the currency switch or a store rename reaches
-every board at once. `PriceScreenQuotes` holds a shop's quotes for 10 s — cleanup only —
+every board at once. `PriceScreenQuotes` holds a tenant's quotes for 10 s — cleanup only —
 under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by
@@ -159,8 +159,8 @@ new key rather than clearing the old one:
 | Cache | Key | Version moves on | TTL |
 | --- | --- | --- | --- |
 | Rate copy (`ExchangeRateService`) | `exchange-rate-snapshot:{RateFeed.Version}` | `RateFeedWatcher` sees a newer `Id` on `ExchangeRates` (polled every 1 s) | 5 s — fallback for when the watcher isn't running |
-| A shop's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{shop day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
-| A shop's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 10 s — cleanup only; the key moves with every rate copy (5 s) |
+| A tenant's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{tenant day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
+| A tenant's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 10 s — cleanup only; the key moves with every rate copy (5 s) |
 
 **Why not `RemoveByTagAsync`.** HybridCache's delete is logical — an entry is marked expired as of the
 call, with no documented guarantee for a factory already mid-flight when the call lands. A save that
@@ -204,8 +204,8 @@ pattern for SuperAdmin cross-tenant commands.
 **`HybridCacheService` hands HybridCache `CancellationToken.None`, and calls the factory with it —
 never pass a request's token through.** Given a cancellable token, HybridCache runs the factory on a
 thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`,
-`ICurrentUser` reads no shop, the tenant filter's null arm returns every shop's rows, and the result is
-cached under this shop's key. With `None` the factory runs inline on the caller's own flow.
+`ICurrentUser` reads no tenant, the tenant filter's null arm returns every tenant's rows, and the result is
+cached under this tenant's key. With `None` the factory runs inline on the caller's own flow.
 
 ## L1 staleness
 

@@ -9,13 +9,13 @@ import { tenderIcon, tenderTone } from '../sale-draft';
 /**
  * Today's card and havale for one drawer — how much, and into which account.
  *
- * <p><b>Why the accounts and not just the totals.</b> "Kart: ₺7.101" is half an answer for a shop
+ * <p><b>Why the accounts and not just the totals.</b> "Kart: ₺7.101" is half an answer for a tenant
  * running two terminals: reconciliation happens against one bank's statement at a time, so a figure
  * that pools Garanti and Kuveyt Türk into a single line cannot be checked against either of them. The
  * split is the whole point of the block — the total was already visible and still left the seller
  * asking which POS the money went through.</p>
  *
- * <p><b>One bank collapses to a name, not a repeated figure.</b> A single-terminal shop would
+ * <p><b>One bank collapses to a name, not a repeated figure.</b> A single-terminal tenant would
  * otherwise read the same number twice under two labels, which teaches the eye to skip the second
  * line — and the second line is where the bank's name is.</p>
  *
@@ -25,7 +25,7 @@ import { tenderIcon, tenderTone } from '../sale-draft';
  * three aggregates on the server: eighteen round trips to paint one screen. The hosts now ask
  * `getVaultRailTakings` once and hand each card its own slice.</p>
  *
- * <p>Nothing is drawn for a drawer with no rails today: a shop that takes no card sees exactly what it
+ * <p>Nothing is drawn for a drawer with no rails today: a tenant that takes no card sees exactly what it
  * saw before this block existed. "We could not ask" is a different fact and says so — see
  * {@link failed}.</p>
  */

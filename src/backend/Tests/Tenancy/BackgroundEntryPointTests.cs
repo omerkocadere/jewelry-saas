@@ -67,8 +67,8 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     /// resolved from the app's own wiring and run once: none reads the database before it has named its scope.
     /// </summary>
     /// <remarks>
-    /// <para>On a database of its own in the container: the jobs act on every shop they find, so they find only the
-    /// shops this test made, and the rows they write — rates, a freeze list, Hangfire's schema — go when it does.</para>
+    /// <para>On a database of its own in the container: the jobs act on every tenant they find, so they find only the
+    /// tenants this test made, and the rows they write — rates, a freeze list, Hangfire's schema — go when it does.</para>
     /// <para>Hangfire's client and scheduler are recorders: what the keeper registers and what a job queues are run here,
     /// one at a time, as a worker would run them — each in a DI scope of its own, which the job's own data scope is not.
     /// Nothing outside is called: ikas, PayFlex and MASAK are doubles, and the rate feed is the app's sample.</para>
@@ -85,8 +85,8 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
         try
         {
             await Attempt("DatabaseSeeder", () => DatabaseSeeder.SeedAsync(services), failures);
-            await SeedShopsAsync(services);
-            var orderShop = await OrderShopAsync(services);
+            await SeedTenantsAsync(services);
+            var orderTenant = await OrderTenantAsync(services);
 
             // Every hosted service the wiring registers, by type or by factory: the framework's own are named above,
             // and one this test does not know fails it.
@@ -96,8 +96,8 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
                     await Attempt(hosted.GetType().Name, () => RunOnceAsync(services, hosted, jobs), failures);
             }
 
-            // The owner's "sync now": the order panel's turn, which the dispatch hands only to a shop whose plan has it.
-            ActivatorUtilities.CreateInstance<OrderTrackingSyncJob>(services).RunNow(orderShop);
+            // The owner's "sync now": the order panel's turn, which the dispatch hands only to a tenant whose plan has it.
+            ActivatorUtilities.CreateInstance<OrderTrackingSyncJob>(services).RunNow(orderTenant);
             var run = new HashSet<string>();
             while (jobs.Next() is { } job)
             {
@@ -111,9 +111,9 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
                 "CreditExpirySweeper.SweepAsync",
                 "FreezeListRefreshJob.RunAsync",
                 "InvoiceAutoIssueJob.DispatchAsync",
-                "InvoiceAutoIssueJob.RunShopAsync",
+                "InvoiceAutoIssueJob.RunTenantAsync",
                 "OrderTrackingSyncJob.DispatchAsync",
-                "OrderTrackingSyncJob.RunShopAsync",
+                "OrderTrackingSyncJob.RunTenantAsync",
                 "AiStudioRenderJob.RunAsync",
             ];
             failures.AddRange(expected.Where(name => !run.Contains(name)).Select(name => $"{name}: never ran"));
@@ -135,7 +135,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     /// The app's wiring (<c>AddApplication</c>, <c>AddInfrastructure</c>) on <paramref name="connectionString"/>, as
     /// Development with background work on and the Api's own settings files.
     /// </summary>
-    /// <remarks>None of the <c>.env</c> secrets: the key that seals a shop's secrets (32 zero bytes), the render
+    /// <remarks>None of the <c>.env</c> secrets: the key that seals a tenant's secrets (32 zero bytes), the render
     /// vendor's key and the picture links' signing key (a fresh RSA key) are made up here.</remarks>
     private static ServiceProvider AppServices(string connectionString, RecordingLoggerProvider log, RecordingJobs jobs)
     {
@@ -173,7 +173,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
         services.AddSingleton<IBackgroundJobClient>(jobs);
         services.AddSingleton<IRecurringJobManager>(jobs);
         services.AddSingleton<IIkasClient>(new QuietIkas());
-        services.AddSingleton<IIkasShopReader>(new QuietShop());
+        services.AddSingleton<IIkasShopReader>(new QuietTenant());
         services.AddSingleton<IPayFlexClient>(new FakePayFlex());
         services.AddSingleton<IFreezeListSource>(new FakeFreezeListSource { Answer = FakeFreezeListSource.List(3) });
 
@@ -261,14 +261,14 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The shops the background work finds: one invoicing on its own, one with its ikas store for the order panel, a
+    /// The tenants the background work finds: one invoicing on its own, one with its ikas store for the order panel, a
     /// QR scan left open, a render never picked up, a lot of credits that lapsed.
     /// </summary>
-    private static async Task SeedShopsAsync(IServiceProvider services)
+    private static async Task SeedTenantsAsync(IServiceProvider services)
     {
         var protector = services.GetRequiredService<ISecretProtector>();
-        var invoicing = await NewShopAsync(services);
-        await InShopAsync(
+        var invoicing = await NewTenantAsync(services);
+        await InTenantAsync(
             services,
             invoicing,
             async db =>
@@ -322,48 +322,52 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
         );
     }
 
-    /// <summary>A shop with its ikas store connected, for the order panel's turn.</summary>
-    private static async Task<int> OrderShopAsync(IServiceProvider services)
+    /// <summary>A tenant with its ikas store connected, for the order panel's turn.</summary>
+    private static async Task<int> OrderTenantAsync(IServiceProvider services)
     {
         var protector = services.GetRequiredService<ISecretProtector>();
-        var shop = await NewShopAsync(services);
-        await InShopAsync(
+        var tenant = await NewTenantAsync(services);
+        await InTenantAsync(
             services,
-            shop,
+            tenant,
             db =>
             {
-                Connect(db, shop, protector);
+                Connect(db, tenant, protector);
                 return Task.CompletedTask;
             }
         );
-        return shop;
+        return tenant;
     }
 
-    private static void Connect(ApplicationDbContext db, int shop, ISecretProtector protector) =>
+    private static void Connect(ApplicationDbContext db, int tenant, ISecretProtector protector) =>
         db.MarketplaceConnections.Add(
             MarketplaceConnection.Create(
                 MarketplaceChannel.Ikas,
                 "client",
-                protector.Protect("s_secret", MarketplaceConnection.SecretPurpose(shop, MarketplaceChannel.Ikas)),
+                protector.Protect("s_secret", MarketplaceConnection.SecretPurpose(tenant, MarketplaceChannel.Ikas)),
                 DateTimeOffset.UtcNow
             )
         );
 
-    private static async Task<int> NewShopAsync(IServiceProvider services)
+    private static async Task<int> NewTenantAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var tenant = new Domain.Tenants.Tenant { Name = $"Shop {Guid.NewGuid():N}"[..20] };
+        var tenant = new Domain.Tenants.Tenant { Name = $"Tenant {Guid.NewGuid():N}"[..20] };
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
         return tenant.Id;
     }
 
-    private static async Task InShopAsync(IServiceProvider services, int shop, Func<ApplicationDbContext, Task> seed)
+    private static async Task InTenantAsync(
+        IServiceProvider services,
+        int tenant,
+        Func<ApplicationDbContext, Task> seed
+    )
     {
         await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Shop(shop));
+        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Tenant(tenant));
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await seed(db);
         await db.SaveChangesAsync();
@@ -494,7 +498,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     }
 
     /// <summary>An ikas store with nothing in it: no product, no order.</summary>
-    private sealed class QuietShop : IIkasShopReader
+    private sealed class QuietTenant : IIkasShopReader
     {
         public Task<Result<string>> GetMerchantIdAsync(
             IkasCredentials credentials,

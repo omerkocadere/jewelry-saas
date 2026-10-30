@@ -23,7 +23,7 @@ internal static class LiveExchangeRates
     /// </param>
     /// <param name="options">The <c>ExchangeRate</c> section as this request reads it; the defaults unless given.</param>
     /// <param name="environment">
-    /// The environment the process runs in. Production unless a test names another: what a shop gets is
+    /// The environment the process runs in. Production unless a test names another: what a tenant gets is
     /// what a test reads, and a Development-only switch has to be asked for.
     /// </param>
     public static ExchangeRateService Service(

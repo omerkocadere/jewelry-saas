@@ -3,7 +3,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 namespace KuyumSmart.Domain.Counterparties;
 
 /// <summary>
-/// A person or company the shop deals with.
+/// A person or company the tenant deals with.
 /// </summary>
 /// <remarks>
 /// <para>The contact card. Everything that accumulates around it lives in its own table — the
@@ -24,7 +24,7 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     public CounterpartyType Type { get; set; }
 
     /// <summary>
-    /// Whether the shop sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
+    /// Whether the tenant sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
     /// for why a supplier is a card rather than an entity of its own.
     /// </summary>
     public CounterpartyRole Role { get; set; }
@@ -74,7 +74,7 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public bool MarketingConsent { get; set; }
 
-    /// <summary>When consent was given, so the shop can show what it relied on.</summary>
+    /// <summary>When consent was given, so the tenant can show what it relied on.</summary>
     public DateTimeOffset? MarketingConsentAt { get; set; }
 
     // ── Relationships ─────────────────────────────────────────────────────────

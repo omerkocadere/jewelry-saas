@@ -19,7 +19,7 @@ public sealed record StockPurchaseDebtDto(SettlementUnit Unit, decimal Amount)
 /// <param name="Grams">The weight taken in, across every line.</param>
 /// <param name="FineGrams">The fine gold in those goods, before any labour.</param>
 /// <param name="Debts">What the purchase created on the account, one row per register. Fixed at the purchase: a payment does not change it.</param>
-/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the shop owes; positive: the supplier owes the shop.</param>
+/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the tenant owes; positive: the supplier owes the tenant.</param>
 public sealed record StockPurchaseListItemDto(
     int Id,
     string Number,
@@ -55,7 +55,7 @@ public sealed record StockPurchaseLineDto(
 
 /// <summary>A purchase, whole: its lines, what it came to, and where the supplier's account stands now.</summary>
 /// <param name="Debts">What the purchase created on the account, one row per register. Fixed at the purchase: a payment does not change it.</param>
-/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the shop owes; positive: the supplier owes the shop.</param>
+/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the tenant owes; positive: the supplier owes the tenant.</param>
 public sealed record StockPurchaseDto(
     int Id,
     string Number,
