@@ -560,6 +560,42 @@ public class TrackedOrderTests
         Assert.Equal("Havale yapacak", Assert.Single(order.Calls).Note);
     }
 
+    /// <summary>
+    /// A call logged by mistake is taken out whole: the row and the step that repeated its note go, so what was written is
+    /// gone from the order; a step saying a call was deleted — without the note — takes their place, and the other calls
+    /// and the order's call-back day are untouched.
+    /// </summary>
+    [Fact]
+    public void DeletingACall_TakesTheRowAndItsNoteOut_AndLeavesAStepWithoutIt()
+    {
+        var order = Typed();
+        order.RecordCall("Yanlış müşterinin bilgisi", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        order.RecordCall("Havale geldi", CallBackChoice.Keep, null, Now.AddHours(1));
+        var wrong = order.Calls.First();
+
+        Assert.True(order.DeleteCall(wrong, Now.AddHours(2)).IsSuccess);
+
+        Assert.Equal("Havale geldi", Assert.Single(order.Calls).Note);
+        Assert.DoesNotContain(order.Events, e => e.Detail == "Yanlış müşterinin bilgisi");
+        Assert.Contains(order.Events, e => e.Kind == TrackedOrderEventKind.Called && e.Detail == "Havale geldi");
+        var step = order.Events.Last();
+        Assert.Equal(TrackedOrderEventKind.CallDeleted, step.Kind);
+        Assert.Null(step.Detail);
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+    }
+
+    [Fact]
+    public void DeletingACallThatIsNotOnTheOrder_IsRefused_AndRecordsNothing()
+    {
+        var order = Typed();
+        var other = Typed();
+        other.RecordCall("Başka siparişin", CallBackChoice.Done, null, Now);
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.CallNotFound, order.DeleteCall(other.Calls.Single(), Now).Error);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
     /// <summary>A click that changes nothing records nothing: no call-back, no step.</summary>
     [Fact]
     public void CancellingNoCallBack_RecordsNothing()

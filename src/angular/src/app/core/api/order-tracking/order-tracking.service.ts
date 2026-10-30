@@ -935,6 +935,51 @@ export class OrderTrackingService {
     });
   }
   /**
+   * A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
+   * and when stays. Only by the one who logged it or the shop's owner. There is no edit: delete it and log it again.
+   * The order's call-back day is not touched.
+   * @summary Delete a logged call of an order
+   */
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * @summary Record the parcel of an order
    */
   recordTrackedOrderShipment<TData = void>(

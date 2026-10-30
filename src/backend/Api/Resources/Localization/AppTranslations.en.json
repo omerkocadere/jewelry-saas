@@ -789,6 +789,8 @@
   "OrderTracking.Order.Cancelled": "The order is cancelled.",
   "OrderTracking.Call.Empty": "A call that leaves the call-back as it is needs a note.",
   "OrderTracking.Call.DayMissing": "A call-back needs a day.",
+  "OrderTracking.Call.NotFound": "The call was not found.",
+  "OrderTracking.Call.NotYours": "Only the one who logged a call, or the shop's owner, may delete it.",
   "OrderTracking.Order.CustomerChangeUnstated": "This customer has other orders: are their details being corrected, or is the order another customer's? Choose in the form.",
   "OrderTracking.Customer.NotFound": "The customer was not found.",
   "OrderTracking.Customer.Exists": "A customer with this phone and name is already recorded.",

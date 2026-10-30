@@ -789,6 +789,8 @@
   "OrderTracking.Order.Cancelled": "Der Auftrag ist storniert.",
   "OrderTracking.Call.Empty": "Ein Anruf, der den Rückruf unverändert lässt, braucht eine Notiz.",
   "OrderTracking.Call.DayMissing": "Ein Rückruf braucht einen Tag.",
+  "OrderTracking.Call.NotFound": "Der Anruf wurde nicht gefunden.",
+  "OrderTracking.Call.NotYours": "Nur wer den Anruf erfasst hat oder der Inhaber darf ihn löschen.",
   "OrderTracking.Order.CustomerChangeUnstated": "Dieser Kunde hat weitere Aufträge: Werden seine Angaben korrigiert, oder gehört der Auftrag einem anderen Kunden? Wählen Sie im Formular.",
   "OrderTracking.Customer.NotFound": "Der Kunde wurde nicht gefunden.",
   "OrderTracking.Customer.Exists": "Ein Kunde mit dieser Telefonnummer und diesem Namen ist bereits erfasst.",

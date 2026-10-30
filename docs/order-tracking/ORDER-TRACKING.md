@@ -248,6 +248,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   day, so nothing in the log can be read as a plan; the plan's changes are timeline steps (`CallBackSet`,
   `CallBackCancelled` — a call closes it with no step of its own). The call and its call-back are one command, so they
   land together. A day is never in the past on the shop's day: the validators' rule, since the domain has no shop day.
+  A logged call is deleted, never edited (`TrackedOrder.DeleteCall`): by the one who logged it or the shop's owner
+  (`TrackedOrderCallAccess.MayDelete` — the same question behind the drawer's `CanDelete`, so the button is never offered
+  to one the server would refuse). The row and the `Called` step that repeated its note both go, so what was written is
+  gone from the order; a `CallDeleted` step (who, when, no note) stays, and the call-back day is not touched. The step is
+  found by the instant it shares with its call: `RecordCall` stamps both with the same `now`.
 - **The server counts how far the day is** (`CallBackInDays`, shop days: 0 today, negative overdue); the screen never
   works it out from the browser's clock. The line over the list ("N arama günü geldi", the due ones over the whole shop)
   is counted again on arrivals and changes, when the tab is looked at again, and at the shop's midnight — a day turning

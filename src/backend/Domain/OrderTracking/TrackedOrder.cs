@@ -659,6 +659,26 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
+    /// A call logged by mistake is taken out — never edited: delete it and log it again. The row goes, and so does the
+    /// step that repeated its note, so what was written is gone from the order; a step that says who took a call out, and
+    /// when, takes their place. The call-back day is the order's own and is not touched. Whether this caller may is the
+    /// handler's to say: the domain knows no users.
+    /// </summary>
+    public Result DeleteCall(TrackedOrderCall call, DateTimeOffset now)
+    {
+        if (!Calls.Remove(call))
+            return Result.Failure(OrderTrackingErrors.CallNotFound);
+
+        // The step a call wrote is the one of its own instant: RecordCall stamps both with the same `now`.
+        var step = Events.FirstOrDefault(e => e.Kind == TrackedOrderEventKind.Called && e.At == call.CalledAt);
+        if (step is not null)
+            Events.Remove(step);
+
+        Record(TrackedOrderEventKind.CallDeleted, detail: null, now);
+        return Result.Success();
+    }
+
+    /// <summary>
     /// The shop gives up the call-back a call planned: the order leaves "Aranacaklar", and the step says so. The calls
     /// stay as they were said — a log, not a plan. With no call-back to give up it changes nothing and records nothing.
     /// </summary>

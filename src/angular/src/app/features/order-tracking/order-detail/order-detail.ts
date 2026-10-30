@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import type {
   OrderChoicesDto,
   ProductionStageDto,
+  TrackedOrderCallDto,
   TrackedOrderEventDto,
   TrackedOrderLineDto,
 } from '@core/api/models';
@@ -182,6 +183,22 @@ export class OrderDetail {
   protected saved(): void {
     this.reload();
     this.changed.emit();
+  }
+
+  /**
+   * "Aramayı sil": a call logged by mistake, asked first — its note goes with it, and the timeline keeps only that a call
+   * was deleted. The server says who may (`canDelete`) and refuses anyone else.
+   */
+  protected deleteCall(call: TrackedOrderCallDto): void {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.confirm.confirmDelete(() => this.api.deleteTrackedOrderCall(orderId, call.id), {
+      header: this.t('orderTracking.call.delete'),
+      message: this.t('orderTracking.call.deleteMessage'),
+      successMessage: this.t('orderTracking.call.deleted'),
+      acceptLabel: this.t('orderTracking.call.delete'),
+      onSuccess: () => this.saved(),
+    });
   }
 
   /**

@@ -358,7 +358,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop);
         var detail = (
-            await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetTrackedOrderQueryHandler(read, shop, new FixedTimeProvider(Now)).Handle(
                 new GetTrackedOrderQuery(first),
                 CancellationToken.None
             )

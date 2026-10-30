@@ -85,7 +85,8 @@ header's sort (PrimeNG 22 has no `removableSort`); the phone has no sort.
 
 - **Goals:** one unambiguous plan per order; nothing in the drawer that looks live and is not; no day typed on a call
   that does not change the plan; works at 375 px with one hand (primary action reachable).
-- **Non-goals:** several call-backs per order; reminders or notifications; deleting or editing a logged call; sorting
+- **Non-goals:** several call-backs per order; reminders or notifications; editing a logged call (deleting one is built —
+  `ORDER-TRACKING.md`); sorting
   controls for the phone list; closing or hiding the plan when an order is shipped, delivered, returned or cancelled
   (it behaves as today); a call-back "time of day".
 - **Anti-goals (failure even if it works):** a call-back silently lost because the pre-selected choice closed it; any

@@ -175,7 +175,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
     private async Task<bool> OffersResendAsync(FakeCurrentUser shop, int orderId)
     {
         await using var read = fixture.CreateContext(shop);
-        var detail = await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+        var detail = await new GetTrackedOrderQueryHandler(read, shop, new FixedTimeProvider(Now)).Handle(
             new GetTrackedOrderQuery(orderId),
             CancellationToken.None
         );

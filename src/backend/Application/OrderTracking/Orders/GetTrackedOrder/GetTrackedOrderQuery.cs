@@ -7,8 +7,11 @@ namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 /// <summary>One order in full — its address, notes, parcel, calls and timeline, with who did each step.</summary>
 public sealed record GetTrackedOrderQuery(int Id) : IQuery<TrackedOrderDetailDto>, ITenantScoped;
 
-internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetTrackedOrderQuery, TrackedOrderDetailDto>
+internal sealed class GetTrackedOrderQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetTrackedOrderQuery, TrackedOrderDetailDto>
 {
     public async Task<Result<TrackedOrderDetailDto>> Handle(
         GetTrackedOrderQuery request,
@@ -73,6 +76,7 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                         c.Id,
                         c.CalledAt,
                         c.Note,
+                        currentUser.MayDelete(c),
                         names.GetOrNull(c.CreatedBy)
                     )),
             ],

@@ -47,6 +47,17 @@ public static class OrderTrackingErrors
         "Setting the call-back needs a day."
     );
 
+    public static readonly Error CallNotFound = Error.NotFound(
+        "OrderTracking.Call.NotFound",
+        "The call was not found on this order."
+    );
+
+    /// <summary>A call is taken out by the one who logged it, or by the shop's owner — not by another member of the staff.</summary>
+    public static readonly Error CallNotYours = Error.Forbidden(
+        "OrderTracking.Call.NotYours",
+        "Only the one who logged a call, or the shop's owner, may delete it."
+    );
+
     public static readonly Error CustomerChangeUnstated = Error.Conflict(
         "OrderTracking.Order.CustomerChangeUnstated",
         "The customer has other orders: say whether their details are being corrected or the order is another customer's."

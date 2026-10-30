@@ -82,10 +82,12 @@ public sealed record TrackedOrderListItemDto(
 public sealed record OrderActivityDto(TrackedOrderEventKind Kind, DateTimeOffset At, UserDisplay? By);
 
 /// <summary>The shop called the customer.</summary>
+/// <param name="CanDelete">This caller may take the call out: the one who logged it, or the shop's owner.</param>
 public sealed record TrackedOrderCallDto(
     int Id,
     DateTimeOffset CalledAt,
     string? Note,
+    bool CanDelete,
     UserDisplay? CalledBy
 );
 

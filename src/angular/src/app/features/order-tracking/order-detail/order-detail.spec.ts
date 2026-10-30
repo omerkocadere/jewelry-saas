@@ -16,6 +16,7 @@ import { OrderDetail } from './order-detail';
 
 /** The drawer's own methods and signals, which its template reaches and a spec has to as well. */
 interface Internals {
+  deleteCall(call: { id: number }): void;
   cancel(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
   stillToCancelOnIkas(): boolean;
@@ -66,6 +67,7 @@ class CompareDialogStub {
 async function render(held = detail(), drawn = false) {
   const confirm = vi.fn<Confirm>();
   const dismiss = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
+  const deleteCall = vi.fn<(orderId: number, callId: number) => Observable<undefined>>(() => of(undefined));
   TestBed.overrideComponent(
     OrderDetail,
     drawn
@@ -87,9 +89,10 @@ async function render(held = detail(), drawn = false) {
           getTrackedOrder: () => of(held),
           cancelTrackedOrder: () => of(undefined),
           dismissTrackedOrderDuplicate: dismiss,
+          deleteTrackedOrderCall: deleteCall,
         },
       },
-      { provide: ConfirmDialogHelper, useValue: { confirmAction: confirm } },
+      { provide: ConfirmDialogHelper, useValue: { confirmAction: confirm, confirmDelete: confirm } },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
@@ -107,6 +110,7 @@ async function render(held = detail(), drawn = false) {
     drawer: fixture.componentInstance as unknown as Internals,
     confirm,
     dismiss,
+    deleteCall,
     changed,
   };
 }
@@ -136,6 +140,27 @@ describe('OrderDetail', () => {
     expect((await render(cancelled(null, true))).drawer.stillToCancelOnIkas()).toBe(false);
     TestBed.resetTestingModule();
     expect((await render(detail())).drawer.stillToCancelOnIkas()).toBe(false);
+  });
+
+  // A call logged by mistake is taken out after a yes, and the list is told: its row may carry the call's last step.
+  it('deletes a call after a confirmation, and tells the list', async () => {
+    const { drawer, confirm, deleteCall, changed } = await render();
+
+    drawer.deleteCall({ id: 31 });
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const [operation, options] = confirm.mock.calls[0] as unknown as [
+      () => Observable<unknown>,
+      { message: string; onSuccess: () => void },
+    ];
+    expect(options.message).toBe('orderTracking.call.deleteMessage');
+    expect(deleteCall).not.toHaveBeenCalled();
+
+    await firstValueFrom(operation());
+    options.onSuccess();
+
+    expect(deleteCall).toHaveBeenCalledWith(7, 31);
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it('dismisses the duplicate warning and brings it back, telling the list each time', async () => {

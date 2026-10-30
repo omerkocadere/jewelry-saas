@@ -789,6 +789,8 @@
   "OrderTracking.Order.Cancelled": "Sipariş iptal edilmiş.",
   "OrderTracking.Call.Empty": "Tekrar arama aynı kalacaksa bir not yazılmalı.",
   "OrderTracking.Call.DayMissing": "Tekrar arama için bir gün seçilmeli.",
+  "OrderTracking.Call.NotFound": "Arama kaydı bulunamadı.",
+  "OrderTracking.Call.NotYours": "Arama kaydını yalnızca yazan kişi ya da dükkân sahibi silebilir.",
   "OrderTracking.Order.CustomerChangeUnstated": "Bu müşterinin başka siparişleri var: müşterinin bilgisi mi düzeltiliyor, yoksa sipariş başka bir müşterinin mi? Formda seçin.",
   "OrderTracking.Customer.NotFound": "Müşteri bulunamadı.",
   "OrderTracking.Customer.Exists": "Bu telefon ve adla bir müşteri zaten kayıtlı.",

@@ -109,7 +109,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
         async Task<bool> OfferedAsync(FakeCurrentUser user, int id)
         {
             await using var read = fixture.CreateContext(user);
-            var detail = await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            var detail = await new GetTrackedOrderQueryHandler(read, user, new FixedTimeProvider(Now)).Handle(
                 new GetTrackedOrderQuery(id),
                 CancellationToken.None
             );

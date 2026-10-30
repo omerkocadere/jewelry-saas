@@ -14,6 +14,7 @@ using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DeleteCall;
 using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.DismissDuplicate;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
@@ -150,6 +151,12 @@ public class OrderTracking : IEndpointGroup
         staff
             .MapDelete(CancelTrackedOrderCallBack, "orders/{id:int}/call-back")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapDelete(DeleteTrackedOrderCall, "orders/{id:int}/calls/{callId:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         staff
@@ -521,6 +528,18 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> CancelTrackedOrderCallBack(ISender sender, int id)
     {
         var result = await sender.Send(new CancelTrackedOrderCallBackCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a logged call of an order</summary>
+    /// <remarks>
+    /// A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
+    /// and when stays. Only by the one who logged it or the shop's owner. There is no edit: delete it and log it again.
+    /// The order's call-back day is not touched.
+    /// </remarks>
+    internal static async Task<IResult> DeleteTrackedOrderCall(ISender sender, int id, int callId)
+    {
+        var result = await sender.Send(new DeleteTrackedOrderCallCommand(id, callId));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

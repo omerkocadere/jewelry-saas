@@ -549,10 +549,28 @@
             <ul class="divide-surface flex flex-col divide-y">
               @for (call of d.calls; track call.id) {
                 <li class="flex flex-col gap-0.5 py-2 text-sm">
-                  <span class="text-muted-color tabular-nums">
-                    {{ call.calledAt | date: 'dd.MM.yyyy HH:mm' }}
-                    @if (call.calledBy; as by) {
-                      · <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="text-muted-color tabular-nums">
+                      {{ call.calledAt | date: 'dd.MM.yyyy HH:mm' }}
+                      @if (call.calledBy; as by) {
+                        · <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+                      }
+                    </span>
+                    <!-- Only to the one who logged it and the owner: the server says which (`canDelete`), the screen never
+                         works it out. A call logged by mistake is deleted and logged again — there is no edit. -->
+                    @if (call.canDelete) {
+                      <button
+                        pButton
+                        type="button"
+                        iconOnly
+                        rounded
+                        severity="danger"
+                        variant="text"
+                        [attr.aria-label]="t('orderTracking.call.delete')"
+                        (click)="deleteCall(call)"
+                      >
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
                     }
                   </span>
                   @if (call.note) {
