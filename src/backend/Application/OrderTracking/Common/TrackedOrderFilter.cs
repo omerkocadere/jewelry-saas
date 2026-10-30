@@ -9,17 +9,6 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// when one of its pieces answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock Bileklik, and
 /// "Aile Kolyesi in 60 cm" is not an Aile Kolyesi beside another necklace in 60 cm.
 /// </remarks>
-/// <summary>Which orders with a call-back day "Aranacaklar" lists.</summary>
-public enum CallBackFilter
-{
-    /// <summary>Every order holding a call-back day, whichever day it is.</summary>
-    Any = 1,
-
-    /// <summary>Only the orders whose day has come — today or past, on the tenant's day: the calls to make
-    /// now.</summary>
-    Due = 2,
-}
-
 public interface ITrackedOrderFilter
 {
     /// <summary>The statuses to show; none means every status.</summary>
@@ -100,11 +89,11 @@ public interface ITrackedOrderFilter
     string? CustomerKey { get; }
 
     /// <summary>
-    /// "Aranacaklar": orders holding a call-back day — every one (<see cref="CallBackFilter.Any"/>: the one for next
-    /// week is listed now, not first on the day) or only those whose day has come (<see cref="CallBackFilter.Due"/>).
-    /// The row shows each one's day (<see cref="TrackedOrderListItemDto.CallBackInDays"/>).
+    /// "Arama": the orders to call (<see cref="CallFilter.Planned"/> — every one holding a call-back day — or
+    /// <see cref="CallFilter.Due"/>, only those whose day has come) or those called (<see cref="CallFilter.Called"/>).
+    /// The row shows each call-back day (<see cref="TrackedOrderListItemDto.CallBackInDays"/>).
     /// </summary>
-    CallBackFilter? CallBack { get; }
+    CallFilter? Call { get; }
 
     /// <summary>Orders of this day or later (<see cref="DateOf"/>) — the tenant's day (Europe/Istanbul), not UTC's.</summary>
     DateOnly? From { get; }
@@ -174,7 +163,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
             .WhereIf(filter.PaymentNote, o => o.PaymentNote == filter.PaymentNote)
             .WhereIf(filter.CancelReason, o => o.CancelReason == filter.CancelReason)
-            .WithCallBack(filter.CallBack, today)
+            .WithCall(filter.Call, today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
             .Dated(filter)
@@ -188,16 +177,17 @@ internal static class TrackedOrderFilterExtensions
             );
     }
 
-    /// <summary>"Aranacaklar": the orders holding a call-back day, all of them or the ones whose day has come.</summary>
-    private static IQueryable<TrackedOrder> WithCallBack(
+    /// <summary>"Arama": the orders to call, or the ones called (<see cref="CallFilter"/>).</summary>
+    private static IQueryable<TrackedOrder> WithCall(
         this IQueryable<TrackedOrder> orders,
-        CallBackFilter? callBack,
+        CallFilter? call,
         DateOnly today
     ) =>
-        callBack switch
+        call switch
         {
-            CallBackFilter.Any => orders.Where(o => o.CallBackOn != null),
-            CallBackFilter.Due => orders.Where(o => o.CallBackOn != null && o.CallBackOn <= today),
+            CallFilter.Planned => orders.Where(o => o.CallBackOn != null),
+            CallFilter.Due => orders.Where(o => o.CallBackOn != null && o.CallBackOn <= today),
+            CallFilter.Called => orders.Where(o => o.Calls.Any()),
             _ => orders,
         };
 

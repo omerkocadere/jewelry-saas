@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
-  CallBackFilter,
+  CallFilter,
   CatalogFulfilment,
   ExportTrackedOrdersParams,
   GetTrackedOrdersParams,
@@ -88,6 +88,7 @@ import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { filterOptions, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
+  CALL_FILTERS,
   FULFILMENTS,
   ORDER_CHANNELS,
   ORDER_KINDS,
@@ -171,8 +172,8 @@ interface Filters {
   cancelReason: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
-  /** "Aranacaklar": orders holding a call-back day — all of them, or only the ones whose day has come. */
-  callBack: CallBackFilter | null;
+  /** "Arama": the orders to call (every one holding a day, or the ones whose day has come), or the ones called. */
+  call: CallFilter | null;
   /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
   duplicatesOnly: true | null;
   conflictsOnly: true | null;
@@ -279,7 +280,7 @@ export class OrderList {
   private readonly conflictAlerts = inject(OrderConflictAlerts);
 
   /** The list shows the calls due now: the line over it is pressed. */
-  protected readonly callBackDueOn = computed(() => this.filterForm.callBack().value() === 'Due');
+  protected readonly callBackDueOn = computed(() => this.filterForm.call().value() === 'Due');
 
   /** The orders whose call-back day has come, counted over the whole tenant — the line over the list. */
   protected readonly callBackDueCount = this.callBackAlerts.count;
@@ -404,6 +405,9 @@ export class OrderList {
   protected readonly statusOptions = computed(() =>
     labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),
   );
+  protected readonly callOptions = computed(() =>
+    labelledOptions(this.t, CALL_FILTERS, 'orderTracking.callFilter'),
+  );
   protected readonly paymentOptions = computed(() =>
     labelledOptions(this.t, PAYMENT_METHODS, 'orderTracking.payment'),
   );
@@ -453,7 +457,7 @@ export class OrderList {
       figure: null,
       stageId: null,
       urgentOnly: null,
-      callBack: null,
+      call: null,
       updatedOnly: null,
       duplicatesOnly: null,
       conflictsOnly: null,
@@ -640,13 +644,9 @@ export class OrderList {
     this.draft.update((draft) => ({ ...draft, updatedOnly: on ? true : null }));
   }
 
-  protected setCallBack(on: boolean): void {
-    this.draft.update((draft) => ({ ...draft, callBack: on ? 'Any' : null }));
-  }
-
   /** The line over the list: the calls to make now, alone — what its number counted; pressed again, let go of. */
   protected toggleCallBacksDue(): void {
-    this.draft.set({ ...OrderList.noFilters(), callBack: this.callBackDueOn() ? null : 'Due' });
+    this.draft.set({ ...OrderList.noFilters(), call: this.callBackDueOn() ? null : 'Due' });
   }
 
   protected setDuplicatesOnly(on: boolean): void {
@@ -746,7 +746,7 @@ export class OrderList {
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
-      CallBack: f.callBack ?? undefined,
+      Call: f.call ?? undefined,
       UpdatedOnly: f.updatedOnly || undefined,
       DuplicatesOnly: f.duplicatesOnly || undefined,
       ConflictsOnly: f.conflictsOnly || undefined,
@@ -993,7 +993,7 @@ export class OrderList {
         // 0 is "no stage given yet", not a record.
         stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
-        callBack: callBackFromAddress(query.get('callback')),
+        call: callFromAddress(query.get('call')),
         updatedOnly: query.get('updated') === '1' ? true : null,
         duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         conflictsOnly: query.get('conflicts') === '1' ? true : null,
@@ -1031,7 +1031,7 @@ export class OrderList {
       figure: f.figure ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
-      callback: f.callBack ? CALL_BACK_IN_ADDRESS[f.callBack] : null,
+      call: f.call ? CALL_IN_ADDRESS[f.call] : null,
       updated: f.updatedOnly ? 1 : null,
       duplicates: f.duplicatesOnly ? 1 : null,
       conflicts: f.conflictsOnly ? 1 : null,
@@ -1047,14 +1047,16 @@ export class OrderList {
   }
 }
 
-/** The address's `callback` value for each call-back filter. */
-const CALL_BACK_IN_ADDRESS = { Any: 'any', Due: 'due' } as const satisfies Record<
-  CallBackFilter,
-  string
->;
+/** The address's `call` value for each call filter. */
+const CALL_IN_ADDRESS = {
+  Planned: 'planned',
+  Due: 'due',
+  Called: 'called',
+} as const satisfies Record<CallFilter, string>;
 
-const callBackFromAddress = (value: string | null): CallBackFilter | null =>
-  value === 'due' ? 'Due' : value === 'any' ? 'Any' : null;
+/** The call filter an address names; anything else is no filter. */
+const callFromAddress = (value: string | null): CallFilter | null =>
+  CALL_FILTERS.find((filter) => CALL_IN_ADDRESS[filter] === value) ?? null;
 
 /** The columns a row's piece line shows, read as the drawer reads them; the design template is the drawer's alone. */
 const ROW_ATTRIBUTES = READ_ORDER.filter((field) => field !== 'DesignTemplate');

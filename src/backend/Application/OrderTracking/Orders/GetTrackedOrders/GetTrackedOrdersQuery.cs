@@ -32,7 +32,7 @@ public sealed record GetTrackedOrdersQuery
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public CallBackFilter? CallBack { get; init; }
+    public CallFilter? Call { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -73,10 +73,11 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
                 : null;
         var page = await context
             .TrackedOrders.Filter(request, context, timeProvider.GetTenantToday(), duplicateIds)
-            // "Aranacaklar" is a call queue: the soonest call-back first, the overdue ones on top. The id the sort adds
-            // settles orders of one day, so a page never repeats or skips one.
+            // "Aranacaklar" and "Günü gelmiş" are a call queue: the soonest call-back first, the overdue ones on top. The id
+            // the sort adds settles orders of one day, so a page never repeats or skips one. "Aranmışlar" and "Hiç
+            // aranmamışlar" have no day to run by, so they stay newest first.
             .OrderBy(
-                request.OrderBy ?? (request.CallBack is not null ? "callBackOn asc" : "orderedAt desc"),
+                request.OrderBy ?? (request.Call.RunsByDay() ? "callBackOn asc" : "orderedAt desc"),
                 GetTrackedOrdersQuery.Sorts
             )
             .Include(o => o.Lines)

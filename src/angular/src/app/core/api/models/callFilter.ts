@@ -6,9 +6,10 @@
  * OpenAPI spec version: v1
  */
 
-export type CallBackFilter = (typeof CallBackFilter)[keyof typeof CallBackFilter];
+export type CallFilter = (typeof CallFilter)[keyof typeof CallFilter];
 
-export const CallBackFilter = {
-  Any: 'Any',
+export const CallFilter = {
+  Planned: 'Planned',
   Due: 'Due',
+  Called: 'Called',
 } as const;

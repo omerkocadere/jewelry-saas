@@ -42,7 +42,7 @@ export * from './bulkMoveResultDto';
 export * from './bulkPermanentDeleteProductsCommand';
 export * from './cacheTagInfo';
 export * from './callBackChoice';
-export * from './callBackFilter';
+export * from './callFilter';
 export * from './cancelReason';
 export * from './cancelSaleDocumentCommand';
 export * from './cancelStockPurchaseCommand';

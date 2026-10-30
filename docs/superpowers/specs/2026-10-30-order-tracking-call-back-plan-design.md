@@ -63,6 +63,10 @@ is counted again on arrivals and changes, when the tab is looked at again, and a
 on and no column clicked the list and its Excel run soonest first (`callBackOn asc`). The desk table cannot cancel a
 header's sort (PrimeNG 22 has no `removableSort`); the phone has no sort.
 
+> **Amended the same day:** the filter became one "Arama" dropdown, `CallFilter` (was `CallBackFilter`), with one more
+> choice, `Called`; the line over the list stays as its shortcut to `Due`. `docs/order-tracking/ORDER-TRACKING.md` holds the rules
+> as built.
+
 ## Data and API
 
 - `TrackedOrderCall.CallBackOn` is **dropped** (migration). Nothing but the drawer's log reads it; the list, filter,

@@ -15,7 +15,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public CallBackFilter? CallBack { get; init; }
+    public CallFilter? Call { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -67,9 +67,9 @@ internal sealed class ExportTrackedOrdersQueryHandler(
         var found = context
             .TrackedOrders.AsNoTracking()
             .Filter(request, context, timeProvider.GetTenantToday(), duplicateIds);
-        // The sheet runs the way the list does by default: newest first, and with "Aranacaklar" on, the soonest
-        // call-back first (GetTrackedOrdersQueryHandler).
-        var sorted = request.CallBack is not null
+        // The sheet runs the way the list does by default: newest first, and with "Aranacaklar" or "Günü gelmiş" on,
+        // the soonest call-back first (GetTrackedOrdersQueryHandler).
+        var sorted = request.Call.RunsByDay()
             ? found.OrderBy(o => o.CallBackOn).ThenBy(o => o.Id)
             : found.OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id);
         var orders = await sorted.Take(ExportLimit).Include(o => o.Lines).AsSplitQuery().ToListAsync(cancellationToken);

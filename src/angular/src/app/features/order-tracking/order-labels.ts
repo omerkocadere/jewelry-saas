@@ -1,4 +1,5 @@
 import type {
+  CallFilter,
   CatalogFulfilment,
   CatalogVariant,
   LineField,
@@ -35,6 +36,9 @@ export const PAYMENT_METHODS: readonly OrderPaymentMethod[] = [
 
 /** Whether a WhatsApp order's money is in — "havale bekleniyor", then "geldi". */
 export const ORDER_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = ['Awaiting', 'Received'];
+
+/** The list's "Arama" choices, in the order the dropdown offers them: the calls to make, then the calls made. */
+export const CALL_FILTERS: readonly CallFilter[] = ['Planned', 'Due', 'Called'];
 
 export const FULFILMENTS: readonly CatalogFulfilment[] = ['Stock', 'Drawing'];
 

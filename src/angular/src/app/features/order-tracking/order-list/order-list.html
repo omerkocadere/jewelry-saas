@@ -378,15 +378,18 @@
         />
         <label for="ot-urgent">{{ t('orderTracking.list.urgentOnly') }}</label>
       </div>
-      <!-- The call log's "tekrar arama tarihi": every customer to call again; the row's phone icon marks today's. -->
-      <div class="flex items-center gap-2">
-        <p-toggleswitch
-          [ngModel]="filterForm.callBack().value() !== null"
-          (ngModelChange)="setCallBack($event)"
-          inputId="ot-callback"
-        />
-        <label for="ot-callback">{{ t('orderTracking.list.withCallBack') }}</label>
-      </div>
+      <!-- The calls: the orders to call (every one with a day, or the ones whose day has come), the ones called, the ones
+           nobody has called. The line over the list is a shortcut to "Günü gelmiş" and counts it. -->
+      <p-select
+        [formField]="filterForm.call"
+        [options]="callOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.call')"
+        [ariaLabel]="t('orderTracking.field.call')"
+        [showClear]="true"
+        fluid
+      />
       <div class="flex items-center gap-2">
         <p-toggleswitch
           [ngModel]="filterForm.updatedOnly().value() === true"

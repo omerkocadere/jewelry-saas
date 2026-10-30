@@ -265,8 +265,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, "Oluşturulma" or
-  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the orders holding a
-  call-back day — `CallBack`: `Any`, or `Due` for the ones whose day has come, today or gone, on the tenant's day),
+  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
+  `CallFilter`: `Planned` "Aranacaklar", every order holding a call-back day; `Due` "Günü gelmiş", the ones whose day has
+  come, today or gone, on the tenant's day; `Called` "Aranmışlar", at least one call on record — a deleted call leaves
+  no mark. Two choices were refused: "never called", since most orders never get a call and it would list nearly all of
+  them; and "touched by a call", which overlaps the others, a deleted call counting in it),
   "Güncellenenler" (the order's mark),
   "Mükerrerler" (below), and one customer (`CustomerKey`, from the customer drawer's or the customers page's
   "Siparişlerini listede gör").
@@ -285,8 +288,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   works it out from the browser's clock. The line over the list ("N arama günü geldi", the due ones over the whole tenant)
   is counted again on arrivals and changes, when the tab is looked at again, and at the tenant's midnight — a day turning
   over is the one thing that makes an order due with nothing happening to it, and a counter's tab stays open all night.
-- **"Aranacaklar" is a call queue.** With either form on and no column clicked, the list and its Excel run by call-back
-  day, soonest first (the overdue on top); every other list stays newest first. The desk table cannot cancel a header's
+- **"Aranacaklar" and "Günü gelmiş" are a call queue.** With either on and no column clicked, the list and its Excel run
+  by call-back day, soonest first (the overdue on top, `CallFilter.RunsByDay`); every other list stays newest first —
+  "Aranmışlar" too, since most of its orders have no day. The line over the list ("N arama günü
+  geldi") is the shortcut to "Günü gelmiş" and the same setting, not a second filter. The desk table cannot cancel a header's
   sort (PrimeNG 22 has no `removableSort`) — "Temizle" is the way back, and clears the filter too — and the phone has
   no sort, so this order is its only one.
 - **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every

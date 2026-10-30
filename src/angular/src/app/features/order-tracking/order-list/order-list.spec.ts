@@ -27,6 +27,7 @@ interface Internals {
   toggleDuplicates(): void;
   toggleConflicts(): void;
   draft: WritableSignal<Record<string, unknown>>;
+  callOptions: Signal<{ label: string; value: string }[]>;
   chainTypeOptions: Signal<{ label: string; value: string }[]>;
   sizeOptions: Signal<{ label: string; value: string }[]>;
   figureOptions: Signal<{ label: string; value: string }[]>;
@@ -246,13 +247,24 @@ describe('OrderList — the chain, size and figure lists', () => {
     ]);
   });
 
-  // The call-back filter lives in the address as "callback=any" or "callback=due" — and anything else is no filter.
+  // The call filter lives in the address as "call=planned", "due" or "called" — and anything else is no filter.
   it.each([
-    ['any', 'Any'],
+    ['planned', 'Planned'],
     ['due', 'Due'],
+    ['called', 'Called'],
+    ['never', null],
     ['1', null],
-  ])('reads callback=%s from the address as the call-back filter %s', (value, filter) => {
-    expect(render({ query: { callback: value } }).draft()).toMatchObject({ callBack: filter });
+  ])('reads call=%s from the address as the call filter %s', (value, filter) => {
+    expect(render({ query: { call: value } }).draft()).toMatchObject({ call: filter });
+  });
+
+  // "Arama" offers the calls to make, then the calls made — the words the tenant reads, in this order.
+  it('offers the call filter its three choices, the calls to make first', () => {
+    expect(render().callOptions()).toEqual([
+      { label: 'orderTracking.callFilter.Planned', value: 'Planned' },
+      { label: 'orderTracking.callFilter.Due', value: 'Due' },
+      { label: 'orderTracking.callFilter.Called', value: 'Called' },
+    ]);
   });
 
   // Turkish letters keep their case pairs, and a mark is a letter: "ınce" is no "İNCE", and "Göz" no "GOZ". A value the
@@ -513,12 +525,12 @@ describe('OrderList — the call-backs line, drawn', () => {
 
     line()!.click();
     await settle();
-    expect(list.draft()).toMatchObject({ callBack: 'Due', duplicatesOnly: null });
+    expect(list.draft()).toMatchObject({ call: 'Due', duplicatesOnly: null });
     expect(line()?.querySelector('.pi-times')).not.toBeNull();
 
     line()!.click();
     await settle();
-    expect(list.draft()).toMatchObject({ callBack: null });
+    expect(list.draft()).toMatchObject({ call: null });
     expect(line()?.querySelector('.pi-times')).toBeNull();
   });
 

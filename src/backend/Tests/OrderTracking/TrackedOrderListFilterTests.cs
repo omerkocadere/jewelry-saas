@@ -356,8 +356,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         // Now is 21.10 tenant time: Emel's was due on the 19th, Berfin's is on the 25th.
         await RecordCallsAsync(tenant, new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 25));
 
-        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
-        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Planned }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Due }));
         var rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.Equal(new DateOnly(2026, 10, 19), rows.Single(o => o.Number == 1).CallBackOn);
         Assert.Equal(-2, rows.Single(o => o.Number == 1).CallBackInDays);
@@ -373,8 +373,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
-        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Planned }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Due }));
         rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.Equal(0, rows.Single(o => o.Number == 1).CallBackInDays);
         Assert.Null(rows.Single(o => o.Number == 2).CallBackOn);
@@ -393,16 +393,16 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         await RecordCallsAsync(tenant, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 21));
 
         // Emel's (#1, the newer order) is to be called on the 25th, Berfin's (#2) on the 21st: Berfin's leads.
-        var any = new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any };
+        var any = new GetTrackedOrdersQuery { Call = CallFilter.Planned };
         Assert.Equal("2,1", await NumbersInOrderAsync(tenant, any));
         Assert.Equal(
             "2,1",
-            await SheetOrderAsync(tenant, new ExportTrackedOrdersQuery { CallBack = CallBackFilter.Any })
+            await SheetOrderAsync(tenant, new ExportTrackedOrdersQuery { Call = CallFilter.Planned })
         );
         // The due form runs the same way, and a column the tenant chose wins; with the filter off the list is newest first.
         Assert.Equal(
             "2",
-            await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due })
+            await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Due })
         );
         Assert.Equal("1,2", await NumbersInOrderAsync(tenant, any with { OrderBy = "number asc" }));
         Assert.Equal("1,2", await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery()));
@@ -410,6 +410,56 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         // Both on one day: the id settles it.
         await RecordCallsAsync(tenant, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25));
         Assert.Equal("1,2", await NumbersInOrderAsync(tenant, any));
+    }
+
+    /// <summary>
+    /// "Aranmışlar" are the orders with a call on record — whatever the call said, and whether or not it left a call-back
+    /// day. A call taken out leaves no mark: an order whose only call was deleted is not among them.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCalledFilter_FindsTheOrdersWithACall_AndADeletedCallLeavesNoMark()
+    {
+        var tenant = await TenantAsync();
+        Assert.Equal("", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Called }));
+
+        // #1 is called and done (no day left); #2 is called and to be called again.
+        await using (var db = fixture.CreateContext(tenant.User))
+        {
+            var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
+            Assert.True(orders[0].RecordCall("Aradım, hallettik", CallBackChoice.Done, null, Now).IsSuccess);
+            Assert.True(orders[1].RecordCall("Yarın tekrar", CallBackChoice.Set, new DateOnly(2026, 10, 25), Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Called }));
+        // Only #2 still holds a day: "Aranacaklar" is a narrower question than "Aranmışlar".
+        Assert.Equal("2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Planned }));
+
+        await using (var db = fixture.CreateContext(tenant.User))
+        {
+            var first = await db.TrackedOrders.Include(o => o.Calls).Include(o => o.Events).SingleAsync(o => o.Number == 1);
+            Assert.True(first.DeleteCall(first.Calls.Single(), Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal("2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Called }));
+    }
+
+    /// <summary>
+    /// Only "Aranacaklar" and "Günü gelmiş" run by the call-back day. "Aranmışlar" keeps the list's newest-first order —
+    /// most of its orders have no day — and the sheet runs the same way.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCalledList_KeepsTheNewestFirstOrder()
+    {
+        var tenant = await TenantAsync();
+        // #1 (the newer order) is to be called on the 25th, #2 on the 21st: by day, #2 leads; newest first, #1 does.
+        await RecordCallsAsync(tenant, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 21));
+
+        Assert.Equal("2,1", await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Planned }));
+        Assert.Equal("1,2", await NumbersInOrderAsync(tenant, new GetTrackedOrdersQuery { Call = CallFilter.Called }));
+        Assert.Equal("1,2", await SheetOrderAsync(tenant, new ExportTrackedOrdersQuery { Call = CallFilter.Called }));
+        Assert.Equal("2,1", await SheetOrderAsync(tenant, new ExportTrackedOrdersQuery { Call = CallFilter.Planned }));
     }
 
     /// <summary>One call on each of the tenant's two orders, #1 then #2, each setting its call-back to these days.</summary>
