@@ -206,7 +206,7 @@
 
           <!-- Cancelled here, not yet in ikas: the shop still has to cancel it there. Gone once ikas reports it. -->
           @if (stillToCancelOnIkas()) {
-            <p-message severity="warn" size="small">{{
+            <p-message severity="warn">{{
               t('orderTracking.web.cancelOnIkas')
             }}</p-message>
           }
@@ -215,7 +215,7 @@
                drawer a button of its own beside it. -->
           @if (d.customerReturnCount > 0) {
             <div class="flex flex-wrap items-start gap-2">
-              <p-message severity="warn" size="small" class="min-w-0 flex-1">{{
+              <p-message severity="warn" class="min-w-0 flex-1">{{
                 t('orderTracking.detail.returnWarning', {
                   orders: d.customerSales,
                   returns: d.customerReturnCount,
@@ -227,7 +227,6 @@
                   type="button"
                   severity="secondary"
                   [outlined]="true"
-                  size="small"
                   (click)="customerOpened.emit(customerId)"
                 >
                   <i class="pi pi-user" aria-hidden="true"></i>
@@ -351,7 +350,6 @@
                 <button
                   pButton
                   type="button"
-                  size="small"
                   severity="secondary"
                   [text]="true"
                   [iconOnly]="true"
