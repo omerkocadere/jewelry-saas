@@ -45,6 +45,11 @@ Three clients, two APIs, one database. The handheld talks to both APIs — never
 This repository owns the stored procedures (`RFID_SPs.sql`) but **never executes them** — the device API
 does. So the procedure signatures are a contract with that service, not with the hardware.
 
+The scripts are deployed by hand, not by a migration. Every row a procedure adds to a scan's tables names the
+scan's `TenantId` (each table is held to its scan by `(TenantId, InventoryStockId)`), so a migration that adds a
+column a procedure writes is followed by a run of `RFID_SPs.sql` and `QR_SPs.sql` against the same database —
+`TenantOwnedChildTables` (2026-10-30) is one.
+
 > Changing a parameter, or the shape of a result set, breaks that service. See the note at the top of
 > `RFID_SPs.sql` before editing.
 
@@ -224,7 +229,7 @@ Every scan persists **two flavors** of snapshot rows, distinguished by the `Kind
 | `Stock`   | At scan-open by `RFID_GetProductSnapshot` for every active product of the scanned store.                   | Frozen product attributes at scan-open. `State` is always `Active`. `StoreId` / `StoreName` reflect scan-time store. `ImageKey` is the primary image key at scan-open. |
 | `Surplus` | At scan-close by `RFID_InsInventoryStock` for every scanned product **not already** in the Stock snapshot. | **Live** product attributes at scan-close — `StoreId`, `StoreName`, `State`, and `ImageKey` reflect the current value of the product at close time.                    |
 
-The primary key is `(InventoryStockId, ProductId)`; this stays unique because Surplus is only inserted for products absent from Stock. Snapshot rows carry `TenantId` for direct EF tenant filtering (no parent join needed) and an automatic `IX_InventoryStockProductSnapshots_TenantId` is created by convention. An additional composite index `(InventoryStockId, Kind)` accelerates the per-bucket queries.
+The primary key is `(InventoryStockId, ProductId)`; this stays unique because Surplus is only inserted for products absent from Stock. Snapshot rows carry `TenantId` for direct EF tenant filtering (no parent join needed), held to the scan by the pair `(TenantId, InventoryStockId)`, whose foreign-key index `IX_InventoryStockProductSnapshots_TenantId_InventoryStockId` serves the tenant filter too. An additional composite index `(InventoryStockId, Kind)` accelerates the per-bucket queries.
 
 **`ImageKey` denormalization:** `InventoryStockProductSnapshot` stores the product's primary image key (`varchar(500)`, nullable) at insert time. All four insertion paths populate it: `RFID_GetProductSnapshot`, `RFID_InsInventoryStock`, `QR_FinalizeInventoryStock`, and `StartQrScanCommand` raw SQL. This eliminates the join back to `ProductImages` in `GetInventoryScanProductsQuery`, which previously required a correlated subquery or a second round-trip per page. `MainImageUrl` in `InventoryProductDto` is derived from `ImageKey` via `ICloudfrontSigningService` in the `Handle()` enrichment loop, never exposed directly in the JSON response (`ImageKey` carries `[JsonIgnore]`).
 
@@ -411,7 +416,7 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../src/ang
 `InventoryStockParticipant` (composite PK: scanId, userId):
 
 - `JoinedAt`, `LastScanAt`, `ScansCount` (denormalised per-user count)
-- No direct `TenantId` — tenant isolation inherited from parent `InventoryStock`, consistent with `InventoryStockDetail` and `InventoryStockProductSnapshot`.
+- `TenantId` of its own, held to the scan by the pair `(TenantId, InventoryStockId)`, as `InventoryStockDetail` and `InventoryStockProductSnapshot` are: a row under another tenant's scan, or under none, is refused by the database.
 
 Both scan types write participant rows:
 

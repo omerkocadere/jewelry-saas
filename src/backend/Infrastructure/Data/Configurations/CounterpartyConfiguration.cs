@@ -70,11 +70,8 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
             .WithOne(n => n.Counterparty)
             .HasForeignKey(n => n.CounterpartyId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder
-            .HasMany(c => c.TagLinks)
-            .WithOne(l => l.Counterparty)
-            .HasForeignKey(l => l.CounterpartyId)
-            .OnDelete(DeleteBehavior.Cascade);
+        // Its tag links (CounterpartyTagLinkConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(c => new { c.TenantId, c.Id });
 
         // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
     }

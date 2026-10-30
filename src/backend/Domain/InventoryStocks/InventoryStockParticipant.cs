@@ -7,12 +7,12 @@ namespace KuyumSmart.Domain.InventoryStocks;
 /// <c>(InventoryStockId, UserId)</c> guarantees a user can appear in a given session only once.
 /// Tracks per-participant activity (last scan, total scans) so the UI can surface contribution
 /// stats and detect idle participants.
-/// Tenant isolation is inherited from the parent <see cref="InventoryStock"/> — no direct
-/// <c>TenantId</c> column needed (consistent with <c>InventoryStockDetail</c> and
-/// <c>InventoryStockProductSnapshot</c>).
 /// </summary>
-public class InventoryStockParticipant
+public class InventoryStockParticipant : ITenantEntity
 {
+    /// <summary>The tenant of the count it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int InventoryStockId { get; set; }
     public int UserId { get; set; }
 

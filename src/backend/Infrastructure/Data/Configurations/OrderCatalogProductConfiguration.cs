@@ -19,7 +19,14 @@ public sealed class OrderCatalogProductConfiguration : IEntityTypeConfiguration<
 
         builder.HasOne<OrderProductKind>().WithMany().HasForeignKey(p => p.KindId).OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(p => p.Groups).WithOne().HasForeignKey(g => g.ProductId).OnDelete(DeleteBehavior.Cascade);
+        // Its group rows carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(p => new { p.TenantId, p.Id });
+        builder
+            .HasMany(p => p.Groups)
+            .WithOne()
+            .HasForeignKey(g => new { g.TenantId, g.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(p => new { p.TenantId, p.ExternalProductId }).IsUnique();
     }

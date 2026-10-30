@@ -34,7 +34,13 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         // for an AnyAsync round-trip in the QR command — DB enforces the constraint.
         builder.HasIndex(d => new { d.InventoryStockId, d.ProductId }).IsUnique();
 
-        // Same rationale as the Product relationship above.
-        builder.HasOne(d => d.InventoryStock).WithMany(s => s.Details).IsRequired(false);
+        // A read carries its count's tenant and is held to it by the pair. No cascade: a count's reads are its
+        // history, taken away with it only on purpose.
+        builder
+            .HasOne(d => d.InventoryStock)
+            .WithMany(s => s.Details)
+            .HasForeignKey(d => new { d.TenantId, d.InventoryStockId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.ClientSetNull);
     }
 }

@@ -10,12 +10,12 @@ namespace KuyumSmart.Domain.Vaults;
 /// <para>This table <b>is</b> the authorization rule for every drawer operation — see
 /// <see cref="Vault"/> for why it cannot be a claim. A handler that forgets to consult it gives every
 /// seller in the tenant the run of every drawer, and nothing in the response says so.</para>
-///
-/// <para>Tenant isolation is inherited from the parent <see cref="Vault"/> — no direct
-/// <c>TenantId</c> column, the same as <c>InventoryStockParticipant</c>.</para>
 /// </remarks>
-public class VaultUser
+public class VaultUser : ITenantEntity
 {
+    /// <summary>The tenant of the drawer it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int VaultId { get; set; }
     public int UserId { get; set; }
 

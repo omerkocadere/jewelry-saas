@@ -11,6 +11,12 @@ public sealed class OrderCatalogProductGroupConfiguration : IEntityTypeConfigura
 
         builder.HasKey(g => new { g.ProductId, g.GroupId });
 
-        builder.HasOne<OrderProductGroup>().WithMany().HasForeignKey(g => g.GroupId).OnDelete(DeleteBehavior.Restrict);
+        // The product's tenant, held by the pair to the group as well: a product cannot join another tenant's group.
+        builder
+            .HasOne<OrderProductGroup>()
+            .WithMany()
+            .HasForeignKey(g => new { g.TenantId, g.GroupId })
+            .HasPrincipalKey(g => new { g.TenantId, g.Id })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

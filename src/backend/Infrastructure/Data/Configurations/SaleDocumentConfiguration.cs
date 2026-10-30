@@ -75,7 +75,13 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
             profits =>
             {
                 profits.ToTable("SaleDocumentProfits");
-                profits.WithOwner().HasForeignKey("SaleDocumentId");
+                // The fiş's tenant, in the key to the fiş. A profit is read only with its fiş, so the fiş's filter is
+                // its filter; the column is the table's, which holds a tenant's rows like any other.
+                profits.Property<int>(nameof(SaleDocument.TenantId));
+                profits
+                    .WithOwner()
+                    .HasForeignKey(nameof(SaleDocument.TenantId), "SaleDocumentId")
+                    .HasPrincipalKey(d => new { d.TenantId, d.Id });
                 profits.HasKey("SaleDocumentId", nameof(SaleProfitAmount.Unit));
 
                 // (18,3): has to the milligram, money to the kuruş, in one column — the same reason
@@ -148,8 +154,19 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
             .HasForeignKey(d => d.CounterpartyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(d => d.Items).WithOne().HasForeignKey(i => i.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasMany(d => d.Tenders).WithOne().HasForeignKey(t => t.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
+        // Its lines, tenders and profits carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(d => new { d.TenantId, d.Id });
+        builder
+            .HasMany(d => d.Items)
+            .WithOne()
+            .HasForeignKey(i => new { i.TenantId, i.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(d => d.Tenders)
+            .WithOne()
+            .HasForeignKey(t => new { t.TenantId, t.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

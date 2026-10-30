@@ -19,8 +19,11 @@ namespace KuyumSmart.Domain.Sales;
 /// ("çeyreği 10.800'den"), so that is what the operator may overwrite; the total follows from it. A
 /// total typed independently would let a line print arithmetic that does not add up.</para>
 /// </remarks>
-public sealed class SaleDocumentItem : BaseEntity<int>
+public sealed class SaleDocumentItem : BaseEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the fiş it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int SaleDocumentId { get; }
 
     /// <summary>Set for a barcoded item; <c>null</c> for a valuable sold out of the drawer.</summary>

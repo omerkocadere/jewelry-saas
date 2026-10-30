@@ -15,8 +15,11 @@ namespace KuyumSmart.Domain.Sales;
 /// "sana doları 41'den alayım" is the whole reason this column exists. <see cref="RateUsed"/> keeps
 /// the market rate it was quoted from, or <c>null</c> when the price was simply typed.</para>
 /// </remarks>
-public sealed class SaleDocumentTender : BaseEntity<int>
+public sealed class SaleDocumentTender : BaseEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the fiş it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int SaleDocumentId { get; }
 
     public TenderKind TenderKind { get; private set; }

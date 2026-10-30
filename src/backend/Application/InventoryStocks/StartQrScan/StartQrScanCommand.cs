@@ -89,15 +89,16 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                 //    Bypasses EF change tracking entirely — no C# objects allocated, one DB roundtrip
                 //    regardless of product count (vs ~N/42 roundtrips with AddRange for large stores).
                 //    Raw SQL is required because EF Core has no built-in INSERT...SELECT API.
-                //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit.
+                //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit, and so is
+                //    the tenant the interceptor stamped on the scan, which the rows are held to.
                 await dbContext.Database.ExecuteSqlAsync(
                     $"""
                     INSERT INTO InventoryStockProductSnapshots
-                        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+                        (TenantId, InventoryStockId, ProductId, StoreId, StoreName, Kind,
                          Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
                          MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose, ImageKey)
                     SELECT
-                        {scan.Id}, p.Id, p.StoreId, {storeName}, {(int)SnapshotKind.Stock},
+                        {scan.TenantId}, {scan.Id}, p.Id, p.StoreId, {storeName}, {(int)SnapshotKind.Stock},
                         p.Code, p.CustomBarcode, p.ShortCode, p.CategoryId, COALESCE(c.Name, ''),
                         COALESCE(p.MetalType, 0), COALESCE(p.Purity, 0),
                         p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL,

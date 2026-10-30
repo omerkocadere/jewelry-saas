@@ -38,6 +38,9 @@ public sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
             .IsUnique()
             .HasFilter("[IsStoreDefault] = 1 AND [IsDeleted] = 0");
 
+        // Its assignees (VaultUserConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(v => new { v.TenantId, v.Id });
+
         builder
             .HasOne(v => v.Store)
             .WithMany()

@@ -11,5 +11,8 @@ public sealed class CounterpartyTagConfiguration : IEntityTypeConfiguration<Coun
         builder.Property(t => t.Color).HasMaxLength(30);
 
         builder.HasIndex(t => new { t.TenantId, t.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+
+        // Its links (CounterpartyTagLinkConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(t => new { t.TenantId, t.Id });
     }
 }

@@ -36,6 +36,10 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
 
         builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
 
+        // A count's reads, frozen rows and counters carry its tenant and are held to it by this pair. The device's
+        // procedures write them by hand (Scripts/RFID_SPs.sql, QR_SPs.sql), so they name the tenant too.
+        builder.HasAlternateKey(s => new { s.TenantId, s.Id });
+
         // covers StoreId-only, date-range, and combined queries
         builder.HasIndex(s => new
         {

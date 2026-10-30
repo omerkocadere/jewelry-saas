@@ -56,8 +56,19 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .HasForeignKey(l => new { l.TenantId, l.TrackedOrderId })
             .HasPrincipalKey(o => new { o.TenantId, o.Id })
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(o => o.Calls).WithOne().HasForeignKey(c => c.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(o => o.Events).WithOne().HasForeignKey(e => e.TrackedOrderId).OnDelete(DeleteBehavior.Cascade);
+        // Its calls and the steps of its timeline carry its tenant the same way.
+        builder
+            .HasMany(o => o.Calls)
+            .WithOne()
+            .HasForeignKey(c => new { c.TenantId, c.TrackedOrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(o => o.Events)
+            .WithOne()
+            .HasForeignKey(e => new { e.TenantId, e.TrackedOrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id })
+            .OnDelete(DeleteBehavior.Cascade);
 
         // The tenant's own number, once.
         builder.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();

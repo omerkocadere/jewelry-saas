@@ -5,9 +5,12 @@ namespace KuyumSmart.Domain.OrderTracking;
 /// Who called is the row's <see cref="BaseAuditableEntity{T}.CreatedBy"/>. A log, never a plan: the day to call again is
 /// the order's own (<see cref="TrackedOrder.CallBackOn"/>), and its changes are steps of the order's timeline.
 /// </remarks>
-public sealed class TrackedOrderCall : BaseAuditableEntity<int>
+public sealed class TrackedOrderCall : BaseAuditableEntity<int>, ITenantEntity
 {
     public const int NoteMaxLength = 1000;
+
+    /// <summary>The tenant of the order it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
 
     public int TrackedOrderId { get; init; }
 

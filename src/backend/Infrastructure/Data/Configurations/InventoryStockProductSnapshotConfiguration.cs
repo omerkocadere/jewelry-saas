@@ -25,7 +25,12 @@ public sealed class InventoryStockProductSnapshotConfiguration : IEntityTypeConf
         // apply optional StoreId / State / category filters.
         builder.HasIndex(x => new { x.InventoryStockId, x.Kind });
 
-        // See ProductImageConfiguration for the rationale behind IsRequired(false).
-        builder.HasOne(x => x.InventoryStock).WithMany(s => s.ProductSnapshots).IsRequired(false);
+        // A frozen row carries its count's tenant and is held to it by the pair, as a read is.
+        builder
+            .HasOne(x => x.InventoryStock)
+            .WithMany(s => s.ProductSnapshots)
+            .HasForeignKey(x => new { x.TenantId, x.InventoryStockId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.ClientSetNull);
     }
 }

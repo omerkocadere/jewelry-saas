@@ -23,10 +23,13 @@ namespace KuyumSmart.Domain.StockPurchases;
 /// <see cref="LabourAmount"/> are what the supplier's account is debited with; stored, so a purchase
 /// from March still reads what was owed for it after a hallmark's fineness is ever revisited.</para>
 /// </remarks>
-public sealed class StockPurchaseLine : BaseEntity<int>
+public sealed class StockPurchaseLine : BaseEntity<int>, ITenantEntity
 {
     /// <summary>The most labour a line may carry in milyem — the same bound a product's işçilik has.</summary>
     public const decimal MaxFineLabourRate = 0.999m;
+
+    /// <summary>The tenant of the purchase it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
 
     public int StockPurchaseId { get; }
 

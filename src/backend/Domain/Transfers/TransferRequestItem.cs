@@ -2,8 +2,11 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Domain.Transfers;
 
-public class TransferRequestItem : BaseEntity<int>
+public class TransferRequestItem : BaseEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the transfer it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int TransferRequestId { get; set; }
     public int ProductId { get; set; }
     public string ProductCode { get; set; } = string.Empty;

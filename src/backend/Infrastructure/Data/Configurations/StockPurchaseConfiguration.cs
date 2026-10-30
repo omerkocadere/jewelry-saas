@@ -32,8 +32,19 @@ public sealed class StockPurchaseConfiguration : IEntityTypeConfiguration<StockP
 
         // Restrict: a supplier with purchases is soft-deleted, and dropping the link would orphan a
         // debt from whoever is owed it.
-        builder.HasOne<Counterparty>().WithMany().HasForeignKey(p => p.CounterpartyId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Counterparty>()
+            .WithMany()
+            .HasForeignKey(p => p.CounterpartyId)
+            .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.StockPurchaseId).OnDelete(DeleteBehavior.Cascade);
+        // Its lines carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(p => new { p.TenantId, p.Id });
+        builder
+            .HasMany(p => p.Lines)
+            .WithOne()
+            .HasForeignKey(l => new { l.TenantId, l.StockPurchaseId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -13,7 +13,9 @@
 --
 -- Parameters:
 --   @ScanId   — InventoryStocks.Id of the session to close
---   @TenantId — tenant scope guard (prevents cross-tenant Surplus inserts)
+--   @TenantId — tenant scope guard (prevents cross-tenant Surplus inserts); the Surplus rows are written
+--               under it, and the key to the count, (TenantId, InventoryStockId), refuses them if the
+--               count is not this tenant's
 --   @UserId   — operator closing the session (written to LastModifiedBy)
 --
 -- ProductState:   1=Active, 2=Archived, 3=Deleted, 4=Sold
@@ -45,10 +47,11 @@ BEGIN
     --   the Stock baseline. Soft-deleted products are allowed so stale physical
     --   codes still surface as Surplus.
     INSERT INTO dbo.InventoryStockProductSnapshots
-        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+        (TenantId, InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
          MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT DISTINCT
+        @TenantId,
         @ScanId,
         p.Id, p.StoreId, ISNULL(s.Name, N''), 2,  -- Kind = 2 = SnapshotKind.Surplus
         p.Code, p.CustomBarcode, p.ShortCode,

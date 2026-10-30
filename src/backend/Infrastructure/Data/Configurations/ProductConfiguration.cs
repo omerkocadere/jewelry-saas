@@ -191,6 +191,9 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Configure Tenant relationship (denormalized for query performance)
         builder.HasOne(p => p.Tenant).WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
 
+        // Its photos (ProductImageConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(p => new { p.TenantId, p.Id });
+
         // NOTE: Store, Category, Images relationships are configured from the other side:
         // - StoreConfiguration: Store -> Products
         // - CategoryConfiguration: Category -> Products

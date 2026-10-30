@@ -11,6 +11,11 @@
 -- OFF; setting them here makes the script produce identical procedures from either client.
 -- These are session-scoped and persist across the GO batches below, so once is enough —
 -- but if you ever run a single procedure from this file in isolation, run these two lines first.
+--
+-- Every row a procedure adds to a count's tables (InventoryStockProductSnapshots, InventoryStockParticipants,
+-- InventoryStockDetails) names the count's TenantId: each table is held to its count by the pair
+-- (TenantId, InventoryStockId), so a row without it, or under another tenant, is refused. Deployed by hand; run
+-- this file after the migration that adds a column a procedure writes (TenantOwnedChildTables, 2026-10-30).
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
@@ -190,11 +195,11 @@ BEGIN
     --    Scan sessions are typically seconds-to-minutes, so this window is small
     --    and the impact is accepted as a known trade-off. See INVENTORY-SCAN.md.
     INSERT INTO dbo.InventoryStockProductSnapshots
-        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+        (TenantId, InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
          CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT
-        @InventoryStockId,
+        @TenantId, @InventoryStockId,
         p.Id, @StoreId, s.Name, 1, /* SnapshotKind.Stock */
         p.Code, p.CustomBarcode, p.ShortCode,
         c.Id, c.Name,
@@ -217,8 +222,8 @@ BEGIN
 
     -- Register the scan operator as a participant. Stats (ScansCount, LastScanAt) are
     -- back-filled by RFID_InsInventoryStock at scan-close once TagsScanned is known.
-    INSERT INTO dbo.InventoryStockParticipants (InventoryStockId, UserId, JoinedAt, ScansCount)
-    VALUES (@InventoryStockId, @UserId, SYSDATETIMEOFFSET(), 0);
+    INSERT INTO dbo.InventoryStockParticipants (TenantId, InventoryStockId, UserId, JoinedAt, ScansCount)
+    VALUES (@TenantId, @InventoryStockId, @UserId, SYSDATETIMEOFFSET(), 0);
 
     COMMIT TRANSACTION;
 
@@ -359,8 +364,9 @@ BEGIN
         SELECT DISTINCT Epc
         FROM   RawTags
     )
-    INSERT INTO dbo.InventoryStockDetails (InventoryStockId, ProductId, EPC, Created, CreatedBy)
+    INSERT INTO dbo.InventoryStockDetails (TenantId, InventoryStockId, ProductId, EPC, Created, CreatedBy)
     SELECT
+        @TenantId, -- the count's own, read off its row above
         @id,
         p.Id,
         t.Epc,
@@ -395,11 +401,11 @@ BEGIN
     --    Soft-deleted products are intentionally allowed so stale physical tags can
     --    still surface as Surplus.
     INSERT INTO dbo.InventoryStockProductSnapshots
-        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+        (TenantId, InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
          CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT DISTINCT
-        @id, p.Id, p.StoreId, ISNULL(s.Name, N''), 2, /* SnapshotKind.Surplus */
+        @TenantId, @id, p.Id, p.StoreId, ISNULL(s.Name, N''), 2, /* SnapshotKind.Surplus */
         p.Code, p.CustomBarcode, p.ShortCode,
         c.Id, c.Name,
         p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State,

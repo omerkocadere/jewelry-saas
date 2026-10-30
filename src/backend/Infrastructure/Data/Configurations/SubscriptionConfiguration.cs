@@ -25,5 +25,9 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
         // calls for the same tenant can both pass the AnyAsync precheck and create
         // duplicates, after which SingleOrDefaultAsync in every other handler throws.
         builder.HasIndex(s => s.TenantId).IsUnique();
+
+        // Its periods carry this tenant and are held to it by the pair. The platform opens them for a tenant it names,
+        // in a scope with no tenant to stamp, so a period takes it from here.
+        builder.HasAlternateKey(s => new { s.TenantId, s.Id });
     }
 }

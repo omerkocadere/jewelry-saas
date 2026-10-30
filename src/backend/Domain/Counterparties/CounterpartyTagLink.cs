@@ -3,11 +3,13 @@ namespace KuyumSmart.Domain.Counterparties;
 /// <summary>Join row putting one tag on one customer.</summary>
 /// <remarks>
 /// Composite key <c>(CounterpartyId, CounterpartyTagId)</c>, the same shape as
-/// <c>InventoryStockParticipant</c>. No <c>TenantId</c> of its own: both ends carry one, so the
-/// global filter reaches it through either.
+/// <c>InventoryStockParticipant</c>. Its tenant is the customer's, and the tag's: the database holds it to both.
 /// </remarks>
-public class CounterpartyTagLink
+public class CounterpartyTagLink : ITenantEntity
 {
+    /// <summary>The tenant of the customer and of the tag, held to both by the database.</summary>
+    public int TenantId { get; set; }
+
     public int CounterpartyId { get; set; }
 
     public int CounterpartyTagId { get; set; }

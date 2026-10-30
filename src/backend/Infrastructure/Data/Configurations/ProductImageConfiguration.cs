@@ -18,12 +18,15 @@ public sealed class ProductImageConfiguration : IEntityTypeConfiguration<Product
         // Composite index for gallery queries
         builder.HasIndex(pi => new { pi.ProductId, pi.DisplayOrder });
 
-        // Mark the relationship optional at the EF model level so Product's SoftDelete +
-        // TenantFilter query filters do not trigger
-        // PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning. The FK column
-        // remains NOT NULL in the database via the non-nullable C# property; this only changes
-        // how EF reasons about query shape (LEFT JOIN instead of INNER JOIN on Include).
-        // Reference: https://learn.microsoft.com/ef/core/querying/filters#query-filters-and-required-navigations
-        builder.HasOne(pi => pi.Product).WithMany(p => p.Images).IsRequired(false);
+        // A photo carries its piece's tenant and is held to it by the pair: the database refuses one under another
+        // tenant's piece. Optional at the EF model level only, because the piece carries the soft-delete filter and
+        // its photo does not: a photo read with its piece keeps a binned one (LEFT JOIN, not INNER JOIN). Both columns
+        // stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        builder
+            .HasOne(pi => pi.Product)
+            .WithMany(p => p.Images)
+            .HasForeignKey(pi => new { pi.TenantId, pi.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .IsRequired(false);
     }
 }

@@ -251,8 +251,9 @@ internal sealed partial class CreateAiStudioJobCommandHandler(
 
     private sealed record ProductSource(string ImageKey, string CategoryCode);
 
-    /// <summary>Resolves a product-path source through the tenant + soft-delete filtered Products set
-    /// (ProductImage itself carries no TenantId); a StockOfficer is confined to their own store.</summary>
+    /// <summary>Resolves a product-path source through the tenant + soft-delete filtered Products set (the image
+    /// carries the tenant filter, not the soft-delete one: a binned piece's photo is no source); a StockOfficer is
+    /// confined to their own store.</summary>
     private async Task<Result<ProductSource>> ResolveProductSourceAsync(
         int productImageId,
         CancellationToken cancellationToken

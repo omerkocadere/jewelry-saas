@@ -38,23 +38,31 @@ docs list as the alternative — KuyumSmart used to do it):
   on the DbContext — three concepts to solve something the call site already solves.
 - It forces an extra `INNER JOIN` to the principal on every dependent query.
 
-> **New direct dependent queries must apply the same parent-existence guard, or denormalize `TenantId`
-> onto the dependent.** If a feature genuinely needs unguarded direct queries (e.g. an admin tool
-> listing every `ProductImage` in a tenant), switch that one entity to matching filters and say why in
-> its config file.
+> **Every dependent carries its own `TenantId`** (`TenantOwnedChildTables`, spec §8.5 of the tenant-isolation
+> design), so the tenant filter covers a direct read of it and the parent-existence guards are defence in depth.
+> What a direct read does not get is the principal's **soft-delete** filter: a query of a dependent that must not
+> see a binned parent's rows asks the parent, or that entity switches to matching filters and says why in its
+> config file.
 
 ## Entities currently using `IsRequired(false)`
 
-| Dependent                       | Principal        | Principal filters that triggered the warning |
-| ------------------------------- | ---------------- | -------------------------------------------- |
-| `ProductImage`                  | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `InventoryStockDetail`          | `InventoryStock` | `TenantFilter`                               |
-| `InventoryStockDetail`          | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `InventoryStockParticipant`     | `InventoryStock` | `TenantFilter`                               |
-| `InventoryStockProductSnapshot` | `InventoryStock` | `TenantFilter`                               |
-| `SubscriptionPeriod`            | `Subscription`   | `TenantFilter`                               |
-| `TransferRequestItem`           | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `TransferRequestItem`           | `TransferRequest`| `SoftDelete` + `TenantFilter`                |
+Every tenant-owned table carries its own `TenantId` since `TenantOwnedChildTables` (2026-10-30), so a dependent
+is never short of the principal's tenant filter: what is left is the soft-delete filter, which a dependent row
+does not carry. A dependent whose principal has only the tenant filter is a required relationship again
+(`InventoryStockDetail`, `InventoryStockParticipant`, `InventoryStockProductSnapshot` → `InventoryStock`;
+`SubscriptionPeriod` → `Subscription`).
+
+| Dependent                       | Principal             | Principal filter the dependent lacks |
+| ------------------------------- | --------------------- | ------------------------------------ |
+| `ProductImage`                  | `Product`             | `SoftDelete`                         |
+| `InventoryStockDetail`          | `Product`             | `SoftDelete`                         |
+| `TransferRequestItem`           | `Product`             | `SoftDelete`                         |
+| `TransferRequestItem`           | `TransferRequest`     | `SoftDelete`                         |
+| `CounterpartyTagLink`           | `Counterparty`        | `SoftDelete`                         |
+| `CounterpartyTagLink`           | `CounterpartyTag`     | `SoftDelete`                         |
+| `VaultUser`                     | `Vault`               | `SoftDelete`                         |
+| `InventoryStockParticipant`     | `ApplicationUser`     | `SoftDelete`                         |
+| `VaultUser`                     | `ApplicationUser`     | `SoftDelete`                         |
 | `AiStudioInspirationFavorite`   | `AiStudioInspiration` | `SoftDelete` (principal is platform-owned, so no `TenantFilter`) |
 
 **Adding a new dependent:** if its principal triggers a filter and the dependent implements none of

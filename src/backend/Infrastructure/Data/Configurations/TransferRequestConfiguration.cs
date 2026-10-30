@@ -47,10 +47,16 @@ public sealed class TransferRequestConfiguration : IEntityTypeConfiguration<Tran
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Its items carry this tenant and are held to it by the pair. Optional at the EF model level only, because the
+        // request carries the soft-delete filter and its items do not; both columns stay NOT NULL.
+        // → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        builder.HasAlternateKey(x => new { x.TenantId, x.Id });
         builder
             .HasMany(x => x.Items)
             .WithOne(x => x.TransferRequest)
-            .HasForeignKey(x => x.TransferRequestId)
+            .HasForeignKey(x => new { x.TenantId, x.TransferRequestId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
         // RowVersion concurrency token is configured by the [Timestamp] attribute on the entity.

@@ -1,7 +1,10 @@
 namespace KuyumSmart.Domain.Products;
 
-public class ProductImage : BaseAuditableEntity<int>
+public class ProductImage : BaseAuditableEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the piece it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int ProductId { get; set; }
     public string ImageKey { get; set; } = string.Empty;
     public int DisplayOrder { get; set; }

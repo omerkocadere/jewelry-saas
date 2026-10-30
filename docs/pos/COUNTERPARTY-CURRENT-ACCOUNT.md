@@ -329,9 +329,10 @@ nobody has agreed. That is why `Unit` is a required parameter and not a filter.
   whole. The card is asked as well as the flag: a card deleted before the delete closed accounts left its
   account open. The balance list and its totals both narrow through the live cards (`BalanceFilters`), so
   a balance stranded there by older data is in neither, and the totals still add up the rows.
-- **`CounterpartyTagLink` carries no `TenantId`.** Both ends do, so the global filter reaches it either
-  way; the relationships are marked optional at the model level purely to silence the mismatched-filter
-  warning, exactly as `TransferRequestItem` does.
+- **`CounterpartyTagLink` carries the tenant of both ends.** Its `TenantId` is held by the pair
+  `(TenantId, CounterpartyId)` to the card and `(TenantId, CounterpartyTagId)` to the tag, so a tag cannot
+  be put on another tenant's card. The relationships are optional at the model level because both ends
+  carry the soft-delete filter and the link does not, as `TransferRequestItem` is to its request.
 - **`CounterpartyMeasurement` is unique on `(CounterpartyId, MeasurementType)`.** A second ring size is a
   correction, not a new fact — the write is keyed by kind for that reason.
 - **Nothing in this module is cached.** Every customer list, balance, statement and movement carries
