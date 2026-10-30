@@ -320,7 +320,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   repeat customers' rows (`OrderDuplicates.CandidatesAsync`): the keys held by two or more counting orders, one
   `GROUP BY … HAVING COUNT(*) > 1` over `IX_TrackedOrders_TenantId_CustomerKey`, then those customers' counting orders
   with their pieces' product names, through the same index and `IX_TrackedOrderLines_TenantId_TrackedOrderId`. Most
-  customers order once, so a busy tenant's rule reads a few hundred rows. The keys go to SQL Server as one parameter
+  customers order once, so the rule reads a small share of a tenant's orders: its repeat customers'. The keys go to
+  SQL Server as one parameter
   each, in batches of at most 2,000, so the second statement's cached plan is shared only by tenants with about as
   many repeat customers, and EF never sends them as one JSON array.
   Written in SQL, the rule matched a tenant's orders against each other, and the plan a small tenant compiled ran that
@@ -339,10 +340,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the engine's, not the old SQL's: the key ordinally, since it is folded before it is stored; a product's name under
   tr-TR, blind to case, width and kana (`İnci` is `inci`, `INCI` is not `ınci`, a mark keeps its letter apart); trailing
   spaces on neither, as SQL Server's `=` pads, so a name clipped to its column after a space still matches. That
-  matches `Turkish_CI_AS` on Turkish case, width and kana; it differs on canonically equivalent sequences, on
-  expansions (ß/ss, æ/ae), and for the key on fullwidth letters and ß; and an invisible soft hyphen or zero-width space
-  splits a name or not by the host (ICU ignores them, NLS does not). `DuplicateRuleDifferentialTests` holds the rule to
-  the old SQL on every case it seeds.
+  matches `Turkish_CI_AS` on Turkish case, width and kana; where it differs, on every host and on ICU or NLS alone, is
+  in `DuplicatePairs`' remarks. `DuplicateRuleDifferentialTests` holds the rule to the old SQL on every case it seeds.
   Either channel, and shipped ones count — a duplicate
   can come after the first has left. The window is `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the
   owner sets it (the "Hazır seçenekler" tab); it is measured between order moments (`OrderedAt` ± N × 24 h), not tenant

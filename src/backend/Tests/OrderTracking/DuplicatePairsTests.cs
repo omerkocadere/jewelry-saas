@@ -194,6 +194,12 @@ public class DuplicatePairsTests
         Assert.Equal(19_999, Assert.Single(DuplicatePairs.Find(crowded, Window, new HashSet<int> { 7 })).Value.Count);
     }
 
+    private static readonly TimeSpan[] GeneratedOffsets =
+    [
+        TimeSpan.FromHours(3),
+        TimeSpan.Zero,
+        TimeSpan.FromHours(-5),
+    ];
     private static readonly string[] GeneratedKeys = ["", "k1", "k1 ", "k2", "K2", Ayse];
     private static readonly string[] GeneratedProducts =
     [
@@ -208,7 +214,8 @@ public class DuplicatePairsTests
 
     /// <summary>
     /// Orders 1 to <paramref name="orders"/>, each of a drawn customer and day — whole days and edges of the window as
-    /// often as odd minutes — with one to three drawn pieces.
+    /// often as odd minutes, each written in a drawn offset, so wall clocks and instants part — with one to three drawn
+    /// pieces.
     /// </summary>
     private static List<DuplicateCandidate> GeneratedRows(Random random, int orders)
     {
@@ -220,6 +227,7 @@ public class DuplicatePairsTests
                 random.Next(2) == 0
                     ? Day0.AddDays(random.Next(0, 25))
                     : Day0.AddMinutes(random.Next(0, 25 * 24 * 60)).AddTicks(random.Next(3) - 1);
+            at = at.ToOffset(GeneratedOffsets[random.Next(GeneratedOffsets.Length)]);
             for (var piece = random.Next(1, 4); piece > 0; piece--)
                 rows.Add(Piece(order, at, GeneratedProducts[random.Next(GeneratedProducts.Length)], key));
         }

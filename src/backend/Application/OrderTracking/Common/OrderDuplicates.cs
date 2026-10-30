@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// of either side.</para>
 /// <para><b>The rule is C#, its data the repeat customers' rows.</b> <see cref="CandidatesAsync"/> reads the tenant's
 /// counting orders of customers with two or more of them, with their pieces' products — most customers order once, so a
-/// busy tenant's few hundred rows — and <see cref="DuplicatePairs"/> pairs them; how it compares two keys or two names
+/// small share of the tenant's orders — and <see cref="DuplicatePairs"/> pairs them; how it compares two keys or names
 /// is defined there, not by the SQL it replaced. It is read three ways: the "Mükerrerler" filter, its count and the
 /// export take the orders it flags (<see cref="FlaggedIdsAsync(IApplicationDbContext, int, CancellationToken)"/>); the
 /// list's page its orders' others, for the page's customers only (<see cref="OfAsync"/>); and the customers page its

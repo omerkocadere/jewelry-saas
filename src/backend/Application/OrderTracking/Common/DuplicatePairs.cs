@@ -24,10 +24,11 @@ internal sealed record DuplicateCandidate(
 /// <para><b>Defined here, not by the SQL it replaced.</b> The customer's key compares ordinally, since it is folded
 /// before it is stored, and a product's name under tr-TR, blind to case, width and kana. That matches
 /// <c>Turkish_CI_AS</c> on Turkish case (<c>İ</c> is the capital of <c>i</c> and <c>I</c> of <c>ı</c>), width and kana.
-/// It differs on canonically equivalent sequences, on expansions (ß/ss, æ/ae), and, for the key, on fullwidth letters
-/// and ß. An invisible U+00AD or U+200B splits a name or not by the host: ICU ignores them, NLS does not. Trailing
-/// spaces count on neither, as SQL Server's <c>=</c> pads the shorter side: a name clipped to its column after a space
-/// still matches the name without it.</para>
+/// On every host it differs on canonically equivalent sequences (a precomposed and a decomposed ş pair) and, for the
+/// key, on fullwidth letters and ß. The rest depends on the host's globalization library: on ICU, expansions (ß/ss,
+/// æ/ae) do not pair, where NLS pairs them as the collation did; and a zero-width space (U+200B) splits a name under
+/// NLS only, while both ignore a soft hyphen (U+00AD). Trailing spaces count on neither, as SQL Server's <c>=</c> pads
+/// the shorter side: a name clipped to its column after a space still matches the name without it.</para>
 /// <para><b>Once per product.</b> An order's pieces count once for each product they hold, so two pieces of one product
 /// never pair an order with itself, and two products shared with another order name it once.</para>
 /// <para><b>Never every pair to find the flagged.</b> One customer's key can hold thousands of orders of one product

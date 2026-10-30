@@ -334,9 +334,8 @@ The engine defines them, not today's SQL:
   SQL Server's `=` pads.
 - A piece list is reduced to one entry per (order, product).
 
-That matches `Turkish_CI_AS` on Turkish case, width and kana. It differs on canonically equivalent sequences, on
-expansions (ß/ss, æ/ae), and for `CustomerKey` on fullwidth letters and ß; an invisible U+00AD or U+200B splits a name
-or not by the host (ICU ignores them, NLS does not).
+That matches `Turkish_CI_AS` on Turkish case, width and kana; where it differs, on every host and on ICU or NLS
+alone, is in `DuplicatePairs`' remarks.
 
 A differential test runs the engine and today's SQL over the same seeded tenants and asserts equal sets. It covers
 ties on `OrderedAt`, exact window edges, two pieces of one product in one order, cancelled, returned, dismissed,
