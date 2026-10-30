@@ -43,9 +43,8 @@ internal static class VaultAssignment
         // could not so much as rename it. The leaver stays until someone unticks them.
         var newcomers = requested.Except(existing.Select(vu => vu.UserId)).ToList();
 
-        // Matched by hand as well as by the global filter, which ApplicationUser does carry but which
-        // turns into a bypass for a session with no tenant. A well-formed id from another shop that
-        // slipped through would get a drawer they can read, write and empty.
+        // Matched by hand as well as by the global filter: a well-formed id from another shop that slipped
+        // through would get a drawer they can read, write and empty.
         var valid = await context
             .Users.Where(u => newcomers.Contains(u.Id) && u.TenantId == tenantId)
             .Select(u => u.Id)

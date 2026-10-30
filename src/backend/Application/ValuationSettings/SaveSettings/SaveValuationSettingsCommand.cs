@@ -33,13 +33,9 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// <para><b>Gold and the silver bar are two tables saved by one routine.</b> The rows share
 /// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
 ///
-/// <para><b>This shop's rows, said out loud.</b> The global tenant filter reads
-/// <c>CurrentTenantId == null || TenantId == CurrentTenantId</c>, so a request belonging to no shop is
-/// a bypass that loads <i>every</i> shop's sheet — keyed by hallmark, a duplicate-key throw the moment
-/// two shops have configured the same one. <see cref="TenantRateSheet"/> states the rule in full for
-/// the read side and is the documented exception to "never hand-write <c>WHERE TenantId = X</c>"; it
-/// reads with no tracking, so the sheet a command edits is loaded here with the same predicate rather
-/// than through it. A request with no shop is refused before it gets here — the command is
+/// <para><b>This shop's rows, said out loud.</b> <see cref="TenantRateSheet"/> names the shop for the
+/// read side; it reads with no tracking, so the sheet a command edits is loaded here with the same
+/// predicate rather than through it. A request with no shop is refused before it gets here — the command is
 /// <see cref="ITenantScoped"/> and opens itself to nobody else: there is no sheet to edit, and the
 /// TenantAdmin policy on the route is not where that belongs.</para>
 ///

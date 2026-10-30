@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Options;
@@ -35,7 +36,8 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         DefaultTrialDays = 30,
     };
 
-    private static ManualTimeProvider NineInTheMorning() => new(new DateTimeOffset(2026, 10, 9, 9, 0, 0, TimeSpan.Zero));
+    private static ManualTimeProvider NineInTheMorning() =>
+        new(new DateTimeOffset(2026, 10, 9, 9, 0, 0, TimeSpan.Zero));
 
     [RequiresDockerFact]
     public async Task AShopIsChargedWhatWasAgreedWithIt()
@@ -44,10 +46,14 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var shop = await AShop(db);
 
-        var opened = await Handler(db, NineInTheMorning()).Handle(TwelveMonths(shop, amount: 3_000m), CancellationToken.None);
+        var opened = await Handler(db, NineInTheMorning())
+            .Handle(TwelveMonths(shop, amount: 3_000m), CancellationToken.None);
 
         Assert.True(opened.IsSuccess);
-        var period = await db.SubscriptionPeriods.Include(p => p.Payments).SingleAsync(p => p.Subscription!.TenantId == shop.Id);
+        var period = await db
+            .SubscriptionPeriods.AcrossShops()
+            .Include(p => p.Payments)
+            .SingleAsync(p => p.Subscription!.TenantId == shop.Id);
         Assert.Equal(3_000m, period.Amount);
         Assert.Equal(new DateOnly(2027, 10, 8), period.PeriodEnd);
         var payment = Assert.Single(period.Payments);
@@ -62,11 +68,15 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var shop = await AShop(db);
 
-        var opened = await Handler(db, NineInTheMorning()).Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
+        var opened = await Handler(db, NineInTheMorning())
+            .Handle(TwelveMonths(shop, amount: 0m), CancellationToken.None);
 
         Assert.True(opened.IsSuccess);
         db.ChangeTracker.Clear();
-        var subscription = await db.Subscriptions.ForTenant(shop.Id, PeriodIncludeStrategy.All).SingleAsync();
+        var subscription = await db
+            .Subscriptions.AcrossShops()
+            .ForTenant(shop.Id, PeriodIncludeStrategy.All)
+            .SingleAsync();
         var period = Assert.Single(subscription.Periods);
         Assert.Equal(0m, period.Amount);
         Assert.Equal(new DateOnly(2026, 10, 9), period.PeriodStart);
@@ -91,10 +101,11 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var shop = await AShop(db);
 
-        var refused = await Handler(db, NineInTheMorning()).Handle(TwelveMonths(shop, amount: null), CancellationToken.None);
+        var refused = await Handler(db, NineInTheMorning())
+            .Handle(TwelveMonths(shop, amount: null), CancellationToken.None);
 
         Assert.Equal("Subscription.Payment.AmountRequired", refused.Error.Code);
-        Assert.False(await db.SubscriptionPeriods.AnyAsync(p => p.Subscription!.TenantId == shop.Id));
+        Assert.False(await db.SubscriptionPeriods.AcrossShops().AnyAsync(p => p.Subscription!.TenantId == shop.Id));
     }
 
     /// <summary>
@@ -115,7 +126,7 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         );
 
         Assert.Equal("Subscription.Payment.PeriodCountTooLarge", refused.Error.Code);
-        Assert.False(await db.SubscriptionPeriods.AnyAsync(p => p.Subscription!.TenantId == shop.Id));
+        Assert.False(await db.SubscriptionPeriods.AcrossShops().AnyAsync(p => p.Subscription!.TenantId == shop.Id));
 
         var opened = await handler.Handle(
             new RecordPaymentCommand(shop.Id, PeriodCount: 3, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
@@ -123,7 +134,7 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         );
 
         Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
-        var period = await db.SubscriptionPeriods.SingleAsync(p => p.Subscription!.TenantId == shop.Id);
+        var period = await db.SubscriptionPeriods.AcrossShops().SingleAsync(p => p.Subscription!.TenantId == shop.Id);
         Assert.Equal(new DateOnly(2029, 10, 8), period.PeriodEnd);
     }
 
@@ -146,7 +157,10 @@ public class PeriodAmountTests(SqlServerFixture fixture)
 
         Assert.True(first.IsSuccess);
         Assert.Equal("Subscription.Payment.Duplicate", second.Error.Code);
-        Assert.Equal(1, await db.SubscriptionPeriods.CountAsync(p => p.Subscription!.TenantId == shop.Id));
+        Assert.Equal(
+            1,
+            await db.SubscriptionPeriods.AcrossShops().CountAsync(p => p.Subscription!.TenantId == shop.Id)
+        );
     }
 
     /// <summary>The same months asked for again once the moment has passed are a second, meant extension.</summary>
@@ -165,7 +179,8 @@ public class PeriodAmountTests(SqlServerFixture fixture)
 
         Assert.True(second.IsSuccess);
         var starts = await db
-            .SubscriptionPeriods.Where(p => p.Subscription!.TenantId == shop.Id)
+            .SubscriptionPeriods.AcrossShops()
+            .Where(p => p.Subscription!.TenantId == shop.Id)
             .OrderBy(p => p.PeriodStart)
             .Select(p => p.PeriodStart)
             .ToListAsync();
@@ -200,10 +215,18 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     }
 
     /// <summary>Whether the platform's list, filtered to a standing and searched by the shop's own name, holds the shop.</summary>
-    private static async Task<bool> IsListed(ApplicationDbContext db, TimeProvider clock, Tenant shop, SubscriptionStatus status)
+    private static async Task<bool> IsListed(
+        ApplicationDbContext db,
+        TimeProvider clock,
+        Tenant shop,
+        SubscriptionStatus status
+    )
     {
         var handler = new GetAllTenantsQueryHandler(db, new NobodyCounted(), clock, Options.Create(Terms));
-        var page = await handler.Handle(new GetAllTenantsQuery { SubscriptionStatus = status, SearchTerm = shop.Name }, CancellationToken.None);
+        var page = await handler.Handle(
+            new GetAllTenantsQuery { SubscriptionStatus = status, SearchTerm = shop.Name },
+            CancellationToken.None
+        );
 
         return page.Value.Items.Any(t => t.Id == shop.Id);
     }
@@ -235,24 +258,35 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     /// <summary>The shop list also counts each shop's people; nothing here turns on the count.</summary>
     private sealed class NobodyCounted : IUserStatisticsService
     {
-        public Task<int> CountUsersByTenantAsync(int tenantId, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountUsersByTenantAsync(int tenantId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
 
-        public Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(IEnumerable<int> tenantIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new Dictionary<int, int>());
+        public Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(
+            IEnumerable<int> tenantIds,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new Dictionary<int, int>());
 
         public Task<int> CountAllUsersAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
 
-        public Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountUsersCreatedAfterAsync(
+            DateTimeOffset date,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(0);
 
-        public Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new Dictionary<(int Year, int Month), int>());
+        public Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(
+            DateTimeOffset since,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new Dictionary<(int Year, int Month), int>());
     }
 
     private static RecordPaymentCommandHandler Handler(IApplicationDbContext db, TimeProvider clock) =>
         new(
             db,
             Options.Create(Terms),
-            new SubscriptionStatusChangeNotifier(new NoPublisher(), NullLogger<SubscriptionStatusChangeNotifier>.Instance),
+            new SubscriptionStatusChangeNotifier(
+                new NoPublisher(),
+                NullLogger<SubscriptionStatusChangeNotifier>.Instance
+            ),
             clock,
             NullLogger<RecordPaymentCommandHandler>.Instance
         );

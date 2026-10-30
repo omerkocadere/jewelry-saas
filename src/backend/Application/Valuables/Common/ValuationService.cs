@@ -244,10 +244,9 @@ internal sealed class ValuationService(
 
     /// <summary>The tenant's own has multipliers for this coin, or <c>null</c> to fall back to the catalog.</summary>
     /// <remarks>
-    /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> The global tenant filter's
-    /// null-tenant arm is a SuperAdmin bypass returning every shop's rows, which keyed by hallmark or coin is a
-    /// duplicate-key throw — the sheet states the scoping once and answers "no tenant, no rows", which puts an
-    /// unscoped request back on the hallmark and the catalog instead of on a stranger's milyem.</para>
+    /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> The sheet reads the shop's
+    /// rows once and answers "no tenant, no rows", which puts an unscoped request back on the hallmark and the
+    /// catalog instead of on a stranger's milyem.</para>
     ///
     /// <para>Read once per scope, not once per call: a fiş values every gold line and every gold tender through
     /// here, and this is also the POS quote endpoint, which the dialog refires on every selection change. The

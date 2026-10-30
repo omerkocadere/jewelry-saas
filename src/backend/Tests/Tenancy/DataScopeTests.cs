@@ -17,8 +17,17 @@ namespace KuyumSmart.Tests.Tenancy;
 [Collection(SqlServerCollection.Name)]
 public class DataScopeTests(SqlServerFixture fixture)
 {
+    /// <summary>Work that reads before anything named its scope is a path that skipped the pipeline or the runner.</summary>
     [Fact]
-    public void Reading_an_unset_scope_reads_none() => Assert.Equal(DataScope.None, new DataScopeHolder().Current);
+    public void Reading_an_unset_scope_throws()
+    {
+        var unset = Assert.Throws<InvalidOperationException>(() => new DataScopeHolder().Current);
+
+        Assert.Equal(
+            "No data scope: set it in the request pipeline or run the work through IDataScopeRunner",
+            unset.Message
+        );
+    }
 
     [Fact]
     public void Setting_the_same_scope_twice_is_allowed()
@@ -40,16 +49,6 @@ public class DataScopeTests(SqlServerFixture fixture)
         Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Shop(2)));
         Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Platform));
         Assert.Equal(DataScope.Shop(1), holder.Current);
-    }
-
-    /// <summary>Whoever read it acted on <see cref="DataScope.None"/>; a scope set after that would be a second answer.</summary>
-    [Fact]
-    public void Setting_after_a_read_throws()
-    {
-        var holder = new DataScopeHolder();
-        _ = holder.Current;
-
-        Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Shop(1)));
     }
 
     [Fact]

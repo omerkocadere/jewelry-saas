@@ -19,15 +19,12 @@ namespace KuyumSmart.Tests.Valuables;
 /// no shop at all.
 /// </summary>
 /// <remarks>
-/// <para><b>The global tenant filter cannot answer this.</b> It reads
-/// <c>CurrentTenantId == null || e.TenantId == CurrentTenantId</c>, so a SuperAdmin request — whose
-/// tenant is null — is a bypass and gets every shop's rows. Keyed by hallmark or by coin that is a
-/// duplicate-key throw with two shops configured and, with one, a document quietly priced against a
-/// stranger's figures. Neither shows up on any screen.</para>
+/// <para><b>Every shop's rows would be wrong twice.</b> Keyed by hallmark or by coin, a SuperAdmin
+/// request that read them would be a duplicate-key throw with two shops configured and, with one, a
+/// document quietly priced against a stranger's figures. Neither shows up on any screen.</para>
 ///
 /// <para>Against a real server because the question <i>is</i> the query: which rows come back for
-/// whom. Nothing in-memory proves how an explicit predicate composes with a global filter that is
-/// itself conditional.</para>
+/// whom. Nothing in-memory proves how the sheet's predicate composes with the global filter.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class TenantRateSheetTests(SqlServerFixture fixture)

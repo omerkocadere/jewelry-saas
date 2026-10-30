@@ -47,7 +47,7 @@ namespace KuyumSmart.Infrastructure.Data;
 /// <para>
 /// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="IDataScope"/> of the unit of
 /// work it belongs to says whose rows those are: set by the request pipeline from the principal, or by <see cref="IDataScopeRunner"/>
-/// for work of its own. When the scope names no shop (SuperAdmin bypass mode), tenant filters are disabled.
+/// for work of its own. A scope that names no shop reads no shop's rows; a cross-shop read says so with <c>AcrossShops()</c>.
 /// </para>
 /// <para>
 /// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
@@ -176,7 +176,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     /// <summary>
     /// The shop the data scope names. Consumed by the global query filters registered in
-    /// <see cref="OnModelCreating"/>. <c>null</c> means SuperAdmin bypass mode (no tenant filtering).
+    /// <see cref="OnModelCreating"/>. <c>null</c> names no shop: no shop's row matches it.
     /// </summary>
     private int? CurrentTenantId => DataScope.ShopId;
 

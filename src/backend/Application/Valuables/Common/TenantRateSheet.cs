@@ -8,21 +8,12 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// The shop's own milyem and çarpan rows — <b>this</b> shop's — read once per save.
 /// </summary>
 /// <remarks>
-/// <para><b>Explicitly scoped to the tenant, which the global query filter does not do here.</b> That
-/// filter reads <c>CurrentTenantId == null || e.TenantId == CurrentTenantId</c>: a null tenant is a
-/// SuperAdmin bypass and returns <i>every</i> tenant's rows. For a list that is right — a platform
-/// screen showing all shops — and for a lookup keyed by hallmark or by coin it is a defect twice over.
-/// Two shops with a 22K row make <c>ToDictionaryAsync</c> throw on the duplicate key, and one other
-/// shop configured makes a document quietly measure its metal against a stranger's milyem. So the
-/// predicate is written out, and a request with no tenant of its own gets <b>no rows at all</b> — the
-/// board then falls back to the hallmark and to the catalog, which is what an unconfigured shop gets
-/// and the only honest answer when there is no shop to ask.</para>
-///
-/// <para>This is the documented exception to "never hand-write <c>WHERE TenantId = X</c>". That rule
-/// exists to stop a second, weaker copy of the isolation filter; the predicate here is <i>narrower</i>
-/// than the global one and composes with it harmlessly. The question is not "may this request see the
-/// row" but "whose figures is this document measured by", and the SuperAdmin bypass has no answer to
-/// that.</para>
+/// <para><b>One shop's rows, or none.</b> Keyed by hallmark or by coin, a second shop's rows would be a
+/// duplicate-key throw, and a stranger's milyem a document quietly measured against the wrong figures.
+/// A request with no shop of its own gets <b>no rows at all</b> — the board then falls back to the
+/// hallmark and to the catalog, which is what an unconfigured shop gets and the only honest answer when
+/// there is no shop to ask. The global filter gives that answer by itself; the predicate written out
+/// here names the same shop the cached copy is keyed by.</para>
 ///
 /// <para><b>One reader for both consumers.</b> <see cref="Valuer"/> builds a whole board out of these
 /// and <c>ValuationService</c> asks per line; each used to read the two tables for itself, which was

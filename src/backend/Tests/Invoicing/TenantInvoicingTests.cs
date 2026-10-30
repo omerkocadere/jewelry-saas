@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Invoicing.Common;
@@ -19,8 +20,9 @@ namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
 /// A platform admin setting up another shop's PayFlex account and mode. The rule that matters most: the admin belongs to
-/// no shop, so the tenant filter does not narrow what they read — and a handler that leaned on it would change whichever
-/// shop's row came first. Every case here is two shops, and the one that was not named must come out as it went in.
+/// no shop, so a handler reads every shop's rows with <c>AcrossShops()</c> and must name the one it changes — or it would
+/// change whichever shop's row came first. Every case here is two shops, and the one that was not named must come out as
+/// it went in; the checks read the same way.
 /// </summary>
 /// <remarks>
 /// <b>Against a real server</b>, because what is under test is which row a query finds and which shop a new row is
@@ -80,7 +82,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
     }
 
     private static Task<InvoicingSettings> RowOfAsync(ApplicationDbContext db, int tenantId) =>
-        db.InvoicingSettings.AsNoTracking().SingleAsync(s => s.TenantId == tenantId);
+        db.InvoicingSettings.AcrossShops().AsNoTracking().SingleAsync(s => s.TenantId == tenantId);
 
     [RequiresDockerFact]
     public async Task SavingTheAccount_ChangesTheNamedShopAndNoOtherOne()
@@ -110,7 +112,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
 
         Assert.True(saved.IsSuccess);
         Assert.NotNull((await RowOfAsync(db, shop.Id)).PayFlexAccount);
-        Assert.False(await db.InvoicingSettings.AsNoTracking().AnyAsync(s => s.TenantId == 0));
+        Assert.False(await db.InvoicingSettings.AcrossShops().AsNoTracking().AnyAsync(s => s.TenantId == 0));
     }
 
     [RequiresDockerFact]
@@ -140,7 +142,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
 
         Assert.Equal(TenantErrors.NotFound, saved.Error);
         Assert.Empty(payFlex.Verified);
-        Assert.False(await db.InvoicingSettings.AsNoTracking().AnyAsync(s => s.TenantId == int.MaxValue));
+        Assert.False(await db.InvoicingSettings.AcrossShops().AsNoTracking().AnyAsync(s => s.TenantId == int.MaxValue));
     }
 
     [RequiresDockerFact]
@@ -350,7 +352,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
         await Saver(db, new FakePayFlex()).Handle(Save(shop.Id), CancellationToken.None);
 
         // The row copied to another shop would carry a ciphertext sealed for this one — as a restored database does.
-        var row = await db.InvoicingSettings.SingleAsync(s => s.TenantId == shop.Id);
+        var row = await db.InvoicingSettings.AcrossShops().SingleAsync(s => s.TenantId == shop.Id);
         var copied = await ShopAsync(db, "Copy", withSettings: false);
         var clone = Settings();
         clone.TenantId = copied.Id;

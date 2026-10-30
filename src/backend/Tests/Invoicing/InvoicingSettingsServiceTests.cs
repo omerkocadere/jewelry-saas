@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -77,7 +78,8 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
 
         await using var check = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         var rows = await check
-            .InvoicingSettings.AsNoTracking()
+            .InvoicingSettings.AcrossShops()
+            .AsNoTracking()
             .Where(s => s.TenantId == mine || s.TenantId == theirs)
             .ToListAsync();
 
@@ -160,7 +162,7 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
         Assert.Equal(InvoicingErrors.PayFlexAccountMissing, refused.Error);
 
         await using var check = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
-        Assert.False(await check.InvoicingSettings.AsNoTracking().AnyAsync(s => s.TenantId == mine));
+        Assert.False(await check.InvoicingSettings.AcrossShops().AsNoTracking().AnyAsync(s => s.TenantId == mine));
     }
 
     [RequiresDockerFact]
