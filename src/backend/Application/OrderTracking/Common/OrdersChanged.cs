@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.OrderTracking;
+
 namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>
@@ -9,7 +11,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <param name="OrderIds">The orders the save changed; none when only the duplicate window moved.</param>
 /// <param name="DuplicatesMayChange">
 /// The save may have moved a pair of the duplicate rule (<see cref="OrderDuplicates"/>): an order joined or left it
-/// (<see cref="OrderDuplicates.Counts"/>) or was deleted, one that counts changed its customer or day, a piece was added,
-/// taken off or renamed, or the window moved.
+/// (<see cref="TrackedOrder.InDuplicateRule"/>) or was deleted, one in it changed its customer or day, a piece was
+/// added, taken off or renamed, or the window moved.
 /// </param>
 public sealed record OrdersChanged(IReadOnlyList<int> OrderIds, bool DuplicatesMayChange);

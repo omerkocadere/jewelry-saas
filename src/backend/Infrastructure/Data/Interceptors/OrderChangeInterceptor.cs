@@ -18,8 +18,8 @@ namespace KuyumSmart.Infrastructure.Data.Interceptors;
 /// <para><b>A new order is not a change</b>: it rings as an arrival (<see cref="IOrderArrivalBus"/>), and its pieces
 /// and first step, keyed to an order not yet saved, are left out with it.</para>
 /// <para><b>Whether the possible duplicates may have changed</b> (<see cref="OrdersChanged.DuplicatesMayChange"/>) is the
-/// duplicate rule's own question: an order joined or left it (<see cref="OrderDuplicates.Counts"/>, asked of the order as
-/// it was and as it is), an order was deleted, an order that counts on either side moved in what pairs it
+/// duplicate rule's own question: an order joined or left it (<see cref="TrackedOrder.InDuplicateRule"/>, asked of the
+/// order as it was and as it is), an order was deleted, an order in it on either side moved in what pairs it
 /// (<see cref="PairingColumns"/>), a piece was added, taken off or renamed, or the tenant's window moved. A stage, a call,
 /// a note, a choice, or a parcel that leaves and arrives never moves a pair, and every open tab of the tenant would count
 /// again for each.</para>
@@ -38,8 +38,6 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
         nameof(TrackedOrder.CustomerKey),
         nameof(TrackedOrder.OrderedAt),
     ];
-
-    private static readonly Func<TrackedOrder, bool> Counts = OrderDuplicates.Counts.Compile();
 
     /// <summary>A tenant's orders changed in one save, and whether any change reached what the duplicate rule reads.</summary>
     private sealed class TenantChanges
@@ -106,36 +104,42 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
     }
 
     /// <summary>The changed orders of this save, by tenant.</summary>
+    /// <remarks>
+    /// One read of the change tracker: <c>Entries()</c> first scans every tracked entity for changes, and every save of
+    /// every module comes through here, the many with no order among them.
+    /// </remarks>
     private static Dictionary<int, TenantChanges> Collect(DbContext? context)
     {
         var changed = new Dictionary<int, TenantChanges>();
         if (context is null)
             return changed;
 
+        var entries = context.ChangeTracker.Entries().ToList();
+
         // A piece, a call or a step names its order by id; the order, loaded with it, says whose it is.
         var tenantOf = new Dictionary<int, int>();
-        foreach (var order in context.ChangeTracker.Entries<TrackedOrder>())
+        foreach (var entry in entries)
         {
-            if (order.State == EntityState.Added)
+            if (entry.Entity is not TrackedOrder order || entry.State == EntityState.Added)
                 continue;
-            tenantOf[order.Entity.Id] = order.Entity.TenantId;
-            if (order.State is EntityState.Modified or EntityState.Deleted)
-                Add(changed, order.Entity.TenantId, order.Entity.Id, MovesDuplicates(order));
-        }
-
-        foreach (var settings in context.ChangeTracker.Entries<OrderTrackingSettings>())
-        {
-            if (MovesWindow(settings))
-                Tenant(changed, settings.Entity.TenantId).DuplicatesMayChange = true;
+            tenantOf[order.Id] = order.TenantId;
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+                Add(changed, order.TenantId, order.Id, MovesDuplicates(entry, order));
         }
 
         // A piece's choice names its piece, not its order: gathered here, and the pieces read only when one changed.
         HashSet<int>? choiceLines = null;
-        foreach (var entry in context.ChangeTracker.Entries())
+        foreach (var entry in entries)
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
 
+            if (entry.Entity is OrderTrackingSettings settings)
+            {
+                if (MovesWindow(entry, settings))
+                    Tenant(changed, settings.TenantId).DuplicatesMayChange = true;
+                continue;
+            }
             if (entry.Entity is TrackedOrderLineChoice choice)
             {
                 (choiceLines ??= []).Add(choice.TrackedOrderLineId);
@@ -151,15 +155,14 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
         // The piece, always loaded with its choices, names its order.
         if (choiceLines is not null)
         {
-            foreach (var line in context.ChangeTracker.Entries<TrackedOrderLine>())
+            foreach (var entry in entries)
             {
-                var orderId = line.Entity.TrackedOrderId;
                 if (
-                    line.State != EntityState.Added
-                    && choiceLines.Contains(line.Entity.Id)
-                    && tenantOf.TryGetValue(orderId, out var tenantId)
+                    entry is { Entity: TrackedOrderLine line, State: not EntityState.Added }
+                    && choiceLines.Contains(line.Id)
+                    && tenantOf.TryGetValue(line.TrackedOrderId, out var tenantId)
                 )
-                    Add(changed, tenantId, orderId, duplicatesMayChange: false);
+                    Add(changed, tenantId, line.TrackedOrderId, duplicatesMayChange: false);
             }
         }
 
@@ -167,30 +170,28 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
     }
 
     /// <summary>
-    /// The order joined or left the rule, or it counts on either side and moved in what pairs it. A deleted one is
+    /// The order joined or left the rule, or it is in it on either side and moved in what pairs it. A deleted one is
     /// always said: its pieces go with it, and a piece taken off is (<see cref="PieceMovesDuplicates"/>).
     /// </summary>
-    private static bool MovesDuplicates(EntityEntry<TrackedOrder> order)
+    private static bool MovesDuplicates(EntityEntry entry, TrackedOrder order)
     {
-        if (order.State == EntityState.Deleted)
+        if (entry.State == EntityState.Deleted)
             return true;
 
-        var countedBefore = Counts((TrackedOrder)order.OriginalValues.ToObject());
-        var countsNow = Counts(order.Entity);
-        return countedBefore != countsNow
-            || (countedBefore || countsNow) && PairingColumns.Any(column => order.Property(column).IsModified);
+        var wasIn = ((TrackedOrder)entry.OriginalValues.ToObject()).IsInDuplicateRule;
+        var isIn = order.IsInDuplicateRule;
+        return wasIn != isIn || (wasIn || isIn) && PairingColumns.Any(column => entry.Property(column).IsModified);
     }
 
     /// <summary>
     /// The tenant's window moved: changed, or made away from the default the rule read while the tenant had no settings
     /// row (<c>OrderDuplicates.WindowAsync</c>).
     /// </summary>
-    private static bool MovesWindow(EntityEntry<OrderTrackingSettings> settings) =>
-        settings.State switch
+    private static bool MovesWindow(EntityEntry entry, OrderTrackingSettings settings) =>
+        entry.State switch
         {
-            EntityState.Added => settings.Entity.DuplicateWindowDays
-                != OrderTrackingSettings.DefaultDuplicateWindowDays,
-            EntityState.Modified => settings.Property(s => s.DuplicateWindowDays).IsModified,
+            EntityState.Added => settings.DuplicateWindowDays != OrderTrackingSettings.DefaultDuplicateWindowDays,
+            EntityState.Modified => entry.Property(nameof(OrderTrackingSettings.DuplicateWindowDays)).IsModified,
             _ => false,
         };
 

@@ -150,29 +150,84 @@ public sealed class Notifications : IEndpointGroup
             eventType: SseEventTypes.InitialState
         );
 
+        return TypedResults.ServerSentEvents(
+            TabStream(initialEvent, reader, arrivalReader, changeReader, serializerOptions, Unsubscribe, logger, ct)
+        );
+    }
+
+    /// <summary>
+    /// What one tab's stream sends: <paramref name="initialEvent"/>, then the bell's events and the tenant's new and
+    /// changed orders as they come, with the keepalive, until the request ends — or until the change bus has let the tab
+    /// go and what it kept is read.
+    /// </summary>
+    /// <remarks>
+    /// A tab the change bus let go fell behind and lost a change (<c>OrderChangeBus</c>): its stream ends, and the client
+    /// reconnects, the new stream's initial event being its resync. A platform admin's order channels are finished from
+    /// the start: that lets nothing go.
+    /// </remarks>
+    internal static IAsyncEnumerable<SseItem<string>> TabStream(
+        SseItem<string> initialEvent,
+        ChannelReader<NotificationSseEvent> bell,
+        ChannelReader<OrderArrival> arrivals,
+        ChannelReader<OrdersChanged> changes,
+        JsonSerializerOptions json,
+        Action unsubscribe,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var open = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (!changes.Completion.IsCompleted)
+            _ = changes.Completion.ContinueWith(
+                static (_, state) => EndQuietly((CancellationTokenSource)state!),
+                open,
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default
+            );
+
+        // The stream's end stops the drains behind it, whatever ended it.
+        void Closed()
+        {
+            unsubscribe();
+            EndQuietly(open);
+            open.Dispose();
+        }
+
         SseItem<string> Notification(NotificationSseEvent evt) =>
-            new(JsonSerializer.Serialize(evt, serializerOptions), eventType: SseEventTypes.Notification);
+            new(JsonSerializer.Serialize(evt, json), eventType: SseEventTypes.Notification);
 
         SseItem<string> OrderArrived(OrderArrival arrival) =>
-            new(JsonSerializer.Serialize(arrival, serializerOptions), eventType: SseEventTypes.OrderArrived);
+            new(JsonSerializer.Serialize(arrival, json), eventType: SseEventTypes.OrderArrived);
 
         SseItem<string> OrderChanged(OrdersChanged change) =>
-            new(JsonSerializer.Serialize(change, serializerOptions), eventType: SseEventTypes.OrderChanged);
+            new(JsonSerializer.Serialize(change, json), eventType: SseEventTypes.OrderChanged);
 
         // The tenant's orders, new and changed, as one source beside the bell's.
-        var orders = ServerSentEventStream.Merge(arrivalReader, OrderArrived, changeReader, OrderChanged, ct);
+        var orders = ServerSentEventStream.Merge(arrivals, OrderArrived, changes, OrderChanged, open.Token);
 
-        return TypedResults.ServerSentEvents(
-            ServerSentEventStream.Stream(
-                initialEvent,
-                ServerSentEventStream.Merge(reader, Notification, orders, item => item, ct),
-                item => item,
-                Unsubscribe,
-                logger,
-                "notifications",
-                ct
-            )
+        return ServerSentEventStream.Stream(
+            initialEvent,
+            ServerSentEventStream.Merge(bell, Notification, orders, item => item, open.Token),
+            item => item,
+            Closed,
+            logger,
+            "notifications",
+            open.Token
         );
+    }
+
+    /// <summary>Ends a stream's token, which its own end may have disposed already.</summary>
+    private static void EndQuietly(CancellationTokenSource open)
+    {
+        try
+        {
+            open.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The stream had already ended.
+        }
     }
 
     /// <summary>The order stream of a session with no tenant: finished before it starts, so only the bell is left.</summary>

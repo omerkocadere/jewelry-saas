@@ -15,8 +15,11 @@ untouched in every scenario.
 | `OrderChangeBus`       | `IOrderChangeBus`       | `tenantId` (int) | `OrdersChanged`      | A changed order refreshes the tenant's open lists, no ring |
 
 All four derive from `ChannelFanOutBus<T>`: multiple concurrent subscribers per key (multi-tab) via
-`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The two order buses are Bounded(100), DropOldest like
-the scan's — a missed ring or change costs nothing, the list re-reads on the next. Their publisher is also the
+`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The two order buses are Bounded(100). The arrival bus drops
+the oldest like the scan's: a missed ring costs nothing, as any later arrival has the list and the counts read anew.
+The change bus cannot: a change says whether it may have moved the possible duplicates, and the ones after a lost one
+need not say it again. So a tab that falls 100 changes behind is let go (`OrderChangeBus`): its stream ends once it
+has sent what was kept, and its reconnect's `initial-state` is the client's resync. Their publisher is also the
 Hangfire sync job, so on several servers a ring or change is heard only by tabs on the server that ran the job.
 
 **One stream per tab.** The order buses have no endpoint of their own: `/api/Notifications/stream` subscribes a tenant

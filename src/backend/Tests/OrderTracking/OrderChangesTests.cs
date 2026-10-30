@@ -170,8 +170,8 @@ public class OrderChangesTests(SqlServerFixture fixture)
         Assert.True(said.DuplicatesMayChange);
     }
 
-    // Whether an order counts is the rule's own question (OrderDuplicates.Counts), not whether its status moved: a parcel
-    // that leaves and arrives is the same sale, and only one that comes back leaves the rule.
+    // Whether an order counts is the rule's own question (TrackedOrder.InDuplicateRule), not whether its status moved:
+    // a parcel that leaves and arrives is the same sale, and only one that comes back leaves the rule.
     [RequiresDockerFact]
     public async Task A_parcel_changes_duplicates_only_when_it_comes_back()
     {
@@ -326,6 +326,83 @@ public class OrderChangesTests(SqlServerFixture fixture)
         }
     }
 
+    // A call is the counter's most frequent order action ("Aranacaklar"): a row of its own and a history step, and the
+    // call-back day on the order — nothing the duplicate rule reads.
+    [RequiresDockerFact]
+    public async Task A_call_publishes_no_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+
+        var said = await SavedAsync(
+            tenant,
+            id,
+            order =>
+                Assert.True(
+                    order.RecordCall("Ulaşılamadı", CallBackChoice.Set, DateOnly.FromDateTime(Now.Date), Now).IsSuccess
+                )
+        );
+
+        Assert.False(said.DuplicatesMayChange);
+    }
+
+    // The tenant's note on the order, and its urgency with it: the order's own columns, none of them the rule's.
+    [RequiresDockerFact]
+    public async Task A_note_publishes_no_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+
+        var said = await SavedAsync(
+            tenant,
+            id,
+            order =>
+                Assert.True(order.EditTerms(new OrderTerms(null, true, "Kutuya kart koy", null), null, Now).IsSuccess)
+        );
+
+        Assert.False(said.DuplicatesMayChange);
+    }
+
+    /// <summary>
+    /// The interceptor reads the change tracker once a save, whatever the save holds — orders, pieces, their choices, a
+    /// call, the settings: every save of every module pays for it, the ones with no order too.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_save_costs_one_change_scan_for_its_order_changes()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant, Typed(1, new LineAttributes("A", [new(LineField.Size, "Boy", "17 cm")])));
+        var size = 17;
+
+        // The same save each time: a piece's size typed anew, a call, the settings asked to read the orders again.
+        async Task<int> ScansAsync(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
+        {
+            await using var db = fixture.CreateContext(tenant, interceptors);
+            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
+            Edit(
+                order,
+                pieces:
+                [
+                    (
+                        order.Lines.Single().Id,
+                        Piece("Kazımalı Kolye", new LineAttributes("A", [new(LineField.Size, "Boy", $"{++size} cm")]))
+                    ),
+                ]
+            );
+            Assert.True(order.RecordCall("Ulaşılamadı", CallBackChoice.Keep, null, Now).IsSuccess);
+            (await db.OrderTrackingSettings.SingleOrDefaultAsync())?.RereadOrders();
+            var scans = 0;
+            db.ChangeTracker.DetectingAllChanges += (_, _) => scans++;
+            await db.SaveChangesAsync();
+            return scans;
+        }
+
+        var without = await ScansAsync();
+        var with = await ScansAsync(new OrderChangeInterceptor(new Bus()));
+
+        Assert.Equal(without + 1, with);
+    }
+
     // A piece moved to a stage changes the piece's row and a history step, not the order's own row — nor anything the
     // duplicate rule reads.
     [RequiresDockerFact]
@@ -443,7 +520,9 @@ public class OrderChangesTests(SqlServerFixture fixture)
         }
         var bus = new Bus();
 
-        await using (var owner = fixture.CreateContext(tenant))
+        // The interceptor attached as in production: the command's own save (the mapping, the settings' re-read) adds no
+        // second change.
+        await using (var owner = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
             var filed = await new SetVariantMappingCommandHandler(
                 owner,
@@ -495,14 +574,15 @@ public class OrderChangesTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The save asks <see cref="OrderDuplicates.Counts"/> of the order as it was, which it has only as the order's own
-    /// columns: a condition on a piece, a call or the customer's record would read nothing there and miss the change.
+    /// The save asks <see cref="TrackedOrder.InDuplicateRule"/> of the order as it was, which it has only as the order's
+    /// own columns: a condition on a piece, a call or the customer's record would read nothing there and miss the
+    /// change.
     /// </summary>
     [Fact]
-    public void Counts_reads_only_the_orders_own_columns()
+    public void The_duplicate_rule_takes_an_order_in_by_its_own_columns_only()
     {
         var read = new MembersOf<TrackedOrder>();
-        read.Visit(OrderDuplicates.Counts);
+        read.Visit(TrackedOrder.InDuplicateRule);
 
         Assert.NotEmpty(read.Names);
         Assert.All(

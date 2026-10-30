@@ -370,6 +370,28 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public bool HasChannelConflict => InChannelConflictNow(this);
 
     /// <summary>
+    /// The order takes part in "Mükerrer olabilir": a new sale — a resend or a repair is a deliberate copy of its source —
+    /// neither cancelled nor returned (a re-order after a return is no mistake), and not dismissed by the tenant
+    /// (<see cref="DismissDuplicate"/>).
+    /// </summary>
+    /// <remarks>
+    /// One rule, written once: the duplicate rule reads it as the query (<c>OrderDuplicates</c>), and the save asks it of
+    /// an order as it was and as it is, so the open pages count the duplicates again only when an order joined or left
+    /// them (<c>OrderChangeInterceptor</c>). The order's own columns only: the save has nothing else of the order as it
+    /// was.
+    /// </remarks>
+    public static readonly Expression<Func<TrackedOrder, bool>> InDuplicateRule = o =>
+        o.Kind == OrderKind.NewSale
+        && o.Status != TrackedOrderStatus.Cancelled
+        && o.Status != TrackedOrderStatus.Returned
+        && o.DuplicateDismissedAt == null;
+
+    private static readonly Func<TrackedOrder, bool> InDuplicateRuleNow = InDuplicateRule.Compile();
+
+    /// <summary>The order takes part in the duplicate rule (<see cref="InDuplicateRule"/>).</summary>
+    public bool IsInDuplicateRule => InDuplicateRuleNow(this);
+
+    /// <summary>
     /// Only a cancelled order is reopened, and not one the web shop cancelled too: reopened here, the sync's next turn
     /// would take ikas's cancel and close it again.
     /// </summary>

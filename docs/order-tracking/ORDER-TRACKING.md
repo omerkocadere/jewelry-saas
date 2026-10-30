@@ -80,9 +80,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   duplicates). The save publishes it, not the commands (`OrderChangeInterceptor`): any saved change to an existing
   order, its pieces, calls or history steps — by the ikas sync or in the panel — once it has landed. A save that
   changes nothing publishes nothing, and EF marks only what differs, so the sync's re-read of unchanged orders is
-  silent. A new order is left to its arrival. Every stream of the tenant hears each change, the author's own included.
-  - **`DuplicatesMayChange` is the rule's own question**: an order joined or left it (`OrderDuplicates.Counts`, asked
-    of the order as it was and as it is — a cancel, a return, a reopen, a dismissal), one that counts on either side
+  silent. A new order is left to its arrival. Every stream of the tenant hears each change, the author's own included;
+  a tab that falls 100 changes behind is let go instead, and its reconnect reads everything anew (`OrderChangeBus`).
+  - **`DuplicatesMayChange` is the rule's own question**: an order joined or left it (`TrackedOrder.InDuplicateRule`,
+    asked of the order as it was and as it is — a cancel, a return, a reopen, a dismissal), one in it on either side
     changed its customer key or day, an order was deleted, or a piece was added, taken off or renamed. A stage, a call,
     a note, a piece's choice or a parcel that leaves and arrives is not. A moved duplicate window
     (`OrderTrackingSettings.DuplicateWindowDays`) publishes a change naming no order and saying true. The mapping move
