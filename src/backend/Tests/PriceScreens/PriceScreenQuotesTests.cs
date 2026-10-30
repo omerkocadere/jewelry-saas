@@ -113,7 +113,7 @@ public class PriceScreenQuotesTests
     }
 
     /// <summary>
-    /// Ten TVs in one tenant ask together; the prices are made once per tenant per rate copy, not once per
+    /// Ten TVs of one tenant ask together; the prices are made once per tenant per rate copy, not once per
     /// TV — keyed so plainly that the key itself names the copy and the margin version it came from.
     /// </summary>
     [Fact]

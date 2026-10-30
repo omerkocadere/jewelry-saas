@@ -189,7 +189,8 @@ public class TenancyArchitectureTests
         ["Infrastructure/Identity/IdentityDirectory.cs"] =
             "The named platform lookups a tenant request may make (spec §8.6): the e-mail check, the impersonator.",
         ["Infrastructure/Identity/SessionVersionStampValidator.cs"] =
-            "Re-checks a SuperAdmin's own cookie, a principal with no tenant; a tenant user's is re-checked in its tenant.",
+            "Re-checks a SuperAdmin's own cookie, a principal with no tenant; "
+            + "a tenant user's is re-checked in its tenant.",
         ["Infrastructure/Data/Seeders/DatabaseSeeder.cs"] = "Seeds at startup, before any request.",
         ["Infrastructure/Services/Background/AiStudioRenderJob.cs"] =
             "Hangfire: reads the render's tenant off its row, then runs the render in that tenant.",

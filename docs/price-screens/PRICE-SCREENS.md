@@ -113,7 +113,7 @@ stream goes silent starts over rather than wait for the dead connection to repor
 on requires `AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`),
 and is refused in an impersonated session — the record would name the owner; turning them off asks
 nothing. The rule is `TenantBoardSettings`' own: `Draws` drops every `Cash` row unless both hold — on the
-app's board too, since a tenant's own computer can face its window as well as a TV can — the tenant's spread
+app's board too, since a store's own computer can face its window as well as a TV can — the tenant's spread
 on a foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
 conversion rate on both sides — and always drops the quote currency's own row. The edit dialog's
 checklist reads the same rule without the notice (`CanDraw`), so a dollar or euro tenant is offered no

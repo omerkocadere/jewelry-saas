@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace KuyumSmart.Tests.Common;
 
 /// <summary>
-/// An answer that carries a person's identity or the photo of their ID is not kept by the browser: a tenant's counter phone is
-/// shared, and the file would sit in its cache after the owner has gone.
+/// An answer that carries a person's identity or the photo of their ID is not kept by the browser: a store's
+/// counter phone is shared, and the file would sit in its cache after the owner has gone.
 /// </summary>
 public class NoStoreEndpointFilterTests
 {
