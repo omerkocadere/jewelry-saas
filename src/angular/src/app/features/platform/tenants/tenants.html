@@ -66,6 +66,10 @@
   <p-card>
     <p-table
       [appTableState]="tenantsTable"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
       [value]="enrichedTenants()"
       [lazy]="true"
       [paginator]="true"

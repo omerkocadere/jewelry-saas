@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  LOCALE_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form, max, maxLength, min } from '@angular/forms/signals';
@@ -27,6 +35,7 @@ import {
   stripEmpty,
   TableState,
   TableStateDirective,
+  ViewportFit,
 } from '@core/ui';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -171,11 +180,16 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     TenantAutocomplete,
     UserFilter,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
+  host: { class: 'block' },
 })
 export class ProductList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
   protected readonly locale = inject(LOCALE_ID);
 

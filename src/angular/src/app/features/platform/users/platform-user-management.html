@@ -56,6 +56,10 @@
   <p-card>
     <p-table
       [appTableState]="usersTable"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
       [value]="enrichedUsers()"
       [lazy]="true"
       [paginator]="true"

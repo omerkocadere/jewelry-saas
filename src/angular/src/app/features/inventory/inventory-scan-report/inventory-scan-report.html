@@ -290,6 +290,10 @@
       <!-- Products Table (lazy, server-paginated) -->
       <p-table
         [appTableState]="productsTable"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="productsTable.items()"
         [lazy]="true"
         (onSort)="productsTable.onSort($event)"

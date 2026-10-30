@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
 import { maxLength, form } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,7 +15,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import {
@@ -79,11 +79,16 @@ import { injectDeleteCustomer } from './delete-customer';
     Tag,
     ToggleSwitch,
     Tooltip,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './customer-list.html',
+  host: { class: 'block' },
 })
 export class CustomerList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

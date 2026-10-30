@@ -102,6 +102,19 @@ module.exports = defineConfig([
       angular.configs.templateRecommended,
       angular.configs.templateAccessibility,
     ],
-    rules: {},
+    rules: {
+      // A page list's table is fitted to the screen (`appViewportFit`, `@core/ui`) so its sideways
+      // scrollbar stays in reach; one inside a drawer, a tab or a widget says why it is not, in
+      // `data-no-viewport-fit="…"`. Without a rule a new list would quietly be the one that is not.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "Element[name='p-table']:has(BoundAttribute[name='appTableState']):not(:has(BoundAttribute[name='appViewportFit'])):not(:has(TextAttribute[name='data-no-viewport-fit']))",
+          message:
+            "A p-table with appTableState takes appViewportFit (see .claude/rules/frontend.md), or data-no-viewport-fit=\"why this table is not a page list\".",
+        },
+      ],
+    },
   }
 ]);

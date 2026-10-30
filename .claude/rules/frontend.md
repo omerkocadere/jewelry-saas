@@ -99,6 +99,14 @@ this.table.connectSource({
 - **Anything beside the table that asks the same question** (counts, a summary) reads
   `appliedCriteria`.
 
+**A page list's `p-table` (the one with `[appTableState]`) takes `appViewportFit`** (`@core/ui`), so its
+sideways scrollbar stays on the screen:
+`[appViewportFit]="host" #fit="appViewportFit" [scrollable]="true" [scrollHeight]="fit.height()"`, with
+`host: { class: 'block' }` on the component and `host` its `ElementRef`. ESLint fails a list with neither
+that nor `data-no-viewport-fit="why"`: the opt-out is for a table inside a drawer, a tab, a widget or a
+section of a longer page. It measures the page; never a fixed `calc(100vh - Nrem)`, which an open filter
+panel or a wrapped row of chips breaks. A phone gets no box of its own. Reference: `order-list`.
+
 **Every filtered list sits in `app-filter-panel`.** Lists are moving onto its `[filterBar]`: one
 server-side search box, plus the quick filters that stay in reach while the panel is folded. Read
 `backend.md` → **Search boxes** first.

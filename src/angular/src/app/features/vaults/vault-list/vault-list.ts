@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import type { GetVaultsParams, VaultDto } from '@core/api/models';
@@ -7,7 +7,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -50,11 +50,16 @@ const defaults = (): VaultFilters => ({ storeId: null, isActive: null, searchTer
     InfiniteScrollFooter,
     VaultFormDialog,
     SIGNAL_FORM,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './vault-list.html',
+  host: { class: 'block' },
 })
 export class VaultList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(VaultsService);
   private readonly lookup = inject(LookupData);
   protected readonly nav = inject(NavigationStore);

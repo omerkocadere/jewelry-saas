@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -28,7 +29,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
+import { ConfirmDialogHelper, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/money';
@@ -94,11 +95,16 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     ProgressBarModule,
     TabsModule,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-report.html',
+  host: { class: 'block' },
 })
 export class InventoryScanReport {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(InventoryStocksService);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
@@ -13,7 +13,7 @@ import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { invoiceKindText, invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
@@ -84,11 +84,16 @@ interface InvoiceRow {
     TableStateDirective,
     Tag,
     SIGNAL_FORM,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './invoice-list.html',
+  host: { class: 'block' },
 })
 export class InvoiceList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(InvoicingService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);

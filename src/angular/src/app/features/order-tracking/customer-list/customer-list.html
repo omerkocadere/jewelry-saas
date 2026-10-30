@@ -166,6 +166,10 @@
     <p-card>
       <p-table
         [appTableState]="customers"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="customers.items()"
         [lazy]="true"
         [paginator]="true"

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type {
@@ -18,6 +18,7 @@ import {
   stripEmpty,
   TableState,
   TableStateDirective,
+  ViewportFit,
 } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
@@ -173,11 +174,15 @@ interface SaleRow {
     SaleInvoiceDialog,
     SettlementPipe,
     SIGNAL_FORM,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './sale-list.html',
+  host: { class: 'block' },
 })
 export class SaleList {
+  /** The end of what the page draws: the desk table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly api = inject(SalesService);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);

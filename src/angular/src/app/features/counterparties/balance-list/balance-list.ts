@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -19,7 +19,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { heldValue } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
@@ -103,11 +103,16 @@ interface TotalSide {
     TableModule,
     TableStateDirective,
     Tag,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './balance-list.html',
+  host: { class: 'block' },
 })
 export class BalanceList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(CurrentAccountsService);
   private readonly router = inject(Router);
   private readonly lookup = inject(LookupData);

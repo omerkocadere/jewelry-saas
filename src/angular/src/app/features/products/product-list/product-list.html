@@ -393,6 +393,10 @@
     <p-card>
       <p-table
         [appTableState]="productsTable"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="items"
         [selection]="productsTable.pageSelection()"
         (selectionChange)="productsTable.setSelection($event)"

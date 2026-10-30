@@ -1,11 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import type { GetAllUsersParams, UserProfileDto } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { ImpersonationManager } from '@core/auth';
 import { AppRoles, ROLE_DISPLAY, roleDisplayOf } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
+import { ConfirmDialogHelper, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -45,11 +45,16 @@ type EnrichedUser = UserProfileDto & {
     TableStateDirective,
     Card,
     FilterPanel,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './platform-user-management.html',
+  host: { class: 'block' },
 })
 export class PlatformUserManagement {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly usersClient = inject(UsersService);
   private readonly impersonationService = inject(ImpersonationManager);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);

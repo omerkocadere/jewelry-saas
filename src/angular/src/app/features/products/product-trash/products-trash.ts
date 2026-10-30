@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, linkedSignal, signal } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
@@ -13,7 +13,13 @@ import { PRODUCT_CODE_MAX_LENGTH } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import {
+  ConfirmDialogHelper,
+  TableState,
+  TableStateDirective,
+  ToastHelper,
+  ViewportFit,
+} from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
@@ -62,11 +68,16 @@ import { Tooltip } from 'primeng/tooltip';
     UserName,
     ProductDetail,
     DatePipe,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
+  host: { class: 'block' },
 })
 export class ProductTrash {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(ProductsService);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);

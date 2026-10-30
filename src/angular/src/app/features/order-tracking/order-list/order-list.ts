@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   linkedSignal,
   signal,
@@ -43,6 +44,7 @@ import {
   TableState,
   TableStateDirective,
   ToastHelper,
+  ViewportFit,
   type Criteria,
 } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -249,11 +251,15 @@ const ARRIVAL_REFRESH_MS = 1_000;
     Tag,
     ToggleSwitch,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './order-list.html',
+  host: { class: 'block' },
 })
 export class OrderList {
+  /** The end of what the page draws: the desk table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -33,6 +34,7 @@ import {
   sameRequest,
   TableState,
   TableStateDirective,
+  ViewportFit,
   type Criteria,
 } from '@core/ui';
 import { heldValue, valueOr } from '@core/utils/resource-value';
@@ -199,11 +201,16 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
     TableStateDirective,
     Tag,
     UnresolvedInvoices,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './ikas-orders.html',
+  host: { class: 'block' },
 })
 export class IkasOrders {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(MarketplaceIkasService);
   private readonly connectionApi = inject(IkasConnectionService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);

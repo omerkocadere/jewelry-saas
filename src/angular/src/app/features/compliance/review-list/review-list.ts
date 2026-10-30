@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -15,7 +15,14 @@ import { injectT } from '@core/i18n';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { InfiniteScroll, runBusy, TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import {
+  InfiniteScroll,
+  runBusy,
+  TableState,
+  TableStateDirective,
+  ToastHelper,
+  ViewportFit,
+} from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { EmptyState, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
@@ -59,11 +66,16 @@ type ReviewView = 'Pending' | 'All';
     TableModule,
     TableStateDirective,
     Tag,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './review-list.html',
+  host: { class: 'block' },
 })
 export class ReviewList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(ComplianceService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastHelper);

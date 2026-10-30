@@ -356,6 +356,7 @@ describe('TableState descendingFirst', () => {
     template: `
       <p-table
         [appTableState]="table"
+        data-no-viewport-fit="a test host, not a page"
         [value]="table.items()"
         [lazy]="true"
         [totalRecords]="table.totalCount()"
