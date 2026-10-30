@@ -182,7 +182,7 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 | `height`                                               | a Tailwind `h-*` token, only for a dialog of tabs — it keeps one height on every tab and scrolls inside |
 | `busy`                                                 | in flight — locks all four exits (X, Escape, Back, Cancel)  |
 | `autofocus`                                            | `false` only where a keystroke isn't typing (scanner input) |
-| `submitFor` + `submitLabel` (+ icon/severity/disabled) | the standard Cancel + Submit footer                         |
+| `submitFor` + `submitLabel` (+ icon/severity/disabled) | the standard Cancel + Submit footer; `cancelLabel` words the leave button "Vazgeç" when the submit is itself a cancel |
 
 - **A form dialog does not write a footer** — give `submitFor` the `<form>`'s `id`. That association is
   also what makes **Enter submit**.

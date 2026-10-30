@@ -177,6 +177,11 @@ export class AppDialog {
   readonly submitSeverity = input<ButtonSeverity>();
   /** An extra reason the submit cannot run — a seat limit, an unpicked target. `busy` is separate. */
   readonly submitDisabled = input(false);
+  /**
+   * The leave button's words; "İptal" when none is given. A dialog whose submit is itself a cancel names it "Vazgeç"
+   * (`confirm.keepIt`): "İptal" beside "Siparişi iptal et" asks the jeweler which one cancels.
+   */
+  readonly cancelLabel = input<string>();
 
   /**
    * The confirm click on a dialog with no `<form>` — a picker, a destructive confirm. Such a dialog used

@@ -36,6 +36,7 @@ const CANCEL_NOTE_MAX_LENGTH = 1000;
       submitIcon="pi-times-circle"
       submitSeverity="danger"
       [submitDisabled]="!draft().reason"
+      [cancelLabel]="t('confirm.keepIt')"
     >
       <form id="orderCancelForm" [formRoot]="cancelForm" class="mt-2 flex flex-col gap-4">
         <p class="text-muted-color text-sm">{{ t('orderTracking.detail.cancelMessage') }}</p>

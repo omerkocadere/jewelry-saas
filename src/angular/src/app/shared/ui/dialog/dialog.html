@@ -84,7 +84,7 @@
           [disabled]="busy()"
           (click)="visible.set(false)"
         >
-          {{ t('common.cancel') }}
+          {{ cancelLabel() ?? t('common.cancel') }}
         </button>
         <!-- One button, two shapes: a form dialog associates through `form=` and submits; an action
              dialog has no form, so `submitType` keeps it out of submit and the click emits instead. -->

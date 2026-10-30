@@ -46,6 +46,25 @@ class FormHostComponent {
   readonly busy = signal(false);
 }
 
+/** A dialog whose submit is itself a cancel: its leave button is not "Cancel". */
+@Component({
+  imports: [AppDialog],
+  template: `
+    <app-dialog
+      [(visible)]="open"
+      title="Cancel the order"
+      submitFor="theForm"
+      submitLabel="Cancel the order"
+      cancelLabel="Keep it"
+    >
+      <form id="theForm"><input /></form>
+    </app-dialog>
+  `,
+})
+class CancelLabelHostComponent {
+  readonly open = signal(true);
+}
+
 /** A dialog of tabs: what it holds differs in length from one tab to the next. */
 @Component({
   imports: [AppDialog],
@@ -171,6 +190,30 @@ describe('AppDialog', () => {
     expect(cancel.disabled).toBe(true);
     expect(submit.disabled).toBe(true);
     expect(submit.querySelector('i')?.className).toContain('pi-spin');
+  });
+
+  // "Cancel" beside "Cancel the order" asks which one cancels — the leave button takes its own words, and is the
+  // house's cancel (`common.cancel`) when the caller gives none.
+  it('words the leave button as the caller says, and "Cancel" otherwise', async () => {
+    const footerLabels = (): string[] =>
+      [...document.body.querySelectorAll<HTMLButtonElement>('.p-dialog-footer button')].map((b) =>
+        b.textContent!.trim(),
+      );
+
+    const plain = TestBed.createComponent(FormHostComponent);
+    plain.detectChanges();
+    await plain.whenStable();
+    plain.detectChanges();
+    // The words come from the translation (its key until it has loaded): the leave button is the house's own.
+    expect(footerLabels()[0]).toMatch(/cancel/i);
+    expect(footerLabels()[1]).toBe('Save');
+    plain.destroy();
+
+    const named = TestBed.createComponent(CancelLabelHostComponent);
+    named.detectChanges();
+    await named.whenStable();
+    named.detectChanges();
+    expect(footerLabels()).toEqual(['Keep it', 'Cancel the order']);
   });
 
   it('brings both slots back after a close/reopen cycle', async () => {
