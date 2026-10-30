@@ -1148,8 +1148,8 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// The owner's notifications that belong to the owner's shop: the save stamps a row with its turn's shop, and a row
-    /// stamped with none, or another, would never reach the owner's bell.
+    /// The owner's notifications, each checked to carry the owner's shop: the save stamps a row with its turn's shop,
+    /// and a row stamped with none, or another, would never reach the owner's bell.
     /// </summary>
     private async Task<List<Notification>> NotificationsOfAsync(int ownerId)
     {
@@ -1159,11 +1159,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             .Where(u => u.Id == ownerId)
             .Select(u => u.TenantId)
             .SingleAsync();
-        return await db
+        var rows = await db
             .Notifications.IgnoreQueryFilters()
-            .Where(n => n.RecipientUserId == ownerId && n.TenantId == shop)
+            .Where(n => n.RecipientUserId == ownerId)
             .OrderBy(n => n.Id)
             .ToListAsync();
+        Assert.All(rows, row => Assert.Equal(shop, row.TenantId));
+        return rows;
     }
 
     /// <summary>The run's orders: one it should invoice, and one of each it must leave alone.</summary>

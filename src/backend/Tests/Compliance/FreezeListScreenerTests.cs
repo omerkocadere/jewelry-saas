@@ -128,14 +128,17 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             .ToListAsync();
     }
 
+    /// <summary>The owner's notifications, each checked to carry the shop: one stamped otherwise never reaches the bell.</summary>
     private async Task<List<Notification>> OwnersNotificationsAsync()
     {
         await using var db = fixture.CreateContext();
-        return await db
+        var rows = await db
             .Notifications.IgnoreQueryFilters()
             .Where(n => n.RecipientUserId == _owner)
             .OrderBy(n => n.Id)
             .ToListAsync();
+        Assert.All(rows, row => Assert.Equal(_shop, row.TenantId));
+        return rows;
     }
 
     private async Task DecideAsync(int matchId, FreezeListMatchDecision decision, string? reason = null)

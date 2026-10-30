@@ -27,8 +27,6 @@ public sealed class GetUsersByTenantQueryHandler(
     )
     {
         int tenantId;
-        IQueryable<IUser> accounts;
-
         if (currentUser.IsSuperAdmin)
         {
             tenantId = request.TenantId;
@@ -38,22 +36,19 @@ public sealed class GetUsersByTenantQueryHandler(
 
             if (!tenantExists)
                 return Result.Failure<List<UserProfileDto>>(TenantErrors.NotFound);
-
-            // The platform reads the shop it names: across shops, narrowed to that one.
-            accounts = dbContext.Users.AcrossShops();
         }
         else if (currentUser.IsTenantAdmin || currentUser.IsStockOfficer)
         {
             // Non-SuperAdmin roles can only see users within their own tenant
             tenantId = currentUser.TenantId!.Value;
-            accounts = dbContext.Users;
         }
         else
         {
             return Result.Failure<List<UserProfileDto>>(UserErrors.Forbidden);
         }
 
-        // Get users for tenant
+        // The platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
+        var accounts = dbContext.Users.WithinScope();
         if (request.IncludeDeleted)
             accounts = accounts.WithDeleted();
         var users = await accounts.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);

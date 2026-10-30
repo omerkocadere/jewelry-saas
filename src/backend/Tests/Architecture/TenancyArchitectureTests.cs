@@ -29,7 +29,10 @@ public class TenancyArchitectureTests
     [Fact]
     public void Production_code_has_no_unnamed_IgnoreQueryFilters()
     {
-        var offenders = Sources().SelectMany(source => UnnamedLifts(source.File, source.Text)).ToList();
+        var sources = Sources();
+        Assert.NotEmpty(sources);
+
+        var offenders = sources.SelectMany(source => UnnamedLifts(source.File, source.Text)).ToList();
 
         Assert.True(offenders.Count == 0, Describe("an unnamed IgnoreQueryFilters", offenders));
     }
@@ -47,7 +50,11 @@ public class TenancyArchitectureTests
     [Fact]
     public void No_named_tenant_lift_outside_AcrossShops()
     {
-        var offenders = Sources().SelectMany(source => StrayLifts(source.File, source.Text)).ToList();
+        var sources = Sources();
+        Assert.NotEmpty(sources);
+        Assert.Superset(LiftHomes.Keys.ToHashSet(), sources.Select(source => source.File).ToHashSet());
+
+        var offenders = sources.SelectMany(source => StrayLifts(source.File, source.Text)).ToList();
 
         Assert.True(offenders.Count == 0, Describe("a filter lifted outside its helper", offenders));
     }
@@ -66,12 +73,38 @@ public class TenancyArchitectureTests
     [Fact]
     public void Only_IdentityDirectory_opens_a_platform_scope_from_a_shop_request()
     {
-        var opening = Sources()
+        var sources = Sources();
+        Assert.NotEmpty(sources);
+
+        var opening = sources
             .Where(source => PlatformScopes(source.File, source.Text).Any())
             .Select(source => source.File)
             .ToHashSet();
 
         Assert.Equal(PlatformScopeOpeners.Keys.Order(StringComparer.Ordinal), opening.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The guards parse each source with no preprocessor symbols, so code behind an <c>#if</c> the build takes would be
+    /// disabled text to them, and a lift or a platform scope there would pass unseen. Production code branches on no
+    /// symbol, then.
+    /// </summary>
+    /// <remarks>
+    /// The PayFlex client is the one exception: <c>dotnet-svcutil</c> generates it, regenerating it would put the branch
+    /// back, and it holds a SOAP proxy, no data access.
+    /// </remarks>
+    [Fact]
+    public void Production_code_has_no_preprocessor_branches()
+    {
+        var sources = Sources();
+        Assert.NotEmpty(sources);
+
+        var offenders = sources
+            .Where(source => source.File != GeneratedPayFlexClient)
+            .SelectMany(source => Branches(source.File, source.Text))
+            .ToList();
+
+        Assert.True(offenders.Count == 0, Describe("an #if or #elif", offenders));
     }
 
     /// <summary>
@@ -85,7 +118,36 @@ public class TenancyArchitectureTests
         Assert.Equal([9, 10, 11, 13, 15, 17, 18], StrayLifts(file, Evasions).Select(found => found.Line));
         Assert.Equal([9, 13, 15, 17, 18], UnnamedLifts(file, Evasions).Select(found => found.Line));
         Assert.Equal([19, 20], PlatformScopes(file, Evasions).Select(found => found.Line));
+        Assert.Equal([1, 2, 3, 11, 13], PlatformScopes(file, PlatformEvasions).Select(found => found.Line));
+        Assert.Equal(
+            [2, 4],
+            Branches(file, "class A {}\n#if DEBUG\nclass B {}\n#elif RELEASE\n#endif\n").Select(found => found.Line)
+        );
     }
+
+    /// <summary>
+    /// The ways to name the platform's scope without <c>DataScope.Platform</c>: a <c>using static</c> or an alias of either
+    /// type (lines 1-3; a bare <c>Platform</c> under one cannot be told from any other name, so the directive itself
+    /// counts), and the kind it is made of (lines 11, 13). Neither a plain namespace import nor a shop's scope counts.
+    /// </summary>
+    private const string PlatformEvasions = """
+        using static KuyumSmart.Application.Common.Tenancy.DataScope;
+        using static KuyumSmart.Application.Common.Tenancy.DataScopeKind;
+        using S = KuyumSmart.Application.Common.Tenancy.DataScope;
+        using KuyumSmart.Application.Common.Tenancy;
+
+        class Sample
+        {
+            void Set(DataScopeHolder holder)
+            {
+                holder.Set(Platform);
+                holder.Set(new DataScope(DataScopeKind.Platform, null));
+                holder.Set(S.Platform);
+                var kind = DataScopeKind.Platform;
+                holder.Set(DataScope.Shop(7));
+            }
+        }
+        """;
 
     /// <summary>One of each way round the guards, and two mentions that are no call at all (lines 21 and 22).</summary>
     private const string Evasions = """
@@ -187,21 +249,48 @@ public class TenancyArchitectureTests
         }
     }
 
-    /// <summary>Every place the source opens a platform scope or names the platform's.</summary>
+    /// <summary>
+    /// Every place the source opens a platform scope or names the platform's: <c>InPlatformAsync</c>,
+    /// <c>DataScope.Platform</c> or <c>DataScopeKind.Platform</c>, and any <c>using static</c> or alias of either type,
+    /// under which the platform's scope can be named without its type.
+    /// </summary>
     private static IEnumerable<(string File, int Line)> PlatformScopes(string file, string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source);
+        var root = tree.GetRoot();
         var opened = References(tree, "InPlatformAsync").Select(name => LineOf(tree, name));
-        var named = tree.GetRoot()
-            .DescendantNodes()
+        var named = root.DescendantNodes()
             .OfType<MemberAccessExpressionSyntax>()
-            .Where(access =>
-                access.Name.Identifier.Text == "Platform"
-                && RightmostName(access.Expression) is "DataScope" or "DataScopeKind"
-            )
+            .Where(access => access.Name.Identifier.Text == "Platform" && IsScopeType(access.Expression))
             .Select(access => LineOf(tree, access));
-        return opened.Concat(named).Distinct().Order().Select(line => (file, line));
+        var imported = root.DescendantNodes()
+            .OfType<UsingDirectiveSyntax>()
+            .Where(directive =>
+                (directive.StaticKeyword != default || directive.Alias is not null)
+                && directive.NamespaceOrType is { } type
+                && IsScopeType(type)
+            )
+            .Select(directive => LineOf(tree, directive));
+        return opened.Concat(named).Concat(imported).Distinct().Order().Select(line => (file, line));
     }
+
+    private static bool IsScopeType(ExpressionSyntax expression) =>
+        RightmostName(expression) is "DataScope" or "DataScopeKind";
+
+    /// <summary>Every <c>#if</c> and <c>#elif</c> in the source.</summary>
+    private static IEnumerable<(string File, int Line)> Branches(string file, string source)
+    {
+        var tree = CSharpSyntaxTree.ParseText(source);
+        return tree.GetRoot()
+            .DescendantTrivia()
+            .Where(trivia =>
+                trivia.IsKind(SyntaxKind.IfDirectiveTrivia) || trivia.IsKind(SyntaxKind.ElifDirectiveTrivia)
+            )
+            .Select(trivia => (file, tree.GetLineSpan(trivia.Span).StartLinePosition.Line + 1));
+    }
+
+    /// <summary>The PayFlex SOAP client, generated by <c>dotnet-svcutil</c>.</summary>
+    private const string GeneratedPayFlexClient = "Infrastructure/Services/Invoicing/PayFlex/Generated/Reference.cs";
 
     /// <summary>The names in code — invoked, or passed as a method group — that refer to <paramref name="member"/>.</summary>
     /// <remarks>Comments are trivia and strings are literals, so neither holds a name.</remarks>
@@ -267,7 +356,9 @@ public class TenancyArchitectureTests
         tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
 
     /// <summary>Every production source, by its path under <c>src/backend</c>.</summary>
-    private static IEnumerable<(string File, string Text)> Sources()
+    private static List<(string File, string Text)> Sources() => [.. ReadSources()];
+
+    private static IEnumerable<(string File, string Text)> ReadSources()
     {
         var backend = Path.Combine(RepositoryRoot.Path, "src", "backend");
         foreach (var project in ProductionProjects)
