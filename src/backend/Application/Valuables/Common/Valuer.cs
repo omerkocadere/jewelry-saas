@@ -132,8 +132,9 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
 
     /// <summary>The shop's hasa dönüşüm çarpanları, resolved once for the request and shared by both boards.</summary>
     /// <remarks>
-    /// The data scope's shop's rows, through <see cref="TenantRateSheet"/>. Every fallback is spent inside <see cref="ValuationRates.FineConversions"/>, so a board carries the
-    /// shop's final answer per valuable and the arithmetic reading it decides nothing.
+    /// The data scope's shop's rows, through <see cref="TenantRateSheet"/>. Every fallback is spent inside
+    /// <see cref="ValuationRates.FineConversions"/>, so a board carries the shop's final answer per valuable and the
+    /// arithmetic reading it decides nothing.
     /// </remarks>
     private async Task<IReadOnlyDictionary<ValuableRef, decimal>> ConversionsAsync(
         CancellationToken cancellationToken

@@ -11,7 +11,7 @@ public sealed record GetTenantSettingsQuery
     IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.TenantSettings];
 }
 
-internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetTenantSettingsQuery, TenantSettingsDto>
 {
     public async Task<Result<TenantSettingsDto>> Handle(
@@ -19,13 +19,13 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
         CancellationToken cancellationToken
     )
     {
-        // SuperAdmin has no tenant — return defaults so the UI uses its own fallback values.
-        if (!currentUser.TenantId.HasValue)
+        // A scope with no shop — the SuperAdmin's — has no settings row: the defaults, so the UI uses its own
+        // fallback values. A shop's row comes through the tenant filter.
+        if (context.DataScope.ShopId is null)
             return Result.Success(new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, 0m, false));
 
         var dto = await context
-            .TenantSettings.Where(s => s.TenantId == currentUser.TenantId.Value)
-            .Select(s => new TenantSettingsDto(
+            .TenantSettings.Select(s => new TenantSettingsDto(
                 s.AllowPublicProducts,
                 s.PreferredCurrency,
                 s.DefaultLabelType,

@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+
 namespace KuyumSmart.Application.Common.Behaviours;
 
 /// <summary>
@@ -9,12 +11,12 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// Cache invalidation only occurs when the result is successful
 /// (<see cref="IOperationResult.IsSuccess"/> == <c>true</c>).</para>
 /// <para><b>Tenant isolation:</b> When the command implements both <see cref="ICacheInvalidating"/>
-/// and <see cref="ITenantScoped"/>, tags are auto-prefixed with <c>"t:{tenantId}:"</c>
-/// to match the prefix applied by <see cref="CachingBehaviour{TRequest, TResponse}"/>.</para>
+/// and <see cref="ITenantScoped"/>, tags are auto-prefixed with <c>"t:{tenantId}:"</c>, the data
+/// scope's shop, to match the prefix applied by <see cref="CachingBehaviour{TRequest, TResponse}"/>.</para>
 /// </remarks>
 public sealed partial class CacheInvalidationBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
-    ICurrentUser currentUser,
+    IDataScope dataScope,
     ILogger<CacheInvalidationBehaviour<TRequest, TResponse>> logger
 ) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -45,8 +47,8 @@ public sealed partial class CacheInvalidationBehaviour<TRequest, TResponse>(
             return response;
         }
 
-        var tenantId = currentUser.TenantId;
         var isTenantScoped = request is ITenantScoped;
+        var tenantId = isTenantScoped ? dataScope.Current.ShopId : null;
 
         // Defense-in-depth: never fall back to global tags for tenant-scoped requests.
         if (isTenantScoped && !tenantId.HasValue)
@@ -79,7 +81,7 @@ public sealed partial class CacheInvalidationBehaviour<TRequest, TResponse>(
 
     [LoggerMessage(
         LogLevel.Warning,
-        "Skipping cache invalidation for tenant-scoped request {RequestType} because TenantId is missing."
+        "Skipping cache invalidation for tenant-scoped request {RequestType}: the data scope names no shop."
     )]
     private partial void LogSkippingInvalidationDueToMissingTenant(string requestType);
 

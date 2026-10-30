@@ -11,7 +11,6 @@ public sealed record EmptyTrashCommand(int? StoreId = null, int? TenantId = null
 
 internal sealed class EmptyTrashCommandHandler(
     IApplicationDbContext context,
-    ICurrentUser currentUser,
     ICacheService cacheService,
     IProductImageService imageService
 ) : ICommandHandler<EmptyTrashCommand, BulkDeleteResultDto>
@@ -23,14 +22,14 @@ internal sealed class EmptyTrashCommandHandler(
     {
         // Whose bin. The platform stands in no shop and reads across shops, so it names the one it empties:
         // every shop's bin at once is never what anyone meant. A shop empties its own, whatever it names —
-        // the identity's shop, never the request's, so a TenantAdmin cannot reach another shop's bin or cache.
+        // the data scope's shop, never the request's, so a TenantAdmin cannot reach another shop's bin or cache.
         var acrossShops = context.DataScope.IsPlatform;
         if (acrossShops && request.TenantId is null)
         {
             return Result.Failure<BulkDeleteResultDto>(ProductErrors.EmptyTrashRequiresTenantSelection);
         }
 
-        var shopId = acrossShops ? request.TenantId!.Value : currentUser.TenantId!.Value;
+        var shopId = acrossShops ? request.TenantId!.Value : context.DataScope.ShopId!.Value;
         var shopProducts = context.Products.WithinScope().Where(p => p.TenantId == shopId);
 
         // Load all trashed products for the shop, optionally filtered by store.

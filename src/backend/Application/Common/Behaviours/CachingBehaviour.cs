@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+
 namespace KuyumSmart.Application.Common.Behaviours;
 
 /// <summary>
@@ -9,15 +11,16 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// <para>Failed results (<see cref="IOperationResult.IsSuccess"/> == false) are never cached —
 /// the factory throws a sentinel exception to bypass cache storage entirely.</para>
 /// <para><b>Tenant isolation</b>: When the query also implements <see cref="ITenantScoped"/>,
-/// CacheKey and Tags are auto-prefixed with <c>"t:{tenantId}:"</c> using the current user's
-/// tenant context. The symmetric <see cref="CacheInvalidationBehaviour{TRequest, TResponse}"/>
-/// applies the same prefix when invalidating tenant-scoped caches.</para>
+/// CacheKey and Tags are auto-prefixed with <c>"t:{tenantId}:"</c>, the data scope's shop — the shop
+/// whose rows the handler reads, which is not always the session's (a TV's board, a runner scope).
+/// The symmetric <see cref="CacheInvalidationBehaviour{TRequest, TResponse}"/> applies the same
+/// prefix when invalidating tenant-scoped caches.</para>
 /// <para><b>Global tag</b>: Every cached entry receives the <see cref="CacheTags.All"/> tag,
 /// enabling SuperAdmin to clear the entire cache via <c>RemoveByTagAsync("all")</c>.</para>
 /// </remarks>
 public sealed partial class CachingBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
-    ICurrentUser currentUser,
+    IDataScope dataScope,
     ILogger<CachingBehaviour<TRequest, TResponse>> logger
 ) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -35,12 +38,12 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
         }
 
         var isTenantScoped = request is ITenantScoped;
-        var tenantId = currentUser.TenantId;
+        var tenantId = isTenantScoped ? dataScope.Current.ShopId : null;
 
-        // SuperAdmin has no TenantId by design — skip caching for tenant-scoped queries to avoid
-        // storing results under an unprefixed key that could bleed across tenants.
-        // For non-SuperAdmin users this branch is unreachable: TenantValidationBehaviour (earlier
-        // in the pipeline) returns Forbidden before we get here when TenantId is missing.
+        // A scope with no shop — a SuperAdmin's request in the platform scope — skips caching for
+        // tenant-scoped queries rather than store a result under an unprefixed key that could bleed
+        // across tenants. A shop's user never gets here without one: TenantValidationBehaviour
+        // (earlier in the pipeline) refuses the request first.
         if (isTenantScoped && !tenantId.HasValue)
         {
             LogSkippingCacheDueToMissingTenant(typeof(TRequest).Name);
@@ -90,10 +93,7 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
     /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
     /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
     /// </remarks>
-    [LoggerMessage(
-        LogLevel.Debug,
-        "Skipping cache for tenant-scoped query {QueryType}: no TenantId (SuperAdmin context)."
-    )]
+    [LoggerMessage(LogLevel.Debug, "Skipping cache for tenant-scoped query {QueryType}: the data scope names no shop.")]
     private partial void LogSkippingCacheDueToMissingTenant(string queryType);
 
 #pragma warning disable S3871 // Intentionally private sentinel — never escapes this class

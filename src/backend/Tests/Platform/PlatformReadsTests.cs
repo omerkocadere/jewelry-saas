@@ -425,7 +425,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         var aBinned = await run.PieceAsync(a, "A1", state: ProductState.Deleted);
         var bBinned = await run.PieceAsync(b, "B1", state: ProductState.Deleted);
         var cache = new RecordingCache();
-        var handler = new EmptyTrashCommandHandler(run.Db, FakeCurrentUser.SuperAdmin(), cache, new NoImages());
+        var handler = new EmptyTrashCommandHandler(run.Db, cache, new NoImages());
 
         var unnamed = await handler.Handle(new EmptyTrashCommand(), CancellationToken.None);
         var emptied = await handler.Handle(new EmptyTrashCommand(TenantId: a.Id), CancellationToken.None);
@@ -450,12 +450,10 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         var cache = new RecordingCache();
         await using var shop = await run.InShopAsync(a);
 
-        var emptied = await new EmptyTrashCommandHandler(
-            shop,
-            FakeCurrentUser.OnTenant(a.Id),
-            cache,
-            new NoImages()
-        ).Handle(new EmptyTrashCommand(TenantId: b.Id), CancellationToken.None);
+        var emptied = await new EmptyTrashCommandHandler(shop, cache, new NoImages()).Handle(
+            new EmptyTrashCommand(TenantId: b.Id),
+            CancellationToken.None
+        );
 
         Assert.Equal(1, emptied.Value.DeletedCount);
         Assert.True((await run.ReadBackAsync(aBinned.Id)).IsDeleted);
