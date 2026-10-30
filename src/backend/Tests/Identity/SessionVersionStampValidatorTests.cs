@@ -57,6 +57,36 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
         Assert.False(check.HttpContext.Response.Headers.ContainsKey("X-Session-Takeover"));
     }
 
+    /// <summary>
+    /// An account with no tenant that is no SuperAdmin has no scope (<c>PrincipalScope</c>), here as in the request:
+    /// the re-check finds no account for it and the cookie is rejected. A SuperAdmin's, the platform's, is still found.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_cookie_with_no_tenant_that_is_no_SuperAdmins_is_rejected()
+    {
+        var stray = await IdentityHost.AccountAsync(fixture, tenant: null, Roles.TenantAdmin);
+        var admin = await IdentityHost.AccountAsync(fixture, tenant: null, Roles.SuperAdmin);
+        await using var host = new IdentityHost(fixture);
+
+        await using (var request = host.Request(scope: null))
+        {
+            var check = await IdentityHost.CheckCookieAsync(request, IdentityHost.SessionOf(stray, Roles.TenantAdmin));
+
+            Assert.Null(check.Principal);
+            Assert.False(check.HttpContext.Response.Headers.ContainsKey("X-Session-Takeover"));
+        }
+
+        await using (var request = host.Request(scope: null))
+        {
+            var check = await IdentityHost.CheckCookieAsync(request, IdentityHost.SessionOf(admin, Roles.SuperAdmin));
+
+            Assert.Equal(
+                admin.Id.ToString(CultureInfo.InvariantCulture),
+                check.Principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+            );
+        }
+    }
+
     /// <summary>The check moved into a scope of its own; what it decides did not.</summary>
     [RequiresDockerFact]
     public async Task A_session_a_newer_login_displaced_is_rejected_as_a_takeover()

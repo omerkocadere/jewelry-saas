@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Infrastructure.Authentication;
+using KuyumSmart.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,11 +29,13 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// To allow graceful migration instead, change the null check to return <c>user</c>.
 /// </summary>
 /// <remarks>
-/// <b>The lookup runs in a scope of its own.</b> The check runs inside the cookie handler, before authentication
+/// <para><b>The lookup runs in a scope of its own.</b> The check runs inside the cookie handler, before authentication
 /// has handed the request its principal, so before <c>DataScopeMiddleware</c> has set the request's data scope. It
-/// looks the user up in a child scope of the principal's own instead — the tenant its tenant claim names, the
-/// platform when it has none — and leaves the request's for the middleware. The user it returns is the one the
-/// base class rebuilds the principal from, as before.
+/// looks the user up in a child scope of the principal's own instead, by the rule the middleware applies
+/// (<see cref="PrincipalScope"/>), and leaves the request's for the middleware. The user it returns is the one the
+/// base class rebuilds the principal from, as before.</para>
+/// <para>A principal whose scope is no one's — an account with no tenant that is no SuperAdmin — has no account
+/// there: the check finds none, and the base class rejects the cookie.</para>
 /// </remarks>
 internal sealed class SessionVersionStampValidator(
     IOptions<SecurityStampValidatorOptions> options,
@@ -47,9 +50,12 @@ internal sealed class SessionVersionStampValidator(
         if (principal is null)
             return Task.FromResult<ApplicationUser?>(null);
 
-        return principal.GetTenantId() is { } tenant
-            ? scopes.InTenantAsync(tenant, services => VerifyAsync(services, principal))
-            : scopes.InPlatformAsync(services => VerifyAsync(services, principal));
+        return PrincipalScope.Of(principal) switch
+        {
+            { TenantId: { } tenant } => scopes.InTenantAsync(tenant, services => VerifyAsync(services, principal)),
+            { IsPlatform: true } => scopes.InPlatformAsync(services => VerifyAsync(services, principal)),
+            _ => Task.FromResult<ApplicationUser?>(null),
+        };
     }
 
     private async Task<ApplicationUser?> VerifyAsync(IServiceProvider services, ClaimsPrincipal principal)

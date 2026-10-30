@@ -208,8 +208,8 @@ internal sealed partial class UserManagerService(
         var adminIds = GetUserIdsByRoleQueryable(Roles.TenantAdmin);
         var officerIds = GetUserIdsByRoleQueryable(Roles.StockOfficer);
 
-        // No explicit tenant filter: the global TenantFilter already scopes dbContext.Users to the
-        // current tenant, so TenantAdmins resolve to this tenant's admins automatically.
+        // No tenant written here: the tenant filter narrows dbContext.Users to the data scope's tenant (the role
+        // links carry none), so the TenantAdmins found are this tenant's.
         return await dbContext
             .Users.Where(u => adminIds.Contains(u.Id) || (officerIds.Contains(u.Id) && u.StoreId == targetStoreId))
             .Select(u => u.Id)

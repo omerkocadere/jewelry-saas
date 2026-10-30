@@ -110,22 +110,20 @@ public class EntityIndexConventionTests
         return builder.Model.FindEntityType(typeof(T))!;
     }
 
-    private sealed class Pair : ITenantEntity
+    /// <remarks>The shapes are only read by the model builder, never made: what no interface asks to be settable is a
+    /// positional property.</remarks>
+    private sealed record Pair(int OtherId) : ITenantEntity
     {
         public int TenantId { get; set; }
-        public int OtherId { get; set; }
     }
 
-    private sealed class Owned : ITenantEntity
+    private sealed record Owned(int Id, string? Name) : ITenantEntity
     {
-        public int Id { get; set; }
         public int TenantId { get; set; }
-        public string? Name { get; set; }
     }
 
-    private sealed class Deletable : ISoftDeletable
+    private sealed record Deletable(int Id) : ISoftDeletable
     {
-        public int Id { get; set; }
         public bool IsDeleted { get; set; }
         public DateTimeOffset? DeletedAt { get; set; }
         public int? DeletedBy { get; set; }

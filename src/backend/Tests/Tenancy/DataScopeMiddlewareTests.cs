@@ -1,17 +1,15 @@
 using System.Security.Claims;
 using KuyumSmart.Api.Middleware;
-using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Common.Tenancy;
-using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Tenancy;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.AspNetCore.Http;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KuyumSmart.Tests.Tenancy;
 
@@ -56,44 +54,63 @@ public class DataScopeMiddlewareTests
             new ClaimsIdentity([new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, "5")])
         );
         Assert.Equal(DataScope.None, await ScopeOfAsync(unauthenticated));
-
-        // Nor does a signed-in principal that is neither a tenant's nor the platform's.
-        Assert.Equal(DataScope.None, await ScopeOfAsync(SignedIn(Roles.TenantAdmin)));
     }
 
     /// <summary>
-    /// The subscription gate reads the database for the tenant before any endpoint runs; by then the request's scope
-    /// is the tenant's.
+    /// A signed-in account with no tenant that is no SuperAdmin is neither a tenant's nor the platform's: no one's
+    /// rows. The cookie's re-check answers it the same way (<c>SessionVersionStampValidatorTests</c>).
+    /// </summary>
+    [Fact]
+    public async Task An_account_with_no_tenant_that_is_no_SuperAdmin_gets_none() =>
+        Assert.Equal(DataScope.None, await ScopeOfAsync(SignedIn(Roles.TenantAdmin)));
+
+    /// <summary>
+    /// The real pipeline, as <c>Program.cs</c> builds it, sets the scope straight after authentication: every
+    /// middleware and endpoint after it reads in it.
     /// </summary>
     /// <remarks>
-    /// The two middlewares on one request, in the order <c>Program.cs</c> puts them. The test project has no HTTP
-    /// host, so this composes them by hand rather than through one.
+    /// <para>The order is read off <c>Program.cs</c> as a syntax tree, every <c>app.Use…</c> and <c>app.Map…</c> in
+    /// the order it is written, so moving <c>UseDataScope()</c> anywhere else fails here. The test project has no HTTP
+    /// host to run the pipeline through.</para>
+    /// <para>Nothing before authentication can read in the scope: there is no principal to set it from yet, and a read
+    /// of the unset scope throws, so such a middleware would fail every request rather than read as no one.</para>
     /// </remarks>
     [Fact]
-    public async Task Pipeline_sets_the_scope_before_any_reader()
+    public void Pipeline_sets_the_scope_before_any_reader()
     {
-        await using var services = new ServiceCollection().AddDataScope().BuildServiceProvider(validateScopes: true);
-        await using var request = services.CreateAsyncScope();
-        var http = Request(
-            request.ServiceProvider,
-            SignedIn(Roles.TenantAdmin, new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, "7"))
-        );
-        http.Request.Method = HttpMethods.Get;
-        http.Request.Path = "/api/products";
-        http.Response.Body = new MemoryStream();
+        var steps = PipelineSteps();
 
-        var reader = new ScopeReadingStatus(request.ServiceProvider.GetRequiredService<IDataScope>());
-        var gate = new SubscriptionStatusMiddleware(
-            _ => Task.CompletedTask,
-            NullLogger<SubscriptionStatusMiddleware>.Instance
-        );
-        var pipeline = new DataScopeMiddleware(context =>
-            gate.InvokeAsync(context, reader, FakeCurrentUser.OnTenant(7), new FakeLocalizer())
-        );
+        var authentication = steps.IndexOf("UseAuthentication");
+        Assert.True(authentication >= 0, "Program.cs never calls UseAuthentication().");
+        Assert.Single(steps, step => step == "UseDataScope");
+        Assert.Equal("UseDataScope", steps.ElementAtOrDefault(authentication + 1));
+    }
 
-        await pipeline.InvokeAsync(http, request.ServiceProvider.GetRequiredService<DataScopeHolder>());
-
-        Assert.Equal(DataScope.Tenant(7), reader.Seen);
+    /// <summary>
+    /// What <c>Program.cs</c> adds to the pipeline, in the order it adds it: the name of every <c>app.Use…</c> and
+    /// <c>app.Map…</c> call.
+    /// </summary>
+    private static List<string> PipelineSteps()
+    {
+        var program = Path.Combine(RepositoryRoot.Path, "src", "backend", "Api", "Program.cs");
+        return
+        [
+            .. CSharpSyntaxTree
+                .ParseText(File.ReadAllText(program))
+                .GetRoot()
+                .DescendantNodes()
+                .OfType<InvocationExpressionSyntax>()
+                .Select(call => call.Expression)
+                .OfType<MemberAccessExpressionSyntax>()
+                .Where(access =>
+                    access.Expression is IdentifierNameSyntax { Identifier.Text: "app" }
+                    && (
+                        access.Name.Identifier.Text.StartsWith("Use", StringComparison.Ordinal)
+                        || access.Name.Identifier.Text.StartsWith("Map", StringComparison.Ordinal)
+                    )
+                )
+                .Select(access => access.Name.Identifier.Text),
+        ];
     }
 
     private static async Task<DataScope> ScopeOfAsync(ClaimsPrincipal user)
@@ -120,20 +137,4 @@ public class DataScopeMiddlewareTests
 
     private static ClaimsPrincipal SignedIn(string role, params Claim[] claims) =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.Role, role), .. claims], "Identity.Application"));
-
-    /// <summary>The subscription status the gate reads, noting which scope the read ran in.</summary>
-    private sealed class ScopeReadingStatus(IDataScope scope) : ISubscriptionStatusService
-    {
-        private readonly FixedSubscription _status = new(AccessLevel.Full);
-
-        public DataScope? Seen { get; private set; }
-
-        public Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default)
-        {
-            Seen = scope.Current;
-            return _status.GetStatusAsync(tenantId, ct);
-        }
-
-        public Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default) => Task.CompletedTask;
-    }
 }

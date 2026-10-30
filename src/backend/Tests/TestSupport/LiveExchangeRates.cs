@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -40,7 +41,7 @@ internal static class LiveExchangeRates
         var snapshot = new FixedOptionsSnapshot<ExchangeRateOptions>(options ?? new ExchangeRateOptions());
 
         return new ExchangeRateService(
-            new OneStoreScopeFactory(store),
+            new OneStoreRunner(store),
             db,
             snapshot,
             cache,
@@ -59,23 +60,28 @@ internal static class LiveExchangeRates
     }
 
     /// <summary>
-    /// Hands the seeded <see cref="RateStore"/> to the cache factory, which resolves one per load.
+    /// Hands the seeded <see cref="RateStore"/> to the cache factory, which resolves one per load in the platform's
+    /// scope.
     /// </summary>
     /// <remarks>
-    /// The service takes a scope factory rather than a store because a HybridCache load outlives the
-    /// request that started it — see <c>ExchangeRateService.LoadAsync</c>. A test has one store and
-    /// one context, so every "scope" here is the same thing; hand-written rather than a container,
-    /// so it cannot quietly resolve anything the production factory does not ask for.
+    /// The service takes a runner rather than a store because a HybridCache load outlives the request that started
+    /// it — see <c>ExchangeRateService.LoadAsync</c>. A test has one store and one context, so every "scope" here is
+    /// the same thing; hand-written rather than a container, so it cannot quietly resolve anything the production
+    /// factory does not ask for, and a tenant's scope, which the load never opens, throws.
     /// </remarks>
-    private sealed class OneStoreScopeFactory(RateStore store) : IServiceScopeFactory, IServiceScope, IServiceProvider
+    private sealed class OneStoreRunner(RateStore store) : IDataScopeRunner, IServiceProvider
     {
-        public IServiceScope CreateScope() => this;
+        public Task InTenantAsync(int tenantId, Func<IServiceProvider, Task> work) =>
+            throw new InvalidOperationException("The rate snapshot is the platform's; no tenant's scope loads it.");
 
-        public IServiceProvider ServiceProvider => this;
+        public Task<T> InTenantAsync<T>(int tenantId, Func<IServiceProvider, Task<T>> work) =>
+            throw new InvalidOperationException("The rate snapshot is the platform's; no tenant's scope loads it.");
+
+        public Task InPlatformAsync(Func<IServiceProvider, Task> work) => work(this);
+
+        public Task<T> InPlatformAsync<T>(Func<IServiceProvider, Task<T>> work) => work(this);
 
         public object? GetService(Type serviceType) => serviceType == typeof(RateStore) ? store : null;
-
-        public void Dispose() { }
     }
 
     /// <summary>

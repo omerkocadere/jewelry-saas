@@ -49,11 +49,11 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// read to the tenant, and the save stamps every new row with it. The tenant is still named where a call needs it: its
 /// settings, read through the door the platform admin shares (<see cref="InvoicingSettingsService"/>), where the name
 /// has to match the filter's tenant; its subscription's status, cached under its id; a secret sealed for it; the
-/// invoice claimed for one of its orders; the log. Its owner's notice names none: it goes to the scope's tenant. Only the list of tenants (<see cref="TenantsAsync"/>)
-/// reads across tenants, in the platform's scope. A tenant whose plan has no online orders, or whose subscription does
-/// not let it act, has nothing new invoiced — the middleware that checks a request never sees this run — but what it
-/// already sent PayFlex is still asked after and recorded: those invoices exist, whatever became of its plan. A deleted
-/// tenant has no turn at all; its settings went with it.</para>
+/// invoice claimed for one of its orders; the log. Its owner's notice names none: it goes to the scope's tenant. Only
+/// the list of tenants (<see cref="TenantsAsync"/>) reads across tenants, in the platform's scope. A tenant whose plan
+/// has no online orders, or whose subscription does not let it act, has nothing new invoiced — the middleware that
+/// checks a request never sees this run — but what it already sent PayFlex is still asked after and recorded: those
+/// invoices exist, whatever became of its plan. A deleted tenant has no turn at all; its settings went with it.</para>
 /// <para><b>Closures are every tenant's, not only the automatic run's.</b> An invoice made by hand stands at GİB as much as
 /// one made here, so the closure check runs whether automatic invoicing is on or off — needing only the online orders in
 /// the plan — and nothing it meets ends the turn but an ikas connection that does not work, which stops the tenant as
