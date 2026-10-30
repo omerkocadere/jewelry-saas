@@ -386,7 +386,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         Guid rateLockId
     )
     {
-        var sheet = RateSheets.Fresh(db, user);
+        var sheet = RateSheets.Fresh(db);
         var catalog = StubGoldCoinCatalog.Empty;
         var rates = new FineGramRates(exchangeRates);
 

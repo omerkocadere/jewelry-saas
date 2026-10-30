@@ -29,6 +29,19 @@ public class DataScopeTests(SqlServerFixture fixture)
         );
     }
 
+    /// <summary>A read that threw acted on nothing: the pipeline or the runner can still set the scope after it.</summary>
+    [Fact]
+    public void A_failed_read_leaves_the_scope_settable()
+    {
+        var holder = new DataScopeHolder();
+        Assert.Throws<InvalidOperationException>(() => holder.Current);
+
+        holder.Set(DataScope.Shop(1));
+
+        Assert.Equal(DataScope.Shop(1), holder.Current);
+        Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Shop(2)));
+    }
+
     [Fact]
     public void Setting_the_same_scope_twice_is_allowed()
     {

@@ -144,7 +144,8 @@ cheap, rare query may be missing. `sys.dm_db_index_usage_stats` is denied to the
 ## 7. The data scope: whose rows a unit of work may touch
 
 One value answers it for the whole stack: **`DataScope` = `None` | `Shop(id)` | `Platform`**. It is held by a scoped
-service that is set once and frozen at its first read; setting it after that throws.
+service that is set once, then fixed: a second, different value throws, and reading it before it is set
+throws. A read that threw acted on nothing, so the scope can still be set after one.
 
 | Unit of work | Scope |
 |---|---|

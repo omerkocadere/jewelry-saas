@@ -14,7 +14,7 @@ public sealed class VaultUserConfiguration : IEntityTypeConfiguration<VaultUser>
 
         // Optional at the model level only, to silence the mismatched-query-filter warning — the
         // parent carries the tenant filter and this row does not. Same as InventoryStockParticipant.
-        // → docs/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        // → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
         builder
             .HasOne(vu => vu.Vault)
             .WithMany(v => v.AssignedUsers)

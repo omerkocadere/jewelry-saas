@@ -70,7 +70,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            Assert.True((await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))).IsSuccess);
+            Assert.True((await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
         var sheet = await SheetAsync(read, user);
@@ -122,7 +122,10 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.TRY));
 
         await using (var read = fixture.CreateContext(user))
-            Assert.Contains(new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m), (await SheetAsync(read, user)).CurrencyRates);
+            Assert.Contains(
+                new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m),
+                (await SheetAsync(read, user)).CurrencyRates
+            );
     }
 
     /// <summary>Zero on both sides is "no spread of our own", which is what having no row already means.</summary>
@@ -133,10 +136,10 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m));
+            await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m));
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0m, 0m));
+            await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0m, 0m));
 
         await using var read = fixture.CreateContext();
         Assert.False(await read.TenantCurrencyRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us));
@@ -149,10 +152,9 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
 
     private static Task<Result> SaveAsync(
         Application.Common.Interfaces.IApplicationDbContext db,
-        ICurrentUser user,
         CurrencyRateDto rate
     ) =>
-        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+        new SaveValuationSettingsCommandHandler(db, TimeProvider.System, new TenantRatesVersion()).Handle(
             Command(rate),
             CancellationToken.None
         );
@@ -165,7 +167,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
             await new GetValuationSettingsQueryHandler(
                 db,
                 user,
-                RateSheets.Fresh(db, user),
+                RateSheets.Fresh(db),
                 new StubExchangeRateService(gramRate: 7_000m)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)
         ).Value;

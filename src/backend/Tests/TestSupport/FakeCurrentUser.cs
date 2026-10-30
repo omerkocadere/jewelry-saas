@@ -28,9 +28,9 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// A platform admin: authenticated, and belonging to no shop at all.
     /// </summary>
     /// <remarks>
-    /// The case worth having a name for. A null tenant turns the global tenant filter into a bypass,
-    /// so anything that reads a per-tenant table has to say what it means by "no tenant" — and every
-    /// answer but "no rows" is one shop's figures leaking into another's arithmetic.
+    /// The case worth having a name for. With no tenant, the global tenant filter reads no shop's rows,
+    /// so anything that reads a per-tenant table for this caller has to say what it means by "no tenant":
+    /// the platform reads across shops on purpose (<c>AcrossShops()</c>), and every other answer is "no rows".
     /// </remarks>
     public static FakeCurrentUser SuperAdmin() => new() { TenantId = null, Role = AppRoles.SuperAdmin };
 

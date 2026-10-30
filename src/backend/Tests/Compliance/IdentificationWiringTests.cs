@@ -198,7 +198,7 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
+            new Valuer(RateSheets.Fresh(db), catalog, rates),
             clock,
             FakeScreening.Passing(),
             new LiraValuation(feed),

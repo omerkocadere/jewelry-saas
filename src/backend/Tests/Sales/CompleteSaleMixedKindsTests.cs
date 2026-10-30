@@ -84,7 +84,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
+            new Valuer(RateSheets.Fresh(db), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             FakeScreening.Passing(),
             new LiraValuation(feed),

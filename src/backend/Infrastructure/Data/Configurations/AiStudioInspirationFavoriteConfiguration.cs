@@ -3,8 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public sealed class AiStudioInspirationFavoriteConfiguration
-    : IEntityTypeConfiguration<AiStudioInspirationFavorite>
+public sealed class AiStudioInspirationFavoriteConfiguration : IEntityTypeConfiguration<AiStudioInspirationFavorite>
 {
     public void Configure(EntityTypeBuilder<AiStudioInspirationFavorite> builder)
     {
@@ -14,7 +13,7 @@ public sealed class AiStudioInspirationFavoriteConfiguration
 
         builder.Property(f => f.FavoritedAt).IsRequired();
 
-        // IsRequired(false) per docs/EF-GLOBAL-QUERY-FILTER-WARNING.md: the principal (AiStudioInspiration)
+        // IsRequired(false) per docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md: the principal (AiStudioInspiration)
         // carries a SoftDelete filter, this dependent does not. Cascade because a star is worthless without its
         // inspiration — and a hard-deleted inspiration should take its stars with it.
         builder

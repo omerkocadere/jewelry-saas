@@ -65,9 +65,8 @@ namespace KuyumSmart.Tests.Platform;
 /// platform scope: both shops' rows come back, or the one shop named, and a purged piece, a deleted store or a
 /// deleted render stays out.</para>
 ///
-/// <para><b>A net for the stricter filter.</b> Today a platform scope reads every shop through the filter itself, so
-/// these pass whether or not a handler says <c>AcrossShops()</c>. Once the filter is one equality, a handler that
-/// forgot to read across shops reads nothing, and its test here goes red.</para>
+/// <para><b>A net for every platform read.</b> The tenant filter is one equality and answers a platform scope with no
+/// shop's rows, so a handler that forgot to say <c>AcrossShops()</c> reads nothing, and its test here goes red.</para>
 ///
 /// <para><b>Each test runs in one transaction it rolls back</b>, so nothing it seeds reaches the shared container's
 /// other classes. The dates are in 2041 and the codes carry a token of the test's own, so a read the shared rows could

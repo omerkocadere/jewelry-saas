@@ -72,7 +72,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
         var platformAdmin = FakeCurrentUser.SuperAdmin();
         await using var db = fixture.CreateContext(platformAdmin);
-        var sheet = RateSheets.Fresh(db, platformAdmin);
+        var sheet = RateSheets.Fresh(db);
 
         Assert.Empty(await sheet.GoldAsync(CancellationToken.None));
         Assert.Empty(await sheet.CoinsAsync(CancellationToken.None));
@@ -116,10 +116,10 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     /// to the hallmark and the catalog rather than reading a stranger's sheet.
     /// </summary>
     /// <remarks>
-    /// Both queries read the rows off <see cref="TenantRateSheet"/> for exactly this reason. Straight
-    /// off the context they leaned on the global filter, whose null-tenant arm is a bypass: keyed by
-    /// hallmark and by coin, two configured shops make <c>ToDictionaryAsync</c> throw, and one makes the
-    /// screen show a stranger's margins as the shop's own.
+    /// Both queries read the rows off <see cref="TenantRateSheet"/>, the one reader of a shop's margins:
+    /// keyed by hallmark and by coin, a read that reached two configured shops would make
+    /// <c>ToDictionaryAsync</c> throw, and one other shop would put a stranger's margins on the screen as
+    /// the shop's own.
     /// </remarks>
     [RequiresDockerFact]
     public async Task TheSettingsScreensRead_TheRequestsOwnShop_AndNoShopReadsTheConventions()
@@ -224,7 +224,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var handler = new GetValuationSettingsQueryHandler(
             db,
             user,
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(HasAltinTry)
         );
 
@@ -245,7 +245,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         new TenantValidationBehaviour<SaveValuationSettingsCommand, Result>(user).Handle(
             command,
             token =>
-                new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+                new SaveValuationSettingsCommandHandler(db, TimeProvider.System, new TenantRatesVersion()).Handle(
                     command,
                     token
                 ),
@@ -286,7 +286,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(user);
 
-        return (await RateSheets.Fresh(db, user).GoldAsync(CancellationToken.None))[Purity].PureFineness;
+        return (await RateSheets.Fresh(db).GoldAsync(CancellationToken.None))[Purity].PureFineness;
     }
 
     private async Task<decimal> BoardFinenessAsync(ICurrentUser user)
@@ -294,7 +294,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var feed = new StubExchangeRateService(HasAltinTry);
-        var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
+        var valuer = new Valuer(RateSheets.Fresh(db), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
 
         return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(ValuableRef.Gold(Purity))
             ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
@@ -305,7 +305,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(HasAltinTry),
             StubGoldCoinCatalog.Empty
         );

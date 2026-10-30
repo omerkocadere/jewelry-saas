@@ -180,6 +180,17 @@ public sealed class RequiresDockerFactAttribute : FactAttribute
     }
 }
 
+/// <summary>The same, for a <see cref="TheoryAttribute"/>: every case reports skipped when Docker is unreachable.</summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class RequiresDockerTheoryAttribute : TheoryAttribute
+{
+    public override string? Skip
+    {
+        get => DockerEndpoint.Missing is { } reason ? $"Docker unavailable: {reason}" : base.Skip;
+        set => base.Skip = value;
+    }
+}
+
 /// <summary>
 /// Whether this machine has a Docker daemon to talk to, answered without talking to it.
 /// </summary>

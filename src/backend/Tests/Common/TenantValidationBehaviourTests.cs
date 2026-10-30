@@ -21,7 +21,7 @@ namespace KuyumSmart.Tests.Common;
 /// <remarks>
 /// This is the guarantee behind every <c>currentUser.TenantId!.Value</c> in a handler, and behind every
 /// handler whose only isolation is the global tenant filter: with no <c>TenantId</c> the first throws and
-/// the second reads every shop's rows.
+/// the second reads no shop's rows and answers as if the shop had none.
 /// </remarks>
 public class TenantValidationBehaviourTests
 {

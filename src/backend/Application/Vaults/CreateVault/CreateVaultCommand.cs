@@ -17,11 +17,8 @@ public sealed record CreateVaultCommand(
     IReadOnlyList<int>? AssignedUserIds
 ) : ICommand<int>, ITenantScoped, IVaultCardFields;
 
-internal sealed class CreateVaultCommandHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider
-) : ICommandHandler<CreateVaultCommand, int>
+internal sealed class CreateVaultCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    : ICommandHandler<CreateVaultCommand, int>
 {
     public async Task<Result<int>> Handle(CreateVaultCommand request, CancellationToken cancellationToken)
     {
@@ -41,13 +38,11 @@ internal sealed class CreateVaultCommandHandler(
 
         context.Vaults.Add(vault);
 
-        // Saved before the assignments, which need the generated id. ITenantScoped guarantees a
-        // TenantId here — this command never runs for a SuperAdmin.
+        // Saved before the assignments, which need the generated id.
         await context.SaveChangesAsync(cancellationToken);
 
         var assignment = await VaultAssignment.ApplyAsync(
             context,
-            currentUser.TenantId!.Value,
             vault.Id,
             request.AssignedUserIds,
             timeProvider,

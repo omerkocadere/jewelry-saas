@@ -24,7 +24,7 @@ namespace KuyumSmart.Application.Common;
 ///   own (<c>TenantId IS NULL</c>). Applied only to entities that themselves
 ///   implement <c>ITenantEntity</c> / <c>IMayBelongToTenant</c>. Dependents without a
 ///   tenant column must be scoped by querying through their principal — see
-///   <c>docs/EF-GLOBAL-QUERY-FILTER-WARNING.md</c>.</description>
+///   <c>docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md</c>.</description>
 /// </item>
 /// </list>
 /// </para>

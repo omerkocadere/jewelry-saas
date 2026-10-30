@@ -140,7 +140,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
-        var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
+        var valuer = ValuerOn(db, StubGoldCoinCatalog.Holding(coin));
 
         var document = await valuer.DocumentBoardAsync(CancellationToken.None);
         var holdings = await valuer.HoldingsBoardAsync(CancellationToken.None);
@@ -234,7 +234,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
-        var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
+        var valuer = ValuerOn(db, StubGoldCoinCatalog.Holding(coin));
 
         Assert.Same(
             await valuer.DocumentBoardAsync(CancellationToken.None),
@@ -261,7 +261,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
         var rates = new FineGramRates(feed);
-        var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Holding(coin), rates);
+        var valuer = new Valuer(RateSheets.Fresh(db), StubGoldCoinCatalog.Holding(coin), rates);
 
         await valuer.DocumentBoardAsync(CancellationToken.None);
 
@@ -289,14 +289,14 @@ public class ValuerTests(SqlServerFixture fixture)
                 new Dictionary<int, GoldCoin> { [coin.Id] = coin, [alsoInCatalog.Id] = alsoInCatalog }
             );
 
-        return await read(ValuerOn(db, user, catalog));
+        return await read(ValuerOn(db, catalog));
     }
 
     /// <summary>The board this shop's holdings are counted on — the same request, asked the other question.</summary>
     private Task<ValuationBoard> HoldingsBoardAsync(GoldCoin coin) =>
         BoardAsync(coin, alsoInCatalog: null, valuer => valuer.HoldingsBoardAsync(CancellationToken.None));
 
-    private static Valuer ValuerOn(IApplicationDbContext db, ICurrentUser user, StubGoldCoinCatalog catalog)
+    private static Valuer ValuerOn(IApplicationDbContext db, StubGoldCoinCatalog catalog)
     {
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
         var rates = new FineGramRates(feed);
@@ -305,7 +305,7 @@ public class ValuerTests(SqlServerFixture fixture)
         // HoldingsBoardAsync both name.
         rates.Declare(DisplayCurrency.TRY, TypedHasAltin);
 
-        return new Valuer(RateSheets.Fresh(db, user), catalog, rates);
+        return new Valuer(RateSheets.Fresh(db), catalog, rates);
     }
 
     /// <summary>This shop's own has fiyatı for one register, in lira. Replaced, not added to.</summary>

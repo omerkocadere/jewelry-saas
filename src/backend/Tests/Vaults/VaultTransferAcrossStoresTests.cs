@@ -205,19 +205,15 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         return await db.VaultTransfers.Where(t => t.Id == transferId).Select(t => t.Status).SingleAsync();
     }
 
-    private static Valuer ValuerOver(ApplicationDbContext db, ICurrentUser user) =>
-        new(
-            RateSheets.Fresh(db, user),
-            StubGoldCoinCatalog.Empty,
-            new FineGramRates(new StubExchangeRateService(7_000m))
-        );
+    private static Valuer ValuerOver(ApplicationDbContext db) =>
+        new(RateSheets.Fresh(db), StubGoldCoinCatalog.Empty, new FineGramRates(new StubExchangeRateService(7_000m)));
 
     /// <summary>The transfers the list returns this user for a query, newest first.</summary>
     private async Task<IReadOnlyCollection<VaultTransferDto>> ListAsync(ICurrentUser user, GetVaultTransfersQuery query)
     {
         await using var db = fixture.CreateContext(user);
 
-        var page = await new GetVaultTransfersQueryHandler(db, user, ValuerOver(db, user)).Handle(
+        var page = await new GetVaultTransfersQueryHandler(db, user, ValuerOver(db)).Handle(
             query,
             CancellationToken.None
         );
@@ -231,7 +227,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(user);
 
-        return await new GetVaultTransferQueryHandler(db, user, ValuerOver(db, user)).Handle(
+        return await new GetVaultTransferQueryHandler(db, user, ValuerOver(db)).Handle(
             new GetVaultTransferQuery(transferId),
             CancellationToken.None
         );

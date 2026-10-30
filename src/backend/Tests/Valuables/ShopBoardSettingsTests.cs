@@ -68,7 +68,9 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         await SaveAsync(bars: [new FinenessRateDto(Bar, hallmark, hallmark, hallmark)]);
 
         await using var db = fixture.CreateContext();
-        Assert.False(await db.TenantSilverBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
+        Assert.False(
+            await db.TenantSilverBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar)
+        );
 
         // And the sheet still shows the hallmark, so the screen never has to tell the two apart.
         Assert.Equal(Bar.GetFineness(), (await SheetAsync()).SilverBarRates.Single(r => r.Purity == Bar).PureFineness);
@@ -214,7 +216,13 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     [Fact]
     public async Task AGramAltinSoldAboveItsMark_Saves()
     {
-        var command = new SaveValuationSettingsCommand([new FinenessRateDto(Karat.Karat24, 0.985m, 1.005m, 0.995m)], [], [], [], []);
+        var command = new SaveValuationSettingsCommand(
+            [new FinenessRateDto(Karat.Karat24, 0.985m, 1.005m, 0.995m)],
+            [],
+            [],
+            [],
+            []
+        );
 
         (await Validator().TestValidateAsync(command)).ShouldNotHaveAnyValidationErrors();
     }
@@ -433,12 +441,10 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
 
-        return await new SaveValuationSettingsCommandHandler(
-            db,
-            user,
-            TimeProvider.System,
-            new TenantRatesVersion()
-        ).Handle(Command(bars, fineRates), CancellationToken.None);
+        return await new SaveValuationSettingsCommandHandler(db, TimeProvider.System, new TenantRatesVersion()).Handle(
+            Command(bars, fineRates),
+            CancellationToken.None
+        );
     }
 
     private async Task<ValuationSettingsDto> SheetAsync()
@@ -449,7 +455,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         var handler = new GetValuationSettingsQueryHandler(
             db,
             user,
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(
                 gramRate: null,
                 lastKnown: FeedHasAltinUsd,

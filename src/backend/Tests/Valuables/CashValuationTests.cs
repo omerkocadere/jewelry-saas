@@ -70,7 +70,7 @@ public class CashValuationTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(gramRate: 7_000m, pairs: Market),
             StubGoldCoinCatalog.Empty
         );

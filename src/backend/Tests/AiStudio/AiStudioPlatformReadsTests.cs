@@ -18,9 +18,8 @@ namespace KuyumSmart.Tests.AiStudio;
 /// the gallery — and the same ledger as a shop's own admin reads it.
 /// </summary>
 /// <remarks>
-/// Under the tenant filter as it stands a platform scope still reads every shop, so the platform cases pass whether or
-/// not the read says so; once the filter answers a platform scope with nothing, a read that leans on the old reading
-/// finds none of the named shop's rows.
+/// The tenant filter answers a platform scope with no shop's rows, so a platform read that forgot to say
+/// <c>AcrossShops()</c> finds none of the named shop's rows and its case goes red.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class AiStudioPlatformReadsTests(SqlServerFixture fixture)

@@ -16,7 +16,7 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         // soft-delete + tenant global query filters, so EF would warn about "required relationship with
         // filtered principal" and generate INNER JOINs on Include() that silently drop parent rows.
         // The C# property stays non-nullable; only the EF relationship metadata is marked optional.
-        // See docs/EF-GLOBAL-QUERY-FILTER-WARNING.md for full rationale.
+        // See docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md for full rationale.
         builder
             .HasOne(d => d.Product)
             .WithMany()

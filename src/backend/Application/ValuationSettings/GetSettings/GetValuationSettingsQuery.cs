@@ -16,9 +16,8 @@ namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 /// setting a multiplier for a coin the shop no longer trades.</para>
 ///
 /// <para><b>The saved rows come through <see cref="TenantRateSheet"/>, never off the context.</b> The
-/// global tenant filter's null-tenant arm returns every shop's rows, which keyed by hallmark is a
-/// duplicate-key throw — see that class for the rule in full. TenantAdmin-only endpoints keep a null
-/// tenant out today; the sheet is what makes that a property of the read rather than of the route.</para>
+/// sheet is the one reader of a shop's margins: the data scope's shop, cached until the shop saves, and
+/// no rows at all for a unit of work with no shop — see that class.</para>
 ///
 /// <para><b>The feed's figures come back beside the shop's, and are never used to price anything
 /// here.</b> A shop figure outranks the feed, so it is the one number on the board that can go stale
@@ -121,7 +120,8 @@ internal sealed class GetValuationSettingsQueryHandler(
         // Every note the feed quotes against lira, spread or not — the sheet shows a row to fill in, not
         // an empty list the owner has to know to add to. None at all for a shop not in lira (remarks).
         var currencyRates =
-            await context.GetPreferredCurrencyAsync(currentUser, cancellationToken) == ValuationRates.SpreadQuoteCurrency
+            await context.GetPreferredCurrencyAsync(currentUser, cancellationToken)
+            == ValuationRates.SpreadQuoteCurrency
                 ? await CurrencyRatesAsync(cancellationToken)
                 : [];
 

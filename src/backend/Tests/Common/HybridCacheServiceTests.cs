@@ -8,9 +8,9 @@ namespace KuyumSmart.Tests.Common;
 /// What a cache factory can see of the request that asked for it.
 /// </summary>
 /// <remarks>
-/// Every tenant filter reads the shop from the request's <c>HttpContext</c>, which lives in an
-/// <see cref="AsyncLocal{T}"/>. A factory that runs where that value does not flow runs with no shop —
-/// and a query with no shop reads every shop's rows, then caches them under this shop's key.
+/// <c>ICurrentUser</c> reads the request's <c>HttpContext</c>, which lives in an <see cref="AsyncLocal{T}"/>.
+/// A factory that runs where that value does not flow runs as no one — and whatever it decides by the caller
+/// is cached under this shop's key.
 /// </remarks>
 public class HybridCacheServiceTests
 {

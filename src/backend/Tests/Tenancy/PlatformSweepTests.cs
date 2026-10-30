@@ -24,9 +24,9 @@ namespace KuyumSmart.Tests.Tenancy;
 /// shops' rows here.
 /// </summary>
 /// <remarks>
-/// Under the tenant filter as it stands a platform scope still reads every shop, so these pass whether or not a sweep
-/// says so; once the filter answers a platform scope with nothing, a sweep that leans on the old reading finds no rows.
-/// The container is shared, so a sweep may reach rows of other tests' shops too: each test asserts on its own two.
+/// The tenant filter answers a platform scope with no shop's rows, so a sweep that forgot to say
+/// <c>AcrossShops()</c> finds nothing and its test goes red. The container is shared, so a sweep may reach rows of
+/// other tests' shops too: each test asserts on its own two.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class PlatformSweepTests(SqlServerFixture fixture) : IAsyncLifetime

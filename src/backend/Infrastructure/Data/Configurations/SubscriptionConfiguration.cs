@@ -16,7 +16,7 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
             .OnDelete(DeleteBehavior.Restrict)
             // Plan navigation is required at the DB level (FK is non-nullable),
             // but we mark IsRequired(false) to silence EF's global query filter
-            // warning — see docs/EF-GLOBAL-QUERY-FILTER-WARNING.md.
+            // warning — see docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md.
             .IsRequired(false);
 
         builder.HasIndex(s => s.PlanId);

@@ -8,12 +8,10 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// The shop's own milyem and çarpan rows — <b>this</b> shop's — read once per save.
 /// </summary>
 /// <remarks>
-/// <para><b>One shop's rows, or none.</b> Keyed by hallmark or by coin, a second shop's rows would be a
-/// duplicate-key throw, and a stranger's milyem a document quietly measured against the wrong figures.
-/// A request with no shop of its own gets <b>no rows at all</b> — the board then falls back to the
-/// hallmark and to the catalog, which is what an unconfigured shop gets and the only honest answer when
-/// there is no shop to ask. The global filter gives that answer by itself; the predicate written out
-/// here names the same shop the cached copy is keyed by.</para>
+/// <para><b>The data scope's shop, or none.</b> The tenant filter reads the scope's shop alone, and the
+/// cached copy is keyed by the same shop. A unit of work with no shop — the platform, or no one — gets
+/// <b>no rows at all</b>: the board then falls back to the hallmark and to the catalog, which is what an
+/// unconfigured shop gets and the only honest answer when there is no shop to ask.</para>
 ///
 /// <para><b>One reader for both consumers.</b> <see cref="Valuer"/> builds a whole board out of these
 /// and <c>ValuationService</c> asks per line; each used to read the two tables for itself, which was
@@ -25,7 +23,6 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// </remarks>
 internal sealed class TenantRateSheet(
     IApplicationDbContext context,
-    ICurrentUser currentUser,
     TimeProvider timeProvider,
     ICacheService cache,
     TenantRatesVersion versions
@@ -83,9 +80,9 @@ internal sealed class TenantRateSheet(
     /// </summary>
     /// <remarks>
     /// <b>Read here rather than beside the feed</b> because the question is the same one every other
-    /// method on this class answers — whose figures is this document measured by — and the SuperAdmin
-    /// bypass has no answer to it. A request with no tenant of its own gets no rows and therefore the
-    /// feed, which is the only honest default when there is no shop to ask.
+    /// method on this class answers — whose figures is this document measured by. A unit of work with no
+    /// shop gets no rows and therefore the feed, which is the only honest default when there is no shop to
+    /// ask.
     /// </remarks>
     public async Task<IReadOnlyDictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>> FineRatesAsync(
         CancellationToken cancellationToken
@@ -104,7 +101,7 @@ internal sealed class TenantRateSheet(
         if (_rows is not null)
             return _rows;
 
-        if (currentUser.TenantId is not { } tenantId)
+        if (context.DataScope.ShopId is not { } tenantId)
             return _rows = TenantRateRows.Empty;
 
         var today = timeProvider.GetShopToday();
@@ -112,29 +109,26 @@ internal sealed class TenantRateSheet(
 
         return _rows = await cache.GetOrCreateAsync(
             key,
-            token => new ValueTask<TenantRateRows>(LoadAsync(tenantId, today, token)),
+            token => new ValueTask<TenantRateRows>(LoadAsync(today, token)),
             [CacheTags.All],
             Lifetime,
             cancellationToken
         );
     }
 
-    private async Task<TenantRateRows> LoadAsync(int tenantId, DateOnly today, CancellationToken cancellationToken) =>
+    private async Task<TenantRateRows> LoadAsync(DateOnly today, CancellationToken cancellationToken) =>
         new(
-            await Own(context.TenantGoldRates, tenantId).ToListAsync(cancellationToken),
-            await Own(context.TenantSilverBarRates, tenantId).ToListAsync(cancellationToken),
-            await Own(context.TenantCoinRates, tenantId).ToListAsync(cancellationToken),
+            await context.TenantGoldRates.AsNoTracking().ToListAsync(cancellationToken),
+            await context.TenantSilverBarRates.AsNoTracking().ToListAsync(cancellationToken),
+            await context.TenantCoinRates.AsNoTracking().ToListAsync(cancellationToken),
             // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
-            await Own(context.TenantFineRates, tenantId)
+            await context
+                .TenantFineRates.AsNoTracking()
                 .Where(rate => rate.Day == today)
                 .ToListAsync(cancellationToken),
-            await Own(context.TenantCurrencyRates, tenantId).ToListAsync(cancellationToken),
-            await Own(context.TenantPureGoldRates, tenantId).ToListAsync(cancellationToken)
+            await context.TenantCurrencyRates.AsNoTracking().ToListAsync(cancellationToken),
+            await context.TenantPureGoldRates.AsNoTracking().ToListAsync(cancellationToken)
         );
-
-    /// <summary>This tenant's rows — the class remarks say why the predicate is written out; this is the one place it is.</summary>
-    private static IQueryable<TRate> Own<TRate>(IQueryable<TRate> rows, int tenantId)
-        where TRate : class, ITenantEntity => rows.AsNoTracking().Where(rate => rate.TenantId == tenantId);
 }
 
 /// <summary>A shop's six margin tables as the cache holds them.</summary>

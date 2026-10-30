@@ -573,7 +573,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
+            new Valuer(RateSheets.Fresh(db), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
             screening ?? FakeScreening.Passing(),
             new LiraValuation(feed),

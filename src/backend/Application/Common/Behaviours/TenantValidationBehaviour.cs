@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// <remarks>
 /// <para><b>The SuperAdmin is refused with everyone else.</b> A platform admin has no <c>TenantId</c>, and a
 /// tenant-scoped handler that met one used to find out for itself: <c>TenantId!.Value</c> threw and the caller
-/// read a 500, or the handler carried on with the global tenant filter open to every shop's rows. Role is not
+/// read a 500, or the handler carried on reading as no shop at all. Role is not
 /// what the handler needs; a shop is. An impersonating SuperAdmin carries the shop they stand in and passes
 /// like any of its users.</para>
 ///

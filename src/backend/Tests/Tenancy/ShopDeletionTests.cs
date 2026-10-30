@@ -17,9 +17,8 @@ namespace KuyumSmart.Tests.Tenancy;
 /// store is the shop's own, and counts the pieces it ever held.
 /// </summary>
 /// <remarks>
-/// Under the tenant filter as it stands a platform scope still reads every shop, so the shop's deletion passes whether
-/// or not its cascade says it reads across shops; once the filter answers a platform scope with nothing, a cascade
-/// that leans on the old reading finds nothing to delete.
+/// The tenant filter answers a platform scope with no shop's rows, so a cascade that forgot to say it reads across
+/// shops finds nothing to delete, and the shop's deletion test goes red.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class ShopDeletionTests(SqlServerFixture fixture) : IAsyncLifetime

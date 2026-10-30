@@ -33,11 +33,11 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// <para><b>Gold and the silver bar are two tables saved by one routine.</b> The rows share
 /// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
 ///
-/// <para><b>This shop's rows, said out loud.</b> <see cref="TenantRateSheet"/> names the shop for the
-/// read side; it reads with no tracking, so the sheet a command edits is loaded here with the same
-/// predicate rather than through it. A request with no shop is refused before it gets here — the command is
-/// <see cref="ITenantScoped"/> and opens itself to nobody else: there is no sheet to edit, and the
-/// TenantAdmin policy on the route is not where that belongs.</para>
+/// <para><b>The shop's rows, through the tenant filter.</b> <see cref="TenantRateSheet"/> reads with no
+/// tracking, so the sheet a command edits is loaded here off the context rather than through it. A request
+/// with no shop is refused before it gets here — the command is <see cref="ITenantScoped"/> and opens itself
+/// to nobody else: there is no sheet to edit, and the TenantAdmin policy on the route is not where that
+/// belongs.</para>
 ///
 /// <para><b>The has line is one row, so "left out" is <c>null</c></b> — the same rule as a list left
 /// empty: the screen saves one card at a time, and a save of the scrap card must not touch the has
@@ -55,31 +55,24 @@ public sealed record SaveValuationSettingsCommand(
 
 internal sealed class SaveValuationSettingsCommandHandler(
     IApplicationDbContext context,
-    ICurrentUser currentUser,
     TimeProvider timeProvider,
     TenantRatesVersion versions
 ) : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId!.Value;
-
-        await ApplyFinenessRatesAsync(context.TenantGoldRates, request.GoldRates, tenantId, cancellationToken);
-        await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
-        await ApplyFinenessRatesAsync(
-            context.TenantSilverBarRates,
-            request.SilverBarRates,
-            tenantId,
-            cancellationToken
-        );
-        await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
-        await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
-        await ApplyPureGoldAsync(request.PureGoldRate, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantGoldRates, request.GoldRates, cancellationToken);
+        await ApplyCoinsAsync(request.CoinRates, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantSilverBarRates, request.SilverBarRates, cancellationToken);
+        await ApplyFineRatesAsync(request.FineRates, cancellationToken);
+        await ApplyCurrenciesAsync(request.CurrencyRates, cancellationToken);
+        await ApplyPureGoldAsync(request.PureGoldRate, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 
-        // After the write, never before: a read racing the save lands on the old key and stays there.
-        versions.Advance(tenantId);
+        // After the write, never before: a read racing the save lands on the old key and stays there. The key is
+        // the data scope's shop, as TenantRateSheet's is; ITenantScoped guarantees there is one.
+        versions.Advance(context.DataScope.ShopId!.Value);
 
         return Result.Success();
     }
@@ -92,13 +85,11 @@ internal sealed class SaveValuationSettingsCommandHandler(
     private static async Task ApplyFinenessRatesAsync<TRow>(
         DbSet<TRow> rows,
         IReadOnlyList<FinenessRateDto> rates,
-        int tenantId,
         CancellationToken cancellationToken
     )
         where TRow : class, ITenantEntity, IFinenessRate, new()
     {
-        var existing = await rows.Where(rate => rate.TenantId == tenantId)
-            .ToDictionaryAsync(r => r.Purity, cancellationToken);
+        var existing = await rows.ToDictionaryAsync(r => r.Purity, cancellationToken);
 
         foreach (var dto in rates)
         {
@@ -132,15 +123,9 @@ internal sealed class SaveValuationSettingsCommandHandler(
     /// A spread of zero on both sides is removed, not stored: it prices exactly like no row, and a row
     /// that means nothing is a second way to say it.
     /// </summary>
-    private async Task ApplyCurrenciesAsync(
-        IReadOnlyList<CurrencyRateDto> rates,
-        int tenantId,
-        CancellationToken cancellationToken
-    )
+    private async Task ApplyCurrenciesAsync(IReadOnlyList<CurrencyRateDto> rates, CancellationToken cancellationToken)
     {
-        var existing = await context
-            .TenantCurrencyRates.Where(rate => rate.TenantId == tenantId)
-            .ToDictionaryAsync(r => r.Currency, cancellationToken);
+        var existing = await context.TenantCurrencyRates.ToDictionaryAsync(r => r.Currency, cancellationToken);
 
         foreach (var dto in rates)
         {
@@ -175,15 +160,12 @@ internal sealed class SaveValuationSettingsCommandHandler(
     /// The has line: written over the shop's row, added as one, or — at 1 and 1, which is the has itself and
     /// what no row already means — removed.
     /// </summary>
-    private async Task ApplyPureGoldAsync(PureGoldRateDto? rate, int tenantId, CancellationToken cancellationToken)
+    private async Task ApplyPureGoldAsync(PureGoldRateDto? rate, CancellationToken cancellationToken)
     {
         if (rate is null)
             return;
 
-        var row = await context.TenantPureGoldRates.SingleOrDefaultAsync(
-            r => r.TenantId == tenantId,
-            cancellationToken
-        );
+        var row = await context.TenantPureGoldRates.SingleOrDefaultAsync(cancellationToken);
         var isDefault =
             rate.BuyFineness == ValuationRates.PureFineness && rate.SellFineness == ValuationRates.PureFineness;
 
@@ -204,15 +186,9 @@ internal sealed class SaveValuationSettingsCommandHandler(
         row.SellFineness = rate.SellFineness;
     }
 
-    private async Task ApplyCoinsAsync(
-        IReadOnlyList<CoinRateInput> rates,
-        int tenantId,
-        CancellationToken cancellationToken
-    )
+    private async Task ApplyCoinsAsync(IReadOnlyList<CoinRateInput> rates, CancellationToken cancellationToken)
     {
-        var existing = await context
-            .TenantCoinRates.Where(rate => rate.TenantId == tenantId)
-            .ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
+        var existing = await context.TenantCoinRates.ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
 
         foreach (var dto in rates)
         {
@@ -245,17 +221,11 @@ internal sealed class SaveValuationSettingsCommandHandler(
     /// moves, and any stored figure would be the shop claiming it. So a cleared pair is an absent row,
     /// and an absent row reads the feed.
     /// </remarks>
-    private async Task ApplyFineRatesAsync(
-        IReadOnlyList<FineRateInput> rates,
-        int tenantId,
-        CancellationToken cancellationToken
-    )
+    private async Task ApplyFineRatesAsync(IReadOnlyList<FineRateInput> rates, CancellationToken cancellationToken)
     {
         var today = timeProvider.GetShopToday();
 
-        var existing = await context
-            .TenantFineRates.Where(rate => rate.TenantId == tenantId)
-            .ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
+        var existing = await context.TenantFineRates.ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
 
         foreach (var dto in rates)
         {
