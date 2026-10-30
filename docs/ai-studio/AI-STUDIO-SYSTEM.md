@@ -759,12 +759,12 @@ alt-gruba** bölünmüştür:
   kısıtlı) — iki istisna dışında hepsi.
 - **`CanManageStoreOrSuperAdminPolicy`** — yalnız **`GET library`** ve **`GET assets/{id}/download`**.
 
-> **Grup politikası topluca genişletilemez — bu bir veri kaybı riskidir.** `DeleteAiStudioAssetCommand`,
-> `SetAiStudioAssetFavoriteCommand` ve `LinkAiStudioAssetToProductCommand` handler'larında **sıfır**
-> tenant mantığı vardır — izolasyonun
-> tamamı global tenant filtresidir ve o filtre SuperAdmin için no-op'tur. Tek satırlık bir genişletme
-> SuperAdmin'e her kiracının ücretli görselini silme yetkisi verir. Create/edit/upscale handler'ları ise
-> `currentUser.TenantId!.Value` ile açıldığından 403 yerine **500** döner. Bölme bu yüzden rota bazındadır.
+> **Grup politikası topluca genişletilemez.** Bu rotaların komutları (`DeleteAiStudioAssetCommand`,
+> `SetAiStudioAssetFavoriteCommand`, `LinkAiStudioAssetToProductCommand`, create/edit/upscale) `ITenantScoped`'dır:
+> tenant'ı olmayan SuperAdmin'i `TenantValidationBehaviour` handler'dan önce **403** ile geri çevirir, geçse bile
+> platform kapsamı hiçbir tenant'ın satırını okumaz (404). Genişletme bir kiracının görselini açmaz, ama SuperAdmin'e
+> açık görünen ve her çağrıda reddedilen rotalar yayınlar: sözleşme yalan söyler. Bölme bu yüzden rota bazındadır;
+> SuperAdmin'in gerçekten erişmesi gereken bir rota, platform dalı yazılmış bir `IOpenToSuperAdmin` isteğiyle gelir.
 
 Rotaların tam listesi [AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs)'te. Yol adından
 çıkmayan kurallar:

@@ -202,7 +202,8 @@ The custom endpoint is at `POST /api/Users/login` (anonymous, rate-limited).
 
 Subclass of `SecurityStampValidator<ApplicationUser>`. Overrides `VerifySecurityStamp`. It runs inside
 authentication, before `DataScopeMiddleware` has set the request's data scope, so it opens a child scope of the
-principal's own: the tenant its claim names, or the platform when it has none.
+principal's own by the middleware's rule (`PrincipalScope`): the tenant its claim names, or the platform for a
+SuperAdmin. A principal with neither has no scope; the check finds no user and rejects the cookie.
 
 ```
 1. SignInManager.ValidateSecurityStampAsync(principal), in that child scope

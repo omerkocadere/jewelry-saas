@@ -171,26 +171,9 @@ public sealed class ImpersonateUserCommandValidator : AbstractValidator<Imperson
 
 ### Cookie Creation
 
-`SignInAsImpersonatedUserAsync` in `UserManagerService`:
-
-```csharp
-// 1. Build the target user's full ClaimsPrincipal (roles, security stamp, tenant_id, etc.)
-var principal = await claimsPrincipalFactory.CreateAsync(user);
-
-// 2. Inject impersonator_id — this claim is runtime-only, never stored in the DB
-if (principal.Identity is not ClaimsIdentity identity)
-    return Result.Failure(ImpersonationErrors.PrincipalCreationFailed);
-
-identity.AddClaim(new Claim(
-    ClaimsPrincipalExtensions.ImpersonatorIdClaimType,
-    impersonatorId.ToString()));
-
-// 3. Write session cookie (IsPersistent = false → expires on browser close)
-await signInManager.Context.SignInAsync(
-    IdentityConstants.ApplicationScheme,
-    principal,
-    new AuthenticationProperties { IsPersistent = false });
-```
+`SignInAsImpersonatedUserAsync` in `UserAuthService` reads the target across tenants (soft delete kept, so a deleted
+user cannot be impersonated), builds the target's full principal with the claims factory (roles, security stamp,
+`tenant_id`), adds `impersonator_id`, and writes a session cookie (`IsPersistent = false`: it ends with the browser).
 
 The `impersonator_id` claim is **never produced** by `ApplicationUserClaimsPrincipalFactory`. It is not a stored entity property — it exists only in the cookie for the duration of the impersonation session. This is intentional: the factory builds claims from the user entity, and `impersonator_id` is a session-level concept that does not belong on the user.
 
@@ -202,7 +185,7 @@ The `impersonator_id` claim is **never produced** by `ApplicationUserClaimsPrinc
 public record ExitImpersonationCommand : ICommand;
 ```
 
-The handler reads `ICurrentUser.ImpersonatorId`. If absent, returns `Impersonation.Exit.NotImpersonating` (409). If present, calls `userManager.SignInWithIdAsync(impersonatorId, isPersistent: true)` to restore the SuperAdmin's persistent session.
+The handler reads `ICurrentUser.ImpersonatorId`. If absent, returns `Impersonation.Exit.NotImpersonating` (409). If present, calls `userAuth.SignInWithIdAsync(impersonatorId, isPersistent: true)` (`IUserAuthService`) to restore the SuperAdmin's persistent session.
 
 ### Restoring the SuperAdmin Session
 

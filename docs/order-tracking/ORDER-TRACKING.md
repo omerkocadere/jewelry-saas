@@ -62,7 +62,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   under `Ignored`), also sets `Field` on every stored choice made under that type, in the mapping's transaction — marked
   web orders and typed orders follow, so a type first met as ignored and later filed under Boy / ölçü is found by the
   size filter on every order.
-- **The tenant number on pieces and choices is enforced by composite keys**, as on every child table
+- **The tenant number on pieces and choices is enforced by composite keys**, as on every child table added since
   ([TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)): the foreign keys are the pairs `(TenantId, TrackedOrderId)`
   and `(TenantId, TrackedOrderLineId)`, so a row under another tenant's number is refused by the database, and setting
   the order's `TenantId` fills its pieces' and choices' even from a save whose scope stamps nothing
@@ -354,22 +354,21 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   Either channel, and shipped ones count — a duplicate can come after the first has left. The window is
   `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the owner sets it (the "Hazır seçenekler" tab); it is
   measured between order moments (`OrderedAt` ± N × 24 h), not tenant calendar days, so two orders N days apart can
-  fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes an order out of the rule for itself and for
-  the others, and is taken back the same way; each is a history step. A
-  web-only customer has no customer record, so their duplicates show on the list and the order drawer, not on the
-  customers page. The icon (`app-duplicate-icon`) names each other order on a line of its own — number, order day,
-  status (`DuplicateOrderDto`) — in a tooltip on hover at a desk and a popover on a tap on a phone
-  (`NavigationStore.isMobile`). The order drawer shows them in one quiet row under its tags (`OrderDuplicatesPanel`,
-  no message box, nothing that animates): a "Mükerrer olabilir" tag, each other order's number a link that opens it
-  in the drawer, "Karşılaştır" (outlined, info) and "Bu mükerrer değil" (outlined, success); once dismissed, a quiet
-  line with "Mükerrer uyarısını geri getir". "Karşılaştır" opens "Mükerrer siparişleri karşılaştır"
-  (`OrderCompareDialog`): the order on screen and every other one side by side, a column each, the labels frozen on
-  the left and the table scrolling both ways inside the dialog on a phone. The others are read in full
+  fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes an order out of the rule for itself and for the
+  others, and is taken back the same way; each is a history step. A web-only customer has no customer record, so their
+  duplicates show on the list and the order drawer, not on the customers page. The icon (`app-duplicate-icon`) names
+  each other order on a line of its own — number, order day, status (`DuplicateOrderDto`) — in a tooltip on hover at a
+  desk and a popover on a tap on a phone (`NavigationStore.isMobile`). The order drawer shows them in one quiet row
+  under its tags (`OrderDuplicatesPanel`, no message box, nothing that animates): a "Mükerrer olabilir" tag, each other
+  order's number a link that opens it in the drawer, "Karşılaştır" (outlined, info) and "Bu mükerrer değil" (outlined,
+  success); once dismissed, a quiet line with "Mükerrer uyarısını geri getir". "Karşılaştır" opens "Mükerrer siparişleri
+  karşılaştır" (`OrderCompareDialog`): the order on screen and every other one side by side, a column each, the labels
+  frozen on the left and the table scrolling both ways inside the dialog on a phone. The others are read in full
   (`getTrackedOrder`, in parallel). A cell that differs from the order on screen is in the warning colour with an icon
-  named "Farklı" (`differences`, `order-compare.ts`): text folded as the rule folds a customer (marks dropped, ı/I/İ
-  one letter, case and spacing ignored), the order day in the tenant's zone, a phone by its digits, the pieces as a
-  sorted set of name, quantity, letters, "görsele göre punta" and attributes. "Siparişi aç" opens that order in a new
-  tab (`/order-tracking?order=`); dismissing stays on the drawer's row. The "Siparişler" menu badge and the line over the
+  named "Farklı" (`differences`, `order-compare.ts`): text folded as the rule folds a customer (marks dropped, ı/I/İ one
+  letter, case and spacing ignored), the order day in the tenant's zone, a phone by its digits, the pieces as a sorted
+  set of name, quantity, letters, "görsele göre punta" and attributes. "Siparişi aç" opens that order in a new tab
+  (`/order-tracking?order=`); dismissing stays on the drawer's row. The "Siparişler" menu badge and the line over the
   list that opens them (`OrderDuplicateAlerts`) count every flagged order, shipped ones too: the list's own question
   ("Mükerrerler") read for its `totalCount`, never a second rule.
 - **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and

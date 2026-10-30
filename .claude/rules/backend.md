@@ -12,9 +12,11 @@ Base class by need: `BaseEntity<T>` (id) → `BaseAuditableEntity<T>` (+ audit s
 (`TenantId`); `IMayBelongToTenant` is for optional ownership (the accounts).
 
 **Adding a table that holds a tenant's rows:** it carries `TenantId` and is an `ITenantEntity`, a child table
-too. A child's foreign key is the pair `(TenantId, ParentId)` to its parent's `(TenantId, Id)`; add the pair
-to `TenantOwnedTablesTests.OwningKeys`, which the model test does not derive. A migration adding the column to
-existing rows backfills it from the parent and fails, dropping nothing, on a row with no parent.
+too. A new child's foreign key is the pair `(TenantId, ParentId)` to its parent's `(TenantId, Id)`; add the pair
+to `TenantOwnedTablesTests.OwningKeys`, which the model test does not derive. The older children that still point
+at their parent by its id alone (account entries, vault lines, a customer's notes) are no pattern to copy. A
+migration adding the column to existing rows backfills it from the parent and fails, dropping nothing, on a row
+with no parent.
 → [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
 
 **`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
@@ -118,7 +120,10 @@ Interceptors already handle audit stamps, soft-delete cascades and `TenantId` as
 
 **Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
 `AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
-A file that opens a platform scope adds itself, with its reason, to `TenancyArchitectureTests.PlatformScopeOpeners`.
+A file that opens a platform scope adds itself, with its reason, to `TenancyArchitectureTests.PlatformScopeOpeners`;
+a member that opens a tenant's scope adds itself, with where its tenant comes from, to `TenantScopeOpeners`: a
+claim, a row the work holds, a ShortCode's piece, or a tenant a SuperAdmin's request names; never a tenant id a tenant
+user or an anonymous caller sends.
 Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an

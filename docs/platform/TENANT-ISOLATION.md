@@ -13,55 +13,58 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   new rows with it, the caching behaviours prefix keys with it, and `AcrossTenants()` asks it. In a tenant user's
   request both name the same tenant. They part in a runner's child scope and for a paired TV, so what belongs to the
   rows (a cache key, a version) takes the scope's.
-- **Set once, then fixed** (`DataScopeHolder`, one per DI scope). A second, different value throws. Reading it before
-  it is set throws too, so a path that skipped the pipeline or the runner fails where it reads, instead of reading as
-  no one or as everyone.
+- **One scope per unit of work, set once** (`DataScopeHolder`; its remarks say why a second value and an unset read
+  throw).
 - **Where a scope comes from.**
-  - A request: `DataScopeMiddleware`, straight after `UseAuthentication()`. A tenant claim gives that tenant (an
-    impersonated session carries the target's), a SuperAdmin without one gets the platform, anyone else `None`.
+  - A request: `DataScopeMiddleware`, straight after `UseAuthentication()`
+    (`DataScopeMiddlewareTests.Pipeline_sets_the_scope_before_any_reader` reads the order off `Program.cs`). The scope
+    is `PrincipalScope`'s answer, the one rule from who someone is to whose rows; the cookie's re-check asks it too.
   - Work with no request behind it (a Hangfire job, a hosted service, the seeder) names its scope through
     `IDataScopeRunner`: `InTenantAsync(id, work)` or `InPlatformAsync(work)`. Each call opens a child DI scope, so
     the work's own `DbContext` carries the scope and the caller's is left as it was.
-- **Background work dispatches per tenant.** `RecurringJobsKeeper` registers the recurring jobs. A dispatcher
-  (`OrderTrackingSyncJob.DispatchAsync`, `InvoiceAutoIssueJob.DispatchAsync`) lists the tenants with work in the
-  platform scope and queues one turn each; the turn (`RunTenantAsync`) runs `InTenantAsync`, so the tenant filter is
-  all that narrows it. A job that carries only a row's id (`AiStudioRenderJob`) reads the row's tenant across tenants
-  first, then runs in it.
+- **Background work names its scope.** `RecurringJobsKeeper` registers the recurring jobs. A sweep reads across
+  tenants in the platform scope. A dispatcher (`OrderTrackingSyncJob.DispatchAsync`,
+  `InvoiceAutoIssueJob.DispatchAsync`) lists the tenants with work there and queues one turn each; the turn
+  (`RunTenantAsync`) runs `InTenantAsync`, so the tenant filter is all that narrows it. A job that carries only a row's
+  id (`AiStudioRenderJob`) reads the row's tenant across tenants first, then runs in it.
 - **Work for a tenant named as a parameter runs in that tenant** (`InTenantAsync(id)`), not in the caller's scope.
   The subscription status (`CachedSubscriptionStatusService`) is fetched that way, so a job's or the platform's scope
   never caches a wrong status under a tenant's key.
-- **A tenant's request leaves its tenant only through `IIdentityDirectory`**: the e-mail and user-name checks across
-  every tenant, and the impersonator's name. Each is read in a platform scope of its own and comes back as the fact
-  alone. `IdentityDirectoryTests` pins its members, so a new way out is added on purpose.
+- **A tenant's request reaches the platform scope only through named lookups**, each in a platform scope of its own,
+  returning a fact that nothing of the request steers: `IIdentityDirectory` (the e-mail and user-name checks across
+  every tenant, the impersonator's name and account; `IdentityDirectoryTests` pins its members) and the rate
+  snapshot's load (`ExchangeRateService`), the platform's own rates that every caller shares. It reaches another
+  tenant's scope only through `InTenantAsync` (Traps).
 
 ## The tenant filter
 
-- **One equality.** `QueryFilterConventions` gives every `ITenantEntity` `e.TenantId == scope.TenantId`. The SQL is
-  `[TenantId] = @…` with nothing beside it, so every index that leads with `TenantId` can seek
-  (`FailClosedFilterTests.Tenant_filter_is_one_equality`).
-- **It fails closed.** A scope with no tenant, `None` or `Platform`, reads no tenant's rows. The accounts
-  (`IMayBelongToTenant`) take the same comparison on a nullable column, which EF turns into `TenantId IS NULL` there:
-  `None` and `Platform` read the platform's own accounts and no tenant's.
+- **One equality on the scope's tenant, failing closed** (`QueryFilterConventions`, whose remarks give its SQL;
+  `FailClosedFilterTests.Tenant_filter_is_one_equality` holds it): every index that leads with `TenantId` seeks, and
+  `None` and `Platform` read no tenant's rows, only the platform's own accounts.
 - **Reading across tenants is said, and only in the platform scope.**
   - `AcrossTenants()` (`TenancyQueryExtensions`) lifts the tenant filter by name, keeps soft delete, and throws in any
     other scope.
   - `WithinScope()` is the read a SuperAdmin and a tenant share: across tenants in the platform scope, the filter's
     own rows otherwise.
-  - A platform read for one named tenant is either of them plus an explicit `Where(x => x.TenantId == id)`. That is
-    the only hand-written tenant predicate in EF code.
-- **A platform write stamps nothing.** `TenantEntityInterceptor` has no tenant to give in the platform scope, so a
-  platform write of a tenant's row sets `TenantId` itself; a period a payment opens takes its subscription's.
+  - A platform read for one named tenant is either of them plus an explicit `Where(x => x.TenantId == id)`. No other
+    EF read names a tenant by hand.
+- **A platform write stamps nothing** (`TenantEntityInterceptor` stamps the scope's tenant): a platform write of a
+  tenant's row sets `TenantId` itself; a period a payment opens takes its subscription's.
 - **Raw SQL is outside the filter.** `Database.SqlQuery`, `ExecuteSql` and the stored procedures read and write past
   it, so each names its tenant, or a parent the filter has already checked.
-- **No other lift.** `TenancyArchitectureTests` parse the production sources as C# syntax trees, so no spelling,
-  alias or line split gets past them:
+- **No other lift, and every scope opened is listed.** `TenancyArchitectureTests` parse the production sources as C#
+  syntax trees, so no spelling, alias or line split gets past them:
   - no unnamed `IgnoreQueryFilters()`;
   - filters are lifted only in `TenancyQueryExtensions` (the tenant filter) and `QueryableExtensions` (soft delete:
     `WithDeleted()`, `OnlyDeleted()`);
   - a platform scope is opened (`InPlatformAsync`, or `DataScope.Platform` named) only by the files in
-    `PlatformScopeOpeners`, each with why it is no tenant's request. A new dispatcher or sweep adds itself there,
-    and the list is exact both ways;
-  - production code has no `#if`. The guards parse with no symbols, so code behind one would go unseen.
+    `PlatformScopeOpeners`, each with why it is no tenant's request or which fact it returns. A new dispatcher or
+    sweep adds itself there;
+  - a tenant's scope is opened (`InTenantAsync`, or `DataScope.Tenant` named) only by the members in
+    `TenantScopeOpeners`, each with where its tenant comes from. A new caller adds itself there;
+  - both lists are exact both ways;
+  - production code has no `#if`, the generated PayFlex client (`Reference.cs`) aside. The guards parse with no
+    symbols, so code behind one would go unseen.
 
   Tests are outside the guards and lift filters freely to arrange and assert.
 - **The filter does not narrow to a store.** `StockOfficer` and `StoreStaff` are store-scoped; their handlers check the
@@ -70,17 +73,23 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
 ## Traps
 
 - **The cookie's re-check runs before the request has a scope.** `SessionVersionStampValidator` runs inside
-  authentication, ahead of `DataScopeMiddleware`, so it looks its user up in a child scope of the principal's own:
-  its tenant, or the platform.
+  authentication, ahead of `DataScopeMiddleware`, so it looks its user up in a child scope of the principal's own,
+  by the same `PrincipalScope`: its tenant, or the platform for a SuperAdmin. A principal with neither has no scope,
+  and its cookie is rejected.
 - **A paired TV is authenticated at authorization**, after `DataScopeMiddleware`, so its request reads as `None`.
   Every board read opens the TV's tenant (`PriceScreenStream`, `PriceScreens`).
-- **`InTenantAsync` from a request has no guard**, unlike the platform scope. A request that opens another tenant's
-  scope takes the tenant from the row it serves, never from a value the caller picks. The scan and the product image
-  read in the tenant a ShortCode encodes, and a stranger then meets the public-visibility gate (`ScanProductQuery`);
-  the TV board reads in its cookie's tenant.
-- **A `None` scope reads the platform's accounts** (`TenantId IS NULL`). Anonymous paths reach accounts only through
-  `IdentityDirectory`: the login's lookup. The login and an impersonation's exit write the session version where the
-  account lives (`IdentityDirectory.IncrementSessionVersionAsync`), since neither request stands there.
+- **`InTenantAsync` opens any tenant from an `int`.** A tenant user's or an anonymous request that opens one takes
+  the tenant from the server's side, never from its body or route: a claim, a row it already holds, the tenant a
+  ShortCode encodes with its piece. Only a SuperAdmin's request names a tenant itself. The scan and the product image
+  read that one piece in the code's tenant, and a stranger's scan then meets the public-visibility gate
+  (`ScanProductQuery`); the TV board reads in its cookie's tenant. `TenantScopeOpeners` holds each caller with its
+  source.
+- **A `None` scope reads the platform's accounts** (`TenantId IS NULL`). Anonymous paths reach accounts through
+  `IdentityDirectory` (the login's lookup) and through ASP.NET Identity's own routes, which stay mapped
+  (`MapIdentityApi` in `Api/Endpoints/Users.cs`): forgot and reset password, confirm and resend e-mail run
+  `UserManager` in `None`, so they find platform accounts alone, and with no e-mail sender registered they send
+  nothing. The login and an impersonation's exit write the session version where the account lives
+  (`IdentityDirectory.IncrementSessionVersionAsync`), since neither request stands there.
 
 ## Tenant-owned tables
 
@@ -90,22 +99,29 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   tenant's row by a foreign key that cannot be empty must be one. ASP.NET Identity's role, claim, login and token rows
   are excused: they are reached by user id through `UserManager` and hold no business data. A platform table (a
   catalogue, `Tenants` itself) has neither a tenant column nor a tenant foreign key.
-- **A child is held to its parent's tenant by the pair.** Its foreign key is `(TenantId, ParentId)` to the parent's
-  alternate key `(TenantId, Id)` (`TrackedOrderConfiguration` is the pattern). The database refuses a child under
-  another tenant's parent, and setting the parent's `TenantId` fills its children's through the key
+- **A new child is held to its parent's tenant by the pair.** Its foreign key is `(TenantId, ParentId)` to the
+  parent's alternate key `(TenantId, Id)` (`TrackedOrderConfiguration` is the pattern). The database refuses a child
+  under another tenant's parent, and setting the parent's `TenantId` fills its children's through the key
   (`LineChoiceTenancyTests`).
-  - `TenantOwnedTablesTests.OwningKeys` lists each pair with its delete behaviour. The model test does not derive
-    that list, so **a new child table adds its pair there**, or a single-column key passes unseen.
+  - The pair holds the keys in `TenantOwnedTablesTests.OwningKeys`, which lists each with its delete behaviour, and the
+    order's lines and their choices. The model test does not derive that list, so **a new child table uses the pair
+    and adds it there**, or a single-column key passes unseen.
+  - **The older children keep a single-column key.** Tables that carried their own `TenantId` before the pair (the
+    current account's entries and balances, a vault's balances, counts and movements, a customer's notes,
+    measurements and special dates, and more) point at their parent by its id alone, so the database would take one
+    under another tenant's parent. Their writers load the parent through the tenant filter first. Moving them onto
+    the pair is not built; they are no pattern for a new table.
 - **A migration that adds `TenantId` to existing rows backfills it from the parent**, and fails without dropping
   anything if a row has no parent: the count guard of `TenantOwnedChildTables`. The rule then holds as `NOT NULL` and
   as the composite key.
-- **The stored procedures ship in migrations.** The scan procedures write tenant tables too, and set a child's
-  `TenantId` from its parent. A migration `CREATE OR ALTER`s them in its own transaction, and
+- **The stored procedures ship in migrations.** The scan procedures write tenant tables too: they write the
+  count's `TenantId` they are handed (`@TenantId`), and the pair refuses a row whose tenant is not its count's. A
+  migration `CREATE OR ALTER`s them in its own transaction, and
   `Infrastructure/Data/Scripts/*.sql` holds their current text. `ProcedureScriptsTests` migrates a fresh database and
   holds every procedure equal to its script, SET options included, so a procedure change is a new migration plus the
   script edit.
-- **The PROD migration review reads every step** (`Get-MigrationDigest` in `Manage-KuyumSmart.ps1`), a procedure's body
-  included, and refuses a script it cannot read whole rather than summarising part of it.
+- **The PROD migration review flags a danger in every step** (`Get-MigrationDigest` in `Manage-KuyumSmart.ps1`),
+  inside a procedure's body too, and refuses a script it cannot read whole rather than summarising part of it.
 
 ## One plan, many tenants
 

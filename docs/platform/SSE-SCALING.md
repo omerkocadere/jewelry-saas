@@ -20,8 +20,8 @@ the oldest like the scan's: a missed ring costs nothing, as any later arrival ha
 The change bus cannot: a change says whether it may have moved the possible duplicates, and the ones after a lost one
 need not say it again. So a tab that falls 100 changes behind is let go (`OrderChangeBus`): its stream ends, perhaps
 a kept change or two short, which costs nothing, as its reconnect's `initial-state` is the client's resync and reads
-everything anew. Their publisher is also the
-Hangfire sync job, so on several servers a ring or change is heard only by tabs on the server that ran the job.
+everything anew. Their publisher is also the Hangfire sync job, so on several servers a ring or change is heard only
+by tabs on the server that ran the job.
 
 **One stream per tab.** The order buses have no endpoint of their own: `/api/Notifications/stream` subscribes a tenant
 user to them too and merges them with the bell's into one reader (`ServerSentEventStream.Merge`, the two order buses

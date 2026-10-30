@@ -74,7 +74,10 @@ sell per row are what the tenant shows the street anyway.
 `.KuyumSmart.Screen`, path `/api/PriceScreens/screen`, 400-day sliding) carrying `tenant_id` and
 `screen_id` — no `store_id`; no TV code reads one or filters by one. `PriceScreenPolicy` names only that
 scheme, so a screen cookie opens no staff endpoint and a staff cookie opens no screen endpoint.
-`ICurrentUser` reads `tenant_id` from it like any other principal, so the tenant filter applies as usual.
+The cookie is authenticated only at authorization, after the request's data scope was set, so a TV's request has no
+scope of its own (`None`): every read opens the cookie's `tenant_id` by hand (`InTenantAsync` in `PriceScreens`,
+`PriceScreenStream`). A new TV route does the same, or it reads nothing
+([TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)).
 
 **Its answers decide the TV's state.** 401 or 404 → pairing code (a removed screen's 404 also signs its
 cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the tenant may not read —

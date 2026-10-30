@@ -164,12 +164,10 @@ A fourth transition, `POST /{id}/cancel`, withdraws a still-`Pending` request. I
 
 ### Recipient Discovery
 
-`CreateTransferRequestCommand` queries ASP.NET Core Identity tables directly (not through EF global filters, which don't apply to Identity):
-
-- `GetUserIdsByRoleAndTenantAsync(Roles.TenantAdmin, tenantId)` — all TenantAdmins in the tenant
-- `GetUserIdsByRoleAndStoreAsync(Roles.StockOfficer, targetStoreId)` — StockOfficers whose `store_id` claim matches
-
-This avoids cross-tenant leakage because both lookups are scoped by tenant or store.
+`CreateTransferRequestCommand` and `ReviewTransferRequestCommand` ask
+`IUserManager.GetTenantAdminsAndTargetStoreOfficersAsync(targetStoreId)`: the tenant's TenantAdmins, and the
+StockOfficers whose account's `StoreId` is the target store. The role links carry no tenant, but the accounts do, and
+the tenant filter narrows them to the request's tenant, so no other tenant's admin is found.
 
 ---
 
