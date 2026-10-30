@@ -6,6 +6,7 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
+import { Explain } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
@@ -34,6 +35,7 @@ const NAME_MAX = 100;
   selector: 'app-stages-tab',
   imports: [
     ButtonDirective,
+    Explain,
     FormsModule,
     InputGroup,
     InputText,
@@ -51,10 +53,12 @@ const NAME_MAX = 100;
           <tr>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
             <th scope="col" class="w-20 text-center sm:w-28">
-              {{ t('orderTracking.stages.readyToShip') }}
+              {{ t('orderTracking.stages.readyToShip')
+              }}<app-explain key="orderTracking.stages.explain.readyToShip" />
             </th>
             <th scope="col" class="w-20 text-center sm:w-28">
-              {{ t('orderTracking.stages.active') }}
+              {{ t('orderTracking.stages.active')
+              }}<app-explain key="orderTracking.stages.explain.active" />
             </th>
             <th scope="col" class="w-px">
               <span class="sr-only">{{ t('orderTracking.stages.delete') }}</span>
