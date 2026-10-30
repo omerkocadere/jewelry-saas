@@ -75,8 +75,8 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
             profits =>
             {
                 profits.ToTable("SaleDocumentProfits");
-                // The fiş's tenant, in the key to the fiş. A profit is read only with its fiş, so the fiş's filter is
-                // its filter; the column is the table's, which holds a tenant's rows like any other.
+                // The fiş's tenant, in the key to the fiş. A profit is read only with its fiş, whose filter is
+                // therefore its own; the column is for the table, which holds a tenant's rows like any other.
                 profits.Property<int>(nameof(SaleDocument.TenantId));
                 profits
                     .WithOwner()

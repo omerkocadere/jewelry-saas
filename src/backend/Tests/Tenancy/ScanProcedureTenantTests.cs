@@ -114,7 +114,7 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
         }
     }
 
-    /// <summary>A tenant, its counter, two active pieces in the store counted, and one in another of its stores.</summary>
+    /// <summary>A tenant and its counter, two active pieces in the store counted and one in another store.</summary>
     private async Task<Shelf> ShelfAsync()
     {
         var tenant = await TenantSeed.TenantAsync(fixture);
@@ -155,7 +155,10 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
                 await ExecAsync(connection, batch);
     }
 
-    /// <summary>The scan has <paramref name="rows"/> rows in <paramref name="table"/>, every one stored under <paramref name="tenant"/>.</summary>
+    /// <summary>
+    /// The scan has <paramref name="rows"/> rows in <paramref name="table"/>, every one stored under
+    /// <paramref name="tenant"/>.
+    /// </summary>
     private static async Task AssertRowsAsync(SqlConnection connection, string table, int scan, int rows, int tenant)
     {
         Assert.Equal(

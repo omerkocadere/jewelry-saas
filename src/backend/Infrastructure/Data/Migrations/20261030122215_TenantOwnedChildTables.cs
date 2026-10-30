@@ -5,14 +5,16 @@
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     /// <summary>
-    /// Every table that holds a tenant's rows carries the tenant (spec §8.5): the child tables, reached until now only
-    /// through their parent, get <c>TenantId</c>, taken from the parent, and a key to the parent's <c>(TenantId, Id)</c>
-    /// in place of the one to its id, so the database refuses a child under another tenant's parent. A count stops the
-    /// migration before any column is made NOT NULL if a row found no parent to take its tenant from.
+    /// Every table that holds a tenant's rows carries the tenant (spec §8.5): the child tables, reached until now
+    /// only through their parent, get <c>TenantId</c>, taken from the parent, and a key to the parent's
+    /// <c>(TenantId, Id)</c> in place of the one to its id, so the database refuses a child under another tenant's
+    /// parent. A count stops the migration before any column is made NOT NULL if a row found no parent to take its
+    /// tenant from.
     /// </summary>
     /// <remarks>
-    /// The device's procedures write three of these tables by hand: <c>Scripts/RFID_SPs.sql</c> and <c>QR_SPs.sql</c>
-    /// name the tenant on every row they add, and are run after this migration, as they are deployed.
+    /// The device's procedures write three of these tables by hand: <c>Scripts/RFID_SPs.sql</c> and
+    /// <c>QR_SPs.sql</c> name the tenant on every row they add, and are run after this migration, as they are
+    /// deployed.
     /// </remarks>
     public partial class TenantOwnedChildTables : Migration
     {
@@ -53,9 +55,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 """;
 
         /// <summary>
-        /// Every row of <paramref name="child"/> has its parent under its own tenant, or the migration stops here and no
-        /// column is made NOT NULL: a row whose parent is gone has no tenant (a NULL matches no parent), and a link whose
-        /// other parent is another tenant's would only be refused by that key, with no word of why.
+        /// Every row of <paramref name="child"/> has its parent under its own tenant, or the migration stops here and
+        /// no column is made NOT NULL: a row whose parent is gone has no tenant (a NULL matches no parent), and a link
+        /// whose other parent is another tenant's would only be refused by that key, with no word of why.
         /// </summary>
         internal static string GuardSql(string child, string parent, string fk) =>
             $"""
@@ -66,13 +68,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 IF @rows > 0
                 BEGIN
                     DECLARE @message nvarchar(2048) = CONCAT(
-                        N'TenantOwnedChildTables: ', @rows, N' rows of {child} have no {parent} row under their tenant; ',
-                        N'no column is made NOT NULL.');
+                        N'TenantOwnedChildTables: ', @rows, N' rows of {child} have no {parent} row ',
+                        N'under their tenant; no column is made NOT NULL.');
                     THROW 50000, @message, 1;
                 END
                 """;
 
-        /// <summary>A data step, wrapped so a script that applies the migration as one batch compiles it after the column exists.</summary>
+        /// <summary>
+        /// A data step, wrapped so a script that applies the migration as one batch compiles it after the column
+        /// exists.
+        /// </summary>
         private static void Exec(MigrationBuilder migrationBuilder, string sql) =>
             migrationBuilder.Sql($"EXEC(N'{sql.Replace("'", "''")}')");
 

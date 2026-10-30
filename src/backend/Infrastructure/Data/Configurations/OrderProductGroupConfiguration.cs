@@ -11,7 +11,8 @@ public sealed class OrderProductGroupConfiguration : IEntityTypeConfiguration<Or
 
         builder.HasOne<OrderProductKind>().WithMany().HasForeignKey(g => g.KindId).OnDelete(DeleteBehavior.Restrict);
 
-        // Its products' membership rows (OrderCatalogProductGroupConfiguration) carry this tenant and are held to it by the pair.
+        // Its products' membership rows (OrderCatalogProductGroupConfiguration) carry this tenant and are held to it
+        // by the pair.
         builder.HasAlternateKey(g => new { g.TenantId, g.Id });
 
         builder

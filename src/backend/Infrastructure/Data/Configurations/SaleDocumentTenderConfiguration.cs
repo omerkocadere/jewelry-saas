@@ -29,8 +29,8 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         builder.Property(t => t.FineValue).HasPrecision(12, 3);
         builder.Property(t => t.Description).HasMaxLength(500);
 
-        // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi". Led by the pair
-        // the foreign key to the fiş is made of, which every read of the tenders names.
+        // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi". Led by the
+        // pair the foreign key to the fiş is made of, which every read of the tenders names.
         builder.HasIndex(t => new
         {
             t.TenantId,
