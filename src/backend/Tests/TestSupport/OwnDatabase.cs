@@ -3,60 +3,52 @@ using KuyumSmart.Infrastructure.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace KuyumSmart.Tests.TestSupport;
 
 /// <summary>
-/// A database of its own in the fixture's container, created from the model under PROD's collation,
-/// <see cref="Collation"/>. Dropped when disposed.
+/// A database of a test's own in the fixture's container, dropped when disposed: for a test that changes the whole
+/// database or what all of it holds, such as its settings, its statistics, its migrations or the tenants a job finds.
 /// </summary>
 /// <remarks>
-/// The fixture's own database takes the container's server collation, <c>SQL_Latin1_General_CP1_CI_AS</c>, under
-/// which <c>İ</c>, <c>i</c> and <c>ı</c> compare otherwise than they do on PROD. A test about what a text column's
-/// <c>=</c> matches there runs here instead.
+/// Made as the fixture's own database is (<see cref="SqlServerFixture.CreateDatabaseAsync"/>), so it is what the
+/// fixture asserts of that one: PROD's collation, <see cref="SqlServerFixture.Collation"/>, taken from the server.
 /// </remarks>
-internal sealed class TurkishDatabase : IAsyncDisposable
+internal sealed class OwnDatabase : IAsyncDisposable
 {
-    /// <summary>
-    /// PROD's and KuyumSmartTest's database collation, which every text column without its own takes.
-    /// </summary>
-    public const string Collation = "Turkish_CI_AS";
-
     private readonly SqlServerFixture _fixture;
     private readonly string _name;
 
-    private TurkishDatabase(SqlServerFixture fixture, string name)
+    private OwnDatabase(SqlServerFixture fixture, string name, string connectionString)
     {
         _fixture = fixture;
         _name = name;
-        ConnectionString = new SqlConnectionStringBuilder(fixture.ConnectionString)
-        {
-            InitialCatalog = name,
-        }.ConnectionString;
+        ConnectionString = connectionString;
     }
 
     public string ConnectionString { get; }
 
-    public static async Task<TurkishDatabase> CreateAsync(SqlServerFixture fixture)
-    {
-        var database = new TurkishDatabase(fixture, $"Turkish_{Guid.NewGuid():N}");
-        await using (var connection = new SqlConnection(fixture.ConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var create = new SqlCommand(
-                $"CREATE DATABASE [{database._name}] COLLATE {Collation};",
-                connection
-            );
-            await create.ExecuteNonQueryAsync();
-        }
+    /// <summary>A database created from the model, as the fixture's is.</summary>
+    public static Task<OwnDatabase> FromModelAsync(SqlServerFixture fixture) =>
+        CreateAsync(fixture, database => database.EnsureCreatedAsync());
 
+    /// <summary>A database migrated to the latest migration, as PROD's is.</summary>
+    public static Task<OwnDatabase> MigratedAsync(SqlServerFixture fixture) =>
+        CreateAsync(fixture, database => database.MigrateAsync());
+
+    private static async Task<OwnDatabase> CreateAsync(SqlServerFixture fixture, Func<DatabaseFacade, Task> create)
+    {
+        var name = $"Own_{Guid.NewGuid():N}";
+        var database = new OwnDatabase(
+            fixture,
+            name,
+            await SqlServerFixture.CreateDatabaseAsync(fixture.ConnectionString, name)
+        );
         try
         {
-            await using var db = SqlServerFixture.CreateContext(
-                database.ConnectionString,
-                FakeCurrentUser.SuperAdmin()
-            );
-            await db.Database.EnsureCreatedAsync();
+            await using var db = database.CreateContext(FakeCurrentUser.SuperAdmin());
+            await create(db.Database);
             return database;
         }
         catch

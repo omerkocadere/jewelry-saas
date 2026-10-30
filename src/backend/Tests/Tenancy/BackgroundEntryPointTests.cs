@@ -26,7 +26,6 @@ using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Tenancy;
 using KuyumSmart.Tests.Invoicing;
 using KuyumSmart.Tests.TestSupport;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,7 +76,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Every_background_entry_point_establishes_a_scope()
     {
-        await using var database = await OwnDatabase.CreateAsync(fixture);
+        await using var database = await MarkedMigratedAsync(fixture);
         var log = new RecordingLoggerProvider();
         var jobs = new RecordingJobs();
         await using var services = AppServices(database.ConnectionString, log, jobs);
@@ -374,55 +373,28 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A database of the test's own on the fixture's server, with the app's tables and every migration marked applied —
-    /// so the seeder, which migrates in Development, finds nothing to do — dropped when the test ends.
+    /// A database of the test's own on the fixture's server, with the app's tables and every migration marked applied,
+    /// so the seeder, which migrates in Development, finds nothing to do. Dropped when the test ends.
     /// </summary>
-    private sealed class OwnDatabase : IAsyncDisposable
+    private static async Task<OwnDatabase> MarkedMigratedAsync(SqlServerFixture fixture)
     {
-        private readonly string _master;
-        private readonly string _name;
-
-        private OwnDatabase(string master, string name, string connectionString)
+        var database = await OwnDatabase.FromModelAsync(fixture);
+        try
         {
-            _master = master;
-            _name = name;
-            ConnectionString = connectionString;
-        }
-
-        public string ConnectionString { get; }
-
-        public static async Task<OwnDatabase> CreateAsync(SqlServerFixture fixture)
-        {
-            var name = $"EntryPoints{Guid.NewGuid():N}";
-            var connectionString = new SqlConnectionStringBuilder(fixture.ConnectionString)
-            {
-                InitialCatalog = name,
-            }.ConnectionString;
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
-            await using (var db = new ApplicationDbContext(options, TestDataScope.Of(DataScope.Platform)))
-            {
-                await db.Database.EnsureCreatedAsync();
-                await db.Database.ExecuteSqlRawAsync(
-                    "CREATE TABLE [__EFMigrationsHistory] ([MigrationId] nvarchar(150) NOT NULL PRIMARY KEY, [ProductVersion] nvarchar(32) NOT NULL)"
+            await using var db = database.CreateContext(FakeCurrentUser.SuperAdmin());
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE [__EFMigrationsHistory] ([MigrationId] nvarchar(150) NOT NULL PRIMARY KEY, [ProductVersion] nvarchar(32) NOT NULL)"
+            );
+            foreach (var migration in db.Database.GetMigrations())
+                await db.Database.ExecuteSqlAsync(
+                    $"INSERT INTO [__EFMigrationsHistory] VALUES ({migration}, {"10.0.0"})"
                 );
-                foreach (var migration in db.Database.GetMigrations())
-                    await db.Database.ExecuteSqlAsync(
-                        $"INSERT INTO [__EFMigrationsHistory] VALUES ({migration}, {"10.0.0"})"
-                    );
-            }
-
-            return new OwnDatabase(fixture.ConnectionString, name, connectionString);
+            return database;
         }
-
-        public async ValueTask DisposeAsync()
+        catch
         {
-            SqlConnection.ClearAllPools();
-            await using var connection = new SqlConnection(_master);
-            await connection.OpenAsync();
-            await using var drop = connection.CreateCommand();
-            drop.CommandText =
-                $"ALTER DATABASE [{_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_name}]";
-            await drop.ExecuteNonQueryAsync();
+            await database.DisposeAsync();
+            throw;
         }
     }
 

@@ -29,9 +29,10 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// who ordered before, 1.09 pieces per order, a year of orders, 5,000, 20,000 and 80,000 orders. Kinds other than a new
 /// sale are left out; like a cancelled order, they only drop out of the rule. The last has more repeat customers than
 /// one statement's parameters can carry, so its keys go in batches.</para>
-/// <para>The database is PROD's collation and has the optimizer's Enterprise-only adaptive features off, as the spike
-/// did: the container is Developer edition, and an adaptive join would choose at run time what PROD's plan fixes at
-/// compile time.</para>
+/// <para>The database is one of its own, since the test turns the optimizer's Enterprise-only adaptive features off for
+/// the whole of it, as the spike did, and fills tenants of fixed numbers with over a hundred thousand orders. The
+/// container is Developer edition, and an adaptive join would choose at run time what PROD's plan fixes at compile
+/// time.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITestOutputHelper output)
@@ -43,7 +44,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     [RequiresDockerFact]
     public async Task Other_tenants_plans_read_a_big_tenant_within_twice_its_own()
     {
-        await using var database = await TurkishDatabase.CreateAsync(fixture);
+        await using var database = await OwnDatabase.FromModelAsync(fixture);
         await ExecuteAsync(
             database.ConnectionString,
             """
@@ -118,7 +119,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     /// </summary>
     private sealed record Run(long Reads, IReadOnlyList<string> Statements, List<int> Flagged);
 
-    private static async Task<Run> FlaggedAsync(TurkishDatabase database, Tenant tenant)
+    private static async Task<Run> FlaggedAsync(OwnDatabase database, Tenant tenant)
     {
         var reads = new LogicalReads();
         await using var db = database.CreateContext(tenant.User, reads);
@@ -223,7 +224,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     /// statements, where saving five thousand orders one by one took a minute — each with its own number, day,
     /// customer, status and pieces.
     /// </summary>
-    private static async Task<Tenant> SeedAsync(TurkishDatabase database, int t, IReadOnlyList<Shape> shapes)
+    private static async Task<Tenant> SeedAsync(OwnDatabase database, int t, IReadOnlyList<Shape> shapes)
     {
         var tenant = FakeCurrentUser.OnTenant(t);
         var first = shapes[0];

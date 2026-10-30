@@ -1,9 +1,6 @@
 using System.Text.RegularExpressions;
-using KuyumSmart.Application.Common.Tenancy;
-using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.Infrastructure;
 
@@ -24,34 +21,17 @@ public partial class ProcedureScriptsTests(SqlServerFixture fixture)
     public async Task The_migrations_deploy_every_script_procedure_as_the_script_holds_it()
     {
         var scripts = ScriptProcedures();
-        var database = $"Migrated_{Guid.NewGuid():N}";
-        var connectionString = new SqlConnectionStringBuilder(fixture.ConnectionString)
-        {
-            InitialCatalog = database,
-        }.ConnectionString;
-        try
-        {
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
-            await using (var db = new ApplicationDbContext(options, TestDataScope.Of(DataScope.Platform)))
-                await db.Database.MigrateAsync();
+        await using var database = await OwnDatabase.MigratedAsync(fixture);
 
-            var deployed = await DeployedAsync(connectionString);
+        var deployed = await DeployedAsync(database.ConnectionString);
 
-            Assert.Equal(scripts.Keys.Order(), deployed.Keys.Order());
-            foreach (var (name, script) in scripts)
-            {
-                var (definition, quotedIdentifier, ansiNulls) = deployed[name];
-                var line = Difference(script, AsWritten(definition));
-                Assert.True(line is null, $"{name} is not as its script holds it, first at line {line}");
-                Assert.True(
-                    quotedIdentifier && ansiNulls,
-                    $"{name} was created without QUOTED_IDENTIFIER or ANSI_NULLS"
-                );
-            }
-        }
-        finally
+        Assert.Equal(scripts.Keys.Order(), deployed.Keys.Order());
+        foreach (var (name, script) in scripts)
         {
-            await DropAsync(database);
+            var (definition, quotedIdentifier, ansiNulls) = deployed[name];
+            var line = Difference(script, AsWritten(definition));
+            Assert.True(line is null, $"{name} is not as its script holds it, first at line {line}");
+            Assert.True(quotedIdentifier && ansiNulls, $"{name} was created without QUOTED_IDENTIFIER or ANSI_NULLS");
         }
     }
 
@@ -118,24 +98,6 @@ public partial class ProcedureScriptsTests(SqlServerFixture fixture)
 
     private static string[] Lines(string text) =>
         text.Replace("\r\n", "\n").TrimEnd().Split('\n').Select(line => line.TrimEnd()).ToArray();
-
-    private async Task DropAsync(string database)
-    {
-        SqlConnection.ClearAllPools();
-        await using var connection = new SqlConnection(fixture.ConnectionString);
-        await connection.OpenAsync();
-        await using var drop = new SqlCommand(
-            $"""
-            IF DB_ID(N'{database}') IS NOT NULL
-            BEGIN
-                ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                DROP DATABASE [{database}];
-            END
-            """,
-            connection
-        );
-        await drop.ExecuteNonQueryAsync();
-    }
 
     [GeneratedRegex(@"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex BatchSeparator();

@@ -237,6 +237,10 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
     /// A rename that only changes the case is the tag itself, not a clash: the name column is compared
     /// case-insensitively, and the duplicate check leaves the tag being renamed out.
     /// </summary>
+    /// <remarks>
+    /// The case is Turkish, as PROD's collation has it: "Eski" in capitals is "ESKİ", and "VIP" in small letters is
+    /// "vıp".
+    /// </remarks>
     [RequiresDockerFact]
     public async Task ALabel_CanBeRenamedToItsOwnNameInAnotherCase()
     {
@@ -245,21 +249,21 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
         await using (var db = fixture.CreateContext(Owner))
         {
             var renamed = await new UpdateCounterpartyTagCommandHandler(db).Handle(
-                new UpdateCounterpartyTagCommand(cards.Old, "ESKI", "secondary"),
+                new UpdateCounterpartyTagCommand(cards.Old, "ESKİ", "secondary"),
                 CancellationToken.None
             );
 
             Assert.True(renamed.IsSuccess, renamed.IsFailure ? renamed.Error.Code : null);
 
             var clash = await new UpdateCounterpartyTagCommandHandler(db).Handle(
-                new UpdateCounterpartyTagCommand(cards.Old, "vip", "secondary"),
+                new UpdateCounterpartyTagCommand(cards.Old, "vıp", "secondary"),
                 CancellationToken.None
             );
 
             Assert.Equal("Counterparty.Tag.NameAlreadyExists", clash.Error.Code);
         }
 
-        Assert.Contains("ESKI", (await CountsAsync(Owner)).Keys);
+        Assert.Contains("ESKİ", (await CountsAsync(Owner)).Keys);
     }
 
     /// <summary>A card tagged a moment ago is counted at once: nothing is held back from the next read.</summary>

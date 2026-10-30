@@ -1,9 +1,11 @@
+using DotNet.Testcontainers.Builders;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Testcontainers.MsSql;
@@ -31,34 +33,119 @@ namespace KuyumSmart.Tests.TestSupport;
 /// is asked. It was: with Docker stopped, nine tests ran against an unstarted container and
 /// <c>dotnet test</c> went red, which is precisely the wall this was written to avoid.
 /// <see cref="DockerEndpoint"/> answers it instead, by looking for the socket.</para>
+///
+/// <para><b>PROD's collation, on the server.</b> A text column compares, sorts and is searched under its
+/// database's collation, and a temp table's under <c>tempdb</c>'s, which is the server's. The container's
+/// default, <c>SQL_Latin1_General_CP1_CI_AS</c>, is not PROD's, and it parts from PROD's on Turkish
+/// case (<c>İ</c>/<c>i</c>, <c>I</c>/<c>ı</c>), so a test there could pass where PROD answers otherwise. The
+/// server is therefore started under <see cref="Collation"/>, and every database in it, made with no collation
+/// of its own (<see cref="CreateDatabaseAsync"/>), takes that one: the fixture's own database (never
+/// <c>master</c>) and any a test makes for itself (<see cref="OwnDatabase"/>).</para>
 /// </remarks>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
+    /// <summary>
+    /// PROD's collation, its server's and its database's: what every text column without one of its own
+    /// compares under, and every temp table.
+    /// </summary>
+    /// <remarks>
+    /// Read on KuyumSmartTest, which runs on PROD's server: the server, the database and <c>tempdb</c> are all
+    /// <c>Turkish_CI_AS</c>.
+    /// </remarks>
+    public const string Collation = "Turkish_CI_AS";
+
+    /// <summary>The fixture's database, created from the model in <see cref="InitializeAsync"/>.</summary>
+    private const string Database = "KuyumSmartTests";
+
     // Same major version as the shared server the app runs on (SQL Server 2022), pinned to a tag so a
     // green run today means the same thing tomorrow. The module's own readiness check waits until the
     // server answers a query, not merely until the port opens.
+    //
+    // That is not enough under MSSQL_COLLATION: SQL Server answers queries first and changes its collation a
+    // few seconds later, and a database made in between keeps the old default. So the container is ready
+    // only once SQL Server logs the change done.
     private readonly MsSqlContainer _container = new MsSqlBuilder(
         "mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04"
-    ).Build();
+    )
+        .WithEnvironment("MSSQL_COLLATION", Collation)
+        .WithWaitStrategy(
+            Wait.ForUnixContainer()
+                .UntilMessageIsLogged(
+                    "The default collation was successfully changed",
+                    wait => wait.WithTimeout(TimeSpan.FromMinutes(2))
+                )
+        )
+        .Build();
 
     /// <summary>
-    /// Starts the container.
+    /// Starts the container and creates the fixture's database from the model, under PROD's collation.
     /// </summary>
     /// <remarks>
-    /// Nothing is caught. A machine with no Docker never reaches here — its tests were skipped at
+    /// <para>Nothing is caught. A machine with no Docker never reaches here — its tests were skipped at
     /// discovery — so a failure at this point is Docker present and something else wrong: an
     /// unpullable image, a daemon shutting down, a full disk. That is a real failure and reads better
-    /// as one than as a silent skip.
+    /// as one than as a silent skip.</para>
+    ///
+    /// <para>The database is made by <see cref="CreateDatabaseAsync"/>, as every database a test makes is, so
+    /// what it is found to be is what theirs are. Asked once here: an image or builder change that undid it
+    /// fails every SQL test at once, rather than whichever compares a Turkish letter or waits on a lock.</para>
     /// </remarks>
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
+        ConnectionString = await CreateDatabaseAsync(_container.GetConnectionString(), Database);
 
-        await using var db = CreateContext();
-        await db.Database.EnsureCreatedAsync();
+        await using (var db = CreateContext())
+            await db.Database.EnsureCreatedAsync();
+
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var read = new SqlCommand(
+            """
+            SELECT CAST(SERVERPROPERTY('Collation') AS nvarchar(128)),
+                   CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128)),
+                   CAST(DATABASEPROPERTYEX(N'tempdb', 'Collation') AS nvarchar(128)),
+                   (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID())
+            """,
+            connection
+        );
+        await using var reader = await read.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        var (server, database, tempdb) = (reader.GetString(0), reader.GetString(1), reader.GetString(2));
+        if (server != Collation || database != Collation || tempdb != Collation)
+            throw new InvalidOperationException(
+                $"The test server is not under PROD's collation, {Collation}: the server is {server}, "
+                    + $"the database {database}, tempdb {tempdb}."
+            );
+        if (reader.GetBoolean(3))
+            throw new InvalidOperationException(
+                "The test database reads row versions (READ_COMMITTED_SNAPSHOT ON); PROD's readers wait for locks."
+            );
     }
 
-    /// <summary>A context on the container's database. The caller disposes it.</summary>
+    /// <summary>
+    /// Creates an empty database on the server <paramref name="connectionString"/> reaches, and returns a
+    /// connection string to it.
+    /// </summary>
+    /// <remarks>
+    /// A bare <c>CREATE DATABASE</c>, so the database is as PROD's is: under the server's collation, and with
+    /// readers that wait for a writer's lock. EF, asked to create a database, also turns
+    /// <c>READ_COMMITTED_SNAPSHOT</c> on, which PROD runs without (<c>EXCHANGE-RATE-SERVICE.md</c>), and a test
+    /// of a lock would then pass where PROD waits. EF adds the tables, or migrates, into the database made here.
+    /// </remarks>
+    internal static async Task<string> CreateDatabaseAsync(string connectionString, string name)
+    {
+        await using (var connection = new SqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            await using var create = new SqlCommand($"CREATE DATABASE [{name}];", connection);
+            await create.ExecuteNonQueryAsync();
+        }
+
+        return new SqlConnectionStringBuilder(connectionString) { InitialCatalog = name }.ConnectionString;
+    }
+
+    /// <summary>A context on the fixture's database. The caller disposes it.</summary>
     /// <param name="asUser">
     /// Whose session the context's global filters answer for. Defaults to <see cref="FakeCurrentUser"/>
     /// — a TenantAdmin on tenant 1 — which is what every test that only seeds and reads back wants.
@@ -93,7 +180,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     /// <summary>
     /// The same context on another database of the container — one a test made for itself
-    /// (<see cref="TurkishDatabase"/>).
+    /// (<see cref="OwnDatabase"/>).
     /// </summary>
     public static ApplicationDbContext CreateContext(
         string connectionString,
@@ -167,10 +254,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// The container's connection string, for a test that needs a raw second connection — asking a
+    /// The fixture's database's connection string, for a test that needs a raw second connection — asking a
     /// context for it would leave that context undisposed.
     /// </summary>
-    public string ConnectionString => _container.GetConnectionString();
+    public string ConnectionString { get; private set; } = string.Empty;
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }

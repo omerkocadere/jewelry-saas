@@ -126,11 +126,11 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     }
 
     /// <summary>Tenant A: every case, each under a customer of its own; the default ten-day window.</summary>
-    private static async Task<FakeCurrentUser> TenantAAsync(TurkishDatabase database)
+    private async Task<FakeCurrentUser> TenantAAsync()
     {
         var tenant = FakeCurrentUser.ATenant();
         var mehmet = Customer("Mehmet Öz", 20);
-        await using (var db = database.CreateContext(tenant))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var ayse = WhatsAppCustomer.Create(Ayse.Name, Ayse.Phone);
             var fatma = WhatsAppCustomer.Create(Fatma.Name, Fatma.Phone);
@@ -213,7 +213,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        await using (var db = database.CreateContext(tenant))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var returned = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 19);
             db.TrackedOrders.Add(TrackedOrder.ResendOf(returned, 20, 1, Day(3)).Value);
@@ -250,10 +250,10 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     }
 
     /// <summary>Tenant B: some of A's customers, on A's days, under a three-day window.</summary>
-    private static async Task<FakeCurrentUser> TenantBAsync(TurkishDatabase database)
+    private async Task<FakeCurrentUser> TenantBAsync()
     {
         var tenant = FakeCurrentUser.ATenant();
-        await using var db = database.CreateContext(tenant);
+        await using var db = fixture.CreateContext(tenant);
         var settings = OrderTrackingSettings.Start(Start);
         settings.SetChoices([], [], [], [], 3);
         db.OrderTrackingSettings.Add(settings);
@@ -281,15 +281,14 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Flagged_orders_and_each_ones_others_are_what_the_old_SQL_found()
     {
-        await using var database = await TurkishDatabase.CreateAsync(fixture);
-        var a = await TenantAAsync(database);
-        var b = await TenantBAsync(database);
+        var a = await TenantAAsync();
+        var b = await TenantBAsync();
 
-        await using (var db = database.CreateContext(a))
+        await using (var db = fixture.CreateContext(a))
         {
             // The oracle compares under PROD's collation, and the older rows are stored as the cases say.
             Assert.Equal(
-                [TurkishDatabase.Collation, TurkishDatabase.Collation, TurkishDatabase.Collation],
+                [SqlServerFixture.Collation, SqlServerFixture.Collation, SqlServerFixture.Collation],
                 await db
                     .Database.SqlQuery<string>(
                         $"""
@@ -315,7 +314,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
         var found = new Dictionary<string, string>();
         foreach (var (name, tenant) in new[] { ("A", a), ("B", b) })
         {
-            await using var db = database.CreateContext(tenant);
+            await using var db = fixture.CreateContext(tenant);
             var window = await OrderDuplicates.WindowAsync(db, CancellationToken.None);
             var numbers = await db.TrackedOrders.ToDictionaryAsync(o => o.Id, o => o.Number);
             var oracle = await OldPairs(db.TrackedOrders, window)
@@ -366,15 +365,14 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task The_customers_page_flags_the_owners_the_old_SQL_flagged()
     {
-        await using var database = await TurkishDatabase.CreateAsync(fixture);
-        var a = await TenantAAsync(database);
-        var b = await TenantBAsync(database);
+        var a = await TenantAAsync();
+        var b = await TenantBAsync();
 
         var found = new Dictionary<string, string>();
         foreach (var (name, tenant) in new[] { ("A", a), ("B", b) })
         {
             var spy = new StatementSpy();
-            await using var db = database.CreateContext(tenant, spy);
+            await using var db = fixture.CreateContext(tenant, spy);
             var handler = new GetOrderCustomersQueryHandler(db);
 
             // A page: each of its customers is marked as the old owners of that page mark it — the whole tenant on one
