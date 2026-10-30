@@ -12,11 +12,10 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         builder.Property(d => d.Epc).HasColumnName("EPC").HasColumnType("varchar(200)").IsRequired(false);
 
         // Override the default cascade — sold/deleted products must not cascade-delete scan history.
-        // IsRequired(false) is intentional even though ProductId is a NOT NULL column: Product has
-        // soft-delete + tenant global query filters, so EF would warn about "required relationship with
-        // filtered principal" and generate INNER JOINs on Include() that silently drop parent rows.
-        // The C# property stays non-nullable; only the EF relationship metadata is marked optional.
-        // See docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md for full rationale.
+        // IsRequired(false) is intentional even though ProductId is a NOT NULL column: Product carries the
+        // soft-delete filter, and an optional relationship keeps Include() a LEFT JOIN, so the read of a
+        // binned piece is not dropped from the scan. The C# property stays non-nullable; only the EF
+        // relationship metadata is marked optional. See docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md.
         builder
             .HasOne(d => d.Product)
             .WithMany()

@@ -18,7 +18,7 @@ namespace KuyumSmart.Tests.Tenancy;
 /// </summary>
 /// <remarks>
 /// The fixture builds its schema from the model, so the procedures are created here from the repository's scripts —
-/// the files a release runs.
+/// the text the migrations deploy, held equal to it by <c>ProcedureScriptsTests</c>.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
@@ -111,6 +111,67 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
         finally
         {
             await ClearAsync(shelf.Tenant);
+        }
+    }
+
+    /// <summary>
+    /// A close asked under another tenant than the count's: the key to the count refuses the Surplus row, and the
+    /// whole close goes with it — the count stays open, its baseline as the open froze it, rather than closing with an
+    /// empty Surplus bucket.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_QR_close_whose_surplus_row_is_refused_leaves_the_count_open()
+    {
+        var shelf = await ShelfAsync();
+        var other = await TenantSeed.TenantAsync(fixture);
+        var theirs = (await TenantSeed.ProductsAsync(fixture, other, 1))[0];
+        try
+        {
+            await CreateProceduresAsync("QR_SPs.sql");
+            var counter = new FakeCurrentUser { TenantId = shelf.Tenant, UserId = shelf.User };
+            int scan;
+            await using (var db = fixture.CreateContext(counter))
+            {
+                var opened = await new StartQrScanCommandHandler(db, counter).Handle(
+                    new StartQrScanCommand(shelf.Store),
+                    CancellationToken.None
+                );
+                Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
+                scan = opened.Value;
+                db.InventoryStockDetails.Add(new InventoryStockDetail { InventoryStockId = scan, ProductId = theirs });
+                await db.SaveChangesAsync();
+            }
+
+            await using var connection = await OpenAsync();
+            var refused = await Assert.ThrowsAsync<SqlException>(() =>
+                ExecAsync(
+                    connection,
+                    "EXEC QR_FinalizeInventoryStock @ScanId = @id, @TenantId = @t, @UserId = @u",
+                    ("@id", scan),
+                    ("@t", other),
+                    ("@u", shelf.User)
+                )
+            );
+
+            Assert.Equal(547, refused.Number);
+            Assert.Equal(
+                (int)InventoryStockStatus.Open,
+                await ScalarAsync(connection, "SELECT Status FROM InventoryStocks WHERE Id = @id", ("@id", scan))
+            );
+            Assert.Equal(
+                0,
+                await ScalarAsync(
+                    connection,
+                    "SELECT COUNT(*) FROM InventoryStockProductSnapshots "
+                        + "WHERE InventoryStockId = @id AND StateAtClose IS NOT NULL",
+                    ("@id", scan)
+                )
+            );
+        }
+        finally
+        {
+            await ClearAsync(shelf.Tenant);
+            await TenantSeed.ClearShelvesAsync(fixture, other);
         }
     }
 

@@ -13,8 +13,9 @@ public class ProductImage : BaseAuditableEntity<int>, ITenantEntity
     // The FK column is required (NOT NULL) at the database level via the non-nullable ProductId.
     // The navigation itself is declared nullable so (a) callers can detect whether it has been
     // loaded without sprinkling null-forgiving operators, and (b) the relationship is configured
-    // as IsRequired(false) at the EF model level to suppress the query-filter "required end"
-    // warning (Product carries SoftDelete + TenantFilter). See ProductImageConfiguration.
+    // as IsRequired(false) at the EF model level: Product carries the soft-delete filter, and an
+    // optional relationship keeps an Include from the photo a LEFT JOIN, so a binned piece's photo
+    // is not dropped. See ProductImageConfiguration.
     // Reference: https://learn.microsoft.com/ef/core/miscellaneous/nullable-reference-types#required-navigation-properties
     public Product? Product { get; set; }
 }

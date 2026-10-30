@@ -14,9 +14,9 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
             .WithMany()
             .HasForeignKey(s => s.PlanId)
             .OnDelete(DeleteBehavior.Restrict)
-            // Plan navigation is required at the DB level (FK is non-nullable),
-            // but we mark IsRequired(false) to silence EF's global query filter
-            // warning — see docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md.
+            // Plan navigation is required at the DB level (FK is non-nullable) and optional
+            // at the model level, which keeps Include(Plan) a LEFT JOIN. A plan carries no
+            // filter, so EF has nothing to warn about either way.
             .IsRequired(false);
 
         builder.HasIndex(s => s.PlanId);

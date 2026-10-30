@@ -42,13 +42,16 @@ Three clients, two APIs, one database. The handheld talks to both APIs — never
 | Handheld → `app.` | this repository | One endpoint only: the product-image redirect ([§ Product photo on the device](#product-photo-on-the-device)) |
 | SPA → `app.` | this repository | Reads the `InventoryStocks` aggregate for the reports UI |
 
-This repository owns the stored procedures (`RFID_SPs.sql`) but **never executes them** — the device API
+This repository owns the stored procedures (`RFID_SPs.sql`) but **never calls them** — the device API
 does. So the procedure signatures are a contract with that service, not with the hardware.
 
-The scripts are deployed by hand, not by a migration. Every row a procedure adds to a scan's tables names the
-scan's `TenantId` (each table is held to its scan by `(TenantId, InventoryStockId)`), so a migration that adds a
-column a procedure writes is followed by a run of `RFID_SPs.sql` and `QR_SPs.sql` against the same database —
-`TenantOwnedChildTables` (2026-10-30) is one.
+**The migrations deploy the procedures.** `RFID_SPs.sql` and `QR_SPs.sql` hold each procedure's current text; the
+migration that changes a procedure `CREATE OR ALTER`s it with that text, in the same transaction as the schema it
+writes (`TenantOwnedChildTables`, 2026-10-30, deploys all seven). The device API is not behind `app_offline`, so a
+procedure and the columns it writes never ship apart. A change to a procedure is a new migration carrying the new
+text; `ProcedureScriptsTests` migrates a database and fails while any deployed procedure differs from its script.
+Every row a procedure adds to a scan's tables names the scan's `TenantId`: each table is held to its scan by
+`(TenantId, InventoryStockId)`.
 
 > Changing a parameter, or the shape of a result set, breaks that service. See the note at the top of
 > `RFID_SPs.sql` before editing.

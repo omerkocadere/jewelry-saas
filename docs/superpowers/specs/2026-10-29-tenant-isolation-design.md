@@ -291,7 +291,8 @@ not cover a direct read of it, and an RLS predicate (§8.2), which takes no join
   is missing. This is the `LineChoices` count-guard pattern.
 - **Outside both layers, written down as accepted:**
   - **Platform tables:** `Tenants`, `SubscriptionPlans`, `ExchangeRates`, `Categories`, `GoldCoins`,
-    `CreativeDirections`, `AiStudioInspirations`, `FreezeList*`.
+    `CreativeDirections`, `AiStudioInspirations`, `FreezeList*`, `CreditPackages` (the platform's catalogue, no
+    tenant FK).
   - **ASP.NET Identity's role, claim, login and token tables:** reached only by user id through `UserManager`; they
     hold no business data.
 

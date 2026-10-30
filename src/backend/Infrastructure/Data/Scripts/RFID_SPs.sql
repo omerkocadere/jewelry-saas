@@ -14,8 +14,11 @@
 --
 -- Every row a procedure adds to a count's tables (InventoryStockProductSnapshots, InventoryStockParticipants,
 -- InventoryStockDetails) names the count's TenantId: each table is held to its count by the pair
--- (TenantId, InventoryStockId), so a row without it, or under another tenant, is refused. Deployed by hand; run
--- this file after the migration that adds a column a procedure writes (TenantOwnedChildTables, 2026-10-30).
+-- (TenantId, InventoryStockId), so a row without it, or under another tenant, is refused.
+--
+-- Deployed by the migrations, not by hand: this file holds each procedure's current text, and the migration
+-- that changes a procedure CREATE OR ALTERs it with that text (TenantOwnedChildTables deploys all of them).
+-- A change here is a new migration carrying the new text; ProcedureScriptsTests fails while the two differ.
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO

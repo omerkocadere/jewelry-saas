@@ -1,6 +1,9 @@
 -- =============================================================================
 -- QR Inventory Scan Stored Procedures
 -- =============================================================================
+-- Deployed by the migrations, not by hand: this file holds each procedure's current text, and the migration
+-- that changes a procedure CREATE OR ALTERs it with that text (TenantOwnedChildTables deploys all of them).
+-- A change here is a new migration carrying the new text; ProcedureScriptsTests fails while the two differ.
 
 
 -- =============================================================================
@@ -29,6 +32,9 @@ CREATE OR ALTER PROCEDURE [dbo].[QR_FinalizeInventoryStock]
 AS
 BEGIN
     SET NOCOUNT ON;
+    -- A failed statement rolls the whole close back: a Surplus row the key to the count refuses leaves the scan open,
+    -- never closed with its Surplus bucket empty.
+    SET XACT_ABORT ON;
 
     BEGIN TRANSACTION;
 

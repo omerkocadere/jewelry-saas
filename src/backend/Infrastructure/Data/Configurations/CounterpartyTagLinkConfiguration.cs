@@ -13,8 +13,9 @@ public sealed class CounterpartyTagLinkConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(l => l.CounterpartyTagId);
 
         // A link carries one tenant, held by the pair to the customer and to the tag alike: a tag cannot be put on
-        // another tenant's customer. Optional at the EF model level only, because both ends carry the soft-delete
-        // filter and the link does not; the columns stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        // another tenant's customer. Optional at the EF model level only: both ends carry the soft-delete filter, and
+        // an optional relationship keeps an Include from the link a LEFT JOIN, so the links of a deleted card or tag
+        // are not dropped. The columns stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
         builder
             .HasOne(l => l.Counterparty)
             .WithMany(c => c.TagLinks)

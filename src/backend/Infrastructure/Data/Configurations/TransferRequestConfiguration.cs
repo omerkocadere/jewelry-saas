@@ -47,8 +47,9 @@ public sealed class TransferRequestConfiguration : IEntityTypeConfiguration<Tran
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Its items carry this tenant and are held to it by the pair. Optional at the EF model level only, because the
-        // request carries the soft-delete filter and its items do not; both columns stay NOT NULL.
+        // Its items carry this tenant and are held to it by the pair. Optional at the EF model level only: the
+        // request carries the soft-delete filter, and an optional relationship keeps an Include from an item a LEFT
+        // JOIN, so the items of a binned request are not dropped. Both columns stay NOT NULL.
         // → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
         builder.HasAlternateKey(x => new { x.TenantId, x.Id });
         builder

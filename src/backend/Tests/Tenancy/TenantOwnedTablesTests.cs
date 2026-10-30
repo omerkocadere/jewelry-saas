@@ -7,10 +7,18 @@ using KuyumSmart.Application.Subscriptions.Create;
 using KuyumSmart.Application.Subscriptions.RecordPayment;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.StockPurchases;
+using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Transfers;
+using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using MediatR;
@@ -59,10 +67,10 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
     /// one as well. Only Identity's rows of an account are left to it.
     /// </summary>
     /// <remarks>
-    /// "Cannot be empty" is the column, not EF's relationship: a child whose parent carries a filter it does not was
-    /// marked optional to keep EF from warning (docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md), and its column is
-    /// still NOT NULL. An owned type is read only with its owner, whose filter is therefore its own; its table carries
-    /// the tenant in the key to its owner.
+    /// "Cannot be empty" is the column, not EF's relationship: a child of a soft-deletable parent is optional at the
+    /// model level, so an Include from it stays a LEFT JOIN that keeps a binned parent's children
+    /// (docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md), and its column is still NOT NULL. An owned type is read
+    /// only with its owner, whose filter is therefore its own; its table carries the tenant in the key to its owner.
     /// </remarks>
     [Fact]
     public void Every_table_holding_tenant_rows_is_a_tenant_entity()
@@ -91,6 +99,144 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
             holding.Select(t => t.ClrType).Where(IdentityRows.Contains).Select(t => t.Name).Order()
         );
     }
+
+    /// <summary>
+    /// Each key by which a child table is held to its parent — a link table to both of its parents: the parent's id,
+    /// and the row's tenant with it.
+    /// </summary>
+    /// <remarks>The delete behaviour each key had as a single column, kept.</remarks>
+    private static readonly (Type Child, Type Parent, string Key, DeleteBehavior OnDelete)[] OwningKeys =
+    [
+        (
+            typeof(CounterpartyTagLink),
+            typeof(Counterparty),
+            nameof(CounterpartyTagLink.CounterpartyId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(CounterpartyTagLink),
+            typeof(CounterpartyTag),
+            nameof(CounterpartyTagLink.CounterpartyTagId),
+            DeleteBehavior.ClientSetNull
+        ),
+        (
+            typeof(InventoryStockDetail),
+            typeof(InventoryStock),
+            nameof(InventoryStockDetail.InventoryStockId),
+            DeleteBehavior.ClientSetNull
+        ),
+        (
+            typeof(InventoryStockParticipant),
+            typeof(InventoryStock),
+            nameof(InventoryStockParticipant.InventoryStockId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(InventoryStockProductSnapshot),
+            typeof(InventoryStock),
+            nameof(InventoryStockProductSnapshot.InventoryStockId),
+            DeleteBehavior.ClientSetNull
+        ),
+        (
+            typeof(OrderCatalogProductGroup),
+            typeof(OrderCatalogProduct),
+            nameof(OrderCatalogProductGroup.ProductId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(OrderCatalogProductGroup),
+            typeof(OrderProductGroup),
+            nameof(OrderCatalogProductGroup.GroupId),
+            DeleteBehavior.Restrict
+        ),
+        (typeof(ProductImage), typeof(Product), nameof(ProductImage.ProductId), DeleteBehavior.ClientSetNull),
+        (
+            typeof(SaleDocumentItem),
+            typeof(SaleDocument),
+            nameof(SaleDocumentItem.SaleDocumentId),
+            DeleteBehavior.Cascade
+        ),
+        (typeof(SaleProfitAmount), typeof(SaleDocument), "SaleDocumentId", DeleteBehavior.Cascade),
+        (
+            typeof(SaleDocumentTender),
+            typeof(SaleDocument),
+            nameof(SaleDocumentTender.SaleDocumentId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(StockPurchaseLine),
+            typeof(StockPurchase),
+            nameof(StockPurchaseLine.StockPurchaseId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(SubscriptionPeriod),
+            typeof(Subscription),
+            nameof(SubscriptionPeriod.SubscriptionId),
+            DeleteBehavior.ClientSetNull
+        ),
+        (
+            typeof(TrackedOrderCall),
+            typeof(TrackedOrder),
+            nameof(TrackedOrderCall.TrackedOrderId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(TrackedOrderEvent),
+            typeof(TrackedOrder),
+            nameof(TrackedOrderEvent.TrackedOrderId),
+            DeleteBehavior.Cascade
+        ),
+        (
+            typeof(TransferRequestItem),
+            typeof(TransferRequest),
+            nameof(TransferRequestItem.TransferRequestId),
+            DeleteBehavior.Cascade
+        ),
+        (typeof(VaultUser), typeof(Vault), nameof(VaultUser.VaultId), DeleteBehavior.Cascade),
+    ];
+
+    /// <summary>
+    /// Every child is held to its parent's tenant by the pair: its key is <c>(TenantId, ParentId)</c> to the parent's
+    /// <c>(TenantId, Id)</c>, so the database refuses a child under another tenant's parent, and it deletes as it did.
+    /// </summary>
+    [Fact]
+    public void Each_child_is_held_to_its_parents_tenant_by_the_pair()
+    {
+        using var db = ModelOnlyContext.Create();
+
+        var wrong = OwningKeys
+            .Select(owning =>
+            {
+                var fk = db
+                    .Model.FindEntityType(owning.Child)!
+                    .GetForeignKeys()
+                    .SingleOrDefault(fk =>
+                        fk.PrincipalEntityType.ClrType == owning.Parent && fk.Properties.Any(p => p.Name == owning.Key)
+                    );
+                string[] pair = [nameof(ITenantEntity.TenantId), owning.Key];
+                string[] parentPair = [nameof(ITenantEntity.TenantId), "Id"];
+                return fk switch
+                {
+                    null => $"{owning.Child.Name} has no key to {owning.Parent.Name}",
+                    _ when !fk.Properties.Select(p => p.Name).SequenceEqual(pair) =>
+                        $"{owning.Child.Name} is held to {owning.Parent.Name} by ({Names(fk.Properties)})",
+                    _ when !fk.PrincipalKey.Properties.Select(p => p.Name).SequenceEqual(parentPair) =>
+                        $"{owning.Child.Name} is held to {owning.Parent.Name}'s ({Names(fk.PrincipalKey.Properties)})",
+                    _ when fk.DeleteBehavior != owning.OnDelete =>
+                        $"{owning.Child.Name} → {owning.Parent.Name} deletes {fk.DeleteBehavior}, "
+                            + $"not {owning.OnDelete}",
+                    _ => null,
+                };
+            })
+            .OfType<string>()
+            .ToList();
+
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    private static string Names(IEnumerable<IReadOnlyProperty> properties) =>
+        string.Join(", ", properties.Select(p => p.Name));
 
     /// <summary>
     /// A photo of another tenant's piece is refused by the database: the photo takes its session's tenant, and no piece

@@ -7,6 +7,12 @@ namespace KuyumSmart.Infrastructure.Data;
 
 public static class DatabaseServiceExtensions
 {
+    /// <summary>
+    /// The command timeout of the design-time tools (<c>dotnet ef database update</c>), in seconds: a migration runs
+    /// under app_offline, and a large backfill must not be cut at the request default of 30 s.
+    /// </summary>
+    internal const int DesignTimeCommandTimeoutSeconds = 600;
+
     public static IServiceCollection AddDatabase(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -42,6 +48,9 @@ public static class DatabaseServiceExtensions
                             maxRetryDelay: TimeSpan.FromSeconds(10),
                             errorNumbersToAdd: null
                         );
+
+                        if (EF.IsDesignTime)
+                            sqlOptions.CommandTimeout(DesignTimeCommandTimeoutSeconds);
                     }
                 );
 

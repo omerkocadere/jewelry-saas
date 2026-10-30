@@ -19,9 +19,9 @@ public sealed class ProductImageConfiguration : IEntityTypeConfiguration<Product
         builder.HasIndex(pi => new { pi.ProductId, pi.DisplayOrder });
 
         // A photo carries its piece's tenant and is held to it by the pair: the database refuses one under another
-        // tenant's piece. Optional at the EF model level only, because the piece carries the soft-delete filter and
-        // its photo does not: a photo read with its piece keeps a binned one (LEFT JOIN, not INNER JOIN). Both columns
-        // stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        // tenant's piece. Optional at the EF model level only: the piece carries the soft-delete filter, and an
+        // optional relationship keeps an Include from the photo a LEFT JOIN, so a binned piece's photo is not
+        // dropped. Both columns stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
         builder
             .HasOne(pi => pi.Product)
             .WithMany(p => p.Images)

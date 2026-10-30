@@ -12,9 +12,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// tenant from.
     /// </summary>
     /// <remarks>
-    /// The device's procedures write three of these tables by hand: <c>Scripts/RFID_SPs.sql</c> and
-    /// <c>QR_SPs.sql</c> name the tenant on every row they add, and are run after this migration, as they are
-    /// deployed.
+    /// The device's procedures write three of these tables by hand, so they ship with the schema they write: the last
+    /// step CREATE OR ALTERs every procedure of <c>Scripts/RFID_SPs.sql</c> and <c>QR_SPs.sql</c>, which name the
+    /// tenant on every row they add. In one migration, one transaction: the device API is not behind app_offline, and a
+    /// second migration would leave a moment in which the new columns meet the old procedures.
     /// </remarks>
     public partial class TenantOwnedChildTables : Migration
     {
@@ -76,7 +77,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
         /// <summary>
         /// A data step, wrapped so a script that applies the migration as one batch compiles it after the column
-        /// exists.
+        /// exists — and a procedure, which must start its batch: the idempotent script puts every step inside
+        /// <c>IF … BEGIN … END</c>.
         /// </summary>
         private static void Exec(MigrationBuilder migrationBuilder, string sql) =>
             migrationBuilder.Sql($"EXEC(N'{sql.Replace("'", "''")}')");
@@ -559,11 +561,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 principalColumns: new[] { "TenantId", "Id" },
                 onDelete: ReferentialAction.Cascade
             );
+
+            // 4. The procedures, in the same transaction as the columns they write. A procedure keeps the SET options
+            //    it was created under, and one created with QUOTED_IDENTIFIER OFF (sqlcmd's default) fails at its
+            //    first INSERT into a table with a filtered index (error 1934), so they are set here.
+            migrationBuilder.Sql("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;");
+            foreach (var procedure in DeployedProcedures)
+                Exec(migrationBuilder, procedure);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // The three changed procedures as they were, before the columns they write are gone.
+            migrationBuilder.Sql("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;");
+            foreach (var procedure in ProceduresBefore)
+                Exec(migrationBuilder, procedure);
+
             migrationBuilder.DropForeignKey(
                 name: "FK_CounterpartyTagLinks_Counterparties_TenantId_CounterpartyId",
                 table: "CounterpartyTagLinks"
