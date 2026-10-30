@@ -43,7 +43,7 @@ not repeat its reasons.
 2. **The sync re-reads an unchanged order** — nothing written, no `order-changed`. Pinned in Task 3
    (`AnUnchangedReRead_WritesNothing`).
 3. **A "Güncellendi" web order edited in the form** keeps its unmapped ikas options and a choice whose value the web
-   tenant no longer sells. Pinned in Task 3 (`AnEdit_KeepsTheHeldIgnoredOptions_AndARetiredValue`).
+   shop no longer sells. Pinned in Task 3 (`AnEdit_KeepsTheHeldIgnoredOptions_AndARetiredValue`).
 4. **A filter value from the address with other spacing or case** (`?size=60%20%20cm`, `?figure=kalp`) finds the same
    pieces. Pinned in Task 4 (`AFilterValue_IsMatchedWhateverItsSpacingAndCase`).
 5. **A joined text with more parts than the product has options** (3 parts, 2 options) is converted without losing a

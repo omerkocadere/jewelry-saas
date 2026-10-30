@@ -8,7 +8,7 @@ public enum InvoiceSourceKind
     /// <summary>An order in one of the tenant's online sales channels.</summary>
     ChannelOrder = 1,
 
-    /// <summary>A fiş rung up at the tenant's counter.</summary>
+    /// <summary>A fiş rung up at a store's counter.</summary>
     SaleDocument = 2,
 }
 
@@ -58,7 +58,7 @@ public sealed record InvoiceSource
         return new InvoiceSource(tenantId, orderNumber) { Channel = channel, ExternalOrderId = externalOrderId };
     }
 
-    /// <summary>A fiş rung up at the tenant's counter.</summary>
+    /// <summary>A fiş rung up at a store's counter.</summary>
     /// <param name="documentNo">The fiş's own number (<c>SaleDocument.DocumentNo</c>).</param>
     public static InvoiceSource Sale(int tenantId, int saleDocumentId, string documentNo)
     {

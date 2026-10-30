@@ -108,9 +108,9 @@ internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurr
         );
 
         // Metal that left a drawer and has not been accepted into the next. It is in neither drawer's
-        // balances and it is still the tenant's — a transfer is an envelope somebody is carrying across
-        // the tenant, not a sale. Attributed to the SOURCE drawer: both where it left from, and the only
-        // end a store filter or a seller's assignment can place it at.
+        // balances and it is still the tenant's — a transfer is an envelope somebody is carrying from one
+        // drawer to the next, not a sale. Attributed to the SOURCE drawer: both where it left from, and the
+        // only end a store filter or a seller's assignment can place it at.
         var carried = await InTransitTransfers.ReadAsync(context, reachableVaults, cancellationToken);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.

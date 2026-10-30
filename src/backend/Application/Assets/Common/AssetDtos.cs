@@ -56,8 +56,8 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, dec
 /// Pending transfers: metal that left one drawer and has not been accepted into the next.
 ///
 /// <para><b>In the totals but on its own rows, and both halves of that matter.</b> It is in the totals
-/// because the tenant owns it — a transfer is an envelope somebody is carrying across the tenant, not a
-/// sale. It is on its own rows because it is in no drawer: folded into the matching drawer row, the
+/// because the tenant owns it — a transfer is an envelope somebody is carrying from one drawer to the next, not
+/// a sale. It is on its own rows because it is in no drawer: folded into the matching drawer row, the
 /// screen would print 25 gr where the çekmece card prints 20 and neither would be wrong.</para>
 ///
 /// <para>Empty far more often than not, and the screen draws nothing for it then — the same rule that

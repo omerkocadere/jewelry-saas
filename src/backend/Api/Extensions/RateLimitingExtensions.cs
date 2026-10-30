@@ -186,7 +186,7 @@ public static class RateLimitingExtensions
     ) =>
         context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
             ? TokenBucket($"tenant:{tenantId}", limit)
-            : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
+            : RateLimitPartition.GetNoLimiter("tenant-budget-not-admitted");
 
     /// <summary>
     /// The product scan's budget: a counter's own for a signed-in seller reading the tenant's pieces, the public one

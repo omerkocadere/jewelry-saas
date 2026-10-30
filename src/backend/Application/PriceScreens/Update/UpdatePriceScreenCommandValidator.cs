@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.PriceScreens.Update;
 
 public class UpdatePriceScreenCommandValidator : AbstractValidator<UpdatePriceScreenCommand>
 {
-    /// <summary>More than a board can show legibly from across a tenant; the catalog itself is about thirty.</summary>
+    /// <summary>More than a board can show legibly from across a store; the catalog itself is about thirty.</summary>
     private const int MaxAssets = 60;
 
     public UpdatePriceScreenCommandValidator(ILocalizer localizer, PriceScreenCatalog catalog)

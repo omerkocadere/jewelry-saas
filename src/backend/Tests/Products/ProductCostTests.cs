@@ -8,7 +8,7 @@ namespace KuyumSmart.Tests.Products;
 /// </summary>
 /// <remarks>
 /// <para>Pins the jeweler's own arithmetic: <c>işçilik + milyem</c>, times the net weight. A 14 ayar
-/// piece at 100 milyem of labour is <c>0,100 + 0,585 = 0,685</c> per gram, and that is the number a
+/// piece at 100 milyem of labour is <c>0,100 + 0,585 = 0,685</c> per gram, and that is the number an
 /// owner will check by hand before believing anything else this module says.</para>
 ///
 /// <para><b>Null is the interesting answer here, not zero.</b> Every case that cannot be costed in has

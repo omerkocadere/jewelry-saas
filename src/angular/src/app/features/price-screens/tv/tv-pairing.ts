@@ -29,7 +29,7 @@ const CODE_LIFE_MS = 10 * 60_000;
 const GIVE_UP_MS = 30 * 60_000;
 
 /**
- * The unpaired TV: a code large enough to read across the tenant, and the one sentence that says what to
+ * The unpaired TV: a code large enough to read across the store, and the one sentence that says what to
  * do with it.
  *
  * <p>It asks every four seconds whether the code was claimed — which is also what keeps the code

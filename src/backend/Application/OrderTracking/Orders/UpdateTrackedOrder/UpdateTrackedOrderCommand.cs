@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 /// <summary>
 /// "Güncelle" on an order of either channel: the customer changed their mind — the address, the payment, a letter. On a
 /// WhatsApp order the panel owns all of it, and the customer's record follows. On a web order it sets right what the web
-/// tenant sent — the customer, address, pieces and total — and a save that changes any of it marks the order "Güncellendi",
+/// shop sent — the customer, address, pieces and total — and a save that changes any of it marks the order "Güncellendi",
 /// so the next sync leaves it (<see cref="TrackedOrder.Edit"/>). What the tenant decides about an order, without
 /// opening the form, is <c>UpdateTrackedOrderTermsCommand</c>'s.
 /// </summary>

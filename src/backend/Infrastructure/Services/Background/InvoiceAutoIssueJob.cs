@@ -79,7 +79,7 @@ public sealed class InvoiceAutoIssueJob(
         IDisposable tenantLock;
         try
         {
-            tenantLock = connection.AcquireDistributedLock($"invoicing-shop:{tenantId}", TimeSpan.Zero);
+            tenantLock = connection.AcquireDistributedLock($"invoicing-tenant:{tenantId}", TimeSpan.Zero);
         }
         catch (DistributedLockTimeoutException)
         {

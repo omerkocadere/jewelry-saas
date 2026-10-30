@@ -14,7 +14,7 @@ namespace KuyumSmart.Tests.AiStudio;
 /// </summary>
 public class AiStudioErrorTranslationTests
 {
-    /// <summary>Vocabulary that has no business on a jewellery shop's screen: the vendors we buy capacity from,
+    /// <summary>Vocabulary that has no business on a jeweller's screen: the vendors we buy capacity from,
     /// an error code echoed back verbatim, and the operational language of our own account.</summary>
     private static readonly string[] Forbidden =
     [

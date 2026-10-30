@@ -90,8 +90,8 @@ public sealed record ReportPaymentDto(
 public sealed record ReportCountDto(int Days, int Orders);
 
 /// <summary>
-/// A production stage's pieces on orders still in the tenant's hands, and how long the oldest has stood on it. The row with no
-/// stage is the pieces nobody has moved yet.
+/// A production stage's pieces on orders still in the tenant's hands, and how long the oldest has stood on it.
+/// The row with no stage is the pieces nobody has moved yet.
 /// </summary>
 public sealed record ReportStageDto(int? StageId, string? Name, int Pieces, int? OldestDays);
 

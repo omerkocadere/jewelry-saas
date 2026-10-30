@@ -11,7 +11,7 @@ public enum PriceScreenTheme
 }
 
 /// <summary>
-/// A TV in a tenant, paired once from a phone, that shows the tenant's own buy and sell prices.
+/// A TV in a store, paired once from a phone, that shows the tenant's own buy and sell prices.
 /// </summary>
 /// <remarks>
 /// <para><b>Prices are not stored here.</b> A screen names what it shows; every figure on it comes from

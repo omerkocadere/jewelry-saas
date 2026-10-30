@@ -105,7 +105,7 @@ public class TrackedOrderFormValidationTests
 
     /// <summary>
     /// A piece's choice fills one of the sheet's columns: the letters are free text, an option no column takes is the web
-    /// tenant's and never the form's, and a number past the columns is none.
+    /// shop's and never the form's, and a number past the columns is none.
     /// </summary>
     [Theory]
     [InlineData(LineField.Personalization)]

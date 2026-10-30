@@ -105,7 +105,7 @@ async function render(all: CounterpartyListItemDto[]) {
         'counterparty.noSupplierMatch': 'Eşleşen yok',
         'counterparty.settled': 'Bakiye yok',
         'currentAccount.counterpartyOwes': 'Bize borçlu',
-        'currentAccount.shopOwes': 'Biz borçluyuz',
+        'currentAccount.tenantOwes': 'Biz borçluyuz',
         'sale.openBalance': 'Açık bakiye',
       }),
       { provide: LOCALE_ID, useValue: 'tr-TR' },

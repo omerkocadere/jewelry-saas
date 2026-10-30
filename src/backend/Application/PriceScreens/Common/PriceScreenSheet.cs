@@ -36,6 +36,12 @@ internal sealed class PriceScreenSheet(
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// The cache key of the tenant's half, under the tenant's prefix. A key rather than a tag: the tags it is
+    /// cleared by come from <see cref="CacheTags"/>, and nothing clears by the key itself.
+    /// </summary>
+    internal const string TenantHalfKey = "price-board-tenant";
+
     public async Task<PriceScreenConfig?> ForAsync(int screenId, CancellationToken cancellationToken)
     {
         var tenantId = TenantId();
@@ -67,7 +73,7 @@ internal sealed class PriceScreenSheet(
         // A logo or notice change clears the screens' tag, a currency change the settings', and a rename or a
         // deletion — a platform edit — the unprefixed tenants tag, which clears every tenant's half at once.
         return await cache.GetOrCreateAsync(
-            CacheTags.ForTenant(tenantId, "price-board-shop"),
+            CacheTags.ForTenant(tenantId, TenantHalfKey),
             token => new ValueTask<TenantBoardSettings?>(LoadTenantAsync(tenantId, token)),
             [
                 CacheTags.All,

@@ -15,7 +15,7 @@ import { SessionStore } from '@core/state';
  *
  * Gating on the session keeps what preloading was for — a logged-in user still finds every screen in
  * cache before they click it — and drops it for visitors who can never navigate there: the login and
- * register pages, the public landing page, and the QR-code product pages a customer opens in a tenant.
+ * register pages, the public landing page, and the QR-code product pages a customer opens in a store.
  *
  * The strategy is re-consulted on every `NavigationEnd`, so signing in is itself the trigger: the
  * navigation to /home that follows a successful login is when preloading starts.

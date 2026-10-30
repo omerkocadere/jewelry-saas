@@ -17,7 +17,7 @@ namespace KuyumSmart.Api.Common;
 /// <para><b>A signal, then a fallback.</b> The prices come from a table an outside job writes;
 /// <c>RateFeedWatcher</c> notices a new row within a second and every open stream wakes on it. With no
 /// new row a stream still asks every five seconds, for what a row does not announce. The board is
-/// cached per tenant and rate copy, so ten TVs in a tenant cost one count.</para>
+/// cached per tenant and rate copy, so ten TVs of one tenant cost one count.</para>
 ///
 /// <para><b>A fresh scope per tick, in the stream's tenant.</b> The stream lives for hours; a DbContext must
 /// not. Each tick opens its own scope through <see cref="IDataScopeRunner.InTenantAsync{T}"/>, in the tenant the

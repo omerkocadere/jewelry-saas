@@ -8,7 +8,7 @@ namespace KuyumSmart.Domain.PriceScreens;
 /// A typical Turkish jeweler's board: has, gram altın, 22 and 14 ayar, every coin a board carries, silver, and
 /// the two notes — which stay off the screen anyway until the tenant has accepted the currency notice. The rest of
 /// the catalog (the other karats) is one tick away on the edit screen; a board listing all of it would be
-/// unreadable from across the tenant.
+/// unreadable from across the store.
 ///
 /// This is also the tenant's own board in the app (<c>/live-prices</c>): what a new TV would show, so the two
 /// can never disagree about what "the tenant's prices" are.

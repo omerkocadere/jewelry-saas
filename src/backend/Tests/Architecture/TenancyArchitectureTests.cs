@@ -184,7 +184,8 @@ public class TenancyArchitectureTests
         ["Application/Common/Tenancy/DataScope.cs"] = "Defines the platform scope.",
         ["Infrastructure/Tenancy/DataScopeRunner.cs"] = "Defines InPlatformAsync, the one way work opens one.",
         ["Api/Middleware/DataScopeMiddleware.cs"] =
-            "Gives a SuperAdmin's own request, a principal with no tenant, the platform's scope; a tenant user's is its tenant.",
+            "Gives a SuperAdmin's own request, a principal with no tenant, the platform's scope; "
+            + "a tenant user's is its tenant.",
         ["Infrastructure/Identity/IdentityDirectory.cs"] =
             "The named platform lookups a tenant request may make (spec §8.6): the e-mail check, the impersonator.",
         ["Infrastructure/Identity/SessionVersionStampValidator.cs"] =

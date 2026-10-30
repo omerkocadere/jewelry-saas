@@ -11,7 +11,7 @@ import {
 /** Each direction as a line here starts: the words come first, the figure after them. */
 const WORDING: Record<BalanceDirection, string> = {
   owedToUs: 'currentAccount.counterpartyOwes',
-  owedByUs: 'currentAccount.shopOwes',
+  owedByUs: 'currentAccount.tenantOwes',
 };
 
 /**

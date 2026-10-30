@@ -23,7 +23,7 @@ namespace KuyumSmart.Tests.Reports;
 /// write and invisible on a screen with one kind of fiş — an uncomputed document dropping out of the
 /// count because it has no rows to join, and a document earning in two units being counted twice.</para>
 ///
-/// <para>Fişler are built through <see cref="SaleDocument.Complete"/> from real legs, on the tenant
+/// <para>Fişler are built through <see cref="SaleDocument.Complete"/> from real legs, on the
 /// owner's own board: has altın 7.000 ₺, 14K counted at 570, has gümüş 60 ₺, € at 45 ₺.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]

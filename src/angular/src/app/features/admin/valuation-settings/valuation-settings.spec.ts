@@ -715,7 +715,7 @@ describe('ValuationSettings', () => {
   it('says whether a pair follows the feed or the tenant', async () => {
     const { text } = await render();
 
-    expect(text()).toContain('valuationSettings.shopSetAt');
+    expect(text()).toContain('valuationSettings.tenantSetAt');
     expect(text()).toContain('valuationSettings.followsFeed');
   });
 

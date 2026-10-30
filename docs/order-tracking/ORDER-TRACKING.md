@@ -102,7 +102,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   whether the money came ("Bekleniyor / Alındı"), each piece's stage and "Görsele göre punta" — is the panel's on
   both channels, and the sync never touches it.
 - **A cancelled order is never reopened by ikas**, marked or not, so the panel's cancel of a web order stands. The web
-  tenant's own status goes into `TrackedOrder.ChannelStatus` on every turn, marked or not, apart from the panel's
+  shop's own status goes into `TrackedOrder.ChannelStatus` on every turn, marked or not, apart from the panel's
   `Status`; the cancel dialog says "ikas'ta da iptal edilmeli" for a web order, and the order is a "Çakışma" (below)
   until ikas reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
   then stored (only the sync had set it), so null is a WhatsApp order's. The tenant cancels there by hand, as nothing is
@@ -326,7 +326,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **A WhatsApp customer is a record** (`WhatsAppCustomer`, one per `(TenantId, Key)`; `Key` = the E.164 phone and
   the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
   someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
-  tenant's and has none. Every change to a record goes through `WhatsAppCustomers` (find-or-make, rename with the
+  shop's and has none. Every change to a record goes through `WhatsAppCustomers` (find-or-make, rename with the
   orders, merge, the save that survives two tabs making the same new customer). "N. sipariş" counts the record's
   WhatsApp new sales; a web order's is ikas's own. An earlier return, either channel, is the record's WhatsApp orders
   plus web orders of the same `CustomerKey` (`CustomerHistory.ReturnsAsync`) — warned of in the order drawer and in

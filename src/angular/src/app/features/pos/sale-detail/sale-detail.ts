@@ -263,7 +263,7 @@ export class SaleDetail {
   protected readonly residualDirection = computed(() => {
     const amount = this.sale()?.currentAccountAmount ?? 0;
     if (amount > 0) return this.t('sale.customerOwes');
-    if (amount < 0) return this.t('sale.shopOwes');
+    if (amount < 0) return this.t('sale.tenantOwes');
 
     return null;
   });

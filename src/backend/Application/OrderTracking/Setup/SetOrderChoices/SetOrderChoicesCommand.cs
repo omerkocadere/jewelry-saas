@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 /// <summary>
 /// The tenant's ready-made choices for the order forms — platings, payment notes, order notes, cancel reasons — each
 /// list whole, as the owner left it, and the duplicate window beside them. Payment notes, and platings for a product
-/// the web tenant sells in none, are rules: a new value must be on the list, though one an order already holds stays
+/// the web shop sells in none, are rules: a new value must be on the list, though one an order already holds stays
 /// when the list drops it (<see cref="PaymentNotes"/>, <see cref="TrackedOrderLineDrafts"/>). Order notes and cancel
 /// reasons are shortcuts: the box takes any text.
 /// </summary>

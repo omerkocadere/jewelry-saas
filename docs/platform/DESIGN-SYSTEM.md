@@ -84,7 +84,7 @@ than reading as dense.
 step under its own line. Body is 14px, so a caption at `text-xs` reads below the page's own baseline.
 
 **Never `text-xs sm:text-sm`.** It looks like "compact on small screens" and does the opposite of
-what it promises: the smallest type lands on the smallest screen, held at arm's length in a tenant.
+what it promises: the smallest type lands on the smallest screen, held at arm's length in a store.
 Sizes that move with the viewport move **up** (`text-sm sm:text-base`), never down.
 
 **Never rescale globally** — not the root, not `--spacing`. Root is 16px and body 14px deliberately:

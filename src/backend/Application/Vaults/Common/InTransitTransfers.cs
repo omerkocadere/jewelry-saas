@@ -7,8 +7,8 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// <remarks>
 /// <para><b>What counts as in transit is a rule of the transfer's, so it is named here</b> rather than
 /// spelled inside the stock list that asks it. A pending transfer's contents sit in neither drawer's
-/// balances and are still the tenant's — a transfer is an envelope somebody is carrying across the tenant,
-/// not a sale. The day <see cref="VaultTransferStatus.Pending"/> gains a sibling — an "in review" leg,
+/// balances and are still the tenant's — a transfer is an envelope somebody is carrying from one drawer
+/// to the next, not a sale. The day <see cref="VaultTransferStatus.Pending"/> gains a sibling — an "in review" leg,
 /// a partial acceptance — this is the one place that has to learn it.</para>
 ///
 /// <para>Attributed to the <b>source</b> drawer: both where it left from, and the only end a store

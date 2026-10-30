@@ -139,7 +139,7 @@ tenant-mutating command must add the tag** or changes stay invisible in autocomp
 
 **Manual — price boards.** A board's stream — a TV's or the app's — ticks in a scope of its own, so
 its reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds two halves for 10 min each:
-the tenant's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
+the tenant's (`price-board-tenant`: name, logo, currency, the currency notice — tagged `PriceScreens` and
 `TenantSettings`), shared by every board of the tenant, and each screen's own (`price-screen:{id}` — tagged
 `PriceScreens` and `Stores`), so an owner's edit, the logo, the currency switch or a store rename reaches
 every board at once. `PriceScreenQuotes` holds a tenant's quotes for 10 s — cleanup only —

@@ -145,7 +145,7 @@
 }
 
 .tv-col {
-  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the tenant. */
+  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the store. */
   font-size: 0.72em;
   text-align: right;
 }

@@ -39,7 +39,7 @@ const mappings = [
 
 describe('choiceSlots', () => {
   // One list an option, in the columns' order: the two charms, the chain, and the tenant's own platings, since the web
-  // tenant sells the necklace in none. An option no column takes draws no list.
+  // shop sells the necklace in none. An option no column takes draws no list.
   it('lays one slot per option a column takes, and a plating from the tenant’s list when the product has none', () =>
     expect(choiceSlots(necklace, mappings, [])).toEqual([
       { field: 'Figure', option: '1. CHARM', value: null },
@@ -83,7 +83,7 @@ describe('choiceSlots', () => {
   });
 
   // A piece has one plating, shown in the one plating box however it came: picked from the tenant's list before the web
-  // tenant sold the product in platings, or under a web-shop option the product no longer has (or never had, on a piece
+  // shop sold the product in platings, or under a web-shop option the product no longer has (or never had, on a piece
   // the catalogue never knew). The box remembers where it came from.
   it('shows a plating with no list of its own in the plating list, remembering its option', () => {
     expect(

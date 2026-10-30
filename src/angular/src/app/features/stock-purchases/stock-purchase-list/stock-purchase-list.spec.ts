@@ -185,7 +185,7 @@ describe('StockPurchaseList', () => {
     );
     expect(lines).toEqual([
       'currentAccount.counterpartyOwes 2,200.00 gr',
-      'currentAccount.shopOwes $300.00',
+      'currentAccount.tenantOwes $300.00',
     ]);
     // The direction is the word's; a minus beside "we owe" would say it twice.
     expect(owing!.textContent).not.toContain('-');

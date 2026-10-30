@@ -122,7 +122,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         );
 
         var tenant = cache
-            .Writes.Single(write => write.Key.EndsWith(":price-board-shop", StringComparison.Ordinal))
+            .Writes.Single(write => write.Key.EndsWith($":{PriceScreenSheet.TenantHalfKey}", StringComparison.Ordinal))
             .Tags;
         var screen = cache
             .Writes.Single(write => write.Key.EndsWith($":price-screen:{screenId}", StringComparison.Ordinal))

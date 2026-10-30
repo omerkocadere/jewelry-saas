@@ -372,7 +372,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// "Siparişi geri aç": a cancel taken back — by mistake, or because ikas has sent the parcel after all. The order
     /// stands where it would have stood never cancelled: a typed order where its parcel says, a web order where the web
-    /// tenant says (<see cref="ChannelStatus"/>), a marked one the further of that and its parcel — the reading
+    /// shop says (<see cref="ChannelStatus"/>), a marked one the further of that and its parcel — the reading
     /// <see cref="TakeOverMark"/> gives it. No mark is needed: the web shop stays the one that says.
     /// </summary>
     public Result Reopen(DateTimeOffset now)
@@ -531,7 +531,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// </param>
     /// <param name="markUpdated">
     /// The form's "Güncellendi" switch. A WhatsApp order takes it as it is. A web order the save changes in what the web
-    /// tenant owns is marked whatever it says — unmarked, the next sync would silently take the change back; any other save
+    /// shop owns is marked whatever it says — unmarked, the next sync would silently take the change back; any other save
     /// (the terms alone, or nothing) reads the switch, and so can hand a web order back to ikas. The form opens on the
     /// order's own mark, so a switch left alone keeps it.
     /// </param>

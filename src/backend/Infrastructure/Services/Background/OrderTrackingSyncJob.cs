@@ -69,7 +69,7 @@ public sealed class OrderTrackingSyncJob(
         IDisposable tenantLock;
         try
         {
-            tenantLock = connection.AcquireDistributedLock($"order-tracking-shop:{tenantId}", TimeSpan.Zero);
+            tenantLock = connection.AcquireDistributedLock($"order-tracking-tenant:{tenantId}", TimeSpan.Zero);
         }
         catch (DistributedLockTimeoutException)
         {

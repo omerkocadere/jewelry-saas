@@ -5,7 +5,8 @@ visuals, marketing content, online orders. Many tenants share one instance under
 
 **Vocabulary.** **Tenant** = the jeweler's business, the SaaS customer (`TenantId`). **Store** = one of its
 branches, a şube (`StoreId`). Code never calls the tenant "shop"; only ikas's web shop keeps that word
-(`IkasShop*`). `TenantVocabularyTests` and an ESLint rule refuse any other name that says it.
+(`IkasShop*`). `TenantVocabularyTests` and an ESLint rule refuse any other name that says it; the ESLint
+rule reads TypeScript only, so a template (`@let`, a template variable) is held by review.
 
 **Stack:** .NET 10 / C# 14 (Minimal API, EF Core, MediatR, Mapster) + Angular 22 (standalone, zoneless,
 PrimeNG 22, Tailwind v4, Signal Forms) + Orval.
