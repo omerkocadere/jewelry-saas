@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 29, 2026 (the list's columns, "Oluşturulma" and "Son işlem"; a piece's choices as rows; chain, size and figure filters)
+**Last Updated**: October 30, 2026 (reopening a cancelled order; the "Çakışma" flag and filter; why a web order is not deleted)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -107,6 +107,16 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   until it reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
   then stored (only the sync had set it), so null is a WhatsApp order's. The shop cancels there by hand, as nothing is
   written to ikas.
+- **A cancel is taken back** (`TrackedOrder.Reopen`, any tenant role, as the cancel): the order stands where it would
+  have stood never cancelled — a typed one where its parcel says, its customer's purchases counted again and its door
+  offered back; a web one where ikas says (`ChannelStatus`; a marked one the further of that and its parcel, as
+  `TakeOverMark`). **Refused when ikas cancelled it too** (`ChannelCancelled`): the sync's next turn would cancel it
+  again.
+- **"Çakışma"** (`TrackedOrder.InChannelConflict`): cancelled here while ikas's parcel is Shipped or Delivered — someone
+  sends what the shop gave up. Computed, never stored: the list flags, filters and counts it (`HasChannelConflict`,
+  `ConflictsOnly`), and the drawer offers the reopen in place of the "cancel in ikas too" banner. A return is no
+  conflict (the parcel is back); an order still open in ikas is only that banner. The panel cannot stop the parcel —
+  the shop does, and the flag goes when it comes back.
 - **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
   form save that changes what ikas owns (customer, address, pieces, amount, payment method, the gift note, the order
   day), a payment method change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, the payment
@@ -133,7 +143,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **Orders are stored**, unlike the Pazar Yeri screens' ([IKAS-INTEGRATION.md](../marketplace/IKAS-INTEGRATION.md)):
   the panel's whole point is what the shop adds to an order over days. Web orders placed before
   `OrderTrackingSettings.ImportFrom` (the connect day minus 30 days by default) stay in ikas.
-- **An order is never deleted** — it is cancelled, and its timeline (`TrackedOrderEvent`) says who did it.
+- **A web order is never deleted**: it stays in ikas, and the sync takes a row that is gone again as soon as ikas
+  changes the order — which cancelling it there does. It is cancelled here, and reopened if that was a mistake. Only a
+  cancelled typed order is deleted (*Deleting*). The timeline (`TrackedOrderEvent`) says who did each step.
 - **A timeline step names what changed, never the values** (`TrackedOrder.Parts()`: Customer, Address, Amount …;
   the screen words them under `orderTracking.event.part.*`). A web-shop change, a shop's edit and a typed
   order's parcel each write a step only when a part differs, so reading the same order twice, or saving an
@@ -351,7 +363,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **A new order starts on "Kapıda nakit" and each piece on GOLD** (Ünal Bey) — GOLD as the list it is picked from
   writes it, or none when that list has no GOLD (`defaultPlating`); both stay changeable.
 - **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets
-  stages, logs calls and shipments; only the owner deletes an order; only
+  stages, logs calls and shipments, cancels and reopens orders; only the owner deletes an order; only
   `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages, the ready-made choices and the import window. The ikas
   connection (`/api/integrations/ikas/connection`) is one group for both modules
   (`Marketplace | OrderTracking`) — see [SUBSCRIPTION-BILLING-SYSTEM.md § Module gating](../SUBSCRIPTION-BILLING-SYSTEM.md#module-gating).

@@ -1119,6 +1119,150 @@ public class TrackedOrderTests
         Assert.Equal(steps, order.Events.Count);
     }
 
+    /// <summary>
+    /// Cancelled in the panel while ikas's parcel has left — on its way, or delivered — is a conflict: someone is sending
+    /// what the shop gave up. Still open there is only a cancel to make in ikas; a return has brought the parcel back; and
+    /// ikas's own cancel agrees.
+    /// </summary>
+    [Theory]
+    [InlineData(TrackedOrderStatus.Open, false)]
+    [InlineData(TrackedOrderStatus.Shipped, true)]
+    [InlineData(TrackedOrderStatus.Delivered, true)]
+    [InlineData(TrackedOrderStatus.Returned, false)]
+    [InlineData(TrackedOrderStatus.Cancelled, false)]
+    public void ACancelledWebOrder_IsInConflict_OnlyWhileIkasParcelHasLeft(TrackedOrderStatus ikas, bool conflict)
+    {
+        var order = Imported();
+        order.Cancel(Now);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(ikas, "1", changedAt: later), later);
+
+        Assert.Equal(ikas, order.ChannelStatus);
+        Assert.Equal(conflict, order.HasChannelConflict);
+    }
+
+    /// <summary>Nothing disagrees about an order that is not cancelled, and a typed order has no web shop to disagree.</summary>
+    [Fact]
+    public void AnOrderNotCancelledHere_OrATypedOne_IsInNoConflict()
+    {
+        var sent = Imported();
+        var later = Now.AddDays(1);
+        sent.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: later), later);
+        Assert.False(sent.HasChannelConflict);
+
+        var typed = Typed();
+        typed.Cancel(Now);
+        Assert.False(typed.HasChannelConflict);
+    }
+
+    [Fact]
+    public void ReopeningATypedOrder_PutsItWhereItsParcelSays_AndItCanBeCancelledAgain()
+    {
+        var order = Typed();
+        order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null), Now);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+        order.Cancel(Now.AddHours(1));
+
+        var reopened = order.Reopen(Now.AddHours(2));
+
+        Assert.True(reopened.IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+        Assert.Null(order.CancelledAt);
+        Assert.Equal(TrackedOrderEventKind.Reopened, order.Events.Last().Kind);
+        Assert.Equal(Now.AddHours(2), order.LastActivityAt);
+        Assert.True(order.Cancel(Now.AddHours(3)).IsSuccess);
+    }
+
+    [Fact]
+    public void ReopeningATypedOrderWithNoParcel_OpensIt()
+    {
+        var order = Typed();
+        order.Cancel(Now);
+
+        Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Open, order.Status);
+    }
+
+    /// <summary>
+    /// A web order is ikas's whole while unmarked: reopened, it stands where ikas says — what the sync's next turn would
+    /// set — and the conflict is over.
+    /// </summary>
+    [Fact]
+    public void ReopeningAnUnmarkedWebOrder_TakesIkasStatus_AndEndsTheConflict()
+    {
+        var order = Imported();
+        order.Cancel(Now);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Delivered, "1", changedAt: later), later);
+        Assert.True(order.HasChannelConflict);
+
+        Assert.True(order.Reopen(later).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Null(order.CancelledAt);
+        Assert.False(order.HasChannelConflict);
+    }
+
+    /// <summary>A marked order is the panel's: its parcel counts beside ikas's, the further of the two — never below either.</summary>
+    [Fact]
+    public void ReopeningAMarkedWebOrder_TakesTheFurtherOfItsParcelAndIkas()
+    {
+        var ikasFurther = Marked();
+        ikasFurther.Cancel(Now);
+        var later = Now.AddDays(1);
+        ikasFurther.ApplyChannel(Channel(TrackedOrderStatus.Delivered, changedAt: later), later);
+        Assert.True(ikasFurther.Reopen(later).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Delivered, ikasFurther.Status);
+
+        var parcelFurther = Marked();
+        parcelFurther.RecordShipment(new OrderShipment("MNG", "7", null, Now, Now.AddDays(1)), Now);
+        parcelFurther.Cancel(Now.AddDays(2));
+        parcelFurther.ApplyChannel(Channel(TrackedOrderStatus.Open, changedAt: later), later);
+        Assert.True(parcelFurther.Reopen(later).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Delivered, parcelFurther.Status);
+    }
+
+    [Fact]
+    public void ReopeningAnOrderThatIsNotCancelled_IsRefused_AndRecordsNothing()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.NotCancelledToReopen, order.Reopen(Now).Error);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Reopened here, ikas's cancel would close it again on the sync's next turn — so it is not reopened.</summary>
+    [Fact]
+    public void ReopeningAnOrderIkasCancelledToo_IsRefused()
+    {
+        var order = Imported();
+        order.Cancel(Now);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.ChannelCancelled, order.CanReopen().Error);
+        Assert.Equal(OrderTrackingErrors.ChannelCancelled, order.Reopen(later).Error);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Reopening hands the order back to the sync, not to the panel: ikas can still cancel it later.</summary>
+    [Fact]
+    public void AReopenedWebOrder_FollowsIkasAgain_ItsCancelIncluded()
+    {
+        var order = Imported();
+        order.Cancel(Now);
+        Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
+
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
+    }
+
     /// <summary>An unmarked web order — never marked, or handed back — follows ikas entirely, as before.</summary>
     [Fact]
     public void AnUnmarkedWebOrder_FollowsIkasEntirely()

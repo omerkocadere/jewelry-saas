@@ -181,7 +181,8 @@ internal sealed class TrackedOrderReadModel
             _duplicates.GetValueOrDefault(order.Id) ?? [],
             order.Created,
             _names.GetOrNull(order.CreatedBy),
-            LastActivity(order)
+            LastActivity(order),
+            order.HasChannelConflict
         );
 
     /// <summary>

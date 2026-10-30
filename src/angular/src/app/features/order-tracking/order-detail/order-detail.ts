@@ -63,7 +63,9 @@ import { OrderTermsPanel } from './order-terms-panel';
  * <p><b>Either channel is edited and cancelled here</b> (`TrackedOrder`): the form ("Güncelle"), the parcel
  * ("Kargo bilgisi"), the payment boxes. A web order so changed is marked "Güncellendi" by the server and ikas no longer
  * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
- * cancelled in ikas: the drawer says so until ikas reports the cancel (`channelStatus`). The shop's own decisions — the
+ * cancelled in ikas: the drawer says so until ikas reports the cancel (`channelStatus`) — unless ikas has sent the parcel
+ * meanwhile, a "Çakışma" (`hasChannelConflict`) that says so instead and offers "Siparişi geri aç", as every cancelled
+ * order does but one ikas cancelled too (`canReopen`). The shop's own decisions — the
  * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
@@ -154,11 +156,18 @@ export class OrderDetail {
 
   /**
    * A web order cancelled here that ikas has not reported cancelled — its own status there unknown (null) or another —
-   * is still to be cancelled on the web shop. Said until ikas reports the cancel.
+   * is still to be cancelled on the web shop. Said until ikas reports the cancel — and never beside a conflict: an
+   * order whose parcel has left is past cancelling there, and its own message says what to do.
    */
   protected readonly stillToCancelOnIkas = computed(() => {
     const d = this.detail();
-    return !!d && !d.isManual && d.order.status === 'Cancelled' && d.channelStatus !== 'Cancelled';
+    return (
+      !!d &&
+      !d.isManual &&
+      d.order.status === 'Cancelled' &&
+      d.channelStatus !== 'Cancelled' &&
+      !d.order.hasChannelConflict
+    );
   });
 
   /** The stages a piece can be moved to: the active ones. */
@@ -274,6 +283,25 @@ export class OrderDetail {
       acceptLabel: this.t('orderTracking.detail.cancel'),
       acceptIcon: 'pi pi-times-circle',
       acceptSeverity: 'danger',
+      onSuccess: () => this.saved(),
+    });
+  }
+
+  /**
+   * "Siparişi geri aç": a cancel taken back, either channel — asked first, the words saying where the order stands after:
+   * a web order where ikas says, a typed one with its customer's purchases counted again.
+   */
+  protected reopen(web: boolean): void {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.confirm.confirmAction(() => this.api.reopenTrackedOrder(orderId), {
+      header: this.t('orderTracking.detail.reopenTitle'),
+      message: this.t(
+        web ? 'orderTracking.detail.reopenMessage' : 'orderTracking.detail.reopenTypedMessage',
+      ),
+      successMessage: this.t('orderTracking.detail.reopened'),
+      acceptLabel: this.t('orderTracking.detail.reopen'),
+      acceptIcon: 'pi pi-replay',
       onSuccess: () => this.saved(),
     });
   }

@@ -42,6 +42,7 @@ public sealed record TrackedOrderLineDto(
 /// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
+/// <param name="HasChannelConflict">"Çakışma": cancelled here, while ikas's parcel has left — shipped or delivered (<see cref="TrackedOrder.InChannelConflict"/>).</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -75,7 +76,8 @@ public sealed record TrackedOrderListItemDto(
     IReadOnlyList<DuplicateOrderDto> Duplicates,
     DateTimeOffset Created,
     UserDisplay? CreatedBy,
-    OrderActivityDto LastActivity
+    OrderActivityDto LastActivity,
+    bool HasChannelConflict
 );
 
 /// <summary>An order's latest step: what it was, when, and who took it — null <paramref name="By"/>: the web shop's sync.</summary>
@@ -117,6 +119,7 @@ public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus St
 /// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
 /// <param name="CanRepair">"Tamir / bakım gönder" is offered: the order was delivered.</param>
 /// <param name="CanDelete">"Siparişi sil" is offered (to the owner): a cancelled typed order nothing was made from.</param>
+/// <param name="CanReopen">"Siparişi geri aç" is offered: the order is cancelled, and ikas has not cancelled it too.</param>
 public sealed record TrackedOrderDetailDto(
     TrackedOrderListItemDto Order,
     bool IsManual,
@@ -140,7 +143,8 @@ public sealed record TrackedOrderDetailDto(
     IReadOnlyList<OrderLinkDto> Copies,
     bool CanResend,
     bool CanRepair,
-    bool CanDelete
+    bool CanDelete,
+    bool CanReopen
 );
 
 /// <summary>A product of the catalogue: the web shop's half and the shop's half.</summary>

@@ -169,6 +169,8 @@ public enum TrackedOrderEventKind
     /// <summary>The shop set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>.</summary>
     CallBackSet = 14,
 
+    /// <summary>"Siparişi geri aç": a cancel taken back — the order stands where its parcel, or the web shop, says.</summary>
+    Reopened = 15,
     /// <summary>
     /// "Aramayı sil": a call logged by mistake was taken out — who and when, never what it said: the call's own step, which
     /// repeated its note, goes with it.

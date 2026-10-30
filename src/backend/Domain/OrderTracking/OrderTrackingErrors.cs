@@ -24,7 +24,8 @@ public static class OrderTrackingErrors
     );
 
     /// <summary>
-    /// What only a WhatsApp order has, asked of a web order: being deleted (the next sync would bring it back), its
+    /// What only a WhatsApp order has, asked of a web order: being deleted (it stays in ikas, and the sync takes a row
+    /// that is gone again as soon as ikas changes the order — say, when the shop cancels it there), its
     /// customer record set right, or its gift note changed with the shop's terms rather than in the "Güncelle" form,
     /// which marks the order.
     /// </summary>
@@ -93,6 +94,17 @@ public static class OrderTrackingErrors
     public static readonly Error NotCancelled = Error.Conflict(
         "OrderTracking.Order.NotCancelled",
         "Only a cancelled order can be deleted."
+    );
+
+    public static readonly Error NotCancelledToReopen = Error.Conflict(
+        "OrderTracking.Order.NotCancelledToReopen",
+        "Only a cancelled order can be reopened."
+    );
+
+    /// <summary>The web shop cancelled the order too: reopened here, the sync's next turn would cancel it again.</summary>
+    public static readonly Error ChannelCancelled = Error.Conflict(
+        "OrderTracking.Order.ChannelCancelled",
+        "The web shop has cancelled this order too, so it stays cancelled."
     );
 
     public static readonly Error HasCopies = Error.Conflict(

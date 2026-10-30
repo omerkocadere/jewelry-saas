@@ -27,16 +27,7 @@ internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext con
         {
             // A cancelled sale was no purchase: the customer's later orders count without it, and the next one typed
             // takes the number after them.
-            if (order.Kind == OrderKind.NewSale)
-            {
-                List<TrackedOrder> others = order.CustomerId is { } customerId
-                    ? await WhatsAppCustomers
-                        .OrdersOf(context, customerId)
-                        .Where(o => o.Id != order.Id)
-                        .ToListAsync(cancellationToken)
-                    : [];
-                CustomerHistory.Recount([order, .. others]);
-            }
+            await CustomerHistory.RecountAroundAsync(context, order, cancellationToken);
 
             // A cancelled order's address was maybe a slip — the customer keeps the door they had.
             if (

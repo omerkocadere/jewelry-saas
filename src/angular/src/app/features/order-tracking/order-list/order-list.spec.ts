@@ -10,6 +10,7 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { OrderArrivals } from '@core/services/order-arrivals';
 import { OrderCallBackAlerts } from '@core/services/order-call-back-alerts';
+import { OrderConflictAlerts } from '@core/services/order-conflict-alerts';
 import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
@@ -23,7 +24,8 @@ interface Internals {
   openRow(event: MouseEvent, orderId: number): void;
   openOrderId: WritableSignal<number | null>;
   showAllOrders(): void;
-  showDuplicates(): void;
+  toggleDuplicates(): void;
+  toggleConflicts(): void;
   draft: WritableSignal<Record<string, unknown>>;
   chainTypeOptions: Signal<{ label: string; value: string }[]>;
   sizeOptions: Signal<{ label: string; value: string }[]>;
@@ -64,6 +66,10 @@ function render({
       },
       {
         provide: OrderCallBackAlerts,
+        useValue: { count: signal(0), refresh: () => undefined },
+      },
+      {
+        provide: OrderConflictAlerts,
         useValue: { count: signal(0), refresh: () => undefined },
       },
       { provide: ToastHelper, useValue: {} },
@@ -158,14 +164,14 @@ describe('OrderList — which day the period reads', () => {
   });
 });
 
-describe('OrderList — the duplicates line', () => {
-  // The line over the list opens what it counts: the orders that may duplicate another, and nothing else that
-  // was filtered before.
-  it('shows the possible duplicates alone', () => {
+describe('OrderList — the duplicates chip', () => {
+  // The chip over the list opens what it counts: the orders that may duplicate another, and nothing else that
+  // was filtered before — and pressed again it lets them go.
+  it('shows the possible duplicates alone, and a second press lets them go', () => {
     const list = render();
     list.draft.update((draft) => ({ ...draft, city: 'Ankara', search: 'nkc' }));
 
-    list.showDuplicates();
+    list.toggleDuplicates();
 
     expect(list.draft()).toMatchObject({
       duplicatesOnly: true,
@@ -173,6 +179,9 @@ describe('OrderList — the duplicates line', () => {
       city: null,
       search: '',
     });
+
+    list.toggleDuplicates();
+    expect(list.draft()).toMatchObject({ duplicatesOnly: null });
   });
 });
 
@@ -283,9 +292,11 @@ const sold = {
 async function renderOnPhone(
   alerts = { count: signal(0), refresh: vi.fn() },
   callBacks = { count: signal(0), refresh: vi.fn() },
+  items: TrackedOrderListItemDto[] = [sold],
+  conflicts = { count: signal(0), refresh: vi.fn() },
 ) {
   const page = {
-    items: [sold],
+    items,
     pageNumber: 1,
     totalPages: 1,
     totalCount: 1,
@@ -312,6 +323,7 @@ async function renderOnPhone(
       },
       { provide: OrderDuplicateAlerts, useValue: alerts },
       { provide: OrderCallBackAlerts, useValue: callBacks },
+      { provide: OrderConflictAlerts, useValue: conflicts },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(true) } },
@@ -349,19 +361,25 @@ describe('OrderList — the duplicates line, drawn', () => {
 
   const line = () => document.querySelector<HTMLButtonElement>('[data-testid="duplicates-line"]');
 
-  // Said while there is something to say (the testing translator shows the key, not the number), and gone once the
-  // list already shows it — the line would only repeat the
-  // filter it set.
-  it('is drawn with the count, and not while the list shows those orders', async () => {
+  // Said while there is something to say (the testing translator shows the key, not the number); pressed, it shows only
+  // those orders and stays — filled, with a ✕, as the way to let go of them — like the call-backs chip; pressed again
+  // it lets them go.
+  it('is drawn with the count; pressed it shows them and stays, and pressed again lets them go', async () => {
     const alerts = { count: signal(2), refresh: vi.fn() };
     const { list, settle } = await renderOnPhone(alerts);
 
     expect(line()?.textContent).toContain('orderTracking.duplicate.count');
+    expect(line()?.querySelector('.pi-times')).toBeNull();
 
     line()!.click();
     await settle();
     expect(list.draft()).toMatchObject({ duplicatesOnly: true, status: null });
-    expect(line()).toBeNull();
+    expect(line()?.querySelector('.pi-times')).not.toBeNull();
+
+    line()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ duplicatesOnly: null });
+    expect(line()?.querySelector('.pi-times')).toBeNull();
   });
 
   it('is not drawn when no order may duplicate another', async () => {
@@ -378,6 +396,73 @@ describe('OrderList — the duplicates line, drawn', () => {
     (list as unknown as { reloadOrders(): void }).reloadOrders();
 
     expect(alerts.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  // A conflict is marked on its row, in words — a phone has no hover — so the shop sees it without opening anything.
+  it('marks an order cancelled here whose parcel has left with a chip, and no other', async () => {
+    await renderOnPhone(undefined, undefined, [{ ...sold, hasChannelConflict: true }]);
+    expect(document.body.textContent).toContain('orderTracking.conflict.chip');
+
+    TestBed.resetTestingModule();
+    await renderOnPhone(undefined, undefined, [{ ...sold, hasChannelConflict: false }]);
+    expect(document.body.textContent).not.toContain('orderTracking.conflict.chip');
+  });
+
+  const conflictsLine = () =>
+    document.querySelector<HTMLButtonElement>('[data-testid="conflicts-line"]');
+
+  // The chip over the list says how many orders are in conflict and opens them alone — none of the earlier filters
+  // stay — and stays, filled with a ✕, until a second press lets them go.
+  it('says how many orders are in conflict; pressed it shows them and stays, pressed again lets them go', async () => {
+    const conflicts = { count: signal(2), refresh: vi.fn() };
+    const { list, settle } = await renderOnPhone(undefined, undefined, undefined, conflicts);
+
+    expect(conflictsLine()?.textContent).toContain('orderTracking.conflict.count');
+    expect(conflictsLine()?.querySelector('.pi-times')).toBeNull();
+
+    conflictsLine()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ conflictsOnly: true, duplicatesOnly: null, status: null });
+    expect(conflictsLine()?.querySelector('.pi-times')).not.toBeNull();
+
+    conflictsLine()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ conflictsOnly: null });
+    expect(conflictsLine()?.querySelector('.pi-times')).toBeNull();
+  });
+
+  it('is not drawn when no order is in conflict', async () => {
+    await renderOnPhone();
+
+    expect(conflictsLine()).toBeNull();
+  });
+
+  // A cancel or a reopen made in this tab changes the count at once; the line counts again with the list.
+  it('counts the conflicts again whenever the list asks again after a change', async () => {
+    const conflicts = { count: signal(0), refresh: vi.fn() };
+    const { list } = await renderOnPhone(undefined, undefined, undefined, conflicts);
+
+    (list as unknown as { reloadOrders(): void }).reloadOrders();
+
+    expect(conflicts.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OrderList — the conflicts filter', () => {
+  interface Question {
+    question(f: Record<string, unknown>): { ConflictsOnly?: boolean };
+  }
+
+  // "Çakışmalar" in the address opens as it was left, and is what the list asks the server — never sent while off.
+  it('reads the filter from the address and asks the server for the conflicts alone', () => {
+    const list = render({ query: { conflicts: '1' } });
+
+    expect(list.draft()).toMatchObject({ conflictsOnly: true });
+    expect((list as unknown as Question).question(list.draft()).ConflictsOnly).toBe(true);
+
+    list.showAllOrders();
+    expect(list.draft()).toMatchObject({ conflictsOnly: null });
+    expect((list as unknown as Question).question(list.draft()).ConflictsOnly).toBeUndefined();
   });
 });
 

@@ -206,9 +206,37 @@
 
           <!-- Cancelled here, not yet in ikas: the shop still has to cancel it there. Gone once ikas reports it. -->
           @if (stillToCancelOnIkas()) {
-            <p-message severity="warn">{{
-              t('orderTracking.web.cancelOnIkas')
-            }}</p-message>
+            <p-message severity="warn">
+              <span>{{ t('orderTracking.web.cancelOnIkas') }}</span>
+              <app-explain key="orderTracking.help.cancelOnIkas" />
+            </p-message>
+          }
+
+          <!-- "Çakışma": cancelled here while ikas's parcel has left. The shop says which is true — reopen it, or stop the
+               parcel — and the button sits here, not at the foot of a long drawer. -->
+          @if (o.hasChannelConflict) {
+            <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
+              <p-message severity="error" class="min-w-0 flex-1">
+                <span>{{
+                  t('orderTracking.conflict.message', {
+                    status: t('orderTracking.status.' + d.channelStatus),
+                  })
+                }}</span>
+                <app-explain key="orderTracking.conflict.explain" />
+              </p-message>
+              @if (d.canReopen) {
+                <button
+                  pButton
+                  type="button"
+                  severity="danger"
+                  [outlined]="true"
+                  (click)="reopen(!d.isManual)"
+                >
+                  <i class="pi pi-replay" aria-hidden="true"></i>
+                  {{ t('orderTracking.detail.reopen') }}
+                </button>
+              }
+            </div>
           }
 
           <!-- An earlier order of this customer came back: their orders and returns, the shop deciding what to do; their
@@ -480,19 +508,40 @@
               {{ t('orderTracking.detail.cancel') }}
             </button>
           </div>
-        } @else if (d.canDelete && isOwner()) {
-          <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
-          <div class="flex justify-end">
-            <button
-              pButton
-              type="button"
-              severity="danger"
-              [outlined]="true"
-              (click)="remove(o.number)"
-            >
-              <i class="pi pi-trash" aria-hidden="true"></i>
-              {{ t('orderTracking.detail.delete') }}
-            </button>
+        } @else {
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <!-- A cancel taken back. A conflict carries its own button above; here, every other cancelled order. -->
+            @if (d.canReopen && !o.hasChannelConflict) {
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                (click)="reopen(!d.isManual)"
+              >
+                <i class="pi pi-replay" aria-hidden="true"></i>
+                {{ t('orderTracking.detail.reopen') }}
+              </button>
+            }
+            @if (d.canDelete && isOwner()) {
+              <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
+              <button
+                pButton
+                type="button"
+                severity="danger"
+                [outlined]="true"
+                (click)="remove(o.number)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+                {{ t('orderTracking.detail.delete') }}
+              </button>
+            } @else {
+              <!-- Said, never left to be guessed: a web order stays in ikas, and only the owner deletes a typed one. -->
+              <span class="text-muted-color inline-flex items-center gap-1 text-sm">
+                {{ t('orderTracking.detail.cannotDelete') }}
+                <app-explain key="orderTracking.help.noDelete" />
+              </span>
+            }
           </div>
         }
       </div>

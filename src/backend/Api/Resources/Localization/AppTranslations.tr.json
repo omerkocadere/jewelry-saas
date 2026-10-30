@@ -799,6 +799,8 @@
   "OrderTracking.Customer.NotesTooLongToMerge": "İki müşterinin notları birlikte sığmıyor. Birleştirmeden önce birini kısaltın.",
   "OrderTracking.Customer.HasOrders": "Bu müşterinin siparişleri var; yanlış kayıtsa doğru müşteriyle birleştirin.",
   "OrderTracking.Order.NotCancelled": "Yalnızca iptal edilmiş sipariş silinebilir.",
+  "OrderTracking.Order.NotCancelledToReopen": "Yalnızca iptal edilmiş sipariş geri açılabilir.",
+  "OrderTracking.Order.ChannelCancelled": "Sipariş ikas'ta da iptal edilmiş; iptal olarak kalır.",
   "OrderTracking.Order.HasCopies": "Bu siparişten yeniden sevk ya da tamir açılmış; silinemez.",
   "OrderTracking.Order.NotOpen": "Sipariş dükkândan çıktı; ürünleri üretimde değil.",
   "OrderTracking.Order.NotReturned": "Yalnız iade gelmiş bir sipariş yeniden gönderilebilir.",

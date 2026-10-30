@@ -398,6 +398,16 @@
           <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
         }
       </div>
+      <!-- "Çakışmalar": cancelled here while ikas's parcel has left. Its "?" says what the shop does about one. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.conflictsOnly().value() === true"
+          (ngModelChange)="setConflictsOnly($event)"
+          inputId="ot-conflicts"
+        />
+        <label for="ot-conflicts">{{ t('orderTracking.conflict.filter') }}</label>
+        <app-explain key="orderTracking.conflict.explain" />
+      </div>
     </div>
   </app-filter-panel>
 
@@ -406,41 +416,41 @@
        filters narrow the list), and one customer's orders, let go of with one tap. On its right, the view's own
        control — "Seç" on a phone, "Sütunlar" on a desk — which would otherwise take a row of its own. A failed list
        has no view to control. -->
-  @if (duplicateCount() || filterForm.customerKey().value() || !listFailure()) {
+  @if (duplicateCount() || conflictCount() || filterForm.customerKey().value() || !listFailure()) {
     <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
-      <!-- The calls to make now — their day has come, the overdue with them — counted over the whole shop like the
-           possible duplicates; pressed, it shows only them, and pressed again lets them go. -->
-      @if (callBackDueCount() || callBackDueOn()) {
-        <button
-          pButton
-          type="button"
-          size="small"
-          severity="info"
-          [outlined]="!callBackDueOn()"
-          data-testid="call-backs-line"
-          (click)="toggleCallBacksDue()"
-        >
-          <i class="pi pi-phone" aria-hidden="true"></i>
-          <span>{{ t('orderTracking.list.callBackChip', { count: callBackDueCount() }) }}</span>
-          @if (callBackDueOn()) {
-            <i class="pi pi-times" aria-hidden="true"></i>
-          }
-        </button>
-      }
-      @if (duplicateCount(); as count) {
-        <button
-          pButton
-          type="button"
-          size="small"
-          severity="warn"
-          [outlined]="true"
-          data-testid="duplicates-line"
-          (click)="showDuplicates()"
-        >
-          <i class="pi pi-clone" aria-hidden="true"></i>
-          <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
-        </button>
-      }
+      <!-- Three chips, one behaviour (`OrderCountChip`): each counts over the whole shop, so the number stays while
+           other filters narrow the list; pressed, it shows only those orders and stays, filled with a ✕, as the way to
+           let go of them; pressed again, it does. The calls to make now — their day has come, the overdue with them. -->
+      <app-order-count-chip
+        testId="call-backs-line"
+        severity="info"
+        icon="pi pi-phone"
+        [count]="callBackDueCount()"
+        [on]="callBackDueOn()"
+        [label]="t('orderTracking.list.callBackChip', { count: callBackDueCount() })"
+        (pressed)="toggleCallBacksDue()"
+      />
+      <!-- The orders that may be one purchase taken twice. -->
+      <app-order-count-chip
+        testId="duplicates-line"
+        severity="warn"
+        icon="pi pi-clone"
+        [count]="duplicateCount()"
+        [on]="duplicatesOn()"
+        [label]="t('orderTracking.duplicate.count', { count: duplicateCount() })"
+        (pressed)="toggleDuplicates()"
+      />
+      <!-- Cancelled here while ikas's parcel has left: the one thing in this row that is already wrong, so it is red. -->
+      <app-order-count-chip
+        testId="conflicts-line"
+        severity="danger"
+        icon="pi pi-exclamation-triangle"
+        [count]="conflictCount()"
+        [on]="conflictsOn()"
+        [label]="t('orderTracking.conflict.count', { count: conflictCount() })"
+        (pressed)="toggleConflicts()"
+      />
+      <!-- The orders of one customer — reached from their drawer or the customers page — let go of with one tap. -->
       @if (filterForm.customerKey().value()) {
         <button
           pButton
@@ -588,6 +598,13 @@
         [value]="t('orderTracking.status.' + order.status)"
         [severity]="statusSeverity(order.status)"
       />
+      @if (order.hasChannelConflict) {
+        <p-tag
+          [value]="t('orderTracking.conflict.chip')"
+          severity="danger"
+          icon="pi pi-exclamation-triangle"
+        />
+      }
       @if (order.channel === 'Web') {
         <p-tag [value]="t('orderTracking.channel.Web')" severity="secondary" />
       }
@@ -971,6 +988,13 @@
                     [value]="t('orderTracking.status.' + order.status)"
                     [severity]="statusSeverity(order.status)"
                   />
+                  @if (order.hasChannelConflict) {
+                    <p-tag
+                      [value]="t('orderTracking.conflict.chip')"
+                      severity="danger"
+                      icon="pi pi-exclamation-triangle"
+                    />
+                  }
                   @if (paymentTag(order); as payment) {
                     <p-tag [value]="payment" severity="warn" />
                   }

@@ -22,6 +22,7 @@ using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
+using KuyumSmart.Application.OrderTracking.Orders.ReopenTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
@@ -168,6 +169,12 @@ public class OrderTracking : IEndpointGroup
 
         staff
             .MapPost(CancelTrackedOrder, "orders/{id:int}/cancel")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPost(ReopenTrackedOrder, "orders/{id:int}/reopen")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -558,6 +565,14 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id)
     {
         var result = await sender.Send(new CancelTrackedOrderCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Reopen a cancelled order</summary>
+    /// <remarks>Takes a cancel back, either channel. Refused when ikas has cancelled the order too.</remarks>
+    internal static async Task<IResult> ReopenTrackedOrder(ISender sender, int id)
+    {
+        var result = await sender.Send(new ReopenTrackedOrderCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

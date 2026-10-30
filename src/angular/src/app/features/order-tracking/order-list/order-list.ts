@@ -36,6 +36,7 @@ import { valueOr } from '@core/utils/resource-value';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
 import { OrderCallBackAlerts } from '@core/services/order-call-back-alerts';
+import { OrderConflictAlerts } from '@core/services/order-conflict-alerts';
 import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import {
@@ -82,6 +83,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { CallBackDay } from '../call-back-day';
+import { OrderCountChip } from './order-count-chip';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { filterOptions, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
@@ -170,6 +172,7 @@ interface Filters {
   callBack: CallBackFilter | null;
   /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
   duplicatesOnly: true | null;
+  conflictsOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
   city: string | null;
   district: string | null;
@@ -217,6 +220,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
   imports: [
     ButtonDirective,
     CallBackDay,
+    OrderCountChip,
     Card,
     Checkbox,
     ColumnPicker,
@@ -269,6 +273,7 @@ export class OrderList {
   protected readonly arrivals = inject(OrderArrivals);
   private readonly duplicateAlerts = inject(OrderDuplicateAlerts);
   private readonly callBackAlerts = inject(OrderCallBackAlerts);
+  private readonly conflictAlerts = inject(OrderConflictAlerts);
 
   /** The list shows the calls due now: the line over it is pressed. */
   protected readonly callBackDueOn = computed(() => this.filterForm.callBack().value() === 'Due');
@@ -276,13 +281,19 @@ export class OrderList {
   /** The orders whose call-back day has come, counted over the whole shop — the line over the list. */
   protected readonly callBackDueCount = this.callBackAlerts.count;
 
-  /**
-   * The orders that may duplicate another — said over the list until the list shows the possible duplicates itself,
-   * when the line would only repeat its filter.
-   */
-  protected readonly duplicateCount = computed(() =>
-    this.filterForm.duplicatesOnly().value() ? 0 : this.duplicateAlerts.count(),
+  /** The list shows the possible duplicates: their chip is pressed. */
+  protected readonly duplicatesOn = computed(
+    () => this.filterForm.duplicatesOnly().value() === true,
   );
+
+  /** The orders that may duplicate another, counted over the whole shop — the chip over the list. */
+  protected readonly duplicateCount = this.duplicateAlerts.count;
+
+  /** The list shows the conflicts: their chip is pressed. */
+  protected readonly conflictsOn = computed(() => this.filterForm.conflictsOnly().value() === true);
+
+  /** The orders cancelled here whose parcel ikas has sent, counted over the whole shop — the chip over the list. */
+  protected readonly conflictCount = this.conflictAlerts.count;
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
@@ -428,6 +439,7 @@ export class OrderList {
       callBack: null,
       updatedOnly: null,
       duplicatesOnly: null,
+      conflictsOnly: null,
       customerKey: null,
       paymentMethod: null,
       paymentStatus: null,
@@ -585,19 +597,25 @@ export class OrderList {
     this.draft.set(OrderList.noFilters());
   }
 
-  /** The line over the list: the orders that may duplicate another, alone — what its number counted. */
-  protected showDuplicates(): void {
-    this.draft.set({ ...OrderList.noFilters(), duplicatesOnly: true });
+  /** The chip over the list: the orders that may duplicate another, alone — what its number counted; pressed again, let go of. */
+  protected toggleDuplicates(): void {
+    this.draft.set({ ...OrderList.noFilters(), duplicatesOnly: this.duplicatesOn() ? null : true });
+  }
+
+  /** The chip over the list: the orders in conflict with ikas, alone — what its number counted; pressed again, let go of. */
+  protected toggleConflicts(): void {
+    this.draft.set({ ...OrderList.noFilters(), conflictsOnly: this.conflictsOn() ? null : true });
   }
 
   /**
-   * The list asked again after this tab changed an order, and the possible duplicates counted with it: a dismissal, a
-   * cancel or an edit may take a pair off — or make one.
+   * The list asked again after this tab changed an order, and the possible duplicates, call-backs and conflicts counted
+   * with it: a dismissal, a cancel, a reopen or an edit may take one off — or make one.
    */
   protected reloadOrders(): void {
     this.orders.refresh();
     this.duplicateAlerts.refresh();
     this.callBackAlerts.refresh();
+    this.conflictAlerts.refresh();
   }
 
   protected setUpdatedOnly(on: boolean): void {
@@ -615,6 +633,10 @@ export class OrderList {
 
   protected setDuplicatesOnly(on: boolean): void {
     this.draft.update((draft) => ({ ...draft, duplicatesOnly: on ? true : null }));
+  }
+
+  protected setConflictsOnly(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, conflictsOnly: on ? true : null }));
   }
 
   private readonly productFilter = viewChild.required(OrderProductFilter);
@@ -709,6 +731,7 @@ export class OrderList {
       CallBack: f.callBack ?? undefined,
       UpdatedOnly: f.updatedOnly || undefined,
       DuplicatesOnly: f.duplicatesOnly || undefined,
+      ConflictsOnly: f.conflictsOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
@@ -954,6 +977,7 @@ export class OrderList {
         callBack: callBackFromAddress(query.get('callback')),
         updatedOnly: query.get('updated') === '1' ? true : null,
         duplicatesOnly: query.get('duplicates') === '1' ? true : null,
+        conflictsOnly: query.get('conflicts') === '1' ? true : null,
         customerKey: query.get('customer'),
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
@@ -990,6 +1014,7 @@ export class OrderList {
       callback: f.callBack ? CALL_BACK_IN_ADDRESS[f.callBack] : null,
       updated: f.updatedOnly ? 1 : null,
       duplicates: f.duplicatesOnly ? 1 : null,
+      conflicts: f.conflictsOnly ? 1 : null,
       customer: f.customerKey ?? null,
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,

@@ -35,6 +35,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
     public bool? DuplicatesOnly { get; init; }
+    public bool? ConflictsOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
     public string? SearchTerm { get; init; }

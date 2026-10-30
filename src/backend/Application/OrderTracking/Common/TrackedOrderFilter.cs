@@ -68,6 +68,9 @@ public interface ITrackedOrderFilter
     /// <summary>"Mükerrerler": orders offered as a possible duplicate of another (<see cref="OrderDuplicates"/>).</summary>
     bool? DuplicatesOnly { get; }
 
+    /// <summary>"Çakışmalar": orders cancelled here whose parcel has left in ikas (<see cref="TrackedOrder.InChannelConflict"/>).</summary>
+    bool? ConflictsOnly { get; }
+
     /// <summary>
     /// The parcel's province, as the place list names it (<c>turkey-places.json</c>) — both channels store it that way.
     /// </summary>
@@ -157,6 +160,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.UpdatedOnly == true, o => o.MarkedUpdatedAt != null)
             // Not the collection overload: it reads an empty set as no filter, and a shop with no duplicates shows none.
             .WhereIf(duplicateIds is not null, o => duplicateIds!.Contains(o.Id))
+            .WhereIf(filter.ConflictsOnly == true, TrackedOrder.InChannelConflict)
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)

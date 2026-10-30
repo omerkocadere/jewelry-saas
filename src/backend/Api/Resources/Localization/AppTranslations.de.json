@@ -799,6 +799,8 @@
   "OrderTracking.Customer.NotesTooLongToMerge": "Die Notizen der beiden Kunden passen nicht zusammen. Kürzen Sie eine vor dem Zusammenführen.",
   "OrderTracking.Customer.HasOrders": "Dieser Kunde hat Aufträge; ist der Eintrag ein Fehler, führen Sie ihn mit dem richtigen Kunden zusammen.",
   "OrderTracking.Order.NotCancelled": "Nur ein stornierter Auftrag kann gelöscht werden.",
+  "OrderTracking.Order.NotCancelledToReopen": "Nur ein stornierter Auftrag kann wieder geöffnet werden.",
+  "OrderTracking.Order.ChannelCancelled": "Der Webshop hat diesen Auftrag ebenfalls storniert, daher bleibt er storniert.",
   "OrderTracking.Order.HasCopies": "Aus diesem Auftrag wurde ein erneuter Versand oder eine Reparatur erstellt; er kann nicht gelöscht werden.",
   "OrderTracking.Order.NotOpen": "Der Auftrag hat das Geschäft verlassen; seine Teile sind nicht mehr in der Fertigung.",
   "OrderTracking.Order.NotReturned": "Nur ein zurückgekommener Auftrag kann erneut versandt werden.",

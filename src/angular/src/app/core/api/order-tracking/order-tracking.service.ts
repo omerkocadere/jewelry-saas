@@ -1069,6 +1069,42 @@ export class OrderTrackingService {
     });
   }
   /**
+   * Takes a cancel back, either channel. Refused when ikas has cancelled the order too.
+   * @summary Reopen a cancelled order
+   */
+  reopenTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * Suggestions for the order form, worked out on this server from Turkey's list of provinces and districts.
    * @summary Split a pasted message into name, phone and address
    */

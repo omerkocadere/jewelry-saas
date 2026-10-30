@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 
 namespace KuyumSmart.Domain.OrderTracking;
 
@@ -291,7 +292,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Only a typed order opened by mistake is deleted: cancelled first, so a slip of the finger loses nothing. A web
-    /// order is the web shop's — the next sync would bring it back.
+    /// order is the web shop's: it stays in ikas, and a row that is gone is taken again by the sync as soon as ikas
+    /// changes the order — as it does when the shop cancels it there, which a cancel here still waits for.
     /// </summary>
     public Result CanDelete()
     {
@@ -300,6 +302,65 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         return Status == TrackedOrderStatus.Cancelled
             ? Result.Success()
             : Result.Failure(OrderTrackingErrors.NotCancelled);
+    }
+
+    /// <summary>
+    /// "Çakışma": the panel says cancelled while the web shop's parcel has left — shipped or delivered. Someone is sending,
+    /// or has sent, what the shop gave up. A return is no conflict (the parcel is back), and an order still open there is
+    /// only waiting to be cancelled in ikas (<see cref="ChannelStatus"/>). Never a typed order: it has no web shop.
+    /// </summary>
+    /// <remarks>
+    /// One rule, written once: the list's "Çakışmalar" filter reads it as the query, a row asks it of the order
+    /// (<see cref="HasChannelConflict"/>) — computed, never stored, so a cancel, a reopen or a sync turn cannot leave it stale.
+    /// </remarks>
+    public static readonly Expression<Func<TrackedOrder, bool>> InChannelConflict = o =>
+        o.Status == TrackedOrderStatus.Cancelled
+        && (o.ChannelStatus == TrackedOrderStatus.Shipped || o.ChannelStatus == TrackedOrderStatus.Delivered);
+
+    private static readonly Func<TrackedOrder, bool> InChannelConflictNow = InChannelConflict.Compile();
+
+    /// <summary>The order is in conflict with the web shop (<see cref="InChannelConflict"/>).</summary>
+    public bool HasChannelConflict => InChannelConflictNow(this);
+
+    /// <summary>
+    /// Only a cancelled order is reopened, and not one the web shop cancelled too: reopened here, the sync's next turn
+    /// would take ikas's cancel and close it again.
+    /// </summary>
+    public Result CanReopen()
+    {
+        if (Status != TrackedOrderStatus.Cancelled)
+            return Result.Failure(OrderTrackingErrors.NotCancelledToReopen);
+        return ChannelStatus == TrackedOrderStatus.Cancelled
+            ? Result.Failure(OrderTrackingErrors.ChannelCancelled)
+            : Result.Success();
+    }
+
+    /// <summary>
+    /// "Siparişi geri aç": a cancel taken back — by mistake, or because ikas has sent the parcel after all. The order
+    /// stands where it would have stood never cancelled: a typed order where its parcel says, a web order where the web
+    /// shop says (<see cref="ChannelStatus"/>), a marked one the further of that and its parcel — the reading
+    /// <see cref="TakeOverMark"/> gives it. No mark is needed: the web shop stays the one that says.
+    /// </summary>
+    public Result Reopen(DateTimeOffset now)
+    {
+        if (CanReopen() is { IsFailure: true } refused)
+            return refused;
+
+        Status = StatusWhenReopened();
+        CancelledAt = null;
+        Record(TrackedOrderEventKind.Reopened, detail: null, now);
+        return Result.Success();
+    }
+
+    private TrackedOrderStatus StatusWhenReopened()
+    {
+        if (IsManual)
+            return StatusOf(Parcel());
+        if (IsMarkedUpdated)
+            return Further(StatusOf(Parcel()), ChannelStatus ?? TrackedOrderStatus.Open);
+        // An unmarked web order is the web shop's whole: what the sync's next turn would set. Null — a web order read
+        // before the shop's status was kept — has only its parcel to go by.
+        return ChannelStatus ?? StatusOf(Parcel());
     }
 
     /// <summary>Only a delivered order comes back for a repair — asked before a number is taken for it.</summary>
@@ -740,7 +801,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Cancels an order of either channel. A web order needs no mark for it: the sync never reopens a cancelled order —
-    /// it is still to be cancelled in ikas (<see cref="ChannelStatus"/>).
+    /// it is still to be cancelled in ikas (<see cref="ChannelStatus"/>), and the shop reopens it here with
+    /// <see cref="Reopen"/>.
     /// </summary>
     public Result Cancel(DateTimeOffset now)
     {

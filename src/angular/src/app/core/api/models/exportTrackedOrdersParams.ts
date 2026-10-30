@@ -41,6 +41,7 @@ export type ExportTrackedOrdersParams = {
   UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
   DuplicatesOnly?: boolean;
+  ConflictsOnly?: boolean;
   City?: string;
   District?: string;
   SearchTerm?: string;

@@ -43,4 +43,5 @@ export interface TrackedOrderDetailDto {
   canResend: boolean;
   canRepair: boolean;
   canDelete: boolean;
+  canReopen: boolean;
 }

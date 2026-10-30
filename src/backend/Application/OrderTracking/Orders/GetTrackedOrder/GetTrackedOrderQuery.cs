@@ -99,7 +99,8 @@ internal sealed class GetTrackedOrderQueryHandler(
             copies,
             order.CanResend().IsSuccess && !resent,
             order.CanRepair().IsSuccess,
-            order.CanDelete().IsSuccess && copies.Count == 0
+            order.CanDelete().IsSuccess && copies.Count == 0,
+            order.CanReopen().IsSuccess
         );
     }
 }

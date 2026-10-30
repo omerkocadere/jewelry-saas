@@ -60,6 +60,28 @@ public static class CustomerHistory
             : WhatsAppCustomers.OrdersOf(context, id).CountAsync(o => o.Id != exceptOrderId, cancellationToken);
 
     /// <summary>
+    /// A typed order just cancelled, or reopened: its customer's purchases counted again with it among them — a cancelled
+    /// sale was no purchase, a reopened one is again. Only a new sale counts; a resend or a repair moves no one.
+    /// </summary>
+    public static async Task RecountAroundAsync(
+        IApplicationDbContext context,
+        TrackedOrder order,
+        CancellationToken cancellationToken
+    )
+    {
+        if (order.Kind != OrderKind.NewSale)
+            return;
+
+        List<TrackedOrder> others = order.CustomerId is { } customerId
+            ? await WhatsAppCustomers
+                .OrdersOf(context, customerId)
+                .Where(o => o.Id != order.Id)
+                .ToListAsync(cancellationToken)
+            : [];
+        Recount([order, .. others]);
+    }
+
+    /// <summary>
     /// A customer's WhatsApp orders counted again, oldest first, as each was counted when it came: a new sale is the
     /// next purchase, a cancelled one was the next when it came and moves no one after it, a resend or a repair is the
     /// purchase before it.

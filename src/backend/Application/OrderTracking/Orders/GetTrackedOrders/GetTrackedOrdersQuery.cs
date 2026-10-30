@@ -52,6 +52,7 @@ public sealed record GetTrackedOrdersQuery
     public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
     public bool? DuplicatesOnly { get; init; }
+    public bool? ConflictsOnly { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
 }

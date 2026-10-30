@@ -799,6 +799,8 @@
   "OrderTracking.Customer.NotesTooLongToMerge": "The two customers' notes do not fit together. Shorten one before merging.",
   "OrderTracking.Customer.HasOrders": "This customer has orders; if the record is a mistake, merge it into the right customer.",
   "OrderTracking.Order.NotCancelled": "Only a cancelled order can be deleted.",
+  "OrderTracking.Order.NotCancelledToReopen": "Only a cancelled order can be reopened.",
+  "OrderTracking.Order.ChannelCancelled": "The web shop has cancelled this order too, so it stays cancelled.",
   "OrderTracking.Order.HasCopies": "A resend or a repair was made from this order; it cannot be deleted.",
   "OrderTracking.Order.NotOpen": "The order has left the shop; its pieces are past production.",
   "OrderTracking.Order.NotReturned": "Only an order that came back can be sent again.",
