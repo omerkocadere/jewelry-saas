@@ -89,12 +89,38 @@ public class OrderDaysTests(SqlServerFixture fixture)
 
         (
             await validator.TestValidateAsync(
-                new RecordTrackedOrderShipmentCommand(id, null, null, new(2026, 10, 28), null)
+                new RecordTrackedOrderShipmentCommand(id, null, null, null, null, new(2026, 10, 28))
             )
-        ).ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        ).ShouldHaveValidationErrorFor(x => x.ReturnedOn);
         (
-            await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, OrderDay, null))
+            await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, null, null, null, null, OrderDay))
         ).ShouldNotHaveAnyValidationErrors();
+    }
+
+    /// <summary>
+    /// An order typed after its parcel went: the day it left is before the order's, and a delivery or a return runs from
+    /// the day it left — the order's day only stands in while none is written.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AShipDayBeforeTheOrder_IsTaken_AndWhatFollowsRunsFromIt()
+    {
+        var (tenant, id) = await SavedAsync(Placed);
+        var validator = ShipmentValidator(tenant);
+        var left = new DateOnly(2026, 10, 27);
+
+        (
+            await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, "DHL", "123", left, null))
+        ).ShouldNotHaveAnyValidationErrors();
+        (
+            await validator.TestValidateAsync(
+                new RecordTrackedOrderShipmentCommand(id, "DHL", "123", left, left.AddDays(1))
+            )
+        ).ShouldNotHaveAnyValidationErrors();
+        (
+            await validator.TestValidateAsync(
+                new RecordTrackedOrderShipmentCommand(id, "DHL", "123", left, left.AddDays(-1))
+            )
+        ).ShouldHaveValidationErrorFor(x => x.DeliveredOn);
     }
 
     [RequiresDockerFact]

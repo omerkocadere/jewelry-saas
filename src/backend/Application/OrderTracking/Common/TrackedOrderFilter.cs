@@ -105,6 +105,16 @@ public interface ITrackedOrderFilter
     OrderDate? DateOf { get; }
 
     /// <summary>
+    /// "Kargo tarihi": orders whose parcel went on this day or later — the tenant's day. A filter of its own beside the
+    /// period, which reads the order's days: "3 gün önce kargoya verdiklerim" is asked with no order day in it. An order
+    /// with no ship day is in none of it.
+    /// </summary>
+    DateOnly? ShippedFrom { get; }
+
+    /// <summary>Orders whose parcel went on this day or earlier, the whole of it.</summary>
+    DateOnly? ShippedTo { get; }
+
+    /// <summary>
     /// What is written on a piece, the customer's name, a phone, the order or parcel number — matched however it is
     /// spaced or punctuated (<see cref="OrderSearchText"/>). Never the product's name.
     /// </summary>
@@ -167,6 +177,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
             .Dated(filter)
+            .ShippedBetween(filter)
             .WhereIf(
                 term.Length > 0,
                 o =>
@@ -206,6 +217,20 @@ internal static class TrackedOrderFilterExtensions
                 .WhereIf(until, o => o.LastActivityAt < until!.Value),
             _ => orders.WhereIf(from, o => o.OrderedAt >= from!.Value).WhereIf(until, o => o.OrderedAt < until!.Value),
         };
+    }
+
+    /// <summary>
+    /// The day the parcel went (<see cref="ITrackedOrderFilter.ShippedFrom"/> to <see cref="ITrackedOrderFilter.ShippedTo"/>).
+    /// An order with no ship day fails both comparisons, so it is in no range, one open at an end included.
+    /// </summary>
+    private static IQueryable<TrackedOrder> ShippedBetween(
+        this IQueryable<TrackedOrder> orders,
+        ITrackedOrderFilter filter
+    )
+    {
+        var from = filter.ShippedFrom?.AtTenantMidnight();
+        var until = filter.ShippedTo?.AddDays(1).AtTenantMidnight();
+        return orders.WhereIf(from, o => o.ShippedAt >= from!.Value).WhereIf(until, o => o.ShippedAt < until!.Value);
     }
 
     /// <summary>

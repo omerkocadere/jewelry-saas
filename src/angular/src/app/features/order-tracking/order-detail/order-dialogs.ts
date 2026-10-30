@@ -13,20 +13,23 @@ import { disabled, form, maxLength } from '@angular/forms/signals';
 import type { CallBackChoice, TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { formatDay, parseDay, tenantDayOf } from '@shared/utils/date-range';
 import { startOfToday } from 'date-fns';
+import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { RadioButton } from 'primeng/radiobutton';
+import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { DatePresets } from '../date-presets';
+import { CARRIERS, DEFAULT_CARRIER, parcelHasLeft } from '../order-labels';
 
-const text = (value: string): string | null => value.trim() || null;
+const text = (value: string | null): string | null => value?.trim() || null;
 
 /** A parcel as the server compares it: trimmed text, and each day as the tenant's day. */
 interface ParcelDays {
@@ -38,6 +41,20 @@ interface ParcelDays {
 }
 
 const dayOf = (at: string | null): string | null => (at ? tenantDayOf(at) : null);
+
+/** The tenant's today as a picker holds it — not the reader's clock's day, which west of Istanbul is yesterday. */
+const tenantToday = (): Date => parseDay(tenantDayOf(new Date().toISOString()));
+
+/**
+ * The parcel has no day yet and is still the tenant's to hand over: "Kargo bilgisi" opens on today, since the day it is
+ * opened on is the day the parcel goes unless the tenant says otherwise. An order delivered or returned with no day
+ * behind it (ikas's word) is no parcel to hand over, and opens as it is.
+ */
+const handsOverToday = (order: TrackedOrderDetailDto): boolean =>
+  !order.order.shippedAt &&
+  !order.deliveredAt &&
+  !order.returnedAt &&
+  (order.order.status === 'Open' || order.order.status === 'Shipped');
 
 /** What the call window sends for each of its choices. */
 const CHOICE = { done: 'Done', keep: 'Keep', set: 'Set' } as const satisfies Record<
@@ -339,7 +356,17 @@ export class OrderCallBackDialog {
  */
 @Component({
   selector: 'app-order-shipment-dialog',
-  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, InputText, Message, SIGNAL_FORM],
+  imports: [
+    AppDialog,
+    ButtonDirective,
+    DatePicker,
+    DatePresets,
+    FloatLabel,
+    InputText,
+    Message,
+    Select,
+    SIGNAL_FORM,
+  ],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -352,8 +379,15 @@ export class OrderCallBackDialog {
     >
       <form id="orderShipmentForm" [formRoot]="shipmentForm" class="mt-2 flex flex-col gap-4">
         <div class="flex flex-col gap-1">
+          <!-- The tenant's carriers to pick from; editable, since ikas's own carrier — or one not listed — is typed. -->
           <p-floatlabel variant="on">
-            <input pInputText id="ot-ship-carrier" fluid [formField]="shipmentForm.carrier" />
+            <p-select
+              inputId="ot-ship-carrier"
+              [formField]="shipmentForm.carrier"
+              [options]="carriers"
+              [editable]="true"
+              fluid
+            />
             <label for="ot-ship-carrier">{{ t('orderTracking.field.carrier') }}</label>
           </p-floatlabel>
           <app-field-error
@@ -372,12 +406,12 @@ export class OrderCallBackDialog {
           />
         </div>
         <p-floatlabel variant="on">
-          <!-- What happened to the parcel: between the order's day and today, and delivered no earlier than sent. -->
+          <!-- The day the parcel went: any day up to today — one before the order was typed too, since an order is often
+               typed after its parcel went. It opens on today. Delivered and returned come after it. -->
           <p-datepicker
             #shippedOn
             inputId="ot-ship-on"
             [formField]="shipmentForm.shippedOn"
-            [minDate]="orderDay()"
             [maxDate]="today"
             [showIcon]="true"
             [showClear]="true"
@@ -446,6 +480,22 @@ export class OrderCallBackDialog {
             t('orderTracking.web.marksOnSave')
           }}</p-message>
         }
+        <!-- A parcel typed by mistake is taken out whole — every field, and the "Kargoda" it set — in one tap, not field
+             by field. -->
+        @if (canRemove()) {
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            [text]="true"
+            class="self-start"
+            [disabled]="shipmentForm().submitting()"
+            (click)="removeParcel()"
+          >
+            <i class="pi pi-times-circle" aria-hidden="true"></i>
+            {{ t('orderTracking.shipment.remove') }}
+          </button>
+        }
       </form>
     </app-dialog>
   `,
@@ -453,14 +503,17 @@ export class OrderCallBackDialog {
 export class OrderShipmentDialog {
   private readonly api = inject(OrderTrackingService);
   private readonly toast = inject(ToastHelper);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
   protected readonly today = startOfToday();
+  /** A copy: the select's `options` is a mutable array, and the list itself is a constant. */
+  protected readonly carriers = [...CARRIERS];
 
   readonly visible = model.required<boolean>();
   readonly order = input.required<TrackedOrderDetailDto>();
   readonly saved = output<void>();
 
-  /** The tenant's day the order was placed: nothing happens to its parcel before it. */
+  /** The tenant's day the order was placed: with no shipped day written, nothing arrives or comes back before it. */
   protected readonly orderDay = computed(() => parseDay(tenantDayOf(this.order().order.orderedAt)));
 
   /** The first day a parcel can arrive or come back: the day it left, or — none written — the order's. */
@@ -475,12 +528,18 @@ export class OrderShipmentDialog {
     computation: () => {
       const order = untracked(this.order);
       return {
-        // The tenant ships its own orders by DHL: a typed order opens with it. A web order opens with its own carrier or
-        // none — a prefilled one would differ from what it holds, and its save would mark it.
-        carrier: order.carrier ?? (order.isManual ? 'DHL eCommerce' : ''),
+        // The tenant ships by DHL: an order holding no carrier opens with it, like the day with today. A web order keeps
+        // the carrier ikas gave it, and one delivered or returned with no parcel behind it (ikas's word) opens as it is —
+        // a prefill there would differ from what it holds, and its save would mark it.
+        carrier: order.carrier ?? (order.isManual || handsOverToday(order) ? DEFAULT_CARRIER : ''),
         trackingNumber: order.order.trackingNumber ?? '',
-        // Each day was stored as the tenant's midnight: the tenant's day, not the reader's clock's.
-        shippedOn: order.shippedAt ? parseDay(tenantDayOf(order.shippedAt)) : (null as Date | null),
+        // Each day was stored as the tenant's midnight: the tenant's day, not the reader's clock's. A parcel with no day
+        // yet opens on today (`handsOverToday`).
+        shippedOn: order.order.shippedAt
+          ? parseDay(tenantDayOf(order.order.shippedAt))
+          : handsOverToday(order)
+            ? tenantToday()
+            : (null as Date | null),
         deliveredOn: order.deliveredAt
           ? parseDay(tenantDayOf(order.deliveredAt))
           : (null as Date | null),
@@ -509,12 +568,57 @@ export class OrderShipmentDialog {
     const held: ParcelDays = {
       carrier: order.carrier,
       trackingNumber: order.order.trackingNumber,
-      shippedOn: dayOf(order.shippedAt),
+      shippedOn: dayOf(order.order.shippedAt),
       deliveredOn: dayOf(order.deliveredAt),
       returnedOn: dayOf(order.returnedAt),
     };
     return (Object.keys(sent) as (keyof ParcelDays)[]).some((key) => sent[key] !== held[key]);
   });
+
+  /**
+   * The order holds a parcel to take out. Not one of ikas's: while the web shop says the parcel has left, its next turn
+   * would fill every field the panel emptied, so the way back is in ikas.
+   */
+  protected readonly canRemove = computed(() => {
+    const order = this.order();
+    const holdsParcel = [
+      order.carrier,
+      order.order.trackingNumber,
+      order.order.shippedAt,
+      order.deliveredAt,
+      order.returnedAt,
+    ].some(Boolean);
+    return holdsParcel && (order.isManual || !parcelHasLeft(order.order.channelStatus));
+  });
+
+  /**
+   * "Kargo bilgisini kaldır": the parcel saved with nothing in it, which the server reads as the order never shipped — it
+   * goes back to "Hazırlanıyor" with its parcel gone. Asked first: it takes every field, not one.
+   */
+  protected removeParcel(): void {
+    const id = this.order().order.id;
+    this.confirm.confirmRemove(
+      () =>
+        this.api.recordTrackedOrderShipment(id, {
+          orderId: id,
+          carrier: null,
+          trackingNumber: null,
+          shippedOn: null,
+          deliveredOn: null,
+          returnedOn: null,
+        }),
+      {
+        header: this.t('orderTracking.shipment.remove'),
+        message: this.t('orderTracking.shipment.removeMessage'),
+        acceptLabel: this.t('orderTracking.shipment.remove'),
+        successMessage: this.t('orderTracking.shipment.removed'),
+        onSuccess: () => {
+          this.visible.set(false);
+          this.saved.emit();
+        },
+      },
+    );
+  }
 
   protected readonly shipmentForm = form(
     this.draft,

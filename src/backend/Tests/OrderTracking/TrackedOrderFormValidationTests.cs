@@ -183,16 +183,45 @@ public class TrackedOrderShipmentValidationTests
 
     private static readonly DateOnly Shipped = new(2026, 10, 20);
 
-    /// <summary>Nothing has happened to a parcel tomorrow — the tenant's tomorrow, not UTC's.</summary>
+    /// <summary>
+    /// Nothing has happened to a parcel tomorrow — the tenant's tomorrow, not UTC's: the day it left, arrived or came back
+    /// is no later than today.
+    /// </summary>
     [Fact]
     public void ADayToCome_IsRefused()
     {
-        var result = Validator.TestValidate(
+        var leaving = Validator.TestValidate(
+            new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 30), null)
+        );
+        leaving.ShouldHaveValidationErrorFor(x => x.ShippedOn);
+
+        var arriving = Validator.TestValidate(
             new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 29), new(2026, 10, 30))
         );
-        result.ShouldNotHaveValidationErrorFor(x => x.ShippedOn);
-        result.ShouldHaveValidationErrorFor(x => x.DeliveredOn);
+        arriving.ShouldNotHaveValidationErrorFor(x => x.ShippedOn);
+        arriving.ShouldHaveValidationErrorFor(x => x.DeliveredOn);
+
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 29), null, new(2026, 10, 30)))
+            .ShouldHaveValidationErrorFor(x => x.ReturnedOn);
     }
+
+    /// <summary>
+    /// The day the parcel left has no lower bound: an order is often typed after its parcel went, so the day may be long
+    /// gone — and, against the order's own day, before it (<c>OrderDaysTests</c>, which reads the order).
+    /// </summary>
+    [Fact]
+    public void AShipDayLongGone_IsValid() =>
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 1, 5), null))
+            .ShouldNotHaveAnyValidationErrors();
+
+    /// <summary>"Kargo bilgisini kaldır" sends a parcel with nothing in it — nothing to refuse.</summary>
+    [Fact]
+    public void AnEmptyParcel_IsValid() =>
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, null, null, null, null))
+            .ShouldNotHaveAnyValidationErrors();
 
     /// <summary>A parcel delivered or back on a day nobody wrote down it left — the day stays empty, never wrong.</summary>
     [Fact]

@@ -32,6 +32,8 @@ public sealed record GetTrackedOrdersQuery
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
+    public DateOnly? ShippedFrom { get; init; }
+    public DateOnly? ShippedTo { get; init; }
     public CallFilter? Call { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }

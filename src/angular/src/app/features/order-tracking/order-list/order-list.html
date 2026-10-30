@@ -182,6 +182,43 @@
         [showClear]="true"
         fluid
       />
+      <!-- "Kargo tarihi": the days the parcel went — two boxes of their own, apart from the period above, which reads the
+           order's days. "3 gün önce" is one tap in the first; an order with no ship day is in neither. -->
+      <p-datepicker
+        #shipFrom
+        inputId="ot-ship-from"
+        [formField]="filterForm.shippedFrom"
+        [maxDate]="filterForm.shippedTo().value() ?? today"
+        [showIcon]="true"
+        [showClear]="true"
+        [showButtonBar]="true"
+        [selectOtherMonths]="true"
+        [placeholder]="t('orderTracking.list.shippedFrom')"
+        [ariaLabel]="t('orderTracking.list.shippedFrom')"
+        fluid
+      >
+        <ng-template #buttonbar>
+          <app-date-presets [picker]="shipFrom" [days]="[0, -1, -3, -7]" />
+        </ng-template>
+      </p-datepicker>
+      <p-datepicker
+        #shipTo
+        inputId="ot-ship-to"
+        [formField]="filterForm.shippedTo"
+        [minDate]="filterForm.shippedFrom().value()"
+        [maxDate]="today"
+        [showIcon]="true"
+        [showClear]="true"
+        [showButtonBar]="true"
+        [selectOtherMonths]="true"
+        [placeholder]="t('orderTracking.list.shippedTo')"
+        [ariaLabel]="t('orderTracking.list.shippedTo')"
+        fluid
+      >
+        <ng-template #buttonbar>
+          <app-date-presets [picker]="shipTo" [days]="[0, -1]" />
+        </ng-template>
+      </p-datepicker>
       <p-select
         [ngModel]="filterForm.productKindId().value()"
         (ngModelChange)="onKindChange($event)"
@@ -580,6 +617,15 @@
     }
   </ng-template>
 
+  <!-- The day the parcel went to the carrier, on both layouts: "Kargo: 30.10.2026". -->
+  <ng-template #shipDay let-order>
+    @if (order.shippedAt; as at) {
+      <span class="text-muted-color block text-sm whitespace-nowrap tabular-nums">
+        {{ t('orderTracking.list.shippedOn', { date: (at | date: 'dd.MM.yyyy') }) }}
+      </span>
+    }
+  </ng-template>
+
   <!-- The day to call the customer again, on both layouts: red once overdue, blue today, quiet while still ahead. The
        distance is the server's, counted on the tenant's day. -->
   <ng-template #callBack let-order let-compact="compact">
@@ -644,6 +690,7 @@
       <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
       <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
     </span>
+    <ng-container [ngTemplateOutlet]="shipDay" [ngTemplateOutletContext]="{ $implicit: order }" />
     <ng-container
       [ngTemplateOutlet]="orderNotes"
       [ngTemplateOutletContext]="{ $implicit: order }"
@@ -1026,6 +1073,10 @@
                     [ngTemplateOutletContext]="{ $implicit: order }"
                   />
                 </div>
+                <ng-container
+                  [ngTemplateOutlet]="shipDay"
+                  [ngTemplateOutletContext]="{ $implicit: order }"
+                />
                 @if (order.specialShipDate) {
                   <div class="text-accent-info text-sm">
                     {{

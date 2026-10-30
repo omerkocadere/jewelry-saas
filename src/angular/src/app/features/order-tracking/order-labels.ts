@@ -85,6 +85,15 @@ export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
 export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefined): boolean =>
   channelStatus === 'Shipped' || channelStatus === 'Delivered';
 
+/**
+ * The carriers the tenant ships with, offered in "Kargo bilgisi" — brand names, the same in every language. The box
+ * stays editable: ikas sends whatever carrier the web shop was set up with, and one that is not listed is typed as it is.
+ */
+export const CARRIERS = ['DHL eCommerce', 'Yurtiçi Kargo', 'PTT Kargo', 'Sürat Kargo'] as const;
+
+/** The carrier "Kargo bilgisi" opens with when the order holds none: the tenant ships by DHL. */
+export const DEFAULT_CARRIER = CARRIERS[0];
+
 /** Whether a column is one a product's own variants offer a choice in — not the personalization, not "no column". */
 export const isChoiceField = (field: LineField): field is ChoiceField =>
   (CHOICE_FIELDS as readonly LineField[]).includes(field);

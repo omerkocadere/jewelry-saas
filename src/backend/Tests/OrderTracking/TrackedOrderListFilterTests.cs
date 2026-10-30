@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
@@ -255,6 +256,58 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Equal(TrackedOrderEventKind.Created, rows[1].LastActivity.Kind);
         Assert.Equal(Now, rows[1].LastActivity.At);
         Assert.Equal(Now.AddDays(5), rows[1].Created);
+    }
+
+    /// <summary>
+    /// "Kargo tarihi" is a filter of its own — "3 gün önce kargoya verdiklerim" — apart from the period, which reads the
+    /// order's days: either end may be left open, an order with no shipping day is in none of it, and the Excel takes the
+    /// same filter. The row carries the day itself.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheShippingDay_IsAFilterOfItsOwn()
+    {
+        var tenant = await TenantAsync();
+        var threeDaysAgo = new DateOnly(2026, 10, 18);
+        await using (var db = fixture.CreateContext(tenant.User))
+        {
+            var emel = await db.TrackedOrders.SingleAsync(o => o.Number == 1);
+            var parcel = new OrderShipment("DHL eCommerce", "123", null, threeDaysAgo.AtTenantMidnight(), null);
+            Assert.True(emel.RecordShipment(parcel, Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        // The one day itself, both its ends — the day is the tenant's midnight, so the range takes it whole.
+        Assert.Equal(
+            "1",
+            await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo, ShippedTo = threeDaysAgo })
+        );
+        // From a day on, up to a day, and neither: an order with no shipping day is in none of them.
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo }));
+        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedTo = threeDaysAgo.AddDays(1) }));
+        Assert.Equal(
+            "",
+            await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo.AddDays(1) })
+        );
+        Assert.Equal("", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedTo = threeDaysAgo.AddDays(-1) }));
+        // It does not touch the order day: the same two orders, both placed on the 21st, are still found by it.
+        var today = new DateOnly(2026, 10, 21);
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = today, To = today }));
+        Assert.Equal(
+            "1",
+            await NumbersAsync(
+                tenant,
+                new GetTrackedOrdersQuery
+                {
+                    From = today,
+                    To = today,
+                    ShippedFrom = threeDaysAgo,
+                }
+            )
+        );
+
+        var rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
+        Assert.Equal(threeDaysAgo.AtTenantMidnight(), rows.Single(o => o.Number == 1).ShippedAt);
+        Assert.Null(rows.Single(o => o.Number == 2).ShippedAt);
     }
 
     /// <summary>

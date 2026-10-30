@@ -371,6 +371,19 @@
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
+                <!-- The day the parcel went to the carrier, with the tracking number it belongs to. -->
+                @if (o.shippedAt) {
+                  <span class="text-muted-color block"
+                    >{{ t('orderTracking.field.shippedOn') }}:
+                    {{ o.shippedAt | date: 'dd.MM.yyyy' }}</span
+                  >
+                }
+                @if (d.deliveredAt) {
+                  <span class="text-muted-color block"
+                    >{{ t('orderTracking.field.deliveredOn') }}:
+                    {{ d.deliveredAt | date: 'dd.MM.yyyy' }}</span
+                  >
+                }
                 @if (d.returnedAt) {
                   <span class="text-accent-warn block"
                     >{{ t('orderTracking.field.returnedOn') }}:

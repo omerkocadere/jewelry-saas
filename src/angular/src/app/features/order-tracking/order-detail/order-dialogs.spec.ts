@@ -3,17 +3,17 @@ import type { FieldTree } from '@angular/forms/signals';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { ToastHelper } from '@core/ui';
-import { formatDay } from '@shared/utils/date-range';
-import { describe, expect, it } from 'vitest';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { formatDay, tenantDayOf } from '@shared/utils/date-range';
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import { OrderShipmentDialog } from './order-dialogs';
 
 const detail = (): TrackedOrderDetailDto =>
   ({
     // 00:30 tenant time on the 29th — still the 28th in UTC.
-    order: { id: 7, trackingNumber: null, orderedAt: '2026-10-28T21:30:00Z' },
+    order: { id: 7, trackingNumber: null, orderedAt: '2026-10-28T21:30:00Z', shippedAt: null },
     carrier: null,
-    shippedAt: null,
     deliveredAt: null,
     returnedAt: null,
   }) as unknown as TrackedOrderDetailDto;
@@ -23,18 +23,23 @@ interface ShipmentSeams {
   shipmentForm: FieldTree<{
     carrier: string;
     trackingNumber: string;
+    shippedOn: Date | null;
     deliveredOn: Date | null;
     returnedOn: Date | null;
   }>;
 }
 
-function open(order: TrackedOrderDetailDto) {
+function open(
+  order: TrackedOrderDetailDto,
+  seams: { api?: object; confirm?: object } = {},
+) {
   TestBed.configureTestingModule({
     imports: [OrderShipmentDialog],
     providers: [
       provideTranslocoTesting(),
-      { provide: OrderTrackingService, useValue: {} },
+      { provide: OrderTrackingService, useValue: seams.api ?? {} },
       { provide: ToastHelper, useValue: {} },
+      { provide: ConfirmDialogHelper, useValue: seams.confirm ?? {} },
     ],
   }).overrideComponent(OrderShipmentDialog, { set: { template: '', imports: [] } });
   const fixture = TestBed.createComponent(OrderShipmentDialog);
@@ -57,9 +62,9 @@ describe('OrderShipmentDialog', () => {
     expect(form.returnedOn().disabled()).toBe(true);
   });
 
-  // #1490: a return typed eight days before its order. Nothing happens to a parcel before the tenant's order day; a
-  // delivery or a return comes no earlier than the day it left, or — none written — that order day.
-  it('offers no day before the order, and none before the parcel left', () => {
+  // #1490: a return typed eight days before its order. A delivery or a return comes no earlier than the day the parcel
+  // left, or — none written — the tenant's order day. The day it leaves is free: before the order was typed, or tomorrow.
+  it('offers no delivery or return before the parcel left', () => {
     const { fixture, form } = open(detail());
     const seams = fixture.componentInstance as unknown as {
       orderDay(): Date;
@@ -92,6 +97,7 @@ describe('OrderShipmentDialog', () => {
         provideTranslocoTesting(),
         { provide: OrderTrackingService, useValue: {} },
         { provide: ToastHelper, useValue: {} },
+        { provide: ConfirmDialogHelper, useValue: {} },
       ],
     }).overrideComponent(OrderShipmentDialog, { set: { template: '', imports: [] } });
 
@@ -131,10 +137,29 @@ describe('OrderShipmentDialog', () => {
   });
 
   // The tenant ships its own orders by DHL: a typed order with no carrier opens with it, ready to save.
-  it('fills the carrier in only on a WhatsApp order', () => {
-    const { form } = open({ ...detail(), isManual: true } as unknown as TrackedOrderDetailDto);
+  // A web order opens on DHL too while its parcel is still to hand over; the carrier ikas gave it stays, and an order
+  // delivered or returned with no parcel behind it (ikas's word) opens as it is.
+  it('opens an order holding no carrier on DHL, and keeps the carrier one holds', () => {
+    const carrierOf = (order: TrackedOrderDetailDto) => {
+      TestBed.resetTestingModule();
+      return open(order).form.carrier().value();
+    };
+    const web = (status: string, carrier: string | null = null) =>
+      ({
+        ...detail(),
+        isManual: false,
+        carrier,
+        order: { ...detail().order, status },
+      }) as unknown as TrackedOrderDetailDto;
 
-    expect(form.carrier().value()).toBe('DHL eCommerce');
+    expect(carrierOf({ ...detail(), isManual: true } as unknown as TrackedOrderDetailDto)).toBe(
+      'DHL eCommerce',
+    );
+    expect(carrierOf(web('Open'))).toBe('DHL eCommerce');
+    expect(carrierOf(web('Shipped'))).toBe('DHL eCommerce');
+    expect(carrierOf(web('Open', 'Aras Kargo'))).toBe('Aras Kargo');
+    expect(carrierOf(web('Delivered'))).toBe('');
+    expect(carrierOf(web('Returned'))).toBe('');
   });
 
   it('says nothing of the mark on a WhatsApp order, nor on a web order already marked', () => {
@@ -153,5 +178,98 @@ describe('OrderShipmentDialog', () => {
         (fixture.componentInstance as unknown as { warnsOfMark(): boolean }).warnsOfMark(),
       ).toBe(false);
     }
+  });
+
+  // The day "Kargo bilgisi" is opened on is the day the parcel goes, unless the tenant says otherwise — and the tenant's
+  // own day, not the reader's clock's.
+  it('opens a parcel with no day on today, and any other as it is', () => {
+    const today = tenantDayOf(new Date().toISOString());
+    const parcel = (
+      status: string,
+      days: { shippedAt?: string; deliveredAt?: string } = {},
+    ): TrackedOrderDetailDto =>
+      ({
+        ...detail(),
+        deliveredAt: days.deliveredAt ?? null,
+        order: { ...detail().order, status, shippedAt: days.shippedAt ?? null },
+      }) as unknown as TrackedOrderDetailDto;
+    const opensOn = (order: TrackedOrderDetailDto) => {
+      TestBed.resetTestingModule();
+      return formatDay(open(order).form.shippedOn().value()) ?? null;
+    };
+
+    expect(opensOn(parcel('Open'))).toBe(today);
+    expect(opensOn(parcel('Shipped'))).toBe(today);
+    // Delivered or returned with no day behind it (ikas's word) is no parcel to hand over.
+    expect(opensOn(parcel('Delivered'))).toBeNull();
+    expect(opensOn(parcel('Returned'))).toBeNull();
+    // A parcel that has a day opens on it, whichever day it was — even one before the order was typed (the 29th).
+    expect(opensOn(parcel('Shipped', { shippedAt: '2026-10-20T00:00:00+03:00' }))).toBe(
+      '2026-10-20',
+    );
+    // A delivery written with no shipped day is not given one: it would be after the delivery.
+    expect(opensOn(parcel('Delivered', { deliveredAt: '2026-10-22T00:00:00+03:00' }))).toBeNull();
+  });
+
+  // "Kargo bilgisini kaldır" is offered where there is a parcel to take out — and, on a web order, one that is not ikas's.
+  it('offers to remove a parcel the order holds, never one ikas holds', () => {
+    const canRemove = (order: object) => {
+      TestBed.resetTestingModule();
+      const { fixture } = open(order as TrackedOrderDetailDto);
+      return (fixture.componentInstance as unknown as { canRemove(): boolean }).canRemove();
+    };
+    const typed = { ...detail(), isManual: true };
+
+    expect(canRemove(typed)).toBe(false);
+    expect(canRemove({ ...typed, order: { ...typed.order, trackingNumber: '123' } })).toBe(true);
+    expect(canRemove({ ...typed, carrier: 'DHL' })).toBe(true);
+    expect(canRemove({ ...typed, order: { ...typed.order, shippedAt: '2026-10-30T00:00:00+03:00' } })).toBe(true);
+
+    const web = { ...detail(), isManual: false, order: { ...detail().order, trackingNumber: '123' } };
+    expect(canRemove({ ...web, order: { ...web.order, channelStatus: 'Open' } })).toBe(true);
+    expect(canRemove({ ...web, order: { ...web.order, channelStatus: 'Shipped' } })).toBe(false);
+    expect(canRemove({ ...web, order: { ...web.order, channelStatus: 'Delivered' } })).toBe(false);
+  });
+
+  // The way out of a parcel typed by mistake: the same save with nothing in it, asked first, and the drawer behind reads
+  // the order again.
+  it('removes the parcel by saving it empty, after the tenant says yes', () => {
+    const record = vi.fn(() => of(null));
+    const confirmRemove = vi.fn();
+    const { fixture } = open(
+      {
+        ...detail(),
+        isManual: true,
+        carrier: 'DHL',
+        order: { ...detail().order, trackingNumber: '123' },
+      } as unknown as TrackedOrderDetailDto,
+      { api: { recordTrackedOrderShipment: record }, confirm: { confirmRemove } },
+    );
+    const seams = fixture.componentInstance as unknown as { removeParcel(): void };
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+
+    seams.removeParcel();
+    // Nothing is sent before the answer.
+    expect(record).not.toHaveBeenCalled();
+    expect(confirmRemove).toHaveBeenCalledTimes(1);
+
+    const [operation, options] = confirmRemove.mock.calls[0] as [
+      () => { subscribe(): void },
+      { onSuccess(): void },
+    ];
+    operation().subscribe();
+    expect(record).toHaveBeenCalledWith(7, {
+      orderId: 7,
+      carrier: null,
+      trackingNumber: null,
+      shippedOn: null,
+      deliveredOn: null,
+      returnedOn: null,
+    });
+
+    options.onSuccess();
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.visible()).toBe(false);
   });
 });

@@ -25,22 +25,36 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .MaximumLength(TrackedOrder.TrackingNumberMaxLength)
             .WithName(localizer["PropertyName.TrackingNumber"]);
 
-        // Each day becomes the tenant's midnight, which the calendar's edges cannot hold. Whatever happened to the
-        // parcel happened between the day the order was placed and today; a day may stay empty — a parcel delivered on
-        // a day nobody wrote down it left — but never out of that order.
-        void ADayOfTheParcel(Expression<Func<RecordTrackedOrderShipmentCommand, DateOnly?>> day, string name) =>
+        // Each day becomes the tenant's midnight, which the calendar's edges cannot hold. Whatever happened to the parcel
+        // has happened, so no day is after today. The day it left is the one day with no lower bound: an order is often
+        // typed after its parcel went, so it may be before the order's day. What follows the leaving — delivery, return —
+        // runs from the day it left; with none written, the order's day stands in for it, so a day may stay empty but
+        // never run out of that order.
+        void ADayOfTheParcel(
+            Expression<Func<RecordTrackedOrderShipmentCommand, DateOnly?>> day,
+            string name,
+            bool followsTheLeaving
+        ) =>
             RuleFor(day)
                 .Cascade(CascadeMode.Stop)
                 .InsideTheCalendar(localizer)
                 .Must(on => !(on > timeProvider.GetTenantToday()))
                 .WithMessage(localizer["Validation.OrderTracking.Day.InFuture"])
-                .Must((_, on, validation) => !(OrderDayOf(validation) is { } placed && on < placed))
+                .Must(
+                    (command, on, validation) =>
+                        !(
+                            followsTheLeaving
+                            && command.ShippedOn is null
+                            && OrderDayOf(validation) is { } placed
+                            && on < placed
+                        )
+                )
                 .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
                 .WithName(localizer[name]);
 
-        ADayOfTheParcel(x => x.ShippedOn, "PropertyName.ShippedOn");
-        ADayOfTheParcel(x => x.DeliveredOn, "PropertyName.DeliveredOn");
-        ADayOfTheParcel(x => x.ReturnedOn, "PropertyName.ReturnedOn");
+        ADayOfTheParcel(x => x.ShippedOn, "PropertyName.ShippedOn", followsTheLeaving: false);
+        ADayOfTheParcel(x => x.DeliveredOn, "PropertyName.DeliveredOn", followsTheLeaving: true);
+        ADayOfTheParcel(x => x.ReturnedOn, "PropertyName.ReturnedOn", followsTheLeaving: true);
 
         // A parcel arrives after it leaves.
         RuleFor(x => x.DeliveredOn)

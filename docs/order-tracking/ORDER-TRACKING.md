@@ -145,13 +145,24 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **A web order's amount is one typed figure** (`UpdateTrackedOrderCommand.Total`), stored as given: the web shop's
   discount is already in it, and the pieces' prices are neither shown nor summed. A WhatsApp order's total stays its
   pieces and shipping. The customer's own note stays read-only. A web order has no customer record, so editing it
-  links, renames and recounts nothing; its "N. sipariş" stays ikas's. The "Kargo bilgisi" dialog does not prefill
-  the carrier on a web order: the carrier is ikas's, and a prefill would mark the order on a plain save.
+  links, renames and recounts nothing; its "N. sipariş" stays ikas's. The "Kargo bilgisi" dialog opens on DHL when
+  the order holds no carrier — a web order too, while its parcel is still to hand over (`handsOverToday`) — and keeps the
+  carrier ikas gave it. It does not prefill a web order delivered or returned with no parcel behind it: a prefill would
+  mark the order on a plain save. Where it does prefill, the dialog says the save marks the order before it is saved.
 - **An order's days stay in order when the tenant types them** (the validators, against the tenant's day of `OrderedAt`):
-  a parcel's ship, delivery and return days fall between the order day and today, delivery and return no earlier
-  than the ship day when one is written (an empty ship day is allowed), an edit never moves the order day past the
-  parcel's first day, and "Özel kargo tarihi" is never before the order day. ikas's days are taken as they come: the
-  sync refuses nothing.
+  a parcel's delivery and return days fall between the ship day — none written: the order day — and today, an edit
+  never moves the order day past the parcel's first day, and "Özel kargo tarihi" is never before the order day. **The
+  ship day has no lower bound**: an order is often typed after its parcel went, so it may be before the order's own day
+  (neither the dialog's picker nor the validator holds it to the order). Like every parcel day it is never after today:
+  no future ship day is entered. ikas's days are taken as they come: the sync refuses nothing.
+- **"Kargo bilgisi" opens on today and DHL, offers the tenant's carriers, and can be taken out whole.** A parcel with no
+  day yet, on an order still open or shipped, opens with the tenant's today as its ship day (`handsOverToday` — one
+  delivered or returned with no day, ikas's word, opens as it is). "Kargo firması" is an editable dropdown of `CARRIERS`
+  (DHL eCommerce, Yurtiçi Kargo, PTT Kargo, Sürat Kargo), on `DEFAULT_CARRIER` (DHL) unless the order holds one: one
+  not listed — ikas's own — is typed as it is. "Kargo
+  bilgisini kaldır" (asked first) saves the parcel empty through the same `RecordTrackedOrderShipmentCommand`: every
+  field goes, and the status goes back to "Hazırlanıyor" unless ikas says more. It is not offered on a web order whose
+  ikas status is Shipped or Delivered — the next sync would fill every emptied field again, so the way back is in ikas.
 - **ikas's ship day is its package's creation, which is often the delivery.** `ShippedAt` on a web order is
   `orderPackages[].createdAt` (`IkasShopDocuments`). On KuyumSmartTest 501 of 520 delivered web orders (2026-10-29)
   have it within milliseconds of `deliveredAt`, so a web order's "kargoya kadar" in the reports counts the carrier's
@@ -263,6 +274,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   waited, the ship-after day and the notes.
 - **"Son işlem" is the latest timeline step** (`TrackedOrder.LastActivityAt`, written by `Record`), never
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
+- **The ship day is on every row and a filter of its own.** The list item carries `ShippedAt`: the parcel's cell and
+  the phone's head show "Kargo: 30.10.2026", the drawer shows it with the tracking number, and the Excel has a "Kargo
+  tarihi" column. "Kargo tarihi: başlangıç / bitiş" are two boxes in the filter panel (`ShippedFrom` / `ShippedTo`, the
+  tenant's days, the list and its Excel alike), apart from the period — which reads the order's days, never the ship
+  day, so "3 gün önce kargoya verdiklerim" has no order day in it. Either end may stay empty; an order with no ship
+  day is in none of it. The first box offers "Bugün / Dün / 3 gün önce / 1 hafta önce" in one tap.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, "Oluşturulma" or
   "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —

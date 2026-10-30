@@ -470,7 +470,7 @@ export class OrderEntry {
    */
   protected readonly latestOrderedAt = computed(() => {
     const order = this.edited();
-    const parcelDays = [order?.shippedAt, order?.deliveredAt, order?.returnedAt]
+    const parcelDays = [order?.order.shippedAt, order?.deliveredAt, order?.returnedAt]
       .filter((at): at is string => !!at)
       .map(tenantDayOf)
       .sort();

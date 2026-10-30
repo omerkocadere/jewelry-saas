@@ -62,7 +62,6 @@ internal sealed class GetTrackedOrderQueryHandler(
             order.CustomerNote,
             order.ShippingFee,
             order.Carrier,
-            order.ShippedAt,
             order.DeliveredAt,
             order.ReturnedAt,
             order.CancelledAt,

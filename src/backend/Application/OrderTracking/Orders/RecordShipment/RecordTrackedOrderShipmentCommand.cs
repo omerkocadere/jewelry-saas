@@ -5,7 +5,8 @@ namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 /// <summary>
 /// "Kargo bilgisi": an order's parcel as the tenant handed it to the carrier — the carrier, the tracking number, the days it
 /// left and arrived, or came back. On a web order a change marks it "Güncellendi"; ikas then fills only the parcel fields
-/// left empty.
+/// left empty. The day it leaves is any day up to today, even one before the order was typed; a parcel saved with nothing
+/// in it is "Kargo bilgisini kaldır" — the order goes back to where it stood before its parcel.
 /// </summary>
 public sealed record RecordTrackedOrderShipmentCommand(
     int OrderId,

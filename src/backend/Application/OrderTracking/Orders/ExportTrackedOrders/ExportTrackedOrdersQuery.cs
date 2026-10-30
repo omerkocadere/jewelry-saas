@@ -15,6 +15,8 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
+    public DateOnly? ShippedFrom { get; init; }
+    public DateOnly? ShippedTo { get; init; }
     public CallFilter? Call { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
@@ -132,6 +134,10 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("CancelReason"), r => r.Order.CancelReason),
             (Label("CancelNote"), r => r.Order.CancelNote),
             (Label("TrackingNumber"), r => r.Order.TrackingNumber),
+            (
+                Label("ShippedAt"),
+                r => r.Order.ShippedAt?.TenantDay().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+            ),
             (Label("UnitPrice"), r => r.Line.UnitPrice),
             (Label("Total"), r => r.Order.Total),
             (

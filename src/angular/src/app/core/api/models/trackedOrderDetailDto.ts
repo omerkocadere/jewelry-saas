@@ -20,8 +20,6 @@ export interface TrackedOrderDetailDto {
   /** @nullable */
   carrier: string | null;
   /** @nullable */
-  shippedAt: string | null;
-  /** @nullable */
   deliveredAt: string | null;
   /** @nullable */
   returnedAt: string | null;

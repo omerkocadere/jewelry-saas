@@ -65,7 +65,7 @@ import {
 import { datePresetOptions, presetWindow } from '@shared/utils/date-presets';
 import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
-import { format } from 'date-fns';
+import { format, startOfToday } from 'date-fns';
 import { auditTime, lastValueFrom, merge } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -83,6 +83,7 @@ import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { CallBackDay } from '../call-back-day';
+import { DatePresets } from '../date-presets';
 import { OrderCountChip } from './order-count-chip';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { filterOptions, listedOptions } from '../note-choices';
@@ -146,6 +147,12 @@ interface Filters {
    * order day, so the badge counts only another day actually chosen.
    */
   dateOf: Exclude<OrderDate, 'Ordered'> | null;
+  /**
+   * "Kargo tarihi": the days the parcel went, from and to — a filter of its own, apart from the period, which reads the
+   * order's days. Either end may stay empty; an order with no ship day is in none of it.
+   */
+  shippedFrom: Date | null;
+  shippedTo: Date | null;
   channel: OrderChannel | null;
   /** How the order came to be — a new sale, a resend after a return, a repair — not the product's kind (`productKindId`). */
   orderKind: OrderKind | null;
@@ -231,6 +238,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     CurrencyPipe,
     DatePicker,
     DatePipe,
+    DatePresets,
     DuplicateIcon,
     EmptyState,
     Explain,
@@ -268,6 +276,8 @@ const ARRIVAL_REFRESH_MS = 1_000;
 export class OrderList {
   /** The end of what the page draws: the desk table is fitted to the screen up to here ({@link ViewportFit}). */
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** A parcel has not gone after today, so the shipping day's boxes stop here. */
+  protected readonly today = startOfToday();
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -446,6 +456,8 @@ export class OrderList {
       from: null,
       to: null,
       dateOf: null,
+      shippedFrom: null,
+      shippedTo: null,
       channel: null,
       orderKind: null,
       productKindId: null,
@@ -732,6 +744,8 @@ export class OrderList {
       Statuses: f.status ? [f.status] : undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
       DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
+      ShippedFrom: formatDay(f.shippedFrom),
+      ShippedTo: formatDay(f.shippedTo),
       SearchTerm: f.search,
       SearchIn: this.searchedIn(f.search),
       Channel: f.channel ?? undefined,
@@ -981,6 +995,8 @@ export class OrderList {
           period && PERIODS.includes(period) && (dateOf === 'Added' || dateOf === 'LastActivity')
             ? dateOf
             : null,
+        shippedFrom: day('shipFrom'),
+        shippedTo: day('shipTo'),
         channel: (query.get('channel') as OrderChannel | null) ?? null,
         orderKind: (query.get('orderKind') as OrderKind | null) ?? null,
         productKindId: id('kind'),
@@ -1020,6 +1036,8 @@ export class OrderList {
       from: f.period === 'custom' ? (formatDay(f.from) ?? null) : null,
       to: f.period === 'custom' ? (formatDay(f.to) ?? null) : null,
       dateOf: f.period ? (f.dateOf ?? null) : null,
+      shipFrom: formatDay(f.shippedFrom) ?? null,
+      shipTo: formatDay(f.shippedTo) ?? null,
       channel: f.channel ?? null,
       orderKind: f.orderKind ?? null,
       kind: f.productKindId ?? null,

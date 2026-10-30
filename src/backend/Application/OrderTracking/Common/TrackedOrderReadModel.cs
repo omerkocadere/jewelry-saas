@@ -165,6 +165,7 @@ internal sealed class TrackedOrderReadModel
             order.GiftNote,
             order.TrackingNumber,
             order.TrackingLink,
+            order.ShippedAt,
             DelayDays(order, _today),
             [
                 .. order

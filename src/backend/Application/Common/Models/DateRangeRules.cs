@@ -46,15 +46,19 @@ internal static class DateRangeRules
             .WithMessage(OutOfRange(localizer));
 
     /// <summary>A period of days: both ends inside the calendar, and the last never before the first.</summary>
+    /// <param name="fromName">The key naming the first end in a message; a query with a second period names its own.</param>
+    /// <param name="toName">The key naming the last end in a message.</param>
     public static void ApplyDateRangeRules<T>(
         this AbstractValidator<T> validator,
         Expression<Func<T, DateOnly?>> from,
         Expression<Func<T, DateOnly?>> to,
-        ILocalizer localizer
+        ILocalizer localizer,
+        string fromName = "PropertyName.From",
+        string toName = "PropertyName.To"
     )
     {
-        validator.RuleFor(from).InsideTheCalendar(localizer).WithName(localizer["PropertyName.From"]);
-        validator.RuleFor(to).InsideTheCalendar(localizer).WithName(localizer["PropertyName.To"]);
+        validator.RuleFor(from).InsideTheCalendar(localizer).WithName(localizer[fromName]);
+        validator.RuleFor(to).InsideTheCalendar(localizer).WithName(localizer[toName]);
 
         var fromOf = from.Compile();
         var toOf = to.Compile();
@@ -65,7 +69,7 @@ internal static class DateRangeRules
             .RuleFor(to)
             .GreaterThanOrEqualTo(from)
             .When(x => fromOf(x).HasValue && toOf(x).HasValue)
-            .WithName(localizer["PropertyName.To"]);
+            .WithName(localizer[toName]);
     }
 
     /// <summary>The same, for a period a client sends as the midnights of the days it picked.</summary>

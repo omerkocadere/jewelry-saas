@@ -33,6 +33,7 @@ public sealed record TrackedOrderLineDto(
 );
 
 /// <summary>An order as the list shows it.</summary>
+/// <param name="ShippedAt">The day the parcel went to the carrier, as the tenant's midnight; null while none is said. Never after today, and — typed after the parcel went — may be before the order's own day.</param>
 /// <param name="DelayDays">Tenant days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
 /// <param name="CallBackOn">The day to call the customer again — the order's one plan, null with none. "Aranacaklar" lists the order for it, the row shows it.</param>
 /// <param name="CallBackInDays">Days from today to <paramref name="CallBackOn"/>: 0 is today, negative is overdue, null with no plan. Counted on the tenant's day, so the screen never guesses it from the browser's clock.</param>
@@ -69,6 +70,7 @@ public sealed record TrackedOrderListItemDto(
     string? GiftNote,
     string? TrackingNumber,
     string? TrackingLink,
+    DateTimeOffset? ShippedAt,
     int? DelayDays,
     IReadOnlyList<TrackedOrderLineDto> Lines,
     DateOnly? CallBackOn,
@@ -134,7 +136,6 @@ public sealed record TrackedOrderDetailDto(
     string? CustomerNote,
     decimal ShippingFee,
     string? Carrier,
-    DateTimeOffset? ShippedAt,
     DateTimeOffset? DeliveredAt,
     DateTimeOffset? ReturnedAt,
     DateTimeOffset? CancelledAt,

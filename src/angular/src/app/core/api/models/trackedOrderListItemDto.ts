@@ -45,6 +45,8 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   trackingLink: string | null;
   /** @nullable */
+  shippedAt: string | null;
+  /** @nullable */
   delayDays: number | null;
   lines: TrackedOrderLineDto[];
   /** @nullable */
