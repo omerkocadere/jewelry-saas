@@ -9,6 +9,7 @@ import type {
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderCallBackAlerts } from '@core/services/order-call-back-alerts';
 import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
@@ -59,6 +60,10 @@ function render({
       { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
       {
         provide: OrderDuplicateAlerts,
+        useValue: { count: signal(0), refresh: () => undefined },
+      },
+      {
+        provide: OrderCallBackAlerts,
         useValue: { count: signal(0), refresh: () => undefined },
       },
       { provide: ToastHelper, useValue: {} },
@@ -232,6 +237,15 @@ describe('OrderList — the chain, size and figure lists', () => {
     ]);
   });
 
+  // The call-back filter lives in the address as "callback=any" or "callback=due" — and anything else is no filter.
+  it.each([
+    ['any', 'Any'],
+    ['due', 'Due'],
+    ['1', null],
+  ])('reads callback=%s from the address as the call-back filter %s', (value, filter) => {
+    expect(render({ query: { callback: value } }).draft()).toMatchObject({ callBack: filter });
+  });
+
   // Turkish letters keep their case pairs, and a mark is a letter: "ınce" is no "İNCE", and "Göz" no "GOZ". A value the
   // list does not hold stays as typed, and its box still shows it.
   it('keep a value the list does not hold as it was typed', () => {
@@ -266,7 +280,10 @@ const sold = {
 } as unknown as TrackedOrderListItemDto;
 
 /** The list on a phone, drawn from its real template with one order that may be a duplicate. */
-async function renderOnPhone(alerts = { count: signal(0), refresh: vi.fn() }) {
+async function renderOnPhone(
+  alerts = { count: signal(0), refresh: vi.fn() },
+  callBacks = { count: signal(0), refresh: vi.fn() },
+) {
   const page = {
     items: [sold],
     pageNumber: 1,
@@ -294,6 +311,7 @@ async function renderOnPhone(alerts = { count: signal(0), refresh: vi.fn() }) {
         useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY, soundOn: signal(false) },
       },
       { provide: OrderDuplicateAlerts, useValue: alerts },
+      { provide: OrderCallBackAlerts, useValue: callBacks },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
       { provide: NavigationStore, useValue: { isMobile: signal(true) } },
@@ -360,6 +378,58 @@ describe('OrderList — the duplicates line, drawn', () => {
     (list as unknown as { reloadOrders(): void }).reloadOrders();
 
     expect(alerts.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OrderList — the call-backs line, drawn', () => {
+  beforeAll(() => {
+    Object.defineProperty(document.defaultView, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+  });
+
+  const line = () => document.querySelector<HTMLButtonElement>('[data-testid="call-backs-line"]');
+
+  // The calls to make now, said over the list like the possible duplicates; pressed, it shows only them and stays — as
+  // the way to let go of them — and pressed again lets them go.
+  it('is drawn with the count; pressed it shows the due ones, and pressed again lets them go', async () => {
+    const callBacks = { count: signal(3), refresh: vi.fn() };
+    const { list, settle } = await renderOnPhone(undefined, callBacks);
+
+    expect(line()?.textContent).toContain('orderTracking.list.callBackChip');
+    expect(line()?.querySelector('.pi-times')).toBeNull();
+
+    line()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ callBack: 'Due', duplicatesOnly: null });
+    expect(line()?.querySelector('.pi-times')).not.toBeNull();
+
+    line()!.click();
+    await settle();
+    expect(list.draft()).toMatchObject({ callBack: null });
+    expect(line()?.querySelector('.pi-times')).toBeNull();
+  });
+
+  it('is not drawn when no call is due', async () => {
+    await renderOnPhone();
+
+    expect(line()).toBeNull();
+  });
+
+  // A list that changed an order asks the count again with it: a call that closes the day takes the order off at once.
+  it('counts again whenever the list asks again after a change', async () => {
+    const callBacks = { count: signal(0), refresh: vi.fn() };
+    const { list } = await renderOnPhone(undefined, callBacks);
+
+    (list as unknown as { reloadOrders(): void }).reloadOrders();
+
+    expect(callBacks.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

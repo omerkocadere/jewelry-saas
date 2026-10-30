@@ -3037,9 +3037,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateOnly?>("CallBackOn")
-                        .HasColumnType("date");
-
                     b.Property<DateTimeOffset>("CalledAt")
                         .HasColumnType("datetimeoffset");
 

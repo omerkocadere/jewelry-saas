@@ -15,7 +15,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public bool? WithCallBack { get; init; }
+    public CallBackFilter? CallBack { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -62,11 +62,15 @@ internal sealed class ExportTrackedOrdersQueryHandler(
                     cancellationToken
                 )
                 : null;
-        var orders = await context
+        var found = context
             .TrackedOrders.AsNoTracking()
-            .Filter(request, context, duplicateIds)
-            .OrderByDescending(o => o.OrderedAt)
-            .ThenByDescending(o => o.Id)
+            .Filter(request, context, timeProvider.GetShopToday(), duplicateIds);
+        // The sheet runs the way the list does by default: newest first, and with "Aranacaklar" on, the soonest
+        // call-back first (GetTrackedOrdersQueryHandler).
+        var sorted = request.CallBack is not null
+            ? found.OrderBy(o => o.CallBackOn).ThenBy(o => o.Id)
+            : found.OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id);
+        var orders = await sorted
             .Take(ExportLimit)
             .Include(o => o.Lines)
             .AsSplitQuery()

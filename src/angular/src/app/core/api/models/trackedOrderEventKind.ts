@@ -22,4 +22,6 @@ export const TrackedOrderEventKind = {
   OrderUnmarkedUpdated: 'OrderUnmarkedUpdated',
   DuplicateDismissed: 'DuplicateDismissed',
   DuplicateRestored: 'DuplicateRestored',
+  CallBackCancelled: 'CallBackCancelled',
+  CallBackSet: 'CallBackSet',
 } as const;

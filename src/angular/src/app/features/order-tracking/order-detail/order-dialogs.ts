@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -9,11 +10,11 @@ import {
   untracked,
 } from '@angular/core';
 import { disabled, form, maxLength } from '@angular/forms/signals';
-import type { TrackedOrderDetailDto } from '@core/api/models';
+import type { CallBackChoice, TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { formatDay, parseDay, shopDayOf } from '@shared/utils/date-range';
 import { startOfToday } from 'date-fns';
@@ -21,6 +22,7 @@ import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
+import { RadioButton } from 'primeng/radiobutton';
 import { Textarea } from 'primeng/textarea';
 import { DatePresets } from '../date-presets';
 
@@ -37,10 +39,18 @@ interface ParcelDays {
 
 const dayOf = (at: string | null): string | null => (at ? shopDayOf(at) : null);
 
-/** The shop called the customer: what was said, and when to call again. */
+/** What the call window sends for each of its choices. */
+const CHOICE = { done: 'Done', keep: 'Keep', set: 'Set' } as const satisfies Record<string, CallBackChoice>;
+type After = keyof typeof CHOICE;
+
+/**
+ * The shop called the customer: what was said, and what becomes of the order's call-back. With none set the choices are
+ * "Aradım, iş bitti" and "Tekrar ara"; with one, "Aynı kalsın" joins them and is pre-selected — a call that only adds a
+ * note never types the day again, and never closes a call-back by forgetting to say so.
+ */
 @Component({
   selector: 'app-order-call-dialog',
-  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM, Textarea],
+  imports: [AppDialog, DatePicker, DatePipe, DatePresets, FloatLabel, RadioButton, SIGNAL_FORM, Textarea],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -66,24 +76,60 @@ const dayOf = (at: string | null): string | null => (at ? shopDayOf(at) : null);
           </p-floatlabel>
           <app-field-error [field]="callForm.note" [label]="t('orderTracking.call.note')" />
         </div>
-        <p-floatlabel variant="on">
-          <!-- A call back is a day to come: never one already gone. -->
-          <p-datepicker
-            #callBack
-            inputId="ot-call-back"
-            [formField]="callForm.callBackOn"
-            [minDate]="today"
-            [showIcon]="true"
-            [showClear]="true"
-            [showButtonBar]="true"
-            fluid
-          >
-            <ng-template #buttonbar>
-              <app-date-presets [picker]="callBack" [days]="[0, 1, 3, 7]" />
-            </ng-template>
-          </p-datepicker>
-          <label for="ot-call-back">{{ t('orderTracking.call.callBackOn') }}</label>
-        </p-floatlabel>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="mb-1 text-sm font-medium">{{ t('orderTracking.call.after') }}</legend>
+          @for (choice of choices(); track choice) {
+            <div class="flex items-start gap-2">
+              <p-radiobutton
+                [inputId]="'ot-call-after-' + choice"
+                [value]="choice"
+                [formField]="callForm.after"
+              />
+              <label [for]="'ot-call-after-' + choice" class="flex flex-col text-sm">
+                @switch (choice) {
+                  @case ('done') {
+                    <span>{{ t('orderTracking.call.afterDone') }}</span>
+                    <span class="text-muted-color">{{ t('orderTracking.call.afterDoneHint') }}</span>
+                  }
+                  @case ('keep') {
+                    <span>{{
+                      t('orderTracking.call.afterKeep', { date: (callBackOn() | date: 'dd.MM.yyyy') })
+                    }}</span>
+                    <span class="text-muted-color">{{ t('orderTracking.call.afterKeepHint') }}</span>
+                  }
+                  @case ('set') {
+                    <span>{{
+                      hasDay() ? t('orderTracking.call.afterSetMove') : t('orderTracking.call.afterSetNew')
+                    }}</span>
+                  }
+                }
+              </label>
+            </div>
+          }
+        </fieldset>
+        @if (draft().after === 'set') {
+          <div class="flex flex-col gap-1">
+            <p-floatlabel variant="on">
+              <!-- A call back is a day to come: never one already gone. -->
+              <p-datepicker
+                #callBack
+                inputId="ot-call-back"
+                [formField]="callForm.callBackOn"
+                [minDate]="today"
+                [showIcon]="true"
+                [showClear]="true"
+                [showButtonBar]="true"
+                fluid
+              >
+                <ng-template #buttonbar>
+                  <app-date-presets [picker]="callBack" [days]="[0, 1, 3, 7]" />
+                </ng-template>
+              </p-datepicker>
+              <label for="ot-call-back">{{ t('orderTracking.call.callBackOn') }}</label>
+            </p-floatlabel>
+            <app-field-error [field]="callForm.callBackOn" [label]="t('orderTracking.call.callBackOn')" />
+          </div>
+        }
         <app-field-error [field]="callForm" />
       </form>
     </app-dialog>
@@ -97,37 +143,142 @@ export class OrderCallDialog {
 
   readonly visible = model.required<boolean>();
   readonly orderId = input.required<number>();
+
+  /** The order's call-back day now, `yyyy-MM-dd` — null with none. */
+  readonly callBackOn = input<string | null>(null);
+  readonly saved = output<void>();
+
+  protected readonly hasDay = computed(() => this.callBackOn() !== null);
+  protected readonly choices = computed<After[]>(() =>
+    this.hasDay() ? ['done', 'keep', 'set'] : ['done', 'set'],
+  );
+
+  protected readonly draft = linkedSignal({
+    source: () => ({ visible: this.visible(), hasDay: this.hasDay() }),
+    computation: (source) => ({
+      note: '',
+      after: (source.hasDay ? 'keep' : 'done') as After,
+      callBackOn: null as Date | null,
+    }),
+  });
+
+  protected readonly callForm = form(
+    this.draft,
+    (path) => {
+      maxLength(path.note, 1000);
+      requiredWhen(path.callBackOn, () => this.draft().after === 'set', 'required');
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const id = this.orderId();
+          const d = this.draft();
+          const failure = await submitToApi(field, (o) =>
+            this.api.addTrackedOrderCall(
+              id,
+              {
+                orderId: id,
+                note: text(d.note),
+                after: CHOICE[d.after],
+                callBackOn: d.after === 'set' ? (formatDay(d.callBackOn) ?? null) : null,
+              },
+              o,
+            ),
+          );
+          if (failure) return failure;
+          this.toast.success(this.t('orderTracking.call.saved'));
+          this.visible.set(false);
+          this.saved.emit();
+          return undefined;
+        },
+      },
+    },
+  );
+}
+
+/** The day to call the customer again, set or moved without logging a call — the order's one call-back, in place. */
+@Component({
+  selector: 'app-order-call-back-dialog',
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM],
+  template: `
+    <app-dialog
+      [(visible)]="visible"
+      [title]="t('orderTracking.call.dayTitle')"
+      icon="pi-calendar"
+      [busy]="dayForm().submitting()"
+      width="max-w-sm"
+      submitFor="orderCallBackForm"
+      [submitLabel]="t('common.save')"
+    >
+      <form id="orderCallBackForm" [formRoot]="dayForm" class="mt-2 flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <!-- A call back is a day to come: never one already gone. -->
+            <p-datepicker
+              #callBackDay
+              inputId="ot-call-back-day"
+              [formField]="dayForm.callBackOn"
+              [minDate]="today"
+              [showIcon]="true"
+              [showButtonBar]="true"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="callBackDay" [days]="[0, 1, 3, 7]" />
+              </ng-template>
+            </p-datepicker>
+            <label for="ot-call-back-day">{{ t('orderTracking.call.callBackOn') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="dayForm.callBackOn" [label]="t('orderTracking.call.callBackOn')" />
+        </div>
+        <app-field-error [field]="dayForm" />
+      </form>
+    </app-dialog>
+  `,
+})
+export class OrderCallBackDialog {
+  private readonly api = inject(OrderTrackingService);
+  private readonly toast = inject(ToastHelper);
+  protected readonly t = injectT();
+  protected readonly today = startOfToday();
+
+  readonly visible = model.required<boolean>();
+  readonly orderId = input.required<number>();
+
+  /** The order's call-back day now, `yyyy-MM-dd` — null with none: the box opens on it. */
+  readonly callBackOn = input<string | null>(null);
   readonly saved = output<void>();
 
   private readonly draft = linkedSignal({
     source: this.visible,
-    computation: () => ({ note: '', callBackOn: null as Date | null }),
-  });
-
-  protected readonly callForm = form(this.draft, (path) => maxLength(path.note, 1000), {
-    submission: {
-      action: async (field) => {
-        const id = this.orderId();
-        const d = this.draft();
-        const failure = await submitToApi(field, (o) =>
-          this.api.addTrackedOrderCall(
-            id,
-            {
-              orderId: id,
-              note: text(d.note),
-              callBackOn: formatDay(d.callBackOn) ?? null,
-            },
-            o,
-          ),
-        );
-        if (failure) return failure;
-        this.toast.success(this.t('orderTracking.call.saved'));
-        this.visible.set(false);
-        this.saved.emit();
-        return undefined;
-      },
+    computation: () => {
+      const day = untracked(this.callBackOn);
+      return { callBackOn: day ? parseDay(day) : (null as Date | null) };
     },
   });
+
+  protected readonly dayForm = form(
+    this.draft,
+    (path) => {
+      requiredWhenTouched(path.callBackOn);
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const id = this.orderId();
+          const day = formatDay(this.draft().callBackOn) ?? '';
+          const failure = await submitToApi(field, (o) =>
+            this.api.setTrackedOrderCallBack(id, { id, callBackOn: day }, o),
+          );
+          if (failure) return failure;
+          this.toast.success(this.t('orderTracking.call.daySaved'));
+          this.visible.set(false);
+          this.saved.emit();
+          return undefined;
+        },
+      },
+    },
+  );
 }
 
 /**

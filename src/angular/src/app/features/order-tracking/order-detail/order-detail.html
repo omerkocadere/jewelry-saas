@@ -504,6 +504,49 @@
         <!-- Always there, said empty when it is: the first call must not push the timeline down. -->
         <section class="flex flex-col gap-2" aria-labelledby="order-calls">
           <h3 id="order-calls" class="font-semibold">{{ t('orderTracking.call.list') }}</h3>
+          <!-- The order's one call-back — where to set it, move it or give it up. The calls below are only the log of what
+               was said: no day on them, so nothing there can be mistaken for a plan. -->
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+            <span class="flex items-center gap-1.5">
+              <span class="text-muted-color">{{ t('orderTracking.call.plan') }}:</span>
+              @if (d.order.callBackOn; as day) {
+                <app-call-back-day [day]="day" [inDays]="d.order.callBackInDays ?? 0" />
+              } @else {
+                <span class="text-muted-color">{{ t('orderTracking.call.noPlan') }}</span>
+              }
+            </span>
+            <span class="flex items-center gap-1">
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                class="whitespace-nowrap"
+                [text]="true"
+                (click)="dayOpen.set(true)"
+              >
+                <i class="pi pi-calendar" aria-hidden="true"></i>
+                {{
+                  d.order.callBackOn
+                    ? t('orderTracking.call.changeDay')
+                    : t('orderTracking.call.setDay')
+                }}
+              </button>
+              @if (d.order.callBackOn) {
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  class="whitespace-nowrap"
+                  [text]="true"
+                  [disabled]="cancellingCallBack()"
+                  (click)="cancelCallBack()"
+                >
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                  {{ t('orderTracking.call.removeDay') }}
+                </button>
+              }
+            </span>
+          </div>
           @if (d.calls.length) {
             <ul class="divide-surface flex flex-col divide-y">
               @for (call of d.calls; track call.id) {
@@ -516,12 +559,6 @@
                   </span>
                   @if (call.note) {
                     <span class="whitespace-pre-line">{{ call.note }}</span>
-                  }
-                  @if (call.callBackOn) {
-                    <span class="text-accent-info"
-                      >{{ t('orderTracking.call.callBackOn') }}:
-                      {{ call.callBackOn | date: 'dd.MM.yyyy' }}</span
-                    >
                   }
                 </li>
               }
@@ -554,7 +591,18 @@
       </aside>
     </div>
 
-    <app-order-call-dialog [(visible)]="callOpen" [orderId]="o.id" (saved)="saved()" />
+    <app-order-call-dialog
+      [(visible)]="callOpen"
+      [orderId]="o.id"
+      [callBackOn]="d.order.callBackOn"
+      (saved)="saved()"
+    />
+    <app-order-call-back-dialog
+      [(visible)]="dayOpen"
+      [orderId]="o.id"
+      [callBackOn]="d.order.callBackOn"
+      (saved)="saved()"
+    />
     <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />
     <app-order-compare-dialog [(visible)]="compareOpen" [current]="d" />
   } @else if (loading()) {

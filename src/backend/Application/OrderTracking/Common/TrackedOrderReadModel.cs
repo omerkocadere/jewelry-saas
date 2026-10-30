@@ -172,7 +172,8 @@ internal sealed class TrackedOrderReadModel
                     .ThenBy(l => l.Id)
                     .Select(l => Line(l, matching?.ContainsKey(l.Id) == true)),
             ],
-            order.CallBackOn is { } callBack && callBack <= _today,
+            order.CallBackOn,
+            order.CallBackOn is { } callBack ? callBack.DayNumber - _today.DayNumber : null,
             order.PaymentStatus,
             order.CustomerKey,
             CustomerIdOf(order),

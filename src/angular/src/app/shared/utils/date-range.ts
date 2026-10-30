@@ -60,6 +60,24 @@ export function shopDayOf(instant: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TIME_ZONE }).format(new Date(instant));
 }
 
+/**
+ * Milliseconds from `now` to the shop's next midnight — when "today" turns over for everything counted from it: a
+ * call-back that is due today, a day late. Istanbul keeps no daylight saving, so the day is always 24 hours.
+ */
+export function msUntilShopMidnight(now: Date = new Date()): number {
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: SHOP_TIME_ZONE,
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (type: string) => Number(clock.find((p) => p.type === type)?.value ?? 0);
+  const sinceMidnight =
+    ((part('hour') * 60 + part('minute')) * 60 + part('second')) * 1000 + now.getMilliseconds();
+  return 24 * 60 * 60 * 1000 - sinceMidnight;
+}
+
 /** `{ after, before }` as `yyyy-MM-dd`, or undefined while the range is incomplete. */
 export function formatRange(
   range: DateRange | undefined,

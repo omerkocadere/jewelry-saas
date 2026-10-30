@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
+  CallBackFilter,
   CatalogFulfilment,
   ExportTrackedOrdersParams,
   GetTrackedOrdersParams,
@@ -33,6 +34,7 @@ import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { OrderArrivals } from '@core/services/order-arrivals';
+import { OrderCallBackAlerts } from '@core/services/order-call-back-alerts';
 import { OrderDuplicateAlerts } from '@core/services/order-duplicate-alerts';
 import { NavigationStore, SessionStore } from '@core/state';
 import {
@@ -77,6 +79,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { CallBackDay } from '../call-back-day';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
 import { filterOptions, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
@@ -161,8 +164,8 @@ interface Filters {
   paymentNote: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
-  /** "Aranacaklar": orders the shop said to call again, whichever day. True or nothing, like the urgent switch. */
-  withCallBack: true | null;
+  /** "Aranacaklar": orders holding a call-back day — all of them, or only the ones whose day has come. */
+  callBack: CallBackFilter | null;
   /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
   duplicatesOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
@@ -211,6 +214,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
   selector: 'app-order-list',
   imports: [
     ButtonDirective,
+    CallBackDay,
     Card,
     Checkbox,
     ColumnPicker,
@@ -258,6 +262,13 @@ export class OrderList {
   );
   protected readonly arrivals = inject(OrderArrivals);
   private readonly duplicateAlerts = inject(OrderDuplicateAlerts);
+  private readonly callBackAlerts = inject(OrderCallBackAlerts);
+
+  /** The list shows the calls due now: the line over it is pressed. */
+  protected readonly callBackDueOn = computed(() => this.filterForm.callBack().value() === 'Due');
+
+  /** The orders whose call-back day has come, counted over the whole shop — the line over the list. */
+  protected readonly callBackDueCount = this.callBackAlerts.count;
 
   /**
    * The orders that may duplicate another — said over the list until the list shows the possible duplicates itself,
@@ -408,7 +419,7 @@ export class OrderList {
       figure: null,
       stageId: null,
       urgentOnly: null,
-      withCallBack: null,
+      callBack: null,
       updatedOnly: null,
       duplicatesOnly: null,
       customerKey: null,
@@ -580,14 +591,20 @@ export class OrderList {
   protected reloadOrders(): void {
     this.orders.refresh();
     this.duplicateAlerts.refresh();
+    this.callBackAlerts.refresh();
   }
 
   protected setUpdatedOnly(on: boolean): void {
     this.draft.update((draft) => ({ ...draft, updatedOnly: on ? true : null }));
   }
 
-  protected setWithCallBack(on: boolean): void {
-    this.draft.update((draft) => ({ ...draft, withCallBack: on ? true : null }));
+  protected setCallBack(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, callBack: on ? 'Any' : null }));
+  }
+
+  /** The line over the list: the calls to make now, alone — what its number counted; pressed again, let go of. */
+  protected toggleCallBacksDue(): void {
+    this.draft.set({ ...OrderList.noFilters(), callBack: this.callBackDueOn() ? null : 'Due' });
   }
 
   protected setDuplicatesOnly(on: boolean): void {
@@ -683,7 +700,7 @@ export class OrderList {
       StageId: f.stageId ? f.stageId : undefined,
       WithoutStage: f.stageId === 0 ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
-      WithCallBack: f.withCallBack || undefined,
+      CallBack: f.callBack ?? undefined,
       UpdatedOnly: f.updatedOnly || undefined,
       DuplicatesOnly: f.duplicatesOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
@@ -928,7 +945,7 @@ export class OrderList {
         // 0 is "no stage given yet", not a record.
         stageId: query.get('stage') === '0' ? 0 : id('stage'),
         urgentOnly: query.get('urgent') === '1' ? true : null,
-        withCallBack: query.get('callback') === '1' ? true : null,
+        callBack: callBackFromAddress(query.get('callback')),
         updatedOnly: query.get('updated') === '1' ? true : null,
         duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         customerKey: query.get('customer'),
@@ -964,7 +981,7 @@ export class OrderList {
       figure: f.figure ?? null,
       stage: f.stageId ?? null,
       urgent: f.urgentOnly ? 1 : null,
-      callback: f.withCallBack ? 1 : null,
+      callback: f.callBack ? CALL_BACK_IN_ADDRESS[f.callBack] : null,
       updated: f.updatedOnly ? 1 : null,
       duplicates: f.duplicatesOnly ? 1 : null,
       customer: f.customerKey ?? null,
@@ -977,6 +994,12 @@ export class OrderList {
     };
   }
 }
+
+/** The address's `callback` value for each call-back filter. */
+const CALL_BACK_IN_ADDRESS = { Any: 'any', Due: 'due' } as const satisfies Record<CallBackFilter, string>;
+
+const callBackFromAddress = (value: string | null): CallBackFilter | null =>
+  value === 'due' ? 'Due' : value === 'any' ? 'Any' : null;
 
 /** The columns a row's piece line shows, read as the drawer reads them; the design template is the drawer's alone. */
 const ROW_ATTRIBUTES = READ_ORDER.filter((field) => field !== 'DesignTemplate');

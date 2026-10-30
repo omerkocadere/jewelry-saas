@@ -40,6 +40,7 @@ import type {
   SetLinesStageResult,
   SetOrderChoicesCommand,
   SetOrderImportFromCommand,
+  SetTrackedOrderCallBackCommand,
   SetTrackedOrderLineStageRequest,
   SetTrackedOrderLinesStageCommand,
   SetVariantMappingRequest,
@@ -837,6 +838,101 @@ export class OrderTrackingService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * The day to call the customer again, set or moved in place — an order has one. The same day again changes nothing.
+   * @summary Set the call-back day of an order
+   */
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/call-back`,
+        setTrackedOrderCallBackCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/call-back`,
+        setTrackedOrderCallBackCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/orders/${id}/call-back`,
+      setTrackedOrderCallBackCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * The shop gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+   * order with no call-back changes nothing.
+   * @summary Cancel the call-back day of an order
+   */
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
   /**
    * @summary Record the parcel of an order

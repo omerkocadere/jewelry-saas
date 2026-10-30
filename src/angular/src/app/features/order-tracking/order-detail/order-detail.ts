@@ -35,7 +35,8 @@ import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
 import { lineAttributes, statusSeverity } from '../order-labels';
-import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
+import { CallBackDay } from '../call-back-day';
+import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderCompareDialog } from './order-compare-dialog';
 import { OrderNotesPanel } from './order-notes-panel';
 import { OrderPaymentPanel } from './order-payment-panel';
@@ -73,6 +74,7 @@ import { OrderTermsPanel } from './order-terms-panel';
   selector: 'app-order-detail',
   imports: [
     ButtonDirective,
+    CallBackDay,
     CurrencyPipe,
     DatePipe,
     DrawerModule,
@@ -85,6 +87,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     ImagePreview,
     LoadError,
     Message,
+    OrderCallBackDialog,
     OrderCallDialog,
     OrderCompareDialog,
     OrderNotesPanel,
@@ -161,10 +164,12 @@ export class OrderDetail {
   protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
 
   protected readonly callOpen = signal(false);
+  protected readonly dayOpen = signal(false);
   protected readonly shipmentOpen = signal(false);
   protected readonly compareOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
   protected readonly dismissing = signal(false);
+  protected readonly cancellingCallBack = signal(false);
 
   /** The terms or the notes are being saved — the two panels wait for each other (`termsBody`). */
   protected readonly termsSaving = signal(false);
@@ -177,6 +182,25 @@ export class OrderDetail {
   protected saved(): void {
     this.reload();
     this.changed.emit();
+  }
+
+  /**
+   * "Tekrar aramayı kaldır": the shop gives up the call-back. The order leaves "Aranacaklar"; the calls already logged
+   * stay, and the timeline gets a step.
+   */
+  protected async cancelCallBack(): Promise<void> {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.cancellingCallBack.set(true);
+    try {
+      await lastValueFrom(this.api.cancelTrackedOrderCallBack(orderId));
+      this.toast.success(this.t('orderTracking.event.CallBackCancelled'));
+      this.saved();
+    } catch {
+      // The interceptor said what went wrong; the order still holds its call-back.
+    } finally {
+      this.cancellingCallBack.set(false);
+    }
   }
 
   /** Moves one piece to a stage — saved as it is picked, read back so the timeline shows it. */
@@ -272,6 +296,9 @@ export class OrderDetail {
   protected eventLabel(event: TrackedOrderEventDto): string {
     const what = this.t(`orderTracking.event.${event.kind}`);
     if (!event.detail) return what;
+    // The day the call-back was set for travels as yyyy-MM-dd; the label words it with the day.
+    if (event.kind === 'CallBackSet')
+      return this.t('orderTracking.event.CallBackSet', { date: event.detail.split('-').reverse().join('.') });
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
     if (event.kind === 'ShipmentUpdated')

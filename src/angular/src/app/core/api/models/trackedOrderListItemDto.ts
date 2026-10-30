@@ -47,7 +47,10 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   delayDays: number | null;
   lines: TrackedOrderLineDto[];
-  callBackDue: boolean;
+  /** @nullable */
+  callBackOn: string | null;
+  /** @nullable */
+  callBackInDays: number | null;
   paymentStatus: null | OrderPaymentStatus;
   customerKey: string;
   /** @nullable */

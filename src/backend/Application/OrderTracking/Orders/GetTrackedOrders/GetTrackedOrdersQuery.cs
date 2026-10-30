@@ -3,7 +3,10 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 
-/// <summary>A page of the shop's orders, both channels, newest first unless asked otherwise.</summary>
+/// <summary>
+/// A page of the shop's orders, both channels, newest first unless asked otherwise — with "Aranacaklar" on, the soonest
+/// call-back first.
+/// </summary>
 public sealed record GetTrackedOrdersQuery
     : QueryParamsBase,
         IQuery<PaginatedList<TrackedOrderListItemDto>>,
@@ -19,7 +22,8 @@ public sealed record GetTrackedOrdersQuery
         ("specialShipDate", nameof(TrackedOrder.SpecialShipDate)),
         ("status", nameof(TrackedOrder.Status)),
         ("created", nameof(TrackedOrder.Created)),
-        ("lastActivityAt", nameof(TrackedOrder.LastActivityAt))
+        ("lastActivityAt", nameof(TrackedOrder.LastActivityAt)),
+        ("callBackOn", nameof(TrackedOrder.CallBackOn))
     );
 
     public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
@@ -28,7 +32,7 @@ public sealed record GetTrackedOrdersQuery
     public DateOnly? From { get; init; }
     public DateOnly? To { get; init; }
     public OrderDate? DateOf { get; init; }
-    public bool? WithCallBack { get; init; }
+    public CallBackFilter? CallBack { get; init; }
     public string? CustomerKey { get; init; }
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
@@ -66,8 +70,13 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
                 ? await OrderDuplicates.FlaggedIdsAsync(context, window, cancellationToken)
                 : null;
         var page = await context
-            .TrackedOrders.Filter(request, context, duplicateIds)
-            .OrderBy(request.OrderBy ?? "orderedAt desc", GetTrackedOrdersQuery.Sorts)
+            .TrackedOrders.Filter(request, context, timeProvider.GetShopToday(), duplicateIds)
+            // "Aranacaklar" is a call queue: the soonest call-back first, the overdue ones on top. The id the sort adds
+            // settles orders of one day, so a page never repeats or skips one.
+            .OrderBy(
+                request.OrderBy ?? (request.CallBack is not null ? "callBackOn asc" : "orderedAt desc"),
+                GetTrackedOrdersQuery.Sorts
+            )
             .Include(o => o.Lines)
             .AsSplitQuery()
             .PageByAsync(request, cancellationToken);

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>Who the parcel goes to.</summary>
@@ -164,7 +166,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// The day the latest call said to call the customer again — "Aranacaklar" lists the order from the call on, and the
-    /// row's phone icon marks it from that day. A later call without one ends it.
+    /// row shows the day, lit from that day on. A later call without one ends it.
     /// </summary>
     public DateOnly? CallBackOn { get; private set; }
 
@@ -616,11 +618,57 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>The shop called the customer.</summary>
-    public void RecordCall(string? note, DateOnly? callBackOn, DateTimeOffset now)
+    public Result RecordCall(string? note, CallBackChoice then, DateOnly? day, DateTimeOffset now)
     {
-        Calls.Add(TrackedOrderCall.Create(now, note, callBackOn));
-        CallBackOn = callBackOn;
+        if (then == CallBackChoice.Set && day is null)
+            return Result.Failure(OrderTrackingErrors.CallBackDayMissing);
+        // "Aynı kalsın" with nothing said changes nothing: a call is worth a row only when it says something or moves
+        // the call-back.
+        if (then == CallBackChoice.Keep && string.IsNullOrWhiteSpace(note))
+            return Result.Failure(OrderTrackingErrors.CallEmpty);
+
+        Calls.Add(TrackedOrderCall.Create(now, note));
         Record(TrackedOrderEventKind.Called, note, now);
+
+        switch (then)
+        {
+            case CallBackChoice.Set:
+                SetCallBack(day!.Value, now);
+                break;
+            case CallBackChoice.Done:
+                // The call is what closes it: no step of its own, the call's is enough.
+                CallBackOn = null;
+                break;
+            // Keep: the day stays. With none to keep, nothing changes either.
+        }
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// The shop sets the day to call the customer again, or moves it — one day at a time, in place. The same day again
+    /// changes nothing and records nothing. A day gone by is the caller's to refuse: the domain has no shop day to
+    /// read it on.
+    /// </summary>
+    public void SetCallBack(DateOnly day, DateTimeOffset now)
+    {
+        if (CallBackOn == day)
+            return;
+
+        CallBackOn = day;
+        Record(TrackedOrderEventKind.CallBackSet, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), now);
+    }
+
+    /// <summary>
+    /// The shop gives up the call-back a call planned: the order leaves "Aranacaklar", and the step says so. The calls
+    /// stay as they were said — a log, not a plan. With no call-back to give up it changes nothing and records nothing.
+    /// </summary>
+    public void CancelCallBack(DateTimeOffset now)
+    {
+        if (CallBackOn is null)
+            return;
+
+        CallBackOn = null;
+        Record(TrackedOrderEventKind.CallBackCancelled, detail: null, now);
     }
 
     /// <summary>

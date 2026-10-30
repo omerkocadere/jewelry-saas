@@ -1,4 +1,4 @@
-import { formatDay, parseDay, shopDayOf } from './date-range';
+import { formatDay, msUntilShopMidnight, parseDay, shopDayOf } from './date-range';
 
 describe('a day and its Date', () => {
   it('hands a calendar the same calendar day, whatever zone the reader is in', () => {
@@ -26,5 +26,14 @@ describe('a day and its Date', () => {
     expect(shopDayOf('2026-10-22T00:00:00+03:00')).toBe('2026-10-22');
     expect(shopDayOf('2026-10-21T21:00:00Z')).toBe('2026-10-22');
     expect(shopDayOf('2026-10-22T20:59:00Z')).toBe('2026-10-22');
+  });
+
+  it("counts down to the shop's midnight, not the reader's", () => {
+    // 23:59:30 in Istanbul is 20:59:30 at UTC: thirty seconds to the shop's midnight, wherever the reader sits.
+    expect(msUntilShopMidnight(new Date('2026-10-22T20:59:30Z'))).toBe(30_000);
+    // The turn itself is a whole day away again.
+    expect(msUntilShopMidnight(new Date('2026-10-22T21:00:00Z'))).toBe(24 * 60 * 60 * 1000);
+    // 09:00 at UTC is noon in Istanbul: twelve hours to go.
+    expect(msUntilShopMidnight(new Date('2026-10-22T09:00:00Z'))).toBe(12 * 60 * 60 * 1000);
   });
 });

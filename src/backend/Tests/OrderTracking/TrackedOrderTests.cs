@@ -456,17 +456,124 @@ public class TrackedOrderTests
         Assert.Equal("PaymentStatus", order.Events.Last().Detail);
     }
 
-    /// <summary>The latest call decides whether the customer is to be called again: a later call without a day ends it.</summary>
+    /// <summary>
+    /// The order has one call-back day. A call sets it ("Tekrar ara"), closes it ("Aradım, iş bitti") or leaves it as it
+    /// is ("Aynı kalsın"): the call is a row of the log either way, and only a day that changes is a step.
+    /// </summary>
     [Fact]
-    public void TheLatestCall_DecidesTheCallBack()
+    public void ACall_SetsTheCallBack_AndTheNextCallClosesIt()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.True(order.RecordCall("Havale yapacak", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now).IsSuccess);
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        // The call, then the day it named — the day's detail is culture-free.
+        Assert.Equal(steps + 2, order.Events.Count);
+        var set = order.Events.Last();
+        Assert.Equal(TrackedOrderEventKind.CallBackSet, set.Kind);
+        Assert.Equal("2026-10-31", set.Detail);
+
+        steps = order.Events.Count;
+        Assert.True(order.RecordCall("Havale geldi", CallBackChoice.Done, null, Now.AddDays(1)).IsSuccess);
+        Assert.Null(order.CallBackOn);
+        // Closing by a call is no step of its own: the call's is enough.
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.Called, order.Events.Last().Kind);
+        Assert.Equal(2, order.Calls.Count);
+    }
+
+    /// <summary>"Aynı kalsın": a second call adds its own note and leaves the one day where it is — no day typed twice.</summary>
+    [Fact]
+    public void AKeptCallBack_StaysWhenAnotherCallOnlyAddsANote()
+    {
+        var order = Typed();
+        order.RecordCall("Açmadı", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        var steps = order.Events.Count;
+
+        Assert.True(order.RecordCall("Tekrar denedim, yine açmadı", CallBackChoice.Keep, null, Now.AddHours(1)).IsSuccess);
+
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.Called, order.Events.Last().Kind);
+        Assert.Equal(2, order.Calls.Count);
+    }
+
+    /// <summary>One plan, set in place: a new day replaces the old, and the same day again is no step.</summary>
+    [Fact]
+    public void SetCallBack_MovesTheDayInPlace_AndTheSameDayAgainRecordsNothing()
     {
         var order = Typed();
 
-        order.RecordCall("Havale yapacak", new DateOnly(2026, 10, 31), Now);
-        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        order.SetCallBack(new DateOnly(2026, 10, 31), Now);
+        order.SetCallBack(new DateOnly(2026, 11, 2), Now.AddHours(1));
+        Assert.Equal(new DateOnly(2026, 11, 2), order.CallBackOn);
+        var steps = order.Events.Count;
 
-        order.RecordCall("Havale geldi", null, Now.AddDays(1));
+        order.SetCallBack(new DateOnly(2026, 11, 2), Now.AddHours(2));
+        order.RecordCall("Aynı gün", CallBackChoice.Set, new DateOnly(2026, 11, 2), Now.AddHours(3));
+
+        // Only the call is a step: its day was the day it already held.
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(
+            ["2026-10-31", "2026-11-02"],
+            order.Events.Where(e => e.Kind == TrackedOrderEventKind.CallBackSet).Select(e => e.Detail)
+        );
+    }
+
+    /// <summary>A call that sets a day without one, or leaves it as it is with nothing said, is refused and records nothing.</summary>
+    [Fact]
+    public void ACall_ThatNamesNoDayToSet_OrSaysNothingToKeep_IsRefused()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.Equal(
+            OrderTrackingErrors.CallBackDayMissing,
+            order.RecordCall("Arayacağız", CallBackChoice.Set, null, Now).Error
+        );
+        Assert.Equal(OrderTrackingErrors.CallEmpty, order.RecordCall("  ", CallBackChoice.Keep, null, Now).Error);
+
+        Assert.Empty(order.Calls);
+        Assert.Equal(steps, order.Events.Count);
+        // "Aradım, iş bitti" needs nothing said: that the shop called is the row.
+        Assert.True(order.RecordCall(null, CallBackChoice.Done, null, Now).IsSuccess);
+        Assert.Single(order.Calls);
+    }
+
+    /// <summary>
+    /// The shop can give up a call-back without logging a call: the day goes, the step says so, and the calls already
+    /// logged stay — they are what was said.
+    /// </summary>
+    [Fact]
+    public void CancellingTheCallBack_EndsIt_AndKeepsTheCalls()
+    {
+        var order = Typed();
+        order.RecordCall("Havale yapacak", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        var steps = order.Events.Count;
+
+        order.CancelCallBack(Now.AddDays(1));
+
         Assert.Null(order.CallBackOn);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.CallBackCancelled, order.Events.Last().Kind);
+        Assert.Equal("Havale yapacak", Assert.Single(order.Calls).Note);
+    }
+
+    /// <summary>A click that changes nothing records nothing: no call-back, no step.</summary>
+    [Fact]
+    public void CancellingNoCallBack_RecordsNothing()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        order.CancelCallBack(Now);
+        Assert.Equal(steps, order.Events.Count);
+
+        order.RecordCall("Konuştuk", CallBackChoice.Done, null, Now);
+        steps = order.Events.Count;
+        order.CancelCallBack(Now.AddDays(1));
+        Assert.Equal(steps, order.Events.Count);
     }
 
     /// <summary>Ticked pieces move together, one step for the order; a piece not ticked stays where it is.</summary>

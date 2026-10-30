@@ -237,11 +237,25 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the shop's days), read on the day the shop picks beside it (`OrderDate`: the order day, "Oluşturulma" or
-  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (every order whose
-  latest call named a call-back day, whichever day — `TrackedOrder.CallBackOn`, set by every call; the filter is `WithCallBack`,
-  and only the row's phone icon, `CallBackDue`, says the day has come), "Güncellenenler" (the order's mark),
+  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Aranacaklar" (the orders holding a
+  call-back day — `CallBack`: `Any`, or `Due` for the ones whose day has come, today or gone, on the shop's day),
+  "Güncellenenler" (the order's mark),
   "Mükerrerler" (below), and one customer (`CustomerKey`, from the customer drawer's or the customers page's
   "Siparişlerini listede gör").
+- **An order has one call-back day; the calls are only a log.** `TrackedOrder.CallBackOn` is the plan, set and moved in
+  place (a call's "Tekrar ara" / "Başka güne al", or the drawer's own day box), closed by a call ("Aradım, iş bitti"),
+  left by one ("Aynı kalsın": only a note) or given up ("Kaldır"). A call (`TrackedOrderCall`) carries a note and no
+  day, so nothing in the log can be read as a plan; the plan's changes are timeline steps (`CallBackSet`,
+  `CallBackCancelled` — a call closes it with no step of its own). The call and its call-back are one command, so they
+  land together. A day is never in the past on the shop's day: the validators' rule, since the domain has no shop day.
+- **The server counts how far the day is** (`CallBackInDays`, shop days: 0 today, negative overdue); the screen never
+  works it out from the browser's clock. The line over the list ("N arama günü geldi", the due ones over the whole shop)
+  is counted again on arrivals and changes, when the tab is looked at again, and at the shop's midnight — a day turning
+  over is the one thing that makes an order due with nothing happening to it, and a counter's tab stays open all night.
+- **"Aranacaklar" is a call queue.** With either form on and no column clicked, the list and its Excel run by call-back
+  day, soonest first (the overdue on top); every other list stays newest first. The desk table cannot cancel a header's
+  sort (PrimeNG 22 has no `removableSort`) — "Temizle" is the way back, and clears the filter too — and the phone has
+  no sort, so this order is its only one.
 - **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every
   cancel, return, edit and dismissal of either side. One rule, written once and read three ways — the page's orders'
   others in one query, the "Mükerrerler" filter (the Excel's too) and the customers page's marker and its own

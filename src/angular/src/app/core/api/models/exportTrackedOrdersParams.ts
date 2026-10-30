@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CallBackFilter } from './callBackFilter';
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { ExportFormat } from './exportFormat';
 import type { OrderChannel } from './orderChannel';
@@ -20,7 +21,7 @@ export type ExportTrackedOrdersParams = {
   From?: string;
   To?: string;
   DateOf?: OrderDate;
-  WithCallBack?: boolean;
+  CallBack?: CallBackFilter;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;

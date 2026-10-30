@@ -35,6 +35,18 @@ public static class OrderTrackingErrors
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
 
+    // ─── Calls ────────────────────────────────────────────────────────────────
+    /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
+    public static readonly Error CallEmpty = Error.Validation(
+        "OrderTracking.Call.Empty",
+        "A call that leaves the call-back as it is must say something."
+    );
+
+    public static readonly Error CallBackDayMissing = Error.Validation(
+        "OrderTracking.Call.DayMissing",
+        "Setting the call-back needs a day."
+    );
+
     public static readonly Error CustomerChangeUnstated = Error.Conflict(
         "OrderTracking.Order.CustomerChangeUnstated",
         "The customer has other orders: say whether their details are being corrected or the order is another customer's."

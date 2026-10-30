@@ -5,11 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CallBackChoice } from './callBackChoice';
 
 export interface AddTrackedOrderCallCommand {
   orderId: number;
   /** @nullable */
   note: string | null;
+  after: CallBackChoice;
   /** @nullable */
   callBackOn: string | null;
 }

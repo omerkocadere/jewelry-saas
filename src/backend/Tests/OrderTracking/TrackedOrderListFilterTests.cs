@@ -344,26 +344,97 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// "Aranacaklar" lists every order the shop said to call again, whichever day it named — a call-back for the 25th is
-    /// found on the 21st, not first on the 25th. Only the row's phone icon says which of them is due today.
+    /// "Aranacaklar" lists every order holding a call-back day, whichever day — one for the 25th is found on the 21st,
+    /// not first on the 25th — and its "due" form only those whose day has come (today or past, on the shop's day).
+    /// The row carries the day and how far it is: 0 today, negative once it is overdue. A call that closes the
+    /// call-back takes the order off.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ACallBack_IsFound_DueTodayOrLater()
+    public async Task ACallBack_IsFound_ByTheListAndByItsDueForm_UntilACallClosesIt()
     {
         var shop = await ShopAsync();
+        // Now is 21.10 in the shop: Emel's was due on the 19th, Berfin's is on the 25th.
+        await RecordCallsAsync(shop, new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 25));
+
+        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
+        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        var rows = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.Equal(new DateOnly(2026, 10, 19), rows.Single(o => o.Number == 1).CallBackOn);
+        Assert.Equal(-2, rows.Single(o => o.Number == 1).CallBackInDays);
+        Assert.Equal(new DateOnly(2026, 10, 25), rows.Single(o => o.Number == 2).CallBackOn);
+        Assert.Equal(4, rows.Single(o => o.Number == 2).CallBackInDays);
+
         await using (var db = fixture.CreateContext(shop.User))
         {
             var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
-            // Now is 21.10 in the shop: Emel's is due today, Berfin's on the 25th, the third order has none.
-            orders[0].RecordCall("Arayacağız", new DateOnly(2026, 10, 21), Now);
-            orders[1].RecordCall("Arayacağız", new DateOnly(2026, 10, 25), Now);
+            // Today is due too; and Berfin's call closes hers.
+            orders[0].SetCallBack(new DateOnly(2026, 10, 21), Now);
+            Assert.True(orders[1].RecordCall("Aradım, hallettik", CallBackChoice.Done, null, Now).IsSuccess);
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal("1,2", await NumbersAsync(shop, new GetTrackedOrdersQuery { WithCallBack = true }));
-        var rows = await ListAsync(shop, new GetTrackedOrdersQuery());
-        Assert.True(rows.Single(o => o.Number == 1).CallBackDue);
-        Assert.False(rows.Single(o => o.Number == 2).CallBackDue);
+        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
+        Assert.Equal("1", await NumbersAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        rows = await ListAsync(shop, new GetTrackedOrdersQuery());
+        Assert.Equal(0, rows.Single(o => o.Number == 1).CallBackInDays);
+        Assert.Null(rows.Single(o => o.Number == 2).CallBackOn);
+        Assert.Null(rows.Single(o => o.Number == 2).CallBackInDays);
+    }
+
+    /// <summary>
+    /// "Aranacaklar" is a call queue: the soonest call-back first, whenever the order was taken — until the shop picks a
+    /// column. Orders of one day keep the id's order, so a page never repeats or skips one; the list without the filter
+    /// is still newest first, and the sheet runs the way the list does.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCallBackList_RunsFromTheSoonestDay_UntilAColumnIsChosen()
+    {
+        var shop = await ShopAsync();
+        await RecordCallsAsync(shop, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 21));
+
+        // Emel's (#1, the newer order) is to be called on the 25th, Berfin's (#2) on the 21st: Berfin's leads.
+        var any = new GetTrackedOrdersQuery { CallBack = CallBackFilter.Any };
+        Assert.Equal("2,1", await NumbersInOrderAsync(shop, any));
+        Assert.Equal("2,1", await SheetOrderAsync(shop, new ExportTrackedOrdersQuery { CallBack = CallBackFilter.Any }));
+        // The due form runs the same way, and a column the shop chose wins; with the filter off the list is newest first.
+        Assert.Equal("2", await NumbersInOrderAsync(shop, new GetTrackedOrdersQuery { CallBack = CallBackFilter.Due }));
+        Assert.Equal("1,2", await NumbersInOrderAsync(shop, any with { OrderBy = "number asc" }));
+        Assert.Equal("1,2", await NumbersInOrderAsync(shop, new GetTrackedOrdersQuery()));
+
+        // Both on one day: the id settles it.
+        await RecordCallsAsync(shop, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25));
+        Assert.Equal("1,2", await NumbersInOrderAsync(shop, any));
+    }
+
+    /// <summary>One call on each of the shop's two orders, #1 then #2, each setting its call-back to these days.</summary>
+    private async Task RecordCallsAsync(Shop shop, DateOnly first, DateOnly second)
+    {
+        await using var db = fixture.CreateContext(shop.User);
+        var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
+        Assert.True(orders[0].RecordCall("Arayacağız", CallBackChoice.Set, first, Now).IsSuccess);
+        Assert.True(orders[1].RecordCall("Arayacağız", CallBackChoice.Set, second, Now).IsSuccess);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The numbers of the orders found, as the list puts them: "2,1".</summary>
+    private async Task<string> NumbersInOrderAsync(Shop shop, GetTrackedOrdersQuery query) =>
+        string.Join(',', (await ListAsync(shop, query)).Select(o => o.Number));
+
+    /// <summary>The numbers of the orders the sheet holds, in the sheet's order — one per order, though it has a row a piece.</summary>
+    private async Task<string> SheetOrderAsync(Shop shop, ExportTrackedOrdersQuery query)
+    {
+        var sheet = new SheetCells();
+        await using var read = fixture.CreateContext(shop.User);
+        var exported = await new ExportTrackedOrdersQueryHandler(
+            read,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            sheet,
+            sheet
+        ).Handle(query, CancellationToken.None);
+
+        Assert.True(exported.IsSuccess);
+        return string.Join(',', sheet.Rows.Select(r => Convert.ToInt32(r["Export.OrderTracking.Number"])).Distinct());
     }
 
     /// <summary>The list pages orders, not pieces: a page never cuts an order in two.</summary>

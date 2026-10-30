@@ -10,6 +10,8 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
+using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
+using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
@@ -137,6 +139,17 @@ public class OrderTracking : IEndpointGroup
             .MapPost(AddTrackedOrderCall, "orders/{id:int}/calls")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapPut(SetTrackedOrderCallBack, "orders/{id:int}/call-back")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapDelete(CancelTrackedOrderCallBack, "orders/{id:int}/call-back")
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         staff
@@ -483,6 +496,31 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> AddTrackedOrderCall(ISender sender, int id, AddTrackedOrderCallCommand command)
     {
         var result = await sender.Send(command with { OrderId = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Set the call-back day of an order</summary>
+    /// <remarks>
+    /// The day to call the customer again, set or moved in place — an order has one. The same day again changes nothing.
+    /// </remarks>
+    internal static async Task<IResult> SetTrackedOrderCallBack(
+        ISender sender,
+        int id,
+        SetTrackedOrderCallBackCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Cancel the call-back day of an order</summary>
+    /// <remarks>
+    /// The shop gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+    /// order with no call-back changes nothing.
+    /// </remarks>
+    internal static async Task<IResult> CancelTrackedOrderCallBack(ISender sender, int id)
+    {
+        var result = await sender.Send(new CancelTrackedOrderCallBackCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

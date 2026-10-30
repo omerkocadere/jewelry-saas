@@ -34,7 +34,8 @@ public sealed record TrackedOrderLineDto(
 
 /// <summary>An order as the list shows it.</summary>
 /// <param name="DelayDays">Shop days it has waited to go: from the day it was due to leave (its ship-after day, if later than the order) to its shipping — to today while it is still here. Null for a closed order whose leaving day the web shop did not say.</param>
-/// <param name="CallBackDue">The latest call's call-back day has come — the customer is to be called today.</param>
+/// <param name="CallBackOn">The day to call the customer again — the order's one plan, null with none. "Aranacaklar" lists the order for it, the row shows it.</param>
+/// <param name="CallBackInDays">Days from today to <paramref name="CallBackOn"/>: 0 is today, negative is overdue, null with no plan. Counted on the shop's day, so the screen never guesses it from the browser's clock.</param>
 /// <param name="CustomerId">The WhatsApp customer to open: the order's own, else the record of its phone and name (a web order of a known customer); null for a web customer with no record.</param>
 /// <param name="MarkedUpdatedAt">When the shop marked the order "Güncellendi"; null while it is not marked.</param>
 /// <param name="Duplicates">Other orders of the same customer that look like this one taken twice; empty when none.</param>
@@ -65,7 +66,8 @@ public sealed record TrackedOrderListItemDto(
     string? TrackingLink,
     int? DelayDays,
     IReadOnlyList<TrackedOrderLineDto> Lines,
-    bool CallBackDue,
+    DateOnly? CallBackOn,
+    int? CallBackInDays,
     OrderPaymentStatus? PaymentStatus,
     string CustomerKey,
     int? CustomerId,
@@ -84,7 +86,6 @@ public sealed record TrackedOrderCallDto(
     int Id,
     DateTimeOffset CalledAt,
     string? Note,
-    DateOnly? CallBackOn,
     UserDisplay? CalledBy
 );
 

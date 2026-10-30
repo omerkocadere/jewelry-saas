@@ -162,4 +162,23 @@ public enum TrackedOrderEventKind
 
     /// <summary>"Mükerrer uyarısını geri getir": the dismissal taken back, the order offered as a duplicate again.</summary>
     DuplicateRestored = 12,
+
+    /// <summary>"Tekrar aramayı kaldır": the shop gave up the call-back; the calls already logged stay.</summary>
+    CallBackCancelled = 13,
+
+    /// <summary>The shop set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>.</summary>
+    CallBackSet = 14,
+}
+
+/// <summary>What becomes of the order's call-back once the shop has called the customer.</summary>
+public enum CallBackChoice
+{
+    /// <summary>"Aradım, iş bitti": the call-back is closed.</summary>
+    Done = 1,
+
+    /// <summary>"Aynı kalsın": the day stays, the call is only logged.</summary>
+    Keep = 2,
+
+    /// <summary>"Tekrar ara" / "Başka güne al": the call-back is set to a day.</summary>
+    Set = 3,
 }

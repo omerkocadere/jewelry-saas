@@ -73,7 +73,6 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                         c.Id,
                         c.CalledAt,
                         c.Note,
-                        c.CallBackOn,
                         names.GetOrNull(c.CreatedBy)
                     )),
             ],
