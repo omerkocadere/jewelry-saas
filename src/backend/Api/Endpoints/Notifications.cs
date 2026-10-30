@@ -158,12 +158,13 @@ public sealed class Notifications : IEndpointGroup
     /// <summary>
     /// What one tab's stream sends: <paramref name="initialEvent"/>, then the bell's events and the tenant's new and
     /// changed orders as they come, with the keepalive, until the request ends — or until the change bus has let the tab
-    /// go and what it kept is read.
+    /// go.
     /// </summary>
     /// <remarks>
-    /// A tab the change bus let go fell behind and lost a change (<c>OrderChangeBus</c>): its stream ends, and the client
-    /// reconnects, the new stream's initial event being its resync. A platform admin's order channels are finished from
-    /// the start: that lets nothing go.
+    /// A tab the change bus let go fell behind and lost a change (<c>OrderChangeBus</c>): its stream ends once the tab's
+    /// change channel has given up what it kept, which may leave a kept change or two in the merge unsent. That costs
+    /// nothing: the client reconnects, and the new stream's initial event is its resync, which reads everything anew. A
+    /// platform admin's order channels are finished from the start: that lets nothing go.
     /// </remarks>
     internal static IAsyncEnumerable<SseItem<string>> TabStream(
         SseItem<string> initialEvent,

@@ -69,7 +69,7 @@ SuperAdmin                  Frontend                    Backend
     │── Click "Exit" ──────────►│                           │
     │                           │── POST /api/Impersonation/exit ──►│
     │                           │                           │ Read impersonator_id claim
-    │                           │                           │ Fetch SuperAdmin (IgnoreQueryFilters)
+    │                           │                           │ Fetch SuperAdmin (IdentityDirectory)
     │                           │                           │ SignInAsync (persistent cookie)
     │                           │◄── 204 + Set-Cookie ──────│
     │                           │── GET /api/Users/identity/me ──►│
@@ -111,8 +111,9 @@ Infrastructure/
   Authentication/
     ClaimsPrincipalExtensions.cs          — Claim type constants + C# 14 extension members
     CurrentUser.cs                        — ICurrentUser implementation (reads ImpersonatorId)
-    UserManagerService.cs                 — SignInAsImpersonatedUserAsync, SignInWithIdAsync
+    UserAuthService.cs                    — SignInAsImpersonatedUserAsync, SignInWithIdAsync
   Identity/
+    IdentityDirectory.cs                  — The platform account behind an impersonation, and its name
     IdentityServiceExtensions.cs          — OnRefreshingPrincipal callback
 
 Api/
@@ -146,10 +147,10 @@ public record ImpersonateUserCommand(int UserId) : ICommand;
 | 1    | `currentUser.IsSuperAdmin`                  | `Impersonation.Auth.NotSuperAdmin` (403)  |
 | 2    | `userManager.FindByIdAsync(request.UserId)` | `Impersonation.Target.NotFound` (404)     |
 | 3    | Target's roles contain `SuperAdmin`?        | `Impersonation.Target.IsSuperAdmin` (403) |
-| 4    | `targetUser.TenantId is null`?              | `Impersonation.Target.NoTenant` (400)     |
+| 4    | `targetUser.TenantId is null`?              | `Impersonation.Target.NoTenant` (403)     |
 | 5    | `currentUser.UserId` is null?               | `Impersonation.Auth.NotSuperAdmin` (403)  |
 
-> **Note on soft-deleted users:** Step 2 uses `UserManager<T>.FindByIdAsync()` which goes through EF Core and respects the global `SoftDelete` filter. Soft-deleted users are automatically excluded — the handler never sees them and returns `Target.NotFound`. The `ImpersonationErrors.UserDeleted` error is defined as a domain safety net but is not triggered by this flow.
+> **Note on soft-deleted users:** Step 2 runs in the SuperAdmin's platform scope, so `IUserManager.FindByIdAsync()` reads the accounts across tenants (`WithinScope()`), and it goes through EF Core and respects the global `SoftDelete` filter. Soft-deleted users are automatically excluded — the handler never sees them and returns `Target.NotFound`.
 
 After all checks pass, `IUserManager.SignInAsImpersonatedUserAsync(targetUserId, currentAdminId)` is called.
 
@@ -201,27 +202,15 @@ The `impersonator_id` claim is **never produced** by `ApplicationUserClaimsPrinc
 public record ExitImpersonationCommand : ICommand;
 ```
 
-The handler reads `ICurrentUser.ImpersonatorId`. If absent, returns `Impersonation.Exit.NotImpersonating` (400). If present, calls `userManager.SignInWithIdAsync(impersonatorId, isPersistent: true)` to restore the SuperAdmin's persistent session.
+The handler reads `ICurrentUser.ImpersonatorId`. If absent, returns `Impersonation.Exit.NotImpersonating` (409). If present, calls `userManager.SignInWithIdAsync(impersonatorId, isPersistent: true)` to restore the SuperAdmin's persistent session.
 
 ### Restoring the SuperAdmin Session
 
-`SignInWithIdAsync` in `UserManagerService`:
-
-```csharp
-var user = await userManager.Users
-    .IgnoreQueryFilters(["TenantFilter"])
-    .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-```
-
-**Why `IgnoreQueryFilters(["TenantFilter"])`?**
-
-At this point `ICurrentUser.TenantId` equals the impersonated user's tenant ID. The global tenant filter:
-
-```
-CurrentTenantId == null || e.TenantId == CurrentTenantId
-```
-
-...would exclude the SuperAdmin because their `TenantId` is `null` (they don't belong to any tenant). `IgnoreQueryFilters(["TenantFilter"])` bypasses only the named `TenantFilter` — the `SoftDelete` filter remains active, so deleted admins cannot be restored.
+`SignInWithIdAsync` in `UserAuthService`. The exit request runs in the impersonated tenant's scope, where the
+SuperAdmin, who belongs to no tenant, is no row. So it finds the account through
+`IdentityDirectory.FindPlatformUserAsync`, a platform lookup in a scope of its own that keeps the `SoftDelete`
+filter (a deleted admin cannot be restored), and bumps its session version there
+(`IdentityDirectory.IncrementSessionVersionAsync`).
 
 After finding the SuperAdmin, `signInManager.SignInAsync(user, isPersistent: true)` writes a new persistent cookie without the `impersonator_id` claim, completing the exit.
 
@@ -232,7 +221,7 @@ ASP.NET Core's `SecurityStampValidator` re-validates the cookie periodically (co
 The `OnRefreshingPrincipal` callback in `IdentityServiceExtensions.cs` prevents this:
 
 ```csharp
-options.ValidationInterval = TimeSpan.FromMinutes(5);
+options.ValidationInterval = TimeSpan.FromMinutes(3);
 
 options.OnRefreshingPrincipal = context =>
 {
@@ -250,33 +239,10 @@ This copies the `impersonator_id` claim from the old principal to the new one du
 
 ### User Profile Enrichment
 
-`GetUserProfileQuery` handler populates the impersonation fields returned to the frontend:
-
-```csharp
-// Resolve impersonator's name (IgnoreQueryFilters for the same tenant-filter reason)
-string? impersonatorName = null;
-if (currentUser.ImpersonatorId is { } impersonatorId)
-{
-    impersonatorName = await dbContext.Users
-        .IgnoreQueryFilters(["TenantFilter"])
-        .Where(u => u.Id == impersonatorId && u.TenantId == null)
-        .Select(u => (u.FirstName + " " + u.LastName).Trim())
-        .FirstOrDefaultAsync(cancellationToken);
-}
-
-return Result.Success(
-    user with
-    {
-        FullName = $"{user.FirstName} {user.LastName}".Trim(),
-        Roles = [.. roles],
-        IsImpersonating = currentUser.ImpersonatorId is not null,
-        ImpersonatorName = impersonatorName,
-        PreferredCurrency = preferredCurrency,
-    }
-);
-```
-
-The extra `u.TenantId == null` filter ensures only actual SuperAdmin records can be resolved — an additional safety layer beyond the `impersonator_id` claim itself. The `PreferredCurrency` is loaded from the impersonated user's tenant, so the SuperAdmin sees prices in the tenant's currency during impersonation.
+`GetUserProfileQuery` sets `IsImpersonating` from the claim, and `ImpersonatorName` through
+`IIdentityDirectory.GetPlatformUserDisplayNameAsync`. The request is the impersonated tenant's and the SuperAdmin is
+no row of it, so the directory reads the name in a platform scope of its own, and only for a platform account (no
+tenant): a tenant user's id gives no name, a safety layer beyond the `impersonator_id` claim itself.
 
 ### Tenant Isolation During Impersonation
 
@@ -287,14 +253,11 @@ Normal session:       ICurrentUser.TenantId = null,              ImpersonatorId 
 Impersonation:        ICurrentUser.TenantId = <target_tenant>,   ImpersonatorId = <superadmin_id>
 ```
 
-`ApplicationDbContext` applies the global tenant filter:
+`DataScopeMiddleware` sets the request's data scope from that principal, and the tenant filter reads by the scope
+([TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)):
 
-```csharp
-CurrentTenantId == null || e.TenantId == CurrentTenantId
-```
-
-- **Normal SuperAdmin session:** `CurrentTenantId = null` → filter evaluates to `true` → all tenants visible
-- **During impersonation:** `CurrentTenantId = <target_tenant>` → only the target tenant's data is visible
+- **Normal SuperAdmin session:** the platform scope → no tenant's rows, except where a handler reads `AcrossTenants()`
+- **During impersonation:** the target's tenant claim → `Tenant(<target_tenant>)` → only the target tenant's data is visible
 
 All Application layer query handlers automatically scope to the impersonated tenant's data without any impersonation-specific logic.
 
@@ -314,10 +277,8 @@ All errors are defined as `static readonly` in `ImpersonationErrors.cs`:
 | `Impersonation.Auth.NotSuperAdmin`       | Forbidden  | `ImpersonateUserCommandHandler`                                                       |
 | `Impersonation.Target.IsSuperAdmin`      | Forbidden  | `ImpersonateUserCommandHandler`                                                       |
 | `Impersonation.Target.NotFound`          | NotFound   | `ImpersonateUserCommandHandler`, `SignInAsImpersonatedUserAsync`, `SignInWithIdAsync` |
-| `Impersonation.Target.NoTenant`          | Validation | `ImpersonateUserCommandHandler`                                                       |
-| `Impersonation.Target.Deleted`           | Forbidden  | Not actively triggered (soft-delete filter returns `NotFound` instead)                |
-| `Impersonation.Token.GenerationFailed`   | Problem    | Not actively triggered (retained from earlier design)                                 |
-| `Impersonation.Exit.NotImpersonating`    | Validation | `ExitImpersonationCommandHandler`                                                     |
+| `Impersonation.Target.NoTenant`          | Forbidden  | `ImpersonateUserCommandHandler`                                                       |
+| `Impersonation.Exit.NotImpersonating`    | Conflict   | `ExitImpersonationCommandHandler`                                                     |
 | `Impersonation.Principal.CreationFailed` | Problem    | `SignInAsImpersonatedUserAsync`                                                       |
 
 ---
@@ -479,7 +440,7 @@ Both impersonation start and exit publish a `SESSION_UPDATED` message via `broad
 
 ### Tenant Isolation
 
-During impersonation, all Application query handlers automatically scope to the target tenant's data via the global EF Core tenant filter. Without impersonation, a SuperAdmin's `TenantId = null` would disable the filter and expose all tenants. Impersonation reverses this: the SuperAdmin sees only what the impersonated user sees.
+During impersonation, all Application query handlers automatically scope to the target tenant's data via the global EF Core tenant filter. Without impersonation, a SuperAdmin's request runs in the platform scope and reads another tenant's rows only where a handler says `AcrossTenants()`. Impersonation narrows it further: the SuperAdmin sees only what the impersonated user sees.
 
 ### Restrictions
 
@@ -505,8 +466,8 @@ There is currently no structured audit log. The `ImpersonateUserCommand` and `Ex
 
 | HTTP | Condition                                                    |
 | ---- | ------------------------------------------------------------ |
-| 400  | `userId ≤ 0` (FluentValidation) or target user has no tenant |
-| 403  | Caller is not SuperAdmin, or target is a SuperAdmin          |
+| 400  | `userId ≤ 0` (FluentValidation)                              |
+| 403  | Caller is not SuperAdmin, target is a SuperAdmin, or target has no tenant |
 | 404  | Target user not found (including soft-deleted users)         |
 
 ### `POST /api/Impersonation/exit`
@@ -519,5 +480,5 @@ There is currently no structured audit log. The `ImpersonateUserCommand` and `Ex
 
 | HTTP | Condition                                         |
 | ---- | ------------------------------------------------- |
-| 400  | No `impersonator_id` claim in the current session |
+| 409  | No `impersonator_id` claim in the current session |
 | 404  | Original SuperAdmin not found (edge case)         |

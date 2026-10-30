@@ -12,7 +12,8 @@ namespace KuyumSmart.Infrastructure.Services;
 /// frozen tab on a connection still open — has lost a change, and the one lost may be the one that moved the possible
 /// duplicates (<see cref="OrdersChanged.DuplicatesMayChange"/>), which the changes after it need not say again.</para>
 /// <para><b>So the bus lets that page go</b>: the change that would drop the oldest completes the page's channel. The
-/// page reads what was kept, then its stream ends, and the page reconnects and reads everything anew — the new stream's
+/// channel still gives up what it kept, but the page's stream ends as soon as the channel does, perhaps a kept change or
+/// two short. That costs nothing: the page reconnects and reads everything anew — the new stream's
 /// <c>initial-state</c> is the client's resync (<c>Notifications.TabStream</c>).</para>
 /// </remarks>
 public sealed class OrderChangeBus : ChannelFanOutBus<OrdersChanged>, IOrderChangeBus

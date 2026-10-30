@@ -846,14 +846,12 @@ a different door — sealing a fiş's own rate at completion, and sorting the pr
 `CompleteSaleDocumentCommand` and PRICING-MODES.md.
 
 > **`TenantGoldRates`, `TenantSilverBarRates`, `TenantCoinRates` and `TenantCurrencyRates` are read through `TenantRateSheet`,
-> never straight off the context.** The global tenant filter is `CurrentTenantId == null || TenantId ==
-> CurrentTenantId`, and that null arm is a SuperAdmin bypass returning *every* tenant's rows — keyed by hallmark, coin or currency,
-> two configured tenants make `ToDictionaryAsync` throw and one makes a document quietly measure its
-> metal against a stranger's milyem. The sheet writes the predicate out (the documented exception to
-> "never hand-write `WHERE TenantId = X`") and hands a request with no tenant **no rows**, which falls
-> back to the hallmark and the catalog. Every reader goes through it: the board, this service and both
-> settings screens. The two `Save…` commands need tracked rows, so they repeat the predicate and refuse
-> a request with no tenant outright.
+> never straight off the context.** The sheet is the tenant's one cached copy, read through the tenant
+> filter for the data scope's tenant and kept until the tenant saves (`TenantRatesVersion`). A unit of work
+> with no tenant gets **no rows**, which falls back to the hallmark and the catalog. Every reader goes
+> through it: the board, this service and both settings screens. `SaveValuationSettingsCommand` needs
+> tracked rows, so it loads them off the context through the same filter; it is `ITenantScoped`, so a
+> request with no tenant never reaches it.
 
 ### Where the rates come from in development
 

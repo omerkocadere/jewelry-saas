@@ -1,6 +1,7 @@
 # Cache System
 
-**HybridCache** — L1 in-memory (≤10 min) + L2 distributed (Redis, 30 min default). Two MediatR
+**HybridCache** — L1 in-memory (≤10 min); L2 distributed (30 min default) only once an `IDistributedCache`
+such as Redis is registered, and none is today. Two MediatR
 behaviours: `CachingBehaviour` (position 7, `ICacheableQuery`) and `CacheInvalidationBehaviour`
 (position 8, `ICacheInvalidating`).
 
@@ -8,14 +9,15 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tenant isolation
 
-`ITenantScoped` requests get key and tags prefixed `t:{tenantId}:` automatically.
+`ITenantScoped` requests get key and tags prefixed `t:{tenantId}:` automatically, with the data scope's tenant,
+not the session's: they differ for a TV's board and in a runner's scope.
 `CacheTags.ForTenant(tenantId, tag)` produces the same prefix for handlers managing their own keys.
 
 | Situation                                             | What happens                                | Do instead                                             |
 | ----------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------ |
 | Tenant-scoped command invalidating a **global** entry | The prefix makes it miss                    | `ICacheService.RemoveByTagAsync(tag)` in the handler    |
 | `CacheTags.All` in tenant-scoped `InvalidationTags`   | Prefixed to `t:42:all` — matches nothing    | `ICacheService.RemoveByTagAsync(CacheTags.All)` directly |
-| `ITenantScoped` + `IOpenToSuperAdmin`, `TenantId == null` (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
+| `ITenantScoped` + `IOpenToSuperAdmin`, a scope with no tenant (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
 
 `All` is attached to every entry **without** a prefix, which is why it can't go through the pipeline.
 
@@ -126,7 +128,7 @@ public sealed record CreateStoreCommand(...) : ICommand<int>, ITenantScoped, ICa
 }
 ```
 
-**Manual — SuperAdmin cross-tenant.** The behaviour skips at `TenantId == null`, so inject `ICacheService`
+**Manual — SuperAdmin cross-tenant.** The behaviour skips a scope with no tenant, so inject `ICacheService`
 and call once per affected tenant. The pipeline can't discover which tenants are affected; the handler can.
 
 ```csharp
@@ -203,8 +205,8 @@ pattern for SuperAdmin cross-tenant commands.
 
 **`HybridCacheService` hands HybridCache `CancellationToken.None`, and calls the factory with it —
 never pass a request's token through.** Given a cancellable token, HybridCache runs the factory on a
-thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`,
-`ICurrentUser` reads no tenant, the tenant filter's null arm returns every tenant's rows, and the result is
+thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`, so
+`ICurrentUser` reads no one, anything the factory decides by it answers for no tenant, and the result is
 cached under this tenant's key. With `None` the factory runs inline on the caller's own flow.
 
 ## L1 staleness

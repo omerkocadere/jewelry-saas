@@ -84,6 +84,7 @@ are not references — propose deleting them.
 | `platform/SSE-SCALING.md` | The SSE buses and how far they scale |
 | `platform/RATE-LIMITING.md` | Global budget, named `RateLimitPolicies`, partitions, when an endpoint needs one |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
+| `platform/TENANT-ISOLATION.md` | The data scope, the tenant filter and `AcrossTenants()`, tenant-owned tables and their composite keys, background work per tenant, the SQL test fixture, and row-level security (designed, not built) |
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
 | `exchange-rates/EXCHANGE-RATE-CONTRACT.md` | `ExchangeRates` writer contract: source/symbol mapping, kg→gram exception |

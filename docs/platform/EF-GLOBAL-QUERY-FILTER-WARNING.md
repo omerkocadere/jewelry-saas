@@ -84,5 +84,5 @@ codebase that lifts `SoftDelete` off users — rules in
 > blanks it. Project the **ID** and resolve afterwards. `ParticipantMappingConfig` was deleted for
 > exactly this reason; `ParticipantEnrichment.WithNames` replaced it.
 
-`IgnoreQueryFilters([QueryFilters.Tenant])` still disables the principal's tenant filter exactly as
-before — `IsRequired(false)` only changes the dependent's relationship metadata.
+`AcrossTenants()` still lifts the principal's tenant filter as it lifts the dependent's — `IsRequired(false)`
+only changes the dependent's relationship metadata.

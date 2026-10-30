@@ -411,10 +411,10 @@ even if the client sends extraneous fields.
 6. If `OrderBy = "price"`: builds SQL expression tree with live rate parameters. **Fails** if gold rate is unavailable.
 7. Projects to `ProductSummaryDto`, enriches price + category name + thumbnail URLs in memory
 
-**`GetProductByShortCodeQuery`** — public/owner access via QR code:
+**`ScanProductQuery`**, its ShortCode path — public/owner access via QR code:
 
 1. Decodes ShortCode → (TenantId, ProductId) via `IShortCodeService`
-2. Bypasses global tenant filter (`IgnoreQueryFilters(["TenantFilter"])`) — soft-delete filter stays active
+2. Reads the piece in that tenant's scope (`InTenantAsync`), whoever scans it — soft-delete filter stays active
 3. **State validation** (applies to ALL callers including SuperAdmin/Owner): only `Draft`, `Active`, and `Sold` products are accessible. `Archived` and `Deleted` products return not-found.
 4. **Authorization**: SuperAdmin always, Owner always, Public only if `Active|Sold + IsPublic + TenantAllowPublicProducts`
 5. Enriches price, metal rate display, category name, image gallery

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The system has three independent SSE buses, all following the same in-process
+The system has four independent SSE buses, all following the same in-process
 `System.Threading.Channels` pattern. **Only the Infrastructure class ever changes**
 when scaling strategies are swapped — the API, Application, and frontend layers are
 untouched in every scenario.
@@ -18,8 +18,9 @@ All four derive from `ChannelFanOutBus<T>`: multiple concurrent subscribers per 
 `ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The two order buses are Bounded(100). The arrival bus drops
 the oldest like the scan's: a missed ring costs nothing, as any later arrival has the list and the counts read anew.
 The change bus cannot: a change says whether it may have moved the possible duplicates, and the ones after a lost one
-need not say it again. So a tab that falls 100 changes behind is let go (`OrderChangeBus`): its stream ends once it
-has sent what was kept, and its reconnect's `initial-state` is the client's resync. Their publisher is also the
+need not say it again. So a tab that falls 100 changes behind is let go (`OrderChangeBus`): its stream ends, perhaps
+a kept change or two short, which costs nothing, as its reconnect's `initial-state` is the client's resync and reads
+everything anew. Their publisher is also the
 Hangfire sync job, so on several servers a ring or change is heard only by tabs on the server that ran the job.
 
 **One stream per tab.** The order buses have no endpoint of their own: `/api/Notifications/stream` subscribes a tenant

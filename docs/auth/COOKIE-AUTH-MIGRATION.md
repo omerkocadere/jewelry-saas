@@ -82,7 +82,7 @@ This is the primary revocation mechanism. Password change → all sessions expir
 | `GivenName`       | FirstName          | Custom — added by `ApplicationUserClaimsPrincipalFactory`               |
 | `Surname`         | LastName           | Custom                                                                  |
 | `MobilePhone`     | PhoneNumber        | Custom                                                                  |
-| `tenant_id`       | TenantId           | Custom — null for SuperAdmin (bypasses tenant filter)                   |
+| `tenant_id`       | TenantId           | Custom — null for SuperAdmin (the request runs in the platform scope)   |
 | `impersonator_id` | Runtime only       | Custom — added during impersonation, preserved by OnRefreshingPrincipal |
 
 **Not included as claim**: `PreferredCurrency` — mutable tenant setting, must be fresh from DB each request.
@@ -103,7 +103,7 @@ public const string ImpersonatorIdClaimType = "impersonator_id";
 // Properties available via ICurrentUser (injected into handlers):
 UserId, UserName, Email, FirstName, LastName, PhoneNumber
 Roles, IsAuthenticated, IsTenantAdmin, IsSuperAdmin
-TenantId    // null for SuperAdmin — disables tenant query filter
+TenantId    // null for SuperAdmin — for authorization; whose rows is the data scope (IDataScope)
 ImpersonatorId  // null if not impersonating
 ```
 
@@ -343,7 +343,7 @@ Angular's `withNoXsrfProtection()` is registered in `provideHttpClient()` — an
 │                                                                      │
 │  ASP.NET Core (ExitImpersonationCommand handler)                     │
 │  ② Read impersonator_id claim from current cookie                    │
-│  ③ Find SuperAdmin by ID (bypasses TenantFilter)                     │
+│  ③ Find SuperAdmin by ID (IdentityDirectory, platform scope)         │
 │  ④ SignInManager.SignInAsync(admin, isPersistent: true)               │
 │     → persistent cookie restored (7-day sliding)                     │
 │  ⑤ Response: 204 NoContent                                           │
@@ -550,6 +550,7 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 9.  CORS                         (between static files and auth)
 10. Request Localization         (Accept-Language → CultureInfo, before auth for localized errors)
 11. Authentication
+11b. Data scope                  (DataScopeMiddleware: whose rows, from the principal just authenticated)
 12. Identity Log Enrichment      (UserId/TenantId into the log — before the limiter, so a 429 names its caller)
 13. Rate Limiter                 (after auth, so it can partition by user/tenant)
 14. SubscriptionStatusMiddleware (after auth, before authz — checks subscription status)

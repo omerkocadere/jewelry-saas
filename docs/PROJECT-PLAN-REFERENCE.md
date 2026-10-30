@@ -25,6 +25,7 @@ specialist docs — this file points, it does not restate them.
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | Rate limiting         | [RATE-LIMITING.md](platform/RATE-LIMITING.md)                                                                |
 | Realtime              | [SSE-SCALING.md](platform/SSE-SCALING.md)                                                                    |
+| Tenant isolation      | [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md) (the data scope, the tenant filter, tenant-owned tables) |
 
 ## Terminology
 
@@ -123,8 +124,6 @@ keyed by `Error.Code`.
 - **`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
 - **`Tenant.IsVip` bypasses subscription status enforcement in middleware only** — numeric limits and
   module gating still apply.
-- **Only the `InventoryStock` header carries `TenantId`**; its detail, snapshot and participant rows
-  isolate through the parent.
 
 ## Application
 
@@ -292,9 +291,9 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 > **A policy is a group-wide widen; check every handler under it first.** An `ITenantScoped` request is safe
 > behind it: `TenantValidationBehaviour` answers a tenantless SuperAdmin 403 before the handler runs. The risk is
 > in the two kinds it does not stop — a request that also declares `IOpenToSuperAdmin`, and one that is not
-> `ITenantScoped` at all. There the global tenant filter lets a caller with no `TenantId` read every tenant's
-> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no tenant" means; otherwise split
-> per route — see AI Studio below.
+> `ITenantScoped` at all. There a SuperAdmin's request runs in the platform scope: the tenant filter reads no
+> tenant's rows, `AcrossTenants()` reads every tenant's, and `currentUser.TenantId!.Value` throws. Such a handler
+> decides what "no tenant" means; otherwise split per route — see AI Studio below.
 
 ### Rate limiting
 
@@ -420,25 +419,23 @@ object — annotate it with its `Get*Params` type so a renamed backend field bec
 
 ## Multi-tenancy
 
-Two named EF query filters on every query:
+> For whose rows a unit of work reads (the data scope), the tenant filter, `AcrossTenants()` and the
+> tenant-owned tables, see [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md).
 
-```
-SoftDelete:    WHERE IsDeleted = false
-TenantFilter:  WHERE (CurrentTenantId IS NULL) OR (TenantId = CurrentTenantId)
-```
+Two named EF query filters on every query: `SoftDelete` (`IsDeleted = 0`) and `TenantFilter` (`TenantId =` the
+data scope's tenant, one equality). A scope with no tenant, a SuperAdmin's included, reads no tenant's rows.
+Interceptors set audit stamps, convert deletes to soft deletes, and stamp a new row's `TenantId` from the scope.
 
-A null `TenantId` (SuperAdmin) disables `TenantFilter`; `SoftDelete` always stays on. Interceptors set
-audit stamps, convert deletes to soft deletes, and assign `TenantId` on insert.
+> **Never hand-write `WHERE TenantId = X` or `WHERE IsDeleted = 0`** — you will double-filter. A platform read
+> for one named tenant is the exception: `AcrossTenants()` or `WithinScope()` plus its `Where`.
 
-> **Never hand-write `WHERE TenantId = X` or `WHERE IsDeleted = 0`** — you will double-filter.
+> **Never trust a client-supplied tenant id.** `ICurrentUser.TenantId` comes from the auth claims and is null
+> for SuperAdmin, whose request runs in the platform scope: it reads and writes another tenant's rows only
+> where its handler says `AcrossTenants()`.
 
-> **Never trust a client-supplied tenant id.** Read `ICurrentUser.TenantId` from auth claims; it is null
-> for SuperAdmin, so SuperAdmin mutation endpoints relying on `TenantFilter` alone operate across all
-> tenants and must guard explicitly.
-
-**A client-supplied tenant id may only narrow.** An optional `TenantId` filter parameter is ANDed with the
-still-active global filter, so a tenant asking for someone else's id gets zero rows. Written that way there
-is no `IsSuperAdmin` branch to get wrong — prefer it to a trust check.
+**A client-supplied tenant id may only narrow.** An optional `TenantId` filter parameter is a `Where` on
+`WithinScope()`: a tenant's request still reads through its own filter, so asking for someone else's id gets
+zero rows, and the platform gets the tenant it named. There is no `IsSuperAdmin` branch to get wrong.
 
 ### Naming a deleted user
 
@@ -454,7 +451,7 @@ with an `IsDeleted` flag the client marks.
   `SoldByUserFullName` is snapshotted at sale time, and overwriting it would rewrite what the receipt said.
 - **Two steps, never a JOIN.** `IgnoreQueryFilters` is *query-level*, so lifting `SoftDelete` inside a list
   query would also lift it off the `Product` or `TransferRequest` being paged, leaking trashed rows to fix
-  a missing name. Page first, resolve names against `Users` alone. `TenantFilter` stays on.
+  a missing name. Page first, resolve names against `Users` alone, read within the scope (`WithinScope()`).
 - **Absence is not deletion.** An ID resolving to nothing yields a null name and `IsDeleted = false`, so
   the client renders a dash rather than an unexplained trash icon.
 
@@ -468,8 +465,8 @@ see [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md).
 
 ## Public product access
 
-`GET /api/products/scan/{code}` takes a ShortCode or a CustomBarcode. The ShortCode path uses
-`IgnoreQueryFilters(["TenantFilter"])` for cross-tenant reach; CustomBarcode requires auth. A product is
+`GET /api/products/scan/{code}` takes a ShortCode or a CustomBarcode. A ShortCode encodes its piece's tenant,
+and the piece is read in that tenant's scope (`InTenantAsync`); CustomBarcode requires auth. A product is
 publicly visible when `IsPublic` **and** `TenantSettings.AllowPublicProducts` **and** `State` is Active or
 Sold.
 
@@ -490,9 +487,11 @@ category. GramBased adds karat and gross weight. **No pricing ever reaches a lab
 
 ## Background services
 
-`BackgroundService` + `IServiceScopeFactory` per sweep. **Sweeps run with no tenant context, so they must
-call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsService` (gauges, 180 s) and
-`QrScanAutoCancelService` (cancels QR sessions idle over 1 hour, every 10 min).
+A hosted service or a Hangfire job has no data scope until it names one through `IDataScopeRunner`: a sweep
+reads across tenants in `InPlatformAsync` with `AcrossTenants()`, a dispatcher queues a turn per tenant that runs
+`InTenantAsync` — see [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md). `QrScanAutoCancelService` cancels QR
+sessions idle over 1 hour, every 10 min. `BusinessMetricsService` (gauges, 180 s) is written but not registered:
+its line in `OpenTelemetryExtensions` is commented out.
 
 ## Build & run
 

@@ -72,8 +72,8 @@ public static class DependencyInjection
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
         // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run on the server
         // — orphaned QR sessions would otherwise permanently block their store; only a second process on the same
-        // database leaves it to the server (BackgroundWork). Note: BusinessMetricsService is registered
-        // conditionally inside OpenTelemetryExtensions, only when OTel is enabled.
+        // database leaves it to the server (BackgroundWork). Note: BusinessMetricsService belongs in
+        // OpenTelemetryExtensions, behind the OTel guard, where its registration is commented out: it does not run.
         if (BackgroundWork.IsEnabled(configuration))
             services.AddHostedService<QrScanAutoCancelService>();
 

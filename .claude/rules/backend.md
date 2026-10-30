@@ -9,7 +9,13 @@ paths:
 
 Base class by need: `BaseEntity<T>` (id) → `BaseAuditableEntity<T>` (+ audit stamps) →
 `FullAuditableEntity<T>` (+ soft delete). Tenant-owned entities also implement `ITenantEntity`
-(denormalized `TenantId`); `IMayBelongToTenant` is for optional ownership.
+(`TenantId`); `IMayBelongToTenant` is for optional ownership (the accounts).
+
+**Adding a table that holds a tenant's rows:** it carries `TenantId` and is an `ITenantEntity`, a child table
+too. A child's foreign key is the pair `(TenantId, ParentId)` to its parent's `(TenantId, Id)`; add the pair
+to `TenantOwnedTablesTests.OwningKeys`, which the model test does not derive. A migration adding the column to
+existing rows backfills it from the parent and fails, dropping nothing, on a row with no parent.
+→ [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
 
 **`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
 
@@ -42,7 +48,8 @@ the boundary.
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
 SortValidation → RateLock → Performance → Caching → CacheInvalidation.
 
-- Caching skips a tenantless SuperAdmin, since there is no TenantId to prefix the key.
+- Caching prefixes the key with the data scope's tenant, not the session's, and skips a scope with none
+  (a SuperAdmin's), since there is no tenant to prefix it with.
 - RateLock pins an `IRateLocked` request to its lock's rate copy before any handler reads a rate, so
   such a request is never `ICacheableQuery`.
 - Module gating is not a behaviour. It happens per endpoint group (see **API**).
@@ -58,8 +65,9 @@ and may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
 > `TenantValidationBehaviour` answers `Tenant.Access.MissingContext` (403) before the handler runs.
 > A request a platform admin must reach without impersonating also declares `IOpenToSuperAdmin`. Its
 > handler then decides which tenant it acts on: the one named on the request, the row's, or the whole
-> platform on purpose. Each such request is pinned by name in `TenantValidationBehaviourTests`. Add
-> one only by deliberate decision.
+> platform on purpose. The SuperAdmin's request runs in the platform scope, where the tenant filter reads
+> no tenant's rows, so that branch reads `WithinScope()` or `AcrossTenants()`. Each such request is pinned
+> by name in `TenantValidationBehaviourTests`. Add one only by deliberate decision.
 
 **Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
 TTL 30 min. `ITenantScoped` keys are auto-prefixed `t:{tenantId}:`. **Tags come from
@@ -97,13 +105,20 @@ order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`).
 ## Infrastructure
 
 Configurations are `IEntityTypeConfiguration<T>` in `Infrastructure/Data/Configurations/`.
-Interceptors already handle audit stamps, soft-delete cascades and `TenantId` assignment.
+Interceptors already handle audit stamps, soft-delete cascades and `TenantId` assignment, from the data scope
+(none in the platform scope: a platform write of a tenant's row sets it).
 
-> **Soft-delete and tenant filters are global.** Never hand-write `WHERE IsDeleted = 0` or
-> `WHERE TenantId = X`.
+> **Soft-delete and tenant filters are global.** The tenant filter is `TenantId =` the data scope's tenant,
+> never `ICurrentUser`'s, and a scope with no tenant reads no tenant's rows. Never hand-write
+> `WHERE IsDeleted = 0` or `WHERE TenantId = X`; the one exception is a platform read for a named tenant,
+> `AcrossTenants()` or `WithinScope()` plus its `Where`. Never `IgnoreQueryFilters()`: soft delete lifts
+> through `WithDeleted()` / `OnlyDeleted()`, the tenant filter through `AcrossTenants()` (platform scope
+> only), and `TenancyArchitectureTests` fails on any other lift.
+> → [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
 
 **Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
 `AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
+A file that opens a platform scope adds itself, with its reason, to `TenancyArchitectureTests.PlatformScopeOpeners`.
 Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an

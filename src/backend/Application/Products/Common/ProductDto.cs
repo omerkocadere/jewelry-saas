@@ -70,9 +70,9 @@ public class ProductDto : ProductBaseDto
 
     /// <summary>
     /// <c>true</c> when the authenticated caller's tenant matches the product's tenant.
-    /// Populated only by the scan endpoint; used by the frontend to conditionally
-    /// render owner-specific UI elements (edit button, access warnings).
-    /// Always <c>false</c> for anonymous callers.
+    /// Set by both endpoints: always for a tenant reading its own piece by id, never for a SuperAdmin, who stands in
+    /// no tenant. Used by the frontend to conditionally render owner-specific UI elements (edit button, access
+    /// warnings). Always <c>false</c> for anonymous callers.
     /// </summary>
     public bool IsOwner { get; set; }
 
@@ -96,8 +96,8 @@ public class ProductDto : ProductBaseDto
     /// <summary>
     /// Primary key of the tenant that owns this product.
     /// Projected via Mapster from <c>Product.TenantId</c> (no extra round-trip).
-    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> in the scan
-    /// query handler to determine <see cref="IsOwner"/>.
+    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> by both query handlers to determine
+    /// <see cref="IsOwner"/>.
     /// </summary>
     [JsonIgnore]
     public int TenantId { get; set; }

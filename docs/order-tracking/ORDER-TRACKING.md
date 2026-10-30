@@ -62,11 +62,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   under `Ignored`), also sets `Field` on every stored choice made under that type, in the mapping's transaction — marked
   web orders and typed orders follow, so a type first met as ignored and later filed under Boy / ölçü is found by the
   size filter on every order.
-- **The tenant number on pieces and choices is enforced by composite keys**: `(TenantId, Id)` is an alternate key of an
-  order and of a piece, and the foreign keys to them are the pairs `(TenantId, TrackedOrderId)` and
-  `(TenantId, TrackedOrderLineId)`. A row under another tenant's number, or under none — the sync saves with no tenant
-  session, so nothing stamps it — is refused by the database; setting the order's `TenantId` fills its pieces' and
-  choices' (`LineChoiceTenancyTests`).
+- **The tenant number on pieces and choices is enforced by composite keys**, as on every child table
+  ([TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)): the foreign keys are the pairs `(TenantId, TrackedOrderId)`
+  and `(TenantId, TrackedOrderLineId)`, so a row under another tenant's number is refused by the database, and setting
+  the order's `TenantId` fills its pieces' and choices' even from a save whose scope stamps nothing
+  (`LineChoiceTenancyTests`).
 - **A new order rings every open tab of the tenant, on any page**: `IOrderArrivalBus`, an in-process bus keyed by the
   tenant, rides the bell's own stream (`GET /api/Notifications/stream`) as `order-arrived` events — the endpoint
   subscribes a tenant user to both buses and merges them (`ServerSentEventStream.Merge`), so a tab holds one long-lived
@@ -332,13 +332,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `GROUP BY … HAVING COUNT(*) > 1` over `IX_TrackedOrders_TenantId_CustomerKey`, then those customers' counting orders
   with their pieces' product names, through the same index and `IX_TrackedOrderLines_TenantId_TrackedOrderId`. Most
   customers order once, so the rule reads a small share of a tenant's orders: its repeat customers'. The keys go to
-  SQL Server as one parameter
-  each, in batches of at most 2,000, so the second statement's cached plan is shared only by tenants with about as
-  many repeat customers, and EF never sends them as one JSON array.
-  Written in SQL, the rule matched a tenant's orders against each other, and the plan a small tenant compiled ran that
-  match once per order of a big one: past 90 s on PROD (#261); as one statement with the keys in a subquery it still
-  followed whichever tenant compiled it. Now a tenant reads within twice its own plan's pages under plans other tenants
-  compiled (`DuplicatePlanStabilityTests`). It is read three ways: the page's orders' others, for the page's customers
+  SQL Server as one parameter each, in batches of at most 2,000, so the second statement's cached plan is shared only
+  by tenants with about as many repeat customers, and EF never sends them as one JSON array. Keep the two statements
+  and the rule in C#: in one statement (the rule in SQL, or the keys in a subquery) a tenant runs on whichever
+  tenant's plan was compiled first. `DuplicatePlanStabilityTests` holds a tenant within twice its own plan's pages
+  under plans other tenants compiled. It is read three ways: the page's orders' others, for the page's customers
   only (`OfAsync`); the "Mükerrerler" filter, its count and the Excel, which take the flagged ids first and narrow the
   paged query by them (`FlaggedIdsAsync`); and the customers page's marker and its own "Mükerrerler" switch
   (`GetOrderCustomersQuery.DuplicatesOnly`, `?duplicates=1`). A page — the entry form's name box asks on every
@@ -353,11 +351,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   spaces on neither, as SQL Server's `=` pads, so a name clipped to its column after a space still matches. That
   matches `Turkish_CI_AS` on Turkish case, width and kana; where it differs, on every host and on ICU or NLS alone, is
   in `DuplicatePairs`' remarks. `DuplicateRuleDifferentialTests` holds the rule to the old SQL on every case it seeds.
-  Either channel, and shipped ones count — a duplicate
-  can come after the first has left. The window is `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the
-  owner sets it (the "Hazır seçenekler" tab); it is measured between order moments (`OrderedAt` ± N × 24 h), not tenant
-  calendar days, so two orders N days apart can fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes
-  an order out of the rule for itself and for the others, and is taken back the same way; each is a history step. A
+  Either channel, and shipped ones count — a duplicate can come after the first has left. The window is
+  `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the owner sets it (the "Hazır seçenekler" tab); it is
+  measured between order moments (`OrderedAt` ± N × 24 h), not tenant calendar days, so two orders N days apart can
+  fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes an order out of the rule for itself and for
+  the others, and is taken back the same way; each is a history step. A
   web-only customer has no customer record, so their duplicates show on the list and the order drawer, not on the
   customers page. The icon (`app-duplicate-icon`) names each other order on a line of its own — number, order day,
   status (`DuplicateOrderDto`) — in a tooltip on hover at a desk and a popover on a tap on a phone

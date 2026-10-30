@@ -60,11 +60,15 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 
 ## Never do
 
-- **Never trust a client-supplied tenant ID** — read `ICurrentUser.TenantId` from the auth claims. It
-  is **null for SuperAdmin**. `ITenantScoped` refuses every caller without one, so `TenantId!.Value` is
-  safe behind it and nowhere else; a request that also declares `IOpenToSuperAdmin` admits a tenantless
-  SuperAdmin, so null-check there and in anything not tenant-scoped. Backend FluentValidation is
-  authoritative; frontend validation is UX.
+- **Never trust a client-supplied tenant ID.** `ICurrentUser`, read from the auth claims, says who is
+  asking and is for authorization; its `TenantId` is **null for SuperAdmin**. The data scope
+  (`IDataScope`: `None`, `Tenant`, `Platform`) says whose rows a unit of work reads and writes: the
+  tenant filter, the stamp on a new row and the cache key all take it, and a SuperAdmin's request runs
+  in `Platform`, where it reads no tenant's rows unless it says `AcrossTenants()`
+  (`docs/platform/TENANT-ISOLATION.md`). `ITenantScoped` refuses every caller without a tenant, so
+  `TenantId!.Value` is safe behind it and nowhere else; a request that also declares `IOpenToSuperAdmin`
+  admits a tenantless SuperAdmin, so null-check there and in anything not tenant-scoped. Backend
+  FluentValidation is authoritative; frontend validation is UX.
 - **Never hand-edit `src/angular/src/app/core/api/`** — Orval generates it with `clean: true`, so
   anything added there is wiped. Regenerate it yourself after a contract change; never ask the user to.
 - **5122 and 4201 are the user's: use them if the work needs it, but leave them as you found

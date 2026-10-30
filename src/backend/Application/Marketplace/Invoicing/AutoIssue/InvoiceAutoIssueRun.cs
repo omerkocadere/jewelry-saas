@@ -48,8 +48,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// <para><b>Whose tenant.</b> A turn runs in the tenant's own scope, opened by the job: the tenant filter narrows every
 /// read to the tenant, and the save stamps every new row with it. The tenant is still named where a call needs it: its
 /// settings, read through the door the platform admin shares (<see cref="InvoicingSettingsService"/>), where the name
-/// has to match the filter's tenant; a secret sealed for it; the invoice claimed for one of its orders; the log. Its
-/// owner's notice names none: it goes to the scope's tenant. Only the list of tenants (<see cref="TenantsAsync"/>)
+/// has to match the filter's tenant; its subscription's status, cached under its id; a secret sealed for it; the
+/// invoice claimed for one of its orders; the log. Its owner's notice names none: it goes to the scope's tenant. Only the list of tenants (<see cref="TenantsAsync"/>)
 /// reads across tenants, in the platform's scope. A tenant whose plan has no online orders, or whose subscription does
 /// not let it act, has nothing new invoiced — the middleware that checks a request never sees this run — but what it
 /// already sent PayFlex is still asked after and recorded: those invoices exist, whatever became of its plan. A deleted

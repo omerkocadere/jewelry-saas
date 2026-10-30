@@ -13,8 +13,9 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// <summary>
 /// The change bus and a tab that stops reading — a phone's frozen tab on a connection still open. A change it lost may
 /// have been the one that moved the possible duplicates, and the changes after it need not say so: the bus lets the tab
-/// go, and its stream ends once it has sent what was kept, for the tab to reconnect and read everything anew (the
-/// stream's first event, <c>initial-state</c>, is the client's resync).
+/// go, its channel gives up what it kept and ends, and its stream ends with it, perhaps a kept change or two short, for
+/// the tab to reconnect and read everything anew (the stream's first event, <c>initial-state</c>, is the client's
+/// resync).
 /// </summary>
 public class OrderChangeBusTests
 {

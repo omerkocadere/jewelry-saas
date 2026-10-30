@@ -49,8 +49,8 @@ const PAGE_SIZE = 24;
  * {@link ImagePreview} so a click opens a full-size preview. Linking copies the variation into a
  * product's gallery (0 credits).
  *
- * <b>Two audiences, one page.</b> A SuperAdmin reaches it as a curator: the backend's tenant filter
- * is a no-op for them, so with no tenant chosen they see every tenant's renders at once, each tile
+ * <b>Two audiences, one page.</b> A SuperAdmin reaches it as a curator: the backend reads across
+ * tenants for them, so with no tenant chosen they see every tenant's renders at once, each tile
  * labelled with its owner and its asset id, narrowable by tenant and creator. Their tile actions are
  * deliberately just view, download and promote-to-gallery — every other action (edit, 4K, star,
  * link, delete) writes to the owning tenant's data or spends its credits, and the endpoints behind
@@ -134,7 +134,7 @@ export class AiStudioLibrary {
       // Nullable, not `false`: `null` is how every filter here says "unset". A default of `false`
       // would count toward the active-filter badge and ride along as `FavoritesOnly=false`.
       favoritesOnly: null as boolean | null,
-      // SuperAdmin only — a tenant caller never sees the control and the backend's global filter
+      // SuperAdmin only — a tenant caller never sees the control and the backend's tenant filter
       // pins them to their own rows regardless of what the field holds.
       tenantId: null as number | null,
     };
