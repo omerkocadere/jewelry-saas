@@ -63,9 +63,11 @@ public partial class ProcedureScriptsTests(SqlServerFixture fixture)
         var folder = Path.Combine(RepositoryRoot.Path, "src", "backend", "Infrastructure", "Data", "Scripts");
         var procedures = new Dictionary<string, string>();
         foreach (var script in Directory.GetFiles(folder, "*.sql"))
-        foreach (var batch in BatchSeparator().Split(File.ReadAllText(script)))
-            if (CreateProcedure().Match(batch) is { Success: true } create)
-                procedures.Add(create.Groups["name"].Value, batch[create.Index..]);
+        {
+            foreach (var batch in BatchSeparator().Split(File.ReadAllText(script)))
+                if (CreateProcedure().Match(batch) is { Success: true } create)
+                    procedures.Add(create.Groups["name"].Value, batch[create.Index..]);
+        }
         return procedures;
     }
 

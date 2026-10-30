@@ -340,8 +340,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         """;
 
     /// <summary>
-    /// Takes away what <see cref="TwoStockedTenantsAsync"/> seeded: the parents with what hangs off them, the reads and
-    /// frozen rows a count keeps without a cascade, then the shelves.
+    /// Takes away what <see cref="TwoStockedTenantsAsync"/> seeded: the parents with what hangs off them, the plans the
+    /// subscriptions were on, the reads and frozen rows a count keeps without a cascade, then the shelves.
     /// </summary>
     private async Task ClearAsync(int tenant, int other)
     {
@@ -358,8 +358,11 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
                 DELETE FROM OrderProductKinds WHERE TenantId IN (@a, @b);
                 DELETE FROM Counterparties WHERE TenantId IN (@a, @b);
                 DELETE FROM CounterpartyTags WHERE TenantId IN (@a, @b);
+                DECLARE @plans TABLE (Id int NOT NULL);
+                INSERT INTO @plans SELECT PlanId FROM Subscriptions WHERE TenantId IN (@a, @b);
                 DELETE FROM SubscriptionPeriods WHERE TenantId IN (@a, @b);
                 DELETE FROM Subscriptions WHERE TenantId IN (@a, @b);
+                DELETE FROM SubscriptionPlans WHERE Id IN (SELECT Id FROM @plans);
                 DELETE FROM InventoryStockDetails WHERE TenantId IN (@a, @b);
                 DELETE FROM InventoryStockProductSnapshots WHERE TenantId IN (@a, @b);
                 DELETE FROM ProductCodeCounters WHERE TenantId IN (@a, @b);

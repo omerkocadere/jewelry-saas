@@ -21,6 +21,8 @@ namespace KuyumSmart.Tests.Infrastructure;
 public sealed class DesignTimeCollection
 {
     public const string Name = "design-time";
+
+    private DesignTimeCollection() { }
 }
 
 /// <summary>
