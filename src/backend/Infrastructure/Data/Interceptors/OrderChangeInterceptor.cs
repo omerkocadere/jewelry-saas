@@ -17,10 +17,36 @@ namespace KuyumSmart.Infrastructure.Data.Interceptors;
 /// turn, and EF marks only what differs.</para>
 /// <para><b>A new order is not a change</b>: it rings as an arrival (<see cref="IOrderArrivalBus"/>), and its pieces
 /// and first step, keyed to an order not yet saved, are left out with it.</para>
+/// <para><b>Whether the possible duplicates may have changed</b> (<see cref="OrdersChanged.DuplicatesMayChange"/>) is read
+/// off the columns the duplicate rule reads (<c>OrderDuplicates</c>): an order's <see cref="DuplicateColumns"/>, an order
+/// deleted, a piece added or taken off, or a piece's product renamed. A stage, a call, a note or a choice never moves a
+/// pair, and every open tab of the tenant would count again for each.</para>
 /// </remarks>
 public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChangesInterceptor
 {
-    private Dictionary<int, HashSet<int>> pending = [];
+    /// <summary>
+    /// The order's own columns the duplicate rule reads: whether it counts (a new sale, neither cancelled nor returned,
+    /// not dismissed) and what pairs it (the customer's key and the day). Stored columns, not their inputs: a name or a
+    /// phone edit reaches the rule as <see cref="TrackedOrder.CustomerKey"/>.
+    /// </summary>
+    internal static readonly string[] DuplicateColumns =
+    [
+        nameof(TrackedOrder.Kind),
+        nameof(TrackedOrder.Status),
+        nameof(TrackedOrder.DuplicateDismissedAt),
+        nameof(TrackedOrder.CustomerKey),
+        nameof(TrackedOrder.OrderedAt),
+    ];
+
+    /// <summary>A tenant's orders changed in one save, and whether any change reached what the duplicate rule reads.</summary>
+    private sealed class TenantChanges
+    {
+        public HashSet<int> OrderIds { get; } = [];
+
+        public bool DuplicatesMayChange { get; set; }
+    }
+
+    private Dictionary<int, TenantChanges> pending = [];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -71,15 +97,15 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
 
     private void Publish()
     {
-        foreach (var (tenantId, orderIds) in pending)
-            changes.Publish(tenantId, new OrdersChanged([.. orderIds]));
+        foreach (var (tenantId, changed) in pending)
+            changes.Publish(tenantId, new OrdersChanged([.. changed.OrderIds], changed.DuplicatesMayChange));
         pending = [];
     }
 
     /// <summary>The changed orders of this save, by tenant.</summary>
-    private static Dictionary<int, HashSet<int>> Collect(DbContext? context)
+    private static Dictionary<int, TenantChanges> Collect(DbContext? context)
     {
-        var changed = new Dictionary<int, HashSet<int>>();
+        var changed = new Dictionary<int, TenantChanges>();
         if (context is null)
             return changed;
 
@@ -91,7 +117,7 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
                 continue;
             tenantOf[order.Entity.Id] = order.Entity.TenantId;
             if (order.State is EntityState.Modified or EntityState.Deleted)
-                Add(changed, order.Entity.TenantId, order.Entity.Id);
+                Add(changed, order.Entity.TenantId, order.Entity.Id, MovesDuplicates(order));
         }
 
         // A piece's choice names its piece, not its order: gathered here, and the pieces read only when one changed.
@@ -110,7 +136,7 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
                 ? OrderOf(entry)
                 : null;
             if (orderId is { } id && tenantOf.TryGetValue(id, out var tenantId))
-                Add(changed, tenantId, id);
+                Add(changed, tenantId, id, entry.Entity is TrackedOrderLine && PieceMovesDuplicates(entry));
         }
 
         // The piece, always loaded with its choices, names its order.
@@ -124,12 +150,21 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
                     && choiceLines.Contains(line.Entity.Id)
                     && tenantOf.TryGetValue(orderId, out var tenantId)
                 )
-                    Add(changed, tenantId, orderId);
+                    Add(changed, tenantId, orderId, duplicatesMayChange: false);
             }
         }
 
         return changed;
     }
+
+    /// <summary>An order deleted, or one of its <see cref="DuplicateColumns"/> changed.</summary>
+    private static bool MovesDuplicates(EntityEntry<TrackedOrder> order) =>
+        order.State == EntityState.Deleted || DuplicateColumns.Any(column => order.Property(column).IsModified);
+
+    /// <summary>A piece added, taken off, or renamed: the products its order shares with another.</summary>
+    private static bool PieceMovesDuplicates(EntityEntry piece) =>
+        piece.State is EntityState.Added or EntityState.Deleted
+        || piece.Property(nameof(TrackedOrderLine.ProductName)).IsModified;
 
     /// <summary>The order a piece, a call or a step belongs to — none while that order is itself being added.</summary>
     private static int? OrderOf(EntityEntry entry)
@@ -138,10 +173,11 @@ public sealed class OrderChangeInterceptor(IOrderChangeBus changes) : SaveChange
         return key.IsTemporary ? null : (int?)key.CurrentValue;
     }
 
-    private static void Add(Dictionary<int, HashSet<int>> changed, int tenantId, int orderId)
+    private static void Add(Dictionary<int, TenantChanges> changed, int tenantId, int orderId, bool duplicatesMayChange)
     {
-        if (!changed.TryGetValue(tenantId, out var orders))
-            changed[tenantId] = orders = [];
-        orders.Add(orderId);
+        if (!changed.TryGetValue(tenantId, out var tenant))
+            changed[tenantId] = tenant = new TenantChanges();
+        tenant.OrderIds.Add(orderId);
+        tenant.DuplicatesMayChange |= duplicatesMayChange;
     }
 }

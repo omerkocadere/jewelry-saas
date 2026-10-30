@@ -330,6 +330,7 @@ export * from './orderLineChoicesDto';
 export * from './orderLinkDto';
 export * from './orderPaymentMethod';
 export * from './orderPaymentStatus';
+export * from './ordersChanged';
 export * from './orderSearchScope';
 export * from './orderTrackingReportDto';
 export * from './orderTrackingSetupDto';

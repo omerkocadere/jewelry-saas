@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { OrderArrival, UserProfileDto } from '@core/api/models';
+import type { OrderArrival, OrdersChanged, UserProfileDto } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -155,16 +155,17 @@ describe('OrderArrivals', () => {
     expect(seen).toEqual([arrival]);
   });
 
-  // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new.
-  it('passes a change to the tenant’s orders on to the pages, with no ring', async () => {
+  // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new. The
+  // change comes as the server said it, so the duplicate count can tell whether it is its business.
+  it('passes a change to the tenant’s orders on to the pages as the server said it, with no ring', async () => {
     const { arrivals, stream } = signIn();
-    let changes = 0;
-    arrivals.changed$.subscribe(() => changes++);
+    const seen: OrdersChanged[] = [];
+    arrivals.changed$.subscribe((change) => seen.push(change));
 
-    stream.send('order-changed', { orderIds: [41, 42] });
+    stream.send('order-changed', { orderIds: [41, 42], duplicatesMayChange: true });
     await settle();
 
-    expect(changes).toBe(1);
+    expect(seen).toEqual([{ orderIds: [41, 42], duplicatesMayChange: true }]);
     expect(FakeAudioContext.tones).toBe(0);
   });
 

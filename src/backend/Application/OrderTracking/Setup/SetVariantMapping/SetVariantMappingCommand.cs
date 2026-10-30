@@ -21,7 +21,7 @@ public sealed record SetVariantMappingCommand(int Id, LineField Field) : IComman
 /// <para><b>The open lists are told here.</b> The move is one statement past the change tracker, so no save says the
 /// orders changed (<c>OrderChangeInterceptor</c>), and the re-read that follows finds the values already where the new
 /// mapping puts them. The orders whose values moved are said changed once the move is committed — every one, marked,
-/// typed or not.</para>
+/// typed or not — with no change to their possible duplicates.</para>
 /// </remarks>
 internal sealed class SetVariantMappingCommandHandler(
     IApplicationDbContext context,
@@ -48,9 +48,10 @@ internal sealed class SetVariantMappingCommandHandler(
         if (!filed.Value.Moved)
             return Result.Success();
 
-        // Said after the commit, so a page that reads its list again finds the new columns.
+        // Said after the commit, so a page that reads its list again finds the new columns. A choice's column is nothing
+        // the duplicate rule reads, so no page counts its possible duplicates again for it.
         if (filed.Value.OrderIds.Count > 0)
-            changes.Publish(tenantId, new OrdersChanged(filed.Value.OrderIds));
+            changes.Publish(tenantId, new OrdersChanged(filed.Value.OrderIds, DuplicatesMayChange: false));
         sync.RunNow(tenantId);
         return Result.Success();
     }

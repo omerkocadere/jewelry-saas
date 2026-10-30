@@ -63,7 +63,7 @@ function render({
       { provide: OrderArrivals, useValue: { arrived$: EMPTY, changed$: EMPTY, resynced$: EMPTY } },
       {
         provide: OrderDuplicateAlerts,
-        useValue: { count: signal(0), refresh: () => undefined },
+        useValue: { count: signal(0) },
       },
       {
         provide: OrderCallBackAlerts,
@@ -302,7 +302,7 @@ const sold = {
 
 /** The list on a phone, drawn from its real template with one order that may be a duplicate. */
 async function renderOnPhone(
-  alerts = { count: signal(0), refresh: vi.fn() },
+  alerts = { count: signal(0) },
   callBacks = { count: signal(0), refresh: vi.fn() },
   items: TrackedOrderListItemDto[] = [sold],
   conflicts = { count: signal(0), refresh: vi.fn() },
@@ -377,7 +377,7 @@ describe('OrderList — the duplicates line, drawn', () => {
   // those orders and stays — filled, with a ✕, as the way to let go of them — like the call-backs chip; pressed again
   // it lets them go.
   it('is drawn with the count; pressed it shows them and stays, and pressed again lets them go', async () => {
-    const alerts = { count: signal(2), refresh: vi.fn() };
+    const alerts = { count: signal(2) };
     const { list, settle } = await renderOnPhone(alerts);
 
     expect(line()?.textContent).toContain('orderTracking.duplicate.count');
@@ -398,16 +398,6 @@ describe('OrderList — the duplicates line, drawn', () => {
     await renderOnPhone();
 
     expect(line()).toBeNull();
-  });
-
-  // A list that changed an order asks the count again with it: a dismissal or a cancel takes a pair off at once.
-  it('counts again whenever the list asks again after a change', async () => {
-    const alerts = { count: signal(0), refresh: vi.fn() };
-    const { list } = await renderOnPhone(alerts);
-
-    (list as unknown as { reloadOrders(): void }).reloadOrders();
-
-    expect(alerts.refresh).toHaveBeenCalledTimes(1);
   });
 
   // A conflict is marked on its row, in words — a phone has no hover — so the tenant sees it without opening anything.

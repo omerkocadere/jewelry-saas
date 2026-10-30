@@ -65,10 +65,10 @@ public static class OpenApiExtensions
 
     /// <summary>
     /// Payloads a stream carries that no endpoint returns, so the document would otherwise not name them: the
-    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/>, and the client types its handler
-    /// with the generated model.
+    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/> and its 'order-changed' events an
+    /// <see cref="OrdersChanged"/>, and the client types its handlers with the generated models.
     /// </summary>
-    private static readonly Type[] StreamPayloads = [typeof(OrderArrival)];
+    private static readonly Type[] StreamPayloads = [typeof(OrderArrival), typeof(OrdersChanged)];
 
     private static async Task NameStreamPayloadsAsync(
         OpenApiDocument document,

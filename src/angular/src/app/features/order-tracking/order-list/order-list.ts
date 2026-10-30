@@ -642,12 +642,12 @@ export class OrderList {
   }
 
   /**
-   * The list asked again after this tab changed an order, and the possible duplicates, call-backs and conflicts counted
-   * with it: a dismissal, a cancel, a reopen or an edit may take one off — or make one.
+   * The list asked again after this tab changed an order, and the call-backs and conflicts counted with it: a call, a
+   * cancel or a reopen may take one off — or make one. Not the possible duplicates: the change comes back to this tab on
+   * the notification stream, which says whether it may have moved them (`OrderDuplicateAlerts`).
    */
   protected reloadOrders(): void {
     this.orders.refresh();
-    this.duplicateAlerts.refresh();
     this.callBackAlerts.refresh();
     this.conflictAlerts.refresh();
   }

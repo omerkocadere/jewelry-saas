@@ -1,5 +1,10 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import type { NotificationDto, NotificationSseEvent, OrderArrival } from '@core/api/models';
+import type {
+  NotificationDto,
+  NotificationSseEvent,
+  OrderArrival,
+  OrdersChanged,
+} from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
@@ -25,9 +30,10 @@ export class NotificationManager {
    *  (`OrderArrivals`). One stream per tab: a second one per tab filled a browser's six HTTP/1.1 connections. */
   readonly orderArrivals$ = this.#orderArrivals.asObservable();
 
-  readonly #orderChanges = new Subject<void>();
-  /** The tenant's orders already on the panel changed in one save — by the web-shop sync or in the panel. Which ones the
-   *  event names is not read: a page that shows orders asks for its whole list again. */
+  readonly #orderChanges = new Subject<OrdersChanged>();
+  /** The tenant's orders already on the panel changed in one save — by the web-shop sync, in the panel, this tab's own
+   *  included. A page that shows orders asks for its whole list again; the duplicate count, only when the save may have
+   *  changed the duplicates (`duplicatesMayChange`). */
   readonly orderChanges$ = this.#orderChanges.asObservable();
 
   readonly #streamResynced = new Subject<void>();
@@ -111,7 +117,10 @@ export class NotificationManager {
       if (arrival) this.#orderArrivals.next(arrival);
     });
 
-    this.eventSource.addEventListener('order-changed', () => this.#orderChanges.next());
+    this.eventSource.addEventListener('order-changed', (event) => {
+      const change = parseSseData<OrdersChanged>(event);
+      if (change) this.#orderChanges.next(change);
+    });
 
     // We bypass the browser's built-in EventSource retry and reconnect on our own backoff,
     // so every error closes the stream first.

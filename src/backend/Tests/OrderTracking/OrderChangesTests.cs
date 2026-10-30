@@ -1,8 +1,12 @@
+using System.Linq.Expressions;
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
+using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,12 +15,21 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// <summary>
 /// "An order on the panel changed", said to the tenant's open pages by the save itself (<see cref="OrderChangeInterceptor"/>):
 /// whatever command or job changed an order or one of its pieces, calls or history steps — and only when something did.
-/// A new order is not a change: it rings as an arrival.
+/// A new order is not a change: it rings as an arrival. Each change also says whether it may have changed the possible
+/// duplicates, the only changes the "Mükerrerler" count is read again for.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderChangesTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 28, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly OrderCustomer Ayse = new(
+        "Ayşe Yılmaz",
+        "+905320001122",
+        "İstanbul",
+        "Avcılar",
+        "Merkez mah."
+    );
 
     internal sealed class Bus : IOrderChangeBus
     {
@@ -29,53 +42,159 @@ public class OrderChangesTests(SqlServerFixture fixture)
         public void Publish(int tenantId, OrdersChanged change) => Published.Add((tenantId, change));
     }
 
-    private static TrackedOrder Typed(int number) =>
+    private sealed class NoSync : IOrderTrackingSyncScheduler
+    {
+        public void RunNow(int tenantId) { }
+    }
+
+    private static OrderLineDraft Piece(string product, LineAttributes? attributes = null) =>
+        new(null, null, product, null, 1, 1000m, attributes ?? new LineAttributes("A"));
+
+    private static TrackedOrder Typed(int number, LineAttributes? attributes = null) =>
         TrackedOrder
             .Enter(
                 number,
                 Now.AddDays(-1),
-                new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+                Ayse,
                 new OrderTerms(null, false, null, null),
                 OrderPaymentMethod.CashOnDelivery,
                 0m,
                 null,
-                [new OrderLineDraft(null, null, "Kazımalı Kolye", null, 1, 1000m, new LineAttributes("A"))],
+                [Piece("Kazımalı Kolye", attributes)],
                 1,
                 Now.AddDays(-1)
             )
             .Value;
 
-    private async Task<int> SeededAsync(FakeCurrentUser tenant)
+    private async Task<int> SeededAsync(FakeCurrentUser tenant, TrackedOrder? order = null)
     {
         await using var db = fixture.CreateContext(tenant);
-        var order = Typed(1);
+        order ??= Typed(1);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
         return order.Id;
     }
 
-    [RequiresDockerFact]
-    public async Task AChangedOrder_IsSaidToItsTenant()
+    /// <summary>
+    /// The panel's form saved on a <see cref="Typed"/> order: its customer, day and pieces as they are now unless one is
+    /// given, each piece by its own id — so one edit after another changes only what each gives.
+    /// </summary>
+    private static void Edit(
+        TrackedOrder order,
+        OrderCustomer? customer = null,
+        DateTimeOffset? orderedAt = null,
+        IReadOnlyList<(int? Id, OrderLineDraft Draft)>? pieces = null
+    )
     {
-        var tenant = FakeCurrentUser.ATenant();
-        var id = await SeededAsync(tenant);
-        var bus = new Bus();
+        pieces ??=
+        [
+            .. order.Lines.Select(l =>
+                ((int?)l.Id, Piece(l.ProductName, new LineAttributes(l.Personalization, l.ChoicesInOrder())))
+            ),
+        ];
+        var edited = order.Edit(
+            customer ?? order.Recipient(),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.CashOnDelivery,
+            0m,
+            null,
+            [.. pieces.Select(p => p.Draft)],
+            [.. pieces.Select(p => p.Id)],
+            Now,
+            paymentStatus: null,
+            orderedAt,
+            total: null,
+            markUpdated: false
+        );
+        Assert.True(edited.IsSuccess);
+    }
 
+    /// <summary>What one save of <paramref name="change"/> on the order said to its tenant's open pages: that order.</summary>
+    private Task<OrdersChanged> SavedAsync(FakeCurrentUser tenant, int id, Action<TrackedOrder> change) =>
+        SavedAsync(tenant, id, (order, _) => change(order));
+
+    private async Task<OrdersChanged> SavedAsync(
+        FakeCurrentUser tenant,
+        int id,
+        Action<TrackedOrder, ApplicationDbContext> change
+    )
+    {
+        var bus = new Bus();
         await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
         {
-            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
-            order.DismissDuplicate(true, Now);
+            change(await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id), db);
             await db.SaveChangesAsync();
         }
 
-        var published = Assert.Single(bus.Published);
-        Assert.Equal(tenant.TenantId, published.TenantId);
-        Assert.Equal([id], published.Change.OrderIds);
+        var (tenantId, said) = Assert.Single(bus.Published);
+        Assert.Equal(tenant.TenantId, tenantId);
+        Assert.Equal([id], said.OrderIds);
+        return said;
     }
 
-    // A piece moved to a stage changes the piece's row and a history step, not the order's own row.
+    // "Bu mükerrer değil": the order leaves the pairs it was in.
     [RequiresDockerFact]
-    public async Task APieceMovedToAStage_SaysItsOrderChanged()
+    public async Task A_dismissal_publishes_a_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+
+        var said = await SavedAsync(tenant, id, order => order.DismissDuplicate(true, Now));
+
+        Assert.True(said.DuplicatesMayChange);
+    }
+
+    // A cancelled order counts for no one.
+    [RequiresDockerFact]
+    public async Task A_cancel_publishes_a_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+
+        var said = await SavedAsync(tenant, id, order => Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess));
+
+        Assert.True(said.DuplicatesMayChange);
+    }
+
+    // The customer (their key), the day and the pieces' products are what the rule pairs orders by; each edit alone is
+    // enough. A piece renamed, added or taken off changes the products the order shares.
+    [RequiresDockerFact]
+    public async Task An_edit_of_customer_date_or_pieces_publishes_a_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+        int first = 0;
+
+        var saves = new (string What, Action<TrackedOrder> Change)[]
+        {
+            ("customer", order => Edit(order, customer: Ayse with { Phone = "+905320009999" })),
+            ("date", order => Edit(order, orderedAt: Now.AddDays(-3))),
+            (
+                "piece renamed",
+                order =>
+                {
+                    first = order.Lines.Single().Id;
+                    Edit(order, pieces: [(first, Piece("Kazımalı Kolye (Altın)"))]);
+                }
+            ),
+            (
+                "piece added",
+                order => Edit(order, pieces: [(first, Piece("Kazımalı Kolye (Altın)")), (null, Piece("Taşlı Yüzük"))])
+            ),
+            ("piece taken off", order => Edit(order, pieces: [(first, Piece("Kazımalı Kolye (Altın)"))])),
+        };
+
+        foreach (var (what, change) in saves)
+        {
+            var said = await SavedAsync(tenant, id, change);
+            Assert.True(said.DuplicatesMayChange, what);
+        }
+    }
+
+    // A piece moved to a stage changes the piece's row and a history step, not the order's own row — nor anything the
+    // duplicate rule reads.
+    [RequiresDockerFact]
+    public async Task A_stage_change_publishes_no_duplicate_change()
     {
         var tenant = FakeCurrentUser.ATenant();
         var id = await SeededAsync(tenant);
@@ -87,43 +206,56 @@ public class OrderChangesTests(SqlServerFixture fixture)
             await seed.SaveChangesAsync();
             stageId = stage.Id;
         }
-        var bus = new Bus();
 
-        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
-        {
-            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
-            Assert.True(order.SetLineStage(order.Lines.Single().Id, stageId, "Döküm", Now).IsSuccess);
-            await db.SaveChangesAsync();
-        }
+        var said = await SavedAsync(
+            tenant,
+            id,
+            order => Assert.True(order.SetLineStage(order.Lines.Single().Id, stageId, "Döküm", Now).IsSuccess)
+        );
 
-        Assert.Equal([id], Assert.Single(bus.Published).Change.OrderIds);
+        Assert.False(said.DuplicatesMayChange);
     }
 
-    // The owner filed a variant type anew and the sync read the same version again: only the piece's choices change —
-    // no row of the piece's own, no history step — and the open pages still hear of it.
+    /// <summary>
+    /// A piece's choices are not what the rule pairs orders by. The owner filed a variant type anew and the sync read the
+    /// same version again: only the piece's choices change — no row of the piece's own, no history step — and the open
+    /// pages still hear of it. The size typed again in the panel's form: the piece is applied anew, its product name
+    /// written back as it was.
+    /// </summary>
     [RequiresDockerFact]
-    public async Task APiecesChoicesAlone_SayItsOrderChanged()
+    public async Task A_piece_choice_change_publishes_no_duplicate_change()
     {
         var tenant = FakeCurrentUser.ATenant();
-        int id;
-        await using (var seed = fixture.CreateContext(tenant))
-        {
-            var order = TrackedOrder.Import(1, Web(lengthFiledAs: LineField.Ignored), Now);
-            seed.TrackedOrders.Add(order);
-            await seed.SaveChangesAsync();
-            id = order.Id;
-        }
-        var bus = new Bus();
+        var web = await SeededAsync(tenant, TrackedOrder.Import(1, Web(lengthFiledAs: LineField.Ignored), Now));
+        var typed = await SeededAsync(tenant, Typed(2, new LineAttributes("A", [new(LineField.Size, "Boy", "17 cm")])));
 
-        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
-        {
-            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
-            Assert.True(order.ApplyChannel(Web(lengthFiledAs: LineField.Size), Now));
-            Assert.Equal(EntityState.Unchanged, db.Entry(order.Lines.Single()).State);
-            await db.SaveChangesAsync();
-        }
+        var refiled = await SavedAsync(
+            tenant,
+            web,
+            (order, db) =>
+            {
+                Assert.True(order.ApplyChannel(Web(lengthFiledAs: LineField.Size), Now));
+                Assert.Equal(EntityState.Unchanged, db.Entry(order.Lines.Single()).State);
+            }
+        );
+        var resized = await SavedAsync(
+            tenant,
+            typed,
+            order =>
+                Edit(
+                    order,
+                    pieces:
+                    [
+                        (
+                            order.Lines.Single().Id,
+                            Piece("Kazımalı Kolye", new LineAttributes("A", [new(LineField.Size, "Boy", "18 cm")]))
+                        ),
+                    ]
+                )
+        );
 
-        Assert.Equal([id], Assert.Single(bus.Published).Change.OrderIds);
+        Assert.False(refiled.DuplicatesMayChange);
+        Assert.False(resized.DuplicatesMayChange);
     }
 
     private static ChannelOrder Web(LineField lengthFiledAs) =>
@@ -131,7 +263,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
             "ikas-1",
             "4410",
             Now.AddDays(-1),
-            new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+            Ayse,
             [
                 new OrderLineDraft(
                     null,
@@ -155,6 +287,103 @@ public class OrderChangesTests(SqlServerFixture fixture)
             null,
             Now.AddDays(-1)
         );
+
+    // The mapping move goes past the change tracker and says itself which orders' choices moved column: a column of a
+    // choice, which the rule never reads.
+    [RequiresDockerFact]
+    public async Task A_mapping_move_publishes_no_duplicate_change()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(
+            tenant,
+            Typed(1, new LineAttributes("A", [new(LineField.Ignored, "Bilezik Ölçüsü", "17 cm")]))
+        );
+        int mappingId;
+        await using (var seed = fixture.CreateContext(tenant))
+        {
+            var mapping = VariantFieldMapping.Create("Bilezik Ölçüsü", LineField.Ignored);
+            seed.VariantFieldMappings.Add(mapping);
+            await seed.SaveChangesAsync();
+            mappingId = mapping.Id;
+        }
+        var bus = new Bus();
+
+        await using (var owner = fixture.CreateContext(tenant))
+        {
+            var filed = await new SetVariantMappingCommandHandler(
+                owner,
+                tenant,
+                new NoSync(),
+                bus,
+                new FixedTimeProvider(Now)
+            ).Handle(new SetVariantMappingCommand(mappingId, LineField.Size), CancellationToken.None);
+            Assert.True(filed.IsSuccess);
+        }
+
+        var (tenantId, said) = Assert.Single(bus.Published);
+        Assert.Equal(tenant.TenantId, tenantId);
+        Assert.Equal([id], said.OrderIds);
+        Assert.False(said.DuplicatesMayChange);
+    }
+
+    /// <summary>
+    /// The tab that saved hears its own change: the bus hands a tenant's change to every page the tenant has open — each
+    /// connection of the notification stream subscribes on its own, the author's among them — and to no other tenant's.
+    /// So the order list leaves the duplicate count to the stream (<c>OrderDuplicateAlerts</c>).
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_change_reaches_every_open_page_of_its_tenant_the_authors_own_included()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var other = FakeCurrentUser.ATenant();
+        var id = await SeededAsync(tenant);
+        var bus = new OrderChangeBus();
+        var authors = bus.Subscribe(tenant.TenantId!.Value);
+        var colleagues = bus.Subscribe(tenant.TenantId.Value);
+        var others = bus.Subscribe(other.TenantId!.Value);
+
+        await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
+        {
+            var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
+            order.DismissDuplicate(true, Now);
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var page in new[] { authors, colleagues })
+        {
+            Assert.True(page.TryRead(out var heard));
+            Assert.Equal([id], heard.OrderIds);
+            Assert.True(heard.DuplicatesMayChange);
+            Assert.False(page.TryRead(out _));
+        }
+        Assert.False(others.TryRead(out _));
+    }
+
+    /// <summary>
+    /// Whatever decides whether an order counts for the rule (<see cref="OrderDuplicates.Counts"/>) is a column the save
+    /// watches: a condition added there and not here would leave the count stale after the change that should move it.
+    /// </summary>
+    [Fact]
+    public void Every_column_the_duplicate_rule_counts_by_is_watched()
+    {
+        var read = new MembersOf<TrackedOrder>();
+        read.Visit(OrderDuplicates.Counts);
+
+        Assert.NotEmpty(read.Names);
+        Assert.Subset(OrderChangeInterceptor.DuplicateColumns.ToHashSet(), read.Names);
+    }
+
+    private sealed class MembersOf<T> : ExpressionVisitor
+    {
+        public HashSet<string> Names { get; } = [];
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (node.Expression?.Type == typeof(T))
+                Names.Add(node.Member.Name);
+            return base.VisitMember(node);
+        }
+    }
 
     // A new order rings as an arrival; said again as a change, every open page would ask for the list twice.
     [RequiresDockerFact]
