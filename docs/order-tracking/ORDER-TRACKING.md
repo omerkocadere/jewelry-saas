@@ -277,8 +277,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   place (a call's "Tekrar ara" / "Başka güne al", or the drawer's own day box), closed by a call ("Aradım, iş bitti"),
   left by one ("Aynı kalsın": only a note) or given up ("Kaldır"). A call (`TrackedOrderCall`) carries a note and no
   day, so nothing in the log can be read as a plan; the plan's changes are timeline steps (`CallBackSet`,
-  `CallBackCancelled` — a call closes it with no step of its own). The call and its call-back are one command, so they
-  land together. A day is never in the past on the tenant's day: the validators' rule, since the domain has no tenant day.
+  `CallBackCancelled` — a call closes it with no step of its own). The plan may carry a line on why
+  (`TrackedOrder.CallBackNote`), written beside the day in the drawer's day box and shown under it: it is the day's, so it
+  is replaced with the day (a day sent with no words clears it), goes when the day does, and the table refuses one with
+  no day (`CK_TrackedOrders_CallBackNote`). A call's "Başka güne al" and "Aynı kalsın" leave it as it is — what was said
+  on a call is the call's own note, in the log — and the `CallBackSet` step carries the day and, after a space, the note.
+  The call and its call-back are one command, so they land together. A day is never in the past on the tenant's day: the validators' rule, since the domain has no tenant day.
   A logged call is deleted, never edited (`TrackedOrder.DeleteCall`): by the one who logged it or the tenant's owner
   (`TrackedOrderCallAccess.MayDelete` — the same question behind the drawer's `CanDelete`, so the button is never offered
   to one the server would refuse). The row and the `Called` step that repeated its note both go, so what was written is

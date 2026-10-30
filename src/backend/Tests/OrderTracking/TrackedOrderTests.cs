@@ -507,12 +507,12 @@ public class TrackedOrderTests
     {
         var order = Typed();
 
-        order.SetCallBack(new DateOnly(2026, 10, 31), Now);
-        order.SetCallBack(new DateOnly(2026, 11, 2), Now.AddHours(1));
+        order.SetCallBack(new DateOnly(2026, 10, 31), null, Now);
+        order.SetCallBack(new DateOnly(2026, 11, 2), null, Now.AddHours(1));
         Assert.Equal(new DateOnly(2026, 11, 2), order.CallBackOn);
         var steps = order.Events.Count;
 
-        order.SetCallBack(new DateOnly(2026, 11, 2), Now.AddHours(2));
+        order.SetCallBack(new DateOnly(2026, 11, 2), null, Now.AddHours(2));
         order.RecordCall("Aynı gün", CallBackChoice.Set, new DateOnly(2026, 11, 2), Now.AddHours(3));
 
         // Only the call is a step: its day was the day it already held.
@@ -521,6 +521,73 @@ public class TrackedOrderTests
             ["2026-10-31", "2026-11-02"],
             order.Events.Where(e => e.Kind == TrackedOrderEventKind.CallBackSet).Select(e => e.Detail)
         );
+    }
+
+    /// <summary>
+    /// The day is set with a line on why. It is the day's: written again it replaces the old one (a blank one clears it),
+    /// and the step carries it, so the timeline says why each day was set. Nothing written twice is no step.
+    /// </summary>
+    [Fact]
+    public void ACallBackNote_IsSetWithTheDay_AndReplacedWithIt()
+    {
+        var order = Typed();
+        var day = new DateOnly(2026, 10, 31);
+
+        order.SetCallBack(day, "  Maaş yatınca arayın  ", Now);
+        Assert.Equal("Maaş yatınca arayın", order.CallBackNote);
+        Assert.Equal("2026-10-31 Maaş yatınca arayın", order.Events.Last().Detail);
+        var steps = order.Events.Count;
+
+        // The same day and the same words: nothing changed.
+        order.SetCallBack(day, "Maaş yatınca arayın", Now.AddHours(1));
+        Assert.Equal(steps, order.Events.Count);
+
+        // Only the words changed: the plan was set again, and the step says to what.
+        order.SetCallBack(day, "Kargo gelince arayın", Now.AddHours(2));
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal("2026-10-31 Kargo gelince arayın", order.Events.Last().Detail);
+
+        // Moved with no words: the old ones go with the old day.
+        order.SetCallBack(new DateOnly(2026, 11, 2), "   ", Now.AddHours(3));
+        Assert.Null(order.CallBackNote);
+        Assert.Equal("2026-11-02", order.Events.Last().Detail);
+    }
+
+    [Fact]
+    public void ACallBackNote_IsClippedToItsLimit_SoItsStepIsNeverCut()
+    {
+        var order = Typed();
+
+        order.SetCallBack(new DateOnly(2026, 10, 31), new string('a', TrackedOrder.CallBackNoteMaxLength + 50), Now);
+
+        Assert.Equal(TrackedOrder.CallBackNoteMaxLength, order.CallBackNote!.Length);
+        Assert.Equal($"2026-10-31 {order.CallBackNote}", order.Events.Last().Detail);
+    }
+
+    /// <summary>The note goes with the day: a call that closes the plan or the tenant giving it up takes both.</summary>
+    [Fact]
+    public void TheNote_GoesWhenTheCallBackDoes_AndStaysWhenACallOnlyMovesIt()
+    {
+        var order = Typed();
+        order.SetCallBack(new DateOnly(2026, 10, 31), "Kargo gelince arayın", Now);
+
+        // "Başka güne al" from a call window: the plan survives the move, and so do its words.
+        order.RecordCall("Henüz gelmemiş", CallBackChoice.Set, new DateOnly(2026, 11, 3), Now.AddHours(1));
+        Assert.Equal(new DateOnly(2026, 11, 3), order.CallBackOn);
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+
+        order.RecordCall("Konuştum", CallBackChoice.Keep, null, Now.AddHours(2));
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+
+        order.RecordCall("Geldi, hallettik", CallBackChoice.Done, null, Now.AddHours(3));
+        Assert.Null(order.CallBackOn);
+        Assert.Null(order.CallBackNote);
+
+        order.SetCallBack(new DateOnly(2026, 11, 9), "Tekrar sor", Now.AddHours(4));
+        order.CancelCallBack(Now.AddHours(5));
+        Assert.Null(order.CallBackOn);
+        Assert.Null(order.CallBackNote);
     }
 
     /// <summary>A call that sets a day without one, or leaves it as it is with nothing said, is refused and records nothing.</summary>
@@ -979,6 +1046,34 @@ public class TrackedOrderTests
 
         order.RecordShipment(new OrderShipment("Aras", "123", null, null, null, Now.AddDays(2)), Now);
         Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+    }
+
+    /// <summary>
+    /// "Kargo bilgisini kaldır": every field of the parcel emptied puts a typed order back where it stood before the
+    /// parcel — open — and the timeline says so; the same save again changes nothing.
+    /// </summary>
+    [Fact]
+    public void ATakenOutParcel_PutsATypedOrderBackToOpen()
+    {
+        var order = Typed();
+        Assert.True(order.RecordShipment(new OrderShipment("DHL", "123", null, Now, null), Now).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+
+        var none = new OrderShipment(null, null, null, null, null);
+        Assert.True(order.RecordShipment(none, Now.AddHours(1)).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Open, order.Status);
+        Assert.Null(order.Carrier);
+        Assert.Null(order.TrackingNumber);
+        Assert.Null(order.ShippedAt);
+        Assert.Equal(
+            (TrackedOrderEventKind.ShipmentUpdated, "Open"),
+            (order.Events.Last().Kind, order.Events.Last().Detail)
+        );
+
+        var steps = order.Events.Count;
+        Assert.True(order.RecordShipment(none, Now.AddHours(2)).IsSuccess);
+        Assert.Equal(steps, order.Events.Count);
     }
 
     /// <summary>

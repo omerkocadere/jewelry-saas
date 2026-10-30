@@ -2868,6 +2868,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("CallBackNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<DateOnly?>("CallBackOn")
                         .HasColumnType("date");
 
@@ -3072,6 +3076,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ToTable("TrackedOrders", t =>
                         {
+                            t.HasCheckConstraint("CK_TrackedOrders_CallBackNote", "[CallBackNote] IS NULL OR ([CallBackOn] IS NOT NULL AND [CallBackNote] <> N'')");
+
                             t.HasCheckConstraint("CK_TrackedOrders_CancelReason", "([Status] = 4 AND [CancelReason] IS NOT NULL AND [CancelReason] <> N'') OR ([Status] <> 4 AND [CancelReason] IS NULL AND [CancelNote] IS NULL)");
                         });
                 });

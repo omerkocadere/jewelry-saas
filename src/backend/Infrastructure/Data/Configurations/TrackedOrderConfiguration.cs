@@ -21,6 +21,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.Note).HasMaxLength(TrackedOrder.NoteMaxLength);
         builder.Property(o => o.CancelReason).HasMaxLength(TrackedOrder.CancelReasonMaxLength);
         builder.Property(o => o.CancelNote).HasMaxLength(TrackedOrder.CancelNoteMaxLength);
+        builder.Property(o => o.CallBackNote).HasMaxLength(TrackedOrder.CallBackNoteMaxLength);
         builder.Property(o => o.Carrier).HasMaxLength(TrackedOrder.CarrierMaxLength);
         builder.Property(o => o.TrackingNumber).HasMaxLength(TrackedOrder.TrackingNumberMaxLength);
         builder.Property(o => o.TrackingLink).HasMaxLength(TrackedOrder.TrackingLinkMaxLength);
@@ -126,11 +127,17 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         // validator all ask for it, and the table holds the line against a script or a sync that forgets
         // (WhatsAppCustomers' phone). IS NOT NULL is spelled out: a CHECK passes on UNKNOWN, and NULL <> N'' is UNKNOWN.
         builder.ToTable(table =>
+        {
             table.HasCheckConstraint(
                 "CK_TrackedOrders_CancelReason",
                 $"([{nameof(TrackedOrder.Status)}] = {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NOT NULL AND [{nameof(TrackedOrder.CancelReason)}] <> N'') "
                     + $"OR ([{nameof(TrackedOrder.Status)}] <> {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NULL AND [{nameof(TrackedOrder.CancelNote)}] IS NULL)"
-            )
-        );
+            );
+            // A call-back's note goes with its day: none without one, and never an empty one (the domain nulls a blank).
+            table.HasCheckConstraint(
+                "CK_TrackedOrders_CallBackNote",
+                $"[{nameof(TrackedOrder.CallBackNote)}] IS NULL OR ([{nameof(TrackedOrder.CallBackOn)}] IS NOT NULL AND [{nameof(TrackedOrder.CallBackNote)}] <> N'')"
+            );
+        });
     }
 }

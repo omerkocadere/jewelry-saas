@@ -166,7 +166,10 @@ public enum TrackedOrderEventKind
     /// <summary>"Tekrar aramayı kaldır": the tenant gave up the call-back; the calls already logged stay.</summary>
     CallBackCancelled = 13,
 
-    /// <summary>The tenant set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>.</summary>
+    /// <summary>
+    /// The tenant set the call-back day, or changed it — the detail is the new day, as <c>yyyy-MM-dd</c>, and after a
+    /// space the note written beside it, when there is one.
+    /// </summary>
     CallBackSet = 14,
 
     /// <summary>"Siparişi geri aç": a cancel taken back — the order stands where its parcel, or the web shop, says.</summary>

@@ -219,10 +219,13 @@ export class OrderCallDialog {
   );
 }
 
-/** The day to call the customer again, set or moved without logging a call — the order's one call-back, in place. */
+/**
+ * The day to call the customer again, set or moved without logging a call — the order's one call-back, in place — with a
+ * line on why, if there is one. The note is the day's: saved with it, and gone when the day is.
+ */
 @Component({
   selector: 'app-order-call-back-dialog',
-  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM],
+  imports: [AppDialog, DatePicker, DatePresets, FloatLabel, SIGNAL_FORM, Textarea],
   template: `
     <app-dialog
       [(visible)]="visible"
@@ -257,6 +260,20 @@ export class OrderCallDialog {
             [label]="t('orderTracking.call.callBackOn')"
           />
         </div>
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <textarea
+              pTextarea
+              id="ot-call-back-note"
+              rows="2"
+              [autoResize]="true"
+              fluid
+              [formField]="dayForm.note"
+            ></textarea>
+            <label for="ot-call-back-note">{{ t('orderTracking.call.dayNote') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="dayForm.note" [label]="t('orderTracking.call.dayNote')" />
+        </div>
         <app-field-error [field]="dayForm" />
       </form>
     </app-dialog>
@@ -273,13 +290,19 @@ export class OrderCallBackDialog {
 
   /** The order's call-back day now, `yyyy-MM-dd` — null with none: the box opens on it. */
   readonly callBackOn = input<string | null>(null);
+
+  /** The note beside that day now — the box opens on it too, so saving a new day keeps the words unless they are changed. */
+  readonly callBackNote = input<string | null>(null);
   readonly saved = output<void>();
 
   private readonly draft = linkedSignal({
     source: this.visible,
     computation: () => {
       const day = untracked(this.callBackOn);
-      return { callBackOn: day ? parseDay(day) : (null as Date | null) };
+      return {
+        callBackOn: day ? parseDay(day) : (null as Date | null),
+        note: untracked(this.callBackNote) ?? '',
+      };
     },
   });
 
@@ -287,14 +310,16 @@ export class OrderCallBackDialog {
     this.draft,
     (path) => {
       requiredWhenTouched(path.callBackOn);
+      maxLength(path.note, 300);
     },
     {
       submission: {
         action: async (field) => {
           const id = this.orderId();
-          const day = formatDay(this.draft().callBackOn) ?? '';
+          const d = this.draft();
+          const day = formatDay(d.callBackOn) ?? '';
           const failure = await submitToApi(field, (o) =>
-            this.api.setTrackedOrderCallBack(id, { id, callBackOn: day }, o),
+            this.api.setTrackedOrderCallBack(id, { id, callBackOn: day, note: text(d.note) }, o),
           );
           if (failure) return failure;
           this.toast.success(this.t('orderTracking.call.daySaved'));

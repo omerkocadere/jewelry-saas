@@ -330,11 +330,15 @@ export class OrderDetail {
   protected eventLabel(event: TrackedOrderEventDto): string {
     const what = this.t(`orderTracking.event.${event.kind}`);
     if (!event.detail) return what;
-    // The day the call-back was set for travels as yyyy-MM-dd; the label words it with the day.
-    if (event.kind === 'CallBackSet')
-      return this.t('orderTracking.event.CallBackSet', {
-        date: event.detail.split('-').reverse().join('.'),
+    // The day the call-back was set for travels as yyyy-MM-dd, and after a space the note written beside it; the label
+    // words the day, and the note follows it as written.
+    if (event.kind === 'CallBackSet') {
+      const day = this.t('orderTracking.event.CallBackSet', {
+        date: event.detail.slice(0, 10).split('-').reverse().join('.'),
       });
+      const note = event.detail.slice(11);
+      return note ? `${day}: ${note}` : day;
+    }
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
     if (event.kind === 'ShipmentUpdated')

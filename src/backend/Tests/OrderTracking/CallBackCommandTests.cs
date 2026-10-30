@@ -1,3 +1,4 @@
+using System.Globalization;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Domain.OrderTracking;
@@ -54,11 +55,30 @@ public class CallBackCommandTests(SqlServerFixture fixture)
     {
         var validator = DayValidator();
 
-        var past = validator.Validate(new SetTrackedOrderCallBackCommand(1, Today.AddDays(-1)));
+        var past = validator.Validate(new SetTrackedOrderCallBackCommand(1, Today.AddDays(-1), null));
         Assert.Contains(past.Errors, e => e.ErrorMessage == "Validation.OrderTracking.Call.DayPast");
 
-        Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, Today)).IsValid);
-        Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, Today.AddDays(3))).IsValid);
+        Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, Today, null)).IsValid);
+        Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, Today.AddDays(3), null)).IsValid);
+    }
+
+    [Fact]
+    public void TheNoteBesideTheDay_IsOptional_AndAsLongAsTheDomainKeepsIt()
+    {
+        var validator = DayValidator();
+        var day = Today.AddDays(1);
+
+        Assert.True(validator.Validate(new SetTrackedOrderCallBackCommand(1, day, "Maaş yatınca arayın")).IsValid);
+        Assert.True(
+            validator
+                .Validate(new SetTrackedOrderCallBackCommand(1, day, new string('a', TrackedOrder.CallBackNoteMaxLength)))
+                .IsValid
+        );
+
+        var tooLong = validator.Validate(
+            new SetTrackedOrderCallBackCommand(1, day, new string('a', TrackedOrder.CallBackNoteMaxLength + 1))
+        );
+        Assert.Contains(tooLong.Errors, e => e.PropertyName == nameof(SetTrackedOrderCallBackCommand.Note));
     }
 
     private async Task<(FakeCurrentUser Tenant, int Id)> OrderAsync()
@@ -149,7 +169,7 @@ public class CallBackCommandTests(SqlServerFixture fixture)
         {
             await using var write = fixture.CreateContext(by);
             return await new SetTrackedOrderCallBackCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new SetTrackedOrderCallBackCommand(id, day),
+                new SetTrackedOrderCallBackCommand(id, day, null),
                 CancellationToken.None
             );
         }
@@ -165,5 +185,66 @@ public class CallBackCommandTests(SqlServerFixture fixture)
         var other = await SetAsync(FakeCurrentUser.ATenant(), Today.AddDays(9));
         Assert.Equal(OrderTrackingErrors.OrderNotFound, other.Error);
         Assert.Equal(Today.AddDays(4), (await ReadAsync(tenant, id)).CallBackOn);
+    }
+
+    private async Task<KuyumSmart.Domain.Common.Result> SetWithNoteAsync(
+        FakeCurrentUser tenant,
+        int id,
+        DateOnly day,
+        string? note
+    )
+    {
+        await using var write = fixture.CreateContext(tenant);
+        return await new SetTrackedOrderCallBackCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+            new SetTrackedOrderCallBackCommand(id, day, note),
+            CancellationToken.None
+        );
+    }
+
+    /// <summary>The note is written with the day, read back with it, and leaves with it — through the real table.</summary>
+    [RequiresDockerFact]
+    public async Task TheNote_IsSavedWithTheDay_AndLeavesWithIt()
+    {
+        var (tenant, id) = await OrderAsync();
+        var day = Today.AddDays(2);
+
+        Assert.True((await SetWithNoteAsync(tenant, id, day, "Maaş yatınca arayın")).IsSuccess);
+        var set = await ReadAsync(tenant, id);
+        Assert.Equal("Maaş yatınca arayın", set.CallBackNote);
+        Assert.Equal(
+            $"{day:yyyy-MM-dd} Maaş yatınca arayın",
+            set.Events.Last(e => e.Kind == TrackedOrderEventKind.CallBackSet).Detail
+        );
+
+        // A call that closes the plan takes the note with the day, and the table accepts it.
+        Assert.True((await CallAsync(tenant, id, "Konuştuk", CallBackChoice.Done)).IsSuccess);
+        var closed = await ReadAsync(tenant, id);
+        Assert.Null(closed.CallBackOn);
+        Assert.Null(closed.CallBackNote);
+    }
+
+    private async Task<Exception?> RefusedAsync(FakeCurrentUser tenant, int id, string set)
+    {
+        await using var db = fixture.CreateContext(tenant);
+        var update = "UPDATE TrackedOrders SET " + set + " WHERE Id = " + id.ToString(CultureInfo.InvariantCulture);
+        return await Record.ExceptionAsync(() => db.Database.ExecuteSqlRawAsync(update));
+    }
+
+    /// <summary>The domain nulls a blank and the call-back's end takes the note: the table holds the line against a script.</summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesANoteWithNoDay_AndAnEmptyNote()
+    {
+        var (tenant, id) = await OrderAsync();
+
+        var noDay = await RefusedAsync(tenant, id, "CallBackNote = N'Maaş yatınca arayın'");
+        var empty = await RefusedAsync(tenant, id, "CallBackOn = '2026-11-02', CallBackNote = N''");
+
+        Assert.Contains("CK_TrackedOrders_CallBackNote", noDay?.Message);
+        Assert.Contains("CK_TrackedOrders_CallBackNote", empty?.Message);
+
+        Assert.Null(await RefusedAsync(tenant, id, "CallBackOn = '2026-11-02', CallBackNote = N'Maaş yatınca arayın'"));
+        // The day cannot be taken away from under its note.
+        var orphaned = await RefusedAsync(tenant, id, "CallBackOn = NULL");
+        Assert.Contains("CK_TrackedOrders_CallBackNote", orphaned?.Message);
     }
 }

@@ -368,7 +368,7 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         {
             var orders = await db.TrackedOrders.OrderBy(o => o.Number).ToListAsync();
             // Today is due too; and Berfin's call closes hers.
-            orders[0].SetCallBack(new DateOnly(2026, 10, 21), Now);
+            orders[0].SetCallBack(new DateOnly(2026, 10, 21), null, Now);
             Assert.True(orders[1].RecordCall("Aradım, hallettik", CallBackChoice.Done, null, Now).IsSuccess);
             await db.SaveChangesAsync();
         }

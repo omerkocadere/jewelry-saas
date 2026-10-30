@@ -78,6 +78,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int CancelNoteMaxLength = NoteMaxLength;
 
     /// <summary>
+    /// The line beside a call-back day — why to call. Short enough that its timeline step (the day, a space, the note) is
+    /// never clipped by <see cref="TrackedOrderEvent.DetailMaxLength"/>.
+    /// </summary>
+    public const int CallBackNoteMaxLength = 300;
+
+    /// <summary>
     /// What a cancelled order says when ikas cancelled it: nobody picked a reason, and a cancelled order holds none
     /// blank. Not on the tenant's list — the system writes it, so it cannot be picked.
     /// </summary>
@@ -184,10 +190,17 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? DeliveredAt { get; private set; }
 
     /// <summary>
-    /// The day the latest call said to call the customer again — "Aranacaklar" lists the order from the call on, and the
-    /// row shows the day, lit from that day on. A later call without one ends it.
+    /// The order's one call-back day — the plan, set and moved in place, closed by a call or given up. "Aranacaklar" lists
+    /// the order for it, and the row shows the day, lit from that day on.
     /// </summary>
     public DateOnly? CallBackOn { get; private set; }
+
+    /// <summary>
+    /// Why to call on <see cref="CallBackOn"/>, in the words of whoever set it — optional. Held by an order with a
+    /// call-back day and by no other: it goes with the day, and the table refuses it alone
+    /// (<c>CK_TrackedOrders_CallBackNote</c>).
+    /// </summary>
+    public string? CallBackNote { get; private set; }
 
     /// <summary>The day a typed order's parcel came back. A web order's return is read from the web shop's status.</summary>
     public DateTimeOffset? ReturnedAt { get; private set; }
@@ -737,11 +750,13 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         switch (then)
         {
             case CallBackChoice.Set:
-                SetCallBack(day!.Value, now);
+                // A call moves the day; the plan's own note is not what was said on the call, so it stays.
+                SetCallBack(day!.Value, CallBackNote, now);
                 break;
             case CallBackChoice.Done:
                 // The call is what closes it: no step of its own, the call's is enough.
                 CallBackOn = null;
+                CallBackNote = null;
                 break;
             // Keep: the day stays. With none to keep, nothing changes either.
         }
@@ -749,17 +764,21 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The tenant sets the day to call the customer again, or moves it — one day at a time, in place. The same day
-    /// again changes nothing and records nothing. A day gone by is the caller's to refuse: the domain has no tenant day
+    /// The tenant sets the day to call the customer again, or moves it — one day at a time, in place — with a line on
+    /// why, if it has one (the old line goes: the note is written for the day it sits beside). The same day and the same
+    /// note again change nothing and record nothing. A day gone by is the caller's to refuse: the domain has no tenant day
     /// to read it on.
     /// </summary>
-    public void SetCallBack(DateOnly day, DateTimeOffset now)
+    public void SetCallBack(DateOnly day, string? note, DateTimeOffset now)
     {
-        if (CallBackOn == day)
+        var clean = OrderText.Clean(note, CallBackNoteMaxLength);
+        if (CallBackOn == day && CallBackNote == clean)
             return;
 
         CallBackOn = day;
-        Record(TrackedOrderEventKind.CallBackSet, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), now);
+        CallBackNote = clean;
+        var when = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Record(TrackedOrderEventKind.CallBackSet, clean is null ? when : $"{when} {clean}", now);
     }
 
     /// <summary>
@@ -793,6 +812,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return;
 
         CallBackOn = null;
+        CallBackNote = null;
         Record(TrackedOrderEventKind.CallBackCancelled, detail: null, now);
     }
 

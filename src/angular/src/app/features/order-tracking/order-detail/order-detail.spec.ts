@@ -18,6 +18,7 @@ import { OrderDetail } from './order-detail';
 /** The drawer's own methods and signals, which its template reaches and a spec has to as well. */
 interface Internals {
   deleteCall(call: { id: number }): void;
+  eventLabel(event: { kind: string; detail: string | null }): string;
   reopen(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
 }
@@ -61,6 +62,16 @@ class CancelDialogStub {
   readonly saved = output<void>();
 }
 
+/** The call-back day's dialog, standing in for the real one: what the drawer opens it on. */
+@Component({ selector: 'app-order-call-back-dialog', template: '' })
+class CallBackDialogStub {
+  readonly visible = model(false);
+  readonly orderId = input<number>();
+  readonly callBackOn = input<string | null>(null);
+  readonly callBackNote = input<string | null>(null);
+  readonly saved = output<void>();
+}
+
 /** The comparison dialog, standing in for the real one: whether it is open, and on which order. */
 @Component({ selector: 'app-order-compare-dialog', template: '' })
 class CompareDialogStub {
@@ -92,6 +103,7 @@ async function render(held = detail(), drawn = false) {
               PhonePipe,
               DuplicatesRowStub,
               CancelDialogStub,
+              CallBackDialogStub,
               CompareDialogStub,
             ],
             schemas: [NO_ERRORS_SCHEMA],
@@ -363,6 +375,97 @@ describe('OrderDetail', () => {
 
     expect(deleteCall).toHaveBeenCalledWith(7, 31);
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the call-back plan', () => {
+    /** An open order holding a call-back day, drawn whole. */
+    const planned = (note: string | null) =>
+      detail({
+        calls: [],
+        events: [],
+        copies: [],
+        source: null,
+        customerReturnCount: 0,
+        order: {
+          ...detail().order,
+          lines: [],
+          callBackOn: '2026-11-02',
+          callBackInDays: 3,
+          callBackNote: note,
+        },
+      } as Partial<TrackedOrderDetailDto>);
+
+    // The day's own words sit in the plan's box with the day and its buttons — never among the calls, where they would read
+    // as one that was made; no words, no line.
+    it('says the note in the plan\'s own box, with the day and its two buttons, and nothing when it has none', async () => {
+      const withNote = await render(planned('Maaş yatınca arayın'), true);
+      const root: HTMLElement = withNote.fixture.nativeElement;
+      const plan = root.querySelector('[data-testid="call-back-plan"]')!;
+
+      expect(plan.querySelector('app-call-back-day')).not.toBeNull();
+      expect(plan.querySelector('[data-testid="call-back-note"]')?.textContent).toContain(
+        'orderTracking.call.noteLabel',
+      );
+      expect(plan.querySelector('[data-testid="call-back-note"]')?.textContent).toContain(
+        'Maaş yatınca arayın',
+      );
+      expect([...plan.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+        'orderTracking.call.changeDay',
+        'orderTracking.call.removeDay',
+      ]);
+      expect(
+        root.querySelector('[aria-labelledby="order-calls"] [data-testid="call-back-note"]'),
+      ).toBeNull();
+
+      TestBed.resetTestingModule();
+      const without = await render(planned(null), true);
+      expect(
+        (without.fixture.nativeElement as HTMLElement).querySelector('[data-testid="call-back-note"]'),
+      ).toBeNull();
+    });
+
+    // No day: the box says so and offers the one button, "Gün koy" — no remove for what is not there.
+    it('offers only "set a day" when there is none', async () => {
+      const none = detail({
+        calls: [],
+        events: [],
+        copies: [],
+        source: null,
+        customerReturnCount: 0,
+        order: { ...detail().order, lines: [], callBackOn: null, callBackInDays: null, callBackNote: null },
+      } as Partial<TrackedOrderDetailDto>);
+      const { fixture } = await render(none, true);
+      const plan = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="call-back-plan"]')!;
+
+      expect(plan.textContent).toContain('orderTracking.call.noPlan');
+      expect([...plan.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+        'orderTracking.call.setDay',
+      ]);
+    });
+
+    // "Değiştir" opens on the day and the words it holds, so a moved day keeps its reason unless the tenant rewrites it.
+    it('opens the day dialog on the order\'s day and its note', async () => {
+      const { fixture } = await render(planned('Maaş yatınca arayın'), true);
+      const dialog = fixture.debugElement.query(By.directive(CallBackDialogStub))
+        .componentInstance as CallBackDialogStub;
+
+      expect(dialog.orderId()).toBe(7);
+      expect(dialog.callBackOn()).toBe('2026-11-02');
+      expect(dialog.callBackNote()).toBe('Maaş yatınca arayın');
+    });
+
+    // The server writes the day, then — after a space — the note: the step says both, and a note with dashes and digits
+    // in it is still only a note.
+    it('words a call-back step with the day and, after it, the note beside it', async () => {
+      const { drawer } = await render();
+
+      expect(drawer.eventLabel({ kind: 'CallBackSet', detail: '2026-11-02' })).toBe(
+        'orderTracking.event.CallBackSet',
+      );
+      expect(
+        drawer.eventLabel({ kind: 'CallBackSet', detail: '2026-11-02 Pazartesi 10-12 arası arayın' }),
+      ).toBe('orderTracking.event.CallBackSet: Pazartesi 10-12 arası arayın');
+    });
   });
 
   it('dismisses the duplicate warning and brings it back, telling the list each time', async () => {

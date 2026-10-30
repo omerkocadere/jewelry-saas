@@ -64,8 +64,9 @@ on and no column clicked the list and its Excel run soonest first (`callBackOn a
 header's sort (PrimeNG 22 has no `removableSort`); the phone has no sort.
 
 > **Amended the same day:** the filter became one "Arama" dropdown, `CallFilter` (was `CallBackFilter`), with one more
-> choice, `Called`; the line over the list stays as its shortcut to `Due`. `docs/order-tracking/ORDER-TRACKING.md` holds the rules
-> as built.
+> choice, `Called`; the line over the list stays as its shortcut to `Due`. The plan also took an optional note
+> (`CallBackNote`), written with the day in the drawer's day box and gone with it. `docs/order-tracking/ORDER-TRACKING.md`
+> holds the rules as built.
 
 ## Data and API
 

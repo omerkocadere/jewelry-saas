@@ -51,6 +51,8 @@ export interface TrackedOrderListItemDto {
   callBackOn: string | null;
   /** @nullable */
   callBackInDays: number | null;
+  /** @nullable */
+  callBackNote: string | null;
   paymentStatus: null | OrderPaymentStatus;
   customerKey: string;
   /** @nullable */

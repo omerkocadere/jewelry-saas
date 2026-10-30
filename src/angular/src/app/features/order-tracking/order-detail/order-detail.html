@@ -555,27 +555,37 @@
 
       <!-- ── Beside the order: the calls to the customer, and everything that happened to it ── -->
       <aside class="border-surface flex min-w-0 flex-col gap-5 lg:border-s lg:ps-5">
-        <!-- Always there, said empty when it is: the first call must not push the timeline down. -->
-        <section class="flex flex-col gap-2" aria-labelledby="order-calls">
-          <h3 id="order-calls" class="font-semibold">{{ t('orderTracking.call.list') }}</h3>
-          <!-- The order's one call-back — where to set it, move it or give it up. The calls below are only the log of what
-               was said: no day on them, so nothing there can be mistaken for a plan. -->
-          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-            <span class="flex items-center gap-1.5">
-              <span class="text-muted-color">{{ t('orderTracking.call.plan') }}:</span>
-              @if (d.order.callBackOn; as day) {
+        <!-- The order's one call-back, a block of its own: the day, the note written for it, and where to set it, move it
+             or give it up. The calls below are only the log of what was said — no day on them, so nothing there can be
+             mistaken for a plan, and nothing here for a call. A bordered box like the pieces' below: PrimeNG has no
+             component for a labelled group of a value and its actions. -->
+        <section class="flex flex-col gap-2" aria-labelledby="order-plan">
+          <h3 id="order-plan" class="font-semibold">{{ t('orderTracking.call.plan') }}</h3>
+          <div
+            class="border-surface rounded-border flex flex-col gap-3 border p-3"
+            data-testid="call-back-plan"
+          >
+            @if (d.order.callBackOn; as day) {
+              <div class="flex flex-col gap-1.5">
                 <app-call-back-day [day]="day" [inDays]="d.order.callBackInDays ?? 0" />
-              } @else {
-                <span class="text-muted-color">{{ t('orderTracking.call.noPlan') }}</span>
-              }
-            </span>
-            <span class="flex items-center gap-1">
+                <!-- Why to call that day, in the words of whoever set it: it goes with the day. -->
+                @if (d.order.callBackNote; as note) {
+                  <p class="text-sm whitespace-pre-line" data-testid="call-back-note">
+                    <span class="text-muted-color">{{ t('orderTracking.call.noteLabel') }}:</span>
+                    {{ note }}
+                  </p>
+                }
+              </div>
+            } @else {
+              <p class="text-muted-color text-sm">{{ t('orderTracking.call.noPlan') }}</p>
+            }
+            <div class="flex flex-wrap gap-2">
               <button
                 pButton
                 type="button"
+                size="small"
                 severity="secondary"
-                class="whitespace-nowrap"
-                [text]="true"
+                [outlined]="true"
                 (click)="dayOpen.set(true)"
               >
                 <i class="pi pi-calendar" aria-hidden="true"></i>
@@ -589,9 +599,9 @@
                 <button
                   pButton
                   type="button"
+                  size="small"
                   severity="secondary"
-                  class="whitespace-nowrap"
-                  [text]="true"
+                  [outlined]="true"
                   [disabled]="cancellingCallBack()"
                   (click)="cancelCallBack()"
                 >
@@ -599,8 +609,13 @@
                   {{ t('orderTracking.call.removeDay') }}
                 </button>
               }
-            </span>
+            </div>
           </div>
+        </section>
+
+        <!-- Always there, said empty when it is: the first call must not push the timeline down. -->
+        <section class="flex flex-col gap-2" aria-labelledby="order-calls">
+          <h3 id="order-calls" class="font-semibold">{{ t('orderTracking.call.list') }}</h3>
           @if (d.calls.length) {
             <ul class="divide-surface flex flex-col divide-y">
               @for (call of d.calls; track call.id) {
@@ -673,6 +688,7 @@
       [(visible)]="dayOpen"
       [orderId]="o.id"
       [callBackOn]="d.order.callBackOn"
+      [callBackNote]="d.order.callBackNote"
       (saved)="saved()"
     />
     <app-order-cancel-dialog

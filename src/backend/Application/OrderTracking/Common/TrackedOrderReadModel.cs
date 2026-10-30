@@ -174,6 +174,7 @@ internal sealed class TrackedOrderReadModel
             ],
             order.CallBackOn,
             order.CallBackOn is { } callBack ? callBack.DayNumber - _today.DayNumber : null,
+            order.CallBackNote,
             order.PaymentStatus,
             order.CustomerKey,
             CustomerIdOf(order),

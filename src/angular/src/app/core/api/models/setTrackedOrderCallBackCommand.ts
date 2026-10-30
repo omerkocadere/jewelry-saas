@@ -9,4 +9,6 @@
 export interface SetTrackedOrderCallBackCommand {
   id: number;
   callBackOn: string;
+  /** @nullable */
+  note: string | null;
 }
