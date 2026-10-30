@@ -209,6 +209,8 @@ Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles with an `ind
   - Computed fine-metal (has) grams: `(12, 3)`. Reference: `SaleDocument.PureGoldOut`.
   - Screens still print has at 2 decimals (`formatGrams`, `gram` pipe), so a printed column can sit
     0,01 off its printed total.
-- **Indexes:** never a standalone `HasIndex(e => e.TenantId)`, since `ApplicationDbContext` adds it.
-  Do add explicit unique/composite ones, e.g. `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
+- **Indexes:** never a standalone `HasIndex(e => e.TenantId)`: `EntityIndexConventions` adds one wherever no key
+  or unfiltered index already leads with `TenantId`. Nothing adds an `IsDeleted` index; declare one only for a
+  statement measured to read more without it, and name the statement. Do add explicit unique/composite ones, e.g.
+  `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`. Index reads on a database: `tools/index-usage/`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)`.

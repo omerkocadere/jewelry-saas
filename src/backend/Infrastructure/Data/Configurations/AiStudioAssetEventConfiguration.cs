@@ -12,9 +12,8 @@ public class AiStudioAssetEventConfiguration : IEntityTypeConfiguration<AiStudio
         // CreativeDirectionKey mirrors the asset's own cap (stable key, not an FK).
         builder.Property(e => e.CreativeDirectionKey).HasMaxLength(64).IsRequired();
 
-        // The stats query groups by a dimension filtered on EventType; creative direction is the primary dimension.
-        builder.HasIndex(e => new { e.EventType, e.CreativeDirectionKey });
-        // Date-range filtering for the stats screen.
+        // Date-range filtering for the stats screen. The stats query counts each event type inside one GROUP BY, with no
+        // EventType predicate, so an index led by EventType serves none of its plans (#239).
         builder.HasIndex(e => e.OccurredAt);
     }
 }

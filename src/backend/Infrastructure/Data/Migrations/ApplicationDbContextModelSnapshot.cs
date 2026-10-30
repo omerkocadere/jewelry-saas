@@ -494,8 +494,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("EventType", "CreativeDirectionKey");
-
                     b.ToTable("AiStudioAssetEvents");
                 });
 
@@ -619,8 +617,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("TenantId", "InspirationId");
 
                     b.HasIndex("InspirationId");
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("AiStudioInspirationFavorites");
                 });
@@ -1436,8 +1432,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Name")
                         .IsUnique()
@@ -3059,7 +3053,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CustomerKey");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CustomerKey"), new[] { "Kind", "Status", "DuplicateDismissedAt", "OrderedAt", "Channel", "CustomerId" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CustomerKey"), new[] { "Kind", "Status", "DuplicateDismissedAt", "OrderedAt", "Channel", "CustomerId", "Number" });
 
                     b.HasIndex("TenantId", "ExternalOrderId")
                         .IsUnique()
@@ -3131,8 +3125,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("TenantId");
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("TrackedOrderCounters");
                 });
@@ -3795,8 +3787,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("TenantId", "CategoryId");
 
-                    b.HasIndex("TenantId");
-
                     b.ToTable("ProductCodeCounters");
                 });
 
@@ -4044,8 +4034,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("TenantId", "Year");
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("SaleDocumentCounters");
                 });

@@ -40,7 +40,18 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
         // SortOrder gets no index of its own for exactly the same reason, and it is the same judgement call twice
         // rather than one inherited from the other: it now leads the curation list and the gallery's "newest"
         // view, and the reorder writes scan a contiguous range of it. All three are scans over a few hundred rows.
-        builder.HasIndex(i => new { i.IsActive, i.CreativeDirectionKey, i.UseCount }).IsDescending(false, false, true);
+        builder
+            .HasIndex(i => new
+            {
+                i.IsActive,
+                i.CreativeDirectionKey,
+                i.UseCount,
+            })
+            .IsDescending(false, false, true);
+
+        // The gallery's count (UpdateAiStudioInspirationCommand) seeks this: 2 logical reads on KuyumSmartTest, 45 for
+        // the table without it (#239).
+        builder.HasIndex(i => i.IsDeleted);
 
         // One inspiration per source asset. Makes "promote twice" a database guarantee rather than a check the
         // handler can lose a race to. Filtered so purged-source rows (SourceAssetId null) and DELETED rows don't
@@ -49,6 +60,9 @@ public sealed class AiStudioInspirationConfiguration : IEntityTypeConfiguration<
         // De-listing is NOT deletion and deliberately keeps the slot: the row still exists, still resolves for
         // the jobs that used it, and the way back is to publish it again (SetActive) — not to promote a second
         // copy of the same image.
-        builder.HasIndex(i => i.SourceAssetId).IsUnique().HasFilter("[SourceAssetId] IS NOT NULL AND [IsDeleted] = 0");
+        builder
+            .HasIndex(i => i.SourceAssetId)
+            .IsUnique()
+            .HasFilter("[SourceAssetId] IS NOT NULL AND [IsDeleted] = 0");
     }
 }

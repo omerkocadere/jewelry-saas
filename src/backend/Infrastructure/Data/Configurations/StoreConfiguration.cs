@@ -14,13 +14,16 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(s => s.Name).HasMaxLength(200);
         builder.Property(s => s.Description).HasMaxLength(1000);
 
-        // NOTE: TenantId standalone index is added automatically by EntityIndexConventions.
         // Composite index for the primary tenant-scoped store list query (ORDER BY Name within tenant).
         // (TenantId, Name) allows SQL Server to seek by TenantId and return rows in Name order
         // without a sort operator — eliminates the key lookup + sort that the standalone index requires.
         // No SuperAdmin standalone (Name) index needed: SuperAdmin navigates stores through Tenants,
         // never issues a cross-tenant store-name search.
         builder.HasIndex(s => new { s.TenantId, s.Name });
+
+        // The platform's store count (GetDashboardStatisticsQuery) seeks this: 2 logical reads on KuyumSmartTest, 3 for
+        // the table without it (#239).
+        builder.HasIndex(s => s.IsDeleted);
 
         // Configure Products relationship
         builder

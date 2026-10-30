@@ -209,7 +209,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         // Apply per-entity IEntityTypeConfiguration<T> classes from this assembly.
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-        // Add framework-wide indexes (IsDeleted, TenantId) based on marker interfaces.
+        // The TenantId index every tenant entity needs and no key or index already gives it.
         builder.ApplyAutomaticIndexes();
 
         // Add named global query filters (SoftDelete, TenantFilter) for soft-delete + multi-tenancy.

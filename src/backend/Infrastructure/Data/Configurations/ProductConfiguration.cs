@@ -144,6 +144,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.TenantId, p.LastModifiedBy });
         builder.HasIndex(p => p.LastModifiedBy);
 
+        // The platform's product count (GetDashboardStatisticsQuery: COUNT(*) WHERE IsDeleted = 0) seeks this: 17 logical
+        // reads on KuyumSmartTest, 80 through {TenantId, Created} without it (#239).
+        builder.HasIndex(p => p.IsDeleted);
+
         // ============================================================
         // The sale stamp — written by every door a piece leaves the shelf by (Product.MarkSold).
         // Indexed for tenant-scoped reports and the "filter by seller" UI in the product list.

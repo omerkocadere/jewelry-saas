@@ -1,58 +1,50 @@
+using Microsoft.EntityFrameworkCore.Metadata;
+
 namespace KuyumSmart.Infrastructure.Data.ModelConfiguration;
 
 /// <summary>
-/// Conventions that add framework-wide indexes to entities based on the marker interfaces they
-/// implement. Centralizes performance-critical indexing rules so individual
-/// <c>IEntityTypeConfiguration&lt;T&gt;</c> classes do not need to repeat them.
+/// The one index the model adds by marker interface rather than by configuration: <c>TenantId</c> on every tenant
+/// entity that nothing else lets SQL Server seek by tenant.
 /// </summary>
 internal static class EntityIndexConventions
 {
     /// <summary>
-    /// Adds default performance indexes for every entity in the model:
-    /// <list type="bullet">
-    ///   <item><description><c>IsDeleted</c> on every <see cref="ISoftDeletable"/> entity.</description></item>
-    ///   <item><description><c>TenantId</c> on every <see cref="ITenantEntity"/> entity (required FK).</description></item>
-    ///   <item><description><c>TenantId</c> on every <see cref="IMayBelongToTenant"/> entity (nullable FK), unless it also implements <see cref="ITenantEntity"/>.</description></item>
-    /// </list>
-    /// Runs <em>after</em> the per-entity configurations are applied, so any explicit composite index a
-    /// configuration already declared is visible here. The single-column <c>TenantId</c> index is therefore
-    /// skipped when a <em>non-filtered</em> composite index already leads with <c>TenantId</c> (e.g.
-    /// <c>{TenantId, Created}</c>): the composite serves a bare <c>WHERE TenantId = @t</c> seek as a left-prefix,
-    /// so the extra single-column index would be pure write overhead with no read benefit. A <em>filtered</em>
-    /// leading-TenantId index (e.g. <c>{TenantId, StoreId} WHERE StoreId IS NOT NULL</c>) does NOT count — it
-    /// only covers the filtered subset, so it cannot serve the tenant filter for excluded rows; those entities
-    /// still need the full single-column index.
+    /// Adds a single-column <c>TenantId</c> index to every <see cref="ITenantEntity"/> and
+    /// <see cref="IMayBelongToTenant"/> entity unless a key or an unfiltered index already leads with <c>TenantId</c>.
     /// </summary>
+    /// <remarks>
+    /// <para>Runs after the per-entity configurations, so every key and index they declared is visible here. Any of
+    /// them that leads with <c>TenantId</c> serves the tenant filter's <c>WHERE TenantId = @t</c> as a left prefix: a
+    /// composite primary key (<c>(TenantId, InspirationId)</c>), the alternate key a composite foreign key targets
+    /// (<c>(TenantId, Id)</c>), a unique or plain composite index. EF keeps keys apart from indexes in its metadata, so
+    /// both are asked. A <em>filtered</em> index does not count: it holds only its predicate's rows, so it cannot serve
+    /// the filter for the others.</para>
+    /// <para>There is no automatic <c>IsDeleted</c> index: a lone flag seldom narrows a read, yet every write maintains
+    /// it (#239). Where a statement was measured to read more without one, its table declares the index in its own
+    /// configuration and names the statement.</para>
+    /// </remarks>
     public static ModelBuilder ApplyAutomaticIndexes(this ModelBuilder modelBuilder)
     {
-        foreach (var clrType in modelBuilder.Model.GetEntityTypes().Select(entityType => entityType.ClrType))
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().ToList())
         {
-            if (typeof(ISoftDeletable).IsAssignableFrom(clrType))
-            {
-                modelBuilder.Entity(clrType).HasIndex(nameof(ISoftDeletable.IsDeleted));
-            }
+            // Both markers expose a TenantId column; the index is identical.
+            if (
+                !typeof(ITenantEntity).IsAssignableFrom(entity.ClrType)
+                && !typeof(IMayBelongToTenant).IsAssignableFrom(entity.ClrType)
+            )
+                continue;
 
-            // Both ITenantEntity and IMayBelongToTenant expose a TenantId column; the index is identical.
-            if (typeof(ITenantEntity).IsAssignableFrom(clrType) || typeof(IMayBelongToTenant).IsAssignableFrom(clrType))
-            {
-                var entityBuilder = modelBuilder.Entity(clrType);
+            var tenantLeads =
+                entity.GetKeys().Any(key => LeadsWithTenant(key.Properties))
+                || entity.GetIndexes().Any(index => LeadsWithTenant(index.Properties) && index.GetFilter() is null);
 
-                // Skip the redundant single-column index only if a NON-filtered composite already leads with
-                // TenantId. A filtered index covers just its predicate's rows, so it can't replace the full
-                // tenant-seek index (GetFilter() is non-null for filtered indexes).
-                var hasLeadingTenantIndex = entityBuilder
-                    .Metadata.GetIndexes()
-                    .Any(index =>
-                        index.Properties[0].Name == nameof(ITenantEntity.TenantId) && index.GetFilter() is null
-                    );
-
-                if (!hasLeadingTenantIndex)
-                {
-                    entityBuilder.HasIndex(nameof(ITenantEntity.TenantId));
-                }
-            }
+            if (!tenantLeads)
+                modelBuilder.Entity(entity.ClrType).HasIndex(nameof(ITenantEntity.TenantId));
         }
 
         return modelBuilder;
     }
+
+    private static bool LeadsWithTenant(IReadOnlyList<IMutableProperty> properties) =>
+        properties[0].Name == nameof(ITenantEntity.TenantId);
 }

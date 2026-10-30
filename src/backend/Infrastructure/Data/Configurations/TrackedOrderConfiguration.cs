@@ -90,8 +90,9 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         });
 
         // A customer's earlier orders and returns are read by this key, on every order opened and entered. It carries
-        // what the duplicate rule filters each order by (OrderDuplicates.CandidatesAsync), so the tenant's repeat
-        // customers are found in this index alone.
+        // what the duplicate rule filters each order by and the number it returns (OrderDuplicates.CandidatesAsync), so
+        // the tenant's repeat customers and their orders are found in this index alone (with Number, the 5,000-order
+        // tenant of DuplicatePlanStabilityTests reads 692 pages instead of 705, the 80,000-order one 13,520 instead of 13,839).
         builder
             .HasIndex(o => new { o.TenantId, o.CustomerKey })
             .IncludeProperties(o => new
@@ -102,6 +103,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
                 o.OrderedAt,
                 o.Channel,
                 o.CustomerId,
+                o.Number,
             });
 
         // A resend or a repair points at the order it follows; that order is never deleted from under it.

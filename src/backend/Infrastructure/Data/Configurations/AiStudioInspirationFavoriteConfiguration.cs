@@ -22,9 +22,5 @@ public sealed class AiStudioInspirationFavoriteConfiguration : IEntityTypeConfig
             .HasForeignKey(f => f.InspirationId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
-
-        // Note: EntityIndexConventions only inspects GetIndexes(), and a primary key is not an index, so it will
-        // still add a redundant single-column IX_..._TenantId on top of this composite PK. Harmless on a join
-        // table this small — do not "fix" the convention for one entity.
     }
 }

@@ -73,7 +73,9 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
         // Its tag links (CounterpartyTagLinkConfiguration) carry this tenant and are held to it by the pair.
         builder.HasAlternateKey(c => new { c.TenantId, c.Id });
 
-        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+        // A tenant's count can intersect this with a TenantId index under the tenant filter's equality, as the AI Studio
+        // library's does. PROD has no history of that plan yet: the index audit 30 days after release decides it (#239).
+        builder.HasIndex(c => c.IsDeleted);
     }
 
     private static void ConfigureDetails(ComplexPropertyBuilder<IdentityDetails> details)

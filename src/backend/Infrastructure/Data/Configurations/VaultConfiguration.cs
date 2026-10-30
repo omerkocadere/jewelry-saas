@@ -29,6 +29,10 @@ public sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
         // the tenant wanted, since only an admin has no store.
         builder.HasIndex(v => new { v.TenantId, v.StoreId });
 
+        // The platform's profit report reaches every live vault through this (GetProfitReportQuery): 2 logical reads on
+        // KuyumSmartTest, 3 for the table without it (#239).
+        builder.HasIndex(v => v.IsDeleted);
+
         // One kasa per store. Named, so it is a second index over the same two columns rather than a
         // reconfiguration of the plain one above — which every store-filtered vault read seeks on and
         // which must keep indexing every drawer. Filtered on IsDeleted as the name index is, so a

@@ -14,13 +14,26 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
         // One account per customer. The 1:1 relationship itself is configured on the Customer side.
         builder.HasIndex(a => a.CounterpartyId).IsUnique().HasFilter("[IsDeleted] = 0");
 
+        // A tenant's count can intersect this with the TenantId index under the tenant filter's equality, as the AI
+        // Studio library's does. PROD has no history of that plan yet: the index audit 30 days after release decides
+        // it (#239).
+        builder.HasIndex(a => a.IsDeleted);
+
         // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
         // rather than two because CreditLimitUnit already says which it is.
 
-        builder.HasMany(a => a.Balances).WithOne().HasForeignKey(b => b.CurrentAccountId).OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(a => a.Balances)
+            .WithOne()
+            .HasForeignKey(b => b.CurrentAccountId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Restrict, not Cascade: the ledger is the audit trail. Deleting an account must not be able
         // to erase the movements that explain its balance.
-        builder.HasMany(a => a.Entries).WithOne().HasForeignKey(e => e.CurrentAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasMany(a => a.Entries)
+            .WithOne()
+            .HasForeignKey(e => e.CurrentAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
