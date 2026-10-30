@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 
@@ -16,13 +17,16 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 /// <para><b>Once per shop per rate copy.</b> The key carries the copy's stamp and the shop's margin
 /// version, so every board of a shop shares one count of each copy, and nothing needs invalidating: a new
 /// copy, or a saved margin, is a new key.</para>
+///
+/// <para><b>The shop is the data scope's</b> — the one whose margins the quotes are counted on, and the one a
+/// saved margin advances the version of. A TV's board runs in the TV's shop, a person's in theirs.</para>
 /// </remarks>
 internal sealed class PriceScreenQuotes(
     IValuationService valuation,
     PriceScreenCatalog catalog,
     IExchangeRateService exchangeRates,
     ICacheService cache,
-    ICurrentUser currentUser,
+    IDataScope dataScope,
     TenantRatesVersion versions
 )
 {
@@ -36,7 +40,7 @@ internal sealed class PriceScreenQuotes(
     public async Task<ScreenQuotes> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {
         var tenantId =
-            currentUser.TenantId
+            dataScope.Current.ShopId
             ?? throw new InvalidOperationException("A shop's prices are only ever read inside the shop.");
 
         // The board is a function of the rate copy and the shop's margins, and its key says so: a new copy
@@ -68,7 +72,9 @@ internal sealed class PriceScreenQuotes(
                     await valuation.QuotePureGoldAsync(ValuationSide.Sell, currency, cancellationToken)
                 );
 
-            rows.Add(new PriceScreenRowDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode, buy, sell));
+            rows.Add(
+                new PriceScreenRowDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode, buy, sell)
+            );
         }
 
         // When the figures were last true. A feed gone quiet leaves every row unquoted, and the screen
@@ -99,6 +105,8 @@ internal sealed class PriceScreenQuotes(
         // here is a defect — thrown rather than drawn as a gap that would look like a quiet feed.
         return quote.IsSuccess
             ? quote.Value.UnitPrice
-            : throw new InvalidOperationException($"The catalog's own {asset.AssetKey} was refused: {quote.Error.Code}");
+            : throw new InvalidOperationException(
+                $"The catalog's own {asset.AssetKey} was refused: {quote.Error.Code}"
+            );
     }
 }

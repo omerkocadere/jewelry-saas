@@ -24,7 +24,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// document quietly priced against a stranger's figures. Neither shows up on any screen.</para>
 ///
 /// <para>Against a real server because the question <i>is</i> the query: which rows come back for
-/// whom. Nothing in-memory proves how the sheet's predicate composes with the global filter.</para>
+/// whom, which only the tenant filter in SQL answers.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class TenantRateSheetTests(SqlServerFixture fixture)
@@ -60,10 +60,9 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// <b>No tenant means no rows, never every tenant's.</b> Left to the global filter this read
-    /// returned both shops' 14K rows and <c>ToDictionaryAsync</c> threw on the duplicate hallmark —
-    /// and with only one other shop configured it would not have thrown at all, it would have priced
-    /// the request against that shop's milyem.
+    /// <b>No tenant means no rows, never every tenant's.</b> Two shops' 14K rows would make
+    /// <c>ToDictionaryAsync</c> throw on the duplicate hallmark, and one other shop's would price the request
+    /// against that shop's milyem; a scope with no shop reads neither, and falls back to the hallmark.
     /// </summary>
     [RequiresDockerFact]
     public async Task ARequestBelongingToNoShop_GetsNoRowsRatherThanEveryShops()
@@ -146,7 +145,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var us = FakeCurrentUser.OnTenant(Us);
 
         await using var db = fixture.CreateContext(us);
-        var row = (await SheetAsync(db, us)).CoinRates.Single(r => r.Code == CoinCode);
+        var row = (await SheetAsync(db)).CoinRates.Single(r => r.Code == CoinCode);
 
         Assert.Equal((OurCoinHas, CatalogCoinHas), (row.PureGoldGrams, row.CatalogPureGoldGrams));
     }
@@ -174,12 +173,10 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     /// <b>A save belonging to no shop is refused, not applied to whatever came back.</b>
     /// </summary>
     /// <remarks>
-    /// The write side cannot read through the sheet — it needs tracked rows — so it writes the same
-    /// predicate out, for the shop the request stands in; a request with no tenant to write for never
-    /// reaches it (<c>TenantValidationBehaviour</c>: the command is tenant-scoped and opens itself to
-    /// nobody else). Left to the global filter the load returned both shops' rows and threw on the
-    /// duplicate key; a single other shop configured and it would not have thrown at all, it would
-    /// have overwritten that shop's sheet.
+    /// The write side cannot read through the sheet — it needs tracked rows — so it loads them off the
+    /// context, through the tenant filter, for the shop the request stands in; a request with no tenant to
+    /// write for never reaches it (<c>TenantValidationBehaviour</c>: the command is tenant-scoped and opens
+    /// itself to nobody else).
     /// </remarks>
     [RequiresDockerFact]
     public async Task ASaveBelongingToNoShop_IsRefused_AndMovesNobodysFigures()
@@ -205,7 +202,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private async Task<decimal> SavedFinenessAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
-        var settings = await SheetAsync(db, user);
+        var settings = await SheetAsync(db);
 
         return settings.GoldRates.Single(row => row.Purity == Purity).PureFineness;
     }
@@ -214,16 +211,15 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private async Task<decimal> SavedCoinHasAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
-        var settings = await SheetAsync(db, user);
+        var settings = await SheetAsync(db);
 
         return settings.CoinRates.Single(row => row.Code == CoinCode).PureGoldGrams;
     }
 
-    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db, ICurrentUser user)
+    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db)
     {
         var handler = new GetValuationSettingsQueryHandler(
             db,
-            user,
             RateSheets.Fresh(db),
             new StubExchangeRateService(HasAltinTry)
         );

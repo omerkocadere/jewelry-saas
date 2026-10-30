@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
@@ -63,10 +64,18 @@ public class PriceScreenQuotesTests
 
         var has = quotes.Rows[0];
         Assert.Equal(
-            (PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold, RecordingValuation.PureGoldBuy, RecordingValuation.PureGoldSell),
+            (
+                PriceScreenLines.PureGoldKey,
+                PriceScreenLineKind.PureGold,
+                RecordingValuation.PureGoldBuy,
+                RecordingValuation.PureGoldSell
+            ),
             (has.AssetKey, has.Kind, has.Buy, has.Sell)
         );
-        Assert.Equal([(ValuationSide.Buy, DisplayCurrency.EUR), (ValuationSide.Sell, DisplayCurrency.EUR)], _valuation.PureGoldCalls);
+        Assert.Equal(
+            [(ValuationSide.Buy, DisplayCurrency.EUR), (ValuationSide.Sell, DisplayCurrency.EUR)],
+            _valuation.PureGoldCalls
+        );
     }
 
     [Fact]
@@ -119,6 +128,31 @@ public class PriceScreenQuotesTests
         var write = Assert.Single(_cache.Writes);
         Assert.Equal(CacheTags.ForTenant(Shop, $"price-screen-quotes:TRY:1:{_versions.For(Shop)}"), write.Key);
         Assert.Equal(PriceScreenQuotes.Lifetime, write.Expiration);
+    }
+
+    /// <summary>
+    /// The key names the data scope's shop — the shop whose margins the prices were counted on, and whose saved margin
+    /// moves the version — so two shops never share a board, and a scope with no shop has none to read.
+    /// </summary>
+    [Fact]
+    public async Task EachShopsScope_HasPricesOfItsOwn_AndAScopeWithNoShop_HasNone()
+    {
+        const int Other = Shop + 1;
+        _versions.Advance(Other);
+
+        await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+        await Quotes(scope: DataScope.Shop(Other)).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+
+        Assert.Equal(
+            [
+                CacheTags.ForTenant(Shop, $"price-screen-quotes:TRY:1:{_versions.For(Shop)}"),
+                CacheTags.ForTenant(Other, $"price-screen-quotes:TRY:1:{_versions.For(Other)}"),
+            ],
+            _cache.Writes.Select(write => write.Key)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Quotes(scope: DataScope.Platform).ForAsync(DisplayCurrency.TRY, CancellationToken.None)
+        );
     }
 
     [Fact]
@@ -183,14 +217,15 @@ public class PriceScreenQuotesTests
     private PriceScreenQuotes Quotes(
         StubExchangeRateService? rates = null,
         ICacheService? cache = null,
-        TenantRatesVersion? versions = null
+        TenantRatesVersion? versions = null,
+        DataScope? scope = null
     ) =>
         new(
             _valuation,
             Catalog(),
             rates ?? new StubExchangeRateService(gramRate: 7_000m),
             cache ?? _cache,
-            FakeCurrentUser.OnTenant(Shop),
+            TestDataScope.Of(scope ?? DataScope.Shop(Shop)),
             versions ?? _versions
         );
 

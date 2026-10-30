@@ -107,7 +107,7 @@ internal sealed class GetSalesSummaryQueryHandler(
 
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
-        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         var documents = context
             .SaleDocuments.AsNoTracking()

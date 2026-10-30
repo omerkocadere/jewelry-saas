@@ -35,7 +35,6 @@ public sealed record GetValuationSettingsQuery : IQuery<ValuationSettingsDto>, I
 
 internal sealed class GetValuationSettingsQueryHandler(
     IApplicationDbContext context,
-    ICurrentUser currentUser,
     TenantRateSheet rateSheet,
     IExchangeRateService exchangeRates
 ) : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
@@ -120,8 +119,7 @@ internal sealed class GetValuationSettingsQueryHandler(
         // Every note the feed quotes against lira, spread or not — the sheet shows a row to fill in, not
         // an empty list the owner has to know to add to. None at all for a shop not in lira (remarks).
         var currencyRates =
-            await context.GetPreferredCurrencyAsync(currentUser, cancellationToken)
-            == ValuationRates.SpreadQuoteCurrency
+            await context.GetPreferredCurrencyAsync(cancellationToken) == ValuationRates.SpreadQuoteCurrency
                 ? await CurrencyRatesAsync(cancellationToken)
                 : [];
 

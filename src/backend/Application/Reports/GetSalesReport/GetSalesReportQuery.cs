@@ -38,7 +38,6 @@ public sealed record GetSalesReportQuery(int? StoreId = null, DateOnly? AsOf = n
 
 internal sealed class GetSalesReportQueryHandler(
     IApplicationDbContext dbContext,
-    ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog,
     TimeProvider timeProvider
 ) : IQueryHandler<GetSalesReportQuery, SalesReportDto>
@@ -381,7 +380,7 @@ internal sealed class GetSalesReportQueryHandler(
         // Read per request and carried on the response: the report is cached, and a figure in a currency
         // the shop has since left is dropped with the cache when the currency changes
         // (UpdateTenantCurrencyCommand) rather than outliving it for a quarter of an hour.
-        var currency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
         // One upper bound on the source every aggregation below composes on, so none of them can forget
         // it — the headline, the daily series, the records and the lists alike know nothing of what

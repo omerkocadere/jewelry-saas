@@ -58,9 +58,7 @@ internal static class StoreKasa
     /// <summary>Opens the kasa for the first store of a tenant being provisioned.</summary>
     /// <remarks>
     /// No name check, and not for lack of care: the tenant was created moments ago and has no vaults
-    /// to collide with. Asking would be worse than useless — provisioning runs as a SuperAdmin or an
-    /// anonymous registrant, with no tenant for the global filter to scope by, so the check would read
-    /// every other shop's drawer names.
+    /// to collide with, so there is nothing to ask.
     /// </remarks>
     public static Vault OpenInNewTenant(IApplicationDbContext context, ILocalizer localizer, Store store)
     {

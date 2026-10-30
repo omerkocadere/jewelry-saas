@@ -376,7 +376,6 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
                 new PriceScreenSheet(
                     db,
                     new RecordingCache(),
-                    shop.Admin,
                     new FixedSubscription(AccessLevel.Full),
                     new PrefixUrlSigner()
                 ),

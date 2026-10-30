@@ -31,7 +31,7 @@ public partial class GetExchangeRateStatusQueryHandler(
         var now = timeProvider.GetUtcNow();
         var isSuperAdmin = currentUser.IsSuperAdmin;
 
-        var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var displayCurrency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
         // Resolved once here — reused in both the happy path and the error fallback.
         var (fiat1, fiat2) = FiatRates(displayCurrency);

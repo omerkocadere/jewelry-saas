@@ -236,7 +236,6 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
         await using var context = fixture.CreateContext();
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );

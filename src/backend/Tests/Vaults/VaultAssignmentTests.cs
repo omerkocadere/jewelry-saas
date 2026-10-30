@@ -104,7 +104,8 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
 
     /// <summary>
     /// The shop's drawer is handed only to the shop's own people: a member of another shop and a platform account
-    /// are both refused, by the tenant filter alone, and the drawer keeps its staff.
+    /// are both refused, by the tenant filter alone, and the drawer keeps its staff — while a newcomer of the shop's
+    /// own is taken, so the refusals are the filter's and not a door shut on everyone.
     /// </summary>
     [RequiresDockerFact]
     public async Task AnotherShopsMember_OrAPlatformAccount_IsNeverAdded()
@@ -122,6 +123,7 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
         var stranger = await IdentityHost.AccountAsync(fixture, other, Roles.StoreStaff);
         var platform = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
         var member = await IdentityHost.AccountAsync(fixture, Tenant, Roles.StoreStaff);
+        var colleague = await IdentityHost.AccountAsync(fixture, Tenant, Roles.StoreStaff);
         int vaultId;
         await using (var seed = fixture.CreateContext())
         {
@@ -140,6 +142,9 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
             Assert.False(await ApplyAsync(vaultId, [member.Id, stranger.Id]));
             Assert.False(await ApplyAsync(vaultId, [member.Id, platform.Id]));
             Assert.Equal([member.Id], await AssignedAsync(vaultId));
+
+            Assert.True(await ApplyAsync(vaultId, [member.Id, colleague.Id]));
+            Assert.Equal([member.Id, colleague.Id], await AssignedAsync(vaultId));
         }
         finally
         {

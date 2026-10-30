@@ -120,7 +120,6 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         var report = await new GetSalesReportQueryHandler(
             run.Db,
-            FakeCurrentUser.SuperAdmin(),
             SeededGoldCoinCatalog.Over(run.Db),
             new FixedTimeProvider(Now)
         ).Handle(new GetSalesReportQuery(), CancellationToken.None);

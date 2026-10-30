@@ -81,7 +81,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext(user);
 
-        Assert.Equal(new PureGoldRateDto(1m, 1m), (await SheetAsync(db, user)).PureGoldRate);
+        Assert.Equal(new PureGoldRateDto(1m, 1m), (await SheetAsync(db)).PureGoldRate);
         Assert.Equal((HasRate, HasRate), await QuoteAsync(db));
     }
 
@@ -99,7 +99,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(user);
 
-        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read, user)).PureGoldRate);
+        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read)).PureGoldRate);
         Assert.Equal((6_559.99m, 6_625.91m), await QuoteAsync(read));
     }
 
@@ -133,7 +133,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
             Assert.True((await SaveAsync(db, rate: null)).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
-        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read, user)).PureGoldRate);
+        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read)).PureGoldRate);
     }
 
     /// <summary>
@@ -205,11 +205,10 @@ public class PureGoldRateTests(SqlServerFixture fixture)
             CancellationToken.None
         );
 
-    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db, ICurrentUser user) =>
+    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db) =>
         (
             await new GetValuationSettingsQueryHandler(
                 db,
-                user,
                 RateSheets.Fresh(db),
                 new StubExchangeRateService(gramRate: HasRate)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)
@@ -232,7 +231,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
     private async Task<PureGoldRateDto> PureGoldRateAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
-        return (await SheetAsync(db, user)).PureGoldRate;
+        return (await SheetAsync(db)).PureGoldRate;
     }
 
     private async Task<bool> AnyRowAsync()

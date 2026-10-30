@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Application.Subscriptions.Common;
+using KuyumSmart.Domain.PriceScreens;
 
 namespace KuyumSmart.Application.PriceScreens.Common;
 
@@ -30,7 +30,6 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 internal sealed class PriceScreenSheet(
     IApplicationDbContext context,
     ICacheService cache,
-    ICurrentUser currentUser,
     ISubscriptionStatusService subscriptions,
     ICloudFrontSigningService urlSigner
 )
@@ -97,8 +96,10 @@ internal sealed class PriceScreenSheet(
     /// </summary>
     public string? LogoUrl(ShopBoardSettings shop) => shop.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
 
+    /// <summary>The data scope's shop: the one whose rows the board reads, so the one its cache key names.</summary>
     private int TenantId() =>
-        currentUser.TenantId ?? throw new InvalidOperationException("A price board is only ever read inside its own shop.");
+        context.DataScope.ShopId
+        ?? throw new InvalidOperationException("A price board is only ever read inside its own shop.");
 
     private async Task<ScreenRow?> LoadScreenAsync(int screenId, CancellationToken cancellationToken) =>
         await context

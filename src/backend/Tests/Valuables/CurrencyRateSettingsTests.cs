@@ -73,7 +73,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
             Assert.True((await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
-        var sheet = await SheetAsync(read, user);
+        var sheet = await SheetAsync(read);
 
         Assert.Equal(
             [new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m), new CurrencyRateDto(SettlementUnit.EUR, 0m, 0m)],
@@ -113,7 +113,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(shop);
 
         await using (var read = fixture.CreateContext(user))
-            Assert.Empty((await SheetAsync(read, user)).CurrencyRates);
+            Assert.Empty((await SheetAsync(read)).CurrencyRates);
 
         await using (var db = fixture.CreateContext())
             await db
@@ -124,7 +124,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         await using (var read = fixture.CreateContext(user))
             Assert.Contains(
                 new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m),
-                (await SheetAsync(read, user)).CurrencyRates
+                (await SheetAsync(read)).CurrencyRates
             );
     }
 
@@ -160,13 +160,11 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         );
 
     private static async Task<ValuationSettingsDto> SheetAsync(
-        Application.Common.Interfaces.IApplicationDbContext db,
-        ICurrentUser user
+        Application.Common.Interfaces.IApplicationDbContext db
     ) =>
         (
             await new GetValuationSettingsQueryHandler(
                 db,
-                user,
                 RateSheets.Fresh(db),
                 new StubExchangeRateService(gramRate: 7_000m)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)

@@ -61,7 +61,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
     {
         var today = timeProvider.GetUtcToday();
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
-        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         // The same narrowing the summary applies to its money figures: a document keeps the currency
         // its prices were agreed in forever, and adding lira to dollar magnitudes yields a number in

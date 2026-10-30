@@ -124,7 +124,7 @@ internal sealed class GetProductsQueryHandler(
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
         // Metal rates are already in the display currency (e.g. HAS_USD when display=USD).
         // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
-        var displayCurrency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var displayCurrency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         var metalRates = await exchangeRateService.GetMetalRatesAsync(displayCurrency, cancellationToken);
         var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);

@@ -4,10 +4,9 @@ namespace KuyumSmart.Application.Common.Extensions;
 public static class TenantSettingsExtensions
 {
     /// <summary>
-    /// The tenant's preferred display currency, read fresh from the DB so a currency change takes
-    /// effect on the next request. Lira when nothing says otherwise: a tenant with no settings row
-    /// yet, and SuperAdmin — who has no tenant, and for whom the unfiltered <c>TenantSettings</c>
-    /// set would otherwise hand back an arbitrary tenant's row.
+    /// The preferred display currency of the shop the context reads, read fresh from the DB so a currency
+    /// change takes effect on the next request. Lira when nothing says otherwise: a shop with no settings row
+    /// yet, and a scope with no shop — the platform's — whose tenant filter reads no settings row at all.
     /// </summary>
     /// <remarks>
     /// This read used to be hand-rolled at three call sites in two shapes — two of them a
@@ -18,19 +17,13 @@ public static class TenantSettingsExtensions
     /// </remarks>
     public static async Task<DisplayCurrency> GetPreferredCurrencyAsync(
         this IApplicationDbContext context,
-        ICurrentUser currentUser,
         CancellationToken cancellationToken
-    )
-    {
-        if (!currentUser.TenantId.HasValue)
-            return DisplayCurrency.TRY;
-
-        return await context
-                .TenantSettings.AsNoTracking()
-                .Select(s => (DisplayCurrency?)s.PreferredCurrency)
-                .FirstOrDefaultAsync(cancellationToken)
-            ?? DisplayCurrency.TRY;
-    }
+    ) =>
+        await context
+            .TenantSettings.AsNoTracking()
+            .Select(s => (DisplayCurrency?)s.PreferredCurrency)
+            .FirstOrDefaultAsync(cancellationToken)
+        ?? DisplayCurrency.TRY;
 
     /// <summary>
     /// Whether the software enforces MASAK for the shop the context reads

@@ -53,7 +53,7 @@ internal sealed class GetProductsExportQueryHandler(
 
         if (request.SoldPriceMin.HasValue || request.SoldPriceMax.HasValue)
         {
-            var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+            var displayCurrency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
             var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
             var tryRate = conversionRates.GetValueOrDefault(DisplayCurrency.TRY);

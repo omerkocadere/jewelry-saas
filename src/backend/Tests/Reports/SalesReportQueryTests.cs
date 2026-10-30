@@ -288,7 +288,6 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );
@@ -465,7 +464,6 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );

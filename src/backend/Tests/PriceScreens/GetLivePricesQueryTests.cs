@@ -6,11 +6,11 @@ using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
-using KuyumSmart.Domain.PriceScreens;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
@@ -43,7 +43,10 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
 
         var board = await AskAsync(FakeCurrentUser.OnTenant(us));
 
-        Assert.Equal(("Goldman", null, "signed:logos/goldman.webp"), (board.TenantName, board.StoreName, board.LogoUrl));
+        Assert.Equal(
+            ("Goldman", null, "signed:logos/goldman.webp"),
+            (board.TenantName, board.StoreName, board.LogoUrl)
+        );
         Assert.Equal(Now, board.ServerTime);
     }
 
@@ -114,13 +117,13 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         cache ??= new RecordingCache();
 
         var handler = new GetLivePricesQueryHandler(
-            new PriceScreenSheet(db, cache, user, new FixedSubscription(access), new PrefixUrlSigner()),
+            new PriceScreenSheet(db, cache, new FixedSubscription(access), new PrefixUrlSigner()),
             new PriceScreenQuotes(
                 new FixedValuation(),
                 new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
                 new StubExchangeRateService(gramRate: 7_000m),
                 cache,
-                user,
+                TestDataScope.Of(user),
                 new TenantRatesVersion()
             ),
             StubGoldCoinCatalog.Empty,

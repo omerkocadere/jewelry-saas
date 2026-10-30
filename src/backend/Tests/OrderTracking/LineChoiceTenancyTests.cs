@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A piece and each of its choices carry the order's shop. The sync saves with no shop session, so nothing stamps them
-/// but the keys: the order's shop number reaches the rows through them, and the database refuses a row under another.
+/// A piece and each of its choices carry the order's shop — even from a save whose scope stamps nothing, because the
+/// keys carry it: the order's shop number reaches the rows through them, and the database refuses a row under another.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class LineChoiceTenancyTests(SqlServerFixture fixture)
@@ -37,7 +37,7 @@ public class LineChoiceTenancyTests(SqlServerFixture fixture)
             ExternalLineId: "l-1"
         );
 
-    /// <summary>A web order taken by the sync: the job runs as no shop and sets the order's own number by hand.</summary>
+    /// <summary>A web order saved from a scope with no shop, its shop and number set on the order alone.</summary>
     [RequiresDockerFact]
     public async Task ASyncMadeOrder_CarriesItsShopToEveryRow()
     {
