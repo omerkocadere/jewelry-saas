@@ -1,0 +1,37 @@
+<section class="flex flex-col gap-3">
+  <h2 class="text-color text-lg font-semibold">
+    {{ t('orderTracking.reports.section.cancellations') }}
+  </h2>
+
+  @if (reasons().length > 0) {
+    <p-table [value]="reasons()" size="small">
+      <ng-template #header>
+        <tr>
+          <th scope="col">{{ t('orderTracking.reports.col.reason') }}</th>
+          <th scope="col" class="text-right">{{ t('orderTracking.reports.col.orders') }}</th>
+          <th scope="col" class="text-right">{{ t('orderTracking.reports.col.share') }}</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-reason>
+        <tr>
+          <td>
+            <!-- Its orders in the list: the box's own filter, so the number here is the rows there. -->
+            <a
+              class="text-primary font-medium hover:underline"
+              routerLink="/order-tracking"
+              [queryParams]="{ why: reason.reason }"
+            >
+              {{ reason.reason }}
+            </a>
+          </td>
+          <td class="text-right tabular-nums">{{ reason.orders | number }}</td>
+          <td class="text-right tabular-nums">
+            {{ reason.share === null ? '—' : (reason.share / 100 | percent: '1.0-1') }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  } @else {
+    <app-empty-state framed [message]="t('orderTracking.reports.cancellations.empty')" />
+  }
+</section>

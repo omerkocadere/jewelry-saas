@@ -59,7 +59,7 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     {
         var order = TrackedOrder.Import(number, Channel(number, TrackedOrderStatus.Open), Now);
         if (cancelledHere)
-            order.Cancel(Now);
+            order.Cancel(Now, "Müşteri vazgeçti");
         order.ApplyChannel(Channel(number, ikas, Now.AddDays(1)), Now.AddDays(1));
         return order;
     }
@@ -92,8 +92,8 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     private async Task CancelAsync(FakeCurrentUser shop, int id)
     {
         await using var write = fixture.CreateContext(shop);
-        var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Later)).Handle(
-            new CancelTrackedOrderCommand(id),
+        var cancelled = await new CancelTrackedOrderCommandHandler(write, new FakeLocalizer(), new FixedTimeProvider(Later)).Handle(
+            new CancelTrackedOrderCommand(id, "Müşteri vazgeçti"),
             CancellationToken.None
         );
         Assert.True(cancelled.IsSuccess);
@@ -159,7 +159,7 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop))
         {
             var typed = Typed(7, Now.AddDays(-1), "Kapı", 1);
-            typed.Cancel(Now);
+            typed.Cancel(Now, "Müşteri vazgeçti");
             db.TrackedOrders.AddRange(
                 Web(1, TrackedOrderStatus.Shipped, cancelledHere: true),
                 Web(2, TrackedOrderStatus.Open, cancelledHere: true),
@@ -187,7 +187,7 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
         var shop = FakeCurrentUser.AShop();
         var open = await SaveAsync(shop, Typed(1, Now, "Kapı", 1));
         var cancelledTyped = Typed(2, Now, "Kapı", 2);
-        cancelledTyped.Cancel(Now);
+        cancelledTyped.Cancel(Now, "Müşteri vazgeçti");
         var cancelled = await SaveAsync(shop, cancelledTyped);
         var waiting = await SaveAsync(shop, Web(3, TrackedOrderStatus.Open, cancelledHere: true));
         var bothCancelled = await SaveAsync(shop, Web(4, TrackedOrderStatus.Cancelled, cancelledHere: true));

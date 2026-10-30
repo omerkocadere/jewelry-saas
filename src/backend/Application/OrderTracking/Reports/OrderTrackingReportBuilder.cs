@@ -60,6 +60,7 @@ public static class OrderTrackingReportBuilder
             Share(pieces, p => p.Line.Platings.Count > 0 ? [.. p.Line.Platings.Distinct()] : [null]),
             Products(placed, catalog, input.MerchantId),
             Cities(counted),
+            CancelReasons(placed),
             Customers(counted),
             Records(orders)
         );
@@ -384,6 +385,19 @@ public static class OrderTrackingReportBuilder
             .Select(g => new ReportCityDto(g.Key, g.Count(), RevenueOf(g)))
             .OrderByDescending(c => c.Orders)
             .ThenBy(c => c.City, TurkishOrder)
+            .ToList();
+
+    /// <summary>
+    /// Why the window's cancelled sales were cancelled — each reason's orders, the most first. The same sales the
+    /// figures' cancelled count (<see cref="ReportFiguresDto.Cancelled"/>) adds up, so the two always agree.
+    /// </summary>
+    private static List<ReportReasonDto> CancelReasons(IReadOnlyList<Dated> placed) =>
+        placed
+            .Where(o => o.IsSale && o.Order.Status == TrackedOrderStatus.Cancelled)
+            .GroupBy(o => o.Order.CancelReason ?? TrackedOrder.UnrecordedCancelReason)
+            .Select(g => new ReportReasonDto(g.Key, g.Count()))
+            .OrderByDescending(r => r.Orders)
+            .ThenBy(r => r.Reason, TurkishOrder)
             .ToList();
 
     private const int TopCustomers = 10;

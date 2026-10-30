@@ -36,6 +36,12 @@ public static class OrderTrackingErrors
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
 
+    /// <summary>A cancel says why: the order holds its reason, and the table refuses a cancelled order without one. That the reason is on the shop's list is the form's check (<c>Validation.OrderTracking.CancelReason.NotListed</c>).</summary>
+    public static readonly Error CancelReasonRequired = Error.Validation(
+        "OrderTracking.Order.CancelReasonRequired",
+        "A cancelled order needs a reason."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

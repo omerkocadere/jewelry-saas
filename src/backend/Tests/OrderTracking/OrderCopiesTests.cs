@@ -199,7 +199,7 @@ public class OrderCopiesTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop))
         {
             var resend = await db.TrackedOrders.SingleAsync(o => o.Id == first);
-            Assert.True(resend.Cancel(Now).IsSuccess);
+            Assert.True(resend.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
             await db.SaveChangesAsync();
         }
         Assert.True(await OffersResendAsync(shop, orderId));

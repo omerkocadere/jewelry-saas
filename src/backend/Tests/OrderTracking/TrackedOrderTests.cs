@@ -1075,7 +1075,7 @@ public class TrackedOrderTests
     public void AWebOrderCancelledInThePanel_StaysCancelled_UnmarkedOrNot()
     {
         var order = Imported();
-        Assert.True(order.Cancel(Now).IsSuccess);
+        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
         Assert.Null(order.MarkedUpdatedAt);
 
         var later = Now.AddDays(1);
@@ -1087,7 +1087,7 @@ public class TrackedOrderTests
         Assert.Equal("Yeni adres", order.AddressLine); // unmarked: everything else still follows ikas
 
         var marked = Marked();
-        Assert.True(marked.Cancel(Now).IsSuccess);
+        Assert.True(marked.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
         marked.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: later), later);
         Assert.Equal(TrackedOrderStatus.Cancelled, marked.Status);
         Assert.Equal(Now, marked.CancelledAt);
@@ -1101,7 +1101,7 @@ public class TrackedOrderTests
     public void IkasCancellingAnOrderCancelledInThePanel_ChangesOnlyItsOwnStatus()
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
         var steps = order.Events.Count;
 
         var later = Now.AddDays(1);
@@ -1133,7 +1133,7 @@ public class TrackedOrderTests
     public void ACancelledWebOrder_IsInConflict_OnlyWhileIkasParcelHasLeft(TrackedOrderStatus ikas, bool conflict)
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
         var later = Now.AddDays(1);
         order.ApplyChannel(Channel(ikas, "1", changedAt: later), later);
 
@@ -1151,7 +1151,7 @@ public class TrackedOrderTests
         Assert.False(sent.HasChannelConflict);
 
         var typed = Typed();
-        typed.Cancel(Now);
+        typed.Cancel(Now, "Müşteri vazgeçti");
         Assert.False(typed.HasChannelConflict);
     }
 
@@ -1161,7 +1161,7 @@ public class TrackedOrderTests
         var order = Typed();
         order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null), Now);
         Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
-        order.Cancel(Now.AddHours(1));
+        order.Cancel(Now.AddHours(1), "Müşteri vazgeçti");
 
         var reopened = order.Reopen(Now.AddHours(2));
 
@@ -1170,14 +1170,14 @@ public class TrackedOrderTests
         Assert.Null(order.CancelledAt);
         Assert.Equal(TrackedOrderEventKind.Reopened, order.Events.Last().Kind);
         Assert.Equal(Now.AddHours(2), order.LastActivityAt);
-        Assert.True(order.Cancel(Now.AddHours(3)).IsSuccess);
+        Assert.True(order.Cancel(Now.AddHours(3), "Müşteri vazgeçti").IsSuccess);
     }
 
     [Fact]
     public void ReopeningATypedOrderWithNoParcel_OpensIt()
     {
         var order = Typed();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
 
         Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
 
@@ -1192,7 +1192,7 @@ public class TrackedOrderTests
     public void ReopeningAnUnmarkedWebOrder_TakesIkasStatus_AndEndsTheConflict()
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
         var later = Now.AddDays(1);
         order.ApplyChannel(Channel(TrackedOrderStatus.Delivered, "1", changedAt: later), later);
         Assert.True(order.HasChannelConflict);
@@ -1209,7 +1209,7 @@ public class TrackedOrderTests
     public void ReopeningAMarkedWebOrder_TakesTheFurtherOfItsParcelAndIkas()
     {
         var ikasFurther = Marked();
-        ikasFurther.Cancel(Now);
+        ikasFurther.Cancel(Now, "Müşteri vazgeçti");
         var later = Now.AddDays(1);
         ikasFurther.ApplyChannel(Channel(TrackedOrderStatus.Delivered, changedAt: later), later);
         Assert.True(ikasFurther.Reopen(later).IsSuccess);
@@ -1217,7 +1217,7 @@ public class TrackedOrderTests
 
         var parcelFurther = Marked();
         parcelFurther.RecordShipment(new OrderShipment("MNG", "7", null, Now, Now.AddDays(1)), Now);
-        parcelFurther.Cancel(Now.AddDays(2));
+        parcelFurther.Cancel(Now.AddDays(2), "Müşteri vazgeçti");
         parcelFurther.ApplyChannel(Channel(TrackedOrderStatus.Open, changedAt: later), later);
         Assert.True(parcelFurther.Reopen(later).IsSuccess);
         Assert.Equal(TrackedOrderStatus.Delivered, parcelFurther.Status);
@@ -1238,7 +1238,7 @@ public class TrackedOrderTests
     public void ReopeningAnOrderIkasCancelledToo_IsRefused()
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
         var later = Now.AddDays(1);
         order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
         var steps = order.Events.Count;
@@ -1254,7 +1254,7 @@ public class TrackedOrderTests
     public void AReopenedWebOrder_FollowsIkasAgain_ItsCancelIncluded()
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, "Müşteri vazgeçti");
         Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
 
         var later = Now.AddDays(1);
@@ -1441,7 +1441,7 @@ public class TrackedOrderTests
     public void ACancelledOrder_IsNotMarked()
     {
         var order = Typed();
-        Assert.True(order.Cancel(Now).IsSuccess);
+        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
 
         Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(true, Now).Error.Code);
         Assert.Null(order.MarkedUpdatedAt);
@@ -1453,7 +1453,7 @@ public class TrackedOrderTests
     {
         var order = Typed();
         order.SetMarkedUpdated(true, Now);
-        Assert.True(order.Cancel(Now.AddHours(1)).IsSuccess);
+        Assert.True(order.Cancel(Now.AddHours(1), "Müşteri vazgeçti").IsSuccess);
         Assert.Equal(Now, order.MarkedUpdatedAt);
 
         Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(false, Now.AddHours(2)).Error.Code);

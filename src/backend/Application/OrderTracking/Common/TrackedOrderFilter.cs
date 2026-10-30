@@ -88,6 +88,12 @@ public interface ITrackedOrderFilter
     /// <summary>Orders with this payment note — one of the shop's own list, so matched exactly.</summary>
     string? PaymentNote { get; }
 
+    /// <summary>
+    /// Cancelled orders with this reason — one of the shop's own list, or a system one (<see cref="TrackedOrder.SystemCancelReasons"/>),
+    /// so matched exactly.
+    /// </summary>
+    string? CancelReason { get; }
+
     /// <summary>One customer's orders — the phone and the folded name (<see cref="TrackedOrder.CustomerKey"/>).</summary>
     string? CustomerKey { get; }
 
@@ -165,6 +171,7 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
             .WhereIf(filter.PaymentNote, o => o.PaymentNote == filter.PaymentNote)
+            .WhereIf(filter.CancelReason, o => o.CancelReason == filter.CancelReason)
             .WithCallBack(filter.CallBack, today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)

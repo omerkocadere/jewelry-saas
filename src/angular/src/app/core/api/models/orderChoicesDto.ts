@@ -10,5 +10,6 @@ export interface OrderChoicesDto {
   platingChoices: string[];
   paymentNoteChoices: string[];
   orderNoteChoices: string[];
+  cancelReasonChoices: string[];
   duplicateWindowDays: number;
 }

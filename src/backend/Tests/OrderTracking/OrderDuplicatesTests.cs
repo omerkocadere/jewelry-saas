@@ -96,7 +96,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         if (window is { } days)
         {
             var settings = OrderTrackingSettings.Start(Start);
-            settings.SetChoices([], [], [], days);
+            settings.SetChoices([], [], [], [], days);
             db.OrderTrackingSettings.Add(settings);
         }
         db.TrackedOrders.AddRange(orders);
@@ -225,7 +225,7 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
             ["cancelled"] = async () =>
             {
                 var cancelled = Typed(2, day: 3);
-                Assert.True(cancelled.Cancel(Start.AddDays(3)).IsSuccess);
+                Assert.True(cancelled.Cancel(Start.AddDays(3), "Müşteri vazgeçti").IsSuccess);
                 return await ShopAsync(null, Typed(1, day: 0), cancelled);
             },
             ["returned"] = async () =>

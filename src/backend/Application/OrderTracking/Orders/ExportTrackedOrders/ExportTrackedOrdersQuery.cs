@@ -20,6 +20,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public string? CancelReason { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
     public int? ProductKindId { get; init; }
@@ -132,6 +133,8 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("District"), r => r.Order.District),
             (Label("Phone"), r => r.Order.Phone),
             (Label("Status"), r => localizer[$"Export.OrderTracking.Status.{r.Order.Status}"]),
+            (Label("CancelReason"), r => r.Order.CancelReason),
+            (Label("CancelNote"), r => r.Order.CancelNote),
             (Label("TrackingNumber"), r => r.Order.TrackingNumber),
             (Label("UnitPrice"), r => r.Line.UnitPrice),
             (Label("Total"), r => r.Order.Total),

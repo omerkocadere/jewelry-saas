@@ -1,6 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, input, model, NO_ERRORS_SCHEMA, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -17,7 +18,6 @@ import { OrderDetail } from './order-detail';
 /** The drawer's own methods and signals, which its template reaches and a spec has to as well. */
 interface Internals {
   deleteCall(call: { id: number }): void;
-  cancel(web: boolean): void;
   reopen(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
   stillToCancelOnIkas(): boolean;
@@ -53,6 +53,16 @@ class DuplicatesRowStub {
   readonly compared = output<void>();
 }
 
+/** The cancel dialog, standing in for the real one: what the drawer hands it and hears from it. */
+@Component({ selector: 'app-order-cancel-dialog', template: '' })
+class CancelDialogStub {
+  readonly visible = model(false);
+  readonly orderId = input<number>();
+  readonly reasons = input<readonly string[]>([]);
+  readonly web = input(false);
+  readonly saved = output<void>();
+}
+
 /** The comparison dialog, standing in for the real one: whether it is open, and on which order. */
 @Component({ selector: 'app-order-compare-dialog', template: '' })
 class CompareDialogStub {
@@ -69,13 +79,14 @@ async function render(held = detail(), drawn = false) {
   const confirm = vi.fn<Confirm>();
   const dismiss = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
   const reopenApi = vi.fn<(id: number) => Observable<undefined>>(() => of(undefined));
+
   const deleteCall = vi.fn<(orderId: number, callId: number) => Observable<undefined>>(() => of(undefined));
   TestBed.overrideComponent(
     OrderDetail,
     drawn
       ? {
           set: {
-            imports: [CurrencyPipe, DatePipe, PhonePipe, DuplicatesRowStub, CompareDialogStub],
+            imports: [CurrencyPipe, DatePipe, PhonePipe, DuplicatesRowStub, CancelDialogStub, CompareDialogStub],
             schemas: [NO_ERRORS_SCHEMA],
           },
         }
@@ -148,19 +159,53 @@ const reopenButtons = (root: HTMLElement) =>
   );
 
 describe('OrderDetail', () => {
-  // A web order cancelled in the panel is still open on the web shop: the confirmation says so before.
-  it('says in the cancel confirmation of a web order that it is to be cancelled in ikas too', async () => {
-    const { drawer, confirm } = await render();
+  // The cancel is the dialog's: it asks for one of the shop's reasons, and the drawer hands it the list, the order and the
+  // channel — a web order's cancel is still to be made in ikas, which the dialog says.
+  it('opens the cancel dialog from the cancel button, handing it the shop\'s reasons and the order', async () => {
+    const open = cancelledOrder({ isManual: false }, { status: 'Open' });
+    const { fixture } = await render(open, true);
+    fixture.componentRef.setInput('noteChoices', {
+      cancelReasonChoices: ['Müşteri vazgeçti', 'Ödeme gelmedi'],
+    });
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(CancelDialogStub))
+      .componentInstance as CancelDialogStub;
 
-    drawer.cancel(true);
-    drawer.cancel(false);
+    expect(dialog.visible()).toBe(false);
+    expect(dialog.reasons()).toEqual(['Müşteri vazgeçti', 'Ödeme gelmedi']);
+    expect(dialog.orderId()).toBe(7);
+    expect(dialog.web()).toBe(true);
 
-    const [web, typed] = confirm.mock.calls.map(([, options]) => options.message);
-    expect(web).toContain('orderTracking.detail.cancelMessage');
-    expect(web).toContain('orderTracking.web.cancelOnIkas');
-    expect(typed).toBe('orderTracking.detail.cancelMessage');
+    const root: HTMLElement = fixture.nativeElement;
+    const cancel = [...root.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'orderTracking.detail.cancel',
+    );
+    cancel!.click();
+    fixture.detectChanges();
+
+    expect(dialog.visible()).toBe(true);
   });
 
+  it('tells the dialog a typed order has no ikas to cancel in', async () => {
+    const typed = cancelledOrder({ isManual: true, channelStatus: null }, { status: 'Open' });
+    const { fixture } = await render(typed, true);
+
+    const dialog = fixture.debugElement.query(By.directive(CancelDialogStub))
+      .componentInstance as CancelDialogStub;
+
+    expect(dialog.web()).toBe(false);
+  });
+
+  // The dialog cancelled it: the drawer reads the order again, and the list is told.
+  it('tells the list once the dialog has cancelled the order', async () => {
+    const { fixture, changed } = await render(cancelledOrder({}, { status: 'Open' }), true);
+    const dialog = fixture.debugElement.query(By.directive(CancelDialogStub))
+      .componentInstance as CancelDialogStub;
+
+    dialog.saved.emit();
+
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
   // Until ikas reports the cancel — null is "not reported" — the drawer keeps saying it; a typed order has no ikas.
   it('says a web order cancelled here is to be cancelled in ikas, until ikas reports it', async () => {
     expect((await render(cancelled(null))).drawer.stillToCancelOnIkas()).toBe(true);
@@ -218,6 +263,31 @@ describe('OrderDetail', () => {
       expect(confirm.mock.calls[0]![1].message).toBe('orderTracking.detail.reopenMessage');
     });
 
+    // Every cancelled order holds a reason — one of the shop's list, or ikas's — and says it under the tags, with the note
+    // the shop wrote beside it.
+    it('says why the order was cancelled, and says nothing of one on an order nobody cancelled', async () => {
+      const cancelledHere = await render(
+        cancelledOrder({}, { cancelReason: 'Müşteri vazgeçti', cancelNote: 'Telefonda söyledi' }),
+        true,
+      );
+      const root: HTMLElement = cancelledHere.fixture.nativeElement;
+      const reason = root.querySelector('[data-testid="cancel-reason"]');
+      expect(reason?.textContent).toContain('orderTracking.detail.cancelReason');
+      expect(reason?.textContent).toContain('Müşteri vazgeçti');
+      expect(root.querySelector('[data-testid="cancel-note"]')?.textContent).toContain('Telefonda söyledi');
+
+      TestBed.resetTestingModule();
+      const noNote = await render(cancelledOrder({}, { cancelReason: 'ikas\'ta iptal edildi', cancelNote: null }), true);
+      const plain: HTMLElement = noNote.fixture.nativeElement;
+      expect(plain.querySelector('[data-testid="cancel-reason"]')).not.toBeNull();
+      expect(plain.querySelector('[data-testid="cancel-note"]')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const open = await render(cancelledOrder({}, { status: 'Open', cancelReason: null }), true);
+      expect(
+        (open.fixture.nativeElement as HTMLElement).querySelector('[data-testid="cancel-reason"]'),
+      ).toBeNull();
+    });
     // Still open in ikas: only the notice, with the "?" that says why — and the foot's own reopen and "why not delete".
     it('says it is still to be cancelled in ikas, and offers the reopen and the why-not-delete at the foot', async () => {
       const { fixture } = await render(cancelledOrder(), true);

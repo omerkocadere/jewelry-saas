@@ -43,6 +43,8 @@ public sealed record TrackedOrderLineDto(
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
 /// <param name="HasChannelConflict">"Çakışma": cancelled here, while ikas's parcel has left — shipped or delivered (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="CancelReason">Why a cancelled order was cancelled — one of the shop's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
+/// <param name="CancelNote">What the shop wrote beside the reason; null when it wrote none.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -77,7 +79,9 @@ public sealed record TrackedOrderListItemDto(
     DateTimeOffset Created,
     UserDisplay? CreatedBy,
     OrderActivityDto LastActivity,
-    bool HasChannelConflict
+    bool HasChannelConflict,
+    string? CancelReason,
+    string? CancelNote
 );
 
 /// <summary>An order's latest step: what it was, when, and who took it — null <paramref name="By"/>: the web shop's sync.</summary>
@@ -183,12 +187,14 @@ public sealed record OrderTrackingStatusDto(
 );
 
 /// <summary>Everything the panel's forms and its settings screen choose from, in one read.</summary>
+/// <param name="SystemCancelReasons">The reasons a cancelled order may hold that are not on the shop's list — the system's own ("ikas'ta iptal edildi"), nobody picks them; the order list's filter offers them beside the list.</param>
 public sealed record OrderTrackingSetupDto(
     IReadOnlyList<ProductKindDto> Kinds,
     IReadOnlyList<ProductionStageDto> Stages,
     IReadOnlyList<VariantMappingDto> Mappings,
     OrderTrackingStatusDto Status,
-    OrderChoicesDto Choices
+    OrderChoicesDto Choices,
+    IReadOnlyList<string> SystemCancelReasons
 );
 
 /// <summary>The shop's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
@@ -197,5 +203,6 @@ public sealed record OrderChoicesDto(
     IReadOnlyList<string> PlatingChoices,
     IReadOnlyList<string> PaymentNoteChoices,
     IReadOnlyList<string> OrderNoteChoices,
+    IReadOnlyList<string> CancelReasonChoices,
     int DuplicateWindowDays
 );

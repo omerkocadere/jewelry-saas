@@ -170,6 +170,7 @@ public class OrderTracking : IEndpointGroup
         staff
             .MapPost(CancelTrackedOrder, "orders/{id:int}/cancel")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
@@ -562,9 +563,13 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>Cancel an order</summary>
-    internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id)
+    /// <remarks>
+    /// Says why: the reason is one of the shop's own list, and a cancelled order always holds it. The note is free text
+    /// beside it. A web order is still to be cancelled in ikas by hand.
+    /// </remarks>
+    internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id, CancelTrackedOrderRequest request)
     {
-        var result = await sender.Send(new CancelTrackedOrderCommand(id));
+        var result = await sender.Send(new CancelTrackedOrderCommand(id, request.Reason, request.Note));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -712,6 +717,9 @@ public class OrderTracking : IEndpointGroup
 
 /// <summary>The stage to move a piece to; none clears it.</summary>
 public sealed record SetTrackedOrderLineStageRequest(int? StageId);
+
+/// <summary>Why the order is cancelled: one of the shop's ready-made reasons, and an optional note beside it.</summary>
+public sealed record CancelTrackedOrderRequest(string Reason, string? Note);
 
 /// <summary>The line column a variant type fills.</summary>
 public sealed record SetVariantMappingRequest(LineField Field);

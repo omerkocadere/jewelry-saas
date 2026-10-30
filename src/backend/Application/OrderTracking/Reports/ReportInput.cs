@@ -84,6 +84,7 @@ public sealed record ReportOrder(
     int? CustomerId,
     int CustomerOrderCount,
     DateOnly? CallBackOn,
+    string? CancelReason,
     IReadOnlyList<ReportLine> Lines
 );
 

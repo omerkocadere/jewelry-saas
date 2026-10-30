@@ -96,10 +96,12 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
                 settings?.PlatingChoices ?? [],
                 settings?.PaymentNoteChoices ?? [],
                 settings?.OrderNoteChoices ?? [],
-                // Before the first sync there is no row: the window is the one a new row starts with.
+                // Before the first sync there is no row: the lists a new row starts with.
+                settings?.CancelReasonChoices ?? [.. OrderTrackingSettings.DefaultCancelReasons],
                 settings?.DuplicateWindowDays
                     ?? OrderTrackingSettings.DefaultDuplicateWindowDays
-            )
+            ),
+            TrackedOrder.SystemCancelReasons
         );
     }
 }

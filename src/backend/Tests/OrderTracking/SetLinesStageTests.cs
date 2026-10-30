@@ -41,7 +41,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var cancelled = Order(2);
-            cancelled.Cancel(Now);
+            cancelled.Cancel(Now, "Müşteri vazgeçti");
             db.TrackedOrders.AddRange(open, cancelled);
             await db.SaveChangesAsync();
             (stageId, openLine, cancelledLine) = (stage.Id, open.Lines.Single().Id, cancelled.Lines.Single().Id);

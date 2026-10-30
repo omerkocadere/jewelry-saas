@@ -56,7 +56,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledWhatsAppOrder_IsDeleted_WithItsPieces_AndTheCustomerStays()
     {
-        var (shop, id, customerId) = await SavedAsync(o => o.Cancel(Now));
+        var (shop, id, customerId) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
 
         Assert.True((await DeleteAsync(shop, id)).IsSuccess);
 
@@ -84,7 +84,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
         {
             var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             db.TrackedOrders.Add(TrackedOrder.ResendOf(source, 901, 1, Now).Value);
-            source.Cancel(Now);
+            source.Cancel(Now, "Müşteri vazgeçti");
             await db.SaveChangesAsync();
         }
 
@@ -104,7 +104,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     public async Task TheDrawer_OffersDelete_OnlyForACancelledOrder()
     {
         var (shop, open, _) = await SavedAsync(_ => { });
-        var (other, cancelled, _) = await SavedAsync(o => o.Cancel(Now));
+        var (other, cancelled, _) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
 
         async Task<bool> OfferedAsync(FakeCurrentUser user, int id)
         {

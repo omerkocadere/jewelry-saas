@@ -20,6 +20,7 @@ import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
+import { CancellationsSection } from './cancellations-section';
 import { CustomersSection } from './customers-section';
 import { NowSection } from './now-section';
 import { PeriodSummary } from './period-summary';
@@ -52,6 +53,7 @@ const PERIODS: readonly ReportPeriod[] = [
   selector: 'app-order-reports',
   imports: [
     ButtonDirective,
+    CancellationsSection,
     CustomersSection,
     DatePicker,
     FormsModule,

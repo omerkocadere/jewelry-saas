@@ -10,6 +10,16 @@ public sealed class SetOrderChoicesCommandValidator : AbstractValidator<SetOrder
         List(x => x.PlatingChoices, localizer["PropertyName.PlatingChoices"], localizer);
         List(x => x.PaymentNoteChoices, localizer["PropertyName.PaymentNoteChoices"], localizer);
         List(x => x.OrderNoteChoices, localizer["PropertyName.OrderNoteChoices"], localizer);
+        // The same expression, typed as the helper takes it: FluentValidation caches a member's accessor by its
+        // property type, and the list read as two types throws when the validator is built.
+        Expression<Func<SetOrderChoicesCommand, IEnumerable<string>>> cancelReasons = x => x.CancelReasonChoices;
+        List(cancelReasons, localizer["PropertyName.CancelReasonChoices"], localizer);
+
+        // A cancel is picked from this list, so a shop with none could not cancel anything.
+        RuleFor(cancelReasons)
+            .Must(reasons => reasons?.Any(reason => !string.IsNullOrWhiteSpace(reason)) == true)
+            .WithMessage(localizer["Validation.OrderTracking.CancelReasons.Empty"])
+            .WithName(localizer["PropertyName.CancelReasonChoices"]);
 
         RuleFor(x => x.DuplicateWindowDays)
             .InclusiveBetween(OrderTrackingSettings.DuplicateWindowMin, OrderTrackingSettings.DuplicateWindowMax)

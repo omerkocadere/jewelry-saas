@@ -37,6 +37,7 @@ import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
 import { lineAttributes, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
+import { OrderCancelDialog } from './order-cancel-dialog';
 import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderCompareDialog } from './order-compare-dialog';
 import { OrderNotesPanel } from './order-notes-panel';
@@ -92,6 +93,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     Message,
     OrderCallBackDialog,
     OrderCallDialog,
+    OrderCancelDialog,
     OrderCompareDialog,
     OrderNotesPanel,
     OrderPaymentPanel,
@@ -123,7 +125,7 @@ export class OrderDetail {
   /** The shop's stages — the list has them already, for its own filter. */
   readonly stages = input<ProductionStageDto[]>([]);
 
-  /** The shop's ready-made notes — the list has them already, from the same read. */
+  /** The shop's ready-made notes and cancel reasons — the list has them already, from the same read. */
   readonly noteChoices = input<OrderChoicesDto>();
 
   /** Its actions that leave the page (Düzenle, Tamir) open in a new tab: the entry form hosts it, and keeps what is typed. */
@@ -180,6 +182,12 @@ export class OrderDetail {
   protected readonly movingLine = signal<number | null>(null);
   protected readonly dismissing = signal(false);
   protected readonly cancellingCallBack = signal(false);
+
+  /**
+   * "Siparişi iptal et" is open: either channel, and the dialog asks for a reason from the shop's list — a cancelled
+   * order always holds one (`TrackedOrder.CancelReason`).
+   */
+  protected readonly cancelOpen = signal(false);
 
   /** The terms or the notes are being saved — the two panels wait for each other (`termsBody`). */
   protected readonly termsSaving = signal(false);
@@ -267,24 +275,6 @@ export class OrderDetail {
         },
       },
     );
-  }
-
-  /** "Siparişi iptal et", either channel: a web order's confirmation also says it is to be cancelled in ikas. */
-  protected cancel(web: boolean): void {
-    const orderId = this.orderId();
-    if (orderId === null) return;
-    const message = this.t('orderTracking.detail.cancelMessage');
-    this.confirm.confirmAction(() => this.api.cancelTrackedOrder(orderId), {
-      header: this.t('orderTracking.detail.cancelTitle'),
-      // The dialog keeps the line break: the ikas sentence on a line of its own.
-      message: web ? [message, this.t('orderTracking.web.cancelOnIkas')].join('\n') : message,
-      successMessage: this.t('orderTracking.detail.cancelled'),
-      severity: 'error',
-      acceptLabel: this.t('orderTracking.detail.cancel'),
-      acceptIcon: 'pi pi-times-circle',
-      acceptSeverity: 'danger',
-      onSuccess: () => this.saved(),
-    });
   }
 
   /**

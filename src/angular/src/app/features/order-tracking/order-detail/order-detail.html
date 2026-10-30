@@ -161,6 +161,23 @@
             }
           </div>
 
+          <!-- Why it was cancelled: the shop's reason, or "ikas'ta iptal edildi" — every cancelled order holds one — and
+               the note the shop wrote beside it. -->
+          @if (o.cancelReason; as reason) {
+            <div class="flex flex-col gap-0.5 text-sm" data-testid="cancel-reason">
+              <p>
+                <span class="text-muted-color">{{ t('orderTracking.detail.cancelReason') }}:</span>
+                {{ reason }}
+              </p>
+              @if (o.cancelNote; as note) {
+                <p class="whitespace-pre-line" data-testid="cancel-note">
+                  <span class="text-muted-color">{{ t('orderTracking.cancel.noteLabel') }}:</span>
+                  {{ note }}
+                </p>
+              }
+            </div>
+          }
+
           <!-- "Mükerrer olabilir", one quiet row under the tags: every other order's number, each opened here, the
                comparison side by side, and the shop's word that it is not one. A dismissed order says so, with the way
                back. -->
@@ -502,7 +519,7 @@
               type="button"
               severity="danger"
               [outlined]="true"
-              (click)="cancel(!d.isManual)"
+              (click)="cancelOpen.set(true)"
             >
               <i class="pi pi-times-circle" aria-hidden="true"></i>
               {{ t('orderTracking.detail.cancel') }}
@@ -666,6 +683,13 @@
       [(visible)]="dayOpen"
       [orderId]="o.id"
       [callBackOn]="d.order.callBackOn"
+      (saved)="saved()"
+    />
+    <app-order-cancel-dialog
+      [(visible)]="cancelOpen"
+      [orderId]="o.id"
+      [reasons]="noteChoices()?.cancelReasonChoices ?? []"
+      [web]="!d.isManual"
       (saved)="saved()"
     />
     <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />

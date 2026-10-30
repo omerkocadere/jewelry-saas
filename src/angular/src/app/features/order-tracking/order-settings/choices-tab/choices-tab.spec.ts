@@ -14,6 +14,7 @@ const choices: OrderChoicesDto = {
   platingChoices: ['14K altın 0,10 mikron'],
   paymentNoteChoices: ['Görselden sonra havale bekleniyor'],
   orderNoteChoices: [],
+  cancelReasonChoices: ['Müşteri vazgeçti'],
   duplicateWindowDays: 10,
 };
 
@@ -117,8 +118,44 @@ describe('ChoicesTab', () => {
         platingChoices: ['14K altın 0,10 mikron'],
         paymentNoteChoices: ['Görselden sonra havale bekleniyor'],
         orderNoteChoices: [],
+        cancelReasonChoices: ['Müşteri vazgeçti'],
         duplicateWindowDays: 14,
       },
+      expect.anything(),
+    );
+  });
+
+  // A cancel is picked from this list: with none, no order could be cancelled — the server and the table refuse it too.
+  it('cannot be saved with no cancel reason', async () => {
+    const { fixture, host, tab } = await render({ template: true });
+    const save = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    tab.draft.update((d) => ({ ...d, cancelReasonChoices: [] }));
+    await settle();
+    expect(save().disabled).toBe(true);
+
+    tab.draft.update((d) => ({ ...d, cancelReasonChoices: ['Müşteri vazgeçti'] }));
+    await settle();
+    expect(save().disabled).toBe(false);
+  });
+
+  // The reasons an order is cancelled for are kept in this tab, with the other lists.
+  it('draws the cancel reasons as a list of their own, and saves what is typed into it', async () => {
+    const { fixture, api, host, tab } = await render({ template: true });
+
+    expect(host.querySelector('#ot-choices-cancelReasonChoices')).not.toBeNull();
+
+    tab.draft.update((d) => ({ ...d, cancelReasonChoices: ['Müşteri vazgeçti', 'Ödeme gelmedi'] }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await submit(tab.choicesForm);
+
+    expect(api.setOrderChoices).toHaveBeenCalledWith(
+      expect.objectContaining({ cancelReasonChoices: ['Müşteri vazgeçti', 'Ödeme gelmedi'] }),
       expect.anything(),
     );
   });

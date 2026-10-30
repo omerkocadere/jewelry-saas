@@ -200,8 +200,8 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(first),
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FakeLocalizer(), new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(first, "Müşteri vazgeçti"),
                 CancellationToken.None
             );
             Assert.True(cancelled.IsSuccess);
@@ -416,8 +416,8 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(id),
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FakeLocalizer(), new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(id, "Müşteri vazgeçti"),
                 CancellationToken.None
             );
             Assert.True(cancelled.IsSuccess);

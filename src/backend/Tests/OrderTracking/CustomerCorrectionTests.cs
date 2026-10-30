@@ -285,7 +285,7 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", "Kapı");
         await using (var db = fixture.CreateContext(shop))
         {
-            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).Cancel(Now);
+            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).Cancel(Now, "Müşteri vazgeçti");
             await db.SaveChangesAsync();
         }
 
@@ -482,8 +482,8 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(shop))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(mistake),
+            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FakeLocalizer(), new FixedTimeProvider(Now)).Handle(
+                new CancelTrackedOrderCommand(mistake, "Müşteri vazgeçti"),
                 CancellationToken.None
             );
             Assert.True(cancelled.IsSuccess);

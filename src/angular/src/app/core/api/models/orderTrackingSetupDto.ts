@@ -17,4 +17,5 @@ export interface OrderTrackingSetupDto {
   mappings: VariantMappingDto[];
   status: OrderTrackingStatusDto;
   choices: OrderChoicesDto;
+  systemCancelReasons: string[];
 }

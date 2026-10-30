@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 30, 2026 (reopening a cancelled order; the "Çakışma" flag and filter; why a web order is not deleted)
+**Last Updated**: October 30, 2026 (a cancel says why — required at the box, the domain and the table; reopening a cancelled order; the "Çakışma" flag and filter; why a web order is not deleted)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -107,6 +107,17 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   until it reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
   then stored (only the sync had set it), so null is a WhatsApp order's. The shop cancels there by hand, as nothing is
   written to ikas.
+- **A cancelled order always says why** (`TrackedOrder.CancelReason`), and the reason is **the list's rule, like the
+  payment note**: one of the shop's own list (`CancelReasonChoices`), never typed, so the order list filters by it and
+  the report counts it. What the shop wants to add goes in the optional `CancelNote`. One rule at every layer: the
+  cancel dialog requires a picked reason, the validator and `TrackedOrder.Cancel` refuse a blank one, `CancelReasons`
+  refuses one off the list, and `CK_TrackedOrders_CancelReason` holds the table to it — a cancelled status needs a
+  reason, any other holds neither reason nor note. The column is nullable on purpose: `NOT NULL` would put a blank on
+  every open order. Where ikas cancels (`TakeChannel`, `TakeOverMark`) nobody picks one, so the order says
+  `ChannelCancelReason`; a cancel made in the panel keeps the shop's reason whatever ikas says after, and a reopen takes
+  reason and note off (the `Cancelled` step keeps the reason). The system's own reasons are not on the list and cannot
+  be picked; the list's filter offers them (`SystemCancelReasons`). The Excel carries reason and note, and the report
+  counts the window's cancelled sales by reason (`CancelReasons`, always the cancelled figure's own sum).
 - **A cancel is taken back** (`TrackedOrder.Reopen`, any tenant role, as the cancel): the order stands where it would
   have stood never cancelled — a typed one where its parcel says, its customer's purchases counted again and its door
   offered back; a web one where ikas says (`ChannelStatus`; a marked one the further of that and its parcel, as
@@ -353,13 +364,15 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   alone, a new order is stamped by the server when saved and an edit keeps its moment to the second. A moment set
   right is a history step ("Order") and counts the customer's orders again (`CustomerHistory.Recount`), "N. sipariş"
   being by day.
-- **Ready-made choices** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`, `OrderNoteChoices` — JSON
-  columns on the settings row, the owner's "Hazır seçenekler" tab). **The payment note and the plating are the list's
+- **Ready-made choices** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`, `OrderNoteChoices`,
+  `CancelReasonChoices` — JSON columns on the settings row, the owner's "Hazır seçenekler" tab). **The payment note and the plating are the list's
   rule**: one value picked from it, alphabetical, never typed — the server refuses any other (`PaymentNotes`;
   `TrackedOrderLineDrafts` for a plating the web shop does not sell — a product's own ikas plating values win over the
   list), so the list filters by them exactly. A value an order or a piece already holds stays though the list has since
   dropped it. The order note takes its list as a shortcut only: one-tap buttons that add the note on a line of its own
-  (`withNote`, never twice), the box still free text.
+  (`withNote`, never twice), the box still free text. **The cancel reasons are the list's rule too**: picked in the
+  cancel dialog and refused off the list, and the list is never empty (the validator, `SetChoices` and
+  `CK_OrderTrackingSettings_CancelReasons`) — a shop starts with `DefaultCancelReasons`.
 - **A new order starts on "Kapıda nakit" and each piece on GOLD** (Ünal Bey) — GOLD as the list it is picked from
   writes it, or none when that list has no GOLD (`defaultPlating`); both stay changeable.
 - **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets

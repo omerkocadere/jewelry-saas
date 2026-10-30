@@ -4,13 +4,17 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 
 /// <summary>
-/// Cancels an order of either channel. A web order stays cancelled whatever the next sync says; the web shop is not told —
-/// it is cancelled there too, by hand.
+/// Cancels an order of either channel, and says why: <paramref name="Reason"/> is one of the shop's own list, and the
+/// optional <paramref name="Note"/> is free text beside it. A web order stays cancelled whatever the next sync says; the
+/// web shop is not told — it is cancelled there too, by hand.
 /// </summary>
-public sealed record CancelTrackedOrderCommand(int Id) : ICommand, ITenantScoped;
+public sealed record CancelTrackedOrderCommand(int Id, string Reason, string? Note = null) : ICommand, ITenantScoped;
 
-internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<CancelTrackedOrderCommand>
+internal sealed class CancelTrackedOrderCommandHandler(
+    IApplicationDbContext context,
+    ILocalizer localizer,
+    TimeProvider timeProvider
+) : ICommandHandler<CancelTrackedOrderCommand>
 {
     public async Task<Result> Handle(CancelTrackedOrderCommand request, CancellationToken cancellationToken)
     {
@@ -18,7 +22,12 @@ internal sealed class CancelTrackedOrderCommandHandler(IApplicationDbContext con
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
-        var cancelled = order.Cancel(timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var listed = await CancelReasons.CheckAsync(context, localizer, request.Reason, now, cancellationToken);
+        if (listed.IsFailure)
+            return listed;
+
+        var cancelled = order.Cancel(now, request.Reason, request.Note);
         if (cancelled.IsFailure)
             return cancelled;
 

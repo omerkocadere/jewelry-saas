@@ -25,6 +25,7 @@ export type GetTrackedOrdersParams = {
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;
   PaymentNote?: string;
+  CancelReason?: string;
   Channel?: OrderChannel;
   Kind?: OrderKind;
   ProductKindId?: number;

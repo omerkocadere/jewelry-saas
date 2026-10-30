@@ -88,7 +88,7 @@ public class WhatsAppCustomerTests
         var open = Order(Now, "Kapı");
         Assert.Equal(OrderTrackingErrors.NotCancelled, open.CanDelete().Error);
 
-        open.Cancel(Now);
+        open.Cancel(Now, "Müşteri vazgeçti");
         Assert.True(open.CanDelete().IsSuccess);
 
         var web = TrackedOrder.Import(

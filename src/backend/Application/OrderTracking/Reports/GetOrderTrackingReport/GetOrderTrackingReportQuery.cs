@@ -46,6 +46,7 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
                 o.CustomerId,
                 o.CustomerOrderCount,
                 o.CallBackOn,
+                o.CancelReason,
                 o.Lines.Select(l => new ReportLine(
                         l.CatalogProductId,
                         l.ProductName,

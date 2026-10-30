@@ -38,6 +38,10 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 - **Don't blindly agree**, the user's own instructions included. Check the source, say the verdict,
   then act. Never delete an existing pattern until you've confirmed it isn't deliberate.
 - **No premature abstraction.** Before adding a type, layer or marker, show the simple version is wrong.
+- **A rule holds at every layer.** What the form, the validator and the domain call required, the table
+  enforces too: `NOT NULL`, or a `CHECK` when it depends on another column
+  (`CK_TrackedOrders_CancelReason`). A migration backfills old rows so the rule can be added, never
+  leaves them to break it.
 - Latest .NET 10 / C# 14 / Angular 22 idioms only. Business logic stays out of endpoints, components
   and templates. Raise real risks (tenant leaks, races, N+1), not theoretical ones.
 

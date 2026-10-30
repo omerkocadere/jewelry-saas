@@ -71,6 +71,24 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int PlaceMaxLength = 100;
     public const int AddressMaxLength = 1000;
     public const int NoteMaxLength = 1000;
+
+    /// <summary>A cancel's reason, as long as a ready-made one — the shop picks it from its list, so it always fits.</summary>
+    public const int CancelReasonMaxLength = OrderTrackingSettings.ChoiceMaxLength;
+
+    public const int CancelNoteMaxLength = NoteMaxLength;
+
+    /// <summary>
+    /// What a cancelled order says when ikas cancelled it: nobody picked a reason, and a cancelled order holds none
+    /// blank. Not on the shop's list — the system writes it, so it cannot be picked.
+    /// </summary>
+    public const string ChannelCancelReason = "ikas'ta iptal edildi";
+
+    /// <summary>What an order cancelled before a reason was asked for says — the migration wrote it, nobody picks it.</summary>
+    public const string UnrecordedCancelReason = "Neden kaydedilmemiş";
+
+    /// <summary>The reasons a cancelled order may hold that are not on the shop's list: the system's own.</summary>
+    public static readonly IReadOnlyList<string> SystemCancelReasons = [ChannelCancelReason, UnrecordedCancelReason];
+
     public const int ExternalIdMaxLength = 64;
     public const int CarrierMaxLength = 100;
     public const int TrackingNumberMaxLength = 100;
@@ -175,6 +193,16 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? ReturnedAt { get; private set; }
 
     public DateTimeOffset? CancelledAt { get; private set; }
+
+    /// <summary>
+    /// Why the order was cancelled — one of the shop's own list ("Hazır seçenekler"), so the order list filters by it and
+    /// the report counts it exactly; <see cref="ChannelCancelReason"/> when ikas cancelled it. Held by every cancelled
+    /// order and by no other, and the table refuses anything else (<c>CK_TrackedOrders_CancelReason</c>).
+    /// </summary>
+    public string? CancelReason { get; private set; }
+
+    /// <summary>What the shop wrote beside the reason — free text, optional, held only by a cancelled order.</summary>
+    public string? CancelNote { get; private set; }
 
     /// <summary>
     /// When the shop marked the order "Güncellendi" — it changed after it was taken, and a web order so marked is the
@@ -348,6 +376,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
         Status = StatusWhenReopened();
         CancelledAt = null;
+        CancelReason = null;
+        CancelNote = null;
         Record(TrackedOrderEventKind.Reopened, detail: null, now);
         return Result.Success();
     }
@@ -449,6 +479,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         var before = Parts();
         var statusBefore = Status;
         var cancelledAt = CancelledAt;
+        var cancelReason = CancelReason;
+        var cancelNote = CancelNote;
         var sameVersion = source.ChangedAt is not null && source.ChangedAt == ChannelChangedAt;
         if (IsMarkedUpdated)
         {
@@ -459,7 +491,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             TakeChannel(source);
             // Cancelled in the panel, or by ikas before: ikas reopening it is not taken.
             if (statusBefore == TrackedOrderStatus.Cancelled)
-                (Status, CancelledAt) = (TrackedOrderStatus.Cancelled, cancelledAt);
+                (Status, CancelledAt, CancelReason, CancelNote) = (
+                    TrackedOrderStatus.Cancelled,
+                    cancelledAt,
+                    cancelReason,
+                    cancelNote
+                );
         }
         var changed = ChangedSince(before);
         if (changed.Count == 0)
@@ -802,16 +839,21 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Cancels an order of either channel. A web order needs no mark for it: the sync never reopens a cancelled order —
     /// it is still to be cancelled in ikas (<see cref="ChannelStatus"/>), and the shop reopens it here with
-    /// <see cref="Reopen"/>.
+    /// <see cref="Reopen"/>. A cancel says why: the reason is kept on the order and repeated on its step, and a blank
+    /// one is refused. That it is one of the shop's list is the handler's to ask — the list is not this order's.
     /// </summary>
-    public Result Cancel(DateTimeOffset now)
+    public Result Cancel(DateTimeOffset now, string? reason, string? note = null)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
+        if (OrderText.Clean(reason, CancelReasonMaxLength) is not { } why)
+            return Result.Failure(OrderTrackingErrors.CancelReasonRequired);
 
         Status = TrackedOrderStatus.Cancelled;
         CancelledAt = now;
-        Record(TrackedOrderEventKind.Cancelled, detail: null, now);
+        CancelReason = why;
+        CancelNote = OrderText.Clean(note, CancelNoteMaxLength);
+        Record(TrackedOrderEventKind.Cancelled, why, now);
         return Result.Success();
     }
 
@@ -850,6 +892,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         {
             Status = TrackedOrderStatus.Cancelled;
             CancelledAt = source.CancelledAt ?? now;
+            CancelReason = ChannelCancelReason;
             return;
         }
         // The parcel as stored: a tracking number of spaces ikas sends is none, and ships nothing.
@@ -886,6 +929,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Status = source.Status;
         ChannelStatus = source.Status;
         CancelledAt = source.CancelledAt;
+        CancelReason = source.Status == TrackedOrderStatus.Cancelled ? ChannelCancelReason : null;
         ChannelChangedAt = source.ChangedAt;
 
         // Lines are matched by the web shop's line id, so a line keeps the stage and the punta mark the shop gave it.

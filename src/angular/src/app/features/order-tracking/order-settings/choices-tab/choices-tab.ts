@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
-import { form, type FieldTree } from '@angular/forms/signals';
+import { form, validate, type FieldTree } from '@angular/forms/signals';
 import type { OrderChoicesDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
@@ -25,11 +25,12 @@ type ChoicesDraft = Omit<OrderChoicesDto, 'duplicateWindowDays'> & {
   duplicateWindowDays: number | null;
 };
 
-/** The three lists, in the order the tab shows them, with the translation key each one is named by. */
+/** The four lists, in the order the tab shows them, with the translation key each one is named by. */
 const LISTS = [
   { key: 'platingChoices', name: 'plating' },
   { key: 'paymentNoteChoices', name: 'paymentNotes' },
   { key: 'orderNoteChoices', name: 'orderNotes' },
+  { key: 'cancelReasonChoices', name: 'cancelReasons' },
 ] as const satisfies readonly { key: keyof OrderChoicesDto; name: string }[];
 
 /** The same choices in the same order, list by list, and the same duplicate window. */
@@ -44,10 +45,11 @@ function sameChoices(a: OrderChoicesDto, b: OrderChoicesDto): boolean {
 }
 
 /**
- * What the order forms offer to pick instead of typing: the shop's platings ("14K altın 0,10 mikron") and the notes it
- * writes again and again ("Görselden sonra havale bekleniyor"). Each list is a row of tags — Enter, or leaving the
- * box, adds what was typed — and the three are saved together. A choice is a shortcut, never a rule: the forms still
- * take any text.
+ * What the order forms offer to pick instead of typing: the shop's platings ("14K altın 0,10 mikron"), the notes it
+ * writes again and again ("Görselden sonra havale bekleniyor"), and the reasons it cancels for ("Müşteri vazgeçti").
+ * Each list is a row of tags — Enter, or leaving the box, adds what was typed — and the four are saved together. The
+ * platings and notes are shortcuts: the forms still take any text. The cancel reasons are the rule: an order is
+ * cancelled only for one of them, so the list keeps at least one.
  *
  * <p>Saved with them, one number: how many days apart two orders of the same name, phone and product may be and still
  * be offered as "Mükerrer olabilir". Its "?" says the rule with the number typed.</p>
@@ -149,6 +151,7 @@ export class ChoicesTab {
       platingChoices: [...stored.platingChoices],
       paymentNoteChoices: [...stored.paymentNoteChoices],
       orderNoteChoices: [...stored.orderNoteChoices],
+      cancelReasonChoices: [...stored.cancelReasonChoices],
       duplicateWindowDays: stored.duplicateWindowDays,
     };
   });
@@ -159,6 +162,10 @@ export class ChoicesTab {
       requiredWhenTouched(path.duplicateWindowDays);
       atLeast(path.duplicateWindowDays, DUPLICATE_WINDOW_MIN);
       atMost(path.duplicateWindowDays, DUPLICATE_WINDOW_MAX);
+      // A cancel is picked from this list: with none, no order could be cancelled (the server and the table refuse it too).
+      validate(path.cancelReasonChoices, ({ value }) =>
+        value().length === 0 ? { kind: 'required' } : undefined,
+      );
     },
     { submission: { action: (field) => this.save(field) } },
   );

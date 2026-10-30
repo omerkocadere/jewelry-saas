@@ -2,7 +2,7 @@ namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
 /// The shop's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
-/// choices the order forms offer.
+/// choices the order forms and the cancel offer.
 /// </summary>
 public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -68,6 +68,24 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     public List<string> OrderNoteChoices { get; private set; } = [];
 
     /// <summary>
+    /// What a shop that has set none starts with: a cancel needs a reason from the list, so the list is never empty.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DefaultCancelReasons =
+    [
+        "Müşteri vazgeçti",
+        "Ödeme gelmedi",
+        "Stokta yok",
+        "Mükerrer sipariş",
+    ];
+
+    /// <summary>
+    /// The reasons a cancel is picked from — the list's rule, as the payment note's: one value, so the order list
+    /// filters by it and the report counts it exactly. Never empty: <see cref="SetChoices"/> keeps the list it has when
+    /// handed none, and the table refuses an empty one (<c>CK_OrderTrackingSettings_CancelReasons</c>).
+    /// </summary>
+    public List<string> CancelReasonChoices { get; private set; } = [.. DefaultCancelReasons];
+
+    /// <summary>
     /// How many days apart two orders of one customer can be and still be offered as a possible duplicate, between
     /// <see cref="DuplicateWindowMin"/> and <see cref="DuplicateWindowMax"/>.
     /// </summary>
@@ -83,12 +101,17 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
         IEnumerable<string> plating,
         IEnumerable<string> paymentNotes,
         IEnumerable<string> orderNotes,
+        IEnumerable<string> cancelReasons,
         int duplicateWindowDays
     )
     {
         PlatingChoices = Tidy(plating);
         PaymentNoteChoices = Tidy(paymentNotes);
         OrderNoteChoices = Tidy(orderNotes);
+        // A shop always has a reason to cancel with: an emptied list leaves the one it has (the validator refuses it
+        // first, with a message).
+        if (Tidy(cancelReasons) is { Count: > 0 } reasons)
+            CancelReasonChoices = reasons;
         DuplicateWindowDays = duplicateWindowDays;
     }
 

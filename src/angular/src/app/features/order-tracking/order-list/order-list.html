@@ -330,6 +330,16 @@
         [showClear]="true"
         fluid
       />
+      <p-select
+        [formField]="filterForm.cancelReason"
+        [options]="cancelReasonOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.cancelReason')"
+        [ariaLabel]="t('orderTracking.field.cancelReason')"
+        [showClear]="true"
+        fluid
+      />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
            where "Ordu" or "Adana" would answer for every name that holds it.
            Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's

@@ -28,6 +28,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
             ["  14K altın 0,10 mikron ", "", "Rodyum beyaz rodaj", "14K altın 0,10 mikron", "   "],
             ["Görselden sonra havale bekleniyor"],
             [],
+            [],
             OrderTrackingSettings.DefaultDuplicateWindowDays
         );
 
@@ -43,6 +44,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 
         settings.SetChoices(
             [new string('a', OrderTrackingSettings.ChoiceMaxLength + 50)],
+            [],
             [],
             [],
             OrderTrackingSettings.DefaultDuplicateWindowDays
@@ -65,7 +67,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
     {
         var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
 
-        settings.SetChoices([], [], [], 21);
+        settings.SetChoices([], [], [], [], 21);
 
         Assert.Equal(21, settings.DuplicateWindowDays);
     }

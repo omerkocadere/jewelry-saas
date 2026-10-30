@@ -2706,6 +2706,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.PrimitiveCollection<string>("CancelReasonChoices")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[\"Müşteri vazgeçti\",\"Ödeme gelmedi\",\"Stokta yok\",\"Mükerrer sipariş\"]'");
+
                     b.Property<bool>("CatalogAsked")
                         .HasColumnType("bit");
 
@@ -2771,7 +2777,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("OrderTrackingSettings");
+                    b.ToTable("OrderTrackingSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderTrackingSettings_CancelReasons", "[CancelReasonChoices] <> N'[]'");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.ProductionStage", b =>
@@ -2834,6 +2843,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<DateOnly?>("CallBackOn")
                         .HasColumnType("date");
+
+                    b.Property<string>("CancelNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("datetimeoffset");
@@ -3026,7 +3043,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Status", "OrderedAt");
 
-                    b.ToTable("TrackedOrders");
+                    b.ToTable("TrackedOrders", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrackedOrders_CancelReason", "([Status] = 4 AND [CancelReason] IS NOT NULL AND [CancelReason] <> N'') OR ([Status] <> 4 AND [CancelReason] IS NULL AND [CancelNote] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.TrackedOrderCall", b =>

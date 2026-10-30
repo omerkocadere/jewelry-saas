@@ -30,6 +30,7 @@ public sealed record OrderTrackingReportDto(
     IReadOnlyList<ReportShareDto> Plating,
     IReadOnlyList<ReportProductDto> Products,
     IReadOnlyList<ReportCityDto> Cities,
+    IReadOnlyList<ReportReasonDto> CancelReasons,
     ReportCustomersDto Customers,
     ReportRecordsDto Records
 );
@@ -155,6 +156,9 @@ public sealed record ReportProductDto(
 
 /// <summary>A province's orders in the window, and their ciro.</summary>
 public sealed record ReportCityDto(string City, int Orders, decimal Revenue);
+
+/// <summary>A reason the window's cancelled sales were cancelled for, and how many were — the shop's list, or ikas's own.</summary>
+public sealed record ReportReasonDto(string Reason, int Orders);
 
 /// <summary>A customer of the window, named by their latest order; <paramref name="CustomerId"/> is a WhatsApp record.</summary>
 public sealed record ReportCustomerDto(

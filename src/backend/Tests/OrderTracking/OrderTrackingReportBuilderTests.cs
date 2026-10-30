@@ -43,6 +43,7 @@ public class OrderTrackingReportBuilderTests
         int? customerId = null,
         int customerOrderCount = 1,
         DateOnly? callBackOn = null,
+        string? cancelReason = null,
         IReadOnlyList<ReportLine>? lines = null
     ) =>
         new(
@@ -64,6 +65,7 @@ public class OrderTrackingReportBuilderTests
             customerId,
             customerOrderCount,
             callBackOn,
+            cancelReason,
             lines ?? [Line(total)]
         );
 
@@ -185,6 +187,41 @@ public class OrderTrackingReportBuilderTests
         Assert.Equal(1, report.Current.Resends);
         Assert.Equal(0, report.Current.Repairs);
     }
+
+    /// <summary>
+    /// Why the cancelled sales were cancelled: the window's sales only — never a cancelled resend, one placed before the
+    /// window, or one still standing — the most first, ties in Turkish alphabetical order, and always the figure's own
+    /// cancelled count.
+    /// </summary>
+    [Fact]
+    public void CancelReasons_CountTheWindowsCancelledSales_MostFirst_AndAddUpToTheCancelledFigure()
+    {
+        var before = NoonOn(Today.AddDays(-60));
+        var report = Build(
+            Last30(),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Müşteri vazgeçti"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "ikas'ta iptal edildi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", kind: OrderKind.ResendAfterReturn),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", orderedAt: before),
+            Order()
+        );
+
+        Assert.Equal(
+            [
+                new ReportReasonDto("Ödeme gelmedi", 2),
+                new ReportReasonDto("ikas'ta iptal edildi", 1),
+                new ReportReasonDto("Müşteri vazgeçti", 1),
+            ],
+            report.CancelReasons
+        );
+        Assert.Equal(report.Current.Cancelled, report.CancelReasons.Sum(r => r.Orders));
+    }
+
+    [Fact]
+    public void CancelReasons_AreEmpty_WhenNothingWasCancelled() =>
+        Assert.Empty(Build(Last30(), Order()).CancelReasons);
 
     [Fact]
     public void Figures_SplitByChannel_AndCountPieces()

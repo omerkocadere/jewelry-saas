@@ -166,6 +166,8 @@ interface Filters {
   paymentStatus: OrderPaymentStatus | null;
   /** One of the shop's ready-made payment notes — picked, never typed, so matched exactly. */
   paymentNote: string | null;
+  /** The reason cancelled orders were cancelled for — one of the shop's list, or ikas's own; picked, so matched exactly. */
+  cancelReason: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
   updatedOnly: true | null;
   /** "Aranacaklar": orders holding a call-back day — all of them, or only the ones whose day has come. */
@@ -333,6 +335,16 @@ export class OrderList {
   protected readonly paymentNoteOptions = computed(() =>
     listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
   );
+  /**
+   * The cancel-reason filter's choices: the shop's list, alphabetical, and the system's own ("ikas'ta iptal edildi") —
+   * an order may hold those though nobody can pick them — and the one in the address, kept.
+   */
+  protected readonly cancelReasonOptions = computed(() =>
+    listedOptions(
+      [...(this.noteChoices()?.cancelReasonChoices ?? []), ...(this.setup()?.systemCancelReasons ?? [])],
+      this.draft().cancelReason,
+    ),
+  );
   /** The product the list is narrowed to — its own signal, so the rest of the draft changing does not change it. */
   private readonly pickedProductId = computed(() => this.draft().productId);
 
@@ -444,6 +456,7 @@ export class OrderList {
       paymentMethod: null,
       paymentStatus: null,
       paymentNote: null,
+      cancelReason: null,
       city: null,
       district: null,
     };
@@ -736,6 +749,7 @@ export class OrderList {
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
       PaymentNote: f.paymentNote ?? undefined,
+      CancelReason: f.cancelReason ?? undefined,
       City: f.city ?? undefined,
       District: f.district ?? undefined,
     };
@@ -982,6 +996,7 @@ export class OrderList {
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
         paymentNote: query.get('note'),
+        cancelReason: query.get('why'),
         city: query.get('city'),
         district: query.get('district'),
       },
@@ -1019,6 +1034,7 @@ export class OrderList {
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,
       note: f.paymentNote ?? null,
+      why: f.cancelReason ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
       in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,

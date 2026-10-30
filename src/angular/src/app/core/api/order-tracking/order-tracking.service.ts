@@ -15,6 +15,7 @@ import type { Observable } from 'rxjs';
 import type {
   AddTrackedOrderCallCommand,
   AddWhatsAppCustomerCommand,
+  CancelTrackedOrderRequest,
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
@@ -1034,39 +1035,60 @@ export class OrderTrackingService {
     );
   }
   /**
+   * Says why: the reason is one of the shop's own list, and a cancelled order always holds it. The note is free text
+   * beside it. A web order is still to be cancelled in ikas by hand.
    * @summary Cancel an order
    */
-  cancelTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelTrackedOrder<TData = void>(
+    id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
+      return this.http.post<TData>(
+        `/api/order-tracking/orders/${id}/cancel`,
+        cancelTrackedOrderRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
+      return this.http.post<TData>(
+        `/api/order-tracking/orders/${id}/cancel`,
+        cancelTrackedOrderRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
+    return this.http.post<TData>(
+      `/api/order-tracking/orders/${id}/cancel`,
+      cancelTrackedOrderRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
   /**
    * Takes a cancel back, either channel. Refused when ikas has cancelled the order too.

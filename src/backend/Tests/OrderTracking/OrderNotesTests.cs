@@ -41,7 +41,7 @@ public class OrderNotesTests(SqlServerFixture fixture)
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
         var settings = OrderTrackingSettings.Start(Now);
-        settings.SetChoices(platings, paymentNotes, [], OrderTrackingSettings.DefaultDuplicateWindowDays);
+        settings.SetChoices(platings, paymentNotes, [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
         db.OrderTrackingSettings.Add(settings);
         await db.SaveChangesAsync();
         return shop;
@@ -131,6 +131,7 @@ public class OrderNotesTests(SqlServerFixture fixture)
             (await db.OrderTrackingSettings.SingleAsync()).SetChoices(
                 [],
                 ["Kapıda nakit alınacak"],
+                [],
                 [],
                 OrderTrackingSettings.DefaultDuplicateWindowDays
             );

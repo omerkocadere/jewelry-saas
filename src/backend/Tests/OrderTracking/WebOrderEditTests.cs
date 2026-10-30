@@ -41,7 +41,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         if (platings is not null)
         {
             var settings = OrderTrackingSettings.Start(Now);
-            settings.SetChoices(platings, [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
+            settings.SetChoices(platings, [], [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
             db.OrderTrackingSettings.Add(settings);
         }
         await db.SaveChangesAsync();
