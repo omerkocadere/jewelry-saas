@@ -157,7 +157,7 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
         Assert.Equal(user.UserId, verification.VerifiedByUserId);
         Assert.Equal(PrivacyNotice.Version, verification.DisclosureVersion);
         Assert.Equal(Now, verification.VerifiedAt);
-        Assert.Equal([(shop, card, ScreeningTrigger.CardSaved)], screening.Calls);
+        Assert.Equal([(card, ScreeningTrigger.CardSaved)], screening.Calls);
     }
 
     [RequiresDockerFact]

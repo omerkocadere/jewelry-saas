@@ -175,12 +175,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // is the same request sent again and is answered with that fiş, unscreened — it went through when it was sent.
         if (request.CounterpartyId is { } counterpartyId && await WrittenUnderLockAsync(cancellationToken) is null)
         {
-            var held = await screening.ScreenAsync(
-                currentUser.TenantId!.Value,
-                counterpartyId,
-                ScreeningTrigger.SaleCompletion,
-                cancellationToken
-            );
+            var held = await screening.ScreenAsync(counterpartyId, ScreeningTrigger.SaleCompletion, cancellationToken);
             if (held)
                 return Result.Failure<int>(ComplianceErrors.ApprovalRequired);
         }

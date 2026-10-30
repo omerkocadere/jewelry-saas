@@ -34,7 +34,8 @@ internal sealed class GetProductByIdQueryHandler(
     {
         // TenantPreferredCurrency is projected via Mapster from Tenant.Settings.PreferredCurrency (SQL JOIN) —
         // no separate DB round-trip for the tenant's currency. Across shops, the lift covers that join too.
-        var product = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+        var product = await context
+            .Products.WithinScope()
             .Where(p => p.Id == request.Id)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);

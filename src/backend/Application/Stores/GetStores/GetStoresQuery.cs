@@ -13,7 +13,8 @@ internal sealed class GetStoresQueryHandler(IApplicationDbContext context)
 {
     public async Task<Result<List<StoreDto>>> Handle(GetStoresQuery request, CancellationToken cancellationToken)
     {
-        var stores = await (context.DataScope.IsPlatform ? context.Stores.AcrossShops() : context.Stores)
+        var stores = await context
+            .Stores.WithinScope()
             .OrderBy(s => s.Name)
             .ProjectToListAsync<StoreDto>(cancellationToken);
 

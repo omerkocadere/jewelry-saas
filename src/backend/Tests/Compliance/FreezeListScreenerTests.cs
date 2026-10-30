@@ -88,7 +88,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = tenantId ?? _shop;
         await using var db = fixture.CreateContext(DataScope.Shop(shop));
-        return await Screener(db).ScreenAsync(shop, counterpartyId, trigger, CancellationToken.None);
+        return await Screener(db).ScreenAsync(counterpartyId, trigger, CancellationToken.None);
     }
 
     private async Task<int> CardAsync(string name, string? nationalId, int? tenantId = null)
@@ -203,6 +203,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         var told = Assert.Single(await OwnersNotificationsAsync());
         Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
         Assert.Equal(match.Id, told.ReferenceId);
+        Assert.Equal(_shop, told.TenantId);
     }
 
     [RequiresDockerFact]
@@ -498,6 +499,7 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.All(screenings, s => Assert.True(s.ListWasStale));
         var told = Assert.Single(await OwnersNotificationsAsync());
         Assert.Equal(NotificationType.ComplianceListUnavailable, told.Type);
+        Assert.Equal(_shop, told.TenantId);
     }
 
     [RequiresDockerFact]
@@ -521,6 +523,19 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.False(held);
         Assert.Empty(await ScreeningsAsync());
         Assert.Empty(await MatchesAsync());
+    }
+
+    /// <summary>A card is screened in its shop's scope; asked outside one, there is no shop to screen it for.</summary>
+    [RequiresDockerFact]
+    public async Task AScreeningOutsideAShopsScope_IsRefused()
+    {
+        var ahmet = await CardAsync("Ahmet Örnek", ListedNationalId);
+        await using var platform = fixture.CreateContext(DataScope.Platform);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Screener(platform).ScreenAsync(ahmet, ScreeningTrigger.SaleCompletion, CancellationToken.None)
+        );
+        Assert.Empty(await ScreeningsAsync());
     }
 
     [RequiresDockerFact]

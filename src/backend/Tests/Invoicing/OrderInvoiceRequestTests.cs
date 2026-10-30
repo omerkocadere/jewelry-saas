@@ -1147,12 +1147,21 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         return await db.InvoicingSettings.AsNoTracking().SingleAsync();
     }
 
+    /// <summary>
+    /// The owner's notifications that belong to the owner's shop: the save stamps a row with its turn's shop, and a row
+    /// stamped with none, or another, would never reach the owner's bell.
+    /// </summary>
     private async Task<List<Notification>> NotificationsOfAsync(int ownerId)
     {
         await using var db = fixture.CreateContext();
+        var shop = await db
+            .Users.IgnoreQueryFilters()
+            .Where(u => u.Id == ownerId)
+            .Select(u => u.TenantId)
+            .SingleAsync();
         return await db
             .Notifications.IgnoreQueryFilters()
-            .Where(n => n.RecipientUserId == ownerId)
+            .Where(n => n.RecipientUserId == ownerId && n.TenantId == shop)
             .OrderBy(n => n.Id)
             .ToListAsync();
     }

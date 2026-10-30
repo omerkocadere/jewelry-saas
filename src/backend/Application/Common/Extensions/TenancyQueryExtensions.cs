@@ -34,16 +34,28 @@ public static class TenancyQueryExtensions
         return users.IgnoreQueryFilters([QueryFilters.Tenant]);
     }
 
-    /// <summary>Whether the context <paramref name="users"/> belongs to reads in the platform scope.</summary>
+    /// <summary>
+    /// The rows of the set the unit of work's scope may see: every shop's in the platform scope, lifted as
+    /// <see cref="AcrossShops{T}(DbSet{T})"/> lifts them, and in any other scope the set as its tenant filter reads it.
+    /// </summary>
     /// <remarks>
-    /// For a helper handed the accounts rather than the context — the user-name lookups — that chooses between
-    /// <see cref="AcrossShops(IQueryable{IUser})"/> and the set as the scope filters it.
+    /// For a read the platform and a shop share: a SuperAdmin's request reads across shops, a shop's request its own
+    /// rows. A read for one named shop composes the explicit <c>Where(x =&gt; x.TenantId == id)</c> on top, as it does on
+    /// <c>AcrossShops()</c>.
     /// </remarks>
+    public static IQueryable<T> WithinScope<T>(this DbSet<T> set)
+        where T : class => IsPlatform(set) ? set.AcrossShops() : set;
+
+    /// <summary>
+    /// <see cref="WithinScope{T}(DbSet{T})"/> for <c>IApplicationDbContext.Users</c>, the accounts Application is handed
+    /// by the interface they implement rather than as a set.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="users"/> is a query over the accounts rather than the set, which cannot say whose context it
     /// belongs to.
     /// </exception>
-    internal static bool InPlatform(this IQueryable<IUser> users) => IsPlatform(SetOf(users));
+    public static IQueryable<IUser> WithinScope(this IQueryable<IUser> users) =>
+        IsPlatform(SetOf(users)) ? users.AcrossShops() : users;
 
     private static IInfrastructure<IServiceProvider> SetOf(IQueryable<IUser> users) =>
         users as IInfrastructure<IServiceProvider>

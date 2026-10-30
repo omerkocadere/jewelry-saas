@@ -40,9 +40,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         }
 
         // Whose rows: the platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
-        var acrossShops = dbContext.DataScope.IsPlatform;
-        var subscriptions = acrossShops ? dbContext.Subscriptions.AcrossShops() : dbContext.Subscriptions;
-        var payments = acrossShops ? dbContext.Payments.AcrossShops() : dbContext.Payments;
+        var subscriptions = dbContext.Subscriptions.WithinScope();
+        var payments = dbContext.Payments.WithinScope();
 
         // Fetch the tenant's VIP flag and validate existence (for SuperAdmin requests).
         // TenantAdmin: tenant is always valid from auth claims, but we still need IsVip.

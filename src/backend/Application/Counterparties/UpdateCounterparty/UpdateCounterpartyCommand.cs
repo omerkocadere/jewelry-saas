@@ -97,13 +97,7 @@ internal sealed class UpdateCounterpartyCommandHandler(
         await context.SaveChangesAsync(cancellationToken);
 
         if (identityChanged)
-            await CardScreening.ScreenQuietlyAsync(
-                screening,
-                logger,
-                currentUser.TenantId!.Value,
-                counterparty.Id,
-                cancellationToken
-            );
+            await CardScreening.ScreenQuietlyAsync(screening, logger, counterparty.Id, cancellationToken);
 
         return Result.Success();
     }

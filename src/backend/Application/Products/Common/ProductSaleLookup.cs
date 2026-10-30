@@ -38,9 +38,9 @@ internal static class ProductSaleLookup
     /// piece, reads its fiş across shops: the piece's id already names the one shop it belongs to.</para>
     /// </remarks>
     private static IQueryable<SaleDocument> Holding(IApplicationDbContext context, int productId) =>
-        (context.DataScope.IsPlatform ? context.SaleDocuments.AcrossShops() : context.SaleDocuments).Where(d =>
-            d.Status == SaleDocumentStatus.Completed && d.Items.Any(i => i.ProductId == productId)
-        );
+        context
+            .SaleDocuments.WithinScope()
+            .Where(d => d.Status == SaleDocumentStatus.Completed && d.Items.Any(i => i.ProductId == productId));
 
     /// <summary>Fills a sold piece's custody — the fiş that holds it.</summary>
     /// <remarks>

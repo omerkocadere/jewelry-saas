@@ -151,7 +151,8 @@ internal sealed class GetProductsQueryHandler(
 
         // A shop's own pieces through the tenant filter; every shop's for the platform, narrowed by the filter's
         // TenantId when it names one. A shop that names another reads nothing: the filter and the name are ANDed.
-        var filteredQuery = (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+        var filteredQuery = context
+            .Products.WithinScope()
             .ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal);
 

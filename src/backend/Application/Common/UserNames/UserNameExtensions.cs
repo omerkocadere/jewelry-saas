@@ -67,7 +67,10 @@ internal static class UserNameExtensions
         if (ids.Count == 0)
             return UserNameLookup.Empty;
 
-        var rows = await Among(users)
+        // Among every shop's people in the platform scope, the shop's own otherwise. The ids come off rows the caller
+        // already read, so the lookup never reaches wider than those rows did.
+        var rows = await users
+            .WithinScope()
             .WithDeleted()
             .Where(u => ids.Contains(u.Id))
             .Select(ToUserRef)
@@ -97,7 +100,8 @@ internal static class UserNameExtensions
         if (ids.Count == 0)
             return [];
 
-        var deleted = await Among(users)
+        var deleted = await users
+            .WithinScope()
             .WithDeleted()
             .Where(u => ids.Contains(u.Id) && u.IsDeleted)
             .Select(u => u.Id)
@@ -105,15 +109,6 @@ internal static class UserNameExtensions
 
         return [.. deleted];
     }
-
-    /// <summary>
-    /// The people a name is looked up among: every shop's in the platform scope, the shop's own otherwise.
-    /// </summary>
-    /// <remarks>
-    /// The ids come off rows the caller already read, so the lookup never reaches wider than those rows did: a shop's
-    /// rows name its own people, and the platform's name every shop's.
-    /// </remarks>
-    private static IQueryable<IUser> Among(IQueryable<IUser> users) => users.InPlatform() ? users.AcrossShops() : users;
 
     private static List<int> Distinct(IEnumerable<int?> userIds) =>
         [.. userIds.Where(id => id.HasValue).Select(id => id!.Value).Distinct()];

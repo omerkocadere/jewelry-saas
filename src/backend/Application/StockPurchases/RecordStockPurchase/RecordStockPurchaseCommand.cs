@@ -95,7 +95,6 @@ internal sealed class RecordStockPurchaseCommandHandler(
         // Goods taken from a listed supplier are a transaction with them (6415 md. 13/1): held for the owner like a fiş.
         // Out here, not in WriteAsync — the screening may ask MASAK, and the transaction below is replayed.
         var held = await screening.ScreenAsync(
-            currentUser.TenantId!.Value,
             request.CounterpartyId,
             ScreeningTrigger.StockPurchase,
             cancellationToken

@@ -22,9 +22,9 @@ internal sealed class DeleteProductCommandHandler(
 {
     public async Task<Result> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
-        var product = await (
-            context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products
-        ).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        var product = await context
+            .Products.WithinScope()
+            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         if (product is null)
         {

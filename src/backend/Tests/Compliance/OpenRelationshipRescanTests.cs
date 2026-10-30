@@ -97,18 +97,13 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     private sealed class ScopeRecording(
         IComplianceScreening inner,
         ApplicationDbContext db,
-        List<(int TenantId, DataScope Scope)> calls
+        List<(int CounterpartyId, DataScope Scope)> calls
     ) : IComplianceScreening
     {
-        public Task<bool> ScreenAsync(
-            int tenantId,
-            int counterpartyId,
-            ScreeningTrigger trigger,
-            CancellationToken cancellationToken
-        )
+        public Task<bool> ScreenAsync(int counterpartyId, ScreeningTrigger trigger, CancellationToken cancellationToken)
         {
-            calls.Add((tenantId, db.DataScope));
-            return inner.ScreenAsync(tenantId, counterpartyId, trigger, cancellationToken);
+            calls.Add((counterpartyId, db.DataScope));
+            return inner.ScreenAsync(counterpartyId, trigger, cancellationToken);
         }
     }
 
@@ -116,14 +111,13 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     private sealed class FailingFor(int failingCardId, IComplianceScreening inner) : IComplianceScreening
     {
         public Task<bool> ScreenAsync(
-            int tenantId,
             int counterpartyId,
             ScreeningTrigger trigger,
             CancellationToken cancellationToken
         ) =>
             counterpartyId == failingCardId
                 ? throw new DbUpdateException("deadlock, twice")
-                : inner.ScreenAsync(tenantId, counterpartyId, trigger, cancellationToken);
+                : inner.ScreenAsync(counterpartyId, trigger, cancellationToken);
     }
 
     private async Task RefreshAsync()
@@ -241,13 +235,16 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         var first = await ShopAsync();
         var second = await ShopAsync();
         await RefreshAsync();
-        var calls = new List<(int TenantId, DataScope Scope)>();
+        var calls = new List<(int CounterpartyId, DataScope Scope)>();
+        var shopOf = new[] { first, second }
+            .SelectMany(shop => new[] { shop.ListedOwingId, shop.OwedGoldId }.Select(card => (card, shop.TenantId)))
+            .ToDictionary(pair => pair.card, pair => pair.TenantId);
 
         await CatchUpAsync(db => new ScopeRecording(Screener(db), db, calls));
 
-        var ours = calls.Where(c => c.TenantId == first.TenantId || c.TenantId == second.TenantId).ToList();
+        var ours = calls.Where(c => shopOf.ContainsKey(c.CounterpartyId)).ToList();
         Assert.Equal(4, ours.Count);
-        Assert.All(ours, call => Assert.Equal(DataScope.Shop(call.TenantId), call.Scope));
+        Assert.All(ours, call => Assert.Equal(DataScope.Shop(shopOf[call.CounterpartyId]), call.Scope));
     }
 
     [RequiresDockerFact]

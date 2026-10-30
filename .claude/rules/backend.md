@@ -102,9 +102,9 @@ Interceptors already handle audit stamps, soft-delete cascades and `TenantId` as
 > **Soft-delete and tenant filters are global.** Never hand-write `WHERE IsDeleted = 0` or
 > `WHERE TenantId = X`.
 
-**Background services:** `BackgroundService` + `IServiceScopeFactory` per sweep. Sweeps have **no
-tenant context**, so use `.IgnoreQueryFilters()` or they return nothing. Wrap each sweep in try/catch +
-`ILogger`. References: `BusinessMetricsService`, `QrScanAutoCancelService`.
+**Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
+`AcrossShops()` for a read across shops and `InShopAsync` for one shop's work, never `.IgnoreQueryFilters()`.
+Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an
 interface, `[AutomaticRetry]` / `[DisableConcurrentExecution]` silently do nothing. A render then

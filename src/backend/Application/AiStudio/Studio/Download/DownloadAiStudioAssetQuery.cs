@@ -41,9 +41,8 @@ internal sealed class DownloadAiStudioAssetQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var asset = await (
-            dbContext.DataScope.IsPlatform ? dbContext.AiStudioAssets.AcrossShops() : dbContext.AiStudioAssets
-        )
+        var asset = await dbContext
+            .AiStudioAssets.WithinScope()
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == request.AssetId, cancellationToken);
 

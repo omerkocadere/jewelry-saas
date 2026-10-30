@@ -43,9 +43,7 @@ internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContex
         else
             return Result.Failure<PaginatedList<CreditTransactionDto>>(CreditErrors.AccessDenied);
 
-        var movements = dbContext.DataScope.IsPlatform
-            ? dbContext.CreditTransactions.AcrossShops()
-            : dbContext.CreditTransactions;
+        var movements = dbContext.CreditTransactions.WithinScope();
         var query = movements
             .Where(t => t.TenantId == tenantId)
             .WhereIf(request.Type, t => t.Type == request.Type!.Value);

@@ -68,7 +68,7 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
         ).Handle(NewCard("Ahmet Örnek", "12345678901"), CancellationToken.None);
 
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Code : null);
-        Assert.Equal([(shop, created.Value, ScreeningTrigger.CardSaved)], screening.Calls);
+        Assert.Equal([(created.Value, ScreeningTrigger.CardSaved)], screening.Calls);
         Assert.True(await db.Counterparties.AnyAsync(c => c.Id == created.Value));
     }
 
@@ -152,6 +152,6 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
 
         await SaveAsync(Edit(cardId, "Ayşe Yılmazoğlu", "22222222220", city: "Ankara"));
         Assert.Equal(2, screening.Calls.Count);
-        Assert.All(screening.Calls, call => Assert.Equal((shop, cardId, ScreeningTrigger.CardSaved), call));
+        Assert.All(screening.Calls, call => Assert.Equal((cardId, ScreeningTrigger.CardSaved), call));
     }
 }

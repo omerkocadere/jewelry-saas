@@ -12,8 +12,8 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
 /// <para><b>A shop's own.</b> Runs in the scope of the shop whose card it is — its own request's, or the one the daily
-/// rescan opens for the card — so the tenant filter alone narrows what it reads. <c>tenantId</c> names that shop on the
-/// rows it writes.</para>
+/// rescan opens for the card. The tenant filter narrows what it reads, and the scope's shop is the one its rows name;
+/// outside a shop's scope there is no card to screen, and it refuses.</para>
 /// <para><b>Not for a shop MASAK is off for</b> (<see cref="TenantSettings.ComplianceEnabled"/>): nothing is screened,
 /// recorded or held there, and a review opened while it was on holds nothing either.</para>
 /// </remarks>
@@ -27,12 +27,15 @@ internal sealed class FreezeListScreener(
 ) : IComplianceScreening
 {
     public async Task<bool> ScreenAsync(
-        int tenantId,
         int counterpartyId,
         ScreeningTrigger trigger,
         CancellationToken cancellationToken
     )
     {
+        var tenantId =
+            context.DataScope.ShopId
+            ?? throw new InvalidOperationException("A card is screened in the scope of the shop it belongs to.");
+
         if (!await context.IsComplianceEnabledAsync(cancellationToken))
             return false;
 

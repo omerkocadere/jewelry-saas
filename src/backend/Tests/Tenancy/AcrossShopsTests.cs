@@ -8,7 +8,8 @@ namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
 /// <c>AcrossShops()</c> is the one read that crosses shops, and only the platform may make it: a shop's request or an
-/// unscoped one is refused before any SQL is built.
+/// unscoped one is refused before any SQL is built. <c>WithinScope()</c>, for a read the platform and a shop share, is
+/// <c>AcrossShops()</c> in the platform's scope and the set as its filter reads it in any other.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class AcrossShopsTests(SqlServerFixture fixture)
@@ -47,6 +48,61 @@ public class AcrossShopsTests(SqlServerFixture fixture)
         Assert.Throws<InvalidOperationException>(() =>
             ((IApplicationDbContext)db).Users.Where(u => u.TenantId == 1).AcrossShops()
         );
+    }
+
+    /// <summary>Outside the platform it is the set itself, the accounts included: the same SQL, the filter on.</summary>
+    [Theory]
+    [InlineData(DataScopeKind.Shop)]
+    [InlineData(DataScopeKind.None)]
+    public void WithinScope_outside_platform_is_the_set_as_its_filter_reads_it(DataScopeKind kind)
+    {
+        using var db = ModelOnlyContext.Create(kind is DataScopeKind.Shop ? DataScope.Shop(1) : DataScope.None);
+        var users = ((IApplicationDbContext)db).Users;
+
+        Assert.Equal(db.Products.ToQueryString(), db.Products.WithinScope().ToQueryString());
+        Assert.Equal(users.ToQueryString(), users.WithinScope().ToQueryString());
+    }
+
+    /// <summary>In the platform it is <c>AcrossShops()</c>, the accounts included.</summary>
+    [Fact]
+    public void WithinScope_in_platform_is_AcrossShops()
+    {
+        using var db = ModelOnlyContext.Create(DataScope.Platform);
+        var users = ((IApplicationDbContext)db).Users;
+
+        Assert.Equal(db.Products.AcrossShops().ToQueryString(), db.Products.WithinScope().ToQueryString());
+        Assert.Equal(users.AcrossShops().ToQueryString(), users.WithinScope().ToQueryString());
+    }
+
+    /// <summary>
+    /// A shop reads its own pieces, the platform every shop's, and an unscoped read what the set's filter gives it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task WithinScope_reads_a_shops_own_rows_and_the_platform_every_shops()
+    {
+        var shop = await ShopSeed.ShopAsync(fixture);
+        var other = await ShopSeed.ShopAsync(fixture);
+        try
+        {
+            var mine = await ShopSeed.ProductsAsync(fixture, shop, 2);
+            var theirs = await ShopSeed.ProductsAsync(fixture, other, 1);
+            int[] asked = [.. mine, .. theirs];
+
+            async Task<List<int>> ReadAsync(DataScope scope, bool within)
+            {
+                await using var db = fixture.CreateContext(scope);
+                var set = within ? db.Products.WithinScope() : db.Products;
+                return [.. (await set.Where(p => asked.Contains(p.Id)).Select(p => p.Id).ToListAsync()).Order()];
+            }
+
+            Assert.Equal(mine.Order(), await ReadAsync(DataScope.Shop(shop), within: true));
+            Assert.Equal(asked.Order(), await ReadAsync(DataScope.Platform, within: true));
+            Assert.Equal(await ReadAsync(DataScope.None, within: false), await ReadAsync(DataScope.None, within: true));
+        }
+        finally
+        {
+            await ShopSeed.ClearShelvesAsync(fixture, shop, other);
+        }
     }
 
     /// <summary>It lifts the tenant filter by name and nothing else: a binned piece stays in the bin.</summary>

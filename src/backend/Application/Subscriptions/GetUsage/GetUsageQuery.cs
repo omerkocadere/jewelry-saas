@@ -35,9 +35,7 @@ public sealed class GetUsageQueryHandler(
         }
 
         // Whose rows: the platform reads the shop it names across shops, narrowed to that one; a shop reads its own.
-        var subscriptions = dbContext.DataScope.IsPlatform
-            ? dbContext.Subscriptions.AcrossShops()
-            : dbContext.Subscriptions;
+        var subscriptions = dbContext.Subscriptions.WithinScope();
         var subscription = await subscriptions
             .AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.None)

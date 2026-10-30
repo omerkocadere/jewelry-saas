@@ -54,9 +54,11 @@ public sealed partial class AiStudioJobRunner(
         // Reload fresh, in the job's own shop.
         var job = await dbContext.AiStudioJobs.FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
 
+        // The job found its shop by this row a moment ago (AiStudioRenderJob), so a miss here means the row went in
+        // between; a job id that names no row at all is logged by the job, before any shop's scope opens.
         if (job is null)
         {
-            LogJobMissing(jobId);
+            LogJobGone(jobId);
             return;
         }
 
@@ -829,8 +831,11 @@ public sealed partial class AiStudioJobRunner(
     // Logging
     // ============================================================
 
-    [LoggerMessage(LogLevel.Warning, "AiStudioJobRunner: job {JobId} not found; nothing to render.")]
-    private partial void LogJobMissing(int jobId);
+    [LoggerMessage(
+        LogLevel.Warning,
+        "AiStudioJobRunner: job {JobId} was gone by the time its shop's scope reloaded it; nothing to render."
+    )]
+    private partial void LogJobGone(int jobId);
 
     [LoggerMessage(
         LogLevel.Warning,

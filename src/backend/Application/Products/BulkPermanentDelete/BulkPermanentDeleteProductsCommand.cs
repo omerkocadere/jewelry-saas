@@ -25,7 +25,8 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
         // Products in trash have State == Deleted but IsDeleted == false,
         // so they pass the soft-delete filter naturally.
         // The IDs are the boundary: a shop finds its own through the tenant filter, the platform any shop's.
-        var products = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+        var products = await context
+            .Products.WithinScope()
             .Include(p => p.Images)
             .Where(p => request.ProductIds.Contains(p.Id) && p.State == ProductState.Deleted)
             .ToListAsync(cancellationToken);

@@ -505,7 +505,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         Assert.Equal(ComplianceErrors.ApprovalRequired.Code, recorded.Error.Code);
-        Assert.Equal([(Tenant, shop.WorkshopId, ScreeningTrigger.StockPurchase)], screening.Calls);
+        Assert.Equal([(shop.WorkshopId, ScreeningTrigger.StockPurchase)], screening.Calls);
         Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
         Assert.Empty(await OwedAsync(shop.WorkshopId));
     }
@@ -551,8 +551,8 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Equal(
             [
-                (Tenant, shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
-                (Tenant, shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
+                (shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
+                (shop.CounterpartyId, ScreeningTrigger.CurrentAccountEntry),
             ],
             screening.Calls
         );

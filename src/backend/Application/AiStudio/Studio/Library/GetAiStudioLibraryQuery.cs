@@ -59,9 +59,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(
         // culture localization are not SQL-translatable and run in memory below.
         // Across shops for the platform: the tenant filter lifted by name, so it reaches the Job join too, and the
         // SOFT-DELETE filter stays on — an unnamed ignore would resurrect every deleted variation into the library.
-        var library = dbContext.DataScope.IsPlatform
-            ? dbContext.AiStudioAssets.AcrossShops()
-            : dbContext.AiStudioAssets;
+        var library = dbContext.AiStudioAssets.WithinScope();
 
         var paged = await library
             .AsNoTracking()

@@ -54,6 +54,7 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
         var told = Assert.Single(await RowsOfAsync(ownerA));
         Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
         Assert.Equal(5, told.ReferenceId);
+        Assert.Equal(shopA, told.TenantId);
         Assert.Empty(await RowsOfAsync(staffA));
         Assert.Empty(await RowsOfAsync(ownerB));
     }
@@ -72,7 +73,7 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
 
         await Tell();
         await Tell();
-        Assert.Single(await RowsOfAsync(owner));
+        Assert.Equal(shop, Assert.Single(await RowsOfAsync(owner)).TenantId);
 
         await using (var db = fixture.CreateContext())
             await db

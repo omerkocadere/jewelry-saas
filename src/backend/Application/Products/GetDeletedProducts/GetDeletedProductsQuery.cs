@@ -57,7 +57,8 @@ internal sealed class GetDeletedProductsQueryHandler(
 
         // Query products in Deleted state within retention period (30 days)
         // Products older than 30 days should be permanently deleted by background job
-        var paginatedResult = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+        var paginatedResult = await context
+            .Products.WithinScope()
             .Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)

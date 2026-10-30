@@ -17,7 +17,7 @@ public sealed class SubscriptionLimitService(IApplicationDbContext dbContext) : 
         var subscription = await GetSubscriptionWithPlanAsync(tenantId);
         var seatCount = subscription?.SeatCount ?? 1;
 
-        var currentCount = await Accounts().CountAsync(u => u.TenantId == tenantId);
+        var currentCount = await dbContext.Users.WithinScope().CountAsync(u => u.TenantId == tenantId);
         return new LimitCheckResult(currentCount < seatCount, currentCount, seatCount);
     }
 
@@ -26,7 +26,7 @@ public sealed class SubscriptionLimitService(IApplicationDbContext dbContext) : 
         var subscription = await GetSubscriptionWithPlanAsync(tenantId);
         var productLimit = subscription?.GetEffectiveProductLimit();
 
-        var currentCount = await Rows(dbContext.Products).CountAsync(p => p.TenantId == tenantId);
+        var currentCount = await dbContext.Products.WithinScope().CountAsync(p => p.TenantId == tenantId);
         var allowed = productLimit is null || currentCount < productLimit.Value;
         return new LimitCheckResult(allowed, currentCount, productLimit);
     }
@@ -36,21 +36,13 @@ public sealed class SubscriptionLimitService(IApplicationDbContext dbContext) : 
         var subscription = await GetSubscriptionWithPlanAsync(tenantId);
         var limits = new SubscriptionLimits(subscription?.SeatCount ?? 1, subscription?.GetEffectiveProductLimit());
 
-        var userCount = await Accounts().CountAsync(u => u.TenantId == tenantId);
-        var productCount = await Rows(dbContext.Products).CountAsync(p => p.TenantId == tenantId);
-        var storeCount = await Rows(dbContext.Stores).CountAsync(s => s.TenantId == tenantId);
+        var userCount = await dbContext.Users.WithinScope().CountAsync(u => u.TenantId == tenantId);
+        var productCount = await dbContext.Products.WithinScope().CountAsync(p => p.TenantId == tenantId);
+        var storeCount = await dbContext.Stores.WithinScope().CountAsync(s => s.TenantId == tenantId);
 
         return new UsageInfo(userCount, productCount, storeCount, limits);
     }
 
     private Task<Subscription?> GetSubscriptionWithPlanAsync(int tenantId) =>
-        Rows(dbContext.Subscriptions).AsNoTracking().ForTenant(tenantId).SingleOrDefaultAsync();
-
-    /// <summary>The set as the caller's scope reads it: across shops for the platform, the shop's own otherwise.</summary>
-    private IQueryable<T> Rows<T>(DbSet<T> set)
-        where T : class => dbContext.DataScope.IsPlatform ? set.AcrossShops() : set;
-
-    /// <inheritdoc cref="Rows{T}"/>
-    private IQueryable<IUser> Accounts() =>
-        dbContext.DataScope.IsPlatform ? dbContext.Users.AcrossShops() : dbContext.Users;
+        dbContext.Subscriptions.WithinScope().AsNoTracking().ForTenant(tenantId).SingleOrDefaultAsync();
 }

@@ -71,16 +71,15 @@ internal static class SoldLines
 {
     /// <summary>The scope's completed fişler, optionally one store's.</summary>
     public static IQueryable<SaleDocument> Completed(IApplicationDbContext dbContext, int? storeId) =>
-        (dbContext.DataScope.IsPlatform ? dbContext.SaleDocuments.AcrossShops() : dbContext.SaleDocuments)
+        dbContext
+            .SaleDocuments.WithinScope()
             .AsNoTracking()
             .Where(d => d.Status == SaleDocumentStatus.Completed)
             .WhereIf(storeId.HasValue, d => d.StoreId == storeId!.Value);
 
     /// <summary>Every product card of the scope's, soft-deleted ones included.</summary>
     public static IQueryable<Product> Cards(IApplicationDbContext dbContext) =>
-        (dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products)
-            .AsNoTracking()
-            .WithDeleted();
+        dbContext.Products.WithinScope().AsNoTracking().WithDeleted();
 
     /// <summary>The goods lines of <paramref name="completed"/>, each beside its fiş and its card.</summary>
     public static IQueryable<SoldLine> Of(IQueryable<SaleDocument> completed, IQueryable<Product> cards) =>

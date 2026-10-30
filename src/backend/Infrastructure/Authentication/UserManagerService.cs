@@ -26,8 +26,7 @@ internal sealed partial class UserManagerService(
     /// <remarks>
     /// Tracked, so the instance a handler loads is the one Identity's own lookups resolve to when it saves it.
     /// </remarks>
-    private IQueryable<ApplicationUser> Accounts =>
-        dbContext.DataScope.IsPlatform ? dbContext.Users.AcrossShops() : dbContext.Users;
+    private IQueryable<ApplicationUser> Accounts => dbContext.Users.WithinScope();
 
     public async Task<IUser?> FindByIdAsync(int userId)
     {

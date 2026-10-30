@@ -62,7 +62,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     /// <remarks>
     /// <b>Whose rows.</b> A shop is deleted by the platform, so its cascade reads that shop's rows across
     /// shops (<c>AcrossShops()</c>, which refuses any other scope). A store is deleted by its own shop, or reached by
-    /// its shop's cascade, so its cascade reads as the scope it runs in does (<see cref="Reachable{T}"/>). Soft delete
+    /// its shop's cascade, so its cascade reads as the scope it runs in does (<c>WithinScope()</c>). Soft delete
     /// stays on throughout: a row already deleted is not deleted again.
     /// </remarks>
     private static void CascadeSoftDelete(
@@ -146,7 +146,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     private static void CascadeSoftDeleteStore(DbContext context, int storeId, DateTimeOffset now, int? currentUserId)
     {
         // Soft-delete all products belonging to this store
-        var products = Reachable<Product>(context).Where(p => p.StoreId == storeId).ToList();
+        var products = context.Set<Product>().WithinScope().Where(p => p.StoreId == storeId).ToList();
 
         foreach (var product in products)
         {
@@ -156,15 +156,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             context.Entry(product).State = EntityState.Modified;
         }
 
-        foreach (var screen in Reachable<PriceScreen>(context).Where(s => s.StoreId == storeId).ToList())
+        foreach (var screen in context.Set<PriceScreen>().WithinScope().Where(s => s.StoreId == storeId).ToList())
             context.Entry(screen).State = EntityState.Deleted;
     }
-
-    /// <summary>The rows of <typeparamref name="T"/> the scope reaches: every shop's for the platform, its own for a
-    /// shop.</summary>
-    private static IQueryable<T> Reachable<T>(DbContext context)
-        where T : class =>
-        (context as IApplicationDbContext)?.DataScope.IsPlatform == true
-            ? context.Set<T>().AcrossShops()
-            : context.Set<T>();
 }

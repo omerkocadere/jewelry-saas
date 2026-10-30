@@ -90,13 +90,7 @@ internal sealed class CreateCounterpartyCommandHandler(
         );
 
         if (created.IsSuccess)
-            await CardScreening.ScreenQuietlyAsync(
-                screening,
-                logger,
-                currentUser.TenantId!.Value,
-                created.Value,
-                cancellationToken
-            );
+            await CardScreening.ScreenQuietlyAsync(screening, logger, created.Value, cancellationToken);
 
         return created;
     }

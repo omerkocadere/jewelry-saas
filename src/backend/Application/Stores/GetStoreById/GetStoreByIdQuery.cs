@@ -13,7 +13,8 @@ internal sealed class GetStoreByIdQueryHandler(IApplicationDbContext context)
 {
     public async Task<Result<StoreDto>> Handle(GetStoreByIdQuery request, CancellationToken cancellationToken)
     {
-        var store = await (context.DataScope.IsPlatform ? context.Stores.AcrossShops() : context.Stores)
+        var store = await context
+            .Stores.WithinScope()
             .Where(s => s.Id == request.Id)
             .ProjectToType<StoreDto>()
             .FirstOrDefaultAsync(cancellationToken);

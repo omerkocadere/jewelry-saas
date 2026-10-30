@@ -8,20 +8,15 @@ internal sealed class FakeScreening : IComplianceScreening
 {
     public bool Hold { get; init; }
 
-    public List<(int TenantId, int CounterpartyId, ScreeningTrigger Trigger)> Calls { get; } = [];
+    public List<(int CounterpartyId, ScreeningTrigger Trigger)> Calls { get; } = [];
 
     public static FakeScreening Passing() => new();
 
     public static FakeScreening Holding() => new() { Hold = true };
 
-    public Task<bool> ScreenAsync(
-        int tenantId,
-        int counterpartyId,
-        ScreeningTrigger trigger,
-        CancellationToken cancellationToken
-    )
+    public Task<bool> ScreenAsync(int counterpartyId, ScreeningTrigger trigger, CancellationToken cancellationToken)
     {
-        Calls.Add((tenantId, counterpartyId, trigger));
+        Calls.Add((counterpartyId, trigger));
         return Task.FromResult(Hold);
     }
 }

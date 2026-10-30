@@ -329,7 +329,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             var result = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId, screening: screening);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-            Assert.Equal([(Tenant, shop.WorkshopId, ScreeningTrigger.SaleCompletion)], screening.Calls);
+            Assert.Equal([(shop.WorkshopId, ScreeningTrigger.SaleCompletion)], screening.Calls);
         }
         finally
         {

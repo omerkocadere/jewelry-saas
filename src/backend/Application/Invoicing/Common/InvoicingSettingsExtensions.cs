@@ -13,9 +13,7 @@ public static class InvoicingSettingsExtensions
     /// other shops' settings and stands in none, reads across shops narrowed to the one named.
     /// </remarks>
     public static IQueryable<InvoicingSettings> InvoicingSettingsOf(this IApplicationDbContext context, int tenantId) =>
-        (context.DataScope.IsPlatform ? context.InvoicingSettings.AcrossShops() : context.InvoicingSettings).Where(s =>
-            s.TenantId == tenantId
-        );
+        context.InvoicingSettings.WithinScope().Where(s => s.TenantId == tenantId);
 
     /// <summary>
     /// The shop's invoicing mode — the demo when it never saved any settings (<see cref="InvoicingSettingsOf"/>).

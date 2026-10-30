@@ -93,7 +93,8 @@ internal sealed class GetProductsExportQueryHandler(
         decimal usdRateVal,
         decimal eurRateVal
     ) =>
-        (dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products)
+        dbContext
+            .Products.WithinScope()
             .ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal)
             .OrderByDescending(p => p.Created)

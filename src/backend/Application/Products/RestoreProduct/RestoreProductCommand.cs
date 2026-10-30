@@ -30,7 +30,8 @@ internal sealed class RestoreProductCommandHandler(
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
         // The id is the boundary: a shop finds its own piece through the tenant filter, the platform any shop's.
-        var product = await (context.DataScope.IsPlatform ? context.Products.AcrossShops() : context.Products)
+        var product = await context
+            .Products.WithinScope()
             .Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
             .FirstOrDefaultAsync(cancellationToken);
 

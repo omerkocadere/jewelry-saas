@@ -89,7 +89,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         // Whose pieces every figure below counts: the shop's own through the tenant filter, or every shop's for the
         // platform, whose dashboard is the whole platform's stock on purpose.
-        var products = dbContext.DataScope.IsPlatform ? dbContext.Products.AcrossShops() : dbContext.Products;
+        var products = dbContext.Products.WithinScope();
 
         // Base query: Active products only.
         var baseQuery = products

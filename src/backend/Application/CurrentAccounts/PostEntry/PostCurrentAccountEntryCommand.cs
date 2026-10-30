@@ -138,7 +138,6 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         if (request.EntryType is CurrentAccountEntryType.Collection or CurrentAccountEntryType.Payment)
         {
             var held = await screening.ScreenAsync(
-                currentUser.TenantId!.Value,
                 request.CounterpartyId,
                 ScreeningTrigger.CurrentAccountEntry,
                 cancellationToken

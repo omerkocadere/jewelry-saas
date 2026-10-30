@@ -119,11 +119,11 @@ internal sealed class GetProfitReportQueryHandler(
 
         // Whose fişler: the shop's own through the tenant filter, or every shop's for the platform, whose report is
         // the whole platform's on purpose. All three sets compose into one query, and each says it.
-        var acrossShops = context.DataScope.IsPlatform;
-        var saleDocuments = acrossShops ? context.SaleDocuments.AcrossShops() : context.SaleDocuments;
-        var counterparties = acrossShops ? context.Counterparties.AcrossShops() : context.Counterparties;
+        var saleDocuments = context.SaleDocuments.WithinScope();
+        var counterparties = context.Counterparties.WithinScope();
 
-        var reachable = (acrossShops ? context.Vaults.AcrossShops() : context.Vaults)
+        var reachable = context
+            .Vaults.WithinScope()
             .AsNoTracking()
             .OfAnyKind()
             .Accessible(currentUser)

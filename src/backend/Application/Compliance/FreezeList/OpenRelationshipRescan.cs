@@ -52,7 +52,7 @@ public sealed partial class OpenRelationshipRescan(
                     services =>
                         services
                             .GetRequiredService<IComplianceScreening>()
-                            .ScreenAsync(card.TenantId, card.Id, ScreeningTrigger.ListChanged, cancellationToken)
+                            .ScreenAsync(card.Id, ScreeningTrigger.ListChanged, cancellationToken)
                 );
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

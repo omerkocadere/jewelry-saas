@@ -31,9 +31,7 @@ internal sealed class EmptyTrashCommandHandler(
         }
 
         var shopId = acrossShops ? request.TenantId!.Value : currentUser.TenantId!.Value;
-        var shopProducts = acrossShops
-            ? context.Products.AcrossShops().Where(p => p.TenantId == shopId)
-            : context.Products;
+        var shopProducts = context.Products.WithinScope().Where(p => p.TenantId == shopId);
 
         // Load all trashed products for the shop, optionally filtered by store.
         // Products in trash have State == Deleted but IsDeleted == false,

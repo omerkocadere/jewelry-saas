@@ -292,10 +292,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var issued = await IssuedAsync(shop, fis, payFlex: payFlex, screening: screening);
 
         Assert.Equal(ComplianceErrors.ApprovalRequired, issued.Error);
-        Assert.Equal(
-            [(shop.Owner.TenantId!.Value, shop.CounterpartyId, ScreeningTrigger.InvoiceIssue)],
-            screening.Calls
-        );
+        Assert.Equal([(shop.CounterpartyId, ScreeningTrigger.InvoiceIssue)], screening.Calls);
         Assert.Empty(payFlex.Sent);
         await using var db = fixture.CreateContext(shop.Owner);
         Assert.False(await db.Invoices.AnyAsync());

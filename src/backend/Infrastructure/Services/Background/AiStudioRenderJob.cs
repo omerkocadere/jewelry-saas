@@ -6,8 +6,8 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 
 /// <summary>The Hangfire job behind one AI Studio render: it opens the render's scope and runs it there.</summary>
 /// <remarks>
-/// <para>Holds nothing but the scope runner, so Hangfire's activation builds no render graph of its own: the
-/// <see cref="AiStudioJobRunner"/> and everything it depends on are resolved in the render's scope, with its data
+/// <para>Holds nothing but the scope runner and its logger, so Hangfire's activation builds no render graph of its own:
+/// the <see cref="AiStudioJobRunner"/> and everything it depends on are resolved in the render's scope, with its data
 /// scope named.</para>
 ///
 /// <para><b>Whose rows.</b> The queue carries the job's id alone, so the job's shop is read off its row first — the

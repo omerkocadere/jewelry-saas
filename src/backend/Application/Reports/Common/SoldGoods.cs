@@ -41,7 +41,8 @@ internal sealed record SoldCatalogs(
             .Select(c => new { c.Id, c.Code })
             .ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
 
-        var storeNames = await (dbContext.DataScope.IsPlatform ? dbContext.Stores.AcrossShops() : dbContext.Stores)
+        var storeNames = await dbContext
+            .Stores.WithinScope()
             .AsNoTracking()
             .WithDeleted()
             .Select(s => new { s.Id, s.Name })

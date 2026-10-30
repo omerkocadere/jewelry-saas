@@ -38,7 +38,7 @@ internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext)
         var term = request.Term?.Trim();
         var hasTerm = !string.IsNullOrWhiteSpace(term);
 
-        var accounts = dbContext.DataScope.IsPlatform ? dbContext.Users.AcrossShops() : dbContext.Users;
+        var accounts = dbContext.Users.WithinScope();
         var query = accounts
             .WithDeleted()
             .WhereIf(hasTerm, u => u.FirstName.Contains(term!) || u.LastName.Contains(term!))
