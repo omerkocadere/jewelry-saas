@@ -5,9 +5,9 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// The duplicate rule over the repeat customers' rows (<see cref="DuplicatePairs"/>): the same customer, a shared
-/// product, another order, placed within the window of each other, both ends inclusive. The two texts compare as PROD's
-/// collation compares them (spec §9.2); <see cref="DuplicateRuleDifferentialTests"/> holds the rule to the SQL it
-/// replaced.
+/// product, another order, placed within the window of each other, both ends inclusive. Only what compares alike
+/// under ICU and NLS is pinned: Turkish case, case, width and kana, and SQL's padding;
+/// <see cref="DuplicateRuleDifferentialTests"/> holds the rule to the SQL it replaced.
 /// </summary>
 public class DuplicatePairsTests
 {
@@ -118,23 +118,6 @@ public class DuplicatePairsTests
         );
 
     /// <summary>
-    /// Kept on purpose: a soft hyphen or a zero-width space, which nobody sees, does not split one product in two.
-    /// tr-TR ignores them where <c>Turkish_CI_AS</c> did not; an ordinal compare that "fixed" it would lose Turkish
-    /// case too.
-    /// </summary>
-    [Fact]
-    public void An_invisible_soft_hyphen_or_zero_width_space_does_not_split_a_product() =>
-        Assert.Equal(
-            "1:2 2:1 3:4 4:3",
-            Pairs(
-                Piece(1, Day0, "Kolye\u00AD", Customer(1)),
-                Piece(2, Day0, "Kolye", Customer(1)),
-                Piece(3, Day0, "Kol\u200Bye", Customer(2)),
-                Piece(4, Day0, "Kolye", Customer(2))
-            )
-        );
-
-    /// <summary>
     /// The key is folded before it is stored, so its case is never a second spelling of one customer.
     /// </summary>
     [Fact]
@@ -158,4 +141,91 @@ public class DuplicatePairsTests
                 Piece(6, Day0, " Bileklik")
             )
         );
+
+    /// <summary>
+    /// The flagged orders are the orders <see cref="DuplicatePairs.Find(IEnumerable{DuplicateCandidate}, int)"/> pairs,
+    /// over rows drawn at random from a fixed seed: keys and names that differ by case, Turkish letters, trailing
+    /// spaces and the empty key, days on and past the window's edges, ties, repeated pieces.
+    /// </summary>
+    [Fact]
+    public void Flagged_is_the_orders_Find_pairs_over_generated_rows()
+    {
+        var random = new Random(20261030);
+        for (var round = 0; round < 500; round++)
+        {
+            var rows = GeneratedRows(random, random.Next(1, 60));
+            foreach (var window in new[] { 0, 1, 3, 10 })
+                Assert.Equal(
+                    DuplicatePairs.Find(rows, window).Keys.Order(),
+                    DuplicatePairs.Flagged(rows, window).Order()
+                );
+        }
+    }
+
+    /// <summary>The list's page asks for its own orders' others: the same answer, narrowed to them.</summary>
+    [Fact]
+    public void Find_for_some_orders_is_Find_narrowed_to_them()
+    {
+        var random = new Random(20261031);
+        for (var round = 0; round < 500; round++)
+        {
+            var rows = GeneratedRows(random, random.Next(1, 60));
+            var some = rows.Select(r => r.OrderId).Distinct().Where(_ => random.Next(3) == 0).ToHashSet();
+            var all = DuplicatePairs.Find(rows, Window);
+            Assert.Equal(Shown(all.Where(p => some.Contains(p.Key))), Shown(DuplicatePairs.Find(rows, Window, some)));
+        }
+    }
+
+    /// <summary>
+    /// The empty key of rows saved before the key existed holds every such order of a tenant: thousands of orders of
+    /// one product. Flagging them looks at each order's two neighbours in time, never at every other order.
+    /// </summary>
+    [Fact]
+    public void Thousands_of_orders_on_one_key_and_one_product_are_flagged_by_their_neighbours()
+    {
+        // Two years of them, one every few hours: each has a few dozen others within the window.
+        var spread = Enumerable.Range(1, 3_000).Select(i => Piece(i, Day0.AddMinutes(i * 350L), "Kolye", "")).ToList();
+        Assert.Equal(DuplicatePairs.Find(spread, Window).Keys.Order(), DuplicatePairs.Flagged(spread, Window).Order());
+
+        // Twenty thousand on one day: every pair would be 400 million; the flagged ones are all of them, and one
+        // order's others are the rest.
+        var crowded = Enumerable.Range(1, 20_000).Select(i => Piece(i, Day0.AddSeconds(i), "Kolye", "")).ToList();
+        Assert.Equal(20_000, DuplicatePairs.Flagged(crowded, Window).Count);
+        Assert.Equal(19_999, Assert.Single(DuplicatePairs.Find(crowded, Window, new HashSet<int> { 7 })).Value.Count);
+    }
+
+    private static readonly string[] GeneratedKeys = ["", "k1", "k1 ", "k2", "K2", Ayse];
+    private static readonly string[] GeneratedProducts =
+    [
+        "Kolye",
+        "kolye",
+        "KOLYE ",
+        "İnci",
+        "inci",
+        "ınci",
+        "Bileklik",
+    ];
+
+    /// <summary>
+    /// Orders 1 to <paramref name="orders"/>, each of a drawn customer and day — whole days and edges of the window as
+    /// often as odd minutes — with one to three drawn pieces.
+    /// </summary>
+    private static List<DuplicateCandidate> GeneratedRows(Random random, int orders)
+    {
+        var rows = new List<DuplicateCandidate>();
+        for (var order = 1; order <= orders; order++)
+        {
+            var key = GeneratedKeys[random.Next(GeneratedKeys.Length)];
+            var at =
+                random.Next(2) == 0
+                    ? Day0.AddDays(random.Next(0, 25))
+                    : Day0.AddMinutes(random.Next(0, 25 * 24 * 60)).AddTicks(random.Next(3) - 1);
+            for (var piece = random.Next(1, 4); piece > 0; piece--)
+                rows.Add(Piece(order, at, GeneratedProducts[random.Next(GeneratedProducts.Length)], key));
+        }
+        return rows;
+    }
+
+    private static string Shown(IEnumerable<KeyValuePair<int, IReadOnlyList<int>>> found) =>
+        string.Join(' ', found.OrderBy(p => p.Key).Select(p => $"{p.Key}:{string.Join(',', p.Value.Order())}"));
 }

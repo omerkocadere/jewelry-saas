@@ -373,7 +373,8 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
         var found = new Dictionary<string, string>();
         foreach (var (name, tenant) in new[] { ("A", a), ("B", b) })
         {
-            await using var db = database.CreateContext(tenant);
+            var spy = new StatementSpy();
+            await using var db = database.CreateContext(tenant, spy);
             var handler = new GetOrderCustomersQueryHandler(db);
 
             // A page: each of its customers is marked as the old owners of that page mark it — the whole tenant on one
@@ -391,7 +392,17 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
                 }
             )
             {
+                spy.Clear();
                 var page = (await handler.Handle(query, CancellationToken.None)).Value.Items;
+                // A page reads the rule for its own customers' keys, never for the whole tenant.
+                var rule = spy
+                    .Sent.Where(s => s.Sql.Contains("HAVING COUNT(*) > 1", StringComparison.Ordinal))
+                    .ToList();
+                Assert.NotEmpty(rule);
+                Assert.All(
+                    rule,
+                    s => Assert.Contains(s.Parameters.Keys, k => k.StartsWith("customerKeys", StringComparison.Ordinal))
+                );
                 var owners = await OldOwnersAsync(db, page);
                 Assert.Equal(page.Select(c => (c.Name, owners.Flags(c))), page.Select(c => (c.Name, c.HasDuplicates)));
             }

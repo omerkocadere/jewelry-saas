@@ -111,9 +111,9 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
     /// page is cut by the owners rather than the rule run once per row.
     /// </summary>
     /// <remarks>
-    /// The tenant's flagged orders are read whole even for a page, and their owners then by those ids: a record holds
-    /// its orders by <see cref="TrackedOrder.CustomerId"/>, and one may be written under another name than the
-    /// record's, which the page's keys would miss.
+    /// A page reads the rule for the keys of its customers' orders: a record holds its orders by
+    /// <see cref="TrackedOrder.CustomerId"/>, and one may be written under another name than the record's, which the
+    /// records' own keys would miss.
     /// </remarks>
     private async Task<DuplicateOwners> DuplicateOwnersAsync(
         IReadOnlyCollection<CustomerRow>? page,
@@ -122,22 +122,28 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
     {
         if (page is { Count: 0 })
             return new([], []);
+
+        var ids = page?.Select(c => (int?)c.Id).ToList();
+        var keys = page?.Select(c => c.Key).ToList();
+        var pageOrders = context.TrackedOrders.WhereIf(
+            page is not null,
+            o => ids!.Contains(o.CustomerId) || (o.Channel == OrderChannel.Web && keys!.Contains(o.CustomerKey))
+        );
+        // A pair always shares its CustomerKey, so the keys of the page customers' orders hold every pair of theirs.
+        var pageKeys = page is null
+            ? null
+            : await pageOrders.Select(o => o.CustomerKey).Distinct().ToListAsync(cancellationToken);
         var flagged = await OrderDuplicates.FlaggedIdsAsync(
             context,
             await OrderDuplicates.WindowAsync(context, cancellationToken),
+            pageKeys,
             cancellationToken
         );
         if (flagged.Count == 0)
             return new([], []);
 
-        var ids = page?.Select(c => (int?)c.Id).ToList();
-        var keys = page?.Select(c => c.Key).ToList();
-        var owners = await context
-            .TrackedOrders.Where(o => flagged.Contains(o.Id))
-            .WhereIf(
-                page is not null,
-                o => ids!.Contains(o.CustomerId) || (o.Channel == OrderChannel.Web && keys!.Contains(o.CustomerKey))
-            )
+        var owners = await pageOrders
+            .Where(o => flagged.Contains(o.Id))
             .Select(o => new { o.CustomerId, WebKey = o.Channel == OrderChannel.Web ? o.CustomerKey : null })
             .Distinct()
             .ToListAsync(cancellationToken);

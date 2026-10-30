@@ -15,16 +15,20 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// The duplicate rule reads the asked tenant's repeat customers, whichever tenant compiled its plans: a big tenant's
-/// read under the plans a 9-order tenant compiled stays within twice its reads under plans of its own (spec §4 goal 4,
-/// §9.3). The SQL the rule replaced matched one tenant's orders against each other, and a small tenant's plan ran
-/// that self-join once per order of the big one (#261).
+/// read under plans other tenants compiled stays within twice its reads under plans of its own (spec §4 goal 4, §9.3).
+/// The SQL the rule replaced matched one tenant's orders against each other, and a small tenant's plan ran that
+/// self-join once per order of the big one (#261).
 /// </summary>
 /// <remarks>
-/// <para>The tenants are shaped after the spec §3 spike, itself after PROD's busiest: 4 % of orders from a customer who
-/// ordered before, 1.09 pieces per order, a year of orders. Kinds other than a new sale are left out; like a cancelled
-/// order, they only drop out of the rule. Two of the small tenant's customers order twice, so it compiles both of the
-/// rule's statements first. The big tenants hold 5,000, 20,000 and 80,000 orders; the last has more repeat customers
-/// than SQL Server takes parameters, so EF sends their keys as one JSON array.</para>
+/// <para>Each of the rule's two statements is compiled by another tenant first. The first, the repeat customers'
+/// keys, is one text for every tenant, and a 9-order tenant compiles it. The second carries one parameter per key,
+/// padded, so its text, and with it its cached plan, is shared by tenants with about as many repeat customers: a tenant
+/// of exactly as many and a tenth of the orders compiles it, and the test asserts the big tenant then sent those very
+/// texts.</para>
+/// <para>The big tenants are shaped after the spec §3 spike, itself after PROD's busiest: 4 % of orders from a customer
+/// who ordered before, 1.09 pieces per order, a year of orders, 5,000, 20,000 and 80,000 orders. Kinds other than a new
+/// sale are left out; like a cancelled order, they only drop out of the rule. The last has more repeat customers than
+/// one statement's parameters can carry, so its keys go in batches.</para>
 /// <para>The database is PROD's collation and has the optimizer's Enterprise-only adaptive features off, as the spike
 /// did: the container is Developer edition, and an adaptive join would choose at run time what PROD's plan fixes at
 /// compile time.</para>
@@ -34,15 +38,10 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
 {
     private const int Window = OrderTrackingSettings.DefaultDuplicateWindowDays;
 
-    /// <summary>
-    /// The most parameters SQL Server takes in one statement; EF sends a longer list as one JSON array.
-    /// </summary>
-    private const int MaxParameters = 2_100;
-
     private static readonly DateTimeOffset Start = new(2025, 10, 29, 0, 0, 0, TimeSpan.Zero);
 
     [RequiresDockerFact]
-    public async Task A_small_tenants_plan_reads_a_big_tenant_within_twice_its_own()
+    public async Task Other_tenants_plans_read_a_big_tenant_within_twice_its_own()
     {
         await using var database = await TurkishDatabase.CreateAsync(fixture);
         await ExecuteAsync(
@@ -56,36 +55,42 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             ALTER DATABASE SCOPED CONFIGURATION SET DOP_FEEDBACK = OFF;
             """
         );
-        var small = await SeedAsync(database, 1, orders: 9, products: 10, repeats: new() { [7] = 2, [9] = 4 });
-        Tenant[] bigTenants =
-        [
-            await SeedAsync(database, 2, orders: 5_000, products: 100),
-            await SeedAsync(database, 3, orders: 20_000, products: 200),
-            await SeedAsync(database, 4, orders: 80_000, products: 300),
-        ];
+        var small = await SeedAsync(
+            database,
+            1,
+            SpikeShapes(1, orders: 9, products: 10, new Dictionary<int, int> { [7] = 2, [9] = 4 })
+        );
+        List<(Tenant Big, Tenant Compiler)> pairs = [];
+        foreach (var (t, orders, products) in new[] { (2, 5_000, 100), (3, 20_000, 200), (4, 80_000, 300) })
+        {
+            var big = await SeedAsync(database, t, SpikeShapes(t, orders, products));
+            var compiler = await SeedAsync(database, 10 + t, CompilerShapes(10 + t, big.RepeatCustomers, products));
+            Assert.Equal(big.RepeatCustomers, compiler.RepeatCustomers);
+            pairs.Add((big, compiler));
+        }
         Assert.Equal(2, small.RepeatCustomers);
-        Assert.True(bigTenants[^1].RepeatCustomers > MaxParameters);
         await ExecuteAsync(
             database.ConnectionString,
             "UPDATE STATISTICS [TrackedOrders] WITH FULLSCAN; UPDATE STATISTICS [TrackedOrderLines] WITH FULLSCAN;"
         );
 
-        var runs = new List<(Tenant Big, Run Compiled, Run AfterSmall, Run Own)>();
-        foreach (var big in bigTenants)
+        var runs = new List<(Tenant Big, Tenant Compiler, Run First, Run Compiled, Run After, Run Own)>();
+        foreach (var (big, compiler) in pairs)
         {
             await FreeProcedureCacheAsync();
-            var compiled = await FlaggedAsync(database, small);
-            var afterSmall = await FlaggedAsync(database, big);
+            var first = await FlaggedAsync(database, small);
+            var compiled = await FlaggedAsync(database, compiler);
+            var after = await FlaggedAsync(database, big);
             await FreeProcedureCacheAsync();
-            runs.Add((big, compiled, afterSmall, await FlaggedAsync(database, big)));
+            runs.Add((big, compiler, first, compiled, after, await FlaggedAsync(database, big)));
         }
 
         var figures = runs.Select(r =>
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{r.Big.Orders} orders, {r.Big.RepeatCustomers} repeat customers: {r.AfterSmall.Reads} logical "
-                        + $"reads under the small tenant's plans, {r.Own.Reads} under its own "
-                        + $"({(double)r.AfterSmall.Reads / r.Own.Reads:0.00}x), "
+                    $"{r.Big.Orders} orders, {r.Big.RepeatCustomers} repeat customers, {r.Own.Statements.Count - 1} "
+                        + $"batch(es): {r.After.Reads} logical reads under the 9- and {r.Compiler.Orders}-order "
+                        + $"tenants' plans, {r.Own.Reads} under its own ({(double)r.After.Reads / r.Own.Reads:0.00}x), "
                         + $"{(double)r.Own.Reads / r.Big.RepeatCustomers:0.0} per repeat customer"
                 )
             )
@@ -93,28 +98,24 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
         foreach (var line in figures)
             output.WriteLine(line);
         Assert.All(runs, r => Assert.True(r.Own.Reads > 0, "No logical reads were counted."));
-        Assert.True(
-            runs.All(r => r.AfterSmall.Reads <= 2 * r.Own.Reads),
-            "More than twice: " + string.Join("; ", figures)
-        );
-        foreach (var (big, compiled, afterSmall, own) in runs)
+        Assert.True(runs.All(r => r.After.Reads <= 2 * r.Own.Reads), "More than twice: " + string.Join("; ", figures));
+        foreach (var (_, _, first, compiled, after, own) in runs)
         {
             Assert.NotEmpty(own.Flagged);
-            Assert.Equal(own.Flagged.Order(), afterSmall.Flagged.Order());
-            // The small tenant compiled both statements; the big one's keys went as parameters, or past the limit as
-            // JSON.
-            Assert.Equal(2, compiled.Statements.Count);
-            Assert.Equal(
-                big.RepeatCustomers > MaxParameters,
-                own.Statements[^1].Contains("OPENJSON", StringComparison.Ordinal)
-            );
+            Assert.Equal(own.Flagged.Order(), after.Flagged.Order());
+            // The plans read were the other tenants': the 9-order tenant's first statement, the compiler's second.
+            Assert.Equal(first.Statements[0], after.Statements[0]);
+            Assert.Equal(compiled.Statements, after.Statements);
+            Assert.DoesNotContain(after.Statements, sql => sql.Contains("OPENJSON", StringComparison.Ordinal));
         }
     }
 
     /// <summary>A seeded tenant: its session, its orders, and its customers with two or more counting orders.</summary>
     private sealed record Tenant(FakeCurrentUser User, int Orders, int RepeatCustomers);
 
-    /// <summary>One read of the rule: the logical reads it took, the statements it sent, and the orders it flagged.</summary>
+    /// <summary>
+    /// One read of the rule: the logical reads it took, the statements it sent, and the orders it flagged.
+    /// </summary>
     private sealed record Run(long Reads, IReadOnlyList<string> Statements, List<int> Flagged);
 
     private static async Task<Run> FlaggedAsync(TurkishDatabase database, Tenant tenant)
@@ -137,6 +138,43 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     )
     {
         public string CustomerKey => TrackedOrder.KeyOf(Name, Phone);
+    }
+
+    /// <summary>A tenant of <paramref name="orders"/> orders in the spike's shape (<see cref="ShapeOf"/>).</summary>
+    private static List<Shape> SpikeShapes(
+        int tenant,
+        int orders,
+        int products,
+        IReadOnlyDictionary<int, int>? repeats = null
+    ) => [.. Enumerable.Range(1, orders).Select(i => ShapeOf(tenant, i, orders, products, repeats))];
+
+    /// <summary>
+    /// A tenant of <paramref name="repeatCustomers"/> customers who ordered twice, hours apart (every other one the
+    /// same product), and half as many again who ordered once: as many keys as a big tenant's, in a tenth of its
+    /// orders.
+    /// </summary>
+    private static List<Shape> CompilerShapes(int tenant, int repeatCustomers, int products)
+    {
+        var orders = 2 * repeatCustomers + repeatCustomers / 2;
+        return
+        [
+            .. Enumerable
+                .Range(1, orders)
+                .Select(i =>
+                {
+                    var customer = i <= 2 * repeatCustomers ? (i + 1) / 2 : i;
+                    var product = customer % 2 == 0 ? customer : i;
+                    return new Shape(
+                        i,
+                        Start.AddMinutes((double)i * 525_600 / orders),
+                        $"Derleyen {customer}",
+                        "+90533" + (Mix(tenant, customer) % 10_000_000).ToString("D7", CultureInfo.InvariantCulture),
+                        TrackedOrderStatus.Open,
+                        false,
+                        [Product(tenant, product, products)]
+                    );
+                }),
+        ];
     }
 
     /// <summary>
@@ -185,16 +223,9 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     /// statements, where saving five thousand orders one by one took a minute — each with its own number, day,
     /// customer, status and pieces.
     /// </summary>
-    private static async Task<Tenant> SeedAsync(
-        TurkishDatabase database,
-        int t,
-        int orders,
-        int products,
-        Dictionary<int, int>? repeats = null
-    )
+    private static async Task<Tenant> SeedAsync(TurkishDatabase database, int t, IReadOnlyList<Shape> shapes)
     {
         var tenant = FakeCurrentUser.OnTenant(t);
-        var shapes = Enumerable.Range(1, orders).Select(i => ShapeOf(t, i, orders, products, repeats)).ToList();
         var first = shapes[0];
         Assert.Equal((TrackedOrderStatus.Open, false, 1), (first.Status, first.Dismissed, first.Products.Count));
 
@@ -283,7 +314,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             .Where(s => s.Status == TrackedOrderStatus.Open && !s.Dismissed)
             .GroupBy(s => s.CustomerKey, StringComparer.Ordinal)
             .Count(g => g.Count() > 1);
-        return new(tenant, orders, repeatCustomers);
+        return new(tenant, shapes.Count, repeatCustomers);
     }
 
     /// <summary>

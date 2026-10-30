@@ -50,9 +50,21 @@ internal sealed class TurkishDatabase : IAsyncDisposable
             await create.ExecuteNonQueryAsync();
         }
 
-        await using var db = SqlServerFixture.CreateContext(database.ConnectionString, FakeCurrentUser.SuperAdmin());
-        await db.Database.EnsureCreatedAsync();
-        return database;
+        try
+        {
+            await using var db = SqlServerFixture.CreateContext(
+                database.ConnectionString,
+                FakeCurrentUser.SuperAdmin()
+            );
+            await db.Database.EnsureCreatedAsync();
+            return database;
+        }
+        catch
+        {
+            // The caller has nothing to dispose, so the half-made database goes here.
+            await database.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>A context on this database, in <paramref name="asUser"/>'s scope, as the fixture's own are.</summary>

@@ -44,7 +44,8 @@ internal sealed class TrackedOrderReadModel
 
     /// <param name="duplicateWindowDays">
     /// The owner's duplicate window (<see cref="OrderDuplicates.WindowAsync"/>): the orders' possible duplicates are
-    /// looked up in one query. Null where none is shown — the Excel has no column for them.
+    /// looked up for their customers only (<see cref="OrderDuplicates.OfAsync"/>). Null where none is shown — the Excel
+    /// has no column for them.
     /// </param>
     public static async Task<TrackedOrderReadModel> ForAsync(
         IApplicationDbContext context,

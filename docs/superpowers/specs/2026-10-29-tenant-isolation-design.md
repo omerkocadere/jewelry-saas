@@ -314,10 +314,10 @@ They go through one service, `IIdentityDirectory`:
 
 `OrderDuplicates` keeps the rule. Its data is two statements in the tenant's scope: first the repeat customers' keys
 (each `CustomerKey` held by two or more counting orders), then, by those keys, their counting orders with each order's
-`Id`, `Number`, `Status`, `OrderedAt`, `CustomerKey` and its pieces' `ProductName`. Two, because a single statement's
-plan follows whichever tenant compiled it: with the keys in a subquery, a 9-order tenant's plan read a big tenant at
-3.6× (5,000 orders) and 4.5× (20,000) the reads of its own plan, where the two statements read 1.00× at 5,000, 20,000
-and 80,000 orders, the last past 2,100 keys on EF's JSON-parameter path (§9.3).
+`Id`, `Number`, `Status`, `OrderedAt`, `CustomerKey` and its pieces' `ProductName`, the keys in batches of at most
+2,000 so EF never sends them as one JSON array. Two, because a single statement's plan follows whichever tenant
+compiled it: under plans other tenants compiled, a big tenant read 17× its own plan's pages with the old SQL and 6.91×
+with the keys in a subquery, and within 2× with the two statements (§9.3).
 
 A pure function computes the pairs: same customer, a shared product, another order, `OrderedAt` within ±window days,
 both ends inclusive. Readers:
@@ -328,10 +328,15 @@ both ends inclusive. Readers:
 
 ### 9.2 Comparison semantics
 
-These match today's SQL under `Turkish_CI_AS`:
+The engine defines them, not today's SQL:
 - `CustomerKey` is already folded, so it is compared ordinally.
-- `ProductName` is compared case-insensitively under `tr-TR`.
+- `ProductName` is compared under `tr-TR`, case-, width- and kana-insensitively; trailing spaces count on neither, as
+  SQL Server's `=` pads.
 - A piece list is reduced to one entry per (order, product).
+
+That matches `Turkish_CI_AS` on Turkish case, width and kana. It differs on canonically equivalent sequences, on
+expansions (ß/ss, æ/ae), and for `CustomerKey` on fullwidth letters and ß; an invisible U+00AD or U+200B splits a name
+or not by the host (ICU ignores them, NLS does not).
 
 A differential test runs the engine and today's SQL over the same seeded tenants and asserts equal sets. It covers
 ties on `OrderedAt`, exact window edges, two pieces of one product in one order, cancelled, returned, dismissed,

@@ -21,13 +21,19 @@ internal sealed record DuplicateCandidate(
 /// order, placed within the window of each other, both ends inclusive.
 /// </summary>
 /// <remarks>
-/// <para><b>Compared as the database compared them</b> when the rule was SQL, under PROD's <c>Turkish_CI_AS</c> (spec
-/// §9.2). The customer's key is folded before it is stored, so it compares ordinally. A product's name compares under
-/// tr-TR, blind to case, width and kana as the collation is: <c>İ</c> is the capital of <c>i</c> and <c>I</c> of
-/// <c>ı</c>, and a mark keeps its letter apart. Trailing spaces count on neither, because SQL Server's <c>=</c> pads
-/// the shorter side: a name clipped to its column after a space still matches the name without it.</para>
+/// <para><b>Defined here, not by the SQL it replaced.</b> The customer's key compares ordinally, since it is folded
+/// before it is stored, and a product's name under tr-TR, blind to case, width and kana. That matches
+/// <c>Turkish_CI_AS</c> on Turkish case (<c>İ</c> is the capital of <c>i</c> and <c>I</c> of <c>ı</c>), width and kana.
+/// It differs on canonically equivalent sequences, on expansions (ß/ss, æ/ae), and, for the key, on fullwidth letters
+/// and ß. An invisible U+00AD or U+200B splits a name or not by the host: ICU ignores them, NLS does not. Trailing
+/// spaces count on neither, as SQL Server's <c>=</c> pads the shorter side: a name clipped to its column after a space
+/// still matches the name without it.</para>
 /// <para><b>Once per product.</b> An order's pieces count once for each product they hold, so two pieces of one product
 /// never pair an order with itself, and two products shared with another order name it once.</para>
+/// <para><b>Never every pair to find the flagged.</b> One customer's key can hold thousands of orders of one product
+/// (the empty key of orders saved before the key existed): <see cref="Flagged"/> looks at each order beside its two
+/// neighbours in time, and <see cref="Find(IEnumerable{DuplicateCandidate}, int, IReadOnlySet{int})"/> at a page's
+/// orders only.</para>
 /// </remarks>
 internal static class DuplicatePairs
 {
@@ -42,25 +48,58 @@ internal static class DuplicatePairs
     public static IReadOnlyDictionary<int, IReadOnlyList<int>> Find(
         IEnumerable<DuplicateCandidate> rows,
         int windowDays
+    ) => Others(rows, windowDays, null);
+
+    /// <summary>The same, for the orders of <paramref name="of"/> only: a page's.</summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<int>> Find(
+        IEnumerable<DuplicateCandidate> rows,
+        int windowDays,
+        IReadOnlySet<int> of
+    ) => Others(rows, windowDays, of);
+
+    /// <summary>
+    /// The orders of <paramref name="rows"/> that may duplicate another: the orders
+    /// <see cref="Find(IEnumerable{DuplicateCandidate}, int)"/> answers for.
+    /// </summary>
+    public static IReadOnlySet<int> Flagged(IEnumerable<DuplicateCandidate> rows, int windowDays)
+    {
+        var window = TimeSpan.FromDays(windowDays);
+        var flagged = new HashSet<int>();
+        foreach (var orders in Groups(rows))
+        {
+            // In time order, the other order nearest to one is beside it.
+            for (var i = 1; i < orders.Count; i++)
+            {
+                if (orders[i].OrderedAt - orders[i - 1].OrderedAt <= window)
+                {
+                    flagged.Add(orders[i - 1].OrderId);
+                    flagged.Add(orders[i].OrderId);
+                }
+            }
+        }
+        return flagged;
+    }
+
+    private static IReadOnlyDictionary<int, IReadOnlyList<int>> Others(
+        IEnumerable<DuplicateCandidate> rows,
+        int windowDays,
+        IReadOnlySet<int>? of
     )
     {
         var window = TimeSpan.FromDays(windowDays);
         var others = new Dictionary<int, SortedSet<int>>();
-        foreach (var customer in rows.GroupBy(r => Unpadded(r.CustomerKey), StringComparer.Ordinal))
+        foreach (var orders in Groups(rows))
         {
-            foreach (var product in customer.GroupBy(r => Unpadded(r.ProductName), ProductNames))
+            for (var i = 0; i < orders.Count; i++)
             {
-                // Each order once, in time order: an order's others of the product are the ones after it within the
-                // window, and it is theirs.
-                var orders = product.DistinctBy(r => r.OrderId).OrderBy(r => r.OrderedAt).ToList();
-                for (var i = 0; i < orders.Count; i++)
-                {
-                    for (var j = i + 1; j < orders.Count && orders[j].OrderedAt - orders[i].OrderedAt <= window; j++)
-                    {
-                        Add(orders[i].OrderId, orders[j].OrderId);
-                        Add(orders[j].OrderId, orders[i].OrderId);
-                    }
-                }
+                var order = orders[i];
+                if (of is not null && !of.Contains(order.OrderId))
+                    continue;
+                // Its others of the product are the ones either side of it within the window.
+                for (var j = i - 1; j >= 0 && order.OrderedAt - orders[j].OrderedAt <= window; j--)
+                    Add(order.OrderId, orders[j].OrderId);
+                for (var j = i + 1; j < orders.Count && orders[j].OrderedAt - order.OrderedAt <= window; j++)
+                    Add(order.OrderId, orders[j].OrderId);
             }
         }
         return others.ToDictionary(o => o.Key, IReadOnlyList<int> (o) => [.. o.Value]);
@@ -72,6 +111,12 @@ internal static class DuplicatePairs
             found.Add(other);
         }
     }
+
+    /// <summary>Each customer's pieces of one product: the orders that hold one, each once, in time order.</summary>
+    private static IEnumerable<List<DuplicateCandidate>> Groups(IEnumerable<DuplicateCandidate> rows) =>
+        rows.GroupBy(r => Unpadded(r.CustomerKey), StringComparer.Ordinal)
+            .SelectMany(customer => customer.GroupBy(r => Unpadded(r.ProductName), ProductNames))
+            .Select(product => product.DistinctBy(r => r.OrderId).OrderBy(r => r.OrderedAt).ToList());
 
     private static string Unpadded(string text) => text.TrimEnd(' ');
 }
