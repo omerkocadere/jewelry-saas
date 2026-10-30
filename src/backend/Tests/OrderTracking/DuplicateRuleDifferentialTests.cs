@@ -1,9 +1,11 @@
 using System.Globalization;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.OrderTracking;
@@ -20,8 +22,79 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// window, would answer otherwise.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
-public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
+public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLifetime
 {
+    /// <summary>The tenants this test seeded, whose rows go when it ends.</summary>
+    private readonly List<int> _tenants = [];
+
+    private FakeCurrentUser Seeded(FakeCurrentUser tenant)
+    {
+        _tenants.Add(tenant.TenantId!.Value);
+        return tenant;
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// Removes the seeded tenants' rows from the fixture's database, which every other SQL test shares, and checks that
+    /// no table of the model still holds one.
+    /// </summary>
+    /// <remarks>
+    /// An order's lines, their choices, its calls and its events go with it, and a resend or repair goes in the same
+    /// statement as the order it copies; the customer records go after the orders that name them.
+    /// </remarks>
+    public async Task DisposeAsync()
+    {
+        if (_tenants.Count == 0)
+            return;
+
+        var tenants = string.Join(", ", _tenants.Select((_, i) => $"@t{i}"));
+        string[] seeded = ["TrackedOrders", "WhatsAppCustomers", "OrderTrackingSettings", "TrackedOrderCounters"];
+        List<string> owned;
+        await using (var db = fixture.CreateContext())
+            owned =
+            [
+                .. db
+                    .Model.GetEntityTypes()
+                    .Where(t =>
+                        t.GetTableName() is not null && t.FindProperty(nameof(ITenantEntity.TenantId)) is not null
+                    )
+                    .Select(t => $"[{t.GetSchema() ?? "dbo"}].[{t.GetTableName()}]")
+                    .Distinct(),
+            ];
+
+        await using var connection = new SqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync();
+
+        await using (
+            var remove = Command(seeded.Select(table => $"DELETE FROM [{table}] WHERE [TenantId] IN ({tenants});"))
+        )
+            await remove.ExecuteNonQueryAsync();
+
+        var left = new List<string>();
+        await using (
+            var holding = Command([
+                string.Join(
+                    " UNION ALL ",
+                    owned.Select(table =>
+                        $"SELECT N'{table}' WHERE EXISTS (SELECT 1 FROM {table} WHERE [TenantId] IN ({tenants}))"
+                    )
+                ),
+            ])
+        )
+        await using (var reader = await holding.ExecuteReaderAsync())
+            while (await reader.ReadAsync())
+                left.Add(reader.GetString(0));
+        Assert.Empty(left);
+
+        SqlCommand Command(IEnumerable<string> statements)
+        {
+            var command = new SqlCommand(string.Join(Environment.NewLine, statements), connection);
+            command.Parameters.AddRange([.. _tenants.Select((tenant, i) => new SqlParameter($"@t{i}", tenant))]);
+            return command;
+        }
+    }
+
     private static readonly DateTimeOffset Start = new(2026, 9, 1, 9, 0, 0, TimeSpan.Zero);
     private const string Kolye = "Kazımalı Kolye";
     private const string Bileklik = "Harfli Bileklik";
@@ -128,7 +201,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     /// <summary>Tenant A: every case, each under a customer of its own; the default ten-day window.</summary>
     private async Task<FakeCurrentUser> TenantAAsync()
     {
-        var tenant = FakeCurrentUser.ATenant();
+        var tenant = Seeded(FakeCurrentUser.ATenant());
         var mehmet = Customer("Mehmet Öz", 20);
         await using (var db = fixture.CreateContext(tenant))
         {
@@ -252,7 +325,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture)
     /// <summary>Tenant B: some of A's customers, on A's days, under a three-day window.</summary>
     private async Task<FakeCurrentUser> TenantBAsync()
     {
-        var tenant = FakeCurrentUser.ATenant();
+        var tenant = Seeded(FakeCurrentUser.ATenant());
         await using var db = fixture.CreateContext(tenant);
         var settings = OrderTrackingSettings.Start(Start);
         settings.SetChoices([], [], [], [], 3);

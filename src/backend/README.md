@@ -169,7 +169,7 @@ To run a local SQL Server instance for development:
 
 ```pwsh
 $env:MSSQL_SA_PASSWORD = "<a strong password>"   # not committed; the same value goes into the connection string in .env
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=$env:MSSQL_SA_PASSWORD" -e "MSSQL_PID=Developer" -p 127.0.0.1:1433:1433 --name sqlpreview -v sql_data:/var/opt/mssql -d mcr.microsoft.com/mssql/server:2025-latest
+docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=$env:MSSQL_SA_PASSWORD" -e "MSSQL_PID=Developer" -e "MSSQL_COLLATION=Turkish_CI_AS" -p 127.0.0.1:1433:1433 --name sqlpreview -v sql_data:/var/opt/mssql -d mcr.microsoft.com/mssql/server:2025-latest
 ```
 
 This starts SQL Server Developer Edition with a persistent volume, reachable from this machine only. Keep the

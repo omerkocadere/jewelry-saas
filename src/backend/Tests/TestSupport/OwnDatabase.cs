@@ -12,8 +12,10 @@ namespace KuyumSmart.Tests.TestSupport;
 /// database or what all of it holds, such as its settings, its statistics, its migrations or the tenants a job finds.
 /// </summary>
 /// <remarks>
-/// Made as the fixture's own database is (<see cref="SqlServerFixture.CreateDatabaseAsync"/>), so it is what the
-/// fixture asserts of that one: PROD's collation, <see cref="SqlServerFixture.Collation"/>, taken from the server.
+/// <para>Made as the fixture's own database is (<see cref="SqlServerFixture.CreateDatabaseAsync"/>), under PROD's
+/// collation, and asserted as it is (<see cref="SqlServerFixture.AssertAsProdAsync"/>) once its tables are in.</para>
+/// <para>A drop that fails is handed to the fixture, which reports it when the collection ends: thrown from
+/// <see cref="DisposeAsync"/>, it would take the place of the failure of the test that was disposing it.</para>
 /// </remarks>
 internal sealed class OwnDatabase : IAsyncDisposable
 {
@@ -47,8 +49,9 @@ internal sealed class OwnDatabase : IAsyncDisposable
         );
         try
         {
-            await using var db = database.CreateContext(FakeCurrentUser.SuperAdmin());
-            await create(db.Database);
+            await using (var db = database.CreateContext(FakeCurrentUser.SuperAdmin()))
+                await create(db.Database);
+            await SqlServerFixture.AssertAsProdAsync(database.ConnectionString);
             return database;
         }
         catch
@@ -65,20 +68,27 @@ internal sealed class OwnDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        // A pooled connection still holds the database open.
-        SqlConnection.ClearAllPools();
-        await using var connection = new SqlConnection(_fixture.ConnectionString);
-        await connection.OpenAsync();
-        await using var drop = new SqlCommand(
-            $"""
-            IF DB_ID(N'{_name}') IS NOT NULL
-            BEGIN
-                ALTER DATABASE [{_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                DROP DATABASE [{_name}];
-            END
-            """,
-            connection
-        );
-        await drop.ExecuteNonQueryAsync();
+        try
+        {
+            // A pooled connection still holds the database open.
+            SqlConnection.ClearAllPools();
+            await using var connection = new SqlConnection(_fixture.ConnectionString);
+            await connection.OpenAsync();
+            await using var drop = new SqlCommand(
+                $"""
+                IF DB_ID(N'{_name}') IS NOT NULL
+                BEGIN
+                    ALTER DATABASE [{_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                    DROP DATABASE [{_name}];
+                END
+                """,
+                connection
+            );
+            await drop.ExecuteNonQueryAsync();
+        }
+        catch (Exception failure)
+        {
+            _fixture.CouldNotDrop(_name, failure);
+        }
     }
 }

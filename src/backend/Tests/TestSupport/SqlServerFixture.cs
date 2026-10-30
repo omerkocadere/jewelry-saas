@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using DotNet.Testcontainers.Builders;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
@@ -34,16 +35,18 @@ namespace KuyumSmart.Tests.TestSupport;
 /// <c>dotnet test</c> went red, which is precisely the wall this was written to avoid.
 /// <see cref="DockerEndpoint"/> answers it instead, by looking for the socket.</para>
 ///
-/// <para><b>PROD's collation, on the server.</b> A text column compares, sorts and is searched under its
-/// database's collation, and a temp table's under <c>tempdb</c>'s, which is the server's. The container's
-/// default, <c>SQL_Latin1_General_CP1_CI_AS</c>, is not PROD's, and it parts from PROD's on Turkish
-/// case (<c>İ</c>/<c>i</c>, <c>I</c>/<c>ı</c>), so a test there could pass where PROD answers otherwise. The
-/// server is therefore started under <see cref="Collation"/>, and every database in it, made with no collation
-/// of its own (<see cref="CreateDatabaseAsync"/>), takes that one: the fixture's own database (never
-/// <c>master</c>) and any a test makes for itself (<see cref="OwnDatabase"/>).</para>
+/// <para><b>PROD's collation.</b> A text column compares, sorts and is searched under its database's
+/// collation, and a temp table's under <c>tempdb</c>'s, which is the server's. The container's default,
+/// <c>SQL_Latin1_General_CP1_CI_AS</c>, is not PROD's, and it parts from PROD's on Turkish case
+/// (<c>İ</c>/<c>i</c>, <c>I</c>/<c>ı</c>), so a test there could pass where PROD answers otherwise. The server
+/// is therefore started under <see cref="Collation"/>, for <c>tempdb</c>, and every database in it is created
+/// under it too (<see cref="CreateDatabaseAsync"/>): the fixture's own database (never <c>master</c>) and any
+/// a test makes for itself (<see cref="OwnDatabase"/>). Each is asserted as it is made
+/// (<see cref="AssertAsProdAsync"/>).</para>
 /// </remarks>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
+    // The assertions compare with this constant, so only the tests that type Turkish case can tell it is wrong.
     /// <summary>
     /// PROD's collation, its server's and its database's: what every text column without one of its own
     /// compares under, and every temp table.
@@ -58,51 +61,99 @@ public sealed class SqlServerFixture : IAsyncLifetime
     private const string Database = "KuyumSmartTests";
 
     // Same major version as the shared server the app runs on (SQL Server 2022), pinned to a tag so a
-    // green run today means the same thing tomorrow. The module's own readiness check waits until the
-    // server answers a query, not merely until the port opens.
-    //
-    // That is not enough under MSSQL_COLLATION: SQL Server answers queries first and changes its collation a
-    // few seconds later, and a database made in between keeps the old default. So the container is ready
-    // only once SQL Server logs the change done.
-    private readonly MsSqlContainer _container = new MsSqlBuilder(
-        "mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04"
-    )
+    // green run today means the same thing tomorrow.
+    private const string Image = "mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04";
+
+    // What SQL Server logs once it runs under MSSQL_COLLATION, and how long it is given to.
+    private const string CollationChanged = "The default collation was successfully changed";
+    private static readonly TimeSpan CollationWait = TimeSpan.FromMinutes(2);
+
+    // The module's own readiness check waits until the server answers a query, not merely until the port
+    // opens. That is not enough under MSSQL_COLLATION: SQL Server answers queries first and changes its
+    // collation, tempdb's with it, a few seconds later. So the container is ready only once SQL Server logs
+    // the change done.
+    private readonly MsSqlContainer _container = new MsSqlBuilder(Image)
         .WithEnvironment("MSSQL_COLLATION", Collation)
         .WithWaitStrategy(
-            Wait.ForUnixContainer()
-                .UntilMessageIsLogged(
-                    "The default collation was successfully changed",
-                    wait => wait.WithTimeout(TimeSpan.FromMinutes(2))
-                )
+            Wait.ForUnixContainer().UntilMessageIsLogged(CollationChanged, wait => wait.WithTimeout(CollationWait))
         )
         .Build();
+
+    /// <summary>Databases a test made and could not drop, reported when the collection ends.</summary>
+    private readonly ConcurrentQueue<Exception> _undropped = new();
 
     /// <summary>
     /// Starts the container and creates the fixture's database from the model, under PROD's collation.
     /// </summary>
     /// <remarks>
-    /// <para>Nothing is caught. A machine with no Docker never reaches here — its tests were skipped at
-    /// discovery — so a failure at this point is Docker present and something else wrong: an
-    /// unpullable image, a daemon shutting down, a full disk. That is a real failure and reads better
-    /// as one than as a silent skip.</para>
+    /// <para>Nothing is caught but the wait's timeout, which is said again with what it waited for. A
+    /// machine with no Docker never reaches here — its tests were skipped at discovery — so a failure at
+    /// this point is Docker present and something else wrong: an unpullable image, a daemon shutting
+    /// down, a full disk. That is a real failure and reads better as one than as a silent skip.</para>
     ///
-    /// <para>The database is made by <see cref="CreateDatabaseAsync"/>, as every database a test makes is, so
-    /// what it is found to be is what theirs are. Asked once here: an image or builder change that undid it
-    /// fails every SQL test at once, rather than whichever compares a Turkish letter or waits on a lock.</para>
+    /// <para>An image or builder change that undid PROD's collation fails every SQL test at once, here,
+    /// rather than whichever compares a Turkish letter or waits on a lock.</para>
     /// </remarks>
     public async Task InitializeAsync()
     {
-        await _container.StartAsync();
+        try
+        {
+            await _container.StartAsync();
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException(
+                $"{Image} did not log \"{CollationChanged}\" within {CollationWait.TotalSeconds:0} seconds of "
+                    + $"starting under MSSQL_COLLATION={Collation}, so the server never said it runs under PROD's "
+                    + "collation. An image that words the line otherwise needs the new words here.",
+                timeout
+            );
+        }
+
         ConnectionString = await CreateDatabaseAsync(_container.GetConnectionString(), Database);
 
         await using (var db = CreateContext())
             await db.Database.EnsureCreatedAsync();
 
-        await using var connection = new SqlConnection(ConnectionString);
+        await AssertAsProdAsync(ConnectionString);
+    }
+
+    /// <summary>
+    /// Creates an empty database on the server <paramref name="connectionString"/> reaches, under
+    /// <see cref="Collation"/>, and returns a connection string to it.
+    /// </summary>
+    /// <remarks>
+    /// A <c>CREATE DATABASE</c> of this class's own, so the database is as PROD's is: under PROD's collation
+    /// whenever it is made, and with readers that wait for a writer's lock. EF, asked to create a database,
+    /// takes the server's collation and turns <c>READ_COMMITTED_SNAPSHOT</c> on, which PROD runs without
+    /// (<c>EXCHANGE-RATE-SERVICE.md</c>), and a test of a lock would then pass where PROD waits. EF adds the
+    /// tables, or migrates, into the database made here.
+    /// </remarks>
+    internal static async Task<string> CreateDatabaseAsync(string connectionString, string name)
+    {
+        await using (var connection = new SqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            await using var create = new SqlCommand($"CREATE DATABASE [{name}] COLLATE {Collation};", connection);
+            await create.ExecuteNonQueryAsync();
+        }
+
+        return new SqlConnectionStringBuilder(connectionString) { InitialCatalog = name }.ConnectionString;
+    }
+
+    /// <summary>
+    /// Throws unless the database <paramref name="connectionString"/> names is as PROD's is: it, its server and
+    /// <c>tempdb</c> under <see cref="Collation"/>, and its readers waiting for locks rather than reading row
+    /// versions.
+    /// </summary>
+    internal static async Task AssertAsProdAsync(string connectionString)
+    {
+        await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync();
         await using var read = new SqlCommand(
             """
-            SELECT CAST(SERVERPROPERTY('Collation') AS nvarchar(128)),
+            SELECT DB_NAME(),
+                   CAST(SERVERPROPERTY('Collation') AS nvarchar(128)),
                    CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128)),
                    CAST(DATABASEPROPERTYEX(N'tempdb', 'Collation') AS nvarchar(128)),
                    (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID())
@@ -111,39 +162,28 @@ public sealed class SqlServerFixture : IAsyncLifetime
         );
         await using var reader = await read.ExecuteReaderAsync();
         await reader.ReadAsync();
-        var (server, database, tempdb) = (reader.GetString(0), reader.GetString(1), reader.GetString(2));
+        var name = reader.GetString(0);
+        var (server, database, tempdb) = (reader.GetString(1), reader.GetString(2), reader.GetString(3));
         if (server != Collation || database != Collation || tempdb != Collation)
             throw new InvalidOperationException(
                 $"The test server is not under PROD's collation, {Collation}: the server is {server}, "
-                    + $"the database {database}, tempdb {tempdb}."
+                    + $"the database {name} {database}, tempdb {tempdb}."
             );
-        if (reader.GetBoolean(3))
+        if (reader.GetBoolean(4))
             throw new InvalidOperationException(
-                "The test database reads row versions (READ_COMMITTED_SNAPSHOT ON); PROD's readers wait for locks."
+                $"The test database {name} reads row versions (READ_COMMITTED_SNAPSHOT ON); PROD's readers wait "
+                    + "for locks."
             );
     }
 
     /// <summary>
-    /// Creates an empty database on the server <paramref name="connectionString"/> reaches, and returns a
-    /// connection string to it.
+    /// Keeps the failure to drop a database a test made, for <see cref="DisposeAsync"/> to report: thrown where
+    /// the test disposes it, it would take the place of the test's own failure.
     /// </summary>
-    /// <remarks>
-    /// A bare <c>CREATE DATABASE</c>, so the database is as PROD's is: under the server's collation, and with
-    /// readers that wait for a writer's lock. EF, asked to create a database, also turns
-    /// <c>READ_COMMITTED_SNAPSHOT</c> on, which PROD runs without (<c>EXCHANGE-RATE-SERVICE.md</c>), and a test
-    /// of a lock would then pass where PROD waits. EF adds the tables, or migrates, into the database made here.
-    /// </remarks>
-    internal static async Task<string> CreateDatabaseAsync(string connectionString, string name)
-    {
-        await using (var connection = new SqlConnection(connectionString))
-        {
-            await connection.OpenAsync();
-            await using var create = new SqlCommand($"CREATE DATABASE [{name}];", connection);
-            await create.ExecuteNonQueryAsync();
-        }
-
-        return new SqlConnectionStringBuilder(connectionString) { InitialCatalog = name }.ConnectionString;
-    }
+    internal void CouldNotDrop(string database, Exception failure) =>
+        _undropped.Enqueue(
+            new InvalidOperationException($"The test database {database} could not be dropped.", failure)
+        );
 
     /// <summary>A context on the fixture's database. The caller disposes it.</summary>
     /// <param name="asUser">
@@ -259,7 +299,14 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// </summary>
     public string ConnectionString { get; private set; } = string.Empty;
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    /// <summary>Removes the container, then reports every database a test could not drop.</summary>
+    public async Task DisposeAsync()
+    {
+        await _container.DisposeAsync();
+
+        if (!_undropped.IsEmpty)
+            throw new AggregateException("Databases the tests made could not be dropped.", _undropped);
+    }
 }
 
 /// <summary>Shares one container across every class in the collection — starting it is the slow part.</summary>
