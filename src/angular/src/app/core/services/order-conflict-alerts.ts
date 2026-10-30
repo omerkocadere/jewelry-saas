@@ -11,9 +11,10 @@ import { OrderArrivals } from './order-arrivals';
 const RECOUNT_MS = 1_000;
 
 /**
- * The orders cancelled here whose parcel ikas has sent — "Çakışma" — and nobody has settled: the line over the order list
- * that opens them ("N sipariş çakışıyor"). Counted over the whole shop, so it stays while other filters narrow the list.
- * An order leaves the count by being reopened, or when its parcel comes back.
+ * The web orders cancelled here that ikas has not cancelled — "Çakışma" — and nobody has settled: the line over the order
+ * list that opens them ("N sipariş çakışıyor"), the shop's list of cancels still to be made in ikas. Counted over the
+ * whole shop, so it stays while other filters narrow the list. An order leaves the count by being reopened, when the shop
+ * cancels it in ikas too, or when its parcel comes back.
  *
  * <p><b>Read off the list's own question</b> ("Çakışmalar", one row asked for its `totalCount`), so the count and the list
  * it opens cannot disagree. Counted again when an order arrives or changes — here, in a colleague's browser or by the

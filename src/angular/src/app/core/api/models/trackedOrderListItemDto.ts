@@ -62,6 +62,7 @@ export interface TrackedOrderListItemDto {
   createdBy: null | UserDisplay;
   lastActivity: OrderActivityDto;
   hasChannelConflict: boolean;
+  channelStatus: null | TrackedOrderStatus;
   /** @nullable */
   cancelReason: string | null;
   /** @nullable */

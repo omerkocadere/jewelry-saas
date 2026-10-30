@@ -333,17 +333,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// "Çakışma": the panel says cancelled while the web shop's parcel has left — shipped or delivered. Someone is sending,
-    /// or has sent, what the shop gave up. A return is no conflict (the parcel is back), and an order still open there is
-    /// only waiting to be cancelled in ikas (<see cref="ChannelStatus"/>). Never a typed order: it has no web shop.
+    /// "Çakışma": the panel says cancelled while the web shop does not (<see cref="ChannelStatus"/>) — ikas still has the
+    /// order open, or its parcel has left, shipped or delivered. The panel never writes to ikas, so the shop owes the
+    /// cancel there either way, and when the parcel has left, a parcel to stop. Two answers are no conflict because
+    /// nothing is left to do: ikas cancelled it too, and ikas has it returned (the parcel is back, and a returned order
+    /// is not cancelled there — the flag could never go). Never a typed order: it has no web shop.
     /// </summary>
     /// <remarks>
     /// One rule, written once: the list's "Çakışmalar" filter reads it as the query, a row asks it of the order
-    /// (<see cref="HasChannelConflict"/>) — computed, never stored, so a cancel, a reopen or a sync turn cannot leave it stale.
+    /// (<see cref="HasChannelConflict"/>) — computed, never stored, so a cancel, a reopen or a sync turn cannot leave it
+    /// stale. A web order whose ikas status is not read yet (null) counts: the cancel there is not known to be made.
     /// </remarks>
     public static readonly Expression<Func<TrackedOrder, bool>> InChannelConflict = o =>
         o.Status == TrackedOrderStatus.Cancelled
-        && (o.ChannelStatus == TrackedOrderStatus.Shipped || o.ChannelStatus == TrackedOrderStatus.Delivered);
+        && o.Channel == OrderChannel.Web
+        && o.ChannelStatus != TrackedOrderStatus.Cancelled
+        && o.ChannelStatus != TrackedOrderStatus.Returned;
 
     private static readonly Func<TrackedOrder, bool> InChannelConflictNow = InChannelConflict.Compile();
 

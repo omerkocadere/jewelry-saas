@@ -1120,17 +1120,20 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// Cancelled in the panel while ikas's parcel has left — on its way, or delivered — is a conflict: someone is sending
-    /// what the shop gave up. Still open there is only a cancel to make in ikas; a return has brought the parcel back; and
-    /// ikas's own cancel agrees.
+    /// Cancelled in the panel while ikas does not say cancelled is a conflict: the cancel there is still to be made — and
+    /// when the parcel has left, on its way or delivered, there is a parcel to stop. Two answers leave nothing to do:
+    /// ikas cancelled it too, and ikas has it returned (the parcel is back, and the flag could never go).
     /// </summary>
     [Theory]
-    [InlineData(TrackedOrderStatus.Open, false)]
+    [InlineData(TrackedOrderStatus.Open, true)]
     [InlineData(TrackedOrderStatus.Shipped, true)]
     [InlineData(TrackedOrderStatus.Delivered, true)]
     [InlineData(TrackedOrderStatus.Returned, false)]
     [InlineData(TrackedOrderStatus.Cancelled, false)]
-    public void ACancelledWebOrder_IsInConflict_OnlyWhileIkasParcelHasLeft(TrackedOrderStatus ikas, bool conflict)
+    public void ACancelledWebOrder_IsInConflict_WhileIkasHasNotCancelledItNorTakenItBack(
+        TrackedOrderStatus ikas,
+        bool conflict
+    )
     {
         var order = Imported();
         order.Cancel(Now, "Müşteri vazgeçti");
@@ -1139,6 +1142,23 @@ public class TrackedOrderTests
 
         Assert.Equal(ikas, order.ChannelStatus);
         Assert.Equal(conflict, order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// ikas catching up with the panel's cancel — the shop cancelled it there too — is what ends a conflict that was only
+    /// a cancel still to be made: the sync turn writes ikas's status, and the flag goes with no step of its own.
+    /// </summary>
+    [Fact]
+    public void ACancelNotYetMadeInIkas_IsAConflict_UntilIkasCancelsItToo()
+    {
+        var order = Imported();
+        order.Cancel(Now, "Müşteri vazgeçti");
+        Assert.True(order.HasChannelConflict);
+
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+
+        Assert.False(order.HasChannelConflict);
     }
 
     /// <summary>Nothing disagrees about an order that is not cancelled, and a typed order has no web shop to disagree.</summary>

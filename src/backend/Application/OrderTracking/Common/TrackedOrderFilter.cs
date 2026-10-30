@@ -68,7 +68,7 @@ public interface ITrackedOrderFilter
     /// <summary>"Mükerrerler": orders offered as a possible duplicate of another (<see cref="OrderDuplicates"/>).</summary>
     bool? DuplicatesOnly { get; }
 
-    /// <summary>"Çakışmalar": orders cancelled here whose parcel has left in ikas (<see cref="TrackedOrder.InChannelConflict"/>).</summary>
+    /// <summary>"Çakışmalar": web orders cancelled here that ikas has not cancelled (<see cref="TrackedOrder.InChannelConflict"/>).</summary>
     bool? ConflictsOnly { get; }
 
     /// <summary>

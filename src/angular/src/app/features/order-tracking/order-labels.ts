@@ -74,6 +74,13 @@ export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
     }) satisfies Record<TrackedOrderStatus, TagSeverity>
   )[status];
 
+/**
+ * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a conflict urgent. A cancelled order whose
+ * parcel has left has a parcel to stop (red); one ikas still has open only has its cancel there left to make (amber).
+ */
+export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefined): boolean =>
+  channelStatus === 'Shipped' || channelStatus === 'Delivered';
+
 /** Whether a column is one a product's own variants offer a choice in — not the personalization, not "no column". */
 export const isChoiceField = (field: LineField): field is ChoiceField =>
   (CHOICE_FIELDS as readonly LineField[]).includes(field);

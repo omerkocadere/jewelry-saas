@@ -1,6 +1,22 @@
 import type { CatalogVariant, TrackedOrderLineDto, VariantMappingDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
-import { choiceOf, choiceSlots, setAttributes, type ChoiceSlot } from './order-labels';
+import {
+  choiceOf,
+  choiceSlots,
+  parcelHasLeft,
+  setAttributes,
+  type ChoiceSlot,
+} from './order-labels';
+
+// What makes a conflict urgent: ikas's parcel has left. Open there is only the cancel to make; an unread status is no parcel.
+describe('parcelHasLeft', () => {
+  it('is true for a parcel on its way or delivered, and for nothing else', () => {
+    expect(parcelHasLeft('Shipped')).toBe(true);
+    expect(parcelHasLeft('Delivered')).toBe(true);
+    for (const status of ['Open', 'Returned', 'Cancelled', null, undefined] as const)
+      expect(parcelHasLeft(status), `${status}`).toBe(false);
+  });
+});
 
 const piece = (choices: TrackedOrderLineDto['choices']): TrackedOrderLineDto =>
   ({ choices }) as unknown as TrackedOrderLineDto;

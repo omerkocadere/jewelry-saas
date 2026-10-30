@@ -35,7 +35,7 @@ import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { lineAttributes, statusSeverity } from '../order-labels';
+import { lineAttributes, parcelHasLeft, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
 import { OrderCancelDialog } from './order-cancel-dialog';
 import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
@@ -64,9 +64,9 @@ import { OrderTermsPanel } from './order-terms-panel';
  * <p><b>Either channel is edited and cancelled here</b> (`TrackedOrder`): the form ("Güncelle"), the parcel
  * ("Kargo bilgisi"), the payment boxes. A web order so changed is marked "Güncellendi" by the server and ikas no longer
  * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
- * cancelled in ikas: the drawer says so until ikas reports the cancel (`channelStatus`) — unless ikas has sent the parcel
- * meanwhile, a "Çakışma" (`hasChannelConflict`) that says so instead and offers "Siparişi geri aç", as every cancelled
- * order does but one ikas cancelled too (`canReopen`). The shop's own decisions — the
+ * cancelled in ikas: until ikas reports the cancel (`order.channelStatus`) the drawer says "Çakışma"
+ * (`order.hasChannelConflict`), amber while ikas has the order open and red once its parcel has left (`parcelHasLeft`),
+ * and offers "Siparişi geri aç", as every cancelled order does but one ikas cancelled too (`canReopen`). The shop's own decisions — the
  * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
@@ -117,6 +117,7 @@ export class OrderDetail {
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly parcelHasLeft = parcelHasLeft;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
   /** The order on screen; null closes the drawer. */
@@ -157,19 +158,17 @@ export class OrderDetail {
   protected readonly loading = this.orderResource.isLoading;
 
   /**
-   * A web order cancelled here that ikas has not reported cancelled — its own status there unknown (null) or another —
-   * is still to be cancelled on the web shop. Said until ikas reports the cancel — and never beside a conflict: an
-   * order whose parcel has left is past cancelling there, and its own message says what to do.
+   * What the conflict says: ikas's own status named ("ikas'ta ise «Hazırlanıyor» görünüyor"), or — where it is not read
+   * yet — that the cancel there is not known to be made. A web order cancelled here that ikas has not cancelled is the
+   * conflict (`TrackedOrder.InChannelConflict`, the server's rule); the drawer only words it.
    */
-  protected readonly stillToCancelOnIkas = computed(() => {
-    const d = this.detail();
-    return (
-      !!d &&
-      !d.isManual &&
-      d.order.status === 'Cancelled' &&
-      d.channelStatus !== 'Cancelled' &&
-      !d.order.hasChannelConflict
-    );
+  protected readonly conflictMessage = computed(() => {
+    const status = this.detail()?.order.channelStatus;
+    return status
+      ? this.t('orderTracking.conflict.message', {
+          status: this.t(`orderTracking.status.${status}`),
+        })
+      : this.t('orderTracking.conflict.messageUnread');
   });
 
   /** The stages a piece can be moved to: the active ones. */

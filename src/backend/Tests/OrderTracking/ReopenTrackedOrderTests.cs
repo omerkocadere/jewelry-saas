@@ -149,8 +149,8 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The list's flag and its "Çakışmalar" filter are one rule: cancelled here, and ikas's parcel shipped or delivered —
-    /// not one still open there, one that came back, one ikas cancelled too, one nobody cancelled, or a typed one.
+    /// The list's flag and its "Çakışmalar" filter are one rule: cancelled here, and ikas has not cancelled it — still open
+    /// there, shipped or delivered — not one that came back, one ikas cancelled too, one nobody cancelled, or a typed one.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheListsConflictFilter_FindsOnlyTheOrdersTheRowsFlag()
@@ -176,8 +176,13 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
         var filtered = await ListAsync(shop, conflictsOnly: true);
 
         Assert.Equal(7, all.Count);
-        Assert.Equal([1, 3], filtered.Select(o => o.Number).Order());
-        Assert.Equal([1, 3], all.Where(o => o.HasChannelConflict).Select(o => o.Number).Order());
+        Assert.Equal([1, 2, 3], filtered.Select(o => o.Number).Order());
+        Assert.Equal([1, 2, 3], all.Where(o => o.HasChannelConflict).Select(o => o.Number).Order());
+        // The row carries ikas's own status, so the screen can tell a parcel that left from a cancel still to be made.
+        Assert.Equal(
+            [TrackedOrderStatus.Shipped, TrackedOrderStatus.Open, TrackedOrderStatus.Delivered],
+            all.Where(o => o.HasChannelConflict).OrderBy(o => o.Number).Select(o => o.ChannelStatus)
+        );
     }
 
     /// <summary>The drawer offers "Siparişi geri aç" as the server answers it.</summary>

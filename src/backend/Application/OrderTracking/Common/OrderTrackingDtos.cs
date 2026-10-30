@@ -42,7 +42,8 @@ public sealed record TrackedOrderLineDto(
 /// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
-/// <param name="HasChannelConflict">"Çakışma": cancelled here, while ikas's parcel has left — shipped or delivered (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="HasChannelConflict">"Çakışma": cancelled here, while ikas has not cancelled the order — still open there, or its parcel has left (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds. The conflict's urgency reads off it: the parcel has left when it is Shipped or Delivered. Null for a typed order.</param>
 /// <param name="CancelReason">Why a cancelled order was cancelled — one of the shop's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
 /// <param name="CancelNote">What the shop wrote beside the reason; null when it wrote none.</param>
 public sealed record TrackedOrderListItemDto(
@@ -80,6 +81,7 @@ public sealed record TrackedOrderListItemDto(
     UserDisplay? CreatedBy,
     OrderActivityDto LastActivity,
     bool HasChannelConflict,
+    TrackedOrderStatus? ChannelStatus,
     string? CancelReason,
     string? CancelNote
 );
@@ -115,7 +117,6 @@ public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrd
 public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus Status, DateTimeOffset OrderedAt);
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
-/// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds: a web order cancelled in the panel is still to be cancelled in ikas while this is not Cancelled. Null for a typed order.</param>
 /// <param name="DuplicateDismissedAt">When the shop said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
 /// <param name="CustomerShopNote">The shop's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
 /// <param name="CustomerSales">The customer's WhatsApp purchases, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
@@ -135,7 +136,6 @@ public sealed record TrackedOrderDetailDto(
     DateTimeOffset? DeliveredAt,
     DateTimeOffset? ReturnedAt,
     DateTimeOffset? CancelledAt,
-    TrackedOrderStatus? ChannelStatus,
     DateTimeOffset? DuplicateDismissedAt,
     IReadOnlyList<TrackedOrderCallDto> Calls,
     IReadOnlyList<TrackedOrderEventDto> Events,

@@ -609,9 +609,10 @@
         [severity]="statusSeverity(order.status)"
       />
       @if (order.hasChannelConflict) {
+        <!-- Red when ikas's parcel has left, amber while it is only the cancel in ikas still to be made. -->
         <p-tag
           [value]="t('orderTracking.conflict.chip')"
-          severity="danger"
+          [severity]="parcelHasLeft(order.channelStatus) ? 'danger' : 'warn'"
           icon="pi pi-exclamation-triangle"
         />
       }
@@ -1001,7 +1002,7 @@
                   @if (order.hasChannelConflict) {
                     <p-tag
                       [value]="t('orderTracking.conflict.chip')"
-                      severity="danger"
+                      [severity]="parcelHasLeft(order.channelStatus) ? 'danger' : 'warn'"
                       icon="pi pi-exclamation-triangle"
                     />
                   }

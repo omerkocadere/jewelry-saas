@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 30, 2026 (a cancel says why — required at the box, the domain and the table; reopening a cancelled order; the "Çakışma" flag and filter; why a web order is not deleted)
+**Last Updated**: October 30, 2026 (a cancel says why — required at the box, the domain and the table; reopening a cancelled order; the "Çakışma" flag and filter — every cancel ikas has not made, red once its parcel has left; why a web order is not deleted)
 
 A shop's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -103,8 +103,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   both channels, and the sync never touches it.
 - **A cancelled order is never reopened by ikas**, marked or not, so the panel's cancel of a web order stands. The web
   shop's own status goes into `TrackedOrder.ChannelStatus` on every turn, marked or not, apart from the panel's
-  `Status`; the drawer and the cancel confirmation say "ikas'ta da iptal edilmeli" for a web order cancelled here
-  until it reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
+  `Status`; the cancel dialog says "ikas'ta da iptal edilmeli" for a web order, and the order is a "Çakışma" (below)
+  until ikas reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
   then stored (only the sync had set it), so null is a WhatsApp order's. The shop cancels there by hand, as nothing is
   written to ikas.
 - **A cancelled order always says why** (`TrackedOrder.CancelReason`), and the reason is **the list's rule, like the
@@ -123,11 +123,16 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   offered back; a web one where ikas says (`ChannelStatus`; a marked one the further of that and its parcel, as
   `TakeOverMark`). **Refused when ikas cancelled it too** (`ChannelCancelled`): the sync's next turn would cancel it
   again.
-- **"Çakışma"** (`TrackedOrder.InChannelConflict`): cancelled here while ikas's parcel is Shipped or Delivered — someone
-  sends what the shop gave up. Computed, never stored: the list flags, filters and counts it (`HasChannelConflict`,
-  `ConflictsOnly`), and the drawer offers the reopen in place of the "cancel in ikas too" banner. A return is no
-  conflict (the parcel is back); an order still open in ikas is only that banner. The panel cannot stop the parcel —
-  the shop does, and the flag goes when it comes back.
+- **"Çakışma"** (`TrackedOrder.InChannelConflict`): a web order cancelled here that ikas has not cancelled — still open
+  there, or its parcel has left (Shipped, Delivered). The panel never writes to ikas, so the shop owes the cancel there
+  either way, and a parcel to stop when it has left. Computed, never stored: the list flags, filters and counts it
+  (`HasChannelConflict`, `ConflictsOnly`), so the line over the list is the shop's list of cancels still to be made in
+  ikas; the drawer offers the reopen beside it. **Urgency is ikas's status** (`Order.ChannelStatus`,
+  `parcelHasLeft`): red once the parcel has left, amber while it is only the cancel. Two answers are no conflict
+  because nothing is left to do: ikas cancelled it too, and ikas has it returned (a returned order is not cancelled
+  there, so the flag could never go). The flag goes when ikas reads Cancelled, the order is reopened, or the parcel
+  comes back. The other way the panel and ikas differ — the panel ahead, on a "Güncellendi" order whose parcel the
+  shop typed — is no conflict: that order is the panel's.
 - **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
   form save that changes what ikas owns (customer, address, pieces, amount, payment method, the gift note, the order
   day), a payment method change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, the payment

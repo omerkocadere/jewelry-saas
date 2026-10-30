@@ -221,31 +221,21 @@
             </div>
           }
 
-          <!-- Cancelled here, not yet in ikas: the shop still has to cancel it there. Gone once ikas reports it. -->
-          @if (stillToCancelOnIkas()) {
-            <p-message severity="warn">
-              <span>{{ t('orderTracking.web.cancelOnIkas') }}</span>
-              <app-explain key="orderTracking.help.cancelOnIkas" />
-            </p-message>
-          }
-
-          <!-- "Çakışma": cancelled here while ikas's parcel has left. The shop says which is true — reopen it, or stop the
-               parcel — and the button sits here, not at the foot of a long drawer. -->
+          <!-- "Çakışma": cancelled here while ikas has not cancelled the order. Red when its parcel has left — the shop says
+               which is true, reopen it or stop the parcel — amber while it is only the cancel in ikas still to be made. The
+               panel never writes there. The button sits here, not at the foot of a long drawer. -->
           @if (o.hasChannelConflict) {
+            @let left = parcelHasLeft(o.channelStatus);
             <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
-              <p-message severity="error" class="min-w-0 flex-1">
-                <span>{{
-                  t('orderTracking.conflict.message', {
-                    status: t('orderTracking.status.' + d.channelStatus),
-                  })
-                }}</span>
+              <p-message [severity]="left ? 'error' : 'warn'" class="min-w-0 flex-1">
+                <span>{{ conflictMessage() }}</span>
                 <app-explain key="orderTracking.conflict.explain" />
               </p-message>
               @if (d.canReopen) {
                 <button
                   pButton
                   type="button"
-                  severity="danger"
+                  [severity]="left ? 'danger' : 'warn'"
                   [outlined]="true"
                   (click)="reopen(!d.isManual)"
                 >

@@ -93,6 +93,7 @@ import {
   ORDER_KINDS,
   ORDER_PAYMENT_STATUSES,
   ORDER_STATUSES,
+  parcelHasLeft,
   PAYMENT_METHODS,
   READ_ORDER,
   statusSeverity,
@@ -303,6 +304,7 @@ export class OrderList {
 
   protected readonly lateAfterDays = LATE_AFTER_DAYS;
   protected readonly statusSeverity = statusSeverity;
+  protected readonly parcelHasLeft = parcelHasLeft;
 
   // ── what the filters choose from ─────────────────────────────────────────
 

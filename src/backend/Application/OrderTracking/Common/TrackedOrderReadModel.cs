@@ -183,6 +183,7 @@ internal sealed class TrackedOrderReadModel
             _names.GetOrNull(order.CreatedBy),
             LastActivity(order),
             order.HasChannelConflict,
+            order.ChannelStatus,
             order.CancelReason,
             order.CancelNote
         );

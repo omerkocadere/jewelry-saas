@@ -20,26 +20,25 @@ interface Internals {
   deleteCall(call: { id: number }): void;
   reopen(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
-  stillToCancelOnIkas(): boolean;
 }
 
 type Confirm = (operation: () => Observable<unknown>, options: { message: string }) => void;
 
 const detail = (over: Partial<TrackedOrderDetailDto> = {}): TrackedOrderDetailDto =>
   ({
-    order: { id: 7, number: 1006, status: 'Open', duplicates: [], markedUpdatedAt: null },
+    order: {
+      id: 7,
+      number: 1006,
+      status: 'Open',
+      channelStatus: null,
+      duplicates: [],
+      markedUpdatedAt: null,
+    },
     isManual: false,
-    channelStatus: null,
     duplicateDismissedAt: null,
     ...over,
   }) as unknown as TrackedOrderDetailDto;
 
-const cancelled = (channelStatus: TrackedOrderDetailDto['channelStatus'], isManual = false) =>
-  detail({
-    isManual,
-    channelStatus,
-    order: { ...detail().order, status: 'Cancelled' },
-  });
 
 /** The duplicate row, standing in for the real one: what the drawer binds to it and hears from it. */
 @Component({ selector: 'app-order-duplicates-panel', template: '' })
@@ -134,7 +133,6 @@ async function render(held = detail(), drawn = false) {
 const cancelledOrder = (over: Record<string, unknown> = {}, order: Record<string, unknown> = {}) =>
   detail({
     isManual: false,
-    channelStatus: 'Open',
     calls: [],
     events: [],
     copies: [],
@@ -147,6 +145,7 @@ const cancelledOrder = (over: Record<string, unknown> = {}, order: Record<string
       ...detail().order,
       lines: [],
       status: 'Cancelled',
+      channelStatus: 'Open',
       hasChannelConflict: false,
       ...order,
     },
@@ -187,7 +186,7 @@ describe('OrderDetail', () => {
   });
 
   it('tells the dialog a typed order has no ikas to cancel in', async () => {
-    const typed = cancelledOrder({ isManual: true, channelStatus: null }, { status: 'Open' });
+    const typed = cancelledOrder({ isManual: true }, { status: 'Open', channelStatus: null });
     const { fixture } = await render(typed, true);
 
     const dialog = fixture.debugElement.query(By.directive(CancelDialogStub))
@@ -206,26 +205,6 @@ describe('OrderDetail', () => {
 
     expect(changed).toHaveBeenCalledTimes(1);
   });
-  // Until ikas reports the cancel — null is "not reported" — the drawer keeps saying it; a typed order has no ikas.
-  it('says a web order cancelled here is to be cancelled in ikas, until ikas reports it', async () => {
-    expect((await render(cancelled(null))).drawer.stillToCancelOnIkas()).toBe(true);
-    TestBed.resetTestingModule();
-    expect((await render(cancelled('Open'))).drawer.stillToCancelOnIkas()).toBe(true);
-    TestBed.resetTestingModule();
-    expect((await render(cancelled('Cancelled'))).drawer.stillToCancelOnIkas()).toBe(false);
-    TestBed.resetTestingModule();
-    expect((await render(cancelled(null, true))).drawer.stillToCancelOnIkas()).toBe(false);
-    TestBed.resetTestingModule();
-    expect((await render(detail())).drawer.stillToCancelOnIkas()).toBe(false);
-  });
-
-  // A conflict — cancelled here, ikas's parcel has left — is past "cancel it in ikas too": its own message speaks instead.
-  it('keeps the cancel-in-ikas notice away from an order in conflict', async () => {
-    const held = cancelledOrder({ channelStatus: 'Shipped' }, { hasChannelConflict: true });
-
-    expect((await render(held)).drawer.stillToCancelOnIkas()).toBe(false);
-  });
-
   // The words say where the order stands after, and the server is asked only once the shop has confirmed.
   it('asks before reopening an order, and reopens it on the confirmation', async () => {
     const { drawer, confirm, reopenApi } = await render(cancelledOrder());
@@ -243,9 +222,14 @@ describe('OrderDetail', () => {
   });
 
   describe('drawn: a cancelled order', () => {
-    // The conflict has its own button beside it; the foot of the drawer must not offer a second one.
-    it('says the conflict with its reopen button beside it, and no cancel-in-ikas notice', async () => {
-      const held = cancelledOrder({ channelStatus: 'Shipped' }, { hasChannelConflict: true });
+    // A conflict is cancelled here while ikas has not cancelled the order. Red once its parcel has left, amber while it is
+    // only the cancel in ikas still to be made; the reopen sits beside it, and the foot offers no second one.
+    const severityOf = (root: HTMLElement) =>
+      (root.querySelector('[data-testid="channel-conflict"] p-message') as unknown as { severity: string })
+        .severity;
+
+    it('says a parcel that has left in red, with its reopen button beside it', async () => {
+      const held = cancelledOrder({}, { channelStatus: 'Shipped', hasChannelConflict: true });
       const { fixture, confirm } = await render(held, true);
       const root: HTMLElement = fixture.nativeElement;
 
@@ -254,7 +238,7 @@ describe('OrderDetail', () => {
       expect(
         conflict.querySelector('app-explain[key="orderTracking.conflict.explain"]'),
       ).not.toBeNull();
-      expect(root.querySelector('app-explain[key="orderTracking.help.cancelOnIkas"]')).toBeNull();
+      expect(severityOf(root)).toBe('error');
 
       const buttons = reopenButtons(root);
       expect(buttons).toHaveLength(1);
@@ -263,6 +247,28 @@ describe('OrderDetail', () => {
       expect(confirm.mock.calls[0]![1].message).toBe('orderTracking.detail.reopenMessage');
     });
 
+    it('says a cancel still to be made in ikas in amber, with the same reopen button and no second one', async () => {
+      const held = cancelledOrder({}, { channelStatus: 'Open', hasChannelConflict: true });
+      const { fixture } = await render(held, true);
+      const root: HTMLElement = fixture.nativeElement;
+
+      expect(root.querySelector('[data-testid="channel-conflict"]')!.textContent).toContain(
+        'orderTracking.conflict.message',
+      );
+      expect(severityOf(root)).toBe('warn');
+      expect(reopenButtons(root)).toHaveLength(1);
+    });
+
+    // A web order whose ikas status is not read yet is flagged all the same: the cancel there is not known to be made.
+    it('says so, without naming a status, when ikas\'s status is not read yet', async () => {
+      const held = cancelledOrder({}, { channelStatus: null, hasChannelConflict: true });
+      const { fixture } = await render(held, true);
+      const root: HTMLElement = fixture.nativeElement;
+
+      const text = root.querySelector('[data-testid="channel-conflict"]')!.textContent;
+      expect(text).toContain('orderTracking.conflict.messageUnread');
+      expect(severityOf(root)).toBe('warn');
+    });
     // Every cancelled order holds a reason — one of the shop's list, or ikas's — and says it under the tags, with the note
     // the shop wrote beside it.
     it('says why the order was cancelled, and says nothing of one on an order nobody cancelled', async () => {
@@ -288,22 +294,18 @@ describe('OrderDetail', () => {
         (open.fixture.nativeElement as HTMLElement).querySelector('[data-testid="cancel-reason"]'),
       ).toBeNull();
     });
-    // Still open in ikas: only the notice, with the "?" that says why — and the foot's own reopen and "why not delete".
-    it('says it is still to be cancelled in ikas, and offers the reopen and the why-not-delete at the foot', async () => {
-      const { fixture } = await render(cancelledOrder(), true);
+    // ikas has it returned: nothing is left to cancel there, so no conflict — only the foot's reopen and "why not delete".
+    it('flags no conflict when ikas has the order returned, and offers the reopen and the why-not-delete at the foot', async () => {
+      const { fixture } = await render(cancelledOrder({}, { channelStatus: 'Returned' }), true);
       const root: HTMLElement = fixture.nativeElement;
 
       expect(root.querySelector('[data-testid="channel-conflict"]')).toBeNull();
-      expect(
-        root.querySelector('app-explain[key="orderTracking.help.cancelOnIkas"]'),
-      ).not.toBeNull();
       expect(reopenButtons(root)).toHaveLength(1);
       expect(root.querySelector('app-explain[key="orderTracking.help.noDelete"]')).not.toBeNull();
     });
-
     // A typed order the owner may delete: the delete button, and nothing to explain.
     it('offers the owner the delete of a typed order, and explains nothing', async () => {
-      const held = cancelledOrder({ isManual: true, channelStatus: null, canDelete: true });
+      const held = cancelledOrder({ isManual: true, canDelete: true }, { channelStatus: null });
       const { fixture } = await render(held, true);
       const root: HTMLElement = fixture.nativeElement;
 
@@ -312,12 +314,11 @@ describe('OrderDetail', () => {
       );
       expect(labels).toContain('orderTracking.detail.delete');
       expect(root.querySelector('app-explain[key="orderTracking.help.noDelete"]')).toBeNull();
-      expect(root.querySelector('app-explain[key="orderTracking.help.cancelOnIkas"]')).toBeNull();
     });
 
     // ikas cancelled it too: reopened here, the sync would cancel it again — so the drawer does not offer it.
     it('offers no reopen of an order ikas cancelled too', async () => {
-      const held = cancelledOrder({ channelStatus: 'Cancelled', canReopen: false });
+      const held = cancelledOrder({ canReopen: false }, { channelStatus: 'Cancelled' });
       const { fixture } = await render(held, true);
 
       expect(reopenButtons(fixture.nativeElement)).toHaveLength(0);

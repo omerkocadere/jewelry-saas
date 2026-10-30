@@ -66,7 +66,6 @@ internal sealed class GetTrackedOrderQueryHandler(
             order.DeliveredAt,
             order.ReturnedAt,
             order.CancelledAt,
-            order.ChannelStatus,
             order.DuplicateDismissedAt,
             [
                 .. order
