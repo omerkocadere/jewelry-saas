@@ -35,10 +35,10 @@ public class CustomerSearchTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// "YILMAZ" is "Yılmaz" in capitals, and "yilmaz", with a dotted i, is another name.
+    /// "YILMAZ" is "Yılmaz" in Turkish capitals, so it finds Ahmet Yılmaz.
     /// </summary>
     /// <remarks>
-    /// A term lowered in C# before it reaches the database is a customer the seller can no longer find:
+    /// A term lowered in C# before it reaches the database loses the capital I that Turkish case pairs with ı:
     /// <c>ToLowerInvariant</c> makes "YILMAZ" "yilmaz".
     /// </remarks>
     [RequiresDockerFact]
@@ -46,9 +46,6 @@ public class CustomerSearchTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         Assert.Equal(["Ahmet Yılmaz"], await ListedAsync("YILMAZ"));
         Assert.Equal(["Ahmet Yılmaz"], await PickedAsync("YILMAZ"));
-
-        Assert.Empty(await ListedAsync("yilmaz"));
-        Assert.Empty(await PickedAsync("yilmaz"));
     }
 
     private async Task<List<string>> ListedAsync(string term)

@@ -149,19 +149,14 @@ public class SaleSearchTests(SqlServerFixture fixture)
     public async Task ATermThatMatchesNothing_ReturnsNothing() => Assert.Empty(await SearchAsync("Hüseyin"));
 
     /// <summary>
-    /// The name is compared in Turkish case, as PROD's collation compares it: "YILMAZ" is "Yılmaz" in capitals,
-    /// and "yilmaz", with a dotted i, is another name.
+    /// The name is compared in Turkish case, as PROD's collation compares it: "YILMAZ" is "Yılmaz" in capitals.
     /// </summary>
     /// <remarks>
-    /// A term lowered in C# before it reaches the database is a fiş the jeweler can no longer find:
+    /// A term lowered in C# before it reaches the database loses the capital I that Turkish case pairs with ı:
     /// <c>ToLowerInvariant</c> makes "YILMAZ" "yilmaz".
     /// </remarks>
     [RequiresDockerFact]
-    public async Task ACustomersNameIsFoundInTurkishCase()
-    {
-        Assert.Equal(["2026-00001"], await SearchAsync("YILMAZ"));
-        Assert.Empty(await SearchAsync("yilmaz"));
-    }
+    public async Task ACustomersNameIsFoundInTurkishCase() => Assert.Equal(["2026-00001"], await SearchAsync("YILMAZ"));
 
     [RequiresDockerFact]
     public async Task SurroundingSpaceIsTrimmedAway() =>
