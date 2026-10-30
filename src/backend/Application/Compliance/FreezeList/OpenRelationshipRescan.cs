@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Domain.Compliance;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application.Compliance.FreezeList;
 
@@ -13,10 +15,14 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// daily job does, and a rescan tied to "this refresh changed something" would then never run.</para>
 /// <para><b>One card's failure is that card's.</b> The rest are still screened; the version is marked done only when every
 /// card was, so the next run screens them all again — the one that failed with them.</para>
+/// <para><b>Whose rows.</b> Runs in the platform scope: the cards are listed across every shop (<c>AcrossShops()</c>),
+/// and each one is screened in a scope of its own shop
+/// (<see cref="IDataScopeRunner.InShopAsync(int, Func{IServiceProvider, Task})"/>), so the screening, its notice to the
+/// owners and what it records read and write that shop's rows alone.</para>
 /// </remarks>
 public sealed partial class OpenRelationshipRescan(
     IApplicationDbContext context,
-    IComplianceScreening screening,
+    IDataScopeRunner scopes,
     ILogger<OpenRelationshipRescan> logger
 )
 {
@@ -31,7 +37,7 @@ public sealed partial class OpenRelationshipRescan(
             return 0;
 
         var cards = await context
-            .Counterparties.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Counterparties.AcrossShops()
             .Where(c => c.CurrentAccount!.Balances.Any(b => b.Balance != 0))
             .Select(c => new { c.TenantId, c.Id })
             .ToListAsync(cancellationToken);
@@ -39,10 +45,15 @@ public sealed partial class OpenRelationshipRescan(
         var failed = 0;
         foreach (var card in cards)
         {
-            context.ChangeTracker.Clear();
             try
             {
-                await screening.ScreenAsync(card.TenantId, card.Id, ScreeningTrigger.ListChanged, cancellationToken);
+                await scopes.InShopAsync(
+                    card.TenantId,
+                    services =>
+                        services
+                            .GetRequiredService<IComplianceScreening>()
+                            .ScreenAsync(card.TenantId, card.Id, ScreeningTrigger.ListChanged, cancellationToken)
+                );
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {

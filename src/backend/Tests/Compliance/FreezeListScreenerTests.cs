@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Compliance.FreezeList;
 using KuyumSmart.Application.Notifications.Common;
@@ -78,14 +79,16 @@ public class FreezeListScreenerTests(SqlServerFixture fixture) : IAsyncLifetime
             Options.Create(new FreezeListOptions())
         );
 
+    /// <summary>A screening as every caller makes it: in the scope of the shop whose card it is.</summary>
     private async Task<bool> ScreenAsync(
         int counterpartyId,
         ScreeningTrigger trigger = ScreeningTrigger.SaleCompletion,
         int? tenantId = null
     )
     {
-        await using var db = fixture.CreateContext();
-        return await Screener(db).ScreenAsync(tenantId ?? _shop, counterpartyId, trigger, CancellationToken.None);
+        var shop = tenantId ?? _shop;
+        await using var db = fixture.CreateContext(DataScope.Shop(shop));
+        return await Screener(db).ScreenAsync(shop, counterpartyId, trigger, CancellationToken.None);
     }
 
     private async Task<int> CardAsync(string name, string? nationalId, int? tenantId = null)

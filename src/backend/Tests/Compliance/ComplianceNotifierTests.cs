@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Common;
@@ -47,8 +48,8 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
         var staffA = await ShopSeed.UserAsync(fixture, shopA, Roles.StoreStaff);
         var ownerB = await ShopSeed.UserAsync(fixture, shopB, Roles.TenantAdmin);
 
-        await using (var db = fixture.CreateContext())
-            await Notifier(db).ReviewRequestedAsync(shopA, 5, CancellationToken.None);
+        await using (var db = fixture.CreateContext(DataScope.Shop(shopA)))
+            await Notifier(db).ReviewRequestedAsync(5, CancellationToken.None);
 
         var told = Assert.Single(await RowsOfAsync(ownerA));
         Assert.Equal(NotificationType.ComplianceReviewRequested, told.Type);
@@ -65,8 +66,8 @@ public class ComplianceNotifierTests(SqlServerFixture fixture)
 
         async Task Tell()
         {
-            await using var db = fixture.CreateContext();
-            await Notifier(db).ListUnavailableAsync(shop, null, CancellationToken.None);
+            await using var db = fixture.CreateContext(DataScope.Shop(shop));
+            await Notifier(db).ListUnavailableAsync(null, CancellationToken.None);
         }
 
         await Tell();

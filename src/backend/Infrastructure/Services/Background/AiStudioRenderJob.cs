@@ -10,6 +10,11 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// <see cref="AiStudioJobRunner"/> and everything it depends on are resolved in the render's scope, with its data
 /// scope named.</para>
 ///
+/// <para><b>Whose rows.</b> The queue carries the job's id alone, so the job's shop is read off its row first — the
+/// one read across shops (<see cref="IDataScopeRunner.InPlatformAsync{T}"/>) — and the render then runs in that shop
+/// (<see cref="IDataScopeRunner.InShopAsync(int, Func{IServiceProvider, Task})"/>): the job, its sources, the charge
+/// and the delivered variations are read and written through the tenant filter set to it.</para>
+///
 /// <para><see cref="AutomaticRetryAttribute"/> is set to 0 attempts because credit charging is forward-only; an
 /// interrupted job is detected by the runner's re-entrancy guard and failed cleanly with a refund. Enqueued by this
 /// type, never an interface: Hangfire reads its filter attributes off the type it was handed, so on an interface that
@@ -17,14 +22,34 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// nine.</para>
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
-public sealed class AiStudioRenderJob(IDataScopeRunner scopes)
+public sealed partial class AiStudioRenderJob(IDataScopeRunner scopes, ILogger<AiStudioRenderJob> logger)
 {
     /// <param name="jobId">The AI Studio job to render.</param>
     /// <param name="redelivered">True only when <see cref="AiStudioJobSweeper"/> re-queued this job because
     /// it believed the original delivery was lost.</param>
     /// <param name="cancellationToken">Hangfire's, cancelled when the server stops.</param>
-    public Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken) =>
-        scopes.InPlatformAsync(services =>
-            services.GetRequiredService<AiStudioJobRunner>().RunAsync(jobId, redelivered, cancellationToken)
+    public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
+    {
+        var shop = await scopes.InPlatformAsync(services =>
+            services
+                .GetRequiredService<IApplicationDbContext>()
+                .AiStudioJobs.AcrossShops()
+                .Where(j => j.Id == jobId)
+                .Select(j => (int?)j.TenantId)
+                .FirstOrDefaultAsync(cancellationToken)
         );
+        if (shop is not { } tenantId)
+        {
+            LogJobMissing(jobId);
+            return;
+        }
+
+        await scopes.InShopAsync(
+            tenantId,
+            services => services.GetRequiredService<AiStudioJobRunner>().RunAsync(jobId, redelivered, cancellationToken)
+        );
+    }
+
+    [LoggerMessage(LogLevel.Warning, "AiStudioRenderJob: job {JobId} not found; nothing to render.")]
+    private partial void LogJobMissing(int jobId);
 }

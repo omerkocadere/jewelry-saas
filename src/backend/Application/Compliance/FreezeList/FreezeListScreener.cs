@@ -11,7 +11,9 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// as it reads holds nothing; a hit that has left the list is no hit.</para>
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
-/// <para><b>A shop's own.</b> Reads and writes name the tenant: the daily rescan has no session.</para>
+/// <para><b>A shop's own.</b> Runs in the scope of the shop whose card it is — its own request's, or the one the daily
+/// rescan opens for the card — so the tenant filter alone narrows what it reads. <c>tenantId</c> names that shop on the
+/// rows it writes.</para>
 /// <para><b>Not for a shop MASAK is off for</b> (<see cref="TenantSettings.ComplianceEnabled"/>): nothing is screened,
 /// recorded or held there, and a review opened while it was on holds nothing either.</para>
 /// </remarks>
@@ -31,7 +33,7 @@ internal sealed class FreezeListScreener(
         CancellationToken cancellationToken
     )
     {
-        if (!await context.IsComplianceEnabledAsync(tenantId, cancellationToken))
+        if (!await context.IsComplianceEnabledAsync(cancellationToken))
             return false;
 
         var freshness =
@@ -42,8 +44,8 @@ internal sealed class FreezeListScreener(
         // A deleted card too: an invoice for its old fiş still goes to that person, and a held card deleted afterwards is
         // still held — only the owner's decision lets it go.
         var card = await context
-            .Counterparties.IgnoreQueryFilters([QueryFilters.Tenant, QueryFilters.SoftDelete])
-            .Where(c => c.TenantId == tenantId && c.Id == counterpartyId)
+            .Counterparties.WithDeleted()
+            .Where(c => c.Id == counterpartyId)
             .Select(c => new CardIdentity(c.FullName, c.NationalId, c.TaxNumber))
             .FirstOrDefaultAsync(cancellationToken);
         if (card is null)
@@ -69,10 +71,10 @@ internal sealed class FreezeListScreener(
             RecordAsync(tenantId, counterpartyId, trigger, card, index, hits, freshness, cancellationToken);
 
         if (outcome.Opened is { } matchId)
-            await notifier.ReviewRequestedAsync(tenantId, matchId, cancellationToken);
+            await notifier.ReviewRequestedAsync(matchId, cancellationToken);
 
         if (freshness is { Stale: true } && trigger is ScreeningTrigger.SaleCompletion or ScreeningTrigger.InvoiceIssue)
-            await notifier.ListUnavailableAsync(tenantId, freshness.LastConfirmedAt, cancellationToken);
+            await notifier.ListUnavailableAsync(freshness.LastConfirmedAt, cancellationToken);
 
         return outcome.Held;
     }
@@ -90,8 +92,7 @@ internal sealed class FreezeListScreener(
     {
         var now = timeProvider.GetUtcNow();
         var reviews = await context
-            .FreezeListMatches.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(m => m.TenantId == tenantId && m.CounterpartyId == counterpartyId)
+            .FreezeListMatches.Where(m => m.CounterpartyId == counterpartyId)
             .ToListAsync(cancellationToken);
 
         // A card held for an entry — waiting for the owner, or confirmed by them — stays held for it when somebody edits

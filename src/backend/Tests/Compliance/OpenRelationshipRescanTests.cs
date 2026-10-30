@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Compliance.Common;
 using KuyumSmart.Application.Compliance.FreezeList;
 using KuyumSmart.Application.Notifications.Common;
@@ -11,8 +12,10 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Tenancy;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using static KuyumSmart.Tests.TestSupport.FakeFreezeListSource;
@@ -68,8 +71,46 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
             Options.Create(new FreezeListOptions())
         );
 
-    private OpenRelationshipRescan Rescan(ApplicationDbContext db, IComplianceScreening? screening = null) =>
-        new(db, screening ?? Screener(db), NullLogger<OpenRelationshipRescan>.Instance);
+    /// <summary>
+    /// The rescan as the daily job runs it: in the platform scope, on a container whose every scope screens with
+    /// <paramref name="screening"/> — the real screener on that scope's context unless a test says otherwise.
+    /// </summary>
+    private async Task<int> CatchUpAsync(Func<ApplicationDbContext, IComplianceScreening>? screening = null)
+    {
+        await using var services = FixtureServices.Create(
+            fixture,
+            s =>
+                s.AddScoped<IComplianceScreening>(p =>
+                {
+                    var db = p.GetRequiredService<ApplicationDbContext>();
+                    return screening?.Invoke(db) ?? Screener(db);
+                })
+        );
+        await using var platform = services.CreateAsyncScope();
+        platform.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
+        return await ActivatorUtilities
+            .CreateInstance<OpenRelationshipRescan>(platform.ServiceProvider)
+            .CatchUpAsync(CancellationToken.None);
+    }
+
+    /// <summary>Screens as the real screener does, and remembers the data scope each card was screened in.</summary>
+    private sealed class ScopeRecording(
+        IComplianceScreening inner,
+        ApplicationDbContext db,
+        List<(int TenantId, DataScope Scope)> calls
+    ) : IComplianceScreening
+    {
+        public Task<bool> ScreenAsync(
+            int tenantId,
+            int counterpartyId,
+            ScreeningTrigger trigger,
+            CancellationToken cancellationToken
+        )
+        {
+            calls.Add((tenantId, db.DataScope));
+            return inner.ScreenAsync(tenantId, counterpartyId, trigger, cancellationToken);
+        }
+    }
 
     /// <summary>Screens every card as the real screener does, except one, which throws.</summary>
     private sealed class FailingFor(int failingCardId, IComplianceScreening inner) : IComplianceScreening
@@ -89,12 +130,6 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
     {
         await using var db = fixture.CreateContext();
         await Refresher(db).EnsureFreshAsync(TimeSpan.Zero, CancellationToken.None);
-    }
-
-    private async Task<int> CatchUpAsync()
-    {
-        await using var db = fixture.CreateContext();
-        return await Rescan(db).CatchUpAsync(CancellationToken.None);
     }
 
     private async Task<Shop> ShopAsync()
@@ -196,6 +231,25 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         Assert.Equal(await read.FreezeListVersions.MaxAsync(v => v.Id), status.LastRescannedVersionId);
     }
 
+    /// <summary>
+    /// The rescan lists the cards across every shop, and screens each one in its own shop's scope: the screener, its
+    /// notice to the owners and the settings it asks read and write that shop's rows alone.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task EachCard_IsScreenedInItsOwnShop()
+    {
+        var first = await ShopAsync();
+        var second = await ShopAsync();
+        await RefreshAsync();
+        var calls = new List<(int TenantId, DataScope Scope)>();
+
+        await CatchUpAsync(db => new ScopeRecording(Screener(db), db, calls));
+
+        var ours = calls.Where(c => c.TenantId == first.TenantId || c.TenantId == second.TenantId).ToList();
+        Assert.Equal(4, ours.Count);
+        Assert.All(ours, call => Assert.Equal(DataScope.Shop(call.TenantId), call.Scope));
+    }
+
     [RequiresDockerFact]
     public async Task TheSameVersion_IsNotRescannedTwice()
     {
@@ -223,8 +277,7 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
         var shop = await ShopAsync();
         await RefreshAsync();
 
-        await using (var db = fixture.CreateContext())
-            await Rescan(db, new FailingFor(shop.OwedGoldId, Screener(db))).CatchUpAsync(CancellationToken.None);
+        await CatchUpAsync(db => new FailingFor(shop.OwedGoldId, Screener(db)));
 
         Assert.Equal([shop.ListedOwingId], (await ScreeningsAsync(shop.TenantId)).Select(s => s.CounterpartyId));
         await using (var read = fixture.CreateContext())

@@ -11,9 +11,10 @@ namespace KuyumSmart.Tests.TestSupport;
 /// needs.
 /// </summary>
 /// <remarks>
-/// Only the members that change an answer are settable: which shop the request belongs to, which role
-/// it carries, and — for a store-bound role, whose drawers are the ones assigned to them — which user
-/// it is. Everything else is a fixed value and nothing here models a real session.
+/// Only the members that change an answer are settable: whether anyone is signed in, which shop the
+/// request belongs to, which role it carries, and — for a store-bound role, whose drawers are the ones
+/// assigned to them — which user it is. Everything else is a fixed value and nothing here models a real
+/// session.
 /// </remarks>
 internal sealed class FakeCurrentUser : ICurrentUser
 {
@@ -33,6 +34,15 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// </remarks>
     public static FakeCurrentUser SuperAdmin() => new() { TenantId = null, Role = AppRoles.SuperAdmin };
 
+    /// <summary>Nobody signed in: a label opened on a stranger's phone, a handheld with only its device key.</summary>
+    public static FakeCurrentUser Anonymous() =>
+        new()
+        {
+            TenantId = null,
+            UserId = null,
+            IsAuthenticated = false,
+        };
+
     /// <summary>The single role this session carries.</summary>
     public string Role { get; init; } = AppRoles.TenantAdmin;
 
@@ -50,7 +60,7 @@ internal sealed class FakeCurrentUser : ICurrentUser
     public string? LastName => "User";
     public string? PhoneNumber => null;
     public IEnumerable<string> Roles => [Role];
-    public bool IsAuthenticated => true;
+    public bool IsAuthenticated { get; init; } = true;
     public bool IsTenantAdmin => Role == AppRoles.TenantAdmin;
     public bool IsSuperAdmin => Role == AppRoles.SuperAdmin;
     public bool IsStoreStaff => Role == AppRoles.StoreStaff;
@@ -65,6 +75,7 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// behaviour and the wrong fixture for anything downstream of it.
     /// </remarks>
     public int? StoreId { get; init; }
+
     /// <summary>The SuperAdmin acting as this user, when the session is an impersonation.</summary>
     public int? ImpersonatorId { get; init; }
 }

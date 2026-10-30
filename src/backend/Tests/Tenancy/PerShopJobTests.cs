@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Hangfire;
 using Hangfire.SqlServer;
@@ -91,7 +90,8 @@ public class PerShopJobTests(SqlServerFixture fixture)
             Assert.True(await read.VariantFieldMappings.AnyAsync());
         }
 
-        AssertEveryReadFilteredTo(
+        TenantReads.AssertEveryReadFilteredTo(
+            fixture,
             shop,
             spy.Sent,
             [
@@ -102,7 +102,7 @@ public class PerShopJobTests(SqlServerFixture fixture)
                 "TrackedOrders",
             ]
         );
-        AssertNoShopWrittenByHand(spy.Sent);
+        TenantReads.AssertNoShopWrittenByHand(spy.Sent);
     }
 
     /// <summary>
@@ -115,10 +115,8 @@ public class PerShopJobTests(SqlServerFixture fixture)
     /// <remarks>
     /// <para>The settings are read with the shop named as well (<c>InvoicingSettingsOf</c>), the door the platform
     /// admin reads them through too: the name is checked to be the turn's own shop.</para>
-    /// <para>The owner's notice reads the shop's accounts past the tenant filter (<c>TenantOwnerNotifier</c>) until
-    /// Task 6 moves it into the caller's scope (ruling R21), so <c>AspNetUsers</c> is left out of the filter check —
-    /// the shop that read names is still checked to be the turn's own. The shop has no owner account, so the notice
-    /// reads and writes nothing more.</para>
+    /// <para>The owner's notice reads the shop's accounts through the filter like the rest. The shop has no owner
+    /// account, so the notice reads and writes nothing more.</para>
     /// </remarks>
     [RequiresDockerFact]
     public async Task Auto_issue_runs_each_shop_in_its_own_scope()
@@ -163,108 +161,30 @@ public class PerShopJobTests(SqlServerFixture fixture)
             );
         }
         Assert.Equal((1, 1), (payFlex.Sent.Count, payFlex.Inquiries));
-        Assert.Contains(spy.Sent, statement => statement.Sql.Contains($"FROM [{Accounts}]", StringComparison.Ordinal));
         Assert.Equal(Now, await CheckpointOfAsync(shop));
         Assert.Equal(SwitchedOn, await CheckpointOfAsync(other));
         Assert.False(await HasInvoicesAsync(other));
-        AssertEveryReadFilteredTo(
+        TenantReads.AssertEveryReadFilteredTo(
+            fixture,
             shop,
             spy.Sent,
-            ["InvoicingSettings", "Invoices", "MarketplaceConnections"],
-            Accounts
+            ["InvoicingSettings", "Invoices", "MarketplaceConnections", "AspNetUsers"]
         );
 
         spy.Clear();
         await job.RunShopAsync(other, CancellationToken.None);
 
         Assert.Equal(Now, await CheckpointOfAsync(other));
-        AssertEveryReadFilteredTo(other, spy.Sent, ["InvoicingSettings", "Invoices", "MarketplaceConnections"]);
+        TenantReads.AssertEveryReadFilteredTo(
+            fixture,
+            other,
+            spy.Sent,
+            ["InvoicingSettings", "Invoices", "MarketplaceConnections"]
+        );
     }
-
-    /// <summary>
-    /// Every shop's table a statement reads or changes by a query is narrowed by the tenant filter, and every shop the
-    /// statements name is <paramref name="shop"/>: no ignore lifted the filter, nothing reached another shop's rows.
-    /// <paramref name="read"/> are tables the turn must have read, so a turn that read nothing never passes.
-    /// </summary>
-    /// <remarks>
-    /// What it cannot see: the <c>TenantId</c> an INSERT writes (its column list never reads <c>[TenantId] = @…</c>),
-    /// and raw SQL that names no table the EF way, such as <c>TrackedOrderNumbering</c>'s MERGE. Those are proven
-    /// apart: every row a turn adds is read back in the shop's own scope, and the shop's first order is number 1.
-    /// </remarks>
-    /// <param name="exempt">
-    /// A shop's table read past the filter on purpose for now, left out of the filter check — the shop it names is
-    /// still checked.
-    /// </param>
-    private void AssertEveryReadFilteredTo(
-        int shop,
-        IReadOnlyList<SentStatement> sent,
-        IReadOnlyCollection<string> read,
-        string? exempt = null
-    )
-    {
-        using var model = fixture.CreateContext(DataScope.Shop(shop));
-        var tenantTables = model
-            .Model.GetEntityTypes()
-            .Where(t =>
-                typeof(ITenantEntity).IsAssignableFrom(t.ClrType)
-                || typeof(IMayBelongToTenant).IsAssignableFrom(t.ClrType)
-            )
-            .Select(t => t.GetTableName())
-            .ToHashSet();
-
-        var queried = new HashSet<string>();
-        foreach (var statement in sent)
-        {
-            foreach (Match source in QueriedTable.Matches(statement.Sql))
-            {
-                var table = source.Groups["table"].Value;
-                if (!tenantTables.Contains(table) || table == exempt)
-                    continue;
-
-                queried.Add(table);
-                var alias = Regex.Escape(source.Groups["alias"].Value);
-                Assert.True(
-                    Regex.IsMatch(statement.Sql, $@"\[{alias}\]\.\[TenantId\] = @{FilterParameter}\w+"),
-                    $"[{table}] read without the tenant filter:\n{statement.Sql}"
-                );
-            }
-
-            foreach (Match comparison in TenantComparison.Matches(statement.Sql))
-                Assert.Equal(shop, statement.Parameters[comparison.Groups["parameter"].Value]);
-        }
-
-        Assert.Superset(read.ToHashSet(), queried);
-    }
-
-    /// <summary><c>TenantId</c> is compared with the filter's value alone: no shop is written by hand.</summary>
-    private static void AssertNoShopWrittenByHand(IReadOnlyList<SentStatement> sent)
-    {
-        foreach (var statement in sent)
-        {
-            foreach (Match comparison in TenantComparison.Matches(statement.Sql))
-            {
-                var parameter = comparison.Groups["parameter"].Value;
-                Assert.True(
-                    parameter.StartsWith(FilterParameter, StringComparison.Ordinal),
-                    $"TenantId compared with @{parameter}, not the filter:\n{statement.Sql}"
-                );
-            }
-        }
-    }
-
-    /// <summary>How EF names the parameters of a global query filter.</summary>
-    private const string FilterParameter = "ef_filter__";
-
-    /// <summary>The shops' accounts: read past the filter by the owner's notice until Task 6 (ruling R21).</summary>
-    private const string Accounts = "AspNetUsers";
 
     /// <summary>The ikas app of the shop whose turns issue: only its store has paid orders to answer with.</summary>
     private const string IssuingClient = "issuing";
-
-    /// <summary>A table a statement reads: <c>FROM [Invoices] AS [i]</c>, or the same after a <c>JOIN</c>.</summary>
-    private static readonly Regex QueriedTable = new(@"(?:FROM|JOIN) \[(?<table>\w+)\] AS \[(?<alias>\w+)\]");
-
-    private static readonly Regex TenantComparison = new(@"\[TenantId\] = @(?<parameter>\w+)");
 
     /// <summary>
     /// The work as the app wires it (<see cref="DependencyInjection.AddApplication"/>), on the fixture's database, with

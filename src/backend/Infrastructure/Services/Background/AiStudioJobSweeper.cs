@@ -28,10 +28,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// Singleton <see cref="BackgroundService"/> on a short tick, plus one sweep at startup — the jobs this
 /// exists for are stranded by a process that died, so the interesting backlog is always waiting at boot. Each
 /// sweep takes a scoped <see cref="IApplicationDbContext"/> from a platform child scope
-/// (<see cref="IDataScopeRunner"/>; DbContext is Scoped and cannot be injected into a singleton) and bypasses the
-/// tenant filter — there is no current user on a
-/// background thread, so otherwise no row would ever be returned. Failures are caught and logged per sweep so a
-/// transient DB hiccup never tears down the host.
+/// (<see cref="IDataScopeRunner"/>; DbContext is Scoped and cannot be injected into a singleton) and reads every
+/// shop's jobs by saying so (<c>AcrossShops()</c>). Failures are caught and logged per sweep so a transient DB hiccup
+/// never tears down the host.
 /// </remarks>
 public sealed partial class AiStudioJobSweeper(
     IDataScopeRunner scopes,
@@ -95,8 +94,8 @@ public sealed partial class AiStudioJobSweeper(
         // The age each of those is judged against comes from AiStudioJob.PastBudget, which charges a job
         // waiting for delivery a much shorter budget than one already rendering.
         var strandedIds = await dbContext
-            .AiStudioJobs.AsNoTracking()
-            .IgnoreQueryFilters()
+            .AiStudioJobs.AcrossShops()
+            .AsNoTracking()
             // ONLY the two pre-queue states. A job that reached Validating or beyond was demonstrably
             // delivered, so its recovery belongs to Hangfire's invisibility timeout, not to an age-based
             // sweep — and re-delivering it would ask the runner to judge a job another worker may be

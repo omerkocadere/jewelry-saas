@@ -12,24 +12,10 @@ internal static class TranslationFiles
 {
     internal static readonly string[] Languages = ["tr", "en", "de"];
 
-    /// <summary>Walks up from the test assembly to the repo root — the one directory holding
-    /// <c>src/backend/Api</c> — so the path survives whatever bin/Debug/net10.0 depth the runner uses.</summary>
-    private static string RepoRoot
-    {
-        get
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "backend", "Api")))
-                dir = dir.Parent;
-
-            return dir?.FullName ?? throw new DirectoryNotFoundException("Could not locate the repository root.");
-        }
-    }
-
     internal static Dictionary<string, string> Load(string language)
     {
         var path = Path.Combine(
-            RepoRoot,
+            RepositoryRoot.Path,
             "src",
             "backend",
             "Api",
@@ -90,7 +76,11 @@ internal static class TranslationFiles
             return Array.CreateInstance(type.GetElementType()!, 0);
 
         // IEnumerable<T>, IReadOnlyList<T>, ICollection<T> … — an empty T[] satisfies them all.
-        if (type.IsGenericType && Array.CreateInstance(type.GetGenericArguments()[0], 0) is var empty && type.IsInstanceOfType(empty))
+        if (
+            type.IsGenericType
+            && Array.CreateInstance(type.GetGenericArguments()[0], 0) is var empty
+            && type.IsInstanceOfType(empty)
+        )
             return empty;
 
         return null;

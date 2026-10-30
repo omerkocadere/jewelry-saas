@@ -46,7 +46,7 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
             return Result.Failure(StoreErrors.NotFound(request.Id));
 
         var hasProducts = await context
-            .Products.IgnoreQueryFilters()
+            .Products.WithDeleted()
             .AnyAsync(p => p.StoreId == request.Id, cancellationToken);
 
         if (hasProducts)
@@ -55,7 +55,12 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         var drawers = await context.Vaults.Drawers().Where(v => v.StoreId == request.Id).ToListAsync(cancellationToken);
         var drawerIds = drawers.Select(v => v.Id).ToList();
 
-        if (await context.VaultBalances.AnyAsync(b => drawerIds.Contains(b.VaultId) && b.Quantity != 0, cancellationToken))
+        if (
+            await context.VaultBalances.AnyAsync(
+                b => drawerIds.Contains(b.VaultId) && b.Quantity != 0,
+                cancellationToken
+            )
+        )
             return Result.Failure(StoreErrors.VaultsNotEmpty);
 
         var hasPendingTransfer = await context.VaultTransfers.AnyAsync(

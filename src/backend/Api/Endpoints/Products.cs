@@ -30,8 +30,8 @@ public class Products : IEndpointGroup
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Anonymous ────────────────────────────────────────────────────────────
-        // Both endpoints below are cross-tenant: the ShortCode decodes to (tenantId, productId) and the
-        // tenant query filter is bypassed, so an unguessable code is the only credential. Each carries
+        // Both endpoints below are cross-tenant: the ShortCode decodes to (tenantId, productId) and the piece
+        // is read in that shop's scope, so an unguessable code is the only credential. Each carries
         // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog; the scan's
         // policy counts a signed-in seller reading the shop's own pieces (the till) per user on a budget of its own, and
         // keeps the per-IP one for an anonymous caller and for any request that asks for another tenant's catalogue.

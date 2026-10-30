@@ -65,7 +65,7 @@ public sealed class OrderClosureCheck(
 
         // Whatever became of the look: a warning already due — a closure recorded while its invoice was pending, the
         // invoice delivered since — needs nothing from ikas, and waits for ikas to answer no longer.
-        await WarnAsync(tenantId, settings.Mode, cancellationToken);
+        await WarnAsync(settings.Mode, cancellationToken);
 
         if (look.IsFailure)
             return look.Error;
@@ -162,7 +162,7 @@ public sealed class OrderClosureCheck(
     /// Tells the owner of every closure of the shop's not told yet whose invoice stands — this look's, and one recorded
     /// earlier while its invoice was still pending that has since been delivered.
     /// </summary>
-    private async Task WarnAsync(int tenantId, InvoicingMode mode, CancellationToken cancellationToken)
+    private async Task WarnAsync(InvoicingMode mode, CancellationToken cancellationToken)
     {
         // One row for each order, chosen among all the shop's before narrowing: an order invoiced in test and later for
         // real tells of its real invoice alone, even once that one was told. Then those still in the closure tab and not
@@ -180,7 +180,7 @@ public sealed class OrderClosureCheck(
             // A shop with no owner account writes no notification and saves nothing; the mark goes with the turn's next
             // save, or is set again by the next turn — told to no one either way.
             invoice.MarkClosureNotified(timeProvider.GetUtcNow());
-            await notifier.OrderClosedAsync(tenantId, invoice, cancellationToken);
+            await notifier.OrderClosedAsync(invoice, cancellationToken);
         }
     }
 

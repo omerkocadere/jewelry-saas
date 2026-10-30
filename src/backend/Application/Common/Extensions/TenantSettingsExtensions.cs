@@ -33,16 +33,13 @@ public static class TenantSettingsExtensions
     }
 
     /// <summary>
-    /// Whether the software enforces MASAK for <paramref name="tenantId"/> (<see cref="TenantSettings.ComplianceEnabled"/>):
-    /// on unless the platform turned it off, a shop with no settings row included. The shop is named, not read from the
-    /// session — the daily rescan has none — so the tenant filter is lifted.
+    /// Whether the software enforces MASAK for the shop the context reads
+    /// (<see cref="TenantSettings.ComplianceEnabled"/>): on unless the platform turned it off, a shop with no settings
+    /// row included. That shop is the caller's scope — its own request, or the scope the daily rescan opens for each
+    /// card's shop.
     /// </summary>
     public static async Task<bool> IsComplianceEnabledAsync(
         this IApplicationDbContext context,
-        int tenantId,
         CancellationToken cancellationToken
-    ) =>
-        !await context
-            .TenantSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AnyAsync(s => s.TenantId == tenantId && !s.ComplianceEnabled, cancellationToken);
+    ) => !await context.TenantSettings.AnyAsync(s => !s.ComplianceEnabled, cancellationToken);
 }

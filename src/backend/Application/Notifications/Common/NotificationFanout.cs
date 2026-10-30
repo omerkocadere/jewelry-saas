@@ -9,18 +9,15 @@ namespace KuyumSmart.Application.Notifications.Common;
 public static class NotificationFanout
 {
     /// <summary>A row for each recipient, the payload written once for all of them.</summary>
+    /// <remarks>The shop is the caller's scope: the save stamps each row with it.</remarks>
     /// <param name="payload">
     /// What the bell draws for it — the shape <paramref name="type"/> carries (<see cref="NotificationPayloads.ShapeOf"/>).
-    /// </param>
-    /// <param name="tenantId">
-    /// The shop, where no session stamps it — the automatic invoicing run. Left out, the tenant interceptor fills it.
     /// </param>
     public static List<Notification> Rows(
         IEnumerable<int> recipientIds,
         NotificationType type,
         int referenceId,
-        NotificationPayload payload,
-        int? tenantId = null
+        NotificationPayload payload
     )
     {
         var stored = NotificationPayloads.Write(type, payload);
@@ -28,7 +25,6 @@ public static class NotificationFanout
         [
             .. recipientIds.Select(userId => new Notification
             {
-                TenantId = tenantId ?? 0,
                 RecipientUserId = userId,
                 Type = type,
                 ReferenceId = referenceId,

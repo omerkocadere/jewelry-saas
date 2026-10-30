@@ -11,6 +11,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// shop owes or who owes the shop, put on the list while away. 6415 md. 12/3 gives 30 days from the Gazette to report
 /// that claim or debt, and the list changes once or twice a month, so a day is ample.</para>
 /// <para>One run at a time; a failed run waits for the next day rather than retrying (the next sale asks MASAK anyway).</para>
+/// <para><b>Whose rows.</b> The list is the platform's, so the run opens the platform scope; the rescan lists the open
+/// accounts across every shop and screens each card in its own shop's scope
+/// (<see cref="OpenRelationshipRescan"/>).</para>
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
 [DisableConcurrentExecution(timeoutInSeconds: 10 * 60)]

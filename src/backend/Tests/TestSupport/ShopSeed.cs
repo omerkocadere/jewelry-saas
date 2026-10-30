@@ -41,16 +41,24 @@ internal static class ShopSeed
     }
 
     /// <summary>
-    /// Takes away what <see cref="ProductsAsync"/> put on these shops' shelves, the binned pieces too, and their stores.
+    /// Takes away what <see cref="ProductsAsync"/> put on these shops' shelves, the binned pieces too, their photos, and
+    /// their stores with any stock count opened in them.
     /// </summary>
     /// <remarks>
-    /// The container is shared, and the vault tests start by deleting every store: a piece left standing in one stops
-    /// them at its foreign key.
+    /// The container is shared, and the vault tests start by deleting every store: a piece or a count left standing in
+    /// one stops them at its foreign key.
     /// </remarks>
     public static async Task ClearShelvesAsync(SqlServerFixture fixture, params int[] tenantIds)
     {
         await using var db = fixture.CreateContext();
+        await db
+            .ProductImages.IgnoreQueryFilters()
+            .Where(i =>
+                db.Products.IgnoreQueryFilters().Any(p => p.Id == i.ProductId && tenantIds.Contains(p.TenantId))
+            )
+            .ExecuteDeleteAsync();
         await db.Products.IgnoreQueryFilters().Where(p => tenantIds.Contains(p.TenantId)).ExecuteDeleteAsync();
+        await db.InventoryStocks.IgnoreQueryFilters().Where(s => tenantIds.Contains(s.TenantId)).ExecuteDeleteAsync();
         await db.Stores.IgnoreQueryFilters().Where(s => tenantIds.Contains(s.TenantId)).ExecuteDeleteAsync();
     }
 

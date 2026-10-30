@@ -76,7 +76,14 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop.Admin))
         {
             var result = await new UpdatePriceScreenCommandHandler(db).Handle(
-                new UpdatePriceScreenCommand(id, "Kasa arkası", shop.StoreId, PriceScreenTheme.Light, "  Açığız  ", ["GOLD:22", "GOLD:22", "GOLD:24"]),
+                new UpdatePriceScreenCommand(
+                    id,
+                    "Kasa arkası",
+                    shop.StoreId,
+                    PriceScreenTheme.Light,
+                    "  Açığız  ",
+                    ["GOLD:22", "GOLD:22", "GOLD:24"]
+                ),
                 CancellationToken.None
             );
             Assert.True(result.IsSuccess);
@@ -84,7 +91,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(shop.Admin);
         var screen = await read.PriceScreens.SingleAsync(s => s.Id == id);
-        Assert.Equal(("Kasa arkası", PriceScreenTheme.Light, "Açığız"), (screen.Name, screen.Theme, screen.Announcement));
+        Assert.Equal(
+            ("Kasa arkası", PriceScreenTheme.Light, "Açığız"),
+            (screen.Name, screen.Theme, screen.Announcement)
+        );
         Assert.Equal(["GOLD:22", "GOLD:24"], screen.VisibleAssets);
     }
 
@@ -116,7 +126,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
             new UpdatePriceScreenCommand(id, "x", shop.TheirStoreId, PriceScreenTheme.Dark, null, []),
             CancellationToken.None
         );
-        var remove = await new DeletePriceScreenCommandHandler(db).Handle(new DeletePriceScreenCommand(id), CancellationToken.None);
+        var remove = await new DeletePriceScreenCommandHandler(db).Handle(
+            new DeletePriceScreenCommand(id),
+            CancellationToken.None
+        );
 
         Assert.Equal("PriceScreen.Get.NotFound", edit.Error.Code);
         Assert.Equal("PriceScreen.Get.NotFound", remove.Error.Code);
@@ -129,7 +142,14 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var id = await PairedScreenAsync(shop);
 
         await using (var db = fixture.CreateContext(shop.Admin))
-            Assert.True((await new DeletePriceScreenCommandHandler(db).Handle(new DeletePriceScreenCommand(id), CancellationToken.None)).IsSuccess);
+            Assert.True(
+                (
+                    await new DeletePriceScreenCommandHandler(db).Handle(
+                        new DeletePriceScreenCommand(id),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
 
         await using var read = fixture.CreateContext(shop.Admin);
         Assert.False(await read.PriceScreens.AnyAsync(s => s.Id == id));
@@ -143,7 +163,14 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var id = await PairedScreenAsync(shop);
 
         await using (var db = fixture.CreateContext(shop.Admin))
-            Assert.True((await new DeleteStoreCommandHandler(db, shop.Admin).Handle(new DeleteStoreCommand(shop.StoreId), CancellationToken.None)).IsSuccess);
+            Assert.True(
+                (
+                    await new DeleteStoreCommandHandler(db, shop.Admin).Handle(
+                        new DeleteStoreCommand(shop.StoreId),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
 
         await using var read = fixture.CreateContext();
         Assert.False(await read.PriceScreens.IgnoreQueryFilters().AnyAsync(s => s.Id == id));
@@ -151,7 +178,8 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A deleted shop reaches its stores only through the soft-delete cascade — no store's own delete runs —
-    /// so the cascade is where their screens go too, or every TV of a deleted shop stays a row forever.
+    /// so the cascade is where their screens go too, or every TV of a deleted shop stays a row forever. The
+    /// platform deletes a shop, so the platform's scope runs the cascade.
     /// </summary>
     [RequiresDockerFact]
     public async Task DeletingAShop_TakesItsScreensDown()
@@ -159,7 +187,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var shop = await SeedAsync();
         var id = await PairedScreenAsync(shop);
 
-        await using (var db = fixture.CreateContext())
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
         {
             db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == shop.Us));
             await db.SaveChangesAsync();
@@ -184,7 +212,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         Assert.DoesNotContain(list.Assets, asset => asset.AssetKey == "CASH:TRY");
 
         // Has heads the checklist as it heads a board.
-        Assert.Equal((PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold), (list.Assets[0].AssetKey, list.Assets[0].Kind));
+        Assert.Equal(
+            (PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold),
+            (list.Assets[0].AssetKey, list.Assets[0].Kind)
+        );
     }
 
     /// <summary>
@@ -247,11 +278,18 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext(shop.Admin))
         {
-            await db.PriceScreens.Where(s => s.Id == on).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-1.5)));
-            await db.PriceScreens.Where(s => s.Id == justOff).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-2.5)));
+            await db
+                .PriceScreens.Where(s => s.Id == on)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-1.5)));
+            await db
+                .PriceScreens.Where(s => s.Id == justOff)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-2.5)));
         }
 
-        var online = (await ListAsync(shop, new ManualTimeProvider(now))).Screens.ToDictionary(s => s.Id, s => s.IsOnline);
+        var online = (await ListAsync(shop, new ManualTimeProvider(now))).Screens.ToDictionary(
+            s => s.Id,
+            s => s.IsOnline
+        );
 
         Assert.True(online[on]);
         Assert.False(online[justOff]);
@@ -261,7 +299,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [Fact]
     public async Task AnEdit_ThatNamesSomethingNoBoardQuotes_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
+        var validator = new UpdatePriceScreenCommandValidator(
+            new FakeLocalizer(),
+            new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty))
+        );
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["GOLD:24", "BAR:18", "COIN:999"])
@@ -283,7 +324,14 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         );
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [PriceScreenLines.PureGoldKey, "GOLD:24"])
+            new UpdatePriceScreenCommand(
+                1,
+                "Vitrin",
+                1,
+                PriceScreenTheme.Dark,
+                null,
+                [PriceScreenLines.PureGoldKey, "GOLD:24"]
+            )
         );
 
         result.ShouldNotHaveAnyValidationErrors();
@@ -292,7 +340,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [Fact]
     public async Task AnAnnouncementLongerThanAScreenCanRun_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
+        var validator = new UpdatePriceScreenCommandValidator(
+            new FakeLocalizer(),
+            new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty))
+        );
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, new string('a', 281), ["GOLD:24"])

@@ -19,6 +19,8 @@ namespace KuyumSmart.Infrastructure.Services.Telemetry;
 /// All status-derived counts use the domain method
 /// <see cref="Subscription.GetStatusSnapshot(int, DateOnly)"/> so the metric stays consistent
 /// with the dashboard and middleware computations.
+/// <para>Counts across every shop: the refresh runs in the platform scope and says so with <c>AcrossShops()</c>, which
+/// lifts the tenant filter for the included periods and payments too.</para>
 /// </remarks>
 public sealed class BusinessMetricsService : BackgroundService
 {
@@ -114,7 +116,7 @@ public sealed class BusinessMetricsService : BackgroundService
         }
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -134,7 +136,8 @@ public sealed class BusinessMetricsService : BackgroundService
         var tenantCount = await dbContext.Tenants.AsNoTracking().CountAsync(cancellationToken);
 
         var activeProductCount = await dbContext
-            .Products.AsNoTracking()
+            .Products.AcrossShops()
+            .AsNoTracking()
             .Where(p => p.State == ProductState.Active)
             .CountAsync(cancellationToken);
 
@@ -142,7 +145,8 @@ public sealed class BusinessMetricsService : BackgroundService
 
         // Cartesian explosion guard: AsSplitQuery (see plan §Future Plans #1).
         var subscriptions = await dbContext
-            .Subscriptions.AsNoTracking()
+            .Subscriptions.AcrossShops()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(s => s.Periods)
                 .ThenInclude(p => p.Payments)

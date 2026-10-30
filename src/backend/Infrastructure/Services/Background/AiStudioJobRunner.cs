@@ -1,5 +1,6 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Infrastructure.Data;
@@ -15,9 +16,10 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </summary>
 /// <remarks>
 /// Resolved by <see cref="AiStudioRenderJob"/> from a DI scope of the render's own, so the injected
-/// <see cref="ApplicationDbContext"/> and providers are scoped to this execution and carry its data scope. Never
-/// retried: credit charging is forward-only; an interrupted job is detected via the re-entrancy guard and failed
-/// cleanly with a refund so the tenant can re-create it.
+/// <see cref="ApplicationDbContext"/> and providers are scoped to this execution and carry its data scope: the shop
+/// whose job it is. Every read below goes through the tenant filter set to that shop. Never retried: credit charging
+/// is forward-only; an interrupted job is detected via the re-entrancy guard and failed cleanly with a refund so the
+/// tenant can re-create it.
 /// </remarks>
 public sealed partial class AiStudioJobRunner(
     ApplicationDbContext dbContext,
@@ -26,7 +28,7 @@ public sealed partial class AiStudioJobRunner(
     ICreativeSetPlanner planner,
     IAiStudioAssetService assets,
     IAiStudioCreditService credits,
-    IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     AiStudioAssetEventNotifier eventNotifier,
     IOptionsMonitor<AiStudioOptions> aiStudioOptions,
@@ -49,10 +51,8 @@ public sealed partial class AiStudioJobRunner(
     /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
     public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
     {
-        // Reload fresh (bypass the tenant filter — no current user on the background thread).
-        var job = await dbContext
-            .AiStudioJobs.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
+        // Reload fresh, in the job's own shop.
+        var job = await dbContext.AiStudioJobs.FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
 
         if (job is null)
         {
@@ -97,7 +97,7 @@ public sealed partial class AiStudioJobRunner(
                     : (AiStudioErrors.RenderNeverStarted, "never-started");
 
             LogJobNeverStarted(job.Id, job.TenantId, job.Status.ToString(), (now - job.Created).TotalMinutes);
-            await FailJobAsync(jobId, stranded, AiStudioRenderException.Describe(stranded, strandedStep));
+            await FailJobAsync(job, stranded, AiStudioRenderException.Describe(stranded, strandedStep));
             return;
         }
 
@@ -117,7 +117,7 @@ public sealed partial class AiStudioJobRunner(
                     : (AiStudioErrors.RenderInterrupted, "interrupted");
 
             LogJobInterrupted(job.Id, job.TenantId, job.Status.ToString());
-            await FailJobAsync(jobId, error, AiStudioRenderException.Describe(error, step));
+            await FailJobAsync(job, error, AiStudioRenderException.Describe(error, step));
             return;
         }
 
@@ -163,7 +163,7 @@ public sealed partial class AiStudioJobRunner(
             // code would drop the frontend back to showing developer text, which is the whole defect being fixed.
             var error = ex is AiStudioRenderException failure ? failure.Error : AiStudioErrors.RenderUnexpected;
             LogJobFailed(ex, job.Id, job.TenantId, ex.Message);
-            await FailJobAsync(jobId, error, ex.Message);
+            await FailJobAsync(job, error, ex.Message);
         }
     }
 
@@ -490,9 +490,9 @@ public sealed partial class AiStudioJobRunner(
 
     /// <summary>
     /// Recipe-reuse ("generate in the style of this image"): when the job reproduces a previous render, load
-    /// that asset's recipe so the composer pins its direction, plan and look onto the new product. Bypasses the tenant
-    /// filter (no tenant context on the background thread) but re-scopes by <c>TenantId</c> as defence-in-depth,
-    /// so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe. Missing/garbage
+    /// that asset's recipe so the composer pins its direction, plan and look onto the new product. Read in the job's
+    /// shop, so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe; a source the shop
+    /// deleted after asking still lends its look (<c>WithDeleted</c>) — the job was paid for with it. Missing/garbage
     /// recipe degrades gracefully to a normal, freshly-sampled render.
     /// <para>Also serves the curated gallery ("generate one like this"), which reads the platform-owned
     /// inspiration row instead — no tenant re-scoping there, because the gallery is shared by design, and
@@ -504,12 +504,12 @@ public sealed partial class AiStudioJobRunner(
     {
         if (job.SourceInspirationId is int inspirationId)
         {
-            // IgnoreQueryFilters here lifts SOFT DELETE, deliberately — the inspiration is platform-owned, so
-            // there is no tenant filter to lift. The job was created while the inspiration was live; if a curator
-            // de-lists or deletes it mid-render, the tenant has already paid for that look and must still get it.
-            // Falling back to a generic render on a paid job is the quality miss the north-star rules out.
+            // Soft delete is lifted deliberately — the inspiration is platform-owned, so there is no tenant filter on
+            // it. The job was created while the inspiration was live; if a curator de-lists or deletes it mid-render,
+            // the tenant has already paid for that look and must still get it. Falling back to a generic render on a
+            // paid job is the quality miss the north-star rules out.
             var inspiration = await dbContext
-                .AiStudioInspirations.IgnoreQueryFilters()
+                .AiStudioInspirations.WithDeleted()
                 .AsNoTracking()
                 .Where(i => i.Id == inspirationId)
                 .Select(i => new { i.RecipeJson, i.AssetKey })
@@ -525,14 +525,14 @@ public sealed partial class AiStudioJobRunner(
             return null;
 
         var source = await dbContext
-            .AiStudioAssets.IgnoreQueryFilters()
+            .AiStudioAssets.WithDeleted()
             .AsNoTracking()
-            .Where(a => a.Id == sourceAssetId && a.TenantId == job.TenantId)
+            .Where(a => a.Id == sourceAssetId)
             .Select(a => new { a.RecipeJson, a.AssetKey })
             .SingleOrDefaultAsync(cancellationToken);
 
         var recipe = RenderRecipe.FromJson(source?.RecipeJson);
-        // Reproduce was explicitly requested but the recipe is gone or unreadable (asset deleted between create
+        // Reproduce was explicitly requested but the recipe is gone or unreadable (asset purged between create
         // and render, or garbage RecipeJson). Degrade to a fresh sample so the render still succeeds, but log it
         // — the tenant paid expecting the source's look, so a silent generic render is a quality miss (north-star).
         if (recipe is null)
@@ -550,8 +550,9 @@ public sealed partial class AiStudioJobRunner(
     private sealed record ReproduceSource(RenderRecipe Recipe, string? ReferenceAssetKey);
 
     /// <summary>The source asset's audit fields a derived pipeline (edit, upscale) passes through onto its
-    /// result: recipe, creative direction key. Same tenant re-scoping as <see cref="LoadReproduceSourceAsync"/>.
-    /// Throws when the asset vanished between create and render — no credits charged yet, so nothing to refund.</summary>
+    /// result: recipe, creative direction key. Read like <see cref="LoadReproduceSourceAsync"/>'s, a source the shop
+    /// deleted since included. Throws when the asset is gone altogether — no credits charged yet, so nothing to
+    /// refund.</summary>
     private async Task<SourceAssetAudit> LoadSourceAssetAsync(
         AiStudioJob job,
         string step,
@@ -559,9 +560,9 @@ public sealed partial class AiStudioJobRunner(
     )
     {
         var source = await dbContext
-            .AiStudioAssets.IgnoreQueryFilters()
+            .AiStudioAssets.WithDeleted()
             .AsNoTracking()
-            .Where(a => a.Id == job.SourceAssetId && a.TenantId == job.TenantId)
+            .Where(a => a.Id == job.SourceAssetId)
             .Select(a => new SourceAssetAudit(a.RecipeJson, a.CreativeDirectionKey))
             .SingleOrDefaultAsync(cancellationToken);
         if (source is null)
@@ -737,8 +738,9 @@ public sealed partial class AiStudioJobRunner(
     // ============================================================
 
     /// <summary>
-    /// Marks the job failed and refunds any credits already charged. Uses a fresh scope/DbContext so a
-    /// half-applied tracked state from the failed render attempt can't corrupt the failure write.
+    /// Marks the job failed and refunds any credits already charged. Uses a fresh scope/DbContext — in the job's
+    /// shop, like the render — so a half-applied tracked state from the failed render attempt can't corrupt the
+    /// failure write.
     /// </summary>
     /// <remarks>
     /// Runs entirely on <see cref="CancellationToken.None"/>, NOT the render token: this is compensation that
@@ -747,61 +749,64 @@ public sealed partial class AiStudioJobRunner(
     /// the job stuck non-terminal — the case the re-entrancy guard would then keep re-failing on every
     /// shutdown-coincident pickup.
     /// </remarks>
-    private async Task FailJobAsync(int jobId, Error error, string reason)
+    private async Task FailJobAsync(AiStudioJob job, Error error, string reason)
     {
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var freshDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var freshCredits = scope.ServiceProvider.GetRequiredService<IAiStudioCreditService>();
-
-            var fresh = await freshDb
-                .AiStudioJobs.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(j => j.Id == jobId, CancellationToken.None);
-
-            if (fresh is null || fresh.Status is AiStudioJobStatus.Completed or AiStudioJobStatus.Failed)
-                return;
-
-            // Refund from the ledger, not fresh.CreditsCharged: the charge may have been consumed and committed
-            // while the job's CreditsCharged write never landed (separate SaveChanges). RefundConsumedAsync nets
-            // consumption against any prior refund for this job — authoritative and idempotent.
-            var refund = await freshCredits.RefundConsumedAsync(
-                fresh.TenantId,
-                ConsumeRef(fresh.Id),
-                RefundRef(fresh.Id),
-                cancellationToken: CancellationToken.None
-            );
-            if (refund.IsFailure)
-                LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
-
-            // A failed job is not a free job: the vendor may have billed for variations that succeeded before a
-            // later step failed, or for a request that completed with no image. The tenant is refunded above;
-            // what WE spent still happened and is recorded, or the cost side quietly under-reports every
-            // partial failure.
-            fresh.VendorCredits = provider.VendorCreditsUsed;
-
-            // Truncate to the column limit (1024) so an oversized exception message can't break the save. The
-            // CODE is never truncated — it is a fixed-length constant and the key the jeweler's message resolves
-            // from, so a clipped one would silently degrade every reader to the generic fallback text.
-            var failResult = fresh.Fail(error.Code, reason.Truncate(1024), timeProvider.GetUtcNow());
-            if (failResult.IsSuccess)
-                await freshDb.SaveChangesAsync(CancellationToken.None);
-            else
-                // The guard above guarantees a non-terminal status, so Fail() should always succeed here. If the
-                // state machine ever changes and it doesn't: credits are already refunded, so silently skipping
-                // the save would strand the job as a non-terminal zombie that never reaches the tenant.
-                LogFailTransitionRejected(fresh.Id, fresh.Status.ToString());
-
-            // Best-effort: remove any objects the failed attempt wrote (source + partial variation uploads).
-            // Their DB rows were never committed, so nothing else will ever reference or clean them.
-            // DeleteJobAssetsAsync swallows its own storage faults, so a cleanup-only failure never reaches the
-            // outer catch — it would otherwise falsely log as the refund/DB write having broken.
-            await assets.DeleteJobAssetsAsync(fresh.TenantId, fresh.Id, fresh.VariationCount, CancellationToken.None);
+            await scopes.InShopAsync(job.TenantId, services => FailFreshAsync(services, job.Id, error, reason));
         }
         catch (Exception ex)
         {
-            LogFailHandlingFailed(ex, jobId);
+            LogFailHandlingFailed(ex, job.Id);
         }
+    }
+
+    /// <summary><see cref="FailJobAsync"/>'s work, on the fresh scope's own context and wallet.</summary>
+    private async Task FailFreshAsync(IServiceProvider services, int jobId, Error error, string reason)
+    {
+        var freshDb = services.GetRequiredService<ApplicationDbContext>();
+        var freshCredits = services.GetRequiredService<IAiStudioCreditService>();
+
+        var fresh = await freshDb.AiStudioJobs.FirstOrDefaultAsync(j => j.Id == jobId, CancellationToken.None);
+
+        if (fresh is null || fresh.Status is AiStudioJobStatus.Completed or AiStudioJobStatus.Failed)
+            return;
+
+        // Refund from the ledger, not fresh.CreditsCharged: the charge may have been consumed and committed
+        // while the job's CreditsCharged write never landed (separate SaveChanges). RefundConsumedAsync nets
+        // consumption against any prior refund for this job — authoritative and idempotent.
+        var refund = await freshCredits.RefundConsumedAsync(
+            fresh.TenantId,
+            ConsumeRef(fresh.Id),
+            RefundRef(fresh.Id),
+            cancellationToken: CancellationToken.None
+        );
+        if (refund.IsFailure)
+            LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
+
+        // A failed job is not a free job: the vendor may have billed for variations that succeeded before a
+        // later step failed, or for a request that completed with no image. The tenant is refunded above;
+        // what WE spent still happened and is recorded, or the cost side quietly under-reports every
+        // partial failure.
+        fresh.VendorCredits = provider.VendorCreditsUsed;
+
+        // Truncate to the column limit (1024) so an oversized exception message can't break the save. The
+        // CODE is never truncated — it is a fixed-length constant and the key the jeweler's message resolves
+        // from, so a clipped one would silently degrade every reader to the generic fallback text.
+        var failResult = fresh.Fail(error.Code, reason.Truncate(1024), timeProvider.GetUtcNow());
+        if (failResult.IsSuccess)
+            await freshDb.SaveChangesAsync(CancellationToken.None);
+        else
+            // The guard above guarantees a non-terminal status, so Fail() should always succeed here. If the
+            // state machine ever changes and it doesn't: credits are already refunded, so silently skipping
+            // the save would strand the job as a non-terminal zombie that never reaches the tenant.
+            LogFailTransitionRejected(fresh.Id, fresh.Status.ToString());
+
+        // Best-effort: remove any objects the failed attempt wrote (source + partial variation uploads).
+        // Their DB rows were never committed, so nothing else will ever reference or clean them.
+        // DeleteJobAssetsAsync swallows its own storage faults, so a cleanup-only failure never reaches the
+        // outer catch — it would otherwise falsely log as the refund/DB write having broken.
+        await assets.DeleteJobAssetsAsync(fresh.TenantId, fresh.Id, fresh.VariationCount, CancellationToken.None);
     }
 
     private static void EnsureSuccess(Result result, string? step = null)

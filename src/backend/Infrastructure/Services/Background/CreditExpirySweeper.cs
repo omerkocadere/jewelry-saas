@@ -12,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// so only one worker ever runs this — even with multiple app instances — avoiding duplicate ledger entries.
 /// </summary>
 /// <remarks>
-/// Bypasses the tenant filter since there's no logged-in user on a background worker. Safe to run twice:
+/// Runs in the platform scope and reads every shop's lots by saying so (<c>AcrossShops()</c>). Safe to run twice:
 /// already-expired lots are skipped, so a retry can't double-charge. <see cref="DisableConcurrentExecutionAttribute"/>
 /// stops the startup one-off run (see <see cref="RecurringJobsKeeper"/>) from overlapping the scheduled daily run —
 /// scheduled by this type, so Hangfire sees the attribute.
@@ -65,7 +65,7 @@ public sealed partial class CreditExpirySweeper(
         var now = timeProvider.GetUtcNow();
 
         var expiredLots = await dbContext
-            .CreditLots.IgnoreQueryFilters()
+            .CreditLots.AcrossShops()
             .Where(l => l.Status == CreditLotStatus.Active && l.ExpiresAt <= now)
             .ToListAsync(cancellationToken);
 

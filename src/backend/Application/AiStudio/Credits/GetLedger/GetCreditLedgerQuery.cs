@@ -6,8 +6,8 @@ namespace KuyumSmart.Application.AiStudio.Credits.GetLedger;
 /// <summary>
 /// Paged credit ledger (movement history) for a tenant. SuperAdmin may query any tenant via <c>TenantId</c>;
 /// a TenantAdmin always reads their own tenant (the requested id is ignored), matching the resolution used
-/// by <c>GetSubscriptionByTenant</c>. Uses an explicit TenantId predicate with query filters bypassed so it
-/// works uniformly for SuperAdmin (no ambient tenant) and tenant users.
+/// by <c>GetSubscriptionByTenant</c>. The platform reads the shop it names across shops (<c>AcrossShops()</c>);
+/// a TenantAdmin reads its own shop's ledger as its scope does.
 /// </summary>
 public sealed record GetCreditLedgerQuery
     : QueryParamsBase,
@@ -43,8 +43,10 @@ internal sealed class GetCreditLedgerQueryHandler(IApplicationDbContext dbContex
         else
             return Result.Failure<PaginatedList<CreditTransactionDto>>(CreditErrors.AccessDenied);
 
-        var query = dbContext
-            .CreditTransactions.IgnoreQueryFilters()
+        var movements = dbContext.DataScope.IsPlatform
+            ? dbContext.CreditTransactions.AcrossShops()
+            : dbContext.CreditTransactions;
+        var query = movements
             .Where(t => t.TenantId == tenantId)
             .WhereIf(request.Type, t => t.Type == request.Type!.Value);
 

@@ -5,6 +5,7 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>Our invoices for orders read from ikas — what the order list and the drawer show beside ikas's own.</summary>
+/// <remarks>Read in the shop's own scope: its ikas list and order drawer are its own requests.</remarks>
 public sealed class OrderInvoiceStates(IApplicationDbContext context)
 {
     /// <summary>
@@ -23,11 +24,8 @@ public sealed class OrderInvoiceStates(IApplicationDbContext context)
         var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
         var invoices = await context
-            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AsNoTracking()
-            .Where(i =>
-                i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && orderIds.Contains(i.ExternalOrderId!)
-            )
+            .Invoices.AsNoTracking()
+            .Where(i => i.Channel == MarketplaceChannel.Ikas && orderIds.Contains(i.ExternalOrderId!))
             .StandingIn(mode)
             .RealFirst()
             .ToListAsync(cancellationToken);
