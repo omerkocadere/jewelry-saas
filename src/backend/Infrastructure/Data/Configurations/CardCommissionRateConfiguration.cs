@@ -36,6 +36,8 @@ public sealed class CardCommissionRateConfiguration : IEntityTypeConfiguration<C
         // case where keeping a sheet for an id nobody holds would be wrong.
         builder.HasOne<Vault>().WithMany().HasForeignKey(r => r.VaultId).OnDelete(DeleteBehavior.Cascade);
 
-        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+        // NOTE: no standalone TenantId index. EntityIndexConventions skips it when a non-filtered
+        // composite already leads with TenantId, which the unique index above does — it serves a bare
+        // WHERE TenantId = @t as a left prefix, so a second index would be write cost for no read.
     }
 }

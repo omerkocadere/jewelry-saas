@@ -189,7 +189,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasIndex(p => new { p.TenantId, p.SoldByUserId });
 
-        // NOTE: TenantId standalone index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()
+        // NOTE: no standalone TenantId index. EntityIndexConventions skips it: the alternate key (TenantId, Id) and every
+        // (TenantId, X) index above lead with TenantId.
         // NOTE: State index removed - low cardinality (3 values), not useful for index scan
 
         // Configure Tenant relationship (denormalized for query performance)

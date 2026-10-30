@@ -20,6 +20,8 @@ public sealed class TenantGoldRateConfiguration : IEntityTypeConfiguration<Tenan
         // metal and what it counts the metal as.
         builder.Property(r => r.PureFineness).HasPrecision(6, 4);
 
-        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+        // NOTE: no standalone TenantId index. EntityIndexConventions skips it when a non-filtered
+        // composite already leads with TenantId, which the unique index above does — it serves a bare
+        // WHERE TenantId = @t as a left prefix, so a second index would be write cost for no read.
     }
 }
