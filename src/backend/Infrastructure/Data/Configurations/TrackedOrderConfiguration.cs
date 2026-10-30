@@ -90,7 +90,8 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         });
 
         // A customer's earlier orders and returns are read by this key, on every order opened and entered. It carries
-        // what the duplicate rule (OrderDuplicates.Pairs) reads of each order, so the pair join needs no key lookup.
+        // what the duplicate rule filters each order by (OrderDuplicates.CandidatesAsync), so the tenant's repeat
+        // customers are found in this index alone.
         builder
             .HasIndex(o => new { o.TenantId, o.CustomerKey })
             .IncludeProperties(o => new

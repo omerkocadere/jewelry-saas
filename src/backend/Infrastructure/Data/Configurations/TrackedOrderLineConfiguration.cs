@@ -22,9 +22,10 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
 
-        // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule matches
-        // them by (OrderDuplicates.Pairs): every join to the pieces names the tenant as well as the order, so an index
-        // on the order alone is never the one read, and without the name the rule looked up every piece's row for it.
+        // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule
+        // matches them by (OrderDuplicates.CandidatesAsync): every join to the pieces names the tenant as well as the
+        // order, so an index on the order alone is never the one read, and without the name the rule would look up
+        // every piece's row.
         builder.HasIndex(l => new { l.TenantId, l.TrackedOrderId }).IncludeProperties(l => l.ProductName);
 
         // A choice carries its piece's tenant, held to it by the pair as the piece is to its order.

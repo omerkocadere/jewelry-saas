@@ -312,9 +312,12 @@ They go through one service, `IIdentityDirectory`:
 
 ### 9.1 One engine, three readers
 
-`OrderDuplicates` keeps the rule. Its data is one query in the tenant's scope: the tenant's counting orders whose
-`CustomerKey` belongs to two or more counting orders, with each order's `Id`, `Number`, `Status`, `OrderedAt`,
-`CustomerKey` and its pieces' `ProductName`.
+`OrderDuplicates` keeps the rule. Its data is two statements in the tenant's scope: first the repeat customers' keys
+(each `CustomerKey` held by two or more counting orders), then, by those keys, their counting orders with each order's
+`Id`, `Number`, `Status`, `OrderedAt`, `CustomerKey` and its pieces' `ProductName`. Two, because a single statement's
+plan follows whichever tenant compiled it: with the keys in a subquery, a 9-order tenant's plan read a big tenant at
+3.6× (5,000 orders) and 4.5× (20,000) the reads of its own plan, where the two statements read 1.00× at 5,000, 20,000
+and 80,000 orders, the last past 2,100 keys on EF's JSON-parameter path (§9.3).
 
 A pure function computes the pairs: same customer, a shared product, another order, `OrderedAt` within ±window days,
 both ends inclusive. Readers:

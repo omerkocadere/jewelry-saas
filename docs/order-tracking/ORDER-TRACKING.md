@@ -316,19 +316,31 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   sort (PrimeNG 22 has no `removableSort`) — "Temizle" is the way back, and clears the filter too — and the phone has
   no sort, so this order is its only one.
 - **"Mükerrer olabilir" is computed when read, never stored** (`OrderDuplicates`): a flag would go stale with every
-  cancel, return, edit and dismissal of either side. One rule, written once and read three ways — the page's orders'
-  others in one query, the "Mükerrerler" filter (the Excel's too) and the customers page's marker and its own
-  "Mükerrerler" switch (`GetOrderCustomersQuery.DuplicatesOnly`, `?duplicates=1`). The last ones read
-  what the rule flags first, in one query (`OrderDuplicates.FlaggedIdsAsync`; the customers page the flagged orders'
-  owners, read once and used both to narrow before the page is cut and to mark its rows), and narrow or mark the
-  page by it: as an `EXISTS` inside the paged query SQL Server ran the self-join once
-  per row, 6–17 s on a thousand orders. The rule reads each order through `IX_TrackedOrders_TenantId_CustomerKey` and
-  each piece through `IX_TrackedOrderLines_TrackedOrderId`, which carry the columns it compares (`INCLUDE`), so neither
-  side goes back to the table (migration `OrderDuplicateIndexes`).
+  cancel, return, edit and dismissal of either side. The rule is C# (`DuplicatePairs`); its data is the tenant's
+  repeat customers' rows (`OrderDuplicates.CandidatesAsync`): the keys held by two or more counting orders, one
+  `GROUP BY … HAVING COUNT(*) > 1` over `IX_TrackedOrders_TenantId_CustomerKey`, then those customers' counting orders
+  with their pieces' product names, through the same index and `IX_TrackedOrderLines_TenantId_TrackedOrderId`. Most
+  customers order once, so a busy tenant's rule reads a few hundred rows. The keys go to SQL Server as one parameter
+  each, so the second statement's cached plan is shared only by tenants with about as many repeat customers; past
+  2,100 keys EF sends one JSON array, read by nested loops, about 16 page reads per repeat customer.
+  Written in SQL, the rule matched a tenant's orders against each other, and the plan a small tenant compiled ran that
+  match once per order of a big one: past 90 s on PROD (#261). Now a big tenant reads the same pages whichever tenant
+  compiled first; asked as one statement with the keys in a subquery, a 9-order tenant's plan still read a 5,000-order
+  tenant's repeat customers one seek at a time, 3.6× its own plan's reads (`DuplicatePlanStabilityTests`). It is read
+  three ways: the page's orders' others, for the page's customers only (`OfAsync`); the "Mükerrerler" filter, its
+  count and the Excel, which take the flagged ids first and narrow the paged query by them (`FlaggedIdsAsync`); and
+  the customers page's marker and its own "Mükerrerler" switch (`GetOrderCustomersQuery.DuplicatesOnly`,
+  `?duplicates=1`), which read the flagged orders' owners once, by their ids, both to narrow before the page is cut
+  and to mark its rows.
   Two orders count as possible duplicates when both are new sales (a resend or a repair is a deliberate copy), neither
   is cancelled or returned (a re-order after a return is no mistake) or dismissed, they share a `CustomerKey`, a piece
-  of each has the same product name (compared as stored: a piece's name is the catalogue's or ikas's, never typed),
-  and they were placed within the tenant's window of each other. Either channel, and shipped ones count — a duplicate
+  of each has the same product name, and they were placed within the tenant's window of each other. The two texts
+  compare as `Turkish_CI_AS` compared them when the rule was SQL: the key ordinally, since it is folded before it is
+  stored; a product's name under tr-TR, blind to case, width and kana (`İnci` is `inci`, `INCI` is not `ınci`, a mark
+  keeps its letter apart); trailing spaces on neither, as SQL Server's `=` pads, so a name clipped to its column after
+  a space still matches (`DuplicateRuleDifferentialTests` holds the rule to the old SQL). One difference is kept on
+  purpose: a soft hyphen or zero-width space does not split a name, though `Turkish_CI_AS` kept them apart.
+  Either channel, and shipped ones count — a duplicate
   can come after the first has left. The window is `OrderTrackingSettings.DuplicateWindowDays`, 1 to 60, 10 until the
   owner sets it (the "Hazır seçenekler" tab); it is measured between order moments (`OrderedAt` ± N × 24 h), not tenant
   calendar days, so two orders N days apart can fall out by hours. "Bu mükerrer değil" (`DuplicateDismissedAt`) takes

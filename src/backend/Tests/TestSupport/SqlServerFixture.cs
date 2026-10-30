@@ -81,7 +81,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null, params IInterceptor[] more)
     {
         var user = asUser ?? new FakeCurrentUser();
-        return Create(TestDataScope.Of(user), user, more);
+        return Create(ConnectionString, TestDataScope.Of(user), user, more);
     }
 
     /// <summary>A context in <paramref name="scope"/>, for a test about the scope itself.</summary>
@@ -89,9 +89,24 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// <param name="more">An interceptor of the app's the test is about.</param>
     /// <remarks>The session behind it, which only the soft-delete stamp reads, is the default one.</remarks>
     public ApplicationDbContext CreateContext(DataScope scope, params IInterceptor[] more) =>
-        Create(TestDataScope.Of(scope), new FakeCurrentUser(), more);
+        Create(ConnectionString, TestDataScope.Of(scope), new FakeCurrentUser(), more);
 
-    private ApplicationDbContext Create(IDataScope scope, ICurrentUser user, IInterceptor[] more)
+    /// <summary>
+    /// The same context on another database of the container — one a test made for itself
+    /// (<see cref="TurkishDatabase"/>).
+    /// </summary>
+    public static ApplicationDbContext CreateContext(
+        string connectionString,
+        ICurrentUser asUser,
+        params IInterceptor[] more
+    ) => Create(connectionString, TestDataScope.Of(asUser), asUser, more);
+
+    private static ApplicationDbContext Create(
+        string connectionString,
+        IDataScope scope,
+        ICurrentUser user,
+        IInterceptor[] more
+    )
     {
         IInterceptor[] interceptors =
         [
@@ -101,7 +116,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
             .. more,
         ];
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(ConnectionString)
+            .UseSqlServer(connectionString)
             .AddInterceptors(interceptors)
             .Options;
 

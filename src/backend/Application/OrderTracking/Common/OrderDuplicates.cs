@@ -10,17 +10,22 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// shipped ones too: a second order can come after the first has left.
 /// </summary>
 /// <remarks>
-/// <para><b>Computed when read, never stored.</b> A flag would go stale with every cancel, return, edit and dismissal of
-/// either side; the rule is one tenant's orders, matched by an indexed <see cref="TrackedOrder.CustomerKey"/>.</para>
-/// <para><b>One rule, read three ways</b> (<see cref="Pairs"/>): the list's page asks for its orders' others in one
-/// query (<see cref="OfAsync"/>); the "Mükerrerler" filter reads the orders it flags first (<see cref="FlaggedIdsAsync"/>)
-/// and the customers page those orders' customers, each in one query of its own, and narrow or mark by what came
-/// back.</para>
-/// <para><b>Read first, never inside a paged query.</b> Written as an <c>EXISTS</c> under the page's
-/// <c>ORDER BY … OFFSET</c>, SQL Server chose a plan that ran the self-join once per row on its way to the first page:
-/// 6–17 s on a thousand orders, where the same rule over all of them at once takes milliseconds.</para>
-/// <para><b>A product's name is compared as stored</b>, under the database's case-insensitive collation: a piece's name
-/// is the catalogue's or ikas's, never typed, so one product reads the same on both orders.</para>
+/// <para><b>Computed when read, never stored.</b> A flag would go stale with every cancel, return, edit and dismissal
+/// of either side.</para>
+/// <para><b>The rule is C#, its data the repeat customers' rows.</b> <see cref="CandidatesAsync"/> reads the tenant's
+/// counting orders of customers with two or more of them, with their pieces' products — most customers order once, so a
+/// busy tenant's few hundred rows — and <see cref="DuplicatePairs"/> pairs them, comparing as the database's collation
+/// did when the rule was SQL. It is read three ways: the "Mükerrerler" filter, its count and the export take the orders
+/// it flags (<see cref="FlaggedIdsAsync"/>); the list's page its orders' others, for the page's customers only
+/// (<see cref="OfAsync"/>); and the customers page the flagged orders' owners.</para>
+/// <para><b>Bounded whichever tenant compiled the plan.</b> SQL Server keeps the plan compiled for a query's first
+/// caller. Written in SQL, the rule matched a tenant's orders against each other, and a small tenant's plan ran that
+/// match once per order of a big one: past 90 s on PROD (#261). Even one statement with the repeat customers in a
+/// subquery followed whichever tenant compiled it, so <see cref="CandidatesAsync"/> is two, and reads the same pages
+/// for a tenant under any tenant's plans (<c>DuplicatePlanStabilityTests</c>).</para>
+/// <para><b>Trap, kept on purpose:</b> a soft hyphen (U+00AD) or zero-width space (U+200B) does not split a product
+/// name here, though <c>Turkish_CI_AS</c> kept them apart; the names are the catalogue's or ikas's, and an ordinal
+/// compare would lose Turkish case with them (<c>DuplicatePairsTests</c>).</para>
 /// </remarks>
 internal static class OrderDuplicates
 {
@@ -43,6 +48,45 @@ internal static class OrderDuplicates
             && o.DuplicateDismissedAt == null;
 
     /// <summary>
+    /// The rule's rows: the tenant's counting orders whose customer holds two or more of them, a row per piece — of
+    /// <paramref name="customerKeys"/>' customers only, when given. A customer's orders pair only with each other, so a
+    /// page's customers are all its orders need.
+    /// </summary>
+    /// <remarks>
+    /// Two statements: the repeat customers' keys, one pass over the tenant's keys whatever the plan, and then their
+    /// rows, by those keys. The keys reach SQL Server as one parameter each, so the second statement's plan is compiled
+    /// for that many customers and shared only by tenants with about as many. Past SQL Server's 2,100 parameters EF
+    /// sends them as one JSON array, which SQL Server guesses at 50 rows: every such tenant reads by nested loops, a
+    /// few seeks per repeat customer. Asked as one statement, with the keys in a subquery, a 9-order tenant's plan read
+    /// a 5,000-order tenant's repeat customers one seek at a time, 3.6 times the reads of the plan compiled for the big
+    /// tenant itself, and the gap grows with the tenant (4.5 times at 20,000).
+    /// </remarks>
+    public static async Task<List<DuplicateCandidate>> CandidatesAsync(
+        IApplicationDbContext context,
+        IReadOnlyCollection<string>? customerKeys,
+        CancellationToken cancellationToken
+    )
+    {
+        var counting = context.TrackedOrders.Where(Counts);
+        var repeatCustomers = await counting
+            .WhereIf(customerKeys is not null, o => customerKeys!.Contains(o.CustomerKey))
+            .GroupBy(o => o.CustomerKey)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToListAsync(cancellationToken);
+        if (repeatCustomers.Count == 0)
+            return [];
+
+        return await counting
+            .Where(o => repeatCustomers.Contains(o.CustomerKey))
+            .SelectMany(
+                o => o.Lines,
+                (o, l) => new DuplicateCandidate(o.Id, o.Number, o.Status, o.OrderedAt, o.CustomerKey, l.ProductName)
+            )
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Every order of the tenant that may duplicate another — each once, however many others it has. A handful even in
     /// a busy tenant: a duplicate is a mistake, not a habit.
     /// </summary>
@@ -50,11 +94,7 @@ internal static class OrderDuplicates
         IApplicationDbContext context,
         int windowDays,
         CancellationToken cancellationToken
-    ) =>
-        await Pairs(context.TrackedOrders, windowDays)
-            .Select(p => p.Order.Id)
-            .Distinct()
-            .ToListAsync(cancellationToken);
+    ) => [.. DuplicatePairs.Find(await CandidatesAsync(context, null, cancellationToken), windowDays).Keys];
 
     /// <summary>For each of <paramref name="orders"/>, the other orders it may duplicate, newest first — one query.</summary>
     /// <remarks>An order with none is not in the answer.</remarks>
@@ -65,52 +105,30 @@ internal static class OrderDuplicates
         CancellationToken cancellationToken
     )
     {
-        var ids = orders.Select(o => o.Id).ToList();
-        if (ids.Count == 0)
+        if (orders.Count == 0)
             return new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
 
-        var others = await Pairs(context.TrackedOrders, windowDays)
-            .Where(p => ids.Contains(p.Order.Id))
-            .Select(p => new
-            {
-                OrderId = p.Order.Id,
-                Other = new DuplicateOrderDto(p.Other.Id, p.Other.Number, p.Other.Status, p.Other.OrderedAt),
-            })
-            .ToListAsync(cancellationToken);
-
-        return others
-            .GroupBy(o => o.OrderId)
-            .ToDictionary(
-                g => g.Key,
-                IReadOnlyList<DuplicateOrderDto> (g) =>
-                    [.. g.Select(o => o.Other).OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id)]
-            );
-    }
-
-    /// <summary>
-    /// The rule, written once: every counting order beside each other counting order it may duplicate — both ways, so
-    /// each side finds the other.
-    /// </summary>
-    public static IQueryable<DuplicatePair> Pairs(IQueryable<TrackedOrder> orders, int windowDays)
-    {
-        var counting = orders.Where(Counts);
-        return counting.SelectMany(
-            o =>
-                counting.Where(x =>
-                    x.Id != o.Id
-                    && x.CustomerKey == o.CustomerKey
-                    && x.OrderedAt >= o.OrderedAt.AddDays(-windowDays)
-                    && x.OrderedAt <= o.OrderedAt.AddDays(windowDays)
-                    && x.Lines.Any(xl => o.Lines.Any(ol => ol.ProductName == xl.ProductName))
-                ),
-            (o, x) => new DuplicatePair { Order = o, Other = x }
+        var rows = await CandidatesAsync(
+            context,
+            [.. orders.Select(o => o.CustomerKey).Distinct(StringComparer.Ordinal)],
+            cancellationToken
         );
-    }
-
-    /// <summary>An order and another it may duplicate. Set by its members, not a constructor: EF reads through them.</summary>
-    internal sealed class DuplicatePair
-    {
-        public TrackedOrder Order { get; init; } = null!;
-        public TrackedOrder Other { get; init; } = null!;
+        var pairs = DuplicatePairs.Find(rows, windowDays);
+        var others = rows.DistinctBy(r => r.OrderId)
+            .ToDictionary(r => r.OrderId, r => new DuplicateOrderDto(r.OrderId, r.Number, r.Status, r.OrderedAt));
+        return orders
+            .Select(o => o.Id)
+            .Distinct()
+            .Where(pairs.ContainsKey)
+            .ToDictionary(
+                id => id,
+                IReadOnlyList<DuplicateOrderDto> (id) =>
+                    [
+                        .. pairs[id]
+                            .Select(other => others[other])
+                            .OrderByDescending(d => d.OrderedAt)
+                            .ThenByDescending(d => d.Id),
+                    ]
+            );
     }
 }
