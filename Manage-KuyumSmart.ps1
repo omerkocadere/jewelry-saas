@@ -616,7 +616,8 @@ function Get-ProdMigrations {
 # block that opens with a line `BEGIN` and closes with a line `END;`, both at column 0. EF indents the step's own SQL,
 # so a BEGIN or END the step carries — a block of its own, or a line inside an EXEC('…') string — never ends the step's
 # block. A block nothing here names is still counted, as "diğer adım". A script that ends inside a block was not
-# understood and is refused, never summarised in part: what a partial digest leaves out is what nobody reviewed.
+# understood and is refused, never summarised in part: what a partial digest leaves out is what nobody reviewed. So is
+# a migration the script names with no block under it: every migration has one at least, the row that records it.
 function Get-MigrationDigest {
     param([string]$SqlPath)
     $kinds = [ordered]@{
@@ -639,6 +640,7 @@ function Get-MigrationDigest {
     }
 
     $digest = [ordered]@{}
+    $blocks = @{}
     $flagged = @()
     $current = $null
     $block = $null
@@ -653,9 +655,10 @@ function Get-MigrationDigest {
         }
         if ($line -cne "END;") { $block.Add($line); continue }
 
-        # The block's end: the migration's own bookkeeping row says nothing about it.
+        # The block's end: counted for its migration, though the migration's own bookkeeping row says nothing about it.
         $lines = $block
         $block = $null
+        if ($current) { $blocks[$current] = 1 + [int]$blocks[$current] }
         if (-not $current -or ($lines -join "`n") -match '__EFMigrationsHistory') { continue }
         $named = $false
         # A procedure's body runs when it is called, not when the migration is applied: the step is a procedure, and
@@ -683,6 +686,11 @@ function Get-MigrationDigest {
     if ($null -ne $block) {
         Stop-WithError @("Migration SQL'i anlaşılamadı: bir adımın bloğu kapanmadan dosya bitti — $SqlPath",
             "Gözden geçirilemeyen bir adım uygulanmaz; hiçbir şey değişmedi.")
+    }
+    $stepless = @($digest.Keys | Where-Object { -not $blocks[$_] })
+    if ($stepless.Count -gt 0) {
+        Stop-WithError (@("Migration SQL'i anlaşılamadı: şu migration'ların altında hiç adım bulunamadı — $SqlPath") +
+            ($stepless | ForEach-Object { "  • $_" }) + @("Gözden geçirilemeyen bir adım uygulanmaz; hiçbir şey değişmedi."))
     }
     [pscustomobject]@{ Migrations = $digest; Flagged = $flagged }
 }
@@ -1007,7 +1015,7 @@ function Invoke-ProdMigrationApply {
     $points = @("Önce yedek alınır; alınamazsa hiçbir şey uygulanmaz",
         "Sitede app_offline.htm olmalı: eski kod çalışmasın",
         "PROD veritabanının yapısı değişecek", "Yukarıdaki migration'lar sırayla uygulanır")
-    if ($Plan.Flagged.Count -gt 0) { $points += "İşaretli adımlar veri siler: geri dönüş yedekten olur" }
+    if ($Plan.Flagged.Count -gt 0) { $points += "İşaretli adımlar veri silebilir: geri dönüş yedekten olur" }
     Confirm-Prod "DİKKAT: PROD MIGRATION" $points
 
     Write-Host ""
