@@ -4052,6 +4052,7 @@
   "orderTracking.shipment.remove": "Versandangaben entfernen",
   "orderTracking.shipment.removeMessage": "Versanddienst, Sendungsnummer und Versanddaten werden gelöscht. Der Auftrag gilt nicht mehr als versandt und geht zurück auf \"In Vorbereitung\".",
   "orderTracking.shipment.removed": "Versandangaben entfernt.",
+  "orderTracking.shipment.suggested": "Für diesen Auftrag sind keine Versandangaben gespeichert. Die Felder zeigen einen Vorschlag; erst mit „Speichern“ wird etwas gespeichert.",
   "orderTracking.settings.title": "Katalog und Einstellungen",
   "orderTracking.settings.subtitle": "Was das Personal auswählt und wie Webaufträge gelesen werden",
   "orderTracking.settings.loadFailed": "Die Einstellungen konnten nicht geladen werden.",

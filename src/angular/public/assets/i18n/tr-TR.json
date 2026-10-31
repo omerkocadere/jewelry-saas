@@ -4052,6 +4052,7 @@
   "orderTracking.shipment.remove": "Kargo bilgisini kaldır",
   "orderTracking.shipment.removeMessage": "Kargo firması, takip numarası ve kargo tarihleri silinir. Sipariş kargoda görünmez, \"Hazırlanıyor\" durumuna döner.",
   "orderTracking.shipment.removed": "Kargo bilgisi kaldırıldı.",
+  "orderTracking.shipment.suggested": "Bu siparişte kayıtlı kargo bilgisi yok. Kutulardakiler öneridir; Kaydet'e basana kadar hiçbir şey kaydedilmez.",
   "orderTracking.settings.title": "Katalog ve ayarlar",
   "orderTracking.settings.subtitle": "Personelin seçtiği ürünler ve web siparişlerinin okunması",
   "orderTracking.settings.loadFailed": "Ayarlar yüklenemedi.",

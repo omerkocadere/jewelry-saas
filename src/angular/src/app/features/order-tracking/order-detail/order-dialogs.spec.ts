@@ -211,6 +211,43 @@ describe('OrderShipmentDialog', () => {
     expect(opensOn(parcel('Delivered', { deliveredAt: '2026-10-22T00:00:00+03:00' }))).toBeNull();
   });
 
+  // #1206: the day was cleared and saved, and the next opening put today back; the parcel was removed, and the next
+  // opening showed DHL and today as if it were still there. The boxes suggest only for an order holding no parcel; one
+  // that holds any — a carrier alone too — opens as saved, and a day cleared stays cleared.
+  it('opens a parcel the order holds as saved, never with the day put back', () => {
+    const opensOn = (order: object) => {
+      TestBed.resetTestingModule();
+      return formatDay(open(order as TrackedOrderDetailDto).form.shippedOn().value()) ?? null;
+    };
+    const held = { ...detail(), isManual: true, order: { ...detail().order, status: 'Open' } };
+
+    expect(opensOn(held)).toBe(tenantDayOf(new Date().toISOString()));
+    expect(opensOn({ ...held, carrier: 'DHL eCommerce' })).toBeNull();
+    expect(opensOn({ ...held, order: { ...held.order, trackingNumber: '123', status: 'Shipped' } })).toBeNull();
+  });
+
+  // The boxes' DHL and today are a suggestion while the order holds no parcel, and the dialog says so; with a parcel held,
+  // what shows is what is saved, and an order delivered or returned with no parcel (ikas's word) suggests nothing.
+  it('says the boxes are a suggestion only while the order holds no parcel', () => {
+    const suggests = (order: object) => {
+      TestBed.resetTestingModule();
+      const { fixture } = open(order as TrackedOrderDetailDto);
+      return (fixture.componentInstance as unknown as { suggests(): boolean }).suggests();
+    };
+    const typed = { ...detail(), isManual: true };
+    const web = (status: string) => ({
+      ...detail(),
+      isManual: false,
+      order: { ...detail().order, status },
+    });
+
+    expect(suggests(typed)).toBe(true);
+    expect(suggests(web('Open'))).toBe(true);
+    expect(suggests({ ...typed, carrier: 'DHL eCommerce' })).toBe(false);
+    expect(suggests({ ...typed, order: { ...typed.order, shippedAt: '2026-10-30T00:00:00+03:00' } })).toBe(false);
+    expect(suggests(web('Delivered'))).toBe(false);
+  });
+
   // "Kargo bilgisini kaldır" is offered where there is a parcel to take out — and, on a web order, one that is not ikas's.
   it('offers to remove a parcel the order holds, never one ikas holds', () => {
     const canRemove = (order: object) => {

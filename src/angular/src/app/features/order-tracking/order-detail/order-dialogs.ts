@@ -45,16 +45,24 @@ const dayOf = (at: string | null): string | null => (at ? tenantDayOf(at) : null
 /** The tenant's today as a picker holds it — not the reader's clock's day, which west of Istanbul is yesterday. */
 const tenantToday = (): Date => parseDay(tenantDayOf(new Date().toISOString()));
 
+/** The order holds something of a parcel: a carrier, a tracking number, or any of its days. */
+const holdsParcel = (order: TrackedOrderDetailDto): boolean =>
+  [
+    order.carrier,
+    order.order.trackingNumber,
+    order.order.shippedAt,
+    order.deliveredAt,
+    order.returnedAt,
+  ].some(Boolean);
+
 /**
- * The parcel has no day yet and is still the tenant's to hand over: "Kargo bilgisi" opens on today, since the day it is
- * opened on is the day the parcel goes unless the tenant says otherwise. An order delivered or returned with no day
- * behind it (ikas's word) is no parcel to hand over, and opens as it is.
+ * The order holds no parcel and is still the tenant's to hand over: "Kargo bilgisi" opens on today, since the day it is
+ * opened on is the day the parcel goes unless the tenant says otherwise. A parcel the order holds — a carrier alone too —
+ * opens as it is, so a day cleared and saved stays cleared. An order delivered or returned with no day behind it (ikas's
+ * word) is no parcel to hand over, and opens as it is.
  */
 const handsOverToday = (order: TrackedOrderDetailDto): boolean =>
-  !order.order.shippedAt &&
-  !order.deliveredAt &&
-  !order.returnedAt &&
-  (order.order.status === 'Open' || order.order.status === 'Shipped');
+  !holdsParcel(order) && (order.order.status === 'Open' || order.order.status === 'Shipped');
 
 /** What the call window sends for each of its choices. */
 const CHOICE = { done: 'Done', keep: 'Keep', set: 'Set' } as const satisfies Record<
@@ -378,6 +386,9 @@ export class OrderCallBackDialog {
       [submitLabel]="t('common.save')"
     >
       <form id="orderShipmentForm" [formRoot]="shipmentForm" class="mt-2 flex flex-col gap-4">
+        @if (suggests()) {
+          <p-message severity="info" size="small">{{ t('orderTracking.shipment.suggested') }}</p-message>
+        }
         <div class="flex flex-col gap-1">
           <!-- The tenant's carriers to pick from; editable, since ikas's own carrier — or one not listed — is typed. -->
           <p-floatlabel variant="on">
@@ -407,7 +418,8 @@ export class OrderCallBackDialog {
         </div>
         <p-floatlabel variant="on">
           <!-- The day the parcel went: any day up to today — one before the order was typed too, since an order is often
-               typed after its parcel went. It opens on today. Delivered and returned come after it. -->
+               typed after its parcel went. It opens on today for an order holding no parcel, and as saved for any other.
+               Delivered and returned come after it. -->
           <p-datepicker
             #shippedOn
             inputId="ot-ship-on"
@@ -533,8 +545,8 @@ export class OrderShipmentDialog {
         // a prefill there would differ from what it holds, and its save would mark it.
         carrier: order.carrier ?? (order.isManual || handsOverToday(order) ? DEFAULT_CARRIER : ''),
         trackingNumber: order.order.trackingNumber ?? '',
-        // Each day was stored as the tenant's midnight: the tenant's day, not the reader's clock's. A parcel with no day
-        // yet opens on today (`handsOverToday`).
+        // Each day was stored as the tenant's midnight: the tenant's day, not the reader's clock's. An order holding no
+        // parcel opens on today (`handsOverToday`).
         shippedOn: order.order.shippedAt
           ? parseDay(tenantDayOf(order.order.shippedAt))
           : handsOverToday(order)
@@ -581,14 +593,17 @@ export class OrderShipmentDialog {
    */
   protected readonly canRemove = computed(() => {
     const order = this.order();
-    const holdsParcel = [
-      order.carrier,
-      order.order.trackingNumber,
-      order.order.shippedAt,
-      order.deliveredAt,
-      order.returnedAt,
-    ].some(Boolean);
-    return holdsParcel && (order.isManual || !parcelHasLeft(order.order.channelStatus));
+    return holdsParcel(order) && (order.isManual || !parcelHasLeft(order.order.channelStatus));
+  });
+
+  /**
+   * The order holds no parcel, so whatever the boxes show — DHL, today — is a suggestion and nothing is saved until the
+   * tenant saves. Said on the dialog: otherwise a parcel just removed seems to be still there, with no way to remove it
+   * again (nothing is held to remove).
+   */
+  protected readonly suggests = computed(() => {
+    const order = this.order();
+    return !holdsParcel(order) && (order.isManual || handsOverToday(order));
   });
 
   /**
