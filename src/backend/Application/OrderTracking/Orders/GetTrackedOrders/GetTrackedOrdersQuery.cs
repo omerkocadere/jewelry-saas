@@ -108,8 +108,9 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
     /// filter, the page repeated it for its pieces and again for their choices, and a search reads every order of the
     /// tenant (TrackedOrderFilterExtensions.Filter). The ids' own statement reads only what the filter and the order
     /// need, so an order's whole row is read only once it is on the page.</para>
-    /// <para>One statement, not three: a page holds 50 orders at most, and the one reads fewer pages (on KuyumSmartTest,
-    /// 356 for 25 orders against 508). An order deleted between the two reads is left out.</para>
+    /// <para>One statement, not three: a page holds 50 orders at most, so the rows its choices repeat are few, and its
+    /// orders are not read again for the pieces and again for the choices. An order deleted between the two reads is left
+    /// out.</para>
     /// </remarks>
     private async Task<List<TrackedOrder>> OrdersAsync(
         IReadOnlyCollection<int> ids,

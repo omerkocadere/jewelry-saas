@@ -98,6 +98,36 @@ public class TrackedOrderSearchReadsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// A short page after the first is the last, and the full pages before it count too: 55 orders by 25 a page leave 5
+    /// on the third, and the total is 55 in 3 pages, told without a count.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AShortPageAfterTheFirst_KeepsTheWholeTotal()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            db.TrackedOrders.AddRange(Enumerable.Range(1, 55).Select(n => Order(n, "Emel Acemi", "H-A-H")));
+            await db.SaveChangesAsync();
+        }
+
+        var (page, spy) = await ListAsync(
+            tenant,
+            new GetTrackedOrdersQuery
+            {
+                SearchTerm = "acemi",
+                PageNumber = 3,
+                PageSize = 25,
+            }
+        );
+
+        Assert.Equal([51, 52, 53, 54, 55], page.Items.Select(o => o.Number));
+        Assert.Equal(55, page.TotalCount);
+        Assert.Equal(3, page.TotalPages);
+        Assert.Single(Searches(spy));
+    }
+
+    /// <summary>
     /// A page the search fills, or one past its end, does not tell how many there are: the count looks the term up a
     /// second time, and nothing else does.
     /// </summary>
