@@ -308,6 +308,31 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// The refusal names the tag that is there, as the list shows it: typed "duzenli", it is "Düzenli" that clashes, and
+    /// a rename to "vıp" clashes with "VIP". A name the jeweler typed is not on the list to be found.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheRefusal_NamesTheTagThatIsThere()
+    {
+        var cards = await SeedAsync();
+
+        await using var db = fixture.CreateContext(Owner);
+        var created = await new CreateCounterpartyTagCommandHandler(db).Handle(
+            new CreateCounterpartyTagCommand("duzenli", null),
+            CancellationToken.None
+        );
+        var renamed = await new UpdateCounterpartyTagCommandHandler(db).Handle(
+            new UpdateCounterpartyTagCommand(cards.Old, "vıp", "secondary"),
+            CancellationToken.None
+        );
+
+        Assert.Equal("Counterparty.Tag.NameAlreadyExists", created.Error.Code);
+        Assert.Equal(new object[] { "Düzenli" }, created.Error.MessageArgs);
+        Assert.Equal("Counterparty.Tag.NameAlreadyExists", renamed.Error.Code);
+        Assert.Equal(new object[] { "VIP" }, renamed.Error.MessageArgs);
+    }
+
+    /// <summary>
     /// Two tabs past the handler's check, or any writer that skips it: the table refuses a second live "vip" beside
     /// "VIP".
     /// </summary>

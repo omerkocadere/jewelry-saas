@@ -25,6 +25,7 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
             """
             CREATE TABLE #cards (
                 Id int NOT NULL PRIMARY KEY,
+                TenantId int NOT NULL,
                 FullName nvarchar(200) COLLATE Turkish_CI_AS NOT NULL,
                 NameSearchKey nvarchar(200) COLLATE Latin1_General_100_BIN2 NULL);
             CREATE TABLE #tags (
@@ -48,19 +49,20 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
         await using var connection = await OldShapeAsync();
         var names = new DataTable();
         names.Columns.Add("Id", typeof(int));
+        names.Columns.Add("TenantId", typeof(int));
         names.Columns.Add("FullName", typeof(string));
         names.Columns.Add("NameSearchKey", typeof(string));
         for (var code = 0; code <= char.MaxValue; code++)
         {
             if (!char.IsSurrogate((char)code))
-                names.Rows.Add(code, ((char)code).ToString(), null);
+                names.Rows.Add(code, 6, ((char)code).ToString(), null);
         }
         await BulkAsync(connection, "#cards", names);
 
         await Run(connection, TurkishNameKeys.FillKeysSql("#cards", "#tags"));
         var keys = await ReadAsync(
             connection,
-            $"SELECT Id, NameSearchKey, CASE WHEN {TurkishNameKeys.Unfoldable("FullName")} THEN 1 ELSE 0 END FROM #cards"
+            $"SELECT Id, NameSearchKey, CASE WHEN {TurkishNameKeys.UnfoldableSql("FullName")} THEN 1 ELSE 0 END FROM #cards"
         );
 
         var wrong = new List<string>();
@@ -100,7 +102,7 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
     public async Task A_name_is_folded_as_the_app_folds_it(string name)
     {
         await using var connection = await OldShapeAsync();
-        await Run(connection, $"INSERT INTO #cards (Id, FullName) VALUES (1, {Literal(name)})");
+        await Run(connection, $"INSERT INTO #cards (Id, TenantId, FullName) VALUES (1, 6, {Literal(name)})");
         await Run(
             connection,
             $"INSERT INTO #tags (Id, TenantId, Name, IsDeleted) VALUES (1, 6, {Literal(name[..Math.Min(name.Length, 50)])}, 0)"
@@ -118,7 +120,8 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A name holding a letter the fold turns into more than one — a Hangul syllable, a musical sign beyond the plane —
-    /// stops the migration, and the message names the table and the column.
+    /// stops the migration, and the message names the table, the column, and the row by its tenant and id: the site is
+    /// offline, and nobody types the class of letters the guard looked for.
     /// </summary>
     [RequiresDockerTheory]
     [InlineData("김민수")]
@@ -126,7 +129,10 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
     public async Task A_name_the_map_cannot_fold_stops_the_migration(string name)
     {
         await using var connection = await OldShapeAsync();
-        await Run(connection, $"INSERT INTO #cards (Id, FullName) VALUES (1, N'Ahmet Yılmaz'), (2, {Literal(name)})");
+        await Run(
+            connection,
+            $"INSERT INTO #cards (Id, TenantId, FullName) VALUES (1, 6, N'Ahmet Yılmaz'), (2, 9, {Literal(name)})"
+        );
 
         var stopped = await Assert.ThrowsAsync<SqlException>(() =>
             Run(connection, TurkishNameKeys.GuardFoldableSql("#cards", "FullName"))
@@ -135,9 +141,52 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
         Assert.Equal(50000, stopped.Number);
         Assert.Equal(
             "TurkishNameKeys: 1 rows of #cards hold a letter in FullName that folds into more than one, such as a "
-                + "Hangul syllable; no key is kept.",
+                + "Hangul syllable (tenant 9: 2); no key is kept.",
             stopped.Message
         );
+    }
+
+    /// <summary>
+    /// Many such rows: the first twenty by tenant and id are named, grouped by tenant, and the rest counted, so the
+    /// message stays whole.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task The_guard_names_its_first_rows_and_counts_the_rest()
+    {
+        await using var connection = await OldShapeAsync();
+        var rows = Enumerable.Range(1, 25).Select(id => $"({id}, {(id <= 15 ? 6 : 9)}, N'김민수')");
+        await Run(connection, $"INSERT INTO #cards (Id, TenantId, FullName) VALUES {string.Join(", ", rows)}");
+
+        var stopped = await Assert.ThrowsAsync<SqlException>(() =>
+            Run(connection, TurkishNameKeys.GuardFoldableSql("#cards", "FullName"))
+        );
+
+        Assert.Equal(
+            "TurkishNameKeys: 25 rows of #cards hold a letter in FullName that folds into more than one, such as a "
+                + "Hangul syllable (tenant 6: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15; tenant 9: 16, 17, 18, "
+                + "19, 20; 5 more); no key is kept.",
+            stopped.Message
+        );
+    }
+
+    /// <summary>
+    /// At its longest — the first twenty rows each of a tenant of its own, every number as long as an int's — the message
+    /// is still within the 2,047 characters SQL Server sends whole.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task The_guards_message_fits_whole()
+    {
+        await using var connection = await OldShapeAsync();
+        var rows = Enumerable.Range(0, 30).Select(i => $"({int.MaxValue - i}, {int.MaxValue - i}, N'김민수')");
+        await Run(connection, $"INSERT INTO #cards (Id, TenantId, FullName) VALUES {string.Join(", ", rows)}");
+
+        var stopped = await Assert.ThrowsAsync<SqlException>(() =>
+            Run(connection, TurkishNameKeys.GuardFoldableSql("#cards", "FullName"))
+        );
+
+        Assert.EndsWith("; 10 more); no key is kept.", stopped.Message);
+        Assert.Equal(TurkishNameKeys.ListedRows, stopped.Message.Split("tenant ").Length - 1);
+        Assert.True(stopped.Message.Length <= 2047, $"{stopped.Message.Length} characters");
     }
 
     /// <summary>
@@ -165,15 +214,16 @@ public class TurkishNameKeysMigrationTests(SqlServerFixture fixture)
             .ToList();
         var names = new DataTable();
         names.Columns.Add("Id", typeof(int));
+        names.Columns.Add("TenantId", typeof(int));
         names.Columns.Add("FullName", typeof(string));
         names.Columns.Add("NameSearchKey", typeof(string));
         foreach (var (letter, id) in changed.Select((letter, id) => (letter, id)))
-            names.Rows.Add(id, letter, null);
+            names.Rows.Add(id, 6, letter, null);
         await BulkAsync(connection, "#cards", names);
 
         var free = await ScalarAsync(
             connection,
-            $"SELECT CONVERT(nvarchar(20), COUNT(*)) FROM #cards WHERE NOT ({TurkishNameKeys.Unfoldable("FullName")})"
+            $"SELECT CONVERT(nvarchar(20), COUNT(*)) FROM #cards WHERE NOT ({TurkishNameKeys.UnfoldableSql("FullName")})"
         );
 
         Assert.NotEmpty(changed);

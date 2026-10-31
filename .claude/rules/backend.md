@@ -95,15 +95,21 @@ rejects anything else with a 400.
 - A sort written in LINQ ends with its own `ThenBy(x => x.Id)`.
 
 **Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an
-index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on indexed
-columns or a full-text index, and read the query plan. A Turkish name typed with or without its marks
-finds the same row: the row keeps its name folded in a key of its own (`TextFolding.FoldDiacritics`,
-collated `Latin1_General_100_BIN2`, e.g. `Counterparty.NameSearchKey`), and the term goes through the
-same fold. Four lists are exempt: the ikas list,
-since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking list, a
-substring match on pre-folded columns of one tenant's orders; the order-tracking catalogue, one tenant's
-web-shop products, tens to a few hundred; and the WhatsApp customers, one tenant's customer records, searched the
-order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`).
+index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on an indexed
+column, a derived one included (`InvoiceNumberSearch`: an ending is a prefix of the reversed number,
+indexed beside `TenantId`), or a full-text index, and read the query plan. A Turkish name typed with or
+without its marks finds the same row: the row keeps the name folded in a key of its own, collated
+`Latin1_General_100_BIN2`, and the term goes through the same fold. Two folds exist, and they differ on
+separators: `TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact`
+drops them and every space and punctuation mark too, so "N, K, C" is "nkc". Six lists are exempt: the
+ikas list, since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking
+list, a substring match on pre-folded columns of one tenant's orders; the order-tracking catalogue, one
+tenant's web-shop products, tens to a few hundred; the WhatsApp customers, one tenant's customer records,
+searched the order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`); the customer cards
+(list, picker and balances: `WhereMatchesSearch`), searched the same way over one tenant's cards by the
+pre-folded, binary-collated `Counterparty.NameSearchKey` the name index carries, where a term that
+matches nothing reads 259–380 pages at 20,000 cards; and the sale search (`SaleFilters`), one tenant's
+fişler matched by their number as typed and by their customer's key.
 
 ---
 

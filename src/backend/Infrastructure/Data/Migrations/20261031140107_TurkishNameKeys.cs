@@ -30,19 +30,39 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         /// <summary>The fold, character by character: what <c>TRANSLATE</c> can do, and what it cannot.</summary>
         internal static readonly FoldMap Map = FoldMap.Build();
 
+        /// <summary>How many rows the message of <see cref="GuardFoldableSql"/> names; it counts the rest.</summary>
+        internal const int ListedRows = 20;
+
         /// <summary>
         /// No name of <paramref name="table"/> holds a character whose fold <see cref="Map"/> cannot write, or the
         /// migration stops here: a key folded otherwise than the app folds a typed term is a card the search box never
         /// finds, and a tag key the unique index compares wrongly.
         /// </summary>
+        /// <remarks>
+        /// The message names the rows by tenant and id, the first <see cref="ListedRows"/> of them, and counts the rest: the
+        /// one who meets it has the site offline and no way to type the class of letters it looked for.
+        /// </remarks>
         internal static string GuardFoldableSql(string table, string column) =>
             $"""
-                DECLARE @rows int = (SELECT COUNT(*) FROM {table} WHERE {Unfoldable(column)});
+                DECLARE @rows int = (SELECT COUNT(*) FROM {table} WHERE {UnfoldableSql(column)});
                 IF @rows > 0
                 BEGIN
+                    DECLARE @listed nvarchar(max) = (
+                        SELECT STRING_AGG(CONVERT(nvarchar(max), CONCAT(N'tenant ', r.TenantId, N': ', r.Ids)), N'; ')
+                                   WITHIN GROUP (ORDER BY r.TenantId)
+                        FROM (
+                            SELECT TenantId, STRING_AGG(CONVERT(nvarchar(max), Id), N', ') WITHIN GROUP (ORDER BY Id) AS Ids
+                            FROM (
+                                SELECT TOP ({ListedRows}) TenantId, Id
+                                FROM {table}
+                                WHERE {UnfoldableSql(column)}
+                                ORDER BY TenantId, Id) f
+                            GROUP BY TenantId) r);
                     DECLARE @message nvarchar(2048) = CONCAT(
                         N'TurkishNameKeys: ', @rows, N' rows of {table} hold a letter in {column} that folds into more ',
-                        N'than one, such as a Hangul syllable; no key is kept.');
+                        N'than one, such as a Hangul syllable (', @listed,
+                        CASE WHEN @rows > {ListedRows} THEN CONCAT(N'; ', @rows - {ListedRows}, N' more') ELSE N'' END,
+                        N'); no key is kept.');
                     THROW 50000, @message, 1;
                 END
                 """;
@@ -80,7 +100,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 """;
 
         /// <summary>Whether <paramref name="column"/> holds a character <see cref="Map"/> cannot fold.</summary>
-        internal static string Unfoldable(string column) =>
+        internal static string UnfoldableSql(string column) =>
             $"{column} COLLATE Latin1_General_100_BIN2 LIKE N'%[' + {Hex(Map.Unfoldable)} + N']%'";
 
         /// <summary><paramref name="column"/> through <see cref="Map"/>, compared character by character.</summary>

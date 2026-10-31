@@ -7,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Counterparties;
 
 /// <summary>
-/// A customer is found by name in Turkish case, as PROD's collation compares it, in the customer list and in the
-/// counter's picker alike: the two share one search (<c>WhereMatchesSearch</c>).
+/// A customer is found by name as a user reads it, case and marks aside, in the customer list and in the counter's
+/// picker alike: the two share one search (<c>WhereMatchesSearch</c>), the term folded as the card's key is
+/// (<see cref="Counterparty.NameSearchKey"/>).
 /// </summary>
 /// <remarks>
 /// A tenant of its own with two customers, Ahmet Yılmaz and Mehmet Demir, removed when the test ends.
@@ -38,8 +39,8 @@ public class CustomerSearchTests(SqlServerFixture fixture) : IAsyncLifetime
     /// "YILMAZ" is "Yılmaz" in Turkish capitals, so it finds Ahmet Yılmaz.
     /// </summary>
     /// <remarks>
-    /// A term lowered in C# before it reaches the database loses the capital I that Turkish case pairs with ı:
-    /// <c>ToLowerInvariant</c> makes "YILMAZ" "yilmaz".
+    /// The term is folded in C# as the key was (<c>TextFolding.FoldDiacritics</c>): "YILMAZ" and "Yılmaz" are both
+    /// "yilmaz", and the database compares the two byte for byte. A term sent unfolded matches no key.
     /// </remarks>
     [RequiresDockerFact]
     public async Task ANameIsFoundInTurkishCase()

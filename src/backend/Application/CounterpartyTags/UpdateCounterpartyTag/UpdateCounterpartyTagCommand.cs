@@ -19,9 +19,13 @@ internal sealed class UpdateCounterpartyTagCommandHandler(IApplicationDbContext 
         var key = CounterpartyTag.NameKeyOf(name);
 
         // As a user reads it, and this tag left out: a rename that only changes the case or the marks ("gold" to
-        // "Gold") is the tag itself, and would otherwise be refused.
-        if (await context.CounterpartyTags.AnyAsync(t => t.Id != request.Id && t.NameKey == key, cancellationToken))
-            return Result.Failure(CounterpartyErrors.TagNameAlreadyExists(name));
+        // "Gold") is the tag itself, and would otherwise be refused. The refusal names the tag the list shows.
+        var existing = await context
+            .CounterpartyTags.Where(t => t.Id != request.Id && t.NameKey == key)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+            return Result.Failure(CounterpartyErrors.TagNameAlreadyExists(existing));
 
         tag.Name = name;
         tag.Color = request.Color?.Trim();

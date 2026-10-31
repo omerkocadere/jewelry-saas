@@ -13,9 +13,13 @@ internal sealed class CreateCounterpartyTagCommandHandler(IApplicationDbContext 
         var name = request.Name.Trim();
         var key = CounterpartyTag.NameKeyOf(name);
 
-        // As a user reads it: "vip" is the tenant's VIP.
-        if (await context.CounterpartyTags.AnyAsync(t => t.NameKey == key, cancellationToken))
-            return Result.Failure<int>(CounterpartyErrors.TagNameAlreadyExists(name));
+        // As a user reads it: "vip" is the tenant's VIP, and the refusal names "VIP", the tag the list shows.
+        var existing = await context
+            .CounterpartyTags.Where(t => t.NameKey == key)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+            return Result.Failure<int>(CounterpartyErrors.TagNameAlreadyExists(existing));
 
         var tag = new CounterpartyTag { Name = name, Color = request.Color?.Trim() };
 

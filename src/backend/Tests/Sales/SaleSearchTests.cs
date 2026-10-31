@@ -139,11 +139,11 @@ public class SaleSearchTests(SqlServerFixture fixture)
     public async Task ATermThatMatchesNothing_ReturnsNothing() => Assert.Empty(await SearchAsync("Hüseyin"));
 
     /// <summary>
-    /// The name is compared in Turkish case, as PROD's collation compares it: "YILMAZ" is "Yılmaz" in capitals.
+    /// The name is found in Turkish capitals: "YILMAZ" is "Yılmaz".
     /// </summary>
     /// <remarks>
-    /// A term lowered in C# before it reaches the database loses the capital I that Turkish case pairs with ı:
-    /// <c>ToLowerInvariant</c> makes "YILMAZ" "yilmaz".
+    /// The term is folded in C# as the card's key was (<c>Counterparty.NameSearchKey</c>): "YILMAZ" and "Yılmaz" are both
+    /// "yilmaz", and the database compares the two byte for byte. A term sent unfolded matches no key.
     /// </remarks>
     [RequiresDockerFact]
     public async Task ACustomersNameIsFoundInTurkishCase() => Assert.Equal(["2026-00001"], await SearchAsync("YILMAZ"));
