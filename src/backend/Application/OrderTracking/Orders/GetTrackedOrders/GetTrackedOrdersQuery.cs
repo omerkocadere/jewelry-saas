@@ -73,21 +73,58 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
             request.DuplicatesOnly == true
                 ? await OrderDuplicates.FlaggedIdsAsync(context, window, cancellationToken)
                 : null;
-        var page = await context
-            .TrackedOrders.Filter(request, context, timeProvider.GetTenantToday(), duplicateIds)
-            // "Aranacaklar" and "Günü gelmiş" are a call queue: the soonest call-back first, the overdue ones on top. The id
-            // the sort adds settles orders of one day, so a page never repeats or skips one. "Aranmışlar" and "Hiç
-            // aranmamışlar" have no day to run by, so they stay newest first.
-            .OrderBy(
-                request.OrderBy ?? (request.Call.RunsByDay() ? "callBackOn asc" : "orderedAt desc"),
-                GetTrackedOrdersQuery.Sorts
-            )
-            .Include(o => o.Lines)
-            .AsSplitQuery()
-            .PageByAsync(request, cancellationToken);
+        // The page's ids first, then its orders by them (OrdersAsync): the filter runs for the ids, and for the count only
+        // when the page cannot tell it. PaginatedList itself, not PageByAsync: an id is no entity to read untracked.
+        var ids = await PaginatedList<int>.CreateAsync(
+            context
+                .TrackedOrders.Filter(request, context, timeProvider.GetTenantToday(), duplicateIds)
+                // "Aranacaklar" and "Günü gelmiş" are a call queue: the soonest call-back first, the overdue ones on top.
+                // The id the sort adds settles orders of one day, so a page never repeats or skips one. "Aranmışlar" and
+                // "Hiç aranmamışlar" have no day to run by, so they stay newest first.
+                .OrderBy(
+                    request.OrderBy ?? (request.Call.RunsByDay() ? "callBackOn asc" : "orderedAt desc"),
+                    GetTrackedOrdersQuery.Sorts
+                )
+                .Select(o => o.Id),
+            request.PageNumberValue,
+            request.PageSizeValue,
+            cancellationToken
+        );
+        var orders = await OrdersAsync(ids.Items, cancellationToken);
 
-        var read = await TrackedOrderReadModel.ForAsync(context, page.Items, timeProvider, window, cancellationToken);
-        var matching = await context.MatchingLinesAsync(request, [.. page.Items.Select(o => o.Id)], cancellationToken);
-        return page.Map(order => read.ListItem(order, matching));
+        var read = await TrackedOrderReadModel.ForAsync(context, orders, timeProvider, window, cancellationToken);
+        var matching = await context.MatchingLinesAsync(request, ids.Items, cancellationToken);
+        return new PaginatedList<TrackedOrderListItemDto>(
+            [.. orders.Select(order => read.ListItem(order, matching))],
+            ids.TotalCount,
+            ids.PageNumber,
+            ids.PageSize
+        );
+    }
+
+    /// <summary>The page's orders, in its order, each with its pieces and the pieces' choices.</summary>
+    /// <remarks>
+    /// <para>By id, so the filter, a search above all, is not run again. Read as one query split in three with the
+    /// filter, the page repeated it for its pieces and again for their choices, and a search reads every order of the
+    /// tenant (TrackedOrderFilterExtensions.Filter). The ids' own statement reads only what the filter and the order
+    /// need, so an order's whole row is read only once it is on the page.</para>
+    /// <para>One statement, not three: a page holds 50 orders at most, and the one reads fewer pages (on KuyumSmartTest,
+    /// 356 for 25 orders against 508). An order deleted between the two reads is left out.</para>
+    /// </remarks>
+    private async Task<List<TrackedOrder>> OrdersAsync(
+        IReadOnlyCollection<int> ids,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ids.Count == 0)
+            return [];
+
+        var byId = await context
+            .TrackedOrders.AsNoTracking()
+            .Where(o => ids.Contains(o.Id))
+            .Include(o => o.Lines)
+            .AsSingleQuery()
+            .ToDictionaryAsync(o => o.Id, cancellationToken);
+        return [.. ids.Where(byId.ContainsKey).Select(id => byId[id])];
     }
 }

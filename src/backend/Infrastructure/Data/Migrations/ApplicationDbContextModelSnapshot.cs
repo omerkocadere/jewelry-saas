@@ -3048,6 +3048,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "OrderedAt");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "OrderedAt"), new[] { "CustomerSearchKey", "NumberSearchKey", "PhoneSearchKey" });
+
                     b.HasIndex("TenantId", "SourceOrderId");
 
                     b.HasIndex("TenantId", "Status", "OrderedAt");
@@ -3224,7 +3226,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "TrackedOrderId");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "TrackedOrderId"), new[] { "ProductName" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "TrackedOrderId"), new[] { "ProductName", "SearchKey" });
 
                     b.ToTable("TrackedOrderLines", (string)null);
                 });

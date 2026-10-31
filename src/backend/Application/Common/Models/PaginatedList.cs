@@ -14,6 +14,12 @@ public class PaginatedList<T>(IReadOnlyCollection<T> items, int totalCount, int 
     public PaginatedList<TResult> Map<TResult>(Func<T, TResult> mapper) =>
         new([.. Items.Select(mapper)], TotalCount, PageNumber, PageSize);
 
+    /// <summary>The page, and the count of <paramref name="source"/> when the page cannot tell it.</summary>
+    /// <remarks>
+    /// A page short of full, with rows on it or the first, is the last: its rows and those of the pages before it are
+    /// the total, so the count, another pass over every matching row, is not sent. A filtered list mostly fits one page,
+    /// and the order list's worst search, a term that matches nothing, then reads the tenant's orders once, not twice.
+    /// </remarks>
     public static async Task<PaginatedList<T>> CreateAsync(
         IQueryable<T> source,
         int pageNumber,
@@ -21,9 +27,13 @@ public class PaginatedList<T>(IReadOnlyCollection<T> items, int totalCount, int 
         CancellationToken cancellationToken = default
     )
     {
-        var count = await source.CountAsync(cancellationToken);
+        var items = await source.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var count =
+            items.Count < pageSize && (items.Count > 0 || pageNumber == 1)
+                ? (pageNumber - 1) * pageSize + items.Count
+                : await source.CountAsync(cancellationToken);
 
-        return await CreateAsync(source, count, pageNumber, pageSize, cancellationToken);
+        return new PaginatedList<T>(items, count, pageNumber, pageSize);
     }
 
     /// <summary>

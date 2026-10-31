@@ -198,6 +198,16 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the other filters. `OrderSearchText.Compact` folds the term and the keys alike: letters and digits
   only, no marks, so spacing and punctuation never matter — and the columns are compared exactly (binary
   collation), since Turkish case rules have nothing left to match and only slow the scan.
+- **A list page searches the tenant's orders once, from two indexes.** It takes the page's ids first, with the filter,
+  the order and the paging, then reads those orders, their pieces and the pieces' choices by id in one statement
+  (`GetTrackedOrdersQueryHandler`). The ids' statement reads the order's keys from `IX_TrackedOrders_TenantId_OrderedAt
+  (TenantId, OrderedAt) INCLUDE (CustomerSearchKey, NumberSearchKey, PhoneSearchKey)` and each piece's from the pieces'
+  index below, never a row; a page short of full is not counted (`PaginatedList.CreateAsync`). Read as one query split
+  in three, the page ran the search again for its pieces and their choices, and the count a fourth time: on a copy of
+  KuyumSmartTest's 1,554 orders, a page searched by a customer's name read 35,990 pages, and reads 3,252. The Excel
+  keeps the split query and its three searches: past 2,100 ids EF sends them as one JSON parameter, which SQL Server
+  reads with a lookup per id, and a 6,216-order sheet's orders, pieces and choices took 120,587 pages by id against
+  1,357 with the filter.
 - **The catalogue is searched the same way** (`GetOrderCatalogQuery`: the product picker, the list's product
   filter, the settings' catalogue tab) — word by word, each word anywhere in the folded name, so "aile 3"
   finds "Aile Kolyesi ( 3 harfli )". A tenant's catalogue is its web shop's products, tens to a few hundred:
@@ -221,7 +231,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `TenantId = @t` (issue #261). A row leads with the piece it was found by (`MatchingLinesAsync`), so the screen shows
   why it came.
 - **A tenant's pieces are indexed by the pair their order's key is made of**, `(TenantId, TrackedOrderId) INCLUDE
-  (ProductName)` — the name the duplicate rule matches by (`OrderDuplicates`); an index on the order alone is never read.
+  (ProductName, SearchKey)` — the name the duplicate rule matches by (`OrderDuplicates`) and the key the search reads
+  for every order its name and numbers do not answer; an index on the order alone is never read.
 - **Phones are stored one way, E.164** (`TrackedOrderFormRules.PhoneOf`): a Turkish number as `+905321234567`
   (`AddressParser.NormalizePhone`), a foreign one only when typed with `+` or `00` and its country code; a number
   read as neither is refused, on the entry form and the customer form alike. **No WhatsApp customer stands without a
