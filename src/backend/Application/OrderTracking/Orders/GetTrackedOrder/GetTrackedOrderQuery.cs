@@ -86,7 +86,7 @@ internal sealed class GetTrackedOrderQueryHandler(
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
             ],
             await CustomerHistory.ReturnsAsync(context, customerId, order.CustomerKey, order.Id, cancellationToken),
-            await CustomerHistory.NewSalesAsync(context, customerId, cancellationToken),
+            await CustomerHistory.PurchasesAsync(context, customerId, order.CustomerKey, cancellationToken),
             await CustomerHistory.OtherOrdersAsync(context, order.CustomerId, order.Id, cancellationToken),
             tenantNote,
             order.SourceOrderId is not { } sourceId

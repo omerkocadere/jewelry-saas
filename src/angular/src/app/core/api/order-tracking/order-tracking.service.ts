@@ -1198,7 +1198,7 @@ export class OrderTrackingService {
     });
   }
   /**
-   * Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.
+   * Their purchases and their returns, either channel — asked by the entry form before saving.
    * @summary Get a customer's history by name and phone
    */
   getCustomerHistory<TData = CustomerHistoryDto>(

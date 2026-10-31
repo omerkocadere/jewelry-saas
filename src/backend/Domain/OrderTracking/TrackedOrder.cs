@@ -106,6 +106,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public static string KeyOf(string name, string phone) =>
         OrderText.Fit($"{phone.Trim()}|{OrderSearchText.Compact(name)}", CustomerKeyMaxLength);
 
+    /// <summary>
+    /// The key names a person: it carries a phone. A name alone is no one — two web orders of one name and no phone may be
+    /// two people — so a key without a phone, or no key at all (an order saved before customers had keys), joins no orders.
+    /// </summary>
+    public static bool KeyNamesAPerson(string key) => key != "" && !key.StartsWith('|');
+
     public const int PhoneSearchKeyMaxLength = 2 * PhoneMaxLength + 1;
     public const int NumberSearchKeyMaxLength = 2 * ExternalIdMaxLength + TrackingNumberMaxLength;
 
@@ -390,6 +396,19 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>The order takes part in the duplicate rule (<see cref="InDuplicateRule"/>).</summary>
     public bool IsInDuplicateRule => InDuplicateRuleNow(this);
+
+    /// <summary>
+    /// The order is a purchase of its customer's: any order they placed that was not cancelled, whichever channel it came
+    /// by — a resend after a return is one (the customer was sent the piece twice, and took it or sent it back), a repair
+    /// is not (free, and the same piece again). A returned order still counts: it was placed, and it came back.
+    /// </summary>
+    public static readonly Expression<Func<TrackedOrder, bool>> CountsAsPurchase = o =>
+        o.Kind != OrderKind.Repair && o.Status != TrackedOrderStatus.Cancelled;
+
+    private static readonly Func<TrackedOrder, bool> CountsAsPurchaseNow = CountsAsPurchase.Compile();
+
+    /// <summary>The order is a purchase of its customer's (<see cref="CountsAsPurchase"/>).</summary>
+    public bool IsPurchase => CountsAsPurchaseNow(this);
 
     /// <summary>
     /// Only a cancelled order is reopened, and not one the web shop cancelled too: reopened here, the sync's next turn

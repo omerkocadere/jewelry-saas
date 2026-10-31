@@ -31,21 +31,17 @@ internal sealed class CancelTrackedOrderCommandHandler(
         if (cancelled.IsFailure)
             return cancelled;
 
-        // A web order's count is the web shop's, and it has no WhatsApp record to count again or give an address back to.
-        if (order.IsManual)
-        {
-            // A cancelled sale was no purchase: the customer's later orders count without it, and the next one typed
-            // takes the number after them.
-            await CustomerHistory.RecountAroundAsync(context, order, cancellationToken);
+        // A cancelled order was no purchase, whichever channel it came by: the customer's typed orders after it count
+        // without it, and the next one typed takes the number after them. A web order keeps the web shop's own count.
+        await CustomerHistory.RecountAroundAsync(context, order, cancellationToken);
 
-            // A cancelled order's address was maybe a slip — the customer keeps the door they had.
-            if (
-                order.CustomerId is { } id
-                && await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
-                    is { } customer
-            )
-                await WhatsAppCustomers.GiveBackAddressAsync(context, customer, order, cancellationToken);
-        }
+        // A cancelled order's address was maybe a slip — the customer keeps the door they had. A web order has no
+        // WhatsApp record to give an address back to.
+        if (
+            order is { IsManual: true, CustomerId: { } id }
+            && await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == id, cancellationToken) is { } customer
+        )
+            await WhatsAppCustomers.GiveBackAddressAsync(context, customer, order, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();

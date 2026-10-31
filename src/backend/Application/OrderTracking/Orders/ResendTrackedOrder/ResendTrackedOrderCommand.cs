@@ -36,16 +36,22 @@ internal sealed class ResendTrackedOrderCommandHandler(
             return Result.Failure<int>(OrderTrackingErrors.PhoneMissing);
 
         // The customer's record — a returned web order's customer becomes a WhatsApp customer here, as the tenant
-        // starts talking to them on WhatsApp. Sent again is no new purchase: the customer's count is what it was.
+        // starts talking to them on WhatsApp. Sent again is an order of the customer's: the returned one stays theirs,
+        // and this is the next — so "iade 1, teslim 1" reads two orders, found by the key the web order already holds.
         var record = await WhatsAppCustomers.FindOrMakeAsync(
             context,
             source.CustomerName,
             source.Phone,
             cancellationToken
         );
-        var count = await CustomerHistory.NewSalesAsync(context, record.Id == 0 ? null : record.Id, cancellationToken);
+        var earlier = await CustomerHistory.PurchasesAsync(
+            context,
+            record.Id == 0 ? null : record.Id,
+            record.Key,
+            cancellationToken
+        );
         var number = await TrackedOrderNumbering.ReserveAsync(context, source.TenantId, 1, cancellationToken);
-        var copy = TrackedOrder.ResendOf(source, number, count, timeProvider.GetUtcNow());
+        var copy = TrackedOrder.ResendOf(source, number, earlier + 1, timeProvider.GetUtcNow());
         if (copy.IsFailure)
             return Result.Failure<int>(copy.Error);
 

@@ -1175,6 +1175,74 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
         );
     }
 
+    /// <summary>A typed order of the customer ikas's order "a" belongs to — Naz Çalışkan, the same phone and name.</summary>
+    private async Task<int> TypeForNurAsync(FakeCurrentUser tenant)
+    {
+        await using var write = fixture.CreateContext(tenant);
+        var productId = (await write.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-1")).Id;
+        var typed = await new CreateTrackedOrderCommandHandler(
+            write,
+            tenant,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            Typed(productId, null, "60 cm") with { CustomerName = "Naz Çalışkan", Phone = "05377778899" },
+            CancellationToken.None
+        );
+        Assert.True(typed.IsSuccess);
+        return typed.Value;
+    }
+
+    private async Task<int> CustomerCountAsync(FakeCurrentUser tenant, int orderId)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        return (await read.TrackedOrders.SingleAsync(o => o.Id == orderId)).CustomerOrderCount;
+    }
+
+    /// <summary>
+    /// A web order ikas cancels was no purchase: the typed order after it is its customer's first, and the turn that takes
+    /// the cancel in counts it so — the panel's own cancel does the same, but ikas's reaches the panel only here.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AWebOrderIkasCancels_CountsNoOneAfterIt()
+    {
+        var tenant = await TenantWithFiledTypesAsync();
+        var store = new Store();
+        store.Orders.Add(WebOrder("a", Now.AddDays(-3)));
+        await using (var db = JobContext(tenant))
+            await Sync(db, store, new Bus()).RunAsync(tenant.TenantId!.Value, CancellationToken.None);
+        var typed = await TypeForNurAsync(tenant);
+        Assert.Equal(2, await CustomerCountAsync(tenant, typed));
+
+        store.Orders[0] = store.Orders[0] with { Status = "CANCELLED", UpdatedAt = Now };
+        await using (var db = JobContext(tenant))
+            await Sync(db, store, new Bus()).RunAsync(tenant.TenantId.Value, CancellationToken.None);
+
+        Assert.Equal(1, await CustomerCountAsync(tenant, typed));
+    }
+
+    /// <summary>
+    /// A web order that reaches the panel after the customer's typed one, though it was placed before it, is the
+    /// customer's first: the typed order is the second once the turn has taken it in.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AWebOrderTakenInLate_IsCountedBeforeTheTypedOrderAfterIt()
+    {
+        var tenant = await TenantWithFiledTypesAsync();
+        var store = new Store();
+        await using (var db = JobContext(tenant))
+            await Sync(db, store, new Bus()).RunAsync(tenant.TenantId!.Value, CancellationToken.None);
+        var typed = await TypeForNurAsync(tenant);
+        Assert.Equal(1, await CustomerCountAsync(tenant, typed));
+
+        store.Orders.Add(WebOrder("a", Now.AddDays(-3)));
+        await using (var db = JobContext(tenant))
+            await Sync(db, store, new Bus()).RunAsync(tenant.TenantId.Value, CancellationToken.None);
+
+        Assert.Equal(2, await CustomerCountAsync(tenant, typed));
+    }
+
     [RequiresDockerFact]
     public async Task OneTenantsOrders_AreNeverAnothers()
     {

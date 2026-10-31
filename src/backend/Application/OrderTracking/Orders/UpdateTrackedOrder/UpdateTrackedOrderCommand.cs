@@ -128,7 +128,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         {
             // "N. sipariş" is counted by the day the orders were placed: a day set right counts the customer's again.
             if (order.OrderedAt != placed && record is not null)
-                CustomerHistory.Recount([order, .. others]);
+                await CustomerHistory.RecountAsync(context, [order, .. others], record.Key, cancellationToken);
 
             var linked = await LinkCustomerAsync(
                 order,
@@ -142,6 +142,11 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             );
             if (linked.IsFailure)
                 return linked;
+        }
+        else if (order.CustomerKey != savedKey || order.OrderedAt != placed)
+        {
+            // A web order set right on another customer or day: the typed orders of both customers are counted again.
+            await CustomerHistory.RecountKeysAsync(context, [savedKey, order.CustomerKey], cancellationToken);
         }
         await WhatsAppCustomers.SaveAsync(context, cancellationToken);
         return Result.Success();
@@ -191,7 +196,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         // With nothing else to leave, it is the record itself set right — below — not an empty record left behind.
         if (change == CustomerChange.AnotherCustomer && others.Count > 0)
         {
-            CustomerHistory.Recount(others);
+            await CustomerHistory.RecountAsync(context, others, record.Key, cancellationToken);
             await WhatsAppCustomers.GiveBackAddressAsync(context, record, order, cancellationToken);
             await JoinAsync(order, cancellationToken);
             return Result.Success();
@@ -241,6 +246,6 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                     .ToListAsync(cancellationToken);
         order.BelongTo(target);
         target.TakeAddressOf(order);
-        CustomerHistory.Recount([order, .. theirs]);
+        await CustomerHistory.RecountAsync(context, [order, .. theirs], target.Key, cancellationToken);
     }
 }

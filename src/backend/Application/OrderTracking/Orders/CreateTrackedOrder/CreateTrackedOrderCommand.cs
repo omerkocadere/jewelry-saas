@@ -63,10 +63,11 @@ internal sealed class CreateTrackedOrderCommandHandler(
 
         // The customer's record — found by the phone and folded name, or made with this order.
         var record = await WhatsAppCustomers.FindOrMakeAsync(context, customer.Name, customer.Phone, cancellationToken);
-        // The customer's own WhatsApp purchases, this one included — the sheet's "müşteri sipariş sayısı".
-        var earlier = await CustomerHistory.NewSalesAsync(
+        // The customer's purchases before this one, web orders too — the sheet's "müşteri sipariş sayısı".
+        var earlier = await CustomerHistory.PurchasesAsync(
             context,
             record.Id == 0 ? null : record.Id,
+            record.Key,
             cancellationToken
         );
         // A repair is no new purchase: the customer's count is what it was.

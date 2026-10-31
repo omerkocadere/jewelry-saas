@@ -2,7 +2,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 
 namespace KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 
-/// <summary>A customer as the tenant knows them: their WhatsApp purchases and their returns, either channel.</summary>
+/// <summary>A customer as the tenant knows them: their purchases and their returns, either channel.</summary>
 /// <param name="CustomerKey">The key the order list narrows to — these orders, a tap away from the warning.</param>
 /// <param name="CustomerId">Their WhatsApp record, to open; null when only web orders know them.</param>
 /// <param name="Note">The tenant's note on them, seen while their order is typed.</param>
@@ -38,7 +38,7 @@ internal sealed class GetCustomerHistoryQueryHandler(IApplicationDbContext conte
             .Select(c => new { c.Id, c.Note })
             .FirstOrDefaultAsync(cancellationToken);
         return new CustomerHistoryDto(
-            await CustomerHistory.NewSalesAsync(context, customer?.Id, cancellationToken),
+            await CustomerHistory.PurchasesAsync(context, customer?.Id, key, cancellationToken),
             await CustomerHistory.ReturnsAsync(context, customer?.Id, key, request.ExceptOrderId, cancellationToken),
             key,
             customer?.Id,

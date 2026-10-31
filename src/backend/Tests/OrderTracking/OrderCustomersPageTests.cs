@@ -192,11 +192,20 @@ public class OrderCustomersPageTests(SqlServerFixture fixture)
             {
                 var theirs = orders.Where(o => o.CustomerId == c.Id).ToList();
                 DateTimeOffset? last = theirs.Count == 0 ? null : theirs.Max(o => o.OrderedAt);
+                // A purchase is any order not cancelled — a resend after a return too, a repair not.
+                static bool Purchase(TrackedOrder o) =>
+                    o.Kind != OrderKind.Repair && o.Status != TrackedOrderStatus.Cancelled;
                 return (
                     new Figures(
                         c.Id,
                         last,
-                        theirs.Count(o => o.Kind == OrderKind.NewSale && o.Status != TrackedOrderStatus.Cancelled),
+                        theirs.Count(Purchase)
+                            + orders.Count(o =>
+                                Purchase(o)
+                                && o.Channel == OrderChannel.Web
+                                && o.CustomerKey == c.Key
+                                && o.CustomerId != c.Id
+                            ),
                         orders.Count(o =>
                             o.Status == TrackedOrderStatus.Returned
                             && (o.CustomerId == c.Id || (o.Channel == OrderChannel.Web && o.CustomerKey == c.Key))
@@ -214,8 +223,9 @@ public class OrderCustomersPageTests(SqlServerFixture fixture)
         new(c.Id, c.LastOrderedAt, c.OrderCount, c.ReturnCount, c.AllOrders);
 
     /// <summary>
-    /// Every customer's figures are their own: the latest order of any state, the purchases neither cancelled nor sent
-    /// again, the returns of either channel each once, and every order. Every sort the page offers, read two to a page,
+    /// Every customer's figures are their own: the latest order of any state, the purchases of either channel — every
+    /// order not cancelled, a resend after a return among them, a repair not — the returns of either channel each once,
+    /// and every order. Every sort the page offers, read two to a page,
     /// runs as the figures say, the id settling a tie, and the drawer reads the same figures.
     /// </summary>
     [RequiresDockerTheory]
@@ -231,9 +241,11 @@ public class OrderCustomersPageTests(SqlServerFixture fixture)
         var expected = await ExpectedAsync(tenant);
 
         var halil = expected.Single(e => e.Name == "Halil Çetintaş").Figures;
-        // His returns are his sale's and the two web orders', the one on his record once.
+        // His returns are his sale's and the two web orders', the one on his record once. His purchases are the sale that
+        // came back and the open one, the web order on his record, and the two web orders of his phone and name — five;
+        // the cancelled sale and another name's web order are none of them.
         Assert.Equal(
-            (Now.AddDays(-2), 3, 3, 4),
+            (Now.AddDays(-2), 5, 3, 4),
             (halil.LastOrderedAt!.Value, halil.OrderCount, halil.ReturnCount, halil.AllOrders)
         );
         var ramazan = expected.Single(e => e.Name == "Kemal Aksoy");

@@ -123,7 +123,7 @@ public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus St
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
 /// <param name="DuplicateDismissedAt">When the tenant said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
 /// <param name="CustomerTenantNote">The tenant's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
-/// <param name="CustomerSales">The customer's WhatsApp purchases, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
+/// <param name="CustomerSales">The customer's purchases of either channel, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
 /// <param name="CustomerOtherOrders">The customer's other WhatsApp orders, any state — the edit form asks before another name or phone moves them.</param>
 /// <param name="CanResend">"İadeden yeniden sevk et" is offered: the order came back and has no resend that stands.</param>
 /// <param name="CanRepair">"Tamir / bakım gönder" is offered: the order was delivered.</param>

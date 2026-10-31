@@ -238,7 +238,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(tenant);
         Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, null, "", null, CancellationToken.None));
-        Assert.Equal(0, await CustomerHistory.NewSalesAsync(read, null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.PurchasesAsync(read, null, "", CancellationToken.None));
     }
 
     /// <summary>
@@ -294,8 +294,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             CancellationToken.None
         );
 
+        // The web order that came back is an order of theirs, and a return: "1 sipariş / 1 iade".
         Assert.Equal(1, history.Value.ReturnCount);
-        Assert.Equal(0, history.Value.OrderCount);
+        Assert.Equal(1, history.Value.OrderCount);
         // The key the list narrows to, so the warning can open those orders.
         Assert.Equal(await read.TrackedOrders.Select(o => o.CustomerKey).SingleAsync(), history.Value.CustomerKey);
         // A web return with no WhatsApp record: warned of all the same, with no customer to open.

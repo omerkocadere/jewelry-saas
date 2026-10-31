@@ -418,7 +418,7 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>Get a customer's history by name and phone</summary>
-    /// <remarks>Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.</remarks>
+    /// <remarks>Their purchases and their returns, either channel — asked by the entry form before saving.</remarks>
     internal static async Task<IResult> GetCustomerHistory(
         ISender sender,
         string name,

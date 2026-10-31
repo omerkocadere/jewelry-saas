@@ -226,6 +226,8 @@ public sealed class OrderTrackingSync(
             .ToDictionaryAsync(o => o.ExternalOrderId!, cancellationToken);
 
         var now = timeProvider.GetUtcNow();
+        // What the customers' typed orders count by, as each web order stood before ikas's changes are taken in.
+        var standing = existing.Values.ToDictionary(o => o.Id, Standing);
         foreach (var order in read.Value.Where(o => existing.ContainsKey(o.Id)))
             existing[order.Id].ApplyChannel(IkasOrderTranslator.Translate(order, fields, catalogIds), now);
 
@@ -248,6 +250,19 @@ public sealed class OrderTrackingSync(
 
         await context.SaveChangesAsync(cancellationToken);
 
+        // A web order that came, was cancelled or reopened by ikas, or moved to another customer or day is a purchase
+        // gained or lost: the typed orders of the customers it touched are counted again, the old key and the new.
+        var recount = existing
+            .Values.Where(o => standing[o.Id] != Standing(o))
+            .SelectMany(o => new[] { standing[o.Id].Key, o.CustomerKey })
+            .Concat(added.Select(o => o.CustomerKey))
+            .ToList();
+        if (recount.Count > 0)
+        {
+            await CustomerHistory.RecountKeysAsync(context, recount, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         // The checkpoint moves only if no re-read was asked for since the settings were read. An owner who changed a
         // mapping or the import date meanwhile has asked for everything again (RereadOrders), and this turn may have
         // filed its orders the old way; writing the tracked row would put this turn's start over that request.
@@ -265,6 +280,10 @@ public sealed class OrderTrackingSync(
                 added.Count
             );
     }
+
+    /// <summary>What a web order is to the customers' counts: whose it is, whether it is a purchase, and from which day.</summary>
+    private static (string Key, bool Purchase, DateTimeOffset At) Standing(TrackedOrder order) =>
+        (order.CustomerKey, order.IsPurchase, order.OrderedAt);
 
     private Task<Dictionary<string, int>> CatalogIdsAsync(CancellationToken cancellationToken) =>
         context.OrderCatalogProducts.ToDictionaryAsync(p => p.ExternalProductId, p => p.Id, cancellationToken);

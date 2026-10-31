@@ -156,7 +156,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **A web order's amount is one typed figure** (`UpdateTrackedOrderCommand.Total`), stored as given: the web shop's
   discount is already in it, and the pieces' prices are neither shown nor summed. A WhatsApp order's total stays its
   pieces and shipping. The customer's own note stays read-only. A web order has no customer record, so editing it
-  links, renames and recounts nothing; its "N. sipariş" stays ikas's. The "Kargo bilgisi" dialog opens on DHL when
+  links and renames none; its "N. sipariş" stays ikas's, but a customer or a day set right counts the typed orders of
+  the old and the new customer again (*A customer's purchases*). The "Kargo bilgisi" dialog opens on DHL when
   the order holds no carrier — a web order too, while its parcel is still to hand over (`handsOverToday`) — and keeps the
   carrier ikas gave it. It does not prefill a web order delivered or returned with no parcel behind it: a prefill would
   mark the order on a plain save. Where it does prefill, the dialog says the save marks the order before it is saved.
@@ -273,7 +274,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   an edit, and a web piece the catalogue never knew (`CatalogProductId` null) stays on the resend as the product it
   is: the edit form shows it and sends it back with a null product, which only an existing such line may do — a new
   order or a repair must pick a product for it. With no list to pick from, such a piece takes no choice it does not
-  hold already (`TrackedOrderLineDrafts`). Neither raises the customer's order count. The kind is set
+  hold already (`TrackedOrderLineDrafts`). A resend is a purchase of the customer's — their next, the returned order
+  staying theirs — and a repair is none (*A customer's purchases*). The kind is set
   once, where the order is made (`TrackedOrder.Enter` with `repairOf`, `ResendOf`, `Import`); `OrderTerms` carries
   none. The entity owns both rules (`CanResend`, `CanRepair`), and the drawer offers the two actions by the
   server's `CanResend` / `CanRepair`, never by its own reading of the status. The drawer links each order to its
@@ -399,24 +401,38 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the folded name — Ünal Bey: "telefon numarası, isim … aynıysa aynı kişidir"; the same phone with another name is
   someone else). Every WhatsApp order points at one (`TrackedOrder.CustomerId`); a web order's customer is the web
   shop's and has none. Every change to a record goes through `WhatsAppCustomers` (find-or-make, rename with the
-  orders, merge, the save that survives two tabs making the same new customer). "N. sipariş" counts the record's
-  WhatsApp new sales; a web order's is ikas's own. An earlier return, either channel, is the record's WhatsApp orders
-  plus web orders of the same `CustomerKey` (`CustomerHistory.ReturnsAsync`) — warned of in the order drawer and in
-  the entry form, a new order and an edit alike (an edit counts its own order among the customer's, as their drawer does, but not its own return — `ExceptOrderId`). A new order
+  orders, merge, the save that survives two tabs making the same new customer). A customer's orders — the purchases
+  and the returns alike — are the record's WhatsApp orders plus the web orders of the same `CustomerKey`, one
+  definition (`CustomerHistory.OrdersOf`, *A customer's purchases* below). An earlier return, either channel, is warned
+  of in the order drawer and in the entry form, a new order and an edit alike (an edit counts its own order among the customer's, as their drawer does, but not its own return — `ExceptOrderId`). A new order
   finds its record by key or makes one, and keeps its own typed spelling. The record carries the tenant's note about
   the customer (`WhatsAppCustomer.Note`), shown in their drawer and in the entry form once they are typed; a merge
   joins the two notes, and two that do not fit together refuse the merge (`NotesTooLongToMerge`) — never cut.
 - **The customer drawer is the one place a customer is read** — their counts, note, address and orders of both
   channels — opened by the name on the customers page, the order list, the order drawer and the entry form. The
   drawer and the customers page count a customer one way (`CustomerRow.Of`): the record's orders read once, grouped by
-  record, and the web returns of its phone and name sought by key, customer by customer. The page takes its ids first
-  and reads its rows by them, so those returns are sought for its own rows only, unless it is sorted by returns. With a
+  record, and the web orders of its phone and name — the returns and the purchases — sought by key, customer by
+  customer. The page takes its ids first and reads its rows by them, so those are sought for its own rows only, unless
+  it is sorted by returns or by orders. With a
   subquery per figure, worked out for every customer before the page was cut, it read 12,465 pages on KuyumSmartTest. Orders
   and customers stack: an order tapped in the customer drawer opens over it and closing it shows the customer again;
   the customer opened from an order opens over the order. "Düzenle" turns the drawer into the form in place; the
   dialog is for "Yeni müşteri" and the page's pencil. Hosted by the entry form, the drawers' actions that leave the
   page (Yeni sipariş, Düzenle, Tamir) open a new tab (`inNewTab`), so what is typed stays. A drawer that may stack carries `appDrawerEscape` with
   `[closeOnEscape]="false"` — PrimeNG 22's own Escape closes every open drawer at once.
+- **A customer's purchases are every order of theirs not cancelled, either channel** (`TrackedOrder.CountsAsPurchase`).
+  A returned order still counts (it was placed), a resend after a return counts as the next (the returned one stays
+  theirs), a repair none. Whose an order is is **one definition** for the purchases, the returns and the recount
+  (`CustomerHistory.OrdersOf`): the record's WhatsApp orders by `CustomerId`, and the web orders of the same
+  `CustomerKey` — a web customer has no record, so the key is all that joins them. A web order's own "N. sipariş" is
+  **ikas's, never rewritten**: ikas knows the orders from before the import.
+- **"N. sipariş" is a stored count: whatever moves a purchase counts the typed orders again** (`CustomerHistory.Recount`,
+  oldest first, per customer; a web order only takes its place among them). A web order's change is heard by the panel
+  itself — the sync's turn (ikas's cancel, a late arrival, a customer moved) and the panel's cancel, reopen and edit of
+  a web order go through `CustomerHistory.RecountKeysAsync`, the old key and the new.
+- **A name alone is no customer**: a web order with no phone is held under `|name` and joins no purchases and no returns
+  (`TrackedOrder.KeyNamesAPerson`), and cannot be sent again (`PhoneMissing`). The duplicate rule still matches it by
+  that key: it only warns, and the tenant decides.
 - **Each order holds its own copy of the customer** (the parcel's label). The record's name and phone are written
   onto its orders only on a correction — the customers page's dialog, or an order edit:
   `UpdateTrackedOrderCommand.CustomerChange`. The same key spelt otherwise is set right unasked. Another key, when

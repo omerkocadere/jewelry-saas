@@ -35,7 +35,8 @@ public static class WhatsAppCustomers
 
     /// <summary>
     /// The record set right — another spelling, another number — and every WhatsApp order of theirs with it, one history
-    /// step each. Each order keeps its address. The caller has made sure no other record holds the new key.
+    /// step each, counted again: the new key may be the one a web shop customer's orders are held under. Each order keeps
+    /// its address. The caller has made sure no other record holds the new key.
     /// </summary>
     public static async Task RenameAsync(
         IApplicationDbContext context,
@@ -49,8 +50,10 @@ public static class WhatsAppCustomers
         customer.Rename(name, phone);
         if (customer.Id == 0)
             return;
-        foreach (var order in await OrdersOf(context, customer.Id).ToListAsync(cancellationToken))
+        var orders = await OrdersOf(context, customer.Id).ToListAsync(cancellationToken);
+        foreach (var order in orders)
             order.CorrectCustomer(customer.Name, customer.Phone, now);
+        await CustomerHistory.RecountAsync(context, orders, customer.Key, cancellationToken);
     }
 
     /// <summary>
@@ -77,7 +80,7 @@ public static class WhatsAppCustomers
             order.CorrectCustomer(into.Name, into.Phone, now);
             order.BelongTo(into);
         }
-        CustomerHistory.Recount([.. staying, .. moving]);
+        await CustomerHistory.RecountAsync(context, [.. staying, .. moving], into.Key, cancellationToken);
         context.WhatsAppCustomers.Remove(from);
         return Result.Success();
     }
